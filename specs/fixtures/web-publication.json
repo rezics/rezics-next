@@ -106,7 +106,7 @@
     "ownVote": "Alice Vote Sentinel"
   },
   "discovery": {
-    "kinds": ["agent", "subject", "collection", "realm", "space", "board", "thread"],
+    "kinds": ["agent", "subject", "collection", "realm", "thread"],
     "eligiblePerKind": 23,
     "eligibleAgents": 6,
     "feedPageSize": 2,
@@ -114,14 +114,12 @@
       "agent": ["suspended"],
       "subject": ["withheld", "private-context", "taken-down"],
       "collection": ["unlisted", "private", "taken-down"],
-      "realm": ["protected", "taken-down"],
-      "space": ["unreadable", "taken-down"],
-      "board": ["protected-realm", "taken-down"],
-      "thread": ["draft", "protected-realm", "taken-down"]
+      "realm": ["protected", "taken-down", "noncanonical-id"],
+      "thread": ["draft", "protected-realm", "removed-realm", "taken-down"]
     },
     "feedLayout": "eligible entries after excluded runs; at least one empty nonterminal candidate page; opaque continuation",
     "knownLastmod": "2026-10-01T12:34:56.000Z",
-    "banControl": "Alice has an independent read grant on a protected board but is banned; no private hydration disclosure",
+    "banControl": "Alice has an independent read grant on a protected Realm but is banned; no private hydration disclosure",
     "clock": "advance trusted fixture time for API publication writes; expected lastmod comes from those writes, never from the feed under test"
   },
   "states": {

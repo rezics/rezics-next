@@ -2,6 +2,7 @@ import { afterAll, expect } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
+import type { NativeCopyPresentation } from '../src/library/copies-server';
 import type { LoanPage } from '@rezics/client';
 import { chromium, type Browser, type Page, type Request as BrowserRequest } from 'playwright';
 import definitions from '../src/kernel/recorded/definitions-release.json';
@@ -79,7 +80,15 @@ type Draft = {
   revision?: number;
 };
 
-export const zebra: Subject = { id: edition, label: 'Zebra story', type: 'bf:Instance' };
+export const zebra = { id: edition, label: 'Zebra story', type: 'bf:Instance' };
+export const newEdition = { id: newSubject, label: 'New edition', type: 'bf:Instance' };
+const editions = [zebra, newEdition];
+
+export async function chooseEdition(page: Page, item: typeof zebra, label = 'Edition') {
+  await page.getByRole('combobox', { name: label, exact: true }).fill(item.label);
+  await page.getByRole('option').filter({ hasText: item.label }).click();
+}
+
 export const copies: StoredCopy[] = [];
 export const copyLoans: LoanPage['items'] = [];
 const loanBoundary = { calendar: 'gregorian', zone: 'UTC', today: '2030-01-01' } as const;
@@ -175,6 +184,35 @@ function wire(copy: StoredCopy, full: boolean) {
   const { accountId: _accountId, subject, ...rest } = copy;
   return full ? { ...rest, subject } : rest;
 }
+function pointPresentation(copy: StoredCopy): NativeCopyPresentation {
+  const conditions = {
+    mediaCondition: { state: 'not_recorded' },
+    packagingCondition: { state: 'not_recorded' },
+    conditionEditing: {
+      state: 'unavailable',
+      currentness: 'unavailable',
+      reason: 'current_source_unavailable',
+    },
+  } as const;
+  if (copy.kind !== 'physical' || (copy.status !== 'owned' && copy.status !== 'disposed'))
+    return { meaning: 'unknown', statusEditing: { state: 'unsupported' }, ...conditions };
+  return {
+    meaning: 'known',
+    kindLabel: 'Physical',
+    kindLabelLanguage: 'en',
+    statusLabel: copy.status === 'owned' ? 'Owned' : 'Disposed',
+    statusLabelLanguage: 'en',
+    statusEditing: {
+      state: 'supported',
+      statuses: [
+        { id: 'owned', label: 'Owned', labelLanguage: 'en' },
+        { id: 'disposed', label: 'Disposed', labelLanguage: 'en' },
+      ],
+    },
+    ...conditions,
+  };
+}
+
 function applyDraft(copy: StoredCopy, draft: Draft) {
   if (draft.status) copy.status = draft.status;
   if ('location' in draft) copy.location = draft.location ?? null;
@@ -326,13 +364,23 @@ const fake = Bun.serve({
     // so that read is a missing page rather than a 401 that fails the document.
     const copyRoute = url.pathname === '/v1/copies' || /^\/v1\/copies\/([^/]+)$/.test(url.pathname);
     if (!accountId) return json(problem(401, 'unauthorized'), 401, true);
+    if (request.method === 'GET' && url.pathname === '/v1/subjects:suggest') {
+      const query = url.searchParams.get('q')?.toLowerCase();
+      return json({
+        subjects: editions
+          .filter((item) => query && item.label.toLowerCase().includes(query))
+          .map(({ id, type, label }) => ({
+            id,
+            type,
+            labels: { en: label },
+            facts: {},
+            summary: { id, type, types: [type], label: { value: label, language: 'en' }, creativeWork: true },
+          })),
+        as_of: '2026-11-01T00:00:00.000Z',
+      });
+    }
     const subjectRoute = /^\/v1\/subjects\/([^/]+)$/.exec(url.pathname);
-    const subject =
-      subjectRoute?.[1] === edition
-        ? zebra
-        : subjectRoute?.[1] === newSubject
-          ? { id: newSubject, label: 'New edition', type: 'bf:Instance' }
-          : null;
+    const subject = editions.find((item) => item.id === subjectRoute?.[1]);
     if (request.method === 'GET' && subject) {
       return json({
         subject: {
@@ -408,7 +456,11 @@ const fake = Bun.serve({
     if (!current) return json(problem(404, 'not_found'), 404, true);
     if (request.method === 'GET') {
       const full = url.searchParams.get('view') === 'FULL';
-      return json({ copy: wire(current, full) });
+      const copy = wire(current, full);
+      return json({
+        copy:
+          url.searchParams.get('presentation') === 'FULL' ? { ...copy, presentation: pointPresentation(current) } : copy,
+      });
     }
     if (request.method === 'PATCH') {
       const draft = (body ?? {}) as Draft;

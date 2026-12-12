@@ -1,3 +1,4 @@
+import { firstStatementControl } from './statement-focus';
 import { useEditorLifetime } from './editor-lifetime';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -254,11 +255,7 @@ export function PeopleCreate({
       (document.activeElement !== document.body && document.activeElement !== intent.opener)
     )
       return;
-    row
-      .querySelector<HTMLElement>(
-        'select:not(:disabled), input:not(:disabled):not([type="hidden"]), textarea:not(:disabled)',
-      )
-      ?.focus();
+    firstStatementControl(row)?.focus();
   });
   function requestAddition(
     id: string,

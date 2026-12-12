@@ -28,7 +28,6 @@ function admit(subject: string, revision: number) {
     subject,
     revision,
     isCurrent: () => admission === reader,
-    canImport: false,
     canManage: false,
   } as const;
   admission = reader;

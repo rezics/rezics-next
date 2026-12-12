@@ -1,3 +1,4 @@
+import { realmRulesAnchor } from '../../community/realm-destination';
 import { discoveryRealmHref } from '../discovery-public-links';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -43,7 +44,8 @@ export function RealmEntryControls({
   const state = result?.owner === owner ? result.state : null;
   const follow = row?.follow;
   const ready = follow?.state === 'current' && follow.action === 'allowed' && commands?.current();
-  const signIn = signedOut || follow?.state === 'sign-in';
+  const signIn =
+    signedOut || follow?.state === 'sign-in' || (follow?.state === 'current' && follow.action === 'sign-in');
   const followLabel =
     follow?.state === 'current' && follow.following
       ? m.library_follow_unfollow({}, options)
@@ -75,7 +77,7 @@ export function RealmEntryControls({
         >
           {m.search_realm_sign_in({}, options)}
         </a>
-      ) : (
+      ) : follow?.state === 'current' ? (
         <Button
           className={control}
           variant="outline"
@@ -86,7 +88,7 @@ export function RealmEntryControls({
         >
           {state === 'pending' ? m.search_realm_pending({}, options) : followLabel}
         </Button>
-      )}
+      ) : null}
       {!signIn &&
       (!follow || follow.state === 'unavailable' || (follow.state === 'current' && follow.action !== 'allowed')) ? (
         <span role="status" className="text-sm text-muted-foreground">
@@ -98,7 +100,7 @@ export function RealmEntryControls({
       {href && row?.entry === 'allowed' ? (
         <a
           className={cn(buttonVariants({ variant: 'outline' }), control)}
-          href={href}
+          href={`${href}?view=about#${realmRulesAnchor}`}
           onClick={(event) => {
             if (commands && !commands.current()) event.preventDefault();
           }}

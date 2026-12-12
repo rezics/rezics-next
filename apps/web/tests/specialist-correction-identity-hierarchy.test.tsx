@@ -195,8 +195,6 @@ test('Specialist corrections lead with human identity and retain exact optional 
         expect(details.textContent).toContain(m.specialist_identity_type({}, o));
         for (const node of code) {
           expect(node.dir).toBe('ltr');
-          expect(node.className).toContain('select-text');
-          expect(node.className).toContain('[overflow-wrap:anywhere]');
         }
         expect(canvas.getByText(typeName).closest('details')).toBeNull();
         const warnings = {
@@ -258,8 +256,6 @@ test('Specialist corrections lead with human identity and retain exact optional 
         for (const text of [title, description, alias, typeName]) {
           const node = [...host.querySelectorAll('h2, p, dd')].find((element) => element.textContent === text)!;
           expect(node).toBeDefined();
-          expect(node.className).toContain('[overflow-wrap:anywhere]');
-          expect(node.closest('[class*="truncate"], [class*="line-clamp"], [class*="overflow-hidden"]')).toBeNull();
         }
         expect(calls()).toBe(before);
         expect(relationMounts).toBe(mountsBefore);

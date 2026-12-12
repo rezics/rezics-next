@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { currentLinkRefusal, discoveryExample } from '../src/kernel/fake/search-discovery';
 import { discoveryKey, parseDiscoveryPage, readDiscovery, type DiscoveryRequest } from '../src/search/discovery';
-import { discoveryAccountHref, DiscoveryResults } from '../src/search/discovery-results';
+import { renderedDocument } from './support/rendered-document';
+import { DiscoveryResults } from '../src/search/discovery-results';
 
 const request: DiscoveryRequest = { representation: 'discovery-v1', text: 'Mira', limit: 100, languages: ['en'] };
 
@@ -27,7 +28,9 @@ test('the mixed journey uses one current native response and keeps Person, Accou
     JSON.stringify(['semantic', 'schema:Book', 0, discoveryExample.hits[3]!.key.id]),
   ]);
   const html = renderToStaticMarkup(createElement(DiscoveryResults, { state: discovery, locale: 'en' }));
-  expect(html.match(/data-slot="list-row"/g)).toHaveLength(4);
+  expect(renderedDocument(html).querySelectorAll('[data-slot="discovery-results"] > li')).toHaveLength(
+    discoveryExample.hits.length,
+  );
   expect(html).toContain('/en/@mira');
   expect(html).toContain(`/en/subjects/${discoveryExample.hits[0]!.key.id}/mira`);
   expect(html).toContain('Mira Reading Room');
@@ -38,10 +41,6 @@ test('the mixed journey uses one current native response and keeps Person, Accou
 
 test('current native refusal removes account and verification links without inventing a name or ID target', () => {
   const page = currentLinkRefusal();
-  for (const hit of page.hits) {
-    if (hit.summary.kind !== 'account') throw new Error('Expected an Account');
-    expect(discoveryAccountHref(hit.summary.value, 'en')).toBeUndefined();
-  }
   const html = renderToStaticMarkup(
     createElement(DiscoveryResults, { state: { status: 'ready', page }, locale: 'en' }),
   );

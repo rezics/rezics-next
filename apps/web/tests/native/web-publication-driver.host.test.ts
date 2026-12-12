@@ -85,12 +85,24 @@ describe('native web publication driver host', () => {
   );
 
   nativeTest(
+    'a current Realm ban conceals the protected Web page despite the independent read grant',
+    600_000,
+    async () => {
+      expect(new URL(fixture.bannedRead).origin).toBe(fixture.publicOrigin);
+      const response = await driver.request(fixture.bannedRead, 'alice');
+      expect([403, 404]).toContain(response.status);
+      expect(await response.text()).not.toContain(data.withheld[2]!);
+    },
+    lifecycle,
+  );
+
+  nativeTest(
     "settle waits until the fixture's built feeds show it",
     600_000,
     async () => {
       await driver.settle();
       const kernelOrigin = new URL(fixture.personalRead).origin;
-      for (const kind of ['collection', 'realm', 'space', 'board', 'thread'] as const) {
+      for (const kind of ['collection', 'realm', 'thread'] as const) {
         const published = new Set<string>();
         let cursor: string | null = null;
         do {
@@ -99,17 +111,17 @@ describe('native web publication driver host', () => {
           const response = await fetch(`${kernelOrigin}/v1/sitemap/${kind}s?${query}`, { redirect: 'manual' });
           expect(response.status).toBe(200);
           const page = (await response.json()) as {
-            items: { id: string; address?: string }[];
+            items: { id: string; canonicalDestination?: { address: string | null } }[];
             next: string | null;
           };
           for (const item of page.items) {
-            published.add(item.id);
-            if (item.address) published.add(item.address);
+            published.add(item.canonicalDestination?.address ?? item.id);
           }
           cursor = page.next;
         } while (cursor !== null);
         for (const { url } of fixture.sitemap[kind].eligible) {
-          const identity = decodeURIComponent(new URL(url).pathname.split('/')[3]!);
+          const parts = new URL(url).pathname.split('/');
+          const identity = decodeURIComponent(parts[3] === 'by-address' ? parts[4]! : parts[3]!);
           expect(published.has(identity)).toBe(true);
         }
       }

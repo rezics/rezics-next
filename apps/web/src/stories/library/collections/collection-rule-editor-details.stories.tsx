@@ -219,7 +219,7 @@ export const NewPrivateDraft: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByLabelText(m.library_collection_title())).toHaveAccessibleDescription(
-      m.library_rule_title_limit(),
+      m.library_collection_text_input_title_help(),
     );
     await expect(canvas.getByText(m.library_rule_private())).toBeVisible();
     await expect(canvas.queryByText(available.rule.releaseDigest)).toBeNull();

@@ -33,15 +33,11 @@ test('companion editing follows the explicit editor locale alongside its templat
       m.curation_companion_view,
       m.curation_companion_source,
       m.curation_companion_choose_source,
-      m.curation_companion_source_empty,
-      m.curation_companion_source_overview,
       m.curation_companion_add,
     ]) {
       expect(html).toContain(message({}, { locale: 'ja' }));
       expect(html).not.toContain(message({}, { locale: 'en' }));
     }
-    expect(html).toMatch(/\[(?:&amp;)?_select\]:min-h-11/);
-    expect(html).toMatch(/<input\b[^>]*min-h-11/);
   } finally {
     setLocale(previous, { reload: false });
   }

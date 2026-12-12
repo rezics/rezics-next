@@ -148,7 +148,7 @@ test('My Books opens the empty original workspace and returns with no discussion
       kind: 'structure',
       revisionId: owner.item.headRevisionId,
     });
-    expect(host.querySelector('.studio-workspace .studio-publication-region')).not.toBeNull();
+    expect(getByRole(host, 'button', { name: 'Prepare and publish' })).toBeTruthy();
     const back = getByRole(host, 'link', { name: 'Open hosted books' });
     await act(async () => back.click());
     const link = await waitFor(() => getByRole(host, 'link', { name: 'The thaw' }));

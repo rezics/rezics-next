@@ -8,6 +8,7 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { FeedItem, HomeFeedResult } from '../src/features/pages/home-feed-read';
 mock.module('cloudflare:workers', () => ({ env: {} }));
+const { storyPostPhotos } = await import('../src/stories/post-photo-fixtures');
 const { PostImageGallery } = await import('../src/threads/post-image-gallery');
 const { HomeFeed } = await import('../src/features/pages/home-feed');
 const { homeFeedItemPresentation } = await import('../src/features/feed/home-feed-item');
@@ -201,7 +202,10 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
 test('only the creation date appears beside the author, with no feed or missing date labels', () => {
   const items = preparedFeedCardReading();
   const discussion = items[1]!;
+  if ('author' in discussion.summary)
+    discussion.summary.author = { displayName: '@mira', handle: 'mira', avatar: null };
   const window = render([{ ...discussion, occurredAt: null }]);
+  expect(window.document.querySelector('[data-feed-card-author] a[href="/en/@mira"]')?.textContent).toBe('@mira');
   const times = [...window.document.querySelectorAll('[data-feed-card-time]')];
   expect(times).toHaveLength(1);
   expect(times[0]!.getAttribute('datetime')).toBe(conversationDiscussion.createdAt);
@@ -263,7 +267,7 @@ test('missing account and reviewed-Subject targets stay unlinked while native Re
   window.happyDOM.abort();
 });
 
-test('1, 10 and 20 rows perform no reads and keep bounded supplied images, title language and image credit', () => {
+test('1, 10 and 20 cards show supplied covers without image credits or extra reads', () => {
   const items = preparedFeedCardReading();
   const work = items[0]!;
   if (!('label' in work.summary)) throw new Error('Prepared work summary missing');
@@ -301,11 +305,9 @@ test('1, 10 and 20 rows perform no reads and keep bounded supplied images, title
       expect(window.document.querySelectorAll('li[data-feed-id]')).toHaveLength(size);
       expect(window.document.querySelectorAll('img').length).toBeLessThanOrEqual(size * 2);
       expect(window.document.querySelector('h2')?.getAttribute('lang')).toBe('ja');
-      expect(window.document.querySelector('[data-cover-credit]')?.textContent).toContain('Prepared artist');
-      expect(window.document.querySelector('[data-cover-credit] a')?.getAttribute('href')).toBe(
-        'https://example.com/credit',
-      );
-      expect(window.document.querySelector('[data-cover-credit]')?.textContent).toContain('CC BY 4.0');
+      expect(window.document.querySelector('img[src*="prepared-image"]')).not.toBeNull();
+      expect(window.document.body.textContent).not.toContain('Prepared artist');
+      expect(window.document.querySelector('a[href="https://example.com/credit"]')).toBeNull();
       for (const [index, row] of [...window.document.querySelectorAll('li[data-feed-id]')].entries()) {
         expect(row.querySelector('a')?.getAttribute('href')).toBe(homeFeedDestination(rows[index]!, 'en'));
       }
@@ -315,20 +317,11 @@ test('1, 10 and 20 rows perform no reads and keep bounded supplied images, title
   } finally {
     globalThis.fetch = previousFetch;
   }
-  work.summary.cover.credit.via.url = 'javascript:alert(1)';
-  const unsafe = render([work]);
-  expect(unsafe.document.querySelector('[data-cover-credit] a')).toBeNull();
-  expect(unsafe.document.body.innerHTML).not.toContain('javascript:');
-  work.summary.cover.credit = { ...work.summary.cover.credit, license: 'CC0-1.0', obligations: [] };
-  const optional = render([work]);
-  expect(optional.document.querySelector('[data-cover-credit]')).toBeNull();
-  optional.happyDOM.abort();
   work.summary.cover = null;
   const retired = render([work]);
   expect(retired.document.body.innerHTML).not.toContain('prepared-image');
   expect(retired.document.body.textContent).not.toContain('Prepared artist');
   expect(retired.document.querySelector('img')).toBeNull();
-  unsafe.happyDOM.abort();
   retired.happyDOM.abort();
 });
 
@@ -510,20 +503,18 @@ test('independent card controls survive long names, row retirement and review-po
 test.each([1, 2, 3, 4, 6])('a gallery of %i photos links the visible tiles to the original post', (count) => {
   const window = new Window({ url: 'https://rezics.example/en' });
   const href = '/en/threads/original?post=reply#post-reply';
-  const images = Array.from({ length: count }, (_, index) => ({
-    alt: `Caption ${index + 1}`,
-    image: {
-      id: `0193e100-0000-7000-8000-00000000001${index}`,
-      containerId: 'prepared',
-      digest: '0'.repeat(64),
-      width: 960,
-      height: 640,
-      variants: [{ format: 'webp' as const, width: 960, height: 640 }],
-      placeholder: null,
-      focalPoint: { x: 0.75, y: 0.5 },
-      credit: null,
-    },
-  }));
+  const photos = storyPostPhotos('0192f3a0-6c1e-7b2a-9d4e-000000000042');
+  const images = Array.from({ length: count }, (_, index) => {
+    const { alt, image } = photos[index % photos.length]!;
+    return {
+      alt,
+      image: {
+        ...image,
+        id: `0193e100-0000-7000-8000-00000000001${index}`,
+        focalPoint: { x: 0.75, y: 0.5 },
+      },
+    };
+  });
   window.document.body.innerHTML = renderToStaticMarkup(<PostImageGallery images={images} locale="en" href={href} />);
   const gallery = window.document.querySelector('[data-slot="post-image-gallery"]')!;
   expect(gallery.querySelectorAll('a')).toHaveLength(Math.min(4, count));
@@ -531,7 +522,7 @@ test.each([1, 2, 3, 4, 6])('a gallery of %i photos links the visible tiles to th
     expect(link.getAttribute('href')).toBe(href);
     const img = link.querySelector('img')!;
     expect(img.alt).toBe(images[index]!.alt);
-    expect(img.classList.contains(count === 1 ? 'object-contain' : 'object-cover')).toBe(true);
+    expect(img.getAttribute('src')).toContain(images[index]!.image.id);
     if (count > 1) expect(img.style.objectPosition).toBe('75% 50%');
   }
   expect(gallery.textContent).toBe(count > 4 ? `+${count - 4}` : '');

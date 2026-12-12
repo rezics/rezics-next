@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { createElement } from 'react';
+import { renderedDocument } from './support/rendered-document';
+import { m } from '../src/paraglide/messages.js';
 import {
   SubjectStreamDirectory,
   selectedStreamDocument,
@@ -77,23 +78,19 @@ test('a selected native stream filters only rendering and leaves the immutable p
 
 test('the native role directory is localized, keyboard reachable and usable without JavaScript', async () => {
   const html = await renderSubject(
-    createElement(SubjectStreamDirectory, { streams: { entries, selected: 'voice' }, document, locale: 'ja' }),
+    <SubjectStreamDirectory streams={{ entries, selected: 'voice' }} document={document} locale="ja" />,
     '/ja/subjects/work/title/credits?node=voice&cursor=opaque&realm=r',
   );
-  const links = [...html.matchAll(/<a\b([^>]*)>([^<]+)<\/a>/g)];
-  expect(links.map(([, , label]) => label)).toEqual(['監督', '声優']);
-  expect(links[0]![1]).not.toContain('aria-current');
-  expect(links[1]![1]).toContain('aria-current="page"');
-  for (const [index, [, attributes]] of links.entries()) {
+  const nav = renderedDocument(html).querySelector('nav')!;
+  expect(nav.getAttribute('aria-label')).toBe(m.subject_relations({}, { locale: 'ja' }));
+  const links = [...nav.querySelectorAll('a[href]')];
+  expect(links.map((link) => link.textContent)).toEqual(['監督', '声優']);
+  expect(links[0]!.hasAttribute('aria-current')).toBe(false);
+  expect(links[1]!.getAttribute('aria-current')).toBe('page');
+  for (const [index, link] of links.entries()) {
     const node = entries[index]!.node;
-    const href = attributes!.match(/href="([^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
-    expect(href).toBe(`/ja/subjects/work/title/credits?node=${node}&realm=r#${node}`);
-    expect(attributes).not.toContain('tabindex="-1"');
-    // A 28px Mira control with a 1px border extends its pointer target 9px on each side.
-    expect(attributes).toContain('min-h-7');
-    expect(attributes).toContain('min-w-7');
-    expect(attributes).toContain('hitbox-[9px]');
-    expect(attributes).toContain('focus-visible:outline-2');
+    expect(link.getAttribute('href')).toBe(`/ja/subjects/work/title/credits?node=${node}&realm=r#${node}`);
+    expect(link.tabIndex).toBe(0);
   }
 });
 

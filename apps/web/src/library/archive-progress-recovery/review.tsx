@@ -125,7 +125,7 @@ export function RecoveryReview({ review, operands }: { review: Review; operands:
   return (
     <section className="space-y-4" aria-label={m.library_archive_progress_review()}>
       <h2 className="text-xl font-semibold">{m.library_archive_progress_review()}</h2>
-      <p className="font-medium" role="status">
+      <p className="font-medium" role={review.applicable ? 'status' : 'alert'}>
         {review.recovery === 'complete'
           ? m.library_archive_present_review_complete()
           : review.recovery === 'partial'
@@ -205,18 +205,12 @@ export function RecoveryReview({ review, operands }: { review: Review; operands:
       {review.current.mode === 'completed_units' || review.completedUnits.length ? (
         <section className="space-y-3" aria-label={m.library_archive_progress_units()}>
           <h3 className="font-semibold">{m.library_archive_progress_units()}</h3>
-          <p>
-            {review.historical.episodeCompletedCount === undefined
-              ? m.library_archive_progress_count_unknown()
-              : m.library_archive_progress_unit_help({ count: review.historical.episodeCompletedCount })}
-          </p>
           <ol role="list" className="divide-y divide-border">
             {review.completedUnits.map((unit, index) => (
               <li key={unit.unitId} className="min-w-0 py-3">
                 <p>
                   {m.library_archive_present_item({ number: index + 1 })} · {admissionLabel(unit.admission)}
                 </p>
-                <p className="text-sm text-muted-foreground">{m.library_archive_present_title_unavailable()}</p>
                 <EvidenceDetails value={unit} />
               </li>
             ))}
@@ -233,7 +227,6 @@ export function RecoveryReview({ review, operands }: { review: Review; operands:
           </ul>
         </section>
       ) : null}
-      {!review.applicable ? <p role="alert">{m.library_archive_present_review_unsupported()}</p> : null}
       <EvidenceDetails title={m.library_archive_progress_exact()} value={{ review, operands }} />
     </section>
   );
@@ -278,7 +271,6 @@ export function RecoveryResult({
       {outcome ? <p>{m.library_archive_present_steps({ count: outcome.acceptedSteps })}</p> : null}
       {unreconciled ? null : (
         <>
-          <p>{m.library_archive_progress_accepted()}</p>
           {session ? (
             <>
               <dl className="grid gap-3 sm:grid-cols-2">
@@ -306,7 +298,7 @@ export function RecoveryResult({
                   <Fact title={m.library_progress_units()}>{session.completedUnitCount}</Fact>
                 )}
               </dl>
-              <p className="text-sm">{meaning ? unitLabel(meaning) : m.library_progress_unit_unspecified()}</p>
+              {meaning ? <p className="text-sm">{unitLabel(meaning)}</p> : null}
               {session.measures
                 ?.filter((measure) => session.mode !== 'scalar_amount' || measure.unit !== session.unit)
                 .map((measure, index) => (

@@ -60,10 +60,12 @@ navigate after their admission retires.
 
 Decision: the mounted review header consumes only the official installed `ReadingPageResponse.reviewContext`. It links
 the current disclosed subject and each exact published citation through the existing subject and exact-revision
-readers, preserving source post, source revision, question and vote revision as independent identities. Subject
+readers, preserving source post, source revision, question and vote revision as independent identities.
+A single attached Subject with the same ID and displayed title supplies the link and keeps its question action. Subject
 overview addresses use the shared slug from definitions; the header does not import Web's private subject-href module.
-Historical question labels and scales remain unavailable; no second history reader or lifetime host is added. Private-page
-redaction removes review context with the posts and current activity.
+Keep the published units visible. Explain historical scale limits beside the inspected revision and any
+current scale. Repeat units inside inspection only when several citations need to be distinguished.
+Private-page redaction removes review context with the posts and current activity.
 
 The disclosure uses `browserObservation` and `subscribeCache` with a retiring lease scoped to the mounted page.
 Invalidation or fetching, equal session replacement, remount and an observed away-and-back session transition retire

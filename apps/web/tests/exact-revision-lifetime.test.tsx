@@ -151,6 +151,7 @@ const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanst
 const { createMemoryHistory, createRootRouteWithContext, createRouter, Outlet, RouterProvider } =
   await import('@tanstack/react-router');
 const { createRoot } = await import('react-dom/client');
+const exactView = spyOn(await import('../src/threads/exact-revision-view'), 'ExactRevisionView');
 const { Route } = await import('../src/routes/posts/$id.revisions.$revisionId');
 const { AcceptedAnswerCard } = await import('../src/threads/accepted-answer-card');
 const { ExactRevisionCaller } = await import('../src/threads/exact-revision-caller');
@@ -242,11 +243,9 @@ async function mount({
       (item) => item.textContent?.trim() === m.exact_revision_retry(),
     );
     expect(button).toBeDefined();
-    const propsKey = Object.getOwnPropertyNames(button!).find((key) => key.startsWith('__reactProps$'));
-    expect(propsKey).toBeDefined();
-    const props = (button as unknown as Record<string, { onClick?: () => void }>)[propsKey!];
-    expect(typeof props.onClick).toBe('function');
-    return props.onClick!;
+    const retry = exactView.mock.calls.at(-1)?.[0].onRetry;
+    expect(retry).toBeFunction();
+    return retry!;
   };
   const hiddenNow = () => {
     for (const text of hidden) expect(host.innerHTML).not.toContain(text);
@@ -257,6 +256,7 @@ async function mount({
     await act(async () => activeRoot.unmount());
     router.history.destroy();
     client.clear();
+    exactView.mockClear();
     host.remove();
   };
   return {
@@ -345,8 +345,9 @@ test('actual exact route keeps healthy anonymous and signed-in reads and an expl
   try {
     expect(reads[0]!.data.credentialMode).toBe('session');
     await viewer.settle(0, problem);
-    expect(viewer.host.querySelector('button')?.textContent).toContain(m.exact_revision_retry());
-    const clickRetry = viewer.host.querySelector<HTMLButtonElement>('button')!;
+    const clickRetry = [...viewer.host.querySelectorAll('button')].find(
+      (button) => button.textContent === m.exact_revision_retry(),
+    )!;
     await act(async () => {
       clickRetry.click();
       await new Promise((resolve) => setTimeout(resolve, 0));

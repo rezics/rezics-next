@@ -1,17 +1,14 @@
 import { expect } from 'bun:test';
+import type { FeedPage } from '@rezics/client';
 import type { Page } from 'playwright';
+import { m } from '../../src/paraglide/messages.js';
+import { threadLocation } from '../../src/threads/thread-href.ts';
 import { publishCharacterThread, type ReadingFixture } from './linked-reading-fixture.ts';
 import { clickVote } from './linked-reading-reaction.ts';
 import { fixtureKey, nativeFollowingJson } from './native-following-fixture.ts';
 import type { NativeWebStack } from './stack.ts';
 
 type Thread = ReadingFixture['thread'];
-type Feed = {
-  feedItems: { source: string; key: { kind: string; id: string } }[];
-  next: string | null;
-  sources: { following: string };
-};
-
 type Step = (action: string, run: () => Promise<void>) => Promise<void>;
 
 /** The fixture author publishes after the follow. Only production delivery can fill this reader's inbox. */
@@ -36,9 +33,9 @@ export async function prepareFollowing(stack: NativeWebStack, fixture: ReadingFi
     const query = new URLSearchParams({ stream: 'following', limit: '20' });
     if (cursor !== undefined) query.set('cursor', cursor);
     attempts++;
-    return nativeFollowingJson<Feed>(stack, 'bob', `/v1/feedItems?${query}`);
+    return nativeFollowingJson<FeedPage>(stack, 'bob', `/v1/feedItems?${query}`);
   };
-  const matches = (page: Feed, threads: Thread[]) =>
+  const matches = (page: FeedPage, threads: Thread[]) =>
     page.sources.following === 'ready' &&
     threads.every((thread, i) => {
       const row = page.feedItems[i];
@@ -80,33 +77,29 @@ export async function followAndReturn(
   step: Step,
 ) {
   const home = page.locator('[data-home-feed-mounted="true"]');
-  const following = home.getByRole('button', { name: 'Following', exact: true });
+  const following = home.getByRole('button', { name: m.home_feed_following({}, { locale: 'en' }), exact: true });
   const rows = home.locator('[data-feed-source="following"]');
   const title = (thread: Thread) => rows.getByRole('link', { name: thread.title, exact: true });
   const target = newest[(device === 'phone' ? 10 : 14) + visit]!;
   const link = title(target);
-  const first = async () => {
-    await title(newest[0]!).waitFor({ state: 'visible' });
+  const homeUrl = page.url();
+  const expectThreads = async (threads: Thread[]) => {
+    await title(threads[0]!).waitFor({ state: 'visible' });
+    expect(page.url()).toBe(homeUrl);
     expect(await following.getAttribute('aria-pressed')).toBe('true');
-    expect(await rows.count()).toBe(20);
-    const ids = await rows.evaluateAll((cells) =>
-      cells.map(
-        (node) =>
-          node
-            .querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]')
-            ?.pathname.split('/threads/')[1]
-            ?.split('/')[0],
-      ),
+    const destinations = await rows.evaluateAll((cells) =>
+      cells.map((node) => node.querySelector('a[data-content-item-link="home-activity"]')?.getAttribute('href')),
     );
-    expect(ids).toEqual(newest.slice(0, 20).map(({ id }) => id));
+    expect(destinations).toEqual(threads.map((thread) => threadLocation('en', thread)));
   };
+  const first = () => expectThreads(newest.slice(0, 20));
   await step('following', async () => {
     await following.click();
     await first();
   });
   await step('next', async () => {
-    await home.getByRole('button', { name: 'Next page', exact: true }).click();
-    await title(newest[20]!).waitFor({ state: 'visible' });
+    await home.getByRole('button', { name: m.library_next_page({}, { locale: 'en' }), exact: true }).click();
+    await expectThreads(newest.slice(20));
     expect(await link.count()).toBe(0);
   });
   await step('previous', async () => {
@@ -126,7 +119,7 @@ export async function followAndReturn(
   await step('thread', async () => {
     if (device === 'desktop') await link.press('Enter');
     else await link.tap();
-    await page.waitForURL((url) => url.pathname.includes(`/threads/${target.id}/`));
+    await page.waitForURL(new URL(threadLocation('en', target), homeUrl).href);
     await page.locator(`#post-${target.firstPost.id}`).waitFor({ state: 'visible' });
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   });
@@ -137,12 +130,12 @@ export async function followAndReturn(
         .locator(`#post-${target.firstPost.id} [data-slot="reactions"] button[aria-label^="Upvote"]`)
         .first();
       await clickVote(page, choice, device);
-      const current = await nativeFollowingJson<{ thread: { viewerReaction: string | null } }>(
+      const current = await nativeFollowingJson<{ thread: { id: string; viewerReaction: string | null } }>(
         stack,
         'bob',
         `/v1/threads/${target.id}`,
       );
-      expect(current.thread.viewerReaction).toBe('upvote');
+      expect(current.thread).toMatchObject({ id: target.id, viewerReaction: 'upvote' });
     });
   } catch (error) {
     // A vote failure must not erase the independent Back, focus and scroll observations.

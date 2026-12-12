@@ -1,4 +1,4 @@
-import { chooseSelect } from './select-interaction';
+import { chooseSelect } from './support/select';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
@@ -237,24 +237,17 @@ async function mount() {
   };
   const submitCallback = () => {
     const form = host.querySelector('form')!;
-    const key = Object.getOwnPropertyNames(form).find((name) => name.startsWith('__reactProps$'))!;
-    const handler = key
-      ? (form as unknown as Record<string, { onSubmit?: (event: { preventDefault(): void }) => unknown }>)[key]
-          ?.onSubmit
-      : undefined;
-    return (
-      handler ??
-      ((event: { preventDefault(): void }) => {
-        event.preventDefault();
-        form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-      })
-    );
+    // Happy DOM proxies form keys. Retain this visit's handler for replay after the form is disconnected.
+    const key = Object.getOwnPropertyNames(form.querySelector('button')!).find((name) =>
+      name.startsWith('__reactProps$'),
+    )!;
+    return (form as unknown as Record<string, { onSubmit(event: { preventDefault(): void }): void }>)[key]!.onSubmit;
   };
   const submit = (twice = false) =>
     act(async () => {
-      const callback = submitCallback();
-      callback({ preventDefault() {} });
-      if (twice) callback({ preventDefault() {} });
+      const form = host.querySelector('form')!;
+      form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+      if (twice) form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     });
   const button = (label: string) => [...host.querySelectorAll('button')].find((node) => node.textContent === label)!;
   const click = (label: string) =>

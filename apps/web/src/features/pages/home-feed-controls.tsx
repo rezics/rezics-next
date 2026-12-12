@@ -46,7 +46,6 @@ export function HomeFeedControls({
   panelRef,
   selections,
   onClear,
-  legacySummary,
   children,
 }: {
   locale: string;
@@ -61,8 +60,6 @@ export function HomeFeedControls({
   panelRef: RefObject<HTMLDivElement | null>;
   selections: readonly Selection[];
   onClear?: (() => void) | undefined;
-  /** Compatibility for prepared reading/recovery callers; the native adapter uses typed selections. */
-  legacySummary?: readonly ReactNode[] | undefined;
   children: ReactNode;
 }) {
   const options = { locale: locale as Locale };
@@ -186,7 +183,6 @@ export function HomeFeedControls({
     };
   }, [open]);
   const streamLabel = stream === 'following' ? m.home_feed_following({}, options) : m.nav_home({}, options);
-  const context = selections.length ? m.home_filter_context({ stream: streamLabel }, options) : streamLabel;
   return (
     <div ref={wrapper} className="relative min-w-0">
       <div className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-1 border-b border-border">
@@ -237,25 +233,11 @@ export function HomeFeedControls({
           </Button>
         ) : null}
       </div>
-      {/* Keep the summary in the branch made inert when the phone sheet opens, even before the first selection. */}
-      <div className="space-y-2 pt-3 empty:hidden">
-        {selections.length || legacySummary?.length ? (
-          <h2 className="sr-only">{m.refinement_selected({}, options)}</h2>
-        ) : null}
-        {selections.length ? (
+      {!open && selections.length > 0 && (
+        <div className="pt-3">
           <HomeFeedFilterSummary selections={selections} locale={locale} onClear={onClear} fallback={trigger} />
-        ) : null}
-        {legacySummary?.length ? (
-          <ul
-            aria-label={m.refinement_selected({}, options)}
-            className="flex flex-wrap gap-2 text-sm text-muted-foreground"
-          >
-            {legacySummary.map((label, index) => (
-              <li key={index}>{label}</li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
+        </div>
+      )}
       {open && phone ? (
         <div
           data-home-filter-backdrop
@@ -299,9 +281,12 @@ export function HomeFeedControls({
       >
         <div className="shrink-0 space-y-2 border-b border-border p-4">
           <div className="flex items-start justify-between gap-3">
-            <h2 id={`${id}-title`} className="pt-2 text-base font-semibold">
-              {m.home_filter_title({}, options)}
-            </h2>
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 pt-2">
+              <h2 id={`${id}-title`} className="text-base font-semibold">
+                {m.home_filter_title({}, options)}
+              </h2>
+              {signedIn && onSelect && <span className="text-sm text-muted-foreground">{streamLabel}</span>}
+            </div>
             <Button
               ref={close}
               type="button"
@@ -322,15 +307,11 @@ export function HomeFeedControls({
         >
           <HomeFilterDialogContext.Provider value={popup}>{children}</HomeFilterDialogContext.Provider>
         </div>
-        <div className="max-h-[28dvh] shrink-0 space-y-2 overflow-y-auto border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <p className="text-sm text-muted-foreground">{context}</p>
-          {selections.length ? (
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold">{m.refinement_selected({}, options)}</h3>
-              <HomeFeedFilterSummary selections={selections} locale={locale} onClear={onClear} fallback={close} />
-            </div>
-          ) : null}
-        </div>
+        {open && selections.length > 0 && (
+          <div className="max-h-[28dvh] shrink-0 overflow-y-auto border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <HomeFeedFilterSummary selections={selections} locale={locale} onClear={onClear} fallback={close} />
+          </div>
+        )}
       </div>
     </div>
   );

@@ -7,7 +7,8 @@ import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { DocumentBody } from '../../../document-body';
 import { Byline } from '../../../threads/byline';
-import { ReplyButton, ReplyContext, ReplyParentReader, type ReplyParents } from '../../../threads/reply-context';
+import { OpeningPostReply, ReplyContext, ReplyParentReader, type ReplyParents } from '../../../threads/reply-context';
+import { mountedReplyEditor } from './reply-editor-interaction';
 import { ThreadReplyComposer } from '../../../threads/reply-context-composer';
 import type { ReplyCommand } from '../../../threads/reply-context-intent';
 import type { ReplyParentResult } from '../../../threads/reply-parent-read';
@@ -89,7 +90,7 @@ function Controls() {
           <ContentItemFrame className="min-w-0 space-y-3 p-3">
             <Byline author={author} createdAt={post.createdAt} now={post.createdAt} />
             <DocumentBody document={fromPlainText('The parent document stays a complete document.', 'blocks')} />
-            <ReplyButton disabled={pending} onReply={() => select(post.id)} />
+            <OpeningPostReply disabled={pending} onReply={() => select(post.id)} />
           </ContentItemFrame>
         </li>
       </ol>
@@ -149,12 +150,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function checkControl(control: HTMLElement) {
+function checkControl(control: HTMLElement, minimum = matchMedia('(max-width: 639px)').matches ? 44 : 32) {
   control.scrollIntoView({ block: 'center' });
   const box = control.getBoundingClientRect();
-  expect(getComputedStyle(control).minHeight).toBe('24px');
-  expect(box.height).toBeGreaterThanOrEqual(24);
-  expect(getComputedStyle(control).whiteSpace).toBe('normal');
+  expect(box.height).toBeGreaterThanOrEqual(minimum);
   expect(control.scrollWidth).toBeLessThanOrEqual(control.clientWidth + 1);
   const centerX = (box.left + box.right) / 2;
   for (const y of [box.top + 1, box.bottom - 1]) {
@@ -174,7 +173,7 @@ export const CompleteControls: Story = {
     await expect(new Set(ids).size).toBe(3);
     ids.forEach((regionId) => remoteIds.forEach((parentId) => expect(regionId).not.toContain(parentId)));
     await expect(read).not.toHaveBeenCalled();
-    toggles.forEach(checkControl);
+    toggles.forEach((toggle) => checkControl(toggle));
     await expect(toggles[2]!.getBoundingClientRect().height).toBeGreaterThan(
       toggles[0]!.getBoundingClientRect().height,
     );
@@ -218,14 +217,10 @@ export const CompleteControls: Story = {
 
     const region = canvas.getByRole('region', { name: m.thread_reply_label() });
     const composer = within(region);
-    const editor = await waitFor(() => {
-      const node = composer.getByRole('textbox', { name: m.thread_reply_label() });
-      expect(node).toHaveClass('ProseMirror');
-      return node;
-    });
+    const editor = await mountedReplyEditor(composer);
     const form = region.querySelector('form');
     const reply = canvas.getByRole('button', { name: m.thread_reply_to_post() });
-    checkControl(reply);
+    checkControl(reply, 32);
     reply.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(editor).toHaveFocus());

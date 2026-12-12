@@ -87,7 +87,14 @@ export function OwnVotesInspection({
                   aria-expanded={selected}
                   aria-controls={selected ? editorId : undefined}
                   disabled={disabled}
-                  onClick={() => onSelect(entry)}
+                  onClick={(event) => {
+                    if (!selected) {
+                      onSelect(entry);
+                      return;
+                    }
+                    const panel = event.currentTarget.ownerDocument.getElementById(editorId);
+                    panel?.querySelector<HTMLElement>('input:enabled, button:enabled, summary')?.focus();
+                  }}
                 >
                   {m.library_my_ratings_inspect()}
                 </Button>

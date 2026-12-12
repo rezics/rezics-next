@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
+import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
 import { Bell, Flag, Gavel, MapPin, MessageCircleReply } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import type { ResolvedInboxPage } from './inbox-read';
@@ -18,11 +18,9 @@ export type InboxNoticeActorInput = {
 export type InboxNoticeActorPresentation = {
   label: string;
   actorId: string | null;
-  avatarUrl: string | null;
   initials: string;
   handle: string | null;
   hasAvatar: boolean;
-  unavailable: boolean;
 };
 
 /** Resolve native and retained fixture actor states once for both Inbox views. */
@@ -51,12 +49,9 @@ export function inboxNoticeActorPresentation(
   return {
     label,
     actorId,
-    // Closed native actors carry avatarUrl: null; stored profile URLs are never admitted media.
-    avatarUrl: null,
     initials: initialsFor(initialSource),
     handle: available ? actor.handle : null,
     hasAvatar: available || (!actor && !hiddenLegacy && actorId !== null),
-    unavailable: actor ? actor.state === 'withheld' : hiddenLegacy,
   };
 }
 
@@ -76,7 +71,6 @@ export function InboxNoticeActorVisual({
   if (presentation.hasAvatar)
     return (
       <Avatar aria-hidden="true" size={size} className={avatarClassName}>
-        {presentation.avatarUrl ? <AvatarImage src={presentation.avatarUrl} alt="" /> : null}
         <AvatarFallback>{presentation.initials}</AvatarFallback>
       </Avatar>
     );

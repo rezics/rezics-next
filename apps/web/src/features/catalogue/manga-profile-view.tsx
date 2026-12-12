@@ -639,7 +639,7 @@ function MangaCreate({
                   }
                 }}
               >
-                {m.correction_retry({}, o)}
+                {m.catalogue_retry_loading_result({}, o)}
               </Button>
             </>
           )}
@@ -997,6 +997,7 @@ function MangaCreate({
             className="min-w-0 space-y-3 py-4 [&_a]:inline-flex [&_a]:items-center [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-2 [&_a]:focus-visible:outline-ring"
           >
             <EditorFailure locale={locale} reason={failure.reason} />
+            {failure.reason === 'unavailable' && request.current && <p>{m.catalogue_create_uncertain({}, o)}</p>}
             {!!failure.errors?.length && (
               <ul className="list-disc ps-5">
                 {feedback.map((error, index) => (
@@ -1067,7 +1068,7 @@ function MangaCreate({
             {busy
               ? m.catalogue_create_saving({}, o)
               : request.current
-                ? m.correction_retry({}, o)
+                ? m.catalogue_create_retry({}, o)
                 : currentReview
                   ? m.manga_title({}, o)
                   : m.manga_create_review({}, o)}

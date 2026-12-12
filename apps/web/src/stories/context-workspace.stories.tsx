@@ -584,8 +584,8 @@ function ReaderExample({
 }
 async function readTechnicalDetails({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
-  await expect((await canvas.findAllByText(m.ctx_reader_settings_selected()))[0]).toBeVisible();
-  const summary = canvas.getAllByText(m.ctx_reader_settings_details())[0]!;
+  const summary = (await canvas.findAllByText(m.ctx_reader_settings_details()))[0]!;
+  await expect(summary).toBeVisible();
   const details = summary.closest('details')!;
   await expect(details).not.toHaveAttribute('open');
   await expect(within(details).getByText(longSettingsId)).not.toBeVisible();

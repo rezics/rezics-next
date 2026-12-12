@@ -103,11 +103,13 @@ test('returns retain bounded current addresses, focus only disclosed row keys, a
   if (!initial.ok || !initial.stream) throw new Error('Expected the current appearances stream');
   const firstPage = { ...initial, next: 'opaque-next' };
   const reads: (string | undefined)[] = [];
+  let unavailable = true;
   const savedVisits: Visit[] = [];
   const transport = {
     ...fixture.transport,
     read: async (_stream?: string, cursor?: string) => {
       reads.push(cursor);
+      if (unavailable) return { ok: false, reason: 'unavailable' } as const;
       return cursor ? { ...initial, rows: initial.rows.slice(1), next: null } : firstPage;
     },
   };
@@ -125,20 +127,30 @@ test('returns retain bounded current addresses, focus only disclosed row keys, a
         saveVisit: (value: Visit) => savedVisits.push(value),
       }),
     );
-    const target = host.querySelector<HTMLElement>('[data-relationship-row="0"] a[href*="/subjects/"]');
-    if (!target) throw new Error('Expected a disclosed target link');
-    await act(async () => {
-      const click = new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
-      click.preventDefault();
-      target.dispatchEvent(click);
-    });
-    expect(savedVisits.at(-1)?.focus).toEqual({ holder: appearanceWorkA, statement: firstPage.rows[0]?.statementId });
-    expect(savedVisits.at(-1)?.cursors).toEqual([null]);
+    const first = host.querySelector('[data-relationship-row="0"]')!;
+    const work = first.querySelector<HTMLAnchorElement>(`a[href*="${appearanceWorkA}"]`)!;
+    const role = first.querySelector<HTMLAnchorElement>('[data-appearance-role] a')!;
+    for (const target of [work, role]) {
+      target.addEventListener('click', (event) => event.preventDefault(), { once: true });
+      await act(async () => target.click());
+    }
+    expect(savedVisits).toHaveLength(2);
+    for (const saved of savedVisits) {
+      expect(saved.focus).toEqual({ holder: appearanceWorkA, statement: firstPage.rows[0]?.statementId });
+      expect(saved.cursors).toEqual([null]);
+    }
     await act(async () => findButton(host, m.character_relationships_more()).click());
     expect(reads).toEqual(['opaque-next']);
+    expect(host.querySelector('[role=alert]')?.textContent).toContain(m.configured_list_recovery_unavailable());
+    expect(host.querySelector('[data-relationship-row]')).toBeNull();
+    expect(savedVisits.at(-1)?.cursors).toEqual([null]);
+    unavailable = false;
+    await act(async () => findButton(host, m.subject_section_retry()).click());
+    expect(reads).toEqual(['opaque-next', 'opaque-next']);
+    expect(host.querySelector('[data-relationship-row]')?.textContent).toContain('Autumn work');
     expect(savedVisits.at(-1)?.cursors).toEqual([null, 'opaque-next']);
     await act(async () => findButton(host, m.character_relationships_previous()).click());
-    expect(reads).toEqual(['opaque-next', undefined]);
+    expect(reads).toEqual(['opaque-next', 'opaque-next', undefined]);
     expect(savedVisits.at(-1)?.index).toBe(0);
   });
 
@@ -186,6 +198,28 @@ test('returns retain bounded current addresses, focus only disclosed row keys, a
     );
     expect(host.textContent).toContain(m.character_relationships_return_changed());
     expect(findButton(host, m.character_relationships_return_current())).toBeTruthy();
+  });
+
+  const interrupted = await characterRelationshipsFixture('unreadable').read();
+  if (!interrupted.ok || !interrupted.independentlyUnreadable) throw new Error('Expected an unavailable list');
+  await withHost(async (host, render) => {
+    await render(
+      h(CharacterRelationshipsView, {
+        id: fixture.id,
+        locale: 'en',
+        transport: fixture.transport,
+        search: fixture.search,
+        initial: interrupted,
+        origin,
+        visit: presentVisit,
+      }),
+    );
+    expect(host.textContent).not.toContain(m.character_relationships_return_changed());
+    expect(host.textContent).not.toContain(m.character_relationships_empty());
+    await act(async () => findButton(host, m.candidate_reload()).click());
+    const selected = host.querySelector('[data-relationship-row][data-selected=true]');
+    expect(selected?.textContent).toContain('Spring work');
+    expect(host.textContent).not.toContain(m.character_relationships_return_changed());
   });
 
   const concealed = characterRelationshipsFixture('spoiler');

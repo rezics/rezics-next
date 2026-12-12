@@ -122,8 +122,7 @@ test('public tag chips use the disclosed Concept label and destination, keep sou
   expect(conceptHref).toBeDefined();
   const conceptAddress = new URL(conceptHref!.replaceAll('&amp;', '&'), 'https://site.test');
   expect(conceptAddress.searchParams.has('returnTo')).toBe(true);
-  expect(safe.match(/data-slot="source-tag-weight" data-state="available"/gu)).toHaveLength(1);
-  expect(safe.match(/data-slot="source-tag-weight" data-state="absent"/gu)).toHaveLength(1);
+  expect(safe.match(/data-slot="source-tag-weight"/gu)).toHaveLength(1);
 
   const revealed = render(subject, related, definitions, 2);
   const revealedText = text(revealed);

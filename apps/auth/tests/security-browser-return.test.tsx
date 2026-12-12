@@ -112,7 +112,7 @@ test.each(['password', 'prompt'])('departure retires %s and reloads private revi
   }
   expect(host.querySelector('fieldset')).toBeNull();
   expect(inventories).toEqual(['clients', 'consents', 'clients', 'consents']);
-  expect(host.textContent).not.toContain(m.auth_security_passkey_added());
+  expect(host.textContent).not.toContain(m.auth_security_passkey_history_acknowledged());
 });
 
 test.each([false, true])(

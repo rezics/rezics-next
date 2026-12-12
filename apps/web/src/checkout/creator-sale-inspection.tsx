@@ -7,7 +7,6 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { CreatorSale } from './creator-sales';
 import { creatorSaleDestinations, creatorSaleStatementDestination } from './creator-sale-destinations';
-import { CreatorSaleReturn } from './creator-sale-return';
 import { formatMinorAmount } from './money';
 
 export function creatorSaleSettlementLabel(settlement: CreatorSale['settlement']): string {
@@ -17,19 +16,48 @@ export function creatorSaleSettlementLabel(settlement: CreatorSale['settlement']
   return m.creator_sales_unknown();
 }
 
-function settlementMeaning(settlement: CreatorSale['settlement']): string {
+export function settlementMeaning(settlement: CreatorSale['settlement']): string {
   if (settlement === 'paid') return m.creator_sale_paid_detail();
   if (settlement === 'pending') return m.creator_sale_pending_detail();
   if (settlement === 'failed') return m.creator_sale_failed_detail();
   return m.creator_sale_unknown_detail();
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+export function SaleFact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0 space-y-1">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="min-w-0 select-text whitespace-pre-wrap [overflow-wrap:anywhere]">{children}</dd>
     </div>
+  );
+}
+
+export function SaleUnitDetails({ sale, references = false }: { sale: CreatorSale; references?: boolean }) {
+  return (
+    <details className="min-w-0 border-t border-border pt-3">
+      <NativeDisclosureSummary className="cursor-pointer font-medium">
+        {m.creator_review_historical_detail()}
+      </NativeDisclosureSummary>
+      <dl className="grid min-w-0 gap-4 pt-4 sm:grid-cols-2">
+        <SaleFact label={m.creator_sale_raw_amount()}>
+          <span className="font-mono">{sale.unitAmountMinor}</span>
+        </SaleFact>
+        {sale.moneyUnit && (
+          <>
+            <SaleFact label={m.creator_review_unit_system()}>{sale.moneyUnit.system}</SaleFact>
+            <SaleFact label={m.creator_review_unit_version()}>{sale.moneyUnit.factsVersion}</SaleFact>
+            <SaleFact label={m.creator_review_unit_digits()}>{sale.moneyUnit.exponent}</SaleFact>
+          </>
+        )}
+        {references && (
+          <>
+            <SaleFact label={m.creator_sale_work_reference()}>{sale.targetSubjectId}</SaleFact>
+            <SaleFact label={m.creator_sale_offer_reference()}>{sale.offerId}</SaleFact>
+          </>
+        )}
+        <SaleFact label={m.creator_review_creation_observation()}>{sale.createdAt}</SaleFact>
+      </dl>
+    </details>
   );
 }
 
@@ -40,11 +68,10 @@ type Props = {
   isCurrent: () => boolean;
   prepareDeparture?: ((href: string) => boolean) | undefined;
   returned?: boolean | undefined;
-  cursor?: string | undefined;
 };
 
 /** One supplied historical observation. Opening, copying and link preparation perform no reads. */
-export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareDeparture, returned, cursor }: Props) {
+export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareDeparture, returned }: Props) {
   const statements = useCreatorStatementAccess();
   const heading = useRef<HTMLHeadingElement>(null);
   const live = useRef({ isCurrent, mounted: true, attempt: 0 });
@@ -60,7 +87,7 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
     };
   }, []);
   const destinations = creatorSaleDestinations(sale, locale);
-  const amount = formatMinorAmount(locale, sale.currency, sale.unitAmountMinor, sale.moneyUnit);
+  const amount = formatMinorAmount(locale, sale.currency, sale.unitAmountMinor, sale.moneyUnit, 'summary');
   const referenceLabel =
     referenceKind === 'sale'
       ? m.creator_sales_reference()
@@ -85,7 +112,7 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
           `${m.creator_sale_offer_reference()}: ${sale.offerId}`,
           `${m.creator_sale_work_reference()}: ${sale.targetSubjectId}`,
           `${m.creator_review_creation_observation()}: ${sale.createdAt}`,
-          `${m.creator_sale_unit_price()}: ${amount ?? m.statements_amount_unavailable()}`,
+          `${m.creator_sale_unit_price()}: ${formatMinorAmount(locale, sale.currency, sale.unitAmountMinor, sale.moneyUnit) ?? m.statements_amount_unavailable()}`,
           `${m.creator_sale_currency()}: ${sale.currency.toUpperCase()}`,
           `${m.creator_sale_raw_amount()}: ${sale.unitAmountMinor}`,
           `${m.creator_sale_tax()}: ${sale.taxBehavior === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}`,
@@ -141,11 +168,15 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
         <p className="whitespace-pre-wrap font-medium [overflow-wrap:anywhere]">{sale.title}</p>
         <p className="text-sm text-muted-foreground">{m.creator_review_recorded_title_hint()}</p>
         <dl className="grid min-w-0 gap-4 pt-2 sm:grid-cols-2">
-          <Fact label={m.creator_sale_unit_price()}>
+          <SaleFact label={m.creator_sale_unit_price()}>
             <span className="text-xl font-semibold tabular-nums">{amount ?? m.statements_amount_unavailable()}</span>
-          </Fact>
-          <Fact label={m.creator_sale_currency()}>{sale.currency.toUpperCase()}</Fact>
+          </SaleFact>
+          <SaleFact label={m.creator_sale_currency()}>{sale.currency.toUpperCase()}</SaleFact>
+          <SaleFact label={m.creator_sale_tax()}>
+            {sale.taxBehavior === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
+          </SaleFact>
         </dl>
+        {!sale.moneyUnit && <p className="text-sm text-muted-foreground">{m.creator_sale_unit_unknown()}</p>}
       </div>
       {returned && (
         <p role="status" className="text-sm">
@@ -160,52 +191,13 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
         <p className="text-sm text-muted-foreground">{settlementMeaning(sale.settlement)}</p>
         <p className="text-sm text-muted-foreground">{m.creator_sale_statements_hint()}</p>
       </section>
-      <CreatorSaleReturn returned={returned} locale={locale} cursor={cursor} orderId={sale.orderId} />
-      <section className="space-y-3 border-t pt-4" aria-labelledby="creator-sale-terms">
-        <h3 id="creator-sale-terms" className="font-medium">
-          {m.creator_sale_terms()}
-        </h3>
-        <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
-          <Fact label={m.creator_sale_raw_amount()}>
-            <span className="font-mono">{String(sale.unitAmountMinor)}</span>
-          </Fact>
-          <Fact label={m.creator_sale_tax()}>
-            {sale.taxBehavior === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
-          </Fact>
-        </dl>
-        <p className="text-sm text-muted-foreground">
-          {sale.moneyUnit
-            ? m.creator_sale_unit_known({ digits: sale.moneyUnit.exponent })
-            : m.creator_sale_unit_unknown()}
-        </p>
-      </section>
-      <details className="min-w-0 border-t border-border pt-3">
-        <NativeDisclosureSummary className="cursor-pointer font-medium">
-          {m.creator_review_historical_detail()}
-        </NativeDisclosureSummary>
-        <div className="space-y-4 pt-4">
-          <p className="text-sm text-muted-foreground">{m.creator_review_historical_terms_hint()}</p>
-          <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
-            <Fact label={m.creator_review_unit_system()}>
-              {sale.moneyUnit?.system ?? m.creator_review_metadata_unknown()}
-            </Fact>
-            <Fact label={m.creator_review_unit_version()}>
-              {sale.moneyUnit?.factsVersion ?? m.creator_review_metadata_unknown()}
-            </Fact>
-            <Fact label={m.creator_review_unit_digits()}>
-              {sale.moneyUnit ? String(sale.moneyUnit.exponent) : m.creator_review_metadata_unknown()}
-            </Fact>
-            <Fact label={m.creator_review_observation_timezone()}>UTC</Fact>
-          </dl>
-          <p className="text-sm text-muted-foreground">{m.creator_review_timestamp_hint()}</p>
-        </div>
-      </details>
+      <SaleUnitDetails sale={sale} />
       <section className="space-y-3 border-t pt-4" aria-labelledby="creator-sale-identities">
         <h3 id="creator-sale-identities" className="font-medium">
           {m.creator_sale_identities()}
         </h3>
         <dl className="space-y-4">
-          <Fact label={m.order_ordered_at()}>
+          <SaleFact label={m.order_ordered_at()}>
             <time dateTime={sale.createdAt}>
               {new Intl.DateTimeFormat(locale, {
                 dateStyle: 'full',
@@ -213,17 +205,16 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
                 timeZone: 'UTC',
               }).format(new Date(sale.createdAt))}
             </time>
-            <span className="block font-mono text-sm">{sale.createdAt}</span>
-          </Fact>
-          <Fact label={m.creator_sales_reference()}>
+          </SaleFact>
+          <SaleFact label={m.creator_sales_reference()}>
             <span className="font-mono">{sale.orderId}</span>
-          </Fact>
-          <Fact label={m.creator_sale_offer_reference()}>
+          </SaleFact>
+          <SaleFact label={m.creator_sale_offer_reference()}>
             <span className="font-mono">{sale.offerId}</span>
-          </Fact>
-          <Fact label={m.creator_sale_work_reference()}>
+          </SaleFact>
+          <SaleFact label={m.creator_sale_work_reference()}>
             <span className="font-mono">{sale.targetSubjectId}</span>
-          </Fact>
+          </SaleFact>
         </dl>
         <Field className="min-w-0 space-y-2">
           <FieldLabel htmlFor="creator-sale-reference-kind" className="block text-sm font-medium">
@@ -266,7 +257,6 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
           <pre className="min-w-0 select-text whitespace-pre-wrap pt-3 font-mono text-sm [overflow-wrap:anywhere]">
             {referenceText}
           </pre>
-          <p className="pt-3 text-sm text-muted-foreground">{m.creator_review_terms_copy_hint()}</p>
         </details>
         <Button
           variant="outline"

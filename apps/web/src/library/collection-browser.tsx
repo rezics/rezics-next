@@ -43,10 +43,6 @@ function collectionHref(id: string): string {
   return `/${getLocale()}/collections/${encodeURIComponent(id)}`;
 }
 
-function privateCollection(collection: MineCollection): boolean {
-  return collection.visibility === 'private';
-}
-
 function CollectionCover({ collection, subject }: { collection: MineCollection; subject?: LibrarySubject | null }) {
   const title = browseCollectionTitle(collection);
   if (collection.coverSource !== undefined || collection.cover) {
@@ -86,10 +82,11 @@ function CollectionCover({ collection, subject }: { collection: MineCollection; 
   );
 }
 
-function CollectionFacts({ collection }: { collection: MineCollection }) {
+function CollectionFacts({ collection, empty = false }: { collection: MineCollection; empty?: boolean }) {
+  if (!collection.visibility && collection.memberCount === undefined) return null;
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-      {privateCollection(collection) ? (
+      {collection.visibility === 'private' ? (
         <span className="inline-flex items-center gap-1" data-collection-visibility="private">
           <LockKeyholeIcon aria-hidden="true" className="size-3.5" />
           {m.library_visibility_private()}
@@ -105,7 +102,7 @@ function CollectionFacts({ collection }: { collection: MineCollection }) {
       ) : null}
       {collection.memberCount !== undefined ? (
         <span data-collection-member-count={collection.memberCount}>
-          {m.library_collection_item_count({ count: collection.memberCount })}
+          {empty ? m.library_collection_empty() : m.library_collection_item_count({ count: collection.memberCount })}
         </span>
       ) : null}
     </div>
@@ -189,6 +186,7 @@ export function CollectionBrowseRow({
       destination={readable ? href : signInHref}
       actions={menu}
       signIn={!readable}
+      summary={readable}
     />
   );
 }
@@ -222,7 +220,8 @@ function PreviewStrip({ members }: { members: readonly LibrarySubject[] }) {
 /** A preview entry uses only the bounded members supplied by its producer; an absent batch stays explicitly unavailable. */
 export function CollectionPreview({ collection, menu }: { collection: CollectionBrowseRecord; menu?: ReactNode }) {
   const title = browseCollectionTitle(collection);
-  const members = collection.preview.state === 'loaded' ? collection.preview.members.slice(0, 3) : [];
+  const members = collection.preview.state === 'loaded' ? collection.preview.members : [];
+  const empty = collection.preview.state === 'loaded' && !members.length && collection.memberCount === 0;
   const { href } = useLinkProps({ to: '/collections/$id', params: { id: collection.id } });
   return (
     <ContentItem
@@ -230,26 +229,24 @@ export function CollectionPreview({ collection, menu }: { collection: Collection
       {...(href !== undefined ? { href } : {})}
       data-collection-preview={collection.id}
       className="[&_[data-content-item-slot=trailing]]:pointer-events-none"
-      metadata={<CollectionFacts collection={collection} />}
+      metadata={<CollectionFacts collection={collection} empty={empty} />}
       actions={menu}
       railPlacement="beside"
       trailing={<ChevronRightIcon aria-hidden="true" className="size-4 shrink-0" />}
       preview={
-        <ListRowControl>
-          {members.length ? (
+        empty ? null : members.length ? (
+          <ListRowControl>
             <PreviewStrip members={members} />
-          ) : collection.preview.state === 'loaded' && collection.memberCount === 0 ? (
-            <p className="text-sm text-muted-foreground">{m.library_collection_empty()}</p>
-          ) : collection.preview.state === 'loaded' && collection.preview.emptyConfirmed ? (
-            <p className="text-sm text-muted-foreground">{m.library_collection_preview_no_visible_members()}</p>
-          ) : (
-            <p role="status" data-preview-state={collection.preview.state} className="text-sm text-muted-foreground">
-              {collection.preview.state === 'preparing'
-                ? m.library_collection_preview_preparing()
-                : m.library_collection_preview_unavailable()}
-            </p>
-          )}
-        </ListRowControl>
+          </ListRowControl>
+        ) : collection.preview.state === 'loaded' && collection.preview.emptyConfirmed ? (
+          <p className="text-sm text-muted-foreground">{m.library_collection_preview_no_visible_members()}</p>
+        ) : (
+          <p role="status" data-preview-state={collection.preview.state} className="text-sm text-muted-foreground">
+            {collection.preview.state === 'preparing'
+              ? m.library_collection_preview_preparing()
+              : m.library_collection_preview_unavailable()}
+          </p>
+        )
       }
     />
   );
@@ -280,7 +277,7 @@ export function CollectionBrowseList({
   readable?: boolean;
   menuFor?: (collection: CollectionBrowseRecord) => ReactNode;
 }) {
-  if (layout === 'previews')
+  if (layout === 'previews' && readable)
     return (
       <ul className="min-w-0 divide-y divide-border" data-collection-browse="previews">
         {collections.map((collection) => (

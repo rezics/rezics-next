@@ -150,7 +150,6 @@ test('eight locales render first-use and count navigation with registered destin
       expect(html).toContain('size=l');
       expect(html).not.toContain('cursor=');
       expect(html).toContain('aria-current="page"');
-      expect(html).toContain('min-h-11 min-w-11');
       expect(html).toContain(messages.library_summary_first_use_guidance({}, { locale }));
       expect(imports.length).toBeGreaterThan(0);
       expect(html).not.toContain('/library/collections');

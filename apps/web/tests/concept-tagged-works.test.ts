@@ -307,7 +307,6 @@ test('work-tag visits keep the supported original window and focus while the des
     statement: otherConceptId,
     property: 'schema:genre',
     spoiler: 1 as const,
-    focus: 'evidence' as const,
   };
   const returned = workTagReturnHref(source, `/en/subjects/${workId}/novel`, 'en', selection);
   expect(returned.split('#')[0]).toBe(source.split('#')[0]);

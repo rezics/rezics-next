@@ -4,6 +4,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 import { AUTH_PAGE_OPERATION_CLIENT_ID, AUTH_PAGE_OPERATION_SCOPES } from '@rezics/auth-contract';
+import en from '../messages/en.json';
 import { createFakeAuthState, startFakeAuth, type FakeAuthRequest } from '../scripts/fake-auth';
 
 const app = join(import.meta.dir, '..');
@@ -161,6 +162,34 @@ afterAll(async () => {
 });
 
 test(
+  'a mismatched deletion phrase focuses the linked error without sending an approval',
+  async () => {
+    reset({ sessionClientId: AUTH_PAGE_OPERATION_CLIENT_ID, sessionScopes: [...AUTH_PAGE_OPERATION_SCOPES.delete] });
+    const { page } = await open('/account/delete');
+    try {
+      const input = page.getByRole('textbox', { name: 'Type “delete my account” to confirm.', exact: true });
+      await input.fill('wrong phrase');
+      await input.evaluate((field: HTMLInputElement) => field.form!.requestSubmit());
+      const error = page.getByText(en.auth_account_delete_confirmation_error, { exact: true });
+      await error.waitFor();
+      expect(await input.evaluate((field) => document.activeElement === field)).toBe(true);
+      expect(await input.getAttribute('aria-invalid')).toBe('true');
+      const errorId = await error.getAttribute('id');
+      expect(errorId).toBeTruthy();
+      expect(await input.getAttribute('aria-describedby')).toBe(errorId);
+      expect(authCalls('/account-operations/approve')).toHaveLength(0);
+      expect(authCalls('/account-operations/execute')).toHaveLength(0);
+      const submit = await confirmDelete(page);
+      expect(await error.count()).toBe(0);
+      expect(await submit.isEnabled()).toBe(true);
+    } finally {
+      await page.context().close();
+    }
+  },
+  timeout,
+);
+
+test(
   'a signed-in person deletes their account after confirming, sees it was deleted, and is signed out',
   async () => {
     reset({ sessionClientId: AUTH_PAGE_OPERATION_CLIENT_ID, sessionScopes: [...AUTH_PAGE_OPERATION_SCOPES.delete] });
@@ -168,12 +197,7 @@ test(
     try {
       await page.getByRole('heading', { name: 'Delete your account', exact: true }).waitFor();
       await page.getByRole('textbox').waitFor({ state: 'visible' });
-      expect(await page.getByText(/permanently deletes your REZICS account/i).count()).toBe(1);
-      expect(await page.getByText(/signs you out everywhere/i).count()).toBe(1);
-      expect(await page.getByText(/cannot be undone/i).count()).toBeGreaterThan(0);
-      expect(await page.getByText(/this account does not operate any automated accounts/i).count()).toBe(1);
-      expect(await page.getByText(/not the last owner of any organization/i).count()).toBe(1);
-      expect(await page.getByText(/no transfer is pending/i).count()).toBe(1);
+      expect(await page.getByRole('checkbox').count()).toBe(0);
 
       const button = page.getByRole('button', { name: 'Delete account', exact: true });
       expect(await button.isDisabled()).toBe(true);
@@ -185,9 +209,7 @@ test(
         ),
         submit.click(),
       ]);
-      expect(
-        await page.getByRole('status').filter({ hasText: 'Your account has been deleted.' }).innerText(),
-      ).toContain('Your account has been deleted');
+      await page.getByRole('status').filter({ hasText: en.auth_account_delete_success }).waitFor();
       expect(await page.getByRole('button', { name: 'Delete account', exact: true }).count()).toBe(0);
       expect(await page.context().cookies(origin)).not.toContainEqual(
         expect.objectContaining({ name: 'auth_session', value: session }),
@@ -421,10 +443,7 @@ test(
         page.waitForResponse((response) => new URL(response.url()).pathname === '/account-operations/approve'),
         submit.click(),
       ]);
-      const alert = page.getByRole('alert');
-      await alert.waitFor();
-      expect(await alert.innerText()).toContain('This account cannot be deleted yet');
-      expect(await alert.innerText()).toContain('Complete the items listed above.');
+      await page.getByRole('alert').filter({ hasText: en.auth_account_delete_denied }).waitFor();
       expect(authCalls('/account-operations/execute')).toHaveLength(0);
       expect(state.signedOut).toBe(false);
     } finally {
@@ -453,17 +472,12 @@ test(
         ),
         submit.click(),
       ]);
-      expect(
-        await page.getByRole('status').filter({ hasText: 'Your account has been deleted.' }).innerText(),
-      ).toContain('Your account has been deleted');
+      await page.getByRole('status').filter({ hasText: en.auth_account_delete_success }).waitFor();
       const approve = postBodies('/account-operations/approve')[0]!;
       const executes = postBodies('/account-operations/execute');
       expect(executes).toHaveLength(2);
-      expect(executes.map((body) => body.operationKey)).toEqual([approve.operationKey, approve.operationKey]);
-      expect(executes.map((body) => body.operation)).toEqual([
-        { kind: 'delete', accountId },
-        { kind: 'delete', accountId },
-      ]);
+      expect(executes[0]).toMatchObject({ operationKey: approve.operationKey, operation: { kind: 'delete', accountId } });
+      expect(executes[1]).toEqual(executes[0]);
     } finally {
       await page.context().close();
     }
@@ -598,15 +612,13 @@ test(
     const { page } = await open('/security');
     try {
       await page.getByRole('heading', { name: 'Account security', exact: true }).waitFor();
-      await page.getByRole('heading', { name: 'Organizations', exact: true }).waitFor();
-      expect(await page.getByRole('heading', { name: 'Organizations', exact: true }).count()).toBe(1);
-      expect(await page.getByRole('link', { name: 'Create organization', exact: true }).getAttribute('href')).toBe(
-        '/organizations/new',
-      );
-      expect(await page.getByRole('heading', { name: 'Delete account', exact: true }).count()).toBe(1);
-      expect(await page.getByRole('link', { name: 'Delete account', exact: true }).getAttribute('href')).toBe(
-        '/account/delete',
-      );
+      for (const [section, label, path] of [
+        [en.auth_organization_security_heading, en.auth_organization_security_create, '/organizations/new'],
+        [en.auth_account_delete_submit, en.auth_account_delete_submit, '/account/delete'],
+      ] as const) {
+        const region = page.getByRole('region', { name: section, exact: true });
+        expect(await region.getByRole('link', { name: label, exact: true }).getAttribute('href')).toBe(path);
+      }
     } finally {
       await page.context().close();
     }

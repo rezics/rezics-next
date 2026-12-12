@@ -145,7 +145,7 @@ test('Buyer receipt shows recorded charge and truthful payment/access state', as
         expect(markup).not.toContain(m.order_paid());
         expect(markup).not.toContain(m.order_receipt());
         expect(markup).not.toContain(m.benefit_fixed_version());
-        expect(markup).not.toContain(m.entitlements_delivery_unknown());
+        expect(markup).not.toContain(m.benefit_details_unknown());
         expect(markup).not.toContain(m.benefit_open_reader());
         expect(markup).not.toContain('$12.96');
         expect(markup).not.toContain('CA$16.47');

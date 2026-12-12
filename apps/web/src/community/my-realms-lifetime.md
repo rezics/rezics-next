@@ -61,7 +61,9 @@ Account; neither chronology nor uniqueness across Accounts is inferred. Confirma
 that selection while it remains admitted. Replacement advice or a new episode requires a new explicit selection.
 Null CSRF keeps the page read-only, and the existing native membership command authorizes every execution.
 
-Accepted execution stays pending until supported readback confirms the original operation's transition. Unknown
+Only the initial review asks for confirmation. Submission identifies the Realm and action. Report acceptance
+and current standing only after the command returns. Accepted execution stays pending until
+supported readback confirms the original operation's transition. Unknown
 and rejected outcomes stay distinct. Current member and participation reads may reconcile an accepted pending UI;
 no workflow-status API is used. A later matching membership observation alone cannot establish that an uncertain
 original write succeeded. Readback and exact retry remain attached to the original operation and episode, never a

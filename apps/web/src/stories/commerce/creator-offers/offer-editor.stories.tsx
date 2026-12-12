@@ -119,7 +119,9 @@ export const PriceIntentJourney: Story = {
     await expect(args.onPriceChange).toHaveBeenLastCalledWith({ currency: 'usd', text: '12.99' });
     const rule = rules[0]!;
     await expect(
-      view.getByText(`${formatMinorAmount(getLocale(), 'usd', 1299, rule.unit)} · USD · ${m.commerce_before_tax()}`),
+      view.getByText(
+        `${formatMinorAmount(getLocale(), 'usd', 1299, rule.unit, 'summary')} · USD · ${m.commerce_before_tax()}`,
+      ),
     ).toBeVisible();
     currency.focus();
     await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
@@ -133,7 +135,7 @@ export const PriceIntentJourney: Story = {
     await userEvent.type(amount, '12.99');
     await expect(
       view.getByText(
-        `${formatMinorAmount(getLocale(), 'eur', 1299, rules[1]!.unit)} · EUR · ${m.commerce_before_tax()}`,
+        `${formatMinorAmount(getLocale(), 'eur', 1299, rules[1]!.unit, 'summary')} · EUR · ${m.commerce_before_tax()}`,
       ),
     ).toBeVisible();
     await expect(args.onPriceChange).toHaveBeenLastCalledWith({ currency: 'eur', text: '12.99' });

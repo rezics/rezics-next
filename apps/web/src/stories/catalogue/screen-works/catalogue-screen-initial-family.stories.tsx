@@ -525,10 +525,10 @@ export const CreatedReaderRecovery: Story = {
     await expect(await canvas.findByText(m.catalogue_create_reader_unavailable())).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
     run.fixture.creation.setScenario('concealed');
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_retry_loading_result() }));
     await expect(await canvas.findByText(m.catalogue_create_concealed())).toBeVisible();
     run.fixture.creation.setScenario('ready');
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_retry_loading_result() }));
     await expect(await canvas.findByRole('link', { name: m.catalogue_create_open() })).toHaveAttribute(
       'href',
       expect.stringContaining('00000000-0000-4000-8000-00000000c001'),

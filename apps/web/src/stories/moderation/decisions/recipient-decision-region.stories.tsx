@@ -84,9 +84,7 @@ export const Open: Story = {
     const form = within(view.getByRole('form', { name: m.decision_appeal_heading() }));
     const statement = form.getByRole('textbox', { name: m.decision_appeal_prompt() });
     await expect(statement).toBeVisible();
-    await expect(statement).toHaveAccessibleDescription(
-      `${m.decision_appeal_count({ count: 0 })} ${m.decision_authority_hint()}`,
-    );
+    await expect(statement).toHaveAccessibleDescription(m.decision_appeal_count({ count: 0 }));
     await expect(form.getByRole('button', { name: m.decision_appeal_submit() })).toBeVisible();
     await expect(view.getAllByRole('link')).toHaveLength(1);
     await expect(article.innerHTML).not.toContain(fullOpenDecision.decision.targetId);

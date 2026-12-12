@@ -207,9 +207,6 @@ const tick = (run: () => unknown = () => {}) =>
     await run();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-function propsOf<T>(element: Element): T {
-  return Object.entries(element).find(([key]) => key.startsWith('__reactProps$'))![1] as T;
-}
 async function mount(initial = envelope(), standalone = false, returnSelection?: ProgressIndexReturnSelection) {
   setLocale(initial.locale as Parameters<typeof setLocale>[0], { reload: false });
   writes.length = reads.length = 0;
@@ -278,21 +275,24 @@ async function mount(initial = envelope(), standalone = false, returnSelection?:
     tick(async () => {
       await user.click(element);
     });
-  const callback = (kind: Kind) => {
+  const confirmButton = (kind: 'complete' | 'abandon') =>
+    view.getByRole('button', {
+      name: kind === 'complete' ? m.library_progress_confirm_complete() : m.library_progress_confirm_abandon(),
+      exact: true,
+    });
+  const activation = (kind: Kind) => {
     if (kind === 'start') {
-      const props = propsOf<{ onSubmit: (event: { preventDefault(): void }) => unknown }>(
-        host.querySelector('[data-progress-start] form')!,
-      );
+      const form = host.querySelector('[data-progress-start] form')!;
       return () => {
-        void props.onSubmit({ preventDefault() {} });
+        expect(form.isConnected).toBe(true);
+        form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
       };
     }
-    return propsOf<{ onClick: () => unknown }>(
-      view.getByRole('button', {
-        name: kind === 'complete' ? m.library_progress_confirm_complete() : m.library_progress_confirm_abandon(),
-        exact: true,
-      }),
-    ).onClick;
+    const button = confirmButton(kind);
+    return () => {
+      expect(button.isConnected).toBe(true);
+      button.click();
+    };
   };
   return {
     host,
@@ -302,7 +302,7 @@ async function mount(initial = envelope(), standalone = false, returnSelection?:
     client,
     redirects,
     click,
-    callback,
+    activation,
     admit,
     rotate: (owner: string, token?: string) => {
       client.setQueryData(sessionQuery.queryKey, viewer(owner, token));
@@ -325,7 +325,7 @@ async function mount(initial = envelope(), standalone = false, returnSelection?:
             exact: true,
           }),
         );
-      return callback(kind);
+      return activation(kind);
     },
     close: async () => {
       await tick(() => root.unmount());
@@ -456,7 +456,6 @@ test('Unknown-unit disclosure keeps exact scalar, literal cursor and completed-c
         `${m.library_progress_mode()} / ${m.library_progress_unit()}`,
       );
       expect(details.querySelector('code')?.textContent).toBe(`${sessions[index]!.mode} / ${sessions[index]!.unit}`);
-      expect(details.textContent).toContain(m.library_history_unavailable());
       expect(row.textContent).toContain(m.library_progress_unit_unspecified());
       expect(row.querySelector('code')?.closest('details')).toBe(details);
       expect(row.textContent).toContain(m.library_progress_state_active());
@@ -548,12 +547,12 @@ test('Current private authority and original uncertain mutation intent remain ex
       expect(h.host.querySelector('[role="alert"]')).not.toBeNull();
       await h.refresh({ ...initial, page: { ...initial.page, idempotencyKey: crypto.randomUUID() } });
       await tick(() => h.rotate('A', 'A-current'));
-      await tick(h.callback(kind));
+      await tick(h.activation(kind));
       expect(writes).toHaveLength(2);
       expect(writes[1]!.data).toBe(first.data);
       expect(writes[1]!.data).toEqual(original);
       expect(writes[1]!.headers).toBe(first.headers);
-      const retired = h.callback(kind);
+      const retired = h.activation(kind);
       const navigation = [m.library_collections_first_page(), m.library_progress_more()].map((name) =>
         h.view.getByRole('button', { name, exact: true }),
       );

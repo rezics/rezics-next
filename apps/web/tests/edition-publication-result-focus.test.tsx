@@ -43,9 +43,11 @@ test('publication hands keyboard focus to admitted results and cancels supersede
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { EditionPublicationPanel } = await import('../src/content-editions/edition-create-view');
-  const { creatorId, publicationFixture, subjectId } =
+  const { creatorId, editionId, publicationFixture, subjectId } =
     await import('../src/stories/content/editions/edition-publication-fixtures');
   const { m } = await import('../src/paraglide/messages.js');
+  const { createRequire } = await import('node:module');
+  const { within } = await import(createRequire(require.resolve('storybook/test')).resolve('@testing-library/dom'));
   const { userEvent } = await import('@testing-library/user-event');
   const host = document.createElement('main');
   const outside = document.createElement('button');
@@ -53,10 +55,10 @@ test('publication hands keyboard focus to admitted results and cancels supersede
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['session'], { state: 'signed-in', subject: creatorId, csrfToken: 'csrf' });
-  const mount = async () => {
+  const mount = async (state: 'selection' | 'draft' = 'selection') => {
     await act(async () => root.render(null));
-    const fixture = await publicationFixture('selection');
-    fixture.controller.chooseSubject(subjectId);
+    const fixture = await publicationFixture(state);
+    if (state === 'selection') fixture.controller.chooseSubject(subjectId);
     await act(async () =>
       root.render(
         <QueryClientProvider client={client}>
@@ -107,6 +109,53 @@ test('publication hands keyboard focus to admitted results and cancels supersede
     await press(m.edition_publication_publish());
     await until(() => focused() === m.edition_publication_published_heading());
     expect(fixture.calls.filter((call) => call.path.endsWith(':publish'))).toHaveLength(1);
+
+    const saved = await mount('draft');
+    saved.failPublicationRead();
+    await until(() => !!host.querySelector('[role=checkbox]:not([disabled])'));
+    const canvas = within(host);
+    await act(async () => userEvent.click(canvas.getByRole('checkbox')));
+    await ready(m.edition_publication_publish());
+    await press(m.edition_publication_publish());
+    await until(() => saved.controller.snapshot().failure?.receipt?.editionId === editionId);
+    const retained = saved.controller.snapshot();
+    expect(retained.failure?.receipt?.editionId).toBe(editionId);
+    const commands = () =>
+      saved.calls.filter((call) => call.method === 'POST' && call.path.includes('contentEditions'));
+    const before = commands();
+    expect(before).toHaveLength(2);
+    for (const label of [m.edition_publication_retry(), m.edition_publication_publish()]) {
+      expect(canvas.queryByRole('button', { name: label })).toBeNull();
+    }
+    expect(canvas.queryByRole('heading', { name: m.edition_publication_published_heading() })).toBeNull();
+    expect(canvas.getByRole('alert').textContent).toBe(m.edition_identity_recorded());
+    await press(m.edition_publication_refresh());
+    expect(saved.controller.snapshot().intent).toBe(retained.intent);
+    expect(saved.controller.snapshot().failure?.receipt).toEqual(retained.failure?.receipt);
+    saved.restoreRead();
+    await press(m.edition_publication_refresh());
+    await until(() => canvas.queryByRole('alert') === null);
+    expect(commands()).toEqual(before);
+    const published = canvas.getByRole('status', { name: m.edition_publication_published_heading() });
+    const edition = saved.controller.snapshot().edition!;
+    expect(published.textContent).toContain('夜の航路');
+    // The resumed edition keeps its licence beside its publication controls.
+    expect(host.textContent).toContain(`${m.edition_publication_licence()}: ${edition.licence}`);
+    const details = published.querySelector('details')!;
+    expect(details.open).toBe(false);
+    expect([...details.querySelectorAll('dd')].map((node) => node.textContent)).toEqual([
+      editionId,
+      edition.targetSubjectId,
+      edition.revisionId,
+      edition.editionRevision,
+      edition.sha256,
+    ]);
+    expect(canvas.getByRole('link', { name: m.edition_publication_open() }).getAttribute('href')).toBe(
+      `/en/editions/${editionId}`,
+    );
+    expect(canvas.getByRole('link', { name: m.edition_publication_create_offer() }).getAttribute('href')).toBe(
+      `/en/creator/offers/new?editionId=${editionId}`,
+    );
 
     for (const cancel of ['focus', 'pointer', 'refresh', 'retire', 'unmount']) {
       const current = await mount();

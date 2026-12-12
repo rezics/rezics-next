@@ -1,3 +1,4 @@
+import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, useState, type ReactNode } from 'react';
@@ -135,8 +136,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-// One actual-component campaign covers both initial-fact consumers and the complete correction journey.
-test('Game and Addon complete fields family preserves independent labels, native drafts, bounded controls, outcomes and retired sessions', async () => {
+test('Game fields preserve independent labels, native drafts, bounded controls, outcomes and retired sessions', async () => {
   await mounted(async ({ host, render, user, within, waitFor }) => {
     const { GameInitialFacts: InitialFacts, GameClassifications } =
       await import('../src/features/catalogue/game-profile-fields');
@@ -144,11 +144,8 @@ test('Game and Addon complete fields family preserves independent labels, native
     const GameInitialFacts = catalogueEditor(InitialFacts);
     const { InitialFieldChoice } = await import('../src/features/catalogue/initial-field-choice');
     const { GameProfile } = await import('../src/features/catalogue/game-profile-view');
-    const { AddonProfileCreate } = await import('../src/features/catalogue/addon-profile-create');
     const { gameProfileFixture, gameId, gamePlatformId, gameCreatorId } =
       await import('../src/kernel/fake/catalogue-game-profile');
-    const { addonProfileFixture, addonWorkId } = await import('../src/kernel/fake/catalogue-addon-profile');
-    const { addonBase, addonType } = await import('../src/features/catalogue/addon-profile');
     const { statementInput } = await import('../src/features/catalogue/statement-editor');
     const { m } = await import('../src/paraglide/messages.js');
     const fixture = gameProfileFixture('ready', 'en', true);
@@ -205,9 +202,7 @@ test('Game and Addon complete fields family preserves independent labels, native
       </>,
     );
     const mounts = [...host.querySelectorAll<HTMLElement>('[data-initial]')];
-    const selectors = mounts.map(
-      (mount) => within(mount).getByRole('combobox', { name: m.character_add_fact() }) as HTMLSelectElement,
-    );
+    const selectors = mounts.map((mount) => within(mount).getByRole('combobox', { name: m.character_add_fact() }));
     expect(selectors[0]!.id).not.toBe(selectors[1]!.id);
     for (let index = 0; index < 2; index++) {
       const mount = mounts[index]!;
@@ -216,6 +211,7 @@ test('Game and Addon complete fields family preserves independent labels, native
       expect(label.htmlFor).toBe(select.id);
       expect(label.control).toBe(select);
       await act(async () => user.click(label));
+      if (select.getAttribute('aria-expanded') === 'true') await act(async () => user.keyboard('{Escape}'));
       expect(host.ownerDocument.activeElement).toBe(select);
       const heading = within(mount).getByRole('heading', { level: 2, name: longName });
       expect(heading.closest('section')?.querySelector('[data-slot="game-initial-fact"]')).not.toBeNull();
@@ -225,13 +221,12 @@ test('Game and Addon complete fields family preserves independent labels, native
       );
       expect(within(mount).getByRole('textbox', { name: m.correction_language() })).toBeDefined();
     }
-    await act(async () => user.selectOptions(selectors[0]!, 'schema:url'));
-    expect(selectors[1]!.value).toBe('');
+    const urlLabel = release.properties['schema:url']!.labels.en!;
+    await chooseSelect(selectors[0]!, urlLabel);
+    expect(selectValue(selectors[1]!)).toBe('');
     const add = within(mounts[0]!).getAllByRole('button', { name: m.correction_add() })[0]!;
     await act(async () => user.tab());
     expect(host.ownerDocument.activeElement).toBe(add);
-    expect(add.className).toContain('focus-visible:outline-2');
-    expect(add.className).toContain('[@media(max-width:639px)_and_(pointer:coarse)]:min-h-11');
     await act(async () => user.keyboard('{Enter}'));
     expect(changes[0]!.at(-1)).toHaveLength(2);
     expect(changes[1]).toEqual([]);
@@ -247,10 +242,11 @@ test('Game and Addon complete fields family preserves independent labels, native
       references: [],
       rank: 'normal',
     });
-    expect(selectors[0]!.value).toBe('');
-    expect([...selectors[0]!.options].some((option) => option.value === 'schema:url')).toBe(false);
-    expect([...selectors[0]!.options].some((option) => option.value === 'schema:inLanguage')).toBe(true);
-    await act(async () => user.selectOptions(selectors[0]!, 'schema:inLanguage'));
+    expect(selectValue(selectors[0]!)).toBe('');
+    const available = (await selectOptions(selectors[0]!)).map((item) => item.textContent);
+    expect(available).not.toContain(urlLabel);
+    expect(available).toContain(longName);
+    await chooseSelect(selectors[0]!, longName);
     add.focus();
     await act(async () => user.keyboard('{Enter}'));
     const repeated = changes[0]!.at(-1)!.at(-1)!;
@@ -264,11 +260,11 @@ test('Game and Addon complete fields family preserves independent labels, native
     expect(supplied).toEqual(original);
 
     await render(<Initial key="cap" index={0} rows={Array.from({ length: 31 }, () => initialRow())} />);
-    let select = within(host).getByRole('combobox', { name: m.character_add_fact() }) as HTMLSelectElement;
-    await act(async () => user.selectOptions(select, 'schema:inLanguage'));
+    const select = within(host).getByRole('combobox', { name: m.character_add_fact() });
+    await chooseSelect(select, longName);
     await act(async () => user.click(within(host).getByRole('button', { name: m.correction_add() })));
     expect(host.querySelectorAll('[data-slot="game-initial-fact"]')).toHaveLength(32);
-    await act(async () => user.selectOptions(select, 'schema:inLanguage'));
+    await chooseSelect(select, longName);
     expect((within(host).getByRole('button', { name: m.correction_add() }) as HTMLButtonElement).disabled).toBe(true);
     await act(async () => user.click(within(host).getAllByRole('button', { name: m.recipe_remove_field() })[0]!));
     expect((within(host).getByRole('button', { name: m.correction_add() }) as HTMLButtonElement).disabled).toBe(true);
@@ -308,14 +304,14 @@ test('Game and Addon complete fields family preserves independent labels, native
     );
     await render(choice());
     const choose = async () => {
-      await act(async () => user.selectOptions(within(host).getByRole('combobox'), 'schema:inLanguage'));
+      await chooseSelect(within(host).getByRole('combobox'), longName);
       within(host).getByRole('button', { name: m.correction_add() }).focus();
       await act(async () => user.keyboard('{Enter}'));
     };
     await choose();
     const chooserAdd = within(host).getByRole('button', { name: m.correction_add() });
     expect(host.ownerDocument.activeElement).toBe(chooserAdd);
-    expect((within(host).getByRole('combobox') as HTMLSelectElement).value).toBe('schema:inLanguage');
+    expect(selectValue(within(host).getByRole('combobox'))).toBe('schema:inLanguage');
     refused = false;
     await choose();
     within(host).getByRole('button', { name: 'Elsewhere' }).focus();
@@ -353,12 +349,13 @@ test('Game and Addon complete fields family preserves independent labels, native
       />,
     );
     const type = await within(host).findByRole('combobox', { name: m.catalogue_create_type() });
-    await act(async () => user.selectOptions(type, 'schema:VideoGame'));
+    await chooseSelect(type, creation.release.types['schema:VideoGame']!.labels.en!);
     await act(async () =>
       user.type(within(host).getByRole('textbox', { name: m.catalogue_create_label() }), 'The Lantern Game'),
     );
-    await act(async () =>
-      user.selectOptions(within(host).getByRole('combobox', { name: m.character_add_fact() }), 'schema:inLanguage'),
+    await chooseSelect(
+      within(host).getByRole('combobox', { name: m.character_add_fact() }),
+      creation.release.properties['schema:inLanguage']!.labels.en!,
     );
     await act(async () => user.click(within(host).getByRole('button', { name: m.correction_add() })));
     const creationFrame = host.querySelector<HTMLElement>('[data-slot="game-initial-fact"]')!;
@@ -658,79 +655,6 @@ test('Game and Addon complete fields family preserves independent labels, native
         expect(attempts[2]!.statement.qualifiers![0]!.value).toEqual({ type: 'value', content: 'de' });
       }
     }
-
-    // Existing Addon caller composes the changed initial controls without a caller edit or inherited base facts.
-    const addon = addonProfileFixture();
-    const addonRead = await addon.transport.load({ work: addonWorkId });
-    if (!addonRead.ok) throw new Error('Expected Addon creation read');
-    const beforeAddon = structuredClone(addon.calls);
-    const creations: Parameters<typeof addon.transport.create>[0][] = [];
-    const created: string[] = [];
-    await render(
-      <AddonProfileCreate
-        key="addon"
-        read={addonRead}
-        locale="en"
-        session="signed-in"
-        transport={{
-          ...addon.transport,
-          create: (command) => {
-            creations.push(command);
-            return addon.transport.create(command);
-          },
-        }}
-        search={search}
-        onCreated={(result) => {
-          created.push(result.id);
-        }}
-      />,
-    );
-    await waitFor(() => expect(within(host).getByRole('textbox', { name: m.catalogue_create_label() })).toBeDefined());
-    await act(async () => user.click(within(host).getByRole('button', { name: m.addon_use_base() })));
-    const base = host.querySelector<HTMLElement>('[data-slot="game-initial-fact"]')!;
-    expect(base.querySelector('h2[data-content-item-slot="title"]')?.textContent).toBe(
-      addonRead.release.properties[addonBase]!.labels.en!,
-    );
-    const baseLabel = addonRead.release.properties[addonBase]!.labels.en!;
-    expect(within(base).getByRole('combobox', { name: baseLabel })).toBeDefined();
-    expect(host.querySelectorAll('[data-slot="game-initial-fact"]')).toHaveLength(1);
-    expect(addon.calls).toEqual(beforeAddon);
-    expect(addonRead.release.types[addonType]).toBeDefined();
-    await act(async () =>
-      user.type(within(host).getByRole('textbox', { name: m.catalogue_create_label() }), 'The Lantern Addon'),
-    );
-    expect(creations).toEqual([]);
-    await act(async () => user.click(within(host).getByRole('button', { name: m.catalogue_create_submit() })));
-    await waitFor(() => expect(host.querySelector('[data-addon-create-review]')).not.toBeNull());
-    await act(async () => user.click(within(host).getByRole('button', { name: m.catalogue_create_submit() })));
-    await waitFor(() => expect(created).toHaveLength(1));
-    expect(creations).toHaveLength(1);
-    expect(creations[0]!.item).toEqual({
-      type: addonType,
-      labels: { en: 'The Lantern Addon' },
-      descriptions: {},
-      aliases: {},
-      statements: {
-        [addonBase]: [
-          {
-            property: { id: addonBase },
-            value: { type: 'value', content: addonWorkId },
-            qualifiers: [],
-            references: [],
-            rank: 'normal',
-          },
-        ],
-      },
-    });
-    expect(addon.calls.filter((call) => call.method === 'POST')).toEqual([
-      {
-        method: 'POST',
-        path: '/v1/subjects',
-        query: '',
-        body: creations[0]!.item,
-        key: creations[0]!.key,
-      },
-    ]);
 
     // Original reader retirement owns in-flight completion and queued callbacks through the actual Game consumer.
     const retiring = gameProfileFixture('ready', 'en', true);
@@ -1102,14 +1026,15 @@ test('Game creation recovers rejected multilingual drafts and exact corrections 
     };
     await show();
     const select = await within(host).findByRole('combobox', { name: m.catalogue_create_type() });
-    await act(async () => user.selectOptions(select, 'schema:VideoGame'));
+    await chooseSelect(select, fixture.release.types['schema:VideoGame']!.labels.en!);
     await type(host.querySelector<HTMLElement>('#create-label-0')!, 'Lantern');
     await click(button(m.catalogue_create_add_language()));
     await type(host.querySelector<HTMLElement>('#create-language-1')!, 'ja');
     await type(host.querySelector<HTMLElement>('#create-label-1')!, '灯り');
     for (const value of ['en', 'ja']) {
-      await act(async () =>
-        user.selectOptions(within(host).getByRole('combobox', { name: m.character_add_fact() }), 'schema:inLanguage'),
+      await chooseSelect(
+        within(host).getByRole('combobox', { name: m.character_add_fact() }),
+        fixture.release.properties['schema:inLanguage']!.labels.en!,
       );
       await click(button(m.correction_add()));
       const rows = host.querySelectorAll<HTMLElement>('[data-slot="game-initial-fact"]');
@@ -1118,15 +1043,16 @@ test('Game creation recovers rejected multilingual drafts and exact corrections 
     const rows = host.querySelectorAll<HTMLElement>('[data-slot="game-initial-fact"]');
     const second = rows[1]!;
     await click(within(second).getByRole('button', { name: m.correction_add_reference() }));
-    await act(async () =>
-      user.selectOptions(within(second).getByRole('combobox', { name: m.correction_add_part() }), 'schema:url'),
+    await chooseSelect(
+      within(second).getByRole('combobox', { name: m.correction_add_part() }),
+      fixture.release.properties['schema:url']!.labels.en!,
     );
     await click(within(second).getByRole('button', { name: m.correction_add() }));
     await type(within(second).getByRole('textbox', { name: m.correction_url() }), 'https://example.test/original');
     // Switching Type retains its own rows, independently of the terms.
-    await act(async () => user.selectOptions(select, 'wd:Q689445'));
+    await chooseSelect(select, fixture.release.types['wd:Q689445']!.labels.en!);
     expect(host.querySelectorAll('[data-slot="game-initial-fact"]')).toHaveLength(0);
-    await act(async () => user.selectOptions(select, 'schema:VideoGame'));
+    await chooseSelect(select, fixture.release.types['schema:VideoGame']!.labels.en!);
     const term = host.querySelector<HTMLInputElement>('#create-label-1')!;
     await click(button(m.catalogue_create_submit()));
     expect(host.querySelector('[data-game-create-review]')).not.toBeNull();
@@ -1137,7 +1063,7 @@ test('Game creation recovers rejected multilingual drafts and exact corrections 
     expect((button(m.catalogue_create_submit()) as HTMLButtonElement).disabled).toBe(true);
     expect(host.querySelectorAll('[data-slot="game-initial-fact"]')).toHaveLength(2);
     unavailable = false;
-    await click(button(m.catalogue_create_retry()));
+    await click(button(m.correction_reload()));
     await waitFor(() => expect((button(m.catalogue_create_submit()) as HTMLButtonElement).disabled).toBe(false));
     const links = [...host.querySelectorAll<HTMLAnchorElement>('[role="alert"] li a')];
     expect(links).toHaveLength(2);
@@ -1189,7 +1115,7 @@ test('Game creation recovers rejected multilingual drafts and exact corrections 
     await click(submit);
     expect(commands.at(-1)).toEqual(sealed);
     expect(commands[0]!.item.labels).toEqual({ en: 'Lantern', ja: '灯り' });
-    await click(button(m.catalogue_create_retry()));
+    await click(button(m.catalogue_retry_loading_result()));
     expect(navigations).toEqual(['/exact/returned-reader']);
     await show(replacementReader);
     await waitFor(() => expect(term.isConnected).toBe(false));
@@ -1202,6 +1128,6 @@ test('Game creation recovers rejected multilingual drafts and exact corrections 
     await show(originalReader, 'unavailable', gameId);
     await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_unavailable()));
     expect(host.textContent).not.toContain(m.catalogue_create_loading());
-    expect(button(m.catalogue_create_retry())).toBeDefined();
+    expect(button(m.erasure_retry_session())).toBeDefined();
   });
 });

@@ -11,7 +11,6 @@ import {
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Switch } from '@rezics/ui/shadcn/switch';
 import { m } from '../paraglide/messages.js';
-import { WatchNotificationGuide } from './watch-notification-guide';
 import { readSettingsPage, saveNotifications } from './actions';
 import {
   NotificationEditor,
@@ -319,7 +318,6 @@ export function NotificationsCard({
       </ContentSectionHeader>
       <ContentSectionBody className="min-w-0 space-y-4">
         <div ref={focusRoot} role="group" aria-label={m.settings_notifications_heading()} className="space-y-4">
-          <WatchNotificationGuide onOpenWatches={onOpenWatches} />
           <FieldGroup>
             <div className="flex flex-col gap-3">
               {Object.entries(state.draft).map(([kind, checked]) => {
@@ -770,6 +768,13 @@ export function NotificationsCard({
               {m.settings_reload()}
             </Button>
           ) : null}
+          <a
+            href="#watches"
+            onClick={onOpenWatches}
+            className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 wrap-anywhere"
+          >
+            {m.settings_notifications_watches_destination()}
+          </a>
           {compulsory.length > 0 ? (
             <aside
               className="space-y-2 text-sm text-muted-foreground"
@@ -781,11 +786,11 @@ export function NotificationsCard({
                   <li key={entry.kind}>{notificationName(entry.kind)}</li>
                 ))}
               </ul>
-              <p>{m.settings_notifications_mandatory()}</p>
             </aside>
-          ) : (
+          ) : null}
+          {!compulsory.some((entry) => entry.kind === 'moderation_decision') ? (
             <p className="text-sm text-muted-foreground">{m.settings_notifications_mandatory()}</p>
-          )}
+          ) : null}
         </div>
       </ContentSectionBody>
     </ContentSection>

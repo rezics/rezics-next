@@ -241,7 +241,7 @@ test('Shared Progress preserves duplicate-subject sessions, literal positions, u
     expect(rows.map((row) => row.querySelector('h3')?.textContent)).toEqual([subject.label.value, subject.label.value]);
     expect(rows[0]!.querySelector('[data-slot="progress-row"]')?.textContent).toContain('Ch. 3, 9');
     expect(rows[0]!.querySelector('code')?.textContent).toBe('cursor_position / chapters');
-    expect(rows[0]!.textContent).toContain(m.library_history_unavailable());
+    expect(rows[0]!.textContent).toContain(m.library_progress_index_reader_history_unavailable());
     expect(rows[0]!.textContent).toContain(m.library_progress_state_active());
     expect(rows[1]!.querySelector('[data-slot="progress-row"]')?.textContent).toContain('2 tracks');
     expect(rows[1]!.textContent).not.toMatch(/1\s*[-–]\s*2/);

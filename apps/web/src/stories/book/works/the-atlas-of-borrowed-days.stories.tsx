@@ -402,6 +402,31 @@ export const MemberReadback: Story = {
   },
 };
 
+export const PublicRatingRetry: Story = {
+  name: 'Interaction · recover the public score alongside a saved rating',
+  render: () => <BookStory state="rating-retry" />,
+  tags: ['interaction'],
+  play: async (context) => {
+    await bookReady(context);
+    const canvas = within(context.canvasElement);
+    const saved = await canvas.findByRole('link', { name: bookRatingText(8.5, getLocale()) });
+    const status = await canvas.findByRole('group', { name: m.rating_population_source_figure() });
+    const retry = within(status).getByRole('button', { name: m.subject_section_retry() });
+    await expect(context.canvasElement.querySelector('[data-slot="work-rating-headline"]')).toBeNull();
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(status.querySelector('[data-slot="work-rating-distribution"]')).toBeVisible();
+      expect(context.canvasElement.querySelector('[data-slot="work-rating-headline"]')).toHaveAttribute(
+        'href',
+        '#work-ratings',
+      );
+      expect(status).toHaveFocus();
+    });
+    await expect(saved).toHaveAttribute('href', '#book-ratings-and-reviews');
+  },
+};
+
 export const TabNavigationInteraction: Story = {
   name: 'Interaction · all Book tabs and Back/Forward',
   render: () => <BookStory />,

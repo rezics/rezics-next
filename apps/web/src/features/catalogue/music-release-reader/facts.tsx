@@ -71,8 +71,15 @@ export function MusicReleaseFacts({
         'wdt:P495',
         'wdt:P17',
       ].includes(fact.property));
-  const primary = page.facts.filter(featured);
-  const additional = page.facts.filter((fact) => !featured(fact));
+  const primary: Ready['facts'] = [];
+  const additional: Ready['facts'] = [];
+  const absent: Ready['facts'] = [];
+  for (const fact of page.facts) {
+    if (featured(fact)) primary.push(fact);
+    else if (fact.statements.length) additional.push(fact);
+    else absent.push(fact);
+  }
+  const albumUnavailable = !page.facts.some((fact) => fact.kind === 'album');
   const renderFacts = (fields: Ready['facts']) => (
     <dl className="grid min-w-0 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
       {fields.map((fact) => (
@@ -118,27 +125,30 @@ export function MusicReleaseFacts({
                     </NativeDisclosureSummary>
                     <div className="min-w-0 space-y-2 pt-3">
                       {[statement.qualifiers, ...statement.references.map((reference) => reference.parts)].map(
-                        (parts, group) => (
-                          <div key={group} className="my-3 space-y-2 border-s-2 border-border ps-3">
-                            {parts.length > 0 && (
+                        (parts, group) =>
+                          !group && !parts.length ? null : (
+                            <div key={group} className="my-3 space-y-2 border-s-2 border-border ps-3">
                               <p className="font-semibold">
                                 {group
                                   ? m.music_release_reference_group({ number: group }, o)
                                   : m.music_release_qualifiers({}, o)}
                               </p>
-                            )}
-                            <dl>
-                              {parts.map((snak, index) => (
-                                <div key={index}>
-                                  <dt lang={page.labels[snak.property.id]?.lang ?? undefined}>
-                                    {page.labels[snak.property.id]?.text || m.work_parts_unresolved({}, o)}
-                                  </dt>
-                                  <dd>{evidenceValue(snak)}</dd>
-                                </div>
-                              ))}
-                            </dl>
-                          </div>
-                        ),
+                              {parts.length ? (
+                                <dl>
+                                  {parts.map((snak, index) => (
+                                    <div key={index}>
+                                      <dt lang={page.labels[snak.property.id]?.lang ?? undefined}>
+                                        {page.labels[snak.property.id]?.text || m.work_parts_unresolved({}, o)}
+                                      </dt>
+                                      <dd>{evidenceValue(snak)}</dd>
+                                    </div>
+                                  ))}
+                                </dl>
+                              ) : (
+                                <p>{m.value_reference_unavailable({}, o)}</p>
+                              )}
+                            </div>
+                          ),
                       )}
                       <p className="text-sm">
                         {statement.id} · {statement.rank} · {statement.rezics.release}
@@ -172,38 +182,49 @@ export function MusicReleaseFacts({
             {m.music_release_edition({}, o)} ·{' '}
             <span lang={page.identity.label.lang ?? undefined}>{page.identity.label.text}</span>
           </p>
-          {renderFacts(primary)}
-          <div className="space-y-1 text-sm text-muted-foreground">
-            {page.unsupported.map((property) => (
-              <p key={property} role="status">
-                {m.music_release_field_unavailable({ property }, o)}
-              </p>
-            ))}
-            {page.unreleasedGrains.length ? <p role="status">{m.music_release_unconfigured({}, o)}</p> : null}
-            {!page.facts.some((fact) => fact.kind === 'album') ? (
-              <p>{m.music_release_album_unavailable({}, o)}</p>
-            ) : null}
-          </div>
-          {additional.length > 0 && (
+          {primary.length > 0 && renderFacts(primary)}
+          {page.stream && page.unreleasedGrains.length > 0 && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.music_release_unconfigured({}, o)}
+            </p>
+          )}
+          {(additional.length > 0 || absent.length > 0 || page.unsupported.length > 0 || albumUnavailable) && (
             <details className="space-y-3">
               <NativeDisclosureSummary className="cursor-pointer font-medium">
                 {m.music_reader_details({}, o)}
               </NativeDisclosureSummary>
-              {renderFacts(additional)}
+              {additional.length > 0 && renderFacts(additional)}
+              {absent.length > 0 && (
+                <div className="space-y-1 text-sm text-muted-foreground">
+                  <p>{m.music_release_absent({}, o)}</p>
+                  <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                    {absent.map((fact) => (
+                      <li key={fact.property} lang={fact.label.lang ?? undefined}>
+                        {fact.label.text || fact.property}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {page.unsupported.map((property) => (
+                <p key={property} className="text-sm text-muted-foreground">
+                  {m.music_release_field_unavailable({ property }, o)}
+                </p>
+              ))}
+              {albumUnavailable && (
+                <p className="text-sm text-muted-foreground">{m.music_release_album_unavailable({}, o)}</p>
+              )}
             </details>
           )}
-          <details className="space-y-2 text-sm">
-            <NativeDisclosureSummary className="cursor-pointer font-medium">
-              {m.music_reader_source_evidence({}, o)}
-            </NativeDisclosureSummary>
-            <p>{m.music_reader_source_editorial({}, o)}</p>
-            {!sources.length ? (
-              <p>{m.music_reader_source_unavailable({}, o)}</p>
-            ) : (
+          {sources.length > 0 && (
+            <details className="space-y-2 text-sm">
+              <NativeDisclosureSummary className="cursor-pointer font-medium">
+                {m.subject_sources({}, o)}
+              </NativeDisclosureSummary>
               <ul>
                 {sources.map((source, index) => (
                   <li key={index} className="space-y-1">
-                    {/https?:\/\//.test(source.url) && /^https?:/.test(source.url) ? (
+                    {/^https?:\/\//.test(source.url) ? (
                       <Link href={source.url}>{source.name}</Link>
                     ) : (
                       <span>{source.name}</span>
@@ -221,8 +242,8 @@ export function MusicReleaseFacts({
                   </li>
                 ))}
               </ul>
-            )}
-          </details>
+            </details>
+          )}
         </>
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -306,13 +327,11 @@ export function MusicReleaseOccurrenceFacts({
       ) : (
         <p role="status">{m.music_release_target_withheld({}, o)}</p>
       )}
-      <p className="text-sm text-muted-foreground">{m.music_release_occurrence_scope({}, o)}</p>
       <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
         <div>
           <dt className="text-sm text-muted-foreground">{m.work_parts_relation({}, o)}</dt>
           <dd>
             <span lang={stream.label.lang ?? undefined}>{stream.label.text || stream.property}</span>
-            <span className="block text-sm">{stream.property}</span>
           </dd>
         </div>
         <div>
@@ -342,7 +361,6 @@ export function MusicReleaseOccurrenceFacts({
         <>
           <section className="min-w-0 space-y-3" aria-label={m.music_release_assertion({}, o)}>
             <h4 className="font-semibold">{m.music_release_assertion({}, o)}</h4>
-            <p className="text-sm text-muted-foreground">{m.music_release_assertion_scope({}, o)}</p>
             <p className="text-sm text-muted-foreground">{m.music_release_assertion_target({}, o)}</p>
             <CandidateValue
               snak={statement}
@@ -350,30 +368,29 @@ export function MusicReleaseOccurrenceFacts({
               related={assertionRelated}
               locale={locale}
             />
-            <h5 className="font-medium">{m.music_release_qualifiers({}, o)}</h5>
-            {!statement.qualifiers.length ? (
-              <p>{m.music_release_qualifiers_absent({}, o)}</p>
-            ) : (
-              <dl className="space-y-3">
-                {statement.qualifiers.map((snak, index) => (
-                  <div key={index}>
-                    <dt
-                      className="text-sm text-muted-foreground"
-                      lang={page.labels[snak.property.id]?.lang ?? undefined}
-                    >
-                      {page.labels[snak.property.id]?.text || m.work_parts_unresolved({}, o)}
-                    </dt>
-                    <dd>
-                      <CandidateValue snak={snak} related={row.related} locale={locale} link={Link} />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+            {statement.qualifiers.length > 0 && (
+              <>
+                <h5 className="font-medium">{m.music_release_qualifiers({}, o)}</h5>
+                <dl className="space-y-3">
+                  {statement.qualifiers.map((snak, index) => (
+                    <div key={index}>
+                      <dt
+                        className="text-sm text-muted-foreground"
+                        lang={page.labels[snak.property.id]?.lang ?? undefined}
+                      >
+                        {page.labels[snak.property.id]?.text || m.work_parts_unresolved({}, o)}
+                      </dt>
+                      <dd>
+                        <CandidateValue snak={snak} related={row.related} locale={locale} link={Link} />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </>
             )}
           </section>
           <section className="min-w-0 space-y-3" aria-label={m.sources_citations({}, o)}>
             <h4 className="font-semibold">{m.sources_citations({}, o)}</h4>
-            <p className="text-sm text-muted-foreground">{m.music_release_references_scope({}, o)}</p>
             {!statement.references.length ? (
               <p>{m.music_reader_source_unavailable({}, o)}</p>
             ) : (
@@ -381,6 +398,7 @@ export function MusicReleaseOccurrenceFacts({
                 {statement.references.map((reference, index) => (
                   <li key={index} className="min-w-0 py-3" data-slot="music-release-reference">
                     <h5 className="font-medium">{m.music_release_reference_group({ number: index + 1 }, o)}</h5>
+                    {!reference.parts.length && <p>{m.value_reference_unavailable({}, o)}</p>}
                     <dl className="mt-3 space-y-3">
                       {reference.parts.map((snak, part) => (
                         <div key={part}>
@@ -410,22 +428,9 @@ export function MusicReleaseOccurrenceFacts({
             locale={locale}
             returnTo={musicReleaseReturnHref(current)}
           />
-          <section className="min-w-0 space-y-3" aria-label={m.music_release_accepting_meaning({}, o)}>
-            <h4 className="font-semibold">{m.music_release_accepting_meaning({}, o)}</h4>
-            {historicalStatement(statement, page.digest) ? (
-              <p role="status">{m.release_fidelity_historical({}, o)}</p>
-            ) : null}
-            <dl className="space-y-2 text-sm">
-              <div>
-                <dt className="text-muted-foreground">{m.music_release_pinned_release({}, o)}</dt>
-                <dd>{statement.rezics.release}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{m.music_release_current_release({}, o)}</dt>
-                <dd>{page.digest}</dd>
-              </div>
-            </dl>
-          </section>
+          {historicalStatement(statement, page.digest) && (
+            <p role="status">{m.release_fidelity_historical({}, o)}</p>
+          )}
         </>
       ) : (
         <p role="status">{m.work_parts_assertion_unavailable({}, o)}</p>
@@ -463,6 +468,16 @@ export function MusicReleaseOccurrenceFacts({
           </div>
           {statement ? (
             <>
+              <div>
+                <dt className="text-muted-foreground">{m.music_release_pinned_release({}, o)}</dt>
+                <dd className="break-all">{statement.rezics.release}</dd>
+              </div>
+              {statement.rezics.release !== page.digest && (
+                <div>
+                  <dt className="text-muted-foreground">{m.music_release_current_release({}, o)}</dt>
+                  <dd className="break-all">{page.digest}</dd>
+                </div>
+              )}
               <div>
                 <dt className="text-muted-foreground">{m.music_release_rank({}, o)}</dt>
                 <dd>{statement.rank}</dd>

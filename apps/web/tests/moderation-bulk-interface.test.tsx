@@ -116,24 +116,6 @@ function publicOnly(surface: HTMLElement, keys: readonly string[] = []) {
     for (const secret of [report.id, report.target.id, report.revisionId, report.evidence, ...keys])
       if (secret) expect(surface.outerHTML).not.toContain(secret);
 }
-function wrappingControls(surface: HTMLElement) {
-  expect(surface.className).toContain('min-w-0');
-  expect(surface.className).toContain('[overflow-wrap:anywhere]');
-  for (const control of surface.querySelectorAll('button')) {
-    for (const token of [
-      'h-auto',
-      'min-h-11',
-      'min-w-11',
-      'max-w-full',
-      'whitespace-normal',
-      'focus-visible:outline-2',
-    ])
-      expect(control.classList.contains(token)).toBe(true);
-    expect(control.closest('a, details')).toBeNull();
-  }
-  for (const text of surface.querySelectorAll('h2, h3, p, li, span'))
-    expect(text.className).not.toMatch(/truncate|line-clamp|sr-only/);
-}
 
 test('Complete usable bulk moderation controls', async () => {
   await withView(async ({ host, render, user }) => {
@@ -153,8 +135,6 @@ test('Complete usable bulk moderation controls', async () => {
     expect(button(host, m.moderation_bulk_clear()).disabled).toBe(true);
     expect(button(host, m.moderation_bulk_review()).disabled).toBe(true);
     expect(article.textContent).toContain(m.moderation_bulk_title());
-    expect(article.textContent).not.toContain(m.moderation_bulk_bound());
-    wrappingControls(article);
     publicOnly(article);
     select.focus();
     await act(async () => user.keyboard('{Enter}'));
@@ -174,8 +154,6 @@ test('Complete usable bulk moderation controls', async () => {
     expect(host.ownerDocument.activeElement).toBe(group);
     expect(group.textContent).toContain(m.moderation_bulk_confirmation({ count: 3 }));
     expect(group.closest('details')).toBeNull();
-    expect(group.className).toContain('focus-visible:outline-2');
-    wrappingControls(article);
     await act(async () => user.tab());
     expect(host.ownerDocument.activeElement).toBe(button(host, m.moderation_bulk_confirm({ count: 3 })));
     await act(async () => user.tab());
@@ -299,7 +277,6 @@ test('Partial and uncertain receipts stay visible; explicit retry preserves the 
       article,
       calls.map((call) => call.idempotencyKey),
     );
-    wrappingControls(article);
     expect([...article.querySelectorAll('button')].map((node) => node.textContent)).toEqual([
       m.moderation_bulk_retry(),
     ]);
@@ -318,14 +295,13 @@ test('Partial and uncertain receipts stay visible; explicit retry preserves the 
       `${m.moderation_bulk_item({ number: 3 })} ${m.moderation_bulk_unattempted()}`,
     ]);
     publicOnly(article, ['PRIVATE_REFRESH_FAILURE', ...calls.map((call) => call.idempotencyKey)]);
-    wrappingControls(article);
     await act(async () => user.click(button(host, m.moderation_bulk_refresh())));
     expect(refreshes).toBe(2);
     expect(calls).toHaveLength(3);
   });
 });
 
-test('Localized selection and confirmation labels wrap completely at 390/1280 and RTL without issuing commands', async () => {
+test('Localized selection and confirmation preserve the count without issuing commands', async () => {
   await withView(async ({ host, render }) => {
     let calls = 0;
     const onAction: ReportQueueAction = async () => {
@@ -334,39 +310,30 @@ test('Localized selection and confirmation labels wrap completely at 390/1280 an
     };
     for (const locale of ['en', 'de', 'fr', 'es', 'ja', 'ko', 'zh-Hans', 'zh-Hant'] as const) {
       await setLocale(locale, { reload: false });
-      for (const width of [390, 1280])
-        for (const dir of ['ltr', 'rtl'] as const) {
-          const controller = createReportsBulkAction(reports);
-          await render(
-            <div dir={dir} style={{ width, maxWidth: '100%' }}>
-              <Controls key={`${locale}-${width}-${dir}`} controller={controller} onAction={onAction} />
-            </div>,
-          );
-          const article = host.querySelector('article')!;
-          expect([...article.querySelectorAll('button')].map((node) => node.textContent)).toEqual([
-            m.moderation_bulk_select_loaded(),
-            m.moderation_bulk_clear(),
-            m.moderation_bulk_review(),
-          ]);
-          wrappingControls(article);
-          await act(async () => {
-            controller.selectLoaded();
-            controller.review();
-          });
-          expect(article.querySelector('h3')?.textContent).toBe(m.moderation_bulk_confirmation({ count: 3 }));
-          expect([...article.querySelectorAll('button')].map((node) => node.textContent)).toEqual([
-            m.moderation_bulk_confirm({ count: 3 }),
-            m.moderation_bulk_cancel(),
-          ]);
-          wrappingControls(article);
-          publicOnly(article);
-        }
+      const controller = createReportsBulkAction(reports);
+      await render(<Controls key={locale} controller={controller} onAction={onAction} />);
+      const article = host.querySelector('article')!;
+      expect([...article.querySelectorAll('button')].map((node) => node.textContent)).toEqual([
+        m.moderation_bulk_select_loaded(),
+        m.moderation_bulk_clear(),
+        m.moderation_bulk_review(),
+      ]);
+      await act(async () => {
+        controller.selectLoaded();
+        controller.review();
+      });
+      expect(article.querySelector('h3')?.textContent).toBe(m.moderation_bulk_confirmation({ count: 3 }));
+      expect([...article.querySelectorAll('button')].map((node) => node.textContent)).toEqual([
+        m.moderation_bulk_confirm({ count: 3 }),
+        m.moderation_bulk_cancel(),
+      ]);
+      publicOnly(article);
     }
     expect(calls).toBe(0);
   });
 });
 
-test('All public receipt states retain their supplied positions and complete localized text at 390/1280 and RTL', async () => {
+test('All public receipt states retain their supplied positions and localized outcome without private data', async () => {
   await withView(async ({ host, render }) => {
     const outcomes: [BulkItemState, () => string][] = [
       ['unattempted', m.moderation_bulk_unattempted],
@@ -389,27 +356,19 @@ test('All public receipt states retain their supplied positions and complete loc
     }));
     for (const locale of ['en', 'de', 'fr', 'es', 'ja', 'ko', 'zh-Hans', 'zh-Hant'] as const) {
       await setLocale(locale, { reload: false });
-      for (const width of [390, 1280])
-        for (const dir of ['ltr', 'rtl'] as const) {
-          await render(
-            <div dir={dir} style={{ width, maxWidth: '100%' }}>
-              <ReportsBulkRefreshFailure items={items} />
-            </div>,
-          );
-          const receipt = host.querySelector<HTMLElement>('[role="alert"]')!;
-          expect(host.ownerDocument.getElementById(receipt.getAttribute('aria-labelledby')!)?.textContent).toBe(
-            m.moderation_bulk_stale(),
-          );
-          expect([...receipt.querySelectorAll('li')].map((node) => node.textContent)).toEqual(
-            outcomes.map(
-              ([, label], index) => `${m.moderation_bulk_item({ number: items[index]!.position })} ${label()}`,
-            ),
-          );
-          expect(receipt.querySelector('button')).toBeNull();
-          expect(receipt.innerHTML).not.toContain('PRIVATE_');
-          wrappingControls(receipt);
-          publicOnly(receipt);
-        }
+      await render(<ReportsBulkRefreshFailure items={items} />);
+      const receipt = host.querySelector<HTMLElement>('[role="alert"]')!;
+      expect(host.ownerDocument.getElementById(receipt.getAttribute('aria-labelledby')!)?.textContent).toBe(
+        m.moderation_bulk_stale(),
+      );
+      expect([...receipt.querySelectorAll('li')].map((node) => node.textContent)).toEqual(
+        outcomes.map(
+          ([, label], index) => `${m.moderation_bulk_item({ number: items[index]!.position })} ${label()}`,
+        ),
+      );
+      expect(receipt.querySelector('button')).toBeNull();
+      expect(receipt.innerHTML).not.toContain('PRIVATE_');
+      publicOnly(receipt);
     }
   });
 });

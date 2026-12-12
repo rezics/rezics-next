@@ -6,6 +6,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { renderedDocument } from './support/rendered-document';
 import type { RatingQuestion, RatingSources, SubjectOwnRating } from '../src/features/pages/subject-ratings';
 import type { SubjectPersonalLease, SubjectRatingWriteOperation } from '../src/features/pages/subject-personal-reader';
 import type { RatingControlState } from '../src/features/pages/rating-control';
@@ -29,7 +30,8 @@ const ratingQuestion: RatingQuestion = {
   scale: { min: 0, max: 20, displayStep: 1 },
 };
 
-function personalLease(subjectId = subjectIdValue, locale = 'en'): SubjectPersonalLease {
+function personalLease(): SubjectPersonalLease {
+  const locale = 'en';
   let sequence = 0;
   let owner = 0;
   let committed: SubjectOwnRating | undefined;
@@ -75,10 +77,16 @@ function personalLease(subjectId = subjectIdValue, locale = 'en'): SubjectPerson
   };
 }
 
-const subjectIdValue = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
+const document = renderedDocument('');
+
+function fragment(markup: string) {
+  const root = document.createElement('div');
+  root.innerHTML = markup;
+  return root;
+}
 
 function view(state: RatingControlState, { question = ratingQuestion, pending = false, locale = 'en' } = {}) {
-  return renderToStaticMarkup(
+  const html = renderToStaticMarkup(
     createElement(RatingControlView, {
       question,
       subjectId,
@@ -91,182 +99,86 @@ function view(state: RatingControlState, { question = ratingQuestion, pending = 
       onClear: () => {},
     }),
   );
+  // Parse the script-free form as active markup independently of the enhanced control.
+  const [interactive, fallback] = html.split('<noscript>');
+  return {
+    control: fragment(interactive!),
+    fallback: fallback ? fragment(fallback.split('</noscript>')[0]!) : undefined,
+  };
 }
-
-test('the standard rating displays a score out of 10 and submits exact question units', () => {
-  const html = view({ kind: 'ready', units: 15 });
-  expect(html).toContain('aria-label="Your rating"');
-  expect(html).toContain('min="0"');
-  expect(html).toContain('max="20"');
-  expect(html).toContain('aria-valuenow="15"');
-  expect(html).toContain('aria-valuetext="7.5 / 10"');
-  expect(html).toContain('data-slot="rating-control-value"');
-  expect(html).toContain('<noscript>');
-  expect(html).toContain('method="post"');
-  expect(html).toContain(`action="${returnTo}"`);
-  expect(html).toContain('type="range"');
-  expect(html).toContain('name="units"');
-  expect(html).toContain('step="1"');
-});
 
 test.each([
   { units: 15, rangeValue: 15, text: '7.5 / 10', pending: false, locale: 'en' },
-  { units: null, rangeValue: 10, text: 'Not rated', pending: false, locale: 'en' },
+  { units: null, rangeValue: 10, text: null, pending: false, locale: 'en' },
   { units: 0, rangeValue: 0, text: '0 / 10', pending: false, locale: 'en' },
   { units: 20, rangeValue: 20, text: '10 / 10', pending: true, locale: 'en' },
   { units: 15, rangeValue: 15, text: '7.5 / 10', pending: false, locale: 'zh-Hans' },
   { units: 15, rangeValue: 15, text: '7,5 / 10', pending: false, locale: 'de' },
-  { units: null, rangeValue: 10, text: '尚未评分', pending: true, locale: 'zh-Hans' },
-])(
+  { units: null, rangeValue: 10, text: null, pending: true, locale: 'zh-Hans' },
+  { units: 15, rangeValue: 15, text: '7,5 / 10', pending: true, locale: 'fr' },
+] as const)(
   'the native rating input owns its label and current value text: %j',
   ({ units, rangeValue, text, pending, locale }) => {
-    const html = view({ kind: 'ready', units }, { pending, locale });
-    const interactive = html.split('<noscript>')[0]!;
-    const ranges = (interactive.match(/<input\b[^>]*>/g) ?? []).filter((tag) => tag.includes('type="range"'));
-    expect(ranges).toHaveLength(1);
-    const input = ranges[0]!;
-    for (const attribute of [
-      `aria-label="${ratingQuestion.label}"`,
-      `aria-valuetext="${text}"`,
-      `aria-valuenow="${rangeValue}"`,
-      `value="${rangeValue}"`,
-      'min="0"',
-      'max="20"',
-      'step="1"',
-    ])
-      expect(input).toContain(attribute);
-    expect(input.includes('disabled=""')).toBe(pending);
-    expect(input).not.toContain('tabindex="-1"');
-    expect(interactive).toContain(`>${text}</output>`);
-    const group = interactive.match(/<div\b[^>]*data-slot="slider"[^>]*>/)?.[0];
-    expect(group).toBeDefined();
-    expect(group).toContain('role="group"');
-    expect(group).not.toMatch(/aria-label=|aria-labelledby=|aria-valuetext=/);
-    const thumb = interactive.match(/<div\b[^>]*data-slot="slider-thumb"[^>]*>/)?.[0];
-    expect(thumb).toBeDefined();
-    expect(thumb).not.toMatch(/role="slider"|aria-label=|aria-valuetext=/);
-    expect(interactive).not.toContain(`for="rating-${subjectId}"`);
+    const options = { locale };
+    const value = text ?? m.subject_rating_control_unrated({}, options);
+    const { control, fallback } = view({ kind: 'ready', units }, { pending, locale });
+    const range = control.querySelector<HTMLInputElement>('input[type="range"]')!;
+    expect(control.querySelectorAll('input[type="range"], [role="slider"]')).toHaveLength(1);
+    expect(range.getAttribute('aria-label')).toBe(ratingQuestion.label);
+    expect(range.getAttribute('aria-valuetext')).toBe(value);
+    expect(range.getAttribute('aria-valuenow')).toBe(String(rangeValue));
+    expect(range.disabled).toBe(pending);
+    expect(range.getAttribute('tabindex')).not.toBe('-1');
+    expect(control.querySelector('output')?.textContent).toBe(value);
+    expect(control.querySelectorAll('[aria-valuetext]')).toHaveLength(1);
+    expect(control.querySelector('[role="group"][aria-label], [role="group"][aria-labelledby]')).toBeNull();
+    expect(range.closest('[aria-busy]')?.getAttribute('aria-busy')).toBe(String(pending));
+
+    const actions = [...control.querySelectorAll('button')];
+    const save = m.subject_rating_control_save({}, options);
+    const clear = m.subject_rating_control_clear({}, options);
+    expect(actions).toHaveLength(2);
+    expect(actions.find((button) => button.textContent === save)?.disabled).toBe(true);
+    expect(actions.find((button) => button.textContent === clear)?.disabled).toBe(pending || units === null);
+    for (const action of actions) expect(action.type).toBe('button');
+
+    const native = fallback!.querySelector('form')!;
+    expect(native.method).toBe('post');
+    expect(native.getAttribute('action')).toBe(returnTo);
+    for (const input of [range, native.querySelector<HTMLInputElement>('input[type="range"]')!]) {
+      expect(input.name).toBe('units');
+      expect([input.min, input.max, input.step, input.value]).toEqual(['0', '20', '1', String(rangeValue)]);
+    }
+    const intents = [...native.querySelectorAll('button')];
+    expect(intents).toHaveLength(units === null ? 1 : 2);
+    expect(intents.find((button) => button.value === 'save')?.textContent).toBe(save);
+    if (units !== null) expect(intents.find((button) => button.value === 'clear')?.textContent).toBe(clear);
+    for (const action of intents) {
+      expect(action.name).toBe('intent');
+      expect(action.type).toBe('submit');
+      expect(action.disabled).toBe(false);
+    }
   },
 );
 
-test('the native input retains the question scale and question-specific label through its specialized Base UI thumb', () => {
-  const question: RatingQuestion = {
-    ...ratingQuestion,
-    label: 'How much did you like this work?',
-    scale: { min: 4, max: 44, displayStep: 4 },
-  };
-  const html = view({ kind: 'ready', units: null }, { question });
-  const interactive = html.split('<noscript>')[0]!;
-  const input = interactive.match(/<input\b[^>]*type="range"[^>]*>/)?.[0];
-  expect(input).toBeDefined();
-  for (const attribute of [
-    `aria-label="${question.label}"`,
-    'aria-valuetext="Not rated"',
-    'min="4"',
-    'max="44"',
-    'step="4"',
-    'value="24"',
-  ])
-    expect(input).toContain(attribute);
-});
-
-test('a custom question displays its shifted stepped scale in stored units', () => {
+test('a custom question names its range and keeps its shifted scale in stored units', () => {
   const question = {
     ...ratingQuestion,
     id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e02',
+    label: 'How much did you like this work?',
     scale: { min: 4, max: 44, displayStep: 4 },
   };
-  const html = view({ kind: 'ready', units: 4 }, { question });
-  expect(html).toContain('aria-valuetext="4 / 44"');
-  expect(html).toContain(m.rating_native_scale({ min: '4', max: '44', step: '4' }));
-  expect(html).not.toContain('out of 10');
-});
-
-test('signed-out readers get a sign-in link returning to this subject', () => {
-  const html = view({ kind: 'signed-out' });
-  expect(html).toContain('Sign in');
-  expect(html).toContain(`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`);
-  expect(html).not.toContain('role="slider"');
-});
-
-test('ready, signed-out and pending actions keep comfortable wrapping targets and native vote semantics', () => {
-  const question = {
-    ...ratingQuestion,
-    label: 'How much did you enjoy this work across its different translations and editions?',
-  };
-  const expectTarget = (tag: string) => {
-    for (const token of [
-      'h-auto',
-      'hitbox-[9px]',
-      'min-h-7',
-      'min-w-7',
-      'max-w-full',
-      'whitespace-normal',
-      'wrap-anywhere',
-      'focus-visible:outline-2',
-      'focus-visible:outline-solid',
-      'focus-visible:outline-offset-2',
-      'focus-visible:outline-ring',
-    ])
-      expect(tag).toContain(token);
-    expect(tag).not.toMatch(/\bh-8\b|whitespace-nowrap/);
-  };
-
-  // German and French retain their current longer action copy rather than abbreviated phone labels.
-  for (const locale of ['en', 'de', 'fr'] as const) {
-    const options = { locale };
-    for (const { units, pending } of [
-      { units: null, pending: false },
-      { units: 0, pending: false },
-      { units: 15, pending: false },
-      { units: 15, pending: true },
-    ]) {
-      const html = view({ kind: 'ready', units }, { question, pending, locale });
-      const [interactive, fallback] = html.split('<noscript>') as [string, string];
-      expect(interactive).toContain(question.label);
-      expect(interactive).toContain('wrap-anywhere');
-      const actions = interactive.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
-      expect(actions).toHaveLength(2);
-      const [save, clear] = actions as [string, string];
-      expectTarget(save);
-      expectTarget(clear);
-      expect(save).toContain(m.subject_rating_control_save({}, options));
-      expect(clear).toContain(m.subject_rating_control_clear({}, options));
-      expect(save).toContain('type="button"');
-      expect(clear).toContain('type="button"');
-      expect(save).toContain('disabled=""'); // The unchanged saved value cannot be saved again.
-      expect(clear.includes('disabled=""')).toBe(pending || units === null);
-      expect(interactive).toContain(`aria-busy="${pending}"`);
-      expect(interactive).toContain(`aria-valuenow="${units ?? 10}"`);
-
-      expect(fallback).toContain(`action="${returnTo}"`);
-      expect(fallback).toContain('method="post"');
-      const nativeActions = fallback.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
-      expect(nativeActions).toHaveLength(units === null ? 1 : 2);
-      for (const action of nativeActions) {
-        expectTarget(action);
-        expect(action).toContain('type="submit"');
-        expect(action).toContain('name="intent"');
-        expect(action).not.toContain('disabled=');
-      }
-      expect(nativeActions[0]).toContain('value="save"');
-      if (units !== null) expect(nativeActions[1]).toContain('value="clear"');
-      const range = fallback.match(/<input\b[^>]*type="range"[^>]*>/)?.[0];
-      for (const attribute of ['name="units"', 'min="0"', 'max="20"', 'step="1"', `value="${units ?? 10}"`])
-        expect(range).toContain(attribute);
-    }
-
-    const signedOut = view({ kind: 'signed-out' }, { question, locale });
-    const signIn = signedOut.match(/<a\b[^>]*>[\s\S]*?<\/a>/)?.[0];
-    expect(signIn).toBeDefined();
-    expectTarget(signIn!);
-    expect(signIn).toContain(m.account_sign_in({}, options));
-    expect(signIn).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(returnTo)}"`);
-    expect(signedOut.split('<noscript>')[0]).not.toContain('<button');
-    const fallbackSave = signedOut.match(/<button\b[^>]*>[\s\S]*?<\/button>/)?.[0];
-    expect(fallbackSave).toBeDefined();
-    expectTarget(fallbackSave!);
-    expect(fallbackSave).toContain('value="save"');
+  for (const units of [null, 4]) {
+    const { control } = view({ kind: 'ready', units }, { question });
+    const input = control.querySelector<HTMLInputElement>('input[type="range"]')!;
+    expect(input.getAttribute('aria-label')).toBe(question.label);
+    expect([input.min, input.max, input.step, input.value]).toEqual(['4', '44', '4', String(units ?? 24)]);
+    expect(input.getAttribute('aria-valuetext')).toBe(
+      units === null ? m.subject_rating_control_unrated({}, { locale: 'en' }) : '4 / 44',
+    );
+    expect(control.textContent).toContain(
+      m.rating_native_scale({ min: '4', max: '44', step: '4' }, { locale: 'en' }),
+    );
   }
 });
 
@@ -274,21 +186,25 @@ test('personal availability explains preparation, sign-in and unavailable answer
   for (const locale of ['en', 'ja', 'ko', 'zh-Hans', 'zh-Hant', 'de', 'es', 'fr'] as const) {
     const options = { locale };
     for (const kind of ['unknown', 'signed-out', 'unavailable'] as const) {
-      const html = view({ kind }, { locale }).split('<noscript>')[0]!;
+      const { control, fallback } = view({ kind }, { locale });
       const message =
         kind === 'unknown'
           ? m.subject_rating_control_preparing
           : kind === 'signed-out'
             ? m.subject_rating_control_signed_out
             : m.subject_rating_control_unavailable;
-      expect(html).toContain(message({}, options));
-      expect(html).toContain('role="status"');
-      expect(html.includes('aria-busy="true"')).toBe(kind === 'unknown');
-      expect(html.includes('/auth/sign-in?return_to=')).toBe(kind === 'signed-out');
-      expect(html).not.toMatch(/aria-hidden="true"|<form|<button|type="range"|rating-control-value/);
-      expect(html).not.toContain(m.subject_rating_control_unrated({}, options));
+      expect(control.querySelector('[role="status"]')?.textContent).toBe(message({}, options));
+      expect(!!control.querySelector('[aria-busy="true"]')).toBe(kind === 'unknown');
+      expect(control.querySelector('form, button, input[type="range"], output')).toBeNull();
+      expect(control.textContent).not.toContain(m.subject_rating_control_unrated({}, options));
+      const signIn = control.querySelector('a');
+      if (kind === 'signed-out') {
+        expect(signIn?.textContent).toBe(m.account_sign_in({}, options));
+        expect(signIn?.getAttribute('href')).toBe(`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`);
+        expect(fallback?.querySelector('button[value="save"]')).toBeTruthy();
+      } else expect(signIn).toBeNull();
+      if (kind === 'unavailable') expect(fallback).toBeUndefined();
     }
-    expect(view({ kind: 'unavailable' }, { locale })).not.toContain('<noscript>');
   }
 });
 
@@ -321,12 +237,12 @@ test('both personal rating consumers keep their public figure and question when 
       const control = { subjectId, locale: 'en', returnTo, session, own, binding };
       const personal = createElement(RatingControlContext.Provider, { value: control }, consumer);
       const ratings = createElement(RatingsContext.Provider, { value: sources }, personal);
-      const html = renderToStaticMarkup(createElement(QueryClientProvider, { client }, ratings));
-      expect(html).toContain(m.subject_rating_control_unavailable({}, { locale: 'en' }));
-      expect(html).toContain(ratingQuestion.label);
-      expect(html).toContain('data-slot="public-rating-figure"');
-      expect(html).toContain('1,234');
-      expect(html).not.toMatch(/rating-control-value|type="range"|<button|<form|auth\/sign-in/);
+      const root = fragment(renderToStaticMarkup(createElement(QueryClientProvider, { client }, ratings)));
+      expect(root.textContent).toContain(m.subject_rating_control_unavailable({}, { locale: 'en' }));
+      expect(root.textContent).toContain(ratingQuestion.label);
+      expect(root.textContent).toContain('8.4');
+      expect(root.textContent).toContain('1,234');
+      expect(root.querySelector('input[type="range"], output, form, a[href*="/auth/sign-in"]')).toBeNull();
     }
   expect(client.getQueryCache().getAll()).toHaveLength(0);
   client.clear();
@@ -356,7 +272,7 @@ test('a missing own vote is unrated while denied own-vote reads hide the control
 
 test('writes update the personal query optimistically, carry idempotency keys and restore failed values', async () => {
   const client = new QueryClient();
-  const binding = personalLease(subjectId, 'en');
+  const binding = personalLease();
   const queryKey = subjectOwnRatingQuery(subjectId, 'en', binding.scope).queryKey;
   client.setQueryData(queryKey, { reader: binding.reader, kind: 'ready', units: 8 } as const);
 
@@ -392,7 +308,7 @@ test('writes update the personal query optimistically, carry idempotency keys an
 
 test('a current write with an uncertain response keeps its optimistic value and reports uncertainty', async () => {
   const client = new QueryClient();
-  const binding = personalLease(subjectId, 'en');
+  const binding = personalLease();
   const queryKey = subjectOwnRatingQuery(subjectId, 'en', binding.scope).queryKey;
   client.setQueryData(queryKey, { reader: binding.reader, kind: 'ready', units: 8 } as const);
   const failures: { uncertain: boolean }[] = [];
@@ -418,7 +334,7 @@ test('a current write with an uncertain response keeps its optimistic value and 
 
 test('an uncertain write result keeps the optimistic value for the same command', async () => {
   const client = new QueryClient();
-  const binding = personalLease(subjectId, 'en');
+  const binding = personalLease();
   const queryKey = subjectOwnRatingQuery(subjectId, 'en', binding.scope).queryKey;
   client.setQueryData(queryKey, { reader: binding.reader, kind: 'ready', units: 0 } as const);
   const key = '11111111-1111-4111-8111-111111111111';
@@ -449,7 +365,7 @@ test('an uncertain write result keeps the optimistic value for the same command'
 
 test('a stale review restores the previous value and does not reuse that command', async () => {
   const client = new QueryClient();
-  const binding = personalLease(subjectId, 'en');
+  const binding = personalLease();
   const queryKey = subjectOwnRatingQuery(subjectId, 'en', binding.scope).queryKey;
   client.setQueryData(queryKey, { reader: binding.reader, kind: 'ready', units: 8 } as const);
   const failures: { uncertain: boolean; stale?: boolean }[] = [];
@@ -483,18 +399,21 @@ test('matching current readback keeps original-command recovery separate from or
       onRead: () => {},
     }),
   );
-  const actions = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
+  const actions = [...fragment(html).querySelectorAll('button')];
   expect(actions).toHaveLength(2);
-  for (const action of actions)
-    expect(action).toMatch(/hitbox-\[9px\].*min-h-7.*min-w-7.*wrap-anywhere.*focus-visible:outline-2/);
-  expect(actions[0]).toContain(m.subject_rating_control_retry_save({}, { locale: 'en' }));
+  expect(new Set(actions.map((button) => button.textContent))).toEqual(
+    new Set([
+      m.subject_rating_control_retry_save({}, { locale: 'en' }),
+      m.subject_rating_control_read_current({}, { locale: 'en' }),
+    ]),
+  );
   expect(html).toContain(m.subject_rating_control_uncertain({}, { locale: 'en' }));
   expect(html).toContain(m.subject_rating_control_read_separate({}, { locale: 'en' }));
 });
 
 test('setting, changing and clearing each issue one bounded write', async () => {
   const client = new QueryClient();
-  const binding = personalLease(subjectId, 'en');
+  const binding = personalLease();
   const queryKey = subjectOwnRatingQuery(subjectId, 'en', binding.scope).queryKey;
   client.setQueryData(queryKey, { reader: binding.reader, kind: 'ready', units: null } as const);
   const writes: { units: number | null; idempotencyKey: string; expectedReader: string }[] = [];

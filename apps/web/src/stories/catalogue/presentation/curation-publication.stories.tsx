@@ -2,10 +2,15 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { createKernelClient } from '@rezics/client';
 import { PROFILE_FORMAT, profileDigest, type PresentationProfile } from '@rezics/composition';
 import { useMemo } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
-import { PresentationViewEditor } from '../../../features/pages/curate-view-editor';
-import { overviewOf, publishProfile, withTemplate } from '../../../features/pages/curate';
-import type { PublicationTransport } from '../../../features/pages/curation-publish';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { PresentationViewEditor, type CurationEditorTransport } from '../../../features/pages/curate-view-editor';
+import {
+  activatePublishedProfile,
+  overviewOf,
+  publishProfile,
+  publishProfileOnly,
+  withTemplate,
+} from '../../../features/pages/curate';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime';
 import { PatternStory } from '../../page';
@@ -26,8 +31,19 @@ const editedProfile = withTemplate(
 );
 const reader = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10';
 
+function opening(profile: PresentationProfile, head: number) {
+  return {
+    ok: true,
+    reader,
+    profile,
+    head,
+    digest: profileDigest(profile),
+    advice: { viewer: 'account', publish: 'allowed', activate: 'allowed' },
+  } as const;
+}
+
 function PublicationStory({ scenario }: { scenario: Scenario }) {
-  const transport = useMemo((): PublicationTransport => {
+  const transport = useMemo((): CurationEditorTransport => {
     let request = 0;
     let digest = profileDigest(initialProfile);
     const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -60,15 +76,25 @@ function PublicationStory({ scenario }: { scenario: Scenario }) {
       return new Response(JSON.stringify(result), { status, headers: { 'content-type': 'application/json' } });
     }) as typeof globalThis.fetch;
     const client = createKernelClient('https://kernel.invalid', { fetch });
+    const authorization = 'Bearer story-session';
+    const read = async () => {
+      const current = opening(initialProfile, scenario === 'current-head-conflict' && request >= 2 ? 9 : 7);
+      if (scenario === 'revoked-replay' && request > 2)
+        return { ...current, advice: { ...current.advice, activate: 'denied' as const } };
+      return current;
+    };
     return {
-      publish: (input) => publishProfile(client, { ...input, authorization: 'Bearer story-session' }),
-      read: async () => ({ ok: true, reader, head: 9, digest: profileDigest(initialProfile), profile: initialProfile }),
+      publish: (input) => publishProfile(client, { ...input, authorization }),
+      publishOnly: (input) => publishProfileOnly(client, { ...input, authorization }),
+      activate: (input) => activatePublishedProfile(client, { ...input, authorization }),
+      read,
+      readOpening: read,
     };
   }, [scenario]);
   return (
     <div className="mx-auto max-w-6xl p-4 sm:p-8">
       <PresentationViewEditor
-        initial={{ ok: true, reader, profile: initialProfile, head: 7, digest: profileDigest(initialProfile) }}
+        initial={opening(initialProfile, 7)}
         observedSession={{ state: 'signed-in', subject: reader }}
         locale={getLocale()}
         transport={transport}
@@ -93,7 +119,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Connected curation recovery using the real publication helper and generated SDK with typed wire fixtures. Native and visual proof remain pending. Uses shared locale, theme and width globals.',
+          'Review conflicting edits, recover an uncertain publication, or retry activation of a published profile.',
       },
     },
   },
@@ -115,17 +141,19 @@ async function submit(canvasElement: HTMLElement) {
   await userEvent.click(await canvas.findByRole('button', { name: m.curation_publish() }));
   return canvas;
 }
-async function retry(canvasElement: HTMLElement) {
+async function retry(canvasElement: HTMLElement, name: string) {
   const canvas = within(canvasElement);
-  await userEvent.click(await canvas.findByRole('button', { name: m.curation_retry_original() }));
-  return canvas;
+  const action = await canvas.findByRole('button', { name });
+  await waitFor(() => expect(action).toBeEnabled());
+  await userEvent.click(action);
 }
 async function expectPublished(canvasElement: HTMLElement, head: number) {
   const canvas = within(canvasElement);
   await expect(await canvas.findByText(m.presentation_editor_published())).toBeVisible();
-  await userEvent.click(await canvas.findByText(m.presentation_editor_publication_details()));
+  const receipt = within(canvas.getByRole('region', { name: m.presentation_editor_publication_details() }));
+  await userEvent.click(receipt.getByText(m.presentation_editor_publication_details()));
   await expect(
-    await canvas.findByText(m.presentation_editor_version_reference({ head, digest: profileDigest(editedProfile) })),
+    await receipt.findByText(m.presentation_editor_version_reference({ head, digest: profileDigest(editedProfile) })),
   ).toBeVisible();
 }
 
@@ -135,7 +163,7 @@ export const UnknownPublish: Story = {
     await editDraft(canvasElement);
     const canvas = await submit(canvasElement);
     await canvas.findByText(m.curation_unknown());
-    await retry(canvasElement);
+    await retry(canvasElement, m.curation_retry_original());
     await expectPublished(canvasElement, 8);
   },
 };
@@ -145,7 +173,7 @@ export const PartialActivation: Story = {
     await editDraft(canvasElement);
     const canvas = await submit(canvasElement);
     await canvas.findByText(m.curation_partial());
-    await retry(canvasElement);
+    await retry(canvasElement, m.curation_retry_activation());
     await expectPublished(canvasElement, 8);
   },
 };
@@ -156,11 +184,15 @@ export const CurrentHeadConflict: Story = {
     const canvas = await submit(canvasElement);
     await userEvent.click(await canvas.findByText(m.presentation_editor_active_version_details()));
     await canvas.findByText(m.curation_actual_head({ head: 9, digest: profileDigest(initialProfile) }));
-    await expect(canvas.getByRole('button', { name: 'route: /books' })).toBeVisible();
+    await expect(canvas.getByRole('combobox', { name: m.curation_template() })).toHaveTextContent(
+      `${m.curation_route()}: /books`,
+    );
     await userEvent.click(canvas.getByRole('button', { name: m.curation_reconcile() }));
     await canvas.findByText(m.curation_reconciled());
+    await userEvent.click(await canvas.findByRole('button', { name: m.curation_advice_refresh() }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.curation_publish() })).toBeEnabled());
     await submit(canvasElement);
-    await expect(await canvas.findByText(m.presentation_editor_published())).toBeVisible();
+    await expectPublished(canvasElement, 10);
   },
 };
 export const RevokedReplay: Story = {
@@ -169,9 +201,10 @@ export const RevokedReplay: Story = {
     await editDraft(canvasElement);
     const canvas = await submit(canvasElement);
     await canvas.findByText(m.curation_partial());
-    await retry(canvasElement);
+    await retry(canvasElement, m.curation_retry_activation());
     await expect(await canvas.findByText(m.curation_forbidden())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.curation_retry_original() })).toBeEnabled();
+    await userEvent.click(await canvas.findByRole('button', { name: m.curation_advice_refresh() }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.curation_retry_activation() })).toBeDisabled());
     await expect(canvas.queryByText(m.presentation_editor_published())).toBeNull();
   },
 };
@@ -273,7 +306,7 @@ const reviewSaved: PresentationProfile = {
 };
 
 function ReviewScenarioStory({ scenario }: { scenario: 'stale' | 'read-failure' | 'invalid' }) {
-  const transport = useMemo((): PublicationTransport => {
+  const transport = useMemo((): CurationEditorTransport => {
     let attempt = 0;
     return {
       publish: async (input) => {
@@ -288,16 +321,14 @@ function ReviewScenarioStory({ scenario }: { scenario: 'stale' | 'read-failure' 
           };
         return { ok: true, digest: profileDigest(input.profile), head: input.expectedHead + 1 };
       },
-      read: async () =>
-        scenario === 'read-failure'
-          ? { ok: false, reason: 'unavailable' }
-          : { ok: true, reader, head: 9, digest: profileDigest(reviewSaved), profile: reviewSaved },
+      readOpening: async () => (scenario === 'stale' ? opening(reviewSaved, 9) : opening(reviewOriginal, 7)),
+      read: async () => (scenario === 'read-failure' ? { ok: false, reason: 'unavailable' } : opening(reviewSaved, 9)),
     };
   }, [scenario]);
   return (
     <div className="mx-auto max-w-6xl p-4 sm:p-8">
       <PresentationViewEditor
-        initial={{ ok: true, reader, profile: reviewOriginal, head: 7, digest: profileDigest(reviewOriginal) }}
+        initial={opening(reviewOriginal, 7)}
         observedSession={{ state: 'signed-in', subject: reader }}
         locale={getLocale()}
         transport={transport}
@@ -306,7 +337,6 @@ function ReviewScenarioStory({ scenario }: { scenario: 'stale' | 'read-failure' 
   );
 }
 
-/** Illustrative production composition; authored plays and visual/native verification remain UNRUN. */
 export const ReadableComparison: Story = {
   args: { scenario: 'current-head-conflict' },
   render: () => <ReviewScenarioStory scenario="stale" />,
@@ -314,8 +344,8 @@ export const ReadableComparison: Story = {
     await editDraft(canvasElement);
     const canvas = await submit(canvasElement);
     await expect(await canvas.findByRole('region', { name: m.curation_compare() })).toBeVisible();
-    await expect(canvas.getByText('Reading together')).toBeVisible();
-    await expect(canvas.getByText('Your reading room')).toBeVisible();
+    await expect(canvas.getAllByText('Reading together')[0]).toBeVisible();
+    await expect(canvas.getAllByText('Your reading room')[0]).toBeVisible();
     await expect(canvas.getByText(m.curation_review_discard_help())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.curation_reconcile() })).toBeEnabled();
     await expect(canvas.getByRole('button', { name: m.curation_discard() })).toBeEnabled();
@@ -330,7 +360,7 @@ export const InspectionReadFailure: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: m.curation_reload_head() }));
     await expect(await canvas.findByText(m.curation_review_read_failed())).toBeVisible();
     await expect(canvas.getByText(m.curation_unknown())).toBeVisible();
-    await expect(canvas.getByText(m.curation_review_no_active())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.curation_reload_head() })).toBeEnabled();
     await expect(canvas.queryByRole('region', { name: m.curation_compare() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.curation_discard() })).toBeNull();
   },

@@ -288,7 +288,6 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
               {m.zones_owner_open({}, options)}
             </a>
           </div>
-          <p className="text-muted-foreground">{m.zones_create_reader_help({}, options)}</p>
         </section>
       ) : session === 'unknown' ? (
         <p role="status">{m.zones_owner_loading({}, options)}</p>

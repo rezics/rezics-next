@@ -177,7 +177,7 @@ test('Following uses shared item headings and independent native actions while p
     expect(heading.lang).toBe('ja');
     expect(heading.closest('[aria-hidden="true"]')).toBeNull();
     expect(heading.tabIndex).toBe(-1);
-    expect(rows[0]!.querySelectorAll('a')).toHaveLength(2);
+    expect(rows[0]!.querySelectorAll('a')).toHaveLength(1);
     expect(rows[0]!.querySelector('a a, a button, h2 a')).toBeNull();
     expect(rows[2]!.querySelector('a')?.getAttribute('href')).toBe(
       `/en/collections/${encodeURIComponent(collection.target!.id)}`,

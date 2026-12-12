@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
+import { webTestDepCacheReadyEnvName } from '../scripts/with-dev-server.ts';
 import {
   browserWorkerCommand,
   browserWorkerRequest,
@@ -36,11 +37,10 @@ function addFakeTest(
     browser?: boolean;
     delay?: number;
     failure?: string;
-    serverIndependentFile?: string;
     waitForStart?: string;
   } = {},
 ) {
-  const file = join(fakeTests, options.serverIndependentFile ?? name);
+  const file = join(fakeTests, name);
   const source = [
     "import { expect, test } from 'bun:test';",
     "import { existsSync, writeFileSync } from 'node:fs';",
@@ -66,13 +66,21 @@ function addFakeTest(
   ]
     .filter(Boolean)
     .join('\n');
-  mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, source);
   return relative(app, file).split('\\').join('/');
 }
 
 function timing(wall: number) {
   return { wall, create: 0, drop: 0, outsideTests: 0, result: 'pass', tests: [] };
+}
+
+// The browser marker selects a lane. No generated fixture loads the Web app.
+function browserEnvironment(): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    WEB_VITE_CACHE_DIR: mkdtempSync(join(temporary, 'vite-')),
+    [webTestDepCacheReadyEnvName]: '1',
+  };
 }
 
 function options(run: string, files: string[], env: NodeJS.ProcessEnv = {}) {
@@ -87,11 +95,9 @@ function options(run: string, files: string[], env: NodeJS.ProcessEnv = {}) {
 test('runs fake files longest first in separate browser and unit pools, then records their wall times', async () => {
   const browserSlow = addFakeTest('browser-slow.test.ts', {
     browser: true,
-    serverIndependentFile: 'ordered/scripts/check-placement.test.ts',
   });
   const browserFast = addFakeTest('browser-fast.test.ts', {
     browser: true,
-    serverIndependentFile: 'ordered/scripts/focused.test.ts',
   });
   const unitSlow = addFakeTest('unit-slow.test.ts');
   const unitFast = addFakeTest('unit-fast.test.ts');
@@ -156,8 +162,7 @@ test('a verifier test-name selector reaches each fresh per-file Bun process unch
 test('a placed browser worker keeps the selected Bun filter through per-file execution', async () => {
   const selected = join(events, 'browser-filter-selected');
   const excluded = join(events, 'browser-filter-excluded');
-  const file = join(fakeTests, 'filter/scripts/check-placement-custody.test.ts');
-  mkdirSync(dirname(file), { recursive: true });
+  const file = join(fakeTests, 'browser-filter.test.ts');
   writeFileSync(
     file,
     [
@@ -180,7 +185,7 @@ test('a placed browser worker keeps the selected Bun filter through per-file exe
   expect(worker).toEqual({ files: [selectedFile], report, testScript: 'bun run test', testArgs });
   if (!worker) throw new Error('placed browser command was not recognized by its receiving route');
   try {
-    const result = await runBrowserWorker({ ...worker, env: options('browser-filter', []).env });
+    const result = await runBrowserWorker({ ...worker, env: browserEnvironment() });
     expect(result).toBe(0);
     expect(readFileSync(selected, 'utf8')).toBe('ran');
     expect(() => readFileSync(excluded, 'utf8')).toThrow();
@@ -193,12 +198,10 @@ test('bounds browser lanes separately while unit files use a wider pool', async 
   const browserOne = addFakeTest('browser-one.test.ts', {
     browser: true,
     delay: 500,
-    serverIndependentFile: 'pools/scripts/check-placement.test.ts',
   });
   const browserTwo = addFakeTest('browser-two.test.ts', {
     browser: true,
     delay: 500,
-    serverIndependentFile: 'pools/scripts/focused.test.ts',
   });
   const unitOne = addFakeTest('unit-one.test.ts', { delay: 1000, waitForStart: 'unit-two.test.ts' });
   const unitTwo = addFakeTest('unit-two.test.ts', { delay: 1000, waitForStart: 'unit-one.test.ts' });
@@ -236,14 +239,13 @@ test('a placed browser worker serializes files that share its generated source a
   const first = addFakeTest('worker-browser-first.test.ts', {
     browser: true,
     delay: 500,
-    serverIndependentFile: 'worker/scripts/check-placement.test.ts',
   });
   const second = addFakeTest('worker-browser-second.test.ts', {
     browser: true,
     delay: 500,
-    serverIndependentFile: 'worker/scripts/focused.test.ts',
   });
-  const env = { ...process.env, WEB_BROWSER_CHECK_CONCURRENCY: '3' };
+  const env = browserEnvironment();
+  env.WEB_BROWSER_CHECK_CONCURRENCY = '3';
   delete env.REZICS_STACK_SLOT;
   const result = await runBrowserWorker({
     files: [first, second],

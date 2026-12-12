@@ -215,16 +215,20 @@ function ProducerHistoryPageLive({
       aria-label={m.producer_history_title({}, o)}
       aria-busy={busy}
     >
-      <ViewHeading label={m.producer_history_title({}, o)} headingClassName="font-sans" />
-      <p className="max-w-prose text-muted-foreground">{m.producer_history_intro({}, o)}</p>
       <a className={linkClass} href={returnTo ?? origin}>
         {m.producer_history_back({}, o)}
       </a>
-      {read && (
-        <p lang={title.lang ?? undefined} className="font-sans text-xl font-semibold">
-          {title.text || m.subject_value_unlabelled({}, o)}
-        </p>
-      )}
+      <ViewHeading
+        label={m.producer_history_title({}, o)}
+        headingClassName="font-sans"
+        count={
+          read && (
+            <span lang={title.lang ?? undefined} className="min-w-0 text-lg text-muted-foreground wrap-anywhere">
+              {title.text || m.subject_value_unlabelled({}, o)}
+            </span>
+          )
+        }
+      />
       <div className="space-y-3">
         {failure && <p role="alert">{failed}</p>}
         {busy && (

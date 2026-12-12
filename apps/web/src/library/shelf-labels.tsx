@@ -394,19 +394,23 @@ const outcomeLabels: Record<ShelfLabelOutcome['status'], () => string> = {
 
 export function ShelfLabelOutcomes({ controls }: { controls: Controls }) {
   if (!controls.labelOutcomes.length) return null;
+  const counts = new Map<ShelfLabelOutcome['status'], number>();
+  for (const { status } of controls.labelOutcomes) counts.set(status, (counts.get(status) ?? 0) + 1);
   return (
     <section aria-label={m.library_selected_labels_results()} className="space-y-2 text-sm">
       <p className="break-words">{m.library_selected_labels_result_name({ name: controls.assignedLabelName })}</p>
-      <p>
-        {controls.labelKind === 'unassign'
-          ? m.library_selected_labels_remove_partial()
-          : m.library_selected_labels_partial()}
-      </p>
+      {counts.size > 1 ? (
+        <p>
+          {controls.labelKind === 'unassign'
+            ? m.library_selected_labels_remove_partial()
+            : m.library_selected_labels_partial()}
+        </p>
+      ) : null}
       <dl role="status" className="flex flex-wrap gap-x-4 gap-y-1">
-        {Object.entries(outcomeLabels).map(([status, label]) => (
+        {Array.from(counts, ([status, count]) => (
           <div key={status} className="flex gap-1">
-            <dt>{label()}</dt>
-            <dd>{controls.labelOutcomes.filter((outcome) => outcome.status === status).length}</dd>
+            <dt>{outcomeLabels[status]()}</dt>
+            <dd>{count}</dd>
           </div>
         ))}
       </dl>

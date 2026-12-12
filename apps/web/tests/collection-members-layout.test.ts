@@ -19,15 +19,7 @@ import {
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
 mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({}) }));
-mock.module('../src/library/collection-queries', () => ({
-  personalCollectionPageQuery: (id: string, cursor?: string, search?: Record<string, string | string[]>) => ({
-    queryKey: ['collection-page', id, cursor ?? null, search ?? null],
-    queryFn: async () => {
-      throw new Error('The personal collection query is disabled during server rendering');
-    },
-  }),
-}));
-
+const { collectionPageQuery } = await import('../src/library/collection-queries');
 const { LibraryApplicationBoundary } = await import('../src/session/library-application');
 const { CollectionPage } = await import('../src/library/collection-page');
 
@@ -73,6 +65,8 @@ const page: EditableCollectionPage = {
   revision: 1,
   firstPage: true,
   following: null,
+  publicExport: false,
+  memberState: 'ready',
 };
 
 async function render(
@@ -84,6 +78,10 @@ async function render(
     component: () =>
       createElement(CollectionPage, {
         page: sourcePage,
+        queryKey: collectionPageQuery(sourcePage.id, search.cursor, 'anonymous', search.filters).queryKey,
+        refreshPage: async () => {
+          throw new Error('Public rendering must not refresh the collection');
+        },
         cursor: search.cursor,
         ...(layout ? { layout } : {}),
         ...(search.filters ? { search: search.filters } : {}),
@@ -278,6 +276,8 @@ test('collection header presents the linked curator identity and readable count 
   expect(hero.textContent).toContain(m.library_member_count({ count: 2 }));
   expect(hero.textContent).toContain(m.library_collection_updated());
   expect(hero.querySelector('time')?.dateTime).toBe(stamp);
+  expect(hero.textContent).not.toContain(m.library_collection_add_items());
+  expect(hero.textContent).not.toContain(m.library_collection_edit());
 });
 
 test('comparison return admits one normalized same-locale Library directory intent', () => {

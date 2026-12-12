@@ -10,7 +10,8 @@ import { pageText, PlainLink, type PageLink } from '../../pages/shared';
 import { WorkReadingProvider, useWorkReading, type WorkReadingPort } from '../work-reading-port';
 import type { ProfileRelationWindow } from '../../pages/views';
 import {
-  mangaReaderMeasures,
+  mangaRelationGroup,
+  mangaRelationLabel,
   mangaReaderPreferences,
   mangaReaderRetired,
   mangaReaderRows,
@@ -20,6 +21,7 @@ import {
   type MangaReaderRow,
   type MangaWindowStatus,
 } from './model';
+import { formatCount } from '../../count';
 import { originalLanguage } from '../../../subject/language';
 import { MangaOccurrenceEvidence, type MangaPropertyLabels } from './evidence';
 import {
@@ -43,7 +45,7 @@ function options(locale: string) {
   return { locale: locale as never };
 }
 
-function statusText(status: MangaWindowStatus, locale: string) {
+function statusText(status: Exclude<MangaWindowStatus, 'populated'>, locale: string) {
   const o = options(locale);
   switch (status) {
     case 'unsupported':
@@ -56,8 +58,6 @@ function statusText(status: MangaWindowStatus, locale: string) {
       return m.manga_reader_window_empty({}, o);
     case 'empty-continued':
       return m.manga_reader_window_empty_more({}, o);
-    case 'populated':
-      return m.manga_reader_window_populated({}, o);
   }
 }
 
@@ -128,23 +128,28 @@ export function MangaReader({
       window.removeEventListener('pageshow', restore);
     };
   }, []);
-  const current = mangaReaderWindowScope(windows, definitions, view);
-  const states = current.length
-    ? current.map((window) => ({
-        key: window.node,
-        label:
-          window.direction === 'forward'
-            ? definitions[window.property]?.forwardLabel || definitions[window.property]?.label || ''
-            : definitions[window.property]?.label || '',
-        status: mangaReaderWindowStatus([window], definitions, reader, subject.id),
-        next: window.next,
-        kind: mangaReaderWindowScope([window], definitions, 'editions').length
-          ? ('editions' as const)
-          : ('contents' as const),
-      }))
-    : [{ key: 'unsupported', label: '', status: 'unsupported' as const, next: undefined, kind: 'contents' as const }];
-  const state = states.every(({ status }) => status === states[0]?.status) ? states[0]!.status : 'mixed';
-  const rows = retired ? [] : mangaReaderRows(current, definitions, locale, reader, subject);
+  const o = options(locale);
+  const current = retired ? [] : mangaReaderWindowScope(windows, definitions, view);
+  const groups = current.map((window) => {
+    const status = mangaReaderWindowStatus([window], definitions, reader, subject.id);
+    const rows = status === 'populated' ? mangaReaderRows([window], definitions, locale, reader, subject) : [];
+    const readable = status === 'populated' || status === 'empty-continued' || status === 'empty-exhausted';
+    return {
+      node: window.node,
+      kind: mangaRelationGroup(window, definitions)!,
+      relation: mangaRelationLabel(window, definitions),
+      status,
+      rows,
+      next: readable ? window.next : undefined,
+      // A total must not reveal a row concealed by this reader's preferences.
+      count: readable && rows.length === window.rows.length ? formatCount(window.count, locale) : '',
+      pending: readable && window.caughtUp === false,
+    };
+  });
+  const state = groups.every(({ status }) => status === groups[0]?.status)
+    ? (groups[0]?.status ?? 'unsupported')
+    : 'mixed';
+  const rows = groups.flatMap((group) => group.rows);
   const originHandled = useRef(false);
   const rowControls = useRef(new Map<string, HTMLButtonElement>());
   const [missingOrigin, setMissingOrigin] = useState(false);
@@ -188,36 +193,11 @@ export function MangaReader({
     if (!retired) return;
     rowControls.current.clear();
   }, [retired]);
-  const measures = retired ? [] : mangaReaderMeasures(current, definitions, reader, subject.id);
-  const groups = new Map<
-    string,
-    { property: string; relation: string; kind: 'contents' | 'editions'; direction: string; rows: MangaReaderRow[] }
-  >();
-  for (const row of rows) {
-    const key = `${row.property}:${row.direction}`;
-    const group = groups.get(key) ?? {
-      property: row.property,
-      relation:
-        row.direction === 'forward'
-          ? definitions[row.property]?.forwardLabel || definitions[row.property]?.label || ''
-          : definitions[row.property]?.label || '',
-      kind: row.group,
-      direction: row.direction,
-      rows: [],
-    };
-    group.rows.push(row);
-    groups.set(key, group);
-  }
-  const typeLabel =
-    subject.type === 'schema:ComicSeries'
-      ? m.manga_reader_series({}, options(locale))
-      : m.manga_reader_volume({}, options(locale));
-  const streamLabel =
-    view === 'editions'
-      ? m.manga_reader_editions({}, options(locale))
-      : view === 'contents'
-        ? m.manga_reader_parts({}, options(locale))
-        : undefined;
+  const restart = mangaRestartAddress(recoveryHref);
+  const canRestart = new URL(recoveryHref, 'https://rezics.invalid').searchParams.has('cursor');
+  const sectionName = (kind: 'contents' | 'editions') =>
+    kind === 'contents' ? m.manga_reader_parts({}, o) : m.manga_reader_editions({}, o);
+  const headingText = view === 'contents' || view === 'editions' ? sectionName(view) : m.manga_reader_title({}, o);
   const title = pageText(subject.labels, locale, originalLanguage(subject));
   const Link = link;
   const port = useWorkReading(reading);
@@ -248,144 +228,80 @@ export function MangaReader({
           tabIndex={-1}
           className="text-xl leading-snug font-semibold tracking-tight sm:text-2xl"
         >
-          {m.manga_reader_title({}, options(locale))}
+          {headingText}
         </h2>
-        <div className="min-w-0 space-y-1">
-          <p className="min-w-0 text-lg leading-snug font-semibold [overflow-wrap:anywhere]">
-            <span lang={title.lang}>{title.text || m.subject_value_unlabelled({}, options(locale))}</span>
-          </p>
-          <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-            {typeLabel}
-            {streamLabel ? ` · ${streamLabel}` : ''}
-          </p>
-        </div>
         {retired ? (
           <div role="status" className="space-y-2 text-sm text-muted-foreground">
-            <p>{m.manga_reader_stale({}, options(locale))}</p>
+            <p>{m.manga_reader_stale({}, o)}</p>
             <a className={textLink} href={recoveryHref}>
-              {m.manga_reader_recover({}, options(locale))}
+              {m.manga_reader_recover({}, o)}
             </a>
-            <a className={textLink} href={mangaRestartAddress(recoveryHref)}>
-              {m.manga_reader_restart({}, options(locale))}
-            </a>
+            {canRestart && (
+              <a className={textLink} href={restart}>
+                {m.manga_reader_restart({}, o)}
+              </a>
+            )}
           </div>
         ) : (
           <>
             {missingOrigin ? (
               <div role="status" className="space-y-1 text-sm text-muted-foreground">
-                <p>{m.manga_reader_origin_missing({}, options(locale))}</p>
-                <a className={textLink} href={mangaRestartAddress(recoveryHref)}>
-                  {m.manga_reader_restart({}, options(locale))}
+                <p>{m.manga_reader_origin_missing({}, o)}</p>
+                <a className={textLink} href={restart}>
+                  {m.manga_reader_restart({}, o)}
                 </a>
               </div>
             ) : null}
             <p className="sr-only" role="status" aria-live="polite">
-              {active
-                ? m.manga_reader_selected(
-                    { label: active.label || m.subject_value_unlabelled({}, options(locale)) },
-                    options(locale),
-                  )
-                : ''}
+              {active ? m.manga_reader_selected({ label: active.label || m.subject_value_unlabelled({}, o) }, o) : ''}
             </p>
-            <ul className="min-w-0 divide-y divide-border">
-              {states.map(({ key, label, status, next, kind }) => (
-                <li key={key} role="status" className="min-w-0 space-y-2 py-3">
-                  <h3 className="font-medium [overflow-wrap:anywhere]">
-                    {streamLabel ??
-                      (kind === 'editions'
-                        ? m.manga_reader_editions({}, options(locale))
-                        : m.manga_reader_parts({}, options(locale)))}
-                    {label ? ` · ${label}` : ''}
+            {!groups.length && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {statusText('unsupported', locale)}
+              </p>
+            )}
+            {groups.map((group) => {
+              const label = group.relation || sectionName(group.kind);
+              const unavailable = group.status === 'unavailable';
+              return (
+                <section key={group.node} className="min-w-0 space-y-2">
+                  <h3
+                    className={cn(
+                      'text-base font-medium [overflow-wrap:anywhere]',
+                      label === headingText && !group.count && 'sr-only',
+                    )}
+                  >
+                    {label}
+                    {group.count && (
+                      <span className="ms-2 text-sm font-normal text-muted-foreground"> {group.count}</span>
+                    )}
                   </h3>
-                  <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{statusText(status, locale)}</p>
-                  {status === 'unavailable' ? (
+                  {group.pending && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {m.work_parts_pending({}, o)}
+                    </p>
+                  )}
+                  {group.status !== 'populated' && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {statusText(group.status, locale)}
+                    </p>
+                  )}
+                  {unavailable && (
                     <div className="flex flex-wrap gap-x-4">
                       <a href={recoveryHref} className={textLink}>
-                        {m.manga_reader_retry({}, options(locale))}
+                        {m.manga_reader_retry({}, o)}
                       </a>
-                      <a href={mangaRestartAddress(recoveryHref)} className={textLink}>
-                        {m.manga_reader_restart({}, options(locale))}
-                      </a>
-                    </div>
-                  ) : null}
-                  {status === 'populated' || status === 'empty-continued' ? (
-                    view === 'overview' ? (
-                      <Link
-                        href={mangaWindowAddress(
-                          { id: subject.id, label: title.text },
-                          locale,
-                          kind,
-                          observation.realm,
-                        )}
-                        className={textLink}
-                      >
-                        {kind === 'editions'
-                          ? m.manga_reader_open_editions({}, options(locale))
-                          : m.manga_reader_open_contents({}, options(locale))}
-                      </Link>
-                    ) : next ? (
-                      <Link
-                        href={mangaWindowAddress(
-                          { id: subject.id, label: title.text },
-                          locale,
-                          kind,
-                          observation.realm,
-                          {
-                            node: key,
-                            cursor: next,
-                          },
-                        )}
-                        className={textLink}
-                      >
-                        {m.manga_reader_next({}, options(locale))}
-                      </Link>
-                    ) : null
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-            <div className="min-w-0 space-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
-              {view !== 'contents' && (
-                <p className="[overflow-wrap:anywhere]">{m.manga_reader_chapters_unsupported({}, options(locale))}</p>
-              )}
-              {measures.length > 0 && (
-                <ul className="space-y-1">
-                  {measures.map((measure) => (
-                    <li key={measure.key} className="[overflow-wrap:anywhere]">
-                      {m.manga_reader_public_count(
-                        {
-                          label: measure.label || measure.property,
-                          count: measure.count.value,
-                          accuracy:
-                            measure.count.relation === 'exact'
-                              ? m.manga_reader_exact({}, options(locale))
-                              : m.manga_reader_at_least({}, options(locale)),
-                        },
-                        options(locale),
+                      {canRestart && (
+                        <a href={restart} className={textLink}>
+                          {m.manga_reader_restart({}, o)}
+                        </a>
                       )}
-                      {measure.continued ? ` · ${m.manga_reader_more_window({}, options(locale))}` : ''}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="[overflow-wrap:anywhere]">{m.manga_reader_public_count_scope({}, options(locale))}</p>
-            </div>
-            {groups.size > 0 && (
-              <section className="min-w-0 space-y-3">
-                <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                  {m.manga_reader_native_order({}, options(locale))}
-                </p>
-                {[...groups.entries()].map(([key, group]) => (
-                  <section key={key} className="min-w-0 space-y-2">
-                    <h3 className="text-base font-medium [overflow-wrap:anywhere]">
-                      {group.kind === 'editions'
-                        ? m.manga_reader_editions({}, options(locale))
-                        : m.manga_reader_parts({}, options(locale))}
-                      {group.relation ? ` · ${group.relation}` : ''}
-                    </h3>
+                    </div>
+                  )}
+                  {!!group.rows.length && (
                     <ul className="min-w-0 divide-y divide-border">
-                      {group.rows.map((row) => {
-                        const label = row.label || m.subject_value_unlabelled({}, options(locale));
+                      {group.rows.map((row, index) => {
+                        const label = row.label || m.subject_value_unlabelled({}, o);
                         const type = rowType(row, locale);
                         const selectedRow = row.key === selected;
                         return (
@@ -404,13 +320,9 @@ export function MangaReader({
                                   locale,
                                 )}
                                 lang={row.labelLanguage}
-                                className={cn(
-                                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                                  compactWrap,
-                                  'w-full',
-                                )}
+                                className="inline-flex min-h-9 items-center font-semibold underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
                               >
-                                {label}
+                                <span id={`manga-label-${group.node}-${index}`}>{label}</span>
                               </Link>
                               <Button
                                 ref={(element) => {
@@ -421,7 +333,8 @@ export function MangaReader({
                                 variant="outline"
                                 size="sm"
                                 aria-expanded={selectedRow}
-                                className={cn(compactWrap, 'w-full sm:w-auto sm:justify-self-end')}
+                                aria-describedby={`manga-label-${group.node}-${index}`}
+                                className={cn(compactWrap, 'pointer-coarse:min-h-11 sm:justify-self-end')}
                                 onClick={() => {
                                   if (retiredVisit.current) return;
                                   originHandled.current = true;
@@ -429,16 +342,14 @@ export function MangaReader({
                                   setMissingOrigin(false);
                                 }}
                               >
-                                {selectedRow
-                                  ? m.manga_reader_close_inspection({}, options(locale))
-                                  : m.manga_reader_inspect({}, options(locale))}
+                                {selectedRow ? m.manga_reader_close_inspection({}, o) : m.manga_reader_inspect({}, o)}
                               </Button>
                             </div>
                             {(type || row.notes.length > 0) && (
                               <ul className="min-w-0 space-y-1 border-s-2 border-border ps-3 text-sm text-muted-foreground [overflow-wrap:anywhere]">
                                 {type ? <li>{type}</li> : null}
-                                {row.notes.map((note) => (
-                                  <li key={`${row.key}:${note}`} className="[overflow-wrap:anywhere]">
+                                {row.notes.map((note, i) => (
+                                  <li key={i} className="[overflow-wrap:anywhere]">
                                     {note}
                                   </li>
                                 ))}
@@ -467,17 +378,47 @@ export function MangaReader({
                                 definitions={definitions}
                                 propertyLabels={propertyLabels}
                                 link={EvidenceLink}
-                                correctionLink={EvidenceLink}
+                                subjectTitle={title}
                               />
                             ) : null}
                           </li>
                         );
                       })}
                     </ul>
-                  </section>
-                ))}
-              </section>
-            )}
+                  )}
+                  {view !== 'overview' && group.next && (
+                    <Link
+                      className={textLink}
+                      href={mangaWindowAddress(
+                        { id: subject.id, label: title.text },
+                        locale,
+                        group.kind,
+                        observation.realm,
+                        { node: group.node, cursor: group.next },
+                      )}
+                    >
+                      {m.manga_reader_next({}, o)}
+                    </Link>
+                  )}
+                </section>
+              );
+            })}
+            {view === 'overview' &&
+              (['contents', 'editions'] as const).map(
+                (kind) =>
+                  groups.some(
+                    (group) =>
+                      group.kind === kind && (group.status === 'populated' || group.status === 'empty-continued'),
+                  ) && (
+                    <Link
+                      key={kind}
+                      className={textLink}
+                      href={mangaWindowAddress({ id: subject.id, label: title.text }, locale, kind, observation.realm)}
+                    >
+                      {kind === 'contents' ? m.manga_reader_open_contents({}, o) : m.manga_reader_open_editions({}, o)}
+                    </Link>
+                  ),
+              )}
           </>
         )}
       </section>

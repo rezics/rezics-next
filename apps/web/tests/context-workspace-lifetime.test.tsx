@@ -1,7 +1,7 @@
 // Authored regressions; original acceptance execution is deferred to integration custody.
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
-import { act, createElement, StrictMode, useSyncExternalStore } from 'react';
+import { act, createElement, StrictMode, useLayoutEffect, useSyncExternalStore } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
 import type { DirectoryWorkspace, Command } from '../src/features/contexts/model';
@@ -195,6 +195,17 @@ const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPr
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { createRoot } = await import('react-dom/client');
+// Retain the search and selection functions issued to the real picker across reader replacement.
+const { EntityPicker: RealPicker } = await import('@rezics/ui/entity-picker');
+let picker: EntityPickerProps;
+mock.module('@rezics/ui/entity-picker', () => ({
+  EntityPicker(props: EntityPickerProps) {
+    useLayoutEffect(() => {
+      picker = props;
+    }, [props]);
+    return <RealPicker {...props} />;
+  },
+}));
 const { ContextSession } = await import('../src/features/contexts/session');
 const actions = await import('../src/features/contexts/actions');
 const { sessionQuery } = await import('../src/session/query');
@@ -222,14 +233,11 @@ function retained(node: Element, event: string): (input: unknown) => void {
   if (!key) throw new Error('Missing React event props');
   return (node as unknown as Record<string, Record<string, (input: unknown) => void>>)[key]![event]!;
 }
-function pickerProps(host: HTMLElement): EntityPickerProps {
-  const node = host.querySelector('[data-slot="entity-picker"]')!;
-  const key = Object.keys(node).find((key) => key.startsWith('__reactFiber'))!;
-  type Fiber = { memoizedProps?: Partial<EntityPickerProps>; return?: Fiber };
-  let fiber = (node as unknown as Record<string, Fiber>)[key];
-  while (fiber && typeof fiber.memoizedProps?.search !== 'function') fiber = fiber.return;
-  if (!fiber?.memoizedProps?.search) throw new Error('Missing production Context target callback');
-  return fiber.memoizedProps as EntityPickerProps;
+async function enterText(input: HTMLInputElement, text: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
 }
 async function mount(mode: Exclude<Mode, 'mutation' | 'search' | 'choice'>, strict = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -421,9 +429,8 @@ test('retained form and reload callbacks refuse queued old work while the fresh 
     oldReload({});
   });
   expect(envelopes).toHaveLength(before);
-  const input = mounted.host.querySelector('input')!;
-  await act(async () => retained(input, 'onChange')({ target: { value: 'Fresh draft' } }));
-  await act(async () => retained(mounted.host.querySelector('form')!, 'onSubmit')({ preventDefault() {} }));
+  await enterText(mounted.host.querySelector<HTMLInputElement>('input[id$="-text"]')!, 'Fresh draft');
+  await act(async () => button(mounted.host, m.ctxw_create({}, o)).click());
   await until(() => mounted.host.textContent?.includes(m.ctxw_confirmed({}, o)) ?? false);
   expect(mounted.client.getQueryData(otherKey)).toEqual({ private: 'Other owned visit' });
   expect(envelopes.at(-1)?.headers.get('X-Context-Reader')).toBe(readerA);
@@ -444,10 +451,8 @@ test('late creation and lifecycle settlement cannot refetch, focus or change a f
         );
         const gate = hold('mutation');
         if (mode === 'create') {
-          await act(async () =>
-            retained(mounted.host.querySelector('input')!, 'onChange')({ target: { value: 'Retired draft' } }),
-          );
-          await act(async () => retained(mounted.host.querySelector('form')!, 'onSubmit')({ preventDefault() {} }));
+          await enterText(mounted.host.querySelector<HTMLInputElement>('input[id$="-text"]')!, 'Retired draft');
+          await act(async () => button(mounted.host, m.ctxw_create({}, o)).click());
         } else {
           await act(async () => button(mounted.host, m.ctxw_delete({}, o)).click());
           await until(() => window.document.querySelector('[role="alertdialog"]') !== null);
@@ -523,9 +528,7 @@ test('a mutation queued behind cancellation refuses transport after its original
   fixture = contextFixture();
   const mounted = await mount('create');
   await until(() => !button(mounted.host, m.ctxw_create({}, o)).disabled);
-  await act(async () =>
-    retained(mounted.host.querySelector('input')!, 'onChange')({ target: { value: 'Queued private draft' } }),
-  );
+  await enterText(mounted.host.querySelector<HTMLInputElement>('input[id$="-text"]')!, 'Queued private draft');
   const cancelled = deferred<void>();
   const originalCancel = mounted.client.cancelQueries.bind(mounted.client);
   let queued = false;
@@ -535,13 +538,13 @@ test('a mutation queued behind cancellation refuses transport after its original
     queued = true;
     return result.then(() => cancelled.promise);
   }) as typeof mounted.client.cancelQueries;
-  await act(async () => retained(mounted.host.querySelector('form')!, 'onSubmit')({ preventDefault() {} }));
+  await act(async () => button(mounted.host, m.ctxw_create({}, o)).click());
   expect(queued).toBe(true);
   await act(async () => replace(mounted.client, 'same'));
   await act(async () => cancelled.resolve());
   await flush();
   expect(envelopes.filter((call) => call.mode === 'mutation')).toHaveLength(0);
-  expect(mounted.host.querySelector('input')!.value).toBe('');
+  expect(mounted.host.querySelector<HTMLInputElement>('input[id$="-text"]')!.value).toBe('');
   expect(button(mounted.host, m.ctxw_create({}, o)).disabled).toBe(false);
   await mounted.dispose();
   envelopes.length = 0;
@@ -589,7 +592,7 @@ test('original target searches and retained selection callbacks refuse queued wo
       fixture = contextFixture();
       const mounted = await mount('detail');
       await until(() => !!mounted.host.querySelector('[data-slot="entity-picker"]'));
-      const old = pickerProps(mounted.host);
+      const old = picker;
       const gate = hold('search');
       const running = old.search('Private', new AbortController().signal).then(
         () => 'settled',
@@ -612,7 +615,7 @@ test('original target searches and retained selection callbacks refuse queued wo
         old.onValueChange?.([{ id: fixtureId, title: 'Retired selection', types: [], typeLabel: '', cover: null }]),
       );
       expect(mounted.host.textContent).not.toContain('Retired selection');
-      const fresh = pickerProps(mounted.host);
+      const fresh = picker;
       const results = await fresh.search('Private', new AbortController().signal);
       expect(results[0]?.title).toBe('Private target');
       expect(searchNativeCalls.at(-1)?.headers.authorization).toBe('Bearer context-fixture');
@@ -715,21 +718,22 @@ test('the chooser return requires the exact review entry and the original sessio
       await until(hasPicker);
       if (!gate) {
         expect(choiceCalls).toHaveLength(0);
-        expect(pickerProps(host).value).toEqual([]);
+        expect(picker.value).toEqual([]);
         continue;
       }
       await until(() => choiceCalls.length === 1);
       expect(choiceCalls[0]?.headers.get('rezics-session-token')).toBe('current-context-session');
       expect(choiceCalls[0]?.context).toBe(fixtureId);
       expect(choiceCalls[0]?.id).toBe(subject);
-      expect(pickerProps(host).value).toEqual([]);
+      expect(picker.value).toEqual([]);
       expect(host.querySelector('a[href*="/context-review?"]')).toBeNull();
       if (outcome === 'input') {
-        const picker = host.querySelector('[data-slot="entity-picker"]')!;
-        await act(async () => retained(picker.closest('section')!, 'onInputCapture')({}));
+        // A blank edit still cancels restoration without starting a target search.
+        const input = host.querySelector<HTMLInputElement>('[data-slot="entity-picker"] input[role="combobox"]')!;
+        await enterText(input, ' ');
       } else if (outcome === 'choice') {
         await act(async () =>
-          pickerProps(host).onValueChange?.([
+          picker.onValueChange?.([
             { id: readerB, title: 'Another subject', types: [], typeLabel: '', cover: null },
           ]),
         );
@@ -737,7 +741,7 @@ test('the chooser return requires the exact review entry and the original sessio
       await act(async () => gate.delivery.resolve(outcome === 'failure' || outcome === 'throw' ? outcome : 'success'));
       await until(hasPicker);
       await flush();
-      expect(pickerProps(host).value?.map((item) => item.id)).toEqual(
+      expect(picker.value?.map((item) => item.id)).toEqual(
         outcome === 'ready' ? [subject] : outcome === 'choice' ? [readerB] : [],
       );
       expect(choiceCalls).toHaveLength(1);
@@ -758,10 +762,8 @@ test('a fresh uncertain create retries the exact original sealed command and key
   fixture = contextFixture('unknown');
   const mounted = await mount('create');
   await until(() => !button(mounted.host, m.ctxw_create({}, o)).disabled);
-  await act(async () =>
-    retained(mounted.host.querySelector('input')!, 'onChange')({ target: { value: 'Original labels' } }),
-  );
-  await act(async () => retained(mounted.host.querySelector('form')!, 'onSubmit')({ preventDefault() {} }));
+  await enterText(mounted.host.querySelector<HTMLInputElement>('input[id$="-text"]')!, 'Original labels');
+  await act(async () => button(mounted.host, m.ctxw_create({}, o)).click());
   await until(() => mounted.host.textContent?.includes(m.ctxw_unknown({}, o)) ?? false);
   await act(async () => button(mounted.host, m.ctxw_retry_same({}, o)).click());
   await until(() => mounted.host.textContent?.includes(m.ctxw_confirmed({}, o)) ?? false);

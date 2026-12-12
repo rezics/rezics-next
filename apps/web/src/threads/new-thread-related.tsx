@@ -156,8 +156,11 @@ function ComparisonPanel({ placeId, title, subjectIds, focusTitle }: Comparison)
                 <bdi className="min-w-0 font-medium wrap-anywhere text-primary underline underline-offset-4">
                   {row.title}
                 </bdi>
-                {row.question ? <ConversationKind kind="discussion" question /> : null}
-                {row.status ? <QuestionStatus status={row.status} /> : null}
+                {row.status ? (
+                  <QuestionStatus status={row.status} />
+                ) : row.question ? (
+                  <ConversationKind kind="discussion" question />
+                ) : null}
                 <span className="flex basis-full flex-wrap gap-x-3 text-xs text-muted-foreground">
                   {sameTitle && <span>{m.thread_related_same_title()}</span>}
                   {similarTitle && <span>{m.thread_related_similar_title()}</span>}

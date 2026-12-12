@@ -101,7 +101,9 @@ test('reply parent controls keep independent associations, private failures and 
     expect(ready()).toBe(true);
   };
   const button = (scope: ParentNode, name: string) => {
-    const found = [...scope.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent === name);
+    const found = [...scope.querySelectorAll<HTMLButtonElement>('button')].find(
+      (node) => (node.getAttribute('aria-label') ?? node.textContent) === name,
+    );
     expect(found).toBeDefined();
     return found!;
   };
@@ -285,23 +287,22 @@ test('reply parent controls keep independent associations, private failures and 
         </QueryClientProvider>,
       ),
     );
-    const editor = () => host.querySelector<HTMLElement>(`.ProseMirror[aria-label="${m.thread_reply_label()}"]`);
-    await settle(() => !!editor());
+    const selector = `[role="textbox"][aria-label="${m.thread_reply_label()}"]`;
+    const editor = () => host.querySelector<HTMLElement>(selector);
+    await settle(() => editor()?.getAttribute('aria-readonly') === 'false');
     expect(personalReads).toBe(1);
     const node = editor()!;
     const region = node.closest('section')!;
     const form = region.querySelector('form');
     expect(form).not.toBeNull();
-    const view = () =>
-      (node as HTMLElement & { pmViewDesc: { view: unknown; node: { toJSON: () => unknown } } }).pmViewDesc;
-    const mountedEditor = view().view;
-    expect(mountedEditor).toBeDefined();
+    const instance = () => (node as HTMLElement & { editor: { getJSON(): unknown } }).editor;
+    const mountedEditor = instance();
     await act(async () => {
       await user.click(node);
       await user.keyboard('The exact draft survives selecting my own post and refreshing personal data.');
       await user.tab();
     });
-    const draft = view().node.toJSON();
+    const draft = instance().getJSON();
     const ownPost = host.querySelector<HTMLElement>(`#post-${first.id}`)!;
     const reply = button(ownPost, m.thread_reply_to_post());
     await act(async () => {
@@ -314,10 +315,10 @@ test('reply parent controls keep independent associations, private failures and 
       [...region.querySelectorAll('a')].find((link) => link.textContent === m.thread_reply_parent());
     const unchanged = () => {
       expect(editor()).toBe(node);
-      expect(view().view).toBe(mountedEditor);
+      expect(instance()).toBe(mountedEditor);
       expect(region.querySelector('form')).toBe(form);
-      expect(view().node.toJSON()).toEqual(draft);
-      expect(host.querySelectorAll(`.ProseMirror[aria-label="${m.thread_reply_label()}"]`)).toHaveLength(1);
+      expect(instance().getJSON()).toEqual(draft);
+      expect(host.querySelectorAll(selector)).toHaveLength(1);
     };
     expect(exactParent()!.getAttribute('href')).toBe(`#post-${first.id}`);
     unchanged();

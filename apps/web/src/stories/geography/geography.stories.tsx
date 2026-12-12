@@ -8,7 +8,6 @@ import {
   parseGeoBox,
   type GeoQuery,
   type GeoReaderPort,
-  type GeoRow,
   type GeoSearch,
 } from '../../features/geography/model';
 import { LoadingFeedbackProvider } from '@rezics/ui/loading-feedback';
@@ -17,45 +16,24 @@ import { GeographyWorkspace } from '../../features/geography/workspace';
 import { m } from '../../paraglide/messages.js';
 import { parseSearch } from '../../router-search';
 import { PatternStory } from '../page';
+import { SubscriptionInventory } from '../../geo-subscriptions/page';
+import {
+  cityId,
+  cityLabel,
+  citySubject,
+  mapFixture,
+  subscriptionFixture,
+  venueId,
+  venueLabel,
+  venueSubject,
+  viewer,
+} from './place-fixtures';
 
-const cityId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
-const citySubject = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
-const venueId = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
-const venueSubject = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
-const areaSubject = '0192f3a0-6c1e-7b2a-9d4e-000000000005';
-const cityLabel = 'Taipei';
-const venueLabel = 'Taipei Music Center';
 const cityResult = /^Taipei\b(?! Music Center)/u;
 const venueResult = /^Taipei Music Center\b/u;
 const position = { lon: 121.56, lat: 25.06, z: 10 };
 const initialAddress = geoAddress(position, 'en');
-const deviceCoordinates = { longitude: 121.503125, latitude: 25.036842 };
-
-const rows: readonly GeoRow[] = [
-  {
-    id: cityId,
-    subjectId: citySubject,
-    label: cityLabel,
-    kind: 'cities',
-    geometry: { type: 'Point', coordinates: [121.55, 25.04] },
-  },
-  {
-    id: venueId,
-    subjectId: venueSubject,
-    label: venueLabel,
-    kind: 'places',
-    description: 'Concert hall, exhibition space and outdoor plaza in Nangang District.',
-    geometry: { type: 'Point', coordinates: [121.59, 25.05] },
-  },
-];
-
-function insideVisibleWindow(row: GeoRow, window: GeoQuery['window']): boolean {
-  if (window.kind !== 'viewport' || row.geometry.type !== 'Point') return true;
-  const [west, south, east, north] = window.bbox;
-  const [longitude = 0, latitude = 0] = row.geometry.coordinates;
-  const longitudeFits = west < east ? longitude >= west && longitude <= east : longitude >= west || longitude <= east;
-  return longitudeFits && latitude >= south && latitude <= north;
-}
+const deviceCoordinates = { longitude: 121.563125, latitude: 25.036842 };
 
 type Reader = 'with-grant' | 'without-grant';
 type GeographyStoryControls = {
@@ -70,13 +48,15 @@ type GeographyStoryControls = {
 };
 const storyControls = new WeakMap<HTMLElement, GeographyStoryControls>();
 
-function GeographyExample() {
+function GeographyExample({ paged = false }: { paged?: boolean }) {
   const [history] = useState(() => createMemoryHistory({ initialEntries: [initialAddress] }));
   const href = useSyncExternalStore(history.subscribe, () => history.location.href);
   const [reader, setReader] = useState<Reader>('with-grant');
+  const [subscriptions] = useState(() => subscriptionFixture());
   const [denied, setDenied] = useState(false);
   const gate = useRef({ granted: true, denies: 0 });
   const venueVersion = useRef(venueId);
+  const failContinuation = useRef(paged);
   const hold = useRef<Promise<void> | undefined>(undefined);
   const queries = useRef<GeoQuery[]>([]);
   const deny = useCallback(() => {
@@ -84,58 +64,45 @@ function GeographyExample() {
     setDenied(true);
   }, []);
   const [port] = useState<GeoReaderPort>(() => ({
-    basemap: async () => ({
-      version: 8,
-      sources: {},
-      layers: [{ id: 'field', type: 'background', paint: { 'background-color': '#e5ece6' } }],
-    }),
-    async query(query) {
+    basemap: mapFixture.basemap,
+    async query(query, signal) {
       queries.current.push(query);
       if (hold.current) await hold.current;
       if (!gate.current.granted) return { state: 'denied' };
-      const { layer, subject, q } = query.search;
-      const items = rows.filter(
-        (row) =>
-          (!layer || layer === 'all' || row.kind === layer) &&
-          (!subject || row.subjectId === subject) &&
-          (!q || row.label.toLowerCase().includes(q.toLowerCase())) &&
-          insideVisibleWindow(row, query.window),
-      );
+      if (query.cursor && failContinuation.current) {
+        failContinuation.current = false;
+        return { state: 'unavailable' };
+      }
+      const result = await mapFixture.query(query, signal);
+      if (result.state !== 'ready') return result;
+      const { items } = result.data;
+      const slice = !paged ? items : query.cursor ? items.slice(1) : items.slice(0, 1);
       return {
         state: 'ready',
         data: {
-          items: items.map((row) => (row.subjectId === venueSubject ? { ...row, id: venueVersion.current } : row)),
-          next: null,
+          items: slice.map((row) => (row.subjectId === venueSubject ? { ...row, id: venueVersion.current } : row)),
+          next: paged && !query.cursor && items.length > 1 ? 'second' : null,
         },
       };
     },
-    async details(row) {
+    async details(row, signal) {
       if (!gate.current.granted) return { state: 'denied' };
-      if (row.subjectId === venueSubject) {
-        return {
-          state: 'ready',
-          data: {
-            areas: [{ subjectId: citySubject, label: cityLabel }],
-            sources: [{ label: 'Venue directory', href: 'https://example.org/venue' }],
-          },
-        };
-      }
-      return {
-        state: 'ready',
-        data: {
-          areas: [{ subjectId: areaSubject, label: 'Taipei City' }],
-          sources: [{ label: 'City source record', href: 'https://example.org/city' }],
-        },
-      };
+      return mapFixture.details(row, signal);
     },
   }));
   const url = new URL(href, 'https://geography.example');
   const openDestination = (event: MouseEvent) => {
     if (!(event.target instanceof Element)) return;
     const link = event.target.closest('a[href]');
-    const destination = link && new URL(link.getAttribute('href') ?? '', url);
-    if (!destination || destination.origin !== url.origin) return;
-    if (!destination.pathname.includes('/subjects/') && !destination.pathname.endsWith('/geography/subscriptions'))
+    const target = link?.getAttribute('href');
+    if (!target || target.startsWith('#')) return;
+    const destination = new URL(target, url);
+    if (destination.origin !== url.origin) return;
+    if (
+      !destination.pathname.includes('/subjects/') &&
+      !destination.pathname.endsWith('/geography/subscriptions') &&
+      !destination.pathname.endsWith('/geography')
+    )
       return;
     event.preventDefault();
     history.push(destination.pathname + destination.search + destination.hash);
@@ -179,10 +146,12 @@ function GeographyExample() {
       }}
     >
       {url.pathname.endsWith('/geography/subscriptions') ? (
-        <main>
-          <h1>{m.geo_subscription_heading()}</h1>
-          <p>{url.searchParams.get('area')}</p>
-        </main>
+        <SubscriptionInventory
+          {...subscriptions}
+          viewer={viewer}
+          credential={subscriptions.initial.csrfToken}
+          area={url.searchParams.get('area') ?? undefined}
+        />
       ) : url.pathname.includes('/subjects/') ? (
         <main>
           <h1>{url.pathname.includes(citySubject) ? cityLabel : venueLabel}</h1>
@@ -387,6 +356,26 @@ export const BrowseAndReturn: Story = {
   },
 };
 
+export const RetryNextPage: Story = {
+  args: { paged: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const controls = activeControls(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.geography_next() }));
+    await canvas.findByText(m.geography_results_failed());
+    const failedVisit = controls.getAddress();
+    const failedPage = controls.queries.at(-1);
+    expect(failedPage?.cursor).toBe('second');
+    await userEvent.click(canvas.getByRole('button', { name: m.geography_retry() }));
+    await canvas.findByRole('button', { name: venueResult });
+    expect(controls.getAddress()).toBe(failedVisit);
+    expect(controls.queries.at(-1)).toEqual(failedPage);
+    await userEvent.click(canvas.getByRole('button', { name: m.geography_previous() }));
+    await canvas.findByRole('button', { name: cityResult });
+    expect(controls.queries.at(-1)?.cursor).toBeUndefined();
+  },
+};
+
 export const FollowAreaFromVenue: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -406,7 +395,7 @@ export const FollowAreaFromVenue: Story = {
     expect(visit).toContain('selected=' + venueId);
     await userEvent.click(follow);
     await canvas.findByRole('heading', { name: m.geo_subscription_heading() });
-    expect(canvas.getByText(citySubject)).toBeVisible();
+    expect(await canvas.findByLabelText(m.geo_subscription_area_id())).toHaveValue(citySubject);
     controls.goBack();
     const restored = await canvas.findByRole('button', { name: venueResult, pressed: true });
     await waitFor(() => expect(restored).toHaveFocus());
@@ -461,6 +450,7 @@ export const DeviceLocationAndAccess: Story = {
     const controls = activeControls(canvasElement);
     await mapContains(canvas, 2);
     const useDevice = await nearbyDevice(canvas);
+    expect(useDevice).toHaveAccessibleDescription(m.rw_geography_privacy());
     expect(device.readCount()).toBe(0);
     const before = controls.getAddress();
     await userEvent.click(useDevice);
@@ -474,6 +464,9 @@ export const DeviceLocationAndAccess: Story = {
     );
     expect(controls.getAddress()).toBe(before);
     await waitFor(() => expect(canvas.getByRole('button', { name: m.geography_copy_link() })).toBeDisabled());
+    await userEvent.click(await canvas.findByRole('button', { name: cityResult }));
+    await canvas.findByRole('button', { name: cityResult, pressed: true });
+    expect(controls.getAddress()).toBe(before);
     const repeat = await nearbyDevice(canvas);
     await waitFor(() => expect(repeat).toBeEnabled());
 

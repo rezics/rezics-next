@@ -6,6 +6,7 @@ import { cn } from '@rezics/ui/utils';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { CoverSources } from '../shell/cover-credit';
 import type { DynamicCollectionPage as DynamicCollectionPageData } from './dynamic-collection';
 import type { DynamicMembersResult } from './collection-load';
 import { CollectionFilterFeedback, CollectionFilters } from './collection-filters';
@@ -582,6 +583,7 @@ function DynamicCollectionPageLifetime({
             </p>
           }
         />
+        <CoverSources cover={current.cover} locale={locale} />
       </article>
     </div>
   );

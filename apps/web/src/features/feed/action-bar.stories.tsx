@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, within } from 'storybook/test';
@@ -7,6 +7,13 @@ import { FeedActionBar } from './action-bar';
 import type { FeedReaction } from './vote-control';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
+
+import { conversationDiscussion, conversationDiscussionReplies } from '../../kernel/fake/board-conversation';
+import { threadLocation, threadCommentsHref } from '../../threads/thread-href';
+import { documentText } from '@rezics/document';
+
+const post = conversationDiscussionReplies[0]!;
+const postHref = () => threadLocation(getLocale(), conversationDiscussion, undefined, post.id);
 
 function PreparedCard({
   signedIn = true,
@@ -25,14 +32,13 @@ function PreparedCard({
 }) {
   const locale = getLocale();
   const card = {
-    threadId: 'prepared',
-    postId: 'prepared-post',
-    title: 'Reading together',
-    href: `/${locale}/threads/prepared/reading`,
+    threadId: conversationDiscussion.id,
+    postId: post.id,
+    title: conversationDiscussion.title ?? m.threads_untitled(),
+    href: postHref(),
     reader: signedIn ? 'prepared-reader' : null,
     origin: { key: 'prepared', isCurrent: () => true },
   };
-  const [replies, setReplies] = useState(0);
   const client = useMemo(() => {
     const value = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     value.setQueryData(
@@ -46,7 +52,7 @@ function PreparedCard({
   const reaction = useMemo<FeedReaction>(() => {
     let value: 'upvote' | 'downvote' | null = voted ? 'upvote' : null;
     return {
-      target: { kind: 'post', id: 'prepared-post' },
+      target: { kind: 'post', id: post.id },
       counts: countInspection ? { upvote: 1234567890123, downvote: 1234567890130 } : { upvote: 8, downvote: 2 },
       value,
       preparedTransport: {
@@ -66,35 +72,30 @@ function PreparedCard({
   return (
     <QueryClientProvider client={client}>
       <main className="mx-auto max-w-3xl space-y-4 p-4">
-        <p role="note" className="text-sm text-muted-foreground">
-          Prepared responses show illustrative vote receipts.
-        </p>
         <article className="space-y-3 border-b border-border pb-4">
           <FeedCardHeader menu={<ThreadCardMenu {...card} shareHref={card.href} />}>
             <h1 className="text-xl font-semibold">
               {long
                 ? 'A very long discussion title about reading together, sharing observations and returning to a work across languages — 一起閱讀的討論'
-                : 'Reading together'}
+                : card.title}
             </h1>
           </FeedCardHeader>
-          <p>What did you notice on the second reading?</p>
+          <p>{documentText(post.body)}</p>
           <FeedActionBar
             locale={locale}
-            title="Reading together"
-            href={`/${locale}/threads/prepared/reading`}
+            title={card.title}
+            href={card.href}
             signedIn={signedIn}
             reaction={unavailable ? undefined : reaction}
             {...(countInspection ? { replyCount: 987654321012 } : {})}
-            reply={
-              countInspection
-                ? { href: `/${locale}/threads/prepared/reading#thread-posts-heading`, public: true }
-                : { onReply: () => setReplies((n) => n + 1) }
-            }
+            reply={{
+              href: countInspection ? threadCommentsHref(threadLocation(locale, conversationDiscussion)) : card.href,
+              public: true,
+            }}
             layout="engagement"
           >
             <ThreadCardSave {...card} />
           </FeedActionBar>
-          {replies ? <p role="status">Prepared reply destination opened.</p> : null}
         </article>
       </main>
     </QueryClientProvider>
@@ -109,8 +110,7 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component:
-          'Prepared Home item controls with local outcomes for voting, replies and sharing. Interaction stories exercise the actions with supplied callbacks.',
+        component: 'Cast a vote, open the original reply or copy its address. Vote results are local to this example.',
       },
     },
   },
@@ -129,10 +129,7 @@ export const VoteAndReplyInteraction: Story = {
       'aria-pressed',
       'true',
     );
-    await userEvent.click(canvas.getByRole('button', { name: m.feed_action_reply() }));
-    await expect(canvas.getByText('Prepared reply destination opened.')).toHaveTextContent(
-      'Prepared reply destination opened.',
-    );
+    await expect(canvas.getByRole('link', { name: m.thread_posts_heading() })).toHaveAttribute('href', postHref());
     await expect(canvas.getByRole('button', { name: m.favorites_save() })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.report_more() }));
     await expect(await screen.findByText(m.thread_reading_share())).toBeVisible();
@@ -145,13 +142,12 @@ export const SignedOut: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('link', { name: new RegExp(`^${m.reaction_upvote()}\\s`) })).toHaveAttribute(
       'href',
-      `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/threads/prepared/reading`)}`,
+      `/auth/sign-in?return_to=${encodeURIComponent(postHref())}`,
     );
     await expect(canvas.queryByRole('button', { name: m.report_action() })).toBeNull();
   },
 };
 export const Voted: Story = { args: { voted: true } };
-export const PlainReply: Story = { args: { voted: true } };
 export const UnavailableVotes: Story = { args: { unavailable: true } };
 export const ExactCounts: Story = {
   args: { countInspection: true },
@@ -178,13 +174,22 @@ export const CopiedLink: Story = {
   play: async ({ canvasElement }) => {
     const share = Object.getOwnPropertyDescriptor(navigator, 'share');
     const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    let copied = '';
     try {
       Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
-      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => {} } });
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (url: string) => {
+            copied = url;
+          },
+        },
+      });
       const canvas = within(canvasElement);
       await userEvent.click(canvas.getByRole('button', { name: m.report_more() }));
       await userEvent.click(await screen.findByText(m.thread_reading_share()));
       await expect(await canvas.findByText(m.report_copy_success())).toHaveTextContent(m.report_copy_success());
+      await expect(copied).toBe(new URL(postHref(), location.origin).href);
       await expect(canvas.getByRole('button', { name: m.report_more() })).toBeEnabled();
     } finally {
       if (share) Object.defineProperty(navigator, 'share', share);
@@ -223,7 +228,7 @@ export const KeyboardActions: Story = {
     const menu = canvas.getByRole('button', { name: m.report_more() });
     menu.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(await screen.findByText(m.report_copy())).toBeVisible();
+    await expect(await screen.findByText(m.thread_reading_share())).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await expect(menu).toHaveFocus();
   },

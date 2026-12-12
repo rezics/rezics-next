@@ -220,7 +220,7 @@ test('a reader retries the original attempt and reads visible history until thei
     expect(view.innerHTML).toContain('Private &lt;image&gt; message');
     expect(view.textContent).toContain('Private failed attempt');
     const erased = view.querySelector('[data-message-id="erased"]');
-    expect(erased?.textContent).toContain('Message deleted');
+    expect(erased?.textContent).toBe('Message deleted');
     expect(erased?.querySelector('time')).toBeNull();
     const retry = [...view.querySelectorAll('button')].find((button) => button.textContent === 'Retry sending');
     expect(retry).toBeDefined();

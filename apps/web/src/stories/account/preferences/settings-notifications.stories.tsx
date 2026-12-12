@@ -123,7 +123,6 @@ export const OptionalNotices: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(await view.findByRole('switch', { name: m.settings_notification_reply() })).toBeChecked();
-    await view.findByText(m.settings_notifications_mandatory());
     await view.findByText(m.settings_notifications_policy_heading());
     await view.findByText(m.settings_notification_moderation_decision());
     await view.findByRole('link', { name: m.settings_notifications_watches_destination() });
@@ -239,7 +238,7 @@ export const NativeRetryDelay: Story = {
     // A command delay does not block a separate read of current settings.
     await expect(view.getByRole('button', { name: m.settings_reload() })).toBeEnabled();
     await expect(view.queryByText(m.settings_saved())).toBeNull();
-    await view.findByText(m.settings_notifications_mandatory());
+    await view.findByText(m.settings_notification_moderation_decision());
   },
 };
 

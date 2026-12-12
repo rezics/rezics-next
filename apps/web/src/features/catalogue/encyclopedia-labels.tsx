@@ -122,9 +122,7 @@ export function EncyclopediaLabels(selection: EncyclopediaSelection) {
     <EncyclopediaTasks<LabelComparison>
       selection={selection}
       headingText={m.gaplabels_title({}, options)}
-      scope={m.gaplabels_scope({}, options)}
       action={m.gaplabels_check({}, options)}
-      guide={{ when: () => true, text: m.gaplabels_guide({}, options) }}
       read={async (request) => (await import('./encyclopedia-label-read')).readLabelComparison(request)}
     >
       {(reading, position) => <CompareNames reading={reading} position={position} locale={locale} current={current} />}

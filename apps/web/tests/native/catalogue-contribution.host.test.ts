@@ -1,3 +1,5 @@
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { afterAll, expect } from 'bun:test';
 import { expect as browserExpect } from 'playwright/test';
 import type { Page } from 'playwright';
@@ -30,10 +32,10 @@ async function openReviewedContribution(page: Page, record: CatalogueContributio
   await review.scrollIntoViewIfNeeded();
   const open = review.getByRole('button', { name: 'Review proposals', exact: true });
   if (await open.isVisible()) await open.click();
-  await review.locator('#candidate-field').selectOption('schema:url');
+  await chooseBrowserSelect(review.locator('#candidate-field'), 'URL');
   await browserExpect(review.getByRole('button', { name: 'Review suggestion', exact: true })).toBeVisible();
   await review.getByRole('button', { name: 'Review suggestion', exact: true }).click();
-  await browserExpect(review.getByRole('button', { name: 'Read current availability', exact: true })).toBeEnabled();
+  await browserExpect(review.getByRole('button', { name: m.contribution_refresh(), exact: true })).toBeEnabled();
 }
 
 async function confirmContribution(
@@ -81,7 +83,7 @@ nativeTest(
     const beforeDelete = fixture.stack.kernelRequests().length;
     await confirmContribution(alicePage, 'Withdraw contribution');
     await browserExpect(alicePage.getByRole('status').filter({ hasText: 'Contribution withdrawn' })).toBeVisible();
-    await browserExpect(alicePage.getByText('confirms a deleted contribution')).toBeVisible();
+    await browserExpect(alicePage.getByText(m.contribution_tombstone())).toBeVisible();
     expect(JSON.stringify(await fixture.current(record.subject, 'alice'))).not.toContain(record.payload);
     expect(await fixture.candidates(record.subject, 'alice')).toContainEqual(
       expect.objectContaining({ id: record.candidate, deleted: true }),
@@ -97,8 +99,8 @@ nativeTest(
     const beforeRestore = fixture.stack.kernelRequests().length;
     await confirmContribution(alicePage, 'Restore contribution');
     await browserExpect(alicePage.getByRole('status').filter({ hasText: 'Restoration confirmed' })).toBeVisible();
-    await browserExpect(alicePage.getByText('available in the current candidate read')).toBeVisible();
-    await browserExpect(alicePage.getByText('not currently selected')).toBeVisible();
+    await browserExpect(alicePage.getByText(m.contribution_candidate_available())).toBeVisible();
+    await browserExpect(alicePage.getByText(m.contribution_unselected())).toBeVisible();
     expect(JSON.stringify(await fixture.current(record.subject, 'alice'))).not.toContain(record.payload);
     expect(await fixture.candidates(record.subject, 'alice')).toContainEqual(
       expect.objectContaining({ id: record.candidate }),

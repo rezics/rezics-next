@@ -7,16 +7,16 @@ import { geoReviewSearch, type GeoReviewPort } from '../../features/geography/re
 import { GeographyLink } from '../../geo/controls';
 import { spatialAnnotationSearch, type SpatialAnnotation } from '../../geo/spatial-model';
 import { SpatialAnnotationsView } from '../../geo/spatial-view';
-import { parseGeoSubscriptionId, type GeoSubscription } from '../../geo-subscriptions/contract';
-import { SubscriptionInventory, type SubscriptionPort } from '../../geo-subscriptions/page';
+import { parseGeoSubscriptionId } from '../../geo-subscriptions/contract';
+import { SubscriptionInventory } from '../../geo-subscriptions/page';
 import { m } from '../../paraglide/messages.js';
 import { parseSearch } from '../../router-search';
 import { PageHeading } from '../../shell/page-heading';
 import { PatternStory } from '../page';
+import { GeographyWorkspace } from '../../features/geography/workspace';
+import { geoSearch } from '../../features/geography/model';
+import { cityLabel, citySubject as area, id, mapFixture, subscriptionFixture, viewer } from './place-fixtures';
 
-const id = (n: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(n).padStart(12, '0');
-const viewer = id(1);
-const area = id(2);
 const candidate = id(3);
 const post = id(4);
 const annotation: SpatialAnnotation = {
@@ -119,80 +119,37 @@ function ReviewVisit({ denied = false }: { denied?: boolean }) {
   );
 }
 
-const saved: GeoSubscription = {
-  id: id(14),
-  revision: 2,
-  state: 'paused',
-  condition: { kind: 'radius', center: [121.5654, 25.033], radiusMeters: 1500 },
-  createdAt: '2026-12-01T10:00:00Z',
-  updatedAt: '2026-12-05T10:00:00Z',
-  enrolledAt: null,
-};
-
-function subscriptionFixture(uncertainPause: boolean) {
-  let rows = [saved];
-  let pending: string | undefined;
-  const read = () => ({ kind: 'ready' as const, accountId: viewer, csrfToken: 'illustrative', subscriptions: rows });
-  const initial = read();
-  const port: SubscriptionPort = {
-    async list() {
-      return read();
-    },
-    async detail(_, itemId) {
-      const subscription = rows.find((row) => row.id === itemId);
-      return subscription ? { kind: 'ready', subscription } : { kind: 'gone' };
-    },
-    async write(_, __, { command, key }) {
-      if (uncertainPause && command.kind === 'state') {
-        const attempt = JSON.stringify([command, key]);
-        if (!pending) {
-          pending = attempt;
-          return { kind: 'uncertain' };
-        }
-        if (pending !== attempt) return { kind: 'conflict' };
-        pending = undefined;
-      }
-      if (command.kind === 'create') {
-        rows = [
-          { ...saved, id: id(15 + rows.length), condition: command.condition, revision: 1, state: 'active' },
-          ...rows,
-        ];
-      } else {
-        const row = rows.find((item) => item.id === command.id);
-        if (!row || row.revision !== command.expectedRevision) return { kind: 'conflict' };
-        rows = rows.filter((item) => item !== row);
-        if (command.kind !== 'delete') {
-          rows = [
-            {
-              ...row,
-              revision: row.revision + 1,
-              ...(command.kind === 'state' ? { state: command.state } : { condition: command.condition }),
-            },
-            ...rows,
-          ];
-        }
-      }
-      return { kind: 'saved', observation: read() };
-    },
-  };
-  return { initial, port };
-}
-
-function SubscriptionVisit({ changed = false, uncertainPause = false }: { changed?: boolean; uncertainPause?: boolean }) {
-  const [fixture] = useState(() => subscriptionFixture(uncertainPause));
+function SubscriptionVisit({
+  changed = false,
+  uncertainPause = false,
+  failDetail = false,
+  retryList = false,
+}: {
+  changed?: boolean;
+  uncertainPause?: boolean;
+  failDetail?: boolean;
+  retryList?: boolean;
+}) {
+  const [fixture] = useState(() => subscriptionFixture({ uncertainPause, failDetail }));
+  const router = useRouter();
   const location = useLocation();
   const search = parseSearch(location.searchStr);
   if (location.pathname.endsWith('/geography')) {
     return (
-      <main>
-        <PageHeading>{m.geography_title()}</PageHeading>
-        <code>{location.searchStr}</code>
-      </main>
+      <GeographyWorkspace
+        search={geoSearch(search)}
+        onSearch={(next, replace = false) => void router.navigate({ to: '/geography', search: next, replace })}
+        port={mapFixture}
+        onDenied={() => {
+          throw new Error('The map fixture denied its signed-in reader.');
+        }}
+      />
     );
   }
   return (
     <SubscriptionInventory
-      {...fixture}
+      initial={retryList ? { kind: 'unavailable' } : fixture.initial}
+      port={fixture.port}
       viewer={changed ? id(40) : viewer}
       credential={fixture.initial.csrfToken}
       area={parseGeoSubscriptionId(search.area)}
@@ -279,14 +236,49 @@ export const FollowArea: Story = {
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     await waitFor(() => expect(remove).toHaveFocus());
     expect(canvas.getByText(/121\.5654/u)).toBeVisible();
+    await userEvent.click(remove);
+    const reopened = await within(canvasElement.ownerDocument.body).findByRole('alertdialog');
+    await userEvent.click(within(reopened).getByRole('button', { name: m.library_collection_delete() }));
+    await waitFor(() => expect(row).not.toBeInTheDocument());
+    expect(canvas.getByRole('link', { name: area })).toBeVisible();
     fits(canvasElement);
   },
 };
 
-export const CancelAreaPrefill: Story = {
-  render: FollowAreaVisit,
+export const ReopenSavedRadius: Story = {
+  render: () => (
+    <PatternStory path="/geography/subscriptions" visitor="Signed In">
+      <SubscriptionVisit failDetail />
+    </PatternStory>
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const row = (await canvas.findByText(/121\.5654/u)).closest('li');
+    if (!row) throw new Error('Missing saved radius.');
+    await userEvent.click(within(row).getByRole('button', { name: m.library_collection_edit() }));
+    await within(row).findByRole('alert');
+    await userEvent.click(within(row).getByRole('button', { name: m.geography_retry() }));
+    expect(await canvas.findByLabelText(m.geo_subscription_longitude())).toHaveValue(121.5654);
+    const latitude = canvas.getByLabelText(m.geo_subscription_latitude());
+    await userEvent.clear(latitude);
+    await userEvent.type(latitude, '0');
+    await userEvent.click(canvas.getByRole('button', { name: m.settings_notification_save() }));
+    await canvas.findByText(
+      m.geo_subscription_distance_from({ distance: '1,500', latitude: '0', longitude: '121.5654' }),
+    );
+  },
+};
+
+export const CancelAreaPrefill: Story = {
+  render: () => (
+    <PatternStory path={'/geography/subscriptions?area=' + area} visitor="Signed In">
+      <SubscriptionVisit retryList />
+    </PatternStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText(m.geo_subscription_unavailable());
+    await userEvent.click(canvas.getByRole('button', { name: m.guide_retry() }));
     expect(await canvas.findByLabelText(m.geo_subscription_area_id())).toHaveValue(area);
     await userEvent.click(canvas.getByRole('button', { name: m.action_cancel() }));
     const create = await canvas.findByRole('button', { name: m.geo_subscription_new_heading() });
@@ -317,7 +309,9 @@ export const OriginalAreaFromDraft: Story = {
     mapReturn(canvas).focus();
     await userEvent.keyboard('{Enter}');
     await canvas.findByRole('heading', { name: m.geography_title() });
-    expect(canvas.getByText('?area=' + area)).toBeVisible();
+    const follow = await canvas.findByRole('link', { name: m.rw_geography_follow() });
+    expect(follow).toHaveAccessibleDescription(m.geo_subscription_fixed_area() + ' ' + cityLabel);
+    expect(follow.getAttribute('href')).toContain('area=' + area);
   },
 };
 
@@ -331,13 +325,18 @@ export const RetryBeforeReturning: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.settings_notification_save() }));
     await userEvent.click(await canvas.findByRole('button', { name: m.geo_subscription_pause() }));
-    await canvas.findByText(m.geo_subscription_uncertain());
+    const warning = await canvas.findByRole('alert');
+    expect(warning).toHaveTextContent(m.geo_subscription_uncertain());
+    expect(warning).toHaveTextContent(m.geo_subscription_pause());
+    expect(warning).toHaveTextContent(area);
     expect(canvas.queryByRole('link')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.guide_retry() }));
     await waitFor(() => expect(canvas.getAllByRole('button', { name: m.geo_subscription_resume() })).toHaveLength(2));
     await userEvent.click(mapReturn(canvas));
     await canvas.findByRole('heading', { name: m.geography_title() });
-    expect(canvas.getByText('?area=' + area)).toBeVisible();
+    const follow = await canvas.findByRole('link', { name: m.rw_geography_follow() });
+    expect(follow).toHaveAccessibleDescription(m.geo_subscription_fixed_area() + ' ' + cityLabel);
+    expect(follow.getAttribute('href')).toContain('area=' + area);
   },
 };
 
@@ -361,13 +360,13 @@ export const OpeningRevision: Story = {
     expect(canvas.getByRole('link', { name: m.geo_annotations_open_discussion() }).getAttribute('href')).toContain(
       '#post-' + post,
     );
-    const next = canvas.getByRole('link', { name: m.creator_editions_next() });
+    const next = canvas.getByRole('link', { name: m.geography_next() });
     expect(next.getAttribute('href')).toContain('cursor=page-two');
     fits(canvasElement);
     await userEvent.click(next);
     await canvas.findByText(m.geo_annotations_empty());
     expect(canvas.getByRole('textbox')).toHaveValue(post);
-    await userEvent.click(canvas.getByRole('link', { name: m.creator_offers_restart() }));
+    await userEvent.click(canvas.getByRole('link', { name: m.av_first_page() }));
     const reopened = await canvas.findByRole('link', { name: m.geo_annotations_open_revision() });
     expect(reopened.getAttribute('href')).toBe(revision.getAttribute('href'));
     expect(canvas.getByRole('textbox')).toHaveValue(post);
@@ -409,6 +408,7 @@ export const ReviewAndRetry: Story = {
     expect(summary.getByText(candidate)).toBeVisible();
     expect(summary.getByText('121.5654, 25.033')).toBeVisible();
     expect(summary.getByText(id(10))).toBeVisible();
+    expect(summary.getByText('Q1867$' + id(11))).toBeVisible();
     fits(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.access_cancel() }));
     const review = canvas.getByRole('button', { name: m.geography_review_continue() });
@@ -419,6 +419,8 @@ export const ReviewAndRetry: Story = {
     await waitFor(() => expect(ready).toHaveFocus());
     await userEvent.keyboard('{Enter}');
     await canvas.findByText(m.geography_review_uncertain());
+    const retry = within(canvas.getByRole('region', { name: m.rw_geography_decision() }));
+    expect(retry.getByText('Q1867$' + id(11))).toBeVisible();
     expect(canvas.queryByRole('link', { name: m.rwgeoentry_another() })).toBeNull();
     expect(canvas.queryByRole('radio')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.geography_retry() }));
@@ -488,7 +490,7 @@ export const PrivateAnnotationWithheld: Story = {
     await canvas.findByText(m.geo_annotations_denied());
     expect(canvas.queryByRole('combobox')).toBeNull();
     expect(canvas.queryByRole('link', { name: m.geo_annotations_open_revision() })).toBeNull();
-    expect(canvas.queryByRole('link', { name: m.creator_offers_restart() })).toBeNull();
+    expect(canvas.queryByRole('link', { name: m.av_first_page() })).toBeNull();
   },
 };
 

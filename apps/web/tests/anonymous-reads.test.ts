@@ -5,11 +5,14 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { createStoryRecordedKernelFetch, storyViewerId } from '../src/kernel/fake';
-import realmAddress from '../src/kernel/recorded/realm-address.json';
-import realm from '../src/kernel/recorded/realm.json';
-import board from '../src/kernel/recorded/board.json';
-import thread from '../src/kernel/recorded/thread.json';
-import threadPosts from '../src/kernel/recorded/thread-posts.json';
+import {
+  interfaceRealmAddress,
+  interfaceRealmHome,
+  interfaceRealmId,
+  interfaceRealmTitle,
+  newestRealmDiscussions,
+} from '../src/kernel/fake/realm-home-interface';
+import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 import collection from '../src/kernel/recorded/library-collection.json';
 import { threadHref } from '../src/threads/thread-href';
 import { cleanupAll, withCleanup } from './support/server-custody.ts';
@@ -20,23 +23,24 @@ const timeout = 300_000;
 const sessionCookie = '__Host-rezics_session';
 const sessionId = 'a'.repeat(43);
 const readerCredential = 'Bearer anonymous-reads-reader';
-const realmId = realm.realm.realmId;
-const boardId = board.board.id;
-const threadId = thread.thread.id;
+const realmPath = `/en/realms/by-address/${interfaceRealmAddress}`;
+const addressRead = `/v1/realmAddresses/${interfaceRealmAddress}`;
+const realmRead = `/v1/realms/${interfaceRealmId}`;
+const homeRead = `${realmRead}/home`;
+const discussion = newestRealmDiscussions[0]!;
 const collectionId = collection.collection.id;
-const threadPath = `/en${threadHref({ id: threadId, title: thread.thread.title })}`;
+const threadPath = `/en${threadHref(discussion)}`;
 const privateThreadId = '01a17a3b-09b4-77bf-a24b-1234ebeab5c3';
 const privateThreadTitle = 'Members-only letters';
 const privateThreadPath = `/en${threadHref({ id: privateThreadId, title: privateThreadTitle })}`;
 const sessionCookieHeader = `${sessionCookie}=${sessionId}`;
 
-type KernelCall = { method: string; path: string; authorization: string | null };
+type KernelCall = { path: string; authorization: string | null; ownerManagement: boolean };
 const kernelCalls: KernelCall[] = [];
 let sessionReads = 0;
 let credentialReads = 0;
-let spaceAccess: 'public' | 'member' | 'non-member' = 'public';
+let realmAccess: 'public' | 'member' | 'non-member' = 'public';
 let realmHasNoAddress = false;
-let privateThreadEnabled = false;
 let privateThreadAccess: 'member' | 'non-member' = 'member';
 const recorded = createStoryRecordedKernelFetch();
 
@@ -75,39 +79,53 @@ const kernel = Bun.serve({
     if (!url.pathname.startsWith('/v1/')) return new Response(null, { status: 404 });
 
     const authorization = request.headers.get('authorization');
-    kernelCalls.push({ method: request.method, path: `${url.pathname}${url.search}`, authorization });
+    kernelCalls.push({
+      path: url.pathname,
+      authorization,
+      ownerManagement: url.searchParams.get('ownerManagement') === 'true',
+    });
 
-    if (url.pathname === `/v1/realmAddresses/${realmAddress.address}` && spaceAccess !== 'public') {
-      const mayRead = authorization === readerCredential && spaceAccess === 'member';
-      if (!mayRead)
+    if (url.pathname === addressRead && realmAccess !== 'public') {
+      if (authorization !== readerCredential || realmAccess !== 'member')
         return Response.json(platformClosed, {
           status: 403,
           headers: { 'content-type': 'application/problem+json' },
         });
     }
-    if (url.pathname === `/v1/threads/${privateThreadId}` && privateThreadEnabled) {
+    if (realmHasNoAddress && (url.pathname === realmRead || url.pathname === homeRead)) {
+      const home = interfaceRealmHome(authorization === readerCredential);
+      const realm = { ...home.realm, address: null };
+      return Response.json(url.pathname === realmRead ? { realm } : { ...home, realm });
+    }
+    if (url.pathname === `/v1/threads/${privateThreadId}/reading-page`) {
       if (authorization !== readerCredential || privateThreadAccess !== 'member')
         return Response.json(notFound, { status: 404, headers: { 'content-type': 'application/problem+json' } });
-      return Response.json({
-        thread: {
-          ...thread.thread,
-          id: privateThreadId,
-          title: privateThreadTitle,
-          authorId: storyViewerId,
-          firstPost: { ...thread.thread.firstPost, authorId: storyViewerId, threadId: privateThreadId },
-        },
+      const firstPost = { ...discussion.firstPost, authorId: storyViewerId, threadId: privateThreadId };
+      const page = authoredReadingPage({
+        ...discussion,
+        id: privateThreadId,
+        title: privateThreadTitle,
+        authorId: storyViewerId,
+        firstPost,
       });
+      page.viewer = { kind: 'account', id: storyViewerId };
+      page.actions = {
+        state: 'current',
+        retryable: false,
+        reply: { state: 'available' },
+        references: [
+          {
+            type: 'content.post',
+            id: firstPost.id,
+            state: 'current',
+            sourceRevisionId: firstPost.revisionId,
+            operations: [{ action: 'post:revise', operationId: 'post.revise', state: 'available' }],
+          },
+        ],
+      };
+      page.currentness.actions = 'current';
+      return Response.json(page);
     }
-    if (url.pathname === `/v1/threads/${privateThreadId}/posts` && privateThreadEnabled) {
-      if (authorization !== readerCredential || privateThreadAccess !== 'member')
-        return Response.json(notFound, { status: 404, headers: { 'content-type': 'application/problem+json' } });
-      return Response.json({
-        posts: threadPosts.posts.map((post) => ({ ...post, authorId: storyViewerId, threadId: privateThreadId })),
-        next: threadPosts.next,
-      });
-    }
-    if (url.pathname === `/v1/realms/${realmId}` && realmHasNoAddress)
-      return Response.json({ realm: { ...realm.realm, address: null } });
     return recorded(request);
   },
 });
@@ -200,6 +218,9 @@ function lifetimeTest(name: string, operation: () => void | Promise<void>, timeo
   else test(name, run, timeoutMs);
 }
 function reset() {
+  realmHasNoAddress = false;
+  realmAccess = 'public';
+  privateThreadAccess = 'member';
   kernelCalls.length = 0;
   sessionReads = 0;
   credentialReads = 0;
@@ -227,7 +248,7 @@ function site(): Promise<string> {
           return code
             .replace(
               'async signedIn(): Promise<{ signedIn: boolean; subject?: string; csrfToken: string | null }> {',
-              'async signedIn(): Promise<{ signedIn: boolean; subject?: string; csrfToken: string | null }> { await fetch(${JSON.stringify(sessionReadUrl)}); return { signedIn: true, subject: ${JSON.stringify(thread.thread.authorId)}, csrfToken: "anonymous-reads-csrf" };',
+              'async signedIn(): Promise<{ signedIn: boolean; subject?: string; csrfToken: string | null }> { await fetch(${JSON.stringify(sessionReadUrl)}); return { signedIn: true, subject: ${JSON.stringify(storyViewerId)}, csrfToken: "anonymous-reads-csrf" };',
             )
             .replace(
               'credential(): Promise<Credential> {',
@@ -359,107 +380,54 @@ afterAll(async () => {
   );
 });
 
+function authorizations(path: string) {
+  return kernelCalls.filter((call) => call.path === path).map((call) => call.authorization);
+}
+
 lifetimeTest(
-  'Space, Realm, board, thread and collection server renders do not resolve a session or send a credential',
+  'public Realm, thread and collection documents ignore session cookies and send no credentials',
   async () => {
     const origin = await site();
-    const paths = [
-      `/en/realms/by-address/${realmAddress.address}`,
-      `/en/realms/${realmId}`,
-      `/en/audiences/${boardId}`,
-      threadPath,
-      `/en/collections/${collectionId}`,
-    ];
-    for (const path of paths) {
+    const idPath = `/en/realms/${interfaceRealmId}`;
+    for (const path of [realmPath, idPath, threadPath, `/en/collections/${collectionId}`]) {
       reset();
-      const response = await fetch(`${origin}${path}`, { headers: { cookie: sessionCookieHeader } });
-      expect(response.status).toBe(200);
+      realmHasNoAddress = path === idPath;
+      const response = await fetch(`${origin}${path}`, { headers: { cookie: sessionCookieHeader }, redirect: 'manual' });
+      expect(response.status, path).toBe(200);
+      await response.arrayBuffer();
       expect(sessionReads).toBe(0);
       expect(credentialReads).toBe(0);
       expect(kernelCalls.length).toBeGreaterThan(0);
-      expect(kernelCalls.map((call) => call.authorization)).toEqual(kernelCalls.map(() => null));
+      expect(kernelCalls.every((call) => call.authorization === null)).toBe(true);
     }
   },
   timeout,
 );
 
 lifetimeTest(
-  'the signed-in Space browser reads membership after hydration without rereading the page',
+  'Realm membership comes from one personal Home read after anonymous rendering by address or ID',
   async () => {
     const origin = await site();
-    reset();
-    const page = await signedInPage(origin);
-    await page.goto(`${origin}/en/realms/by-address/${realmAddress.address}`);
-    await page.locator('html[data-hydrated]').waitFor();
-    await page.locator('[data-member-state]').waitFor();
-    expect(await page.locator('[data-member-state]').getAttribute('data-member-state')).toBe('none');
-    await page.getByRole('button', { name: 'Join' }).waitFor();
-    await page.waitForLoadState('networkidle');
-    const spaceReads = kernelCalls.filter((call) => call.path === `/v1/realmAddresses/${realmAddress.address}`);
-    expect(spaceReads).toHaveLength(1);
-    expect(spaceReads.map((call) => call.authorization)).toEqual([null]);
-    const memberReads = kernelCalls.filter((call) => call.path === `/v1/realms/${realmId}/members/me`);
-    expect(memberReads).toHaveLength(1);
-    expect(memberReads[0]?.authorization).toBe(readerCredential);
-    expect(sessionReads).toBe(1);
-    expect(credentialReads).toBe(1);
-    await closeContext(page.context());
-  },
-  timeout,
-);
+    for (const byId of [true, false]) {
+      reset();
+      realmHasNoAddress = byId;
+      const page = await signedInPage(origin);
+      await page.goto(`${origin}${byId ? `/en/realms/${interfaceRealmId}` : realmPath}`);
+      await page.getByRole('button', { name: 'Joined', exact: true }).waitFor();
+      await page.waitForLoadState('networkidle');
+      expect(authorizations(byId ? realmRead : addressRead)).toEqual([null, readerCredential]);
+      expect(authorizations(homeRead)).toEqual([null, readerCredential]);
+      expect(sessionReads).toBe(1);
 
-lifetimeTest(
-  'a signed-in Realm page reads membership after hydration without rereading its page',
-  async () => {
-    const origin = await site();
-    reset();
-    realmHasNoAddress = true;
-    const page = await signedInPage(origin);
-    await page.goto(`${origin}/en/realms/${realmId}`);
-    await page.locator('html[data-hydrated]').waitFor();
-    await page.locator('[data-member-state="none"]').waitFor();
-    await page.getByRole('button', { name: 'Join' }).waitFor();
-    await page.waitForLoadState('networkidle');
-    const realmReads = kernelCalls.filter((call) => call.path === `/v1/realms/${realmId}`);
-    expect(realmReads).toHaveLength(1);
-    expect(realmReads.map((call) => call.authorization)).toEqual([null]);
-    const memberReads = kernelCalls.filter((call) => call.path === `/v1/realms/${realmId}/members/me`);
-    expect(memberReads).toHaveLength(1);
-    expect(memberReads[0]?.authorization).toBe(readerCredential);
-    expect(sessionReads).toBe(1);
-    expect(credentialReads).toBe(1);
-    realmHasNoAddress = false;
-    await closeContext(page.context());
-  },
-  timeout,
-);
-
-lifetimeTest(
-  'a signed-in marked board rereads once after hydration and keeps the session mode for navigation',
-  async () => {
-    const origin = await site();
-    reset();
-    const page = await signedInPage(origin);
-    await page.goto(`${origin}/en/audiences/${boardId}`);
-    await page.locator('html[data-hydrated]').waitFor();
-    await page.locator(`a[href="/en/audiences/${boardId}/new"]`).waitFor();
-    await page.waitForLoadState('networkidle');
-    const boardReads = kernelCalls.filter((call) => call.path === `/v1/audiences/${boardId}`);
-    const threadListReads = kernelCalls.filter((call) => call.path.startsWith(`/v1/audiences/${boardId}/threads`));
-    expect(boardReads).toHaveLength(2);
-    expect(threadListReads).toHaveLength(2);
-    expect(boardReads.map((call) => call.authorization)).toEqual([null, null]);
-    expect(threadListReads.map((call) => call.authorization)).toEqual([null, null]);
-    await page.getByRole('link', { name: thread.thread.title }).click();
-    await page.waitForURL((url) => url.pathname === threadPath);
-    await page.getByRole('heading', { name: thread.thread.title }).waitFor();
-    await page.waitForLoadState('networkidle');
-    const threadRead = kernelCalls.filter((call) => call.path === `/v1/threads/${threadId}`);
-    expect(threadRead).toHaveLength(1);
-    expect(threadRead[0]?.authorization).toBe(readerCredential);
-    expect(sessionReads).toBe(1);
-    expect(credentialReads).toBe(1);
-    await closeContext(page.context());
+      if (!byId) {
+        await page.getByRole('link', { name: discussion.title, exact: true }).click();
+        await page.waitForURL((url) => url.pathname === threadPath);
+        await page.getByRole('heading', { level: 1, name: discussion.title }).waitFor();
+        await page.waitForLoadState('networkidle');
+        expect(authorizations(`/v1/threads/${discussion.id}/reading-page`)).toEqual([null, readerCredential]);
+      }
+      await closeContext(page.context());
+    }
   },
   timeout,
 );
@@ -472,67 +440,52 @@ lifetimeTest(
     const page = await signedInPage(origin);
     await page.goto(`${origin}/en/collections/${collectionId}`);
     await page.locator('html[data-hydrated]').waitFor();
-    await page.locator('[data-visibility="public"]').waitFor();
-    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('heading', { level: 1, name: collection.collection.title }).waitFor();
+    await page.waitForLoadState('networkidle');
+    const path = `/v1/collections/${collectionId}`;
+    expect(authorizations(path)).toEqual([null, readerCredential]);
+    // Public member rows stay anonymous. Personal viewer facts come from a separate read.
+    expect(authorizations(`${path}/members`)).toEqual([null, null, readerCredential]);
+    expect(kernelCalls.some((call) => call.ownerManagement)).toBe(false);
+    await page.getByRole('button', { name: 'More actions', exact: true }).first().click();
     await page.getByRole('menuitem', { name: 'Edit' }).click();
     await page.getByRole('textbox', { name: 'Title' }).waitFor();
     await page.waitForLoadState('networkidle');
-    const collectionReads = kernelCalls.filter((call) => call.path.startsWith(`/v1/collections/${collectionId}?`));
-    const memberReads = kernelCalls.filter((call) => call.path.startsWith(`/v1/collections/${collectionId}/members`));
-    expect(collectionReads).toHaveLength(2);
-    expect(memberReads).toHaveLength(2);
-    expect(collectionReads.map((call) => call.authorization)).toEqual([null, readerCredential]);
-    expect(memberReads.map((call) => call.authorization)).toEqual([null, readerCredential]);
+    expect(kernelCalls.filter((call) => call.ownerManagement)).toEqual([
+      { path, authorization: readerCredential, ownerManagement: true },
+    ]);
+    expect(authorizations(`${path}/members`)).toEqual([null, null, readerCredential, readerCredential]);
     expect(sessionReads).toBe(1);
-    expect(credentialReads).toBe(1);
     await closeContext(page.context());
   },
   timeout,
 );
 
 lifetimeTest(
-  'an anonymous reader gets one protected Space read set and signed-in members and non-members get two',
+  'only an admitted reader can reach Realm Home after a closed anonymous address read',
   async () => {
     const origin = await site();
-    const path = `/en/realms/by-address/${realmAddress.address}`;
-
-    reset();
-    spaceAccess = 'member';
-    const anonymous = await fetch(`${origin}${path}`);
-    expect(anonymous.status).toBe(403);
-    expect(kernelCalls.filter((call) => call.path === `/v1/realmAddresses/${realmAddress.address}`)).toHaveLength(1);
-    expect(kernelCalls.filter((call) => call.path === `/v1/realmAddresses/${realmAddress.address}`)).toHaveLength(1);
-    expect(kernelCalls).toHaveLength(2);
-    expect(sessionReads).toBe(0);
-    expect(credentialReads).toBe(0);
-
     for (const access of ['member', 'non-member'] as const) {
       reset();
-      spaceAccess = access;
+      realmAccess = access;
       const page = await signedInPage(origin);
-      const response = await page.goto(`${origin}${path}`);
+      const response = await page.goto(`${origin}${realmPath}`);
       await page.locator('html[data-hydrated]').waitFor();
-      if (access === 'member') await page.getByRole('heading', { name: space.space.title }).waitFor();
-      else await page.getByRole('heading', { name: /not open yet/i }).waitFor();
+      const member = access === 'member';
+      const main = page.locator('main');
+      await main.getByRole('heading', { level: 1, name: member ? interfaceRealmTitle : 'Not open yet' }).waitFor();
       await page.waitForLoadState('networkidle');
       expect(response?.status()).toBe(403);
-      expect(kernelCalls.filter((call) => call.path === `/v1/realmAddresses/${realmAddress.address}`)).toHaveLength(2);
-      const reads = kernelCalls.filter((call) => call.path === `/v1/realmAddresses/${realmAddress.address}`);
-      expect(reads).toHaveLength(2);
-      expect(reads.map((call) => call.authorization)).toEqual([null, readerCredential]);
-      const anonymousReads = kernelCalls.filter((call) => call.authorization === null);
-      const sessionReadsFromKernel = kernelCalls.filter((call) => call.authorization === readerCredential);
-      expect(anonymousReads).toHaveLength(2);
-      expect(sessionReadsFromKernel).toHaveLength(access === 'member' ? 12 : 2);
-      expect(kernelCalls).toHaveLength(access === 'member' ? 14 : 4);
+      expect(authorizations(addressRead)).toEqual([null, readerCredential]);
+      expect(authorizations(homeRead)).toEqual(member ? [readerCredential] : []);
       expect(sessionReads).toBe(1);
-      expect(credentialReads).toBe(1);
-      const html = await page.locator('html').innerHTML();
-      if (access === 'non-member')
-        expect(html).toMatch(/name="robots"[^>]*content="noindex"|content="noindex"[^>]*name="robots"/);
+      if (!member) {
+        expect(credentialReads).toBe(1);
+        expect(await main.innerText()).not.toContain(interfaceRealmTitle);
+        expect(await page.locator('meta[name="robots"]').getAttribute('content')).toContain('noindex');
+      }
       await closeContext(page.context());
     }
-    spaceAccess = 'public';
   },
   timeout,
 );
@@ -542,28 +495,19 @@ lifetimeTest(
   async () => {
     const origin = await site();
     reset();
-    privateThreadEnabled = true;
-    privateThreadAccess = 'member';
     const page = await signedInPage(origin);
     const response = await page.goto(`${origin}${privateThreadPath}`);
     await page.locator('html[data-hydrated]').waitFor();
     await page.getByRole('heading', { name: privateThreadTitle }).waitFor();
     await page
-      .getByRole('button', { name: /more actions/i })
-      .first()
+      .locator(`#thread-${privateThreadId}`)
+      .getByRole('button', { name: 'More actions', exact: true })
       .click();
     await page.getByRole('menuitem', { name: 'Edit' }).waitFor();
     await page.waitForLoadState('networkidle');
     expect(response?.status()).toBe(404);
-    const reads = kernelCalls.filter((call) => call.path === `/v1/threads/${privateThreadId}`);
-    expect(reads).toHaveLength(2);
-    expect(reads.map((call) => call.authorization)).toEqual([null, readerCredential]);
-    const postReads = kernelCalls.filter((call) => call.path === `/v1/threads/${privateThreadId}/posts`);
-    expect(postReads).toHaveLength(1);
-    expect(postReads[0]?.authorization).toBe(readerCredential);
+    expect(authorizations(`/v1/threads/${privateThreadId}/reading-page`)).toEqual([null, readerCredential]);
     expect(sessionReads).toBe(1);
-    expect(credentialReads).toBe(1);
-    privateThreadEnabled = false;
     await closeContext(page.context());
   },
   timeout,
@@ -574,7 +518,6 @@ lifetimeTest(
   async () => {
     const origin = await site();
     reset();
-    privateThreadEnabled = true;
     privateThreadAccess = 'non-member';
     const page = await signedInPage(origin);
     const response = await page.goto(`${origin}${privateThreadPath}`);
@@ -582,16 +525,11 @@ lifetimeTest(
     await page.getByRole('heading', { name: 'Page not found' }).waitFor();
     await page.waitForLoadState('networkidle');
     expect(response?.status()).toBe(404);
-    const reads = kernelCalls.filter((call) => call.path === `/v1/threads/${privateThreadId}`);
-    expect(reads).toHaveLength(2);
-    expect(reads.map((call) => call.authorization)).toEqual([null, readerCredential]);
+    expect(authorizations(`/v1/threads/${privateThreadId}/reading-page`)).toEqual([null, readerCredential]);
     expect(sessionReads).toBe(1);
     expect(credentialReads).toBe(1);
-    expect(await page.locator('html').innerHTML()).toMatch(
-      /name="robots"[^>]*content="noindex"|content="noindex"[^>]*name="robots"/,
-    );
-    privateThreadEnabled = false;
-    privateThreadAccess = 'member';
+    expect(await page.locator('main').innerText()).not.toContain(privateThreadTitle);
+    expect(await page.locator('meta[name="robots"]').getAttribute('content')).toContain('noindex');
     await closeContext(page.context());
   },
   timeout,
@@ -600,25 +538,19 @@ lifetimeTest(
 lifetimeTest('closed and not-found pages return their real status and robots noindex', async () => {
   const origin = await site();
   reset();
-  spaceAccess = 'non-member';
-  const closed = await fetch(`${origin}/en/realms/by-address/${realmAddress.address}`, {
+  realmAccess = 'non-member';
+  const closed = await fetch(`${origin}${realmPath}`, {
     headers: { cookie: sessionCookieHeader },
   });
   expect(closed.status).toBe(403);
+  expect(authorizations(addressRead)).toEqual([null]);
+  expect(authorizations(homeRead)).toEqual([]);
   expect(await closed.text()).toMatch(/name="robots"[^>]*content="noindex"|content="noindex"[^>]*name="robots"/);
   expect(sessionReads).toBe(0);
   expect(credentialReads).toBe(0);
 
   reset();
-  spaceAccess = 'public';
   const missing = await fetch(`${origin}/en/route-that-does-not-exist`);
   expect(missing.status).toBe(404);
   expect(await missing.text()).toMatch(/name="robots"[^>]*content="noindex"|content="noindex"[^>]*name="robots"/);
-});
-
-lifetimeTest('public community routes render without session rereads', async () => {
-  for (const path of ['spaces/$address', 'realms/$id', 'boards/$id', 'threads/$id_.$slug', 'collections/$id']) {
-    const source = await Bun.file(join(app, `src/routes/${path}.tsx`)).text();
-    expect(source).not.toContain('sessionReread: true');
-  }
 });

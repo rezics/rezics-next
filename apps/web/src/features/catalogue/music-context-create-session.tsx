@@ -191,7 +191,7 @@ function MusicContextCreateSessionLive({ locale, initial }: { locale: string; in
               disabled={pending}
               onClick={() => void refreshMetadata()}
             >
-              {m.catalogue_create_retry({}, { locale: locale as never })}
+              {m.correction_reload({}, { locale: locale as never })}
             </Button>
           </div>
         )}

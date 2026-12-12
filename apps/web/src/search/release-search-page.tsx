@@ -68,7 +68,6 @@ export function ReleaseSearchPage({
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
       <PageHeading>{m.release_search_heading({}, options)}</PageHeading>
-      <p className="text-muted-foreground">{m.release_search_intro({}, options)}</p>
       {parsed && (
         <ReleaseSearchFormView
           key={JSON.stringify(parsed.form)}

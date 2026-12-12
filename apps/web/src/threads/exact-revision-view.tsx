@@ -1,3 +1,4 @@
+import { PostImageSources } from './document-image-credit';
 import { PostReadingBody } from './post-reading-body';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -98,10 +99,10 @@ export function ExactRevisionView({
         )}
         <div className="space-y-2">
           <PageHeading>{m.exact_revision_heading()}</PageHeading>
-          {page.state === 'ready' ? (
+          {page.state === 'ready' && page.thread.differentHead ? (
             <p className="flex min-w-0 items-start gap-2 text-sm leading-6 text-muted-foreground">
               <History aria-hidden="true" className="mt-1 size-4 shrink-0" />
-              {page.thread.differentHead ? m.exact_revision_different_head() : m.exact_revision_read_only()}
+              {m.exact_revision_different_head()}
             </p>
           ) : null}
         </div>
@@ -141,23 +142,25 @@ export function ExactRevisionView({
               <span className="select-text font-medium text-foreground">{page.revision.licence}</span>
             </p>
           </div>
-          <PostReadingBody
-            key={`${page.revision.id}:${page.revision.revisionId}`}
-            readerIdentity={readingIdentity ?? page.revision}
-            {...(isReadingCurrent ? { isReaderCurrent: isReadingCurrent } : {})}
-            wideVisitKey={`immutable-revision:${identity.postId}:${identity.revisionId}`}
-            document={page.revision.body}
-            mentions={page.mentions}
-            locale={locale}
-            renderImage={(occurrence) => (
-              <NativeDocumentImage
-                image={revisionDocumentImage(page.documentMedia, page.revision, occurrence.mediaId)}
-                occurrence={occurrence}
-                alt={occurrence.alt}
-                locale={locale}
-              />
-            )}
-          />
+          <PostImageSources locale={locale} enabled={page.revision.mediaIds.length > 0} headingLevel={2}>
+            <PostReadingBody
+              key={`${page.revision.id}:${page.revision.revisionId}`}
+              readerIdentity={readingIdentity ?? page.revision}
+              {...(isReadingCurrent ? { isReaderCurrent: isReadingCurrent } : {})}
+              wideVisitKey={`immutable-revision:${identity.postId}:${identity.revisionId}`}
+              document={page.revision.body}
+              mentions={page.mentions}
+              locale={locale}
+              renderImage={(occurrence) => (
+                <NativeDocumentImage
+                  image={revisionDocumentImage(page.documentMedia, page.revision, occurrence.mediaId)}
+                  occurrence={occurrence}
+                  alt={occurrence.alt}
+                  locale={locale}
+                />
+              )}
+            />
+          </PostImageSources>
           <Collapsible className="min-w-0 border-t pt-3">
             <CollapsibleTrigger
               aria-controls={detailsId}
@@ -198,13 +201,7 @@ export function ExactRevisionView({
             <p className="min-w-0 grow basis-56 text-muted-foreground">{m.exact_revision_permalink_hint()}</p>
             <CopyDiscussionLink href={exactRevisionHref(identity, locale)} copyOnly />
           </div>
-          {historyReturn ? (
-            threadReturn
-          ) : (
-            <a href={returnHref} className={returnLink}>
-              {m.exact_revision_open_post()}
-            </a>
-          )}
+          {historyReturn ? threadReturn : null}
         </footer>
       ) : null}
       {historyReturn === null && (

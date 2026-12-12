@@ -40,6 +40,8 @@ export function capturedPageLabels(offers: readonly SubjectOffer[]): ReadonlyMap
     }
     labels.set(subjectOfferKey(offer), { edition: edition.number, version: versionNumber });
   }
+  // Local ordinals only help when there are at least two mapped offers to compare.
+  if (labels.size < 2) labels.clear();
   return labels;
 }
 

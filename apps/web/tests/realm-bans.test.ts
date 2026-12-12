@@ -89,7 +89,7 @@ test('current rows carry ban consequences while historical receipts preserve pen
   expect(html).toContain(m.realm_bans_next());
   expect(html).toContain(m.realm_bans_help());
   expect(html).toContain(m.realm_bans_native_advice());
-  expect(html.replaceAll('&#x27;', "'")).toContain(m.realm_bans_unban_confirm());
+  expect(html.replaceAll('&#x27;', "'")).not.toContain(m.realm_bans_unban_confirm());
   expect(html).toContain(ban.reason);
   const later = await loadRealmBans(client, request(), {}, { realmId, cursor: first.page.next! });
   expect(later.state === 'ready' && later.page.items[0]?.accountId).toBe(laterAccount);
@@ -105,7 +105,6 @@ test('current rows carry ban consequences while historical receipts preserve pen
   const admission = renderToStaticMarkup(createElement(RealmBanOutcome, { result: lifted }));
   expect(admission).toContain(m.realm_bans_details_lifted_heading());
   expect(admission).toContain(m.realm_bans_receipt_previous());
-  expect(admission).not.toContain(m.realm_bans_lifted());
   expect(await loadRealmBans(client, request(), {}, { realmId })).toEqual(empty);
   expect(requests.map((item) => item.method)).toEqual(['GET', 'PUT', 'GET', 'GET', 'DELETE', 'GET']);
 });
@@ -440,7 +439,6 @@ test('A Realm moderator selects a current account by exact handle or same-site p
     expect(calls.filter((call) => new URL(call.url).pathname === '/v1/accounts')).toHaveLength(lookups);
     expect(host.textContent).toContain(m.realm_bans_details_lifted_heading());
     expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]')).toHaveLength(2);
-    expect(host.textContent).not.toContain(m.realm_bans_lifted());
     await lookUp();
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', csrfToken: 'new-token', subject: accountId });

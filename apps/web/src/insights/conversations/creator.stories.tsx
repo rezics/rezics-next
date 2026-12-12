@@ -55,7 +55,11 @@ function publicationPage(): AuthorPage {
   return {
     threads: [
       { ...today, publishedAt: start(0) },
-      { ...first, publishedAt: start(7), conversationActivity: { ...answered.conversationActivity, lastActivityAt: null } },
+      {
+        ...first,
+        publishedAt: start(7),
+        conversationActivity: { ...answered.conversationActivity, lastActivityAt: start(1) },
+      },
       { ...zero, publishedAt: start(7, -1), conversationActivity: current('exact', 0) },
       { ...missing, publishedAt: start(28) },
       { ...withheld, publishedAt: start(28, -1), conversationActivity: { state: 'withheld' } },

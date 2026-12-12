@@ -159,7 +159,7 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
     next = structuredClone(admitted);
     next.public!.subject.labels = { en: 'Recovered observatory' };
     delete next.public!.subject.statements['test:retired'];
-    await click(m.correction_retry());
+    await click(m.candidate_reload());
     expect(reading().getAttribute('aria-label')).toBe(m.candidate_current());
     expect(host.textContent).toContain('Recovered observatory');
     expect(host.textContent).not.toContain(m.screen_refresh_failed());
@@ -168,7 +168,7 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
     await click(m.candidate_reload());
     retired();
     next = structuredClone(admitted);
-    await click(m.correction_retry());
+    await click(m.candidate_reload());
     const recovered = task.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_year()}"]`)!;
     expect(recovered.value).toBe('+2027');
     expect(recovered.closest('fieldset[disabled]')).not.toBeNull();
@@ -213,19 +213,19 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
     retired();
     expect(host.textContent).not.toContain('Recovered observatory');
     next = { ok: false, reason: 'unavailable' };
-    await click(m.correction_retry());
+    await click(m.candidate_reload());
     retired();
     next = structuredClone(admitted);
     next.public!.subject.id = 'other-screen';
-    await click(m.correction_retry());
+    await click(m.candidate_reload());
     retired();
     next = structuredClone(admitted);
-    await click(m.correction_retry());
+    await click(m.candidate_reload());
     expect(reading().textContent).toContain('Supplied assertion');
     expect(fixture.facts.date.calls.filter((call) => call.method === 'POST')).toHaveLength(2);
     await click(m.correction_reload(), task);
     retired();
-    await click(m.correction_retry());
+    await click(m.candidate_reload());
     expect(reading().textContent).toContain('Supplied assertion');
     for (const change of ['page', 'viewer', 'csrf']) {
       let finish!: (read: ScreenRead) => void;

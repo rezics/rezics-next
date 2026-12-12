@@ -1,3 +1,5 @@
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
@@ -40,7 +42,7 @@ const voiceCredit = 'wdt:P725';
 const citation = 'https://example.org/created-credit-identity';
 
 async function confirmNamed(page: Page, label: string): Promise<void> {
-  const group = page.getByRole('group', { name: `Confirm: ${label}` });
+  const group = page.getByRole('group', { name: m.candidate_confirm_title({ action: label }), exact: true });
   if (!(await group.isVisible())) {
     await page.getByRole('button', { name: label, exact: true }).click();
     await playExpect(group).toBeVisible();
@@ -69,23 +71,23 @@ test('a created person returns to the exact work credit draft and is selected ex
   expect(opened?.status()).toBe(200);
   await hydrate(page);
 
-  await page.getByRole('button', { name: 'Open relation editor', exact: true }).click();
-  await playExpect(page.getByLabel('Relation', { exact: true })).toBeVisible();
-  await page.getByLabel('Relation', { exact: true }).selectOption({ label: 'voice actor' });
-  await page.getByLabel('Qualifier', { exact: true }).selectOption({ label: 'character role' });
-  await page.getByRole('button', { name: 'Add a qualifier', exact: true }).click();
+  await page.getByRole('button', { name: m.relation_open(), exact: true }).click();
+  await playExpect(page.getByLabel(m.relation_property(), { exact: true })).toBeVisible();
+  await chooseBrowserSelect(page.getByLabel(m.relation_property(), { exact: true }), 'voice actor');
+  await chooseBrowserSelect(page.getByLabel(m.relation_qualifier(), { exact: true }), 'character role');
+  await page.getByRole('button', { name: m.relation_add_qualifier(), exact: true }).click();
   await pickRole(page, fixture.firstRole.label);
-  await page.getByLabel('Citation URL', { exact: true }).fill(citation);
-  await page.getByRole('button', { name: 'Add citation', exact: true }).click();
+  await page.getByLabel(m.relation_citation(), { exact: true }).fill(citation);
+  await page.getByRole('button', { name: m.relation_add_citation(), exact: true }).click();
 
   const beforeCreate = fixture.stack.kernelRequests().length;
-  await page.getByRole('button', { name: 'Create a missing person or organization', exact: true }).click();
+  await page.getByRole('button', { name: m.relation_create_credit_target(), exact: true }).click();
   await page.waitForURL((url) => url.pathname === '/en/catalogue/people');
   await hydrate(page);
   expect(new URL(page.url()).searchParams.get('work')).toBe(fixture.movie.id);
 
   const label = `Native created credit identity ${crypto.randomUUID().slice(0, 8)}`;
-  await page.getByLabel('Type', { exact: true }).selectOption('schema:Person');
+  await chooseBrowserSelect(page.getByLabel(m.catalogue_create_type(), { exact: true }), 'person');
   await page.getByLabel('Name', { exact: true }).fill(label);
   await fixture.stack.injectCreatedSubjectReadFailureOnce({
     status: 503,
@@ -95,7 +97,8 @@ test('a created person returns to the exact work credit draft and is selected ex
   await page.locator('[data-people-create-review]').waitFor({ state: 'visible' });
   await page.getByRole('button', { name: 'Create subject', exact: true }).click();
   const createdOutcome = page.locator('section[role="status"]');
-  await createdOutcome.getByRole('button', { name: 'Retry', exact: true }).waitFor({ state: 'visible' });
+  const retryRead = createdOutcome.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true });
+  await playExpect(retryRead).toBeVisible();
   await fixture.stack.syncKernelRequests();
 
   const createPosts = browserPosts('/v1/subjects').filter((request) => request.url === '/v1/subjects');
@@ -110,8 +113,8 @@ test('a created person returns to the exact work credit draft and is selected ex
   expect(failedRead?.url).toMatch(/^\/v1\/subjects\/[0-9a-f-]{36}$/i);
   const createdId = failedRead!.url.slice('/v1/subjects/'.length);
 
-  await createdOutcome.getByRole('button', { name: 'Retry', exact: true }).click();
-  await page.getByRole('button', { name: 'Return to work credit draft', exact: true }).waitFor({ state: 'visible' });
+  await retryRead.click();
+  await page.getByRole('button', { name: m.people_profile_return_to_credit(), exact: true }).waitFor({ state: 'visible' });
   await fixture.stack.syncKernelRequests();
   expect(browserPosts('/v1/subjects').filter((request) => request.url === '/v1/subjects')).toHaveLength(1);
   expect(
@@ -122,20 +125,20 @@ test('a created person returns to the exact work credit draft and is selected ex
   ).toContain(200);
   expect(await readPublicStatements(fixture.stack, fixture.movie.id, voiceCredit)).toEqual([]);
 
-  await page.getByRole('button', { name: 'Return to work credit draft', exact: true }).click();
+  await page.getByRole('button', { name: m.people_profile_return_to_credit(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.endsWith('/relation-edit'));
   await hydrate(page);
-  const chooseCreated = `Use ${label} as the credit target`;
+  const chooseCreated = m.relation_use_created_target({ label });
   await playExpect(page.getByRole('button', { name: chooseCreated, exact: true })).toBeVisible();
-  expect(await page.getByRole('combobox', { name: 'Target subject', exact: true }).inputValue()).toBe('');
+  expect(await page.getByRole('combobox', { name: m.relation_target(), exact: true }).inputValue()).toBe('');
   expect(browserPosts(`/v1/subjects/${fixture.movie.id}/candidates`)).toHaveLength(0);
   await page.getByRole('button', { name: chooseCreated, exact: true }).click();
-  await playExpect(page.getByRole('combobox', { name: 'Target subject', exact: true })).toHaveValue(label);
+  await playExpect(page.getByRole('combobox', { name: m.relation_target(), exact: true })).toHaveValue(label);
   expect(await readPublicStatements(fixture.stack, fixture.movie.id, voiceCredit)).toEqual([]);
   expect(browserPosts(`/v1/subjects/${fixture.movie.id}/candidates`)).toHaveLength(0);
 
-  await confirmNamed(page, 'Propose relation');
-  await playExpect(page.getByRole('status').filter({ hasText: 'Relation proposed.' })).toBeVisible();
+  await confirmNamed(page, m.relation_propose());
+  await playExpect(page.getByRole('status').filter({ hasText: m.relation_proposed() })).toBeVisible();
   await fixture.stack.syncKernelRequests();
   const proposalRequest = browserPosts(`/v1/subjects/${fixture.movie.id}/candidates`).at(-1);
   expect(proposalRequest?.responseStatus).toBe(201);
@@ -159,11 +162,11 @@ test('a created person returns to the exact work credit draft and is selected ex
 
   const slot = { property: voiceCredit, target: createdId, key: fixture.firstRole.id };
   expect(await readSlotCandidates(fixture.stack, fixture.movie.id, slot)).toHaveLength(1);
-  await confirmNamed(page, 'Accept suggestion');
-  await playExpect(page.getByRole('status').filter({ hasText: 'Suggestion accepted' })).toBeVisible();
+  await confirmNamed(page, m.candidate_accept());
+  await playExpect(page.getByRole('status').filter({ hasText: m.candidate_accepted() })).toBeVisible();
   expect(await readPublicStatements(fixture.stack, fixture.movie.id, voiceCredit)).toEqual([]);
-  await confirmNamed(page, 'Select for public subject');
-  await playExpect(page.getByRole('status').filter({ hasText: 'selected' })).toBeVisible();
+  await confirmNamed(page, m.candidate_adopt());
+  await playExpect(page.getByRole('status').filter({ hasText: m.candidate_selected() })).toBeVisible();
 
   const publicCredits = await readPublicStatements(fixture.stack, fixture.movie.id, voiceCredit);
   expect(publicCredits).toHaveLength(1);

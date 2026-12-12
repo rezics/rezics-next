@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
 import {
   rememberSearchDestination,
   restoreSearchDestination,
@@ -7,6 +7,7 @@ import {
 import { parseRetryAfterDeadline } from '../src/kernel/retry-after';
 import { narrowSearchRetryAt } from '../src/search/search-recovery';
 
+const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
 const memory = new Map<string, string>();
 Object.defineProperty(globalThis, 'sessionStorage', {
   configurable: true,
@@ -17,34 +18,45 @@ Object.defineProperty(globalThis, 'sessionStorage', {
   },
 });
 
-test('opening a result remembers the executed page and restores it on return', () => {
+afterAll(() => {
+  if (previous) Object.defineProperty(globalThis, 'sessionStorage', previous);
+  else Reflect.deleteProperty(globalThis, 'sessionStorage');
+});
+
+test('only the exact overlay visit can restore the result cursor on its host', () => {
   memory.clear();
   const visit = rememberSearchDestination({
-    href: '/en/search?q=lantern&cursor=opaque',
+    href: '/en?cursor=host#search?q=lantern&cursor=opaque',
     locale: 'en',
     reader: 'account:reader',
     cursor: 'opaque',
   });
-  expect(
-    restoreSearchDestination({
-      href: '/en/search?q=lantern&cursor=opaque',
-      locale: 'en',
-      reader: 'account:reader',
-    }),
-  ).toEqual(visit);
+  const owner = { locale: 'en', reader: 'account:reader' };
+  for (const href of [
+    '/en?cursor=host',
+    '/en?cursor=other#search?q=lantern&cursor=opaque',
+    '/en?cursor=host#search?q=lantern&cursor=other',
+    '/en?cursor=host#search?q=other&cursor=opaque',
+  ]) {
+    expect(restoreSearchDestination({ ...owner, href })).toBeNull();
+  }
+  expect(restoreSearchDestination({ ...owner, href: visit.href })).toEqual(visit);
 });
 
 test('reader or locale replacement retires the remembered destination and late restore', () => {
   memory.clear();
-  rememberSearchDestination({ href: '/en/search', locale: 'en', reader: 'account:a' });
-  expect(restoreSearchDestination({ href: '/en/search', locale: 'ja', reader: 'account:a' })).toBeNull();
-  expect(restoreSearchDestination({ href: '/en/search', locale: 'en', reader: 'account:a' })).toBeNull();
-  rememberSearchDestination({ href: '/en/search', locale: 'en', reader: null });
+  rememberSearchDestination({ href: '/en#search', locale: 'en', reader: 'account:a' });
+  expect(restoreSearchDestination({ href: '/en#search', locale: 'ja', reader: 'account:a' })).toBeNull();
+  expect(restoreSearchDestination({ href: '/en#search', locale: 'en', reader: 'account:a' })).toBeNull();
+  rememberSearchDestination({ href: '/en#search', locale: 'en', reader: null });
+  expect(restoreSearchDestination({ href: '/en#search', locale: 'en', reader: 'account:a' })).toBeNull();
+  expect(restoreSearchDestination({ href: '/en#search', locale: 'en', reader: null })).toBeNull();
+  rememberSearchDestination({ href: '/en#search', locale: 'en', reader: null });
   retireSearchDestination();
-  expect(restoreSearchDestination({ href: '/en/search', locale: 'en', reader: null })).toBeNull();
+  expect(restoreSearchDestination({ href: '/en#search', locale: 'en', reader: null })).toBeNull();
 });
 
-test('narrowed Retry-After keeps the later deadline so train conflict cannot schedule an earlier retry', () => {
+test('overlapping retry delays respect the later deadline', () => {
   expect(narrowSearchRetryAt(2000, 5000)).toBe(5000);
   expect(narrowSearchRetryAt(5000, 2000)).toBe(5000);
   expect(narrowSearchRetryAt(undefined, 2000)).toBe(2000);

@@ -60,9 +60,9 @@ test('clipboard denial selects the exact current reference and retirement hides 
     const currentReport = { ...report, id: `report-${revisionId ?? 'without-revision'}`, revisionId };
     await act(async () => root.render(createElement(ReporterStatusPage, { report: currentReport, isCurrent })));
     expect(host.textContent?.split(m.reporter_status_pending())).toHaveLength(2);
-    expect(host.querySelectorAll('h1')).toHaveLength(1);
-    expect(host.querySelectorAll('h2')).toHaveLength(3);
-    expect(host.textContent).toContain(m.reporter_status_retained_submission());
+    expect(host.textContent).toContain(m.moderation_target_unavailable());
+    expect(host.textContent).toContain(m.report_spam());
+    expect(host.textContent).toContain(report.evidence);
     expect(host.querySelectorAll('a')).toHaveLength(1);
     const details = host.querySelector('details')!;
     expect(details.open).toBe(false);

@@ -181,7 +181,7 @@ function AlbumProfileLive({
           )}
           {(id || !retainedRelease.current) && (
             <Button className={albumActionClass} onClick={() => void retryInitial()}>
-              {m.correction_retry({}, o)}
+              {m.catalogue_create_retry({}, o)}
             </Button>
           )}
         </div>
@@ -318,7 +318,7 @@ function AlbumCorrections({
           void reload();
         }}
       >
-        {loadFailure ? m.correction_retry({}, o) : m.correction_reload({}, o)}
+        {m.correction_reload({}, o)}
       </Button>
     </div>
   );

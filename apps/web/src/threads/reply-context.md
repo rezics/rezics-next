@@ -82,7 +82,9 @@ The index uses O(N) time and space; bounded paths, related-row lists and total r
 related replies on this page within that bound, never global reply totals or complete descendants. Native page caps
 remain authoritative. No index operation invokes `ReplyParentReader` or walks another page.
 
-Decision: each available native thread post mounts `ReplyButton` after its document so that control selects the existing composer parent; the feed action bar keeps its compact Reply control.
+The opening post keeps the public comments link separate from the signed-in reply button.
+Other posts use the reply action in the action bar. Both reply actions select the parent in the existing
+composer and stay disabled while a reply is pending or personal controls are still preparing.
 
 `ConversationBranches` wraps the passed Post component, preserving its existing actions, body and reply callback.
 Every Post remains mounted in native order, including while a related branch is locally hidden. Collapse never changes

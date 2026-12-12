@@ -11,14 +11,14 @@ import {
 } from '../src/community/realm-claim';
 import { readRealmClaim, writeRealmClaim } from '../src/community/realm-claim-native';
 import { RealmClaimControls } from '../src/community/realm-claim-controls';
-import { loadRealmPage } from '../src/community/realm-page-model';
+import { locateRealmWithOrigin } from '../src/community/realm-page-model';
+import { interfaceRealmHome } from '../src/kernel/fake/realm-home-interface';
 import realmRecording from '../src/kernel/recorded/realm.json';
-import spaceRecording from '../src/kernel/recorded/realm.json';
+import { m } from '../src/paraglide/messages.js';
 
 const realmId = realmRecording.realm.realmId;
 const source: RealmClaimSnapshot = {
   realmId,
-
   contextId: realmRecording.realm.contextId,
   headRevisionId: realmRecording.realm.headRevisionId,
   ownershipState: 'orphaned',
@@ -43,7 +43,7 @@ const request = (method = 'GET', signedIn = true) =>
   });
 const ready: RealmClaimRead = { kind: 'ready', snapshot: source, admission: 'allowed' };
 
-test('the assigned real current-authorized journey binds its native source while privacy retry and request bounds remain meaningful', async () => {
+test('a lost claim retries under current authority and an accepted request does not grant ownership', async () => {
   let current = source;
   let status = 202;
   let lost = true;
@@ -111,7 +111,7 @@ test('the assigned real current-authorized journey binds its native source while
   expect(calls).toHaveLength(12);
 });
 
-test('uncertain replay keeps exactly one key and source; changed source and conflicts require current review', async () => {
+test('uncertain claim replay keeps its key and requires review after a source change or conflict', async () => {
   let current = ready;
   let keys = 0;
   const intents: unknown[] = [];
@@ -245,30 +245,53 @@ test('native privacy, missing metadata, closure and before/final binding never i
   expect(calls).toBe(noWrite);
 });
 
-test('Space source retains continuity and the actual controls show original dates and existing sign-in without an owner inference', async () => {
+test('a reassigned address cannot redirect the reader or replace the original claim source', async () => {
+  const home = interfaceRealmHome(false);
+  const { realmId, address, headRevisionId, contextId } = home.realm;
+  const snapshot = { ...source, realmId, contextId, headRevisionId };
+  const realm = { ...home.realm, ...snapshot };
+  const paths: string[] = [];
+  let status = 200;
   const client = createKernelClient('https://kernel.example.test', {
-    fetch: async (url) => {
-      const path = new URL(String(url)).pathname;
-      if (path.includes('/spaceAddresses/')) return Response.json({ spaceId: source.realmId });
-      if (path.includes('/spaces/')) return Response.json({ space: { ...spaceRecording.realm, realmId } });
-      if (path.endsWith('/audiences') || path.endsWith('/publications'))
-        return Response.json({ items: [], next: null });
-      return Response.json({ realm: { ...realmRecording.realm, ...source } });
+    fetch: async (input, init) => {
+      const read = new Request(input, init);
+      const path = new URL(read.url).pathname;
+      paths.push(path);
+      expect(read.headers.has('authorization')).toBe(false);
+      if (path === `/v1/realms/${realmId}`) return Response.json({ realm });
+      if (path === `/v1/realmAddresses/${address}`) return Response.json({ realmId: source.realmId });
+      if (path !== `/v1/realms/${realmId}/home`) throw new Error(`Unexpected Realm read: ${path}`);
+      if (status !== 200) return Response.json({ code: status === 403 ? 'forbidden' : 'not_found' }, { status });
+      return Response.json({ ...home, realm: { ...realm, address: null } });
     },
   });
-  const page = await loadRealmPage(client, request('GET', false), {}, { address: 'quiet-novel-club' }, 'anonymous');
-  expect(page.realm?.continuity).toEqual(source);
+  const returnTo = `/en/realms/${realmId}`;
+  const locate = () =>
+    locateRealmWithOrigin(client, new Request(`https://site.example${returnTo}`), {}, { realmId }, 'anonymous');
+  const { value } = await locate();
+  expect(paths).toEqual([`/v1/realms/${realmId}`, `/v1/realmAddresses/${address}`, `/v1/realms/${realmId}/home`]);
+  if (value.kind !== 'page') throw new Error('A reassigned address cannot supply the Realm');
+  expect(value.page.realm.continuity).toEqual(snapshot);
+  expect(value.page.realm.nativeObservation?.actions.claim).toBe('sign-in');
+  for (const failure of [403, 404]) {
+    status = failure;
+    await expect(locate()).rejects.toMatchObject({ isNotFound: true });
+  }
+});
+
+test('signed-out claim controls show both dates and return to the same place after sign-in', () => {
+  const returnTo = `/en/realms/by-address/${realmRecording.realm.address}?view=about`;
   const html = renderToStaticMarkup(
     createElement(RealmClaimControls, {
       realmId,
       initial: { kind: 'ready', snapshot: source, admission: 'signed-out' },
       adapter: { read: async () => ready, request: async () => ({ kind: 'unavailable' }) },
-      returnTo: '/en/realms/by-address/quiet-novel-club',
+      returnTo,
     }),
   );
-  expect(html).toContain('read-only');
+  expect(html).toContain(m.realm_claim_orphaned());
+  expect(html).toContain(source.orphanedAt!);
   expect(html).toContain(source.claimEligibleAt!);
-  expect(html).toContain('/auth/sign-in?return_to=');
-  expect(html).not.toContain(pending.requestId);
-  expect(html).not.toContain('Request platform review</button>');
+  expect(html).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(returnTo)}"`);
+  expect(html).not.toContain(m.realm_claim_request());
 });

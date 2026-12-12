@@ -138,7 +138,7 @@ test('lost acknowledgement requires a successful current inventory and review be
     }),
   );
   expect(host.textContent).toContain(m.auth_security_passkey_registration_reviewed());
-  expect(host.textContent).not.toContain(m.auth_security_passkey_added());
+  expect(host.textContent).not.toContain(m.auth_security_passkey_history_acknowledged());
   expect(locked()).toBe(true);
   expect(ceremonies).toBe(1);
   await flush(() => click(m.auth_security_passkey_registration_continue()));
@@ -160,7 +160,7 @@ test('an empty possibly truncated review stays unverified until the person finis
   expect(host.textContent).toContain(m.auth_security_inventory_truncated());
   expect(host.textContent).toContain(m.auth_security_passkey_registration_reviewed());
   expect(host.textContent).toContain(m.auth_security_passkeys_empty());
-  expect(host.textContent).not.toContain(m.auth_security_passkey_added());
+  expect(host.textContent).not.toContain(m.auth_security_passkey_history_acknowledged());
   expect(button(host, m.auth_security_passkey_registration_continue())).toBeDefined();
   expect(requests.filter(({ path }) => path === '/passkeys/register')).toHaveLength(1);
 });

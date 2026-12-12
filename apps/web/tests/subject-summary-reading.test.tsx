@@ -1,8 +1,9 @@
-import { chooseSelect, selectValue } from './support/select';
+import { chooseSelect } from './support/select';
+import { mountDiscovery } from './support/discovery-dom';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 import recordedSubject from '../src/kernel/recorded/subject.json';
@@ -20,34 +21,8 @@ const composition = {
 
 test('mounted About chooses exact supplied language and candidate, shows selected evidence, and returns to that reading', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test/en/subjects/reading' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    ShadowRoot: window.ShadowRoot,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLInputElement: window.HTMLInputElement,
-    PointerEvent: window.PointerEvent,
-    MouseEvent: window.MouseEvent,
-    KeyboardEvent: window.KeyboardEvent,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  const { createRoot } = await import('react-dom/client');
+  const { window, host, root, client, close } = await mountDiscovery('https://site.test/en/subjects/reading');
+  const synopsis = () => host.querySelector<HTMLButtonElement>('button[id$="-synopsis-choice"]')!;
   const { PageData, dataComponents } = await import('../src/features/pages/data');
   const { CompositionRender } = await import('../src/features/pages/render');
   const { pageDefinitions } = await import('../src/features/pages/layout');
@@ -56,11 +31,7 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
   const storybook = createRequire(require.resolve('storybook/test'));
   const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
   const user = userEvent.setup({ document: window.document });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
-  const host = window.document.createElement('main');
-  window.document.body.append(host);
-  const root = createRoot(host as unknown as HTMLElement);
   const originalFetch = globalThis.fetch;
   const requests: string[] = [];
   globalThis.fetch = (async (input) => {
@@ -152,15 +123,15 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
   }
   try {
     await show({ state: 'anonymous', context: body.subject.context, actions: { statementPropose: 'denied' } });
-    const select = () => host.querySelector('[id$="-synopsis-choice"]');
-    expect(selectValue(select())).toBe(specifications[0][0]);
+    const english = (number: number) => `English · ${m.subject_synopsis_candidate({ number }, { locale: 'en' })}`;
+    expect(synopsis().textContent).toBe(english(1));
     expect(host.textContent).toContain('English first synopsis.');
     expect(host.textContent).toContain('https://evidence.test/first');
     expect(host.textContent).not.toContain('https://evidence.test/second');
     expect(host.querySelector('a[href^="/auth/sign-in"]')?.textContent).toBe(m.account_sign_in({}, { locale: 'en' }));
 
-    await chooseSelect(select(), 1);
-    expect(selectValue(select())).toBe(specifications[1][0]);
+    await chooseSelect(synopsis(), english(2));
+    expect(synopsis().textContent).toBe(english(2));
     expect(host.textContent).toContain('Second candidate paragraph.');
     expect(host.textContent).toContain('https://evidence.test/second');
     expect(host.textContent).not.toContain('https://evidence.test/first');
@@ -168,8 +139,8 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
     await act(async () => user.click(disclosure.querySelector('summary')!));
     expect(disclosure.open).toBe(true);
 
-    await chooseSelect(select(), 2);
-    expect(selectValue(select())).toBe(specifications[2][0]);
+    await chooseSelect(synopsis(), 'Japanese');
+    expect(synopsis().textContent).toBe('Japanese');
     expect(host.querySelector('[data-slot="document-body"]')?.parentElement?.getAttribute('lang')).toBe('ja');
     expect((host.querySelector('details') as HTMLDetailsElement).open).toBe(false);
     expect(host.textContent).toContain('日本語のあらすじ。');
@@ -189,7 +160,7 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
       focus: 'reading',
     })!;
     await act(async () => window.dispatchEvent(new window.Event('hashchange')));
-    expect(selectValue(select())).toBe(returnId);
+    expect(synopsis().textContent).toBe(english(2));
     expect((host.querySelector('details') as HTMLDetailsElement).open).toBe(true);
     expect(window.document.activeElement?.id).toBe('subject-summary-reading');
 
@@ -212,13 +183,10 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
     expect(host.textContent).toContain(m.subject_synopsis_advice_unavailable({}, { locale: 'en' }));
     expect(requests).toEqual([]);
   } finally {
-    await act(async () => root.unmount());
-    client.clear();
-    globalThis.fetch = originalFetch;
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    try {
+      await close();
+    } finally {
+      globalThis.fetch = originalFetch;
     }
-    await window.happyDOM.close();
   }
 });

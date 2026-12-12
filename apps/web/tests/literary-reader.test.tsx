@@ -34,7 +34,8 @@ test('literary work identity keeps multilingual names, and only exact editions l
   ]);
   expect(markup).toMatch(/<li lang="ja"[^>]*>港<\/li>/);
   expect(markup).toContain('Harbour stories');
-  expect(markup).toContain('publication facts stay with the exact edition');
+  expect(markup).toContain(`href="/en/subjects/${subject.id}/editions"`);
+  expect(markup).toContain(`href="/en/subjects/${subject.id}/details"`);
   expect(markup.replace(/<[^>]*>/g, '')).not.toContain(subject.id);
   expect(listView('schema:workExample')).toBe('editions');
 
@@ -123,5 +124,4 @@ test('long descriptions and alternate names expand without hiding the current id
   expect(markup).toContain('港の物語。');
   expect(markup).toContain('Harbour stories');
   expect(markup).not.toContain('<select');
-  expect(markup).not.toContain('rounded-lg border');
 });

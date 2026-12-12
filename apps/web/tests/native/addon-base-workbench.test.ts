@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
+import { m } from '../../src/paraglide/messages.js';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import { subjectHref } from '../../src/subject/subject-href.ts';
@@ -62,18 +63,19 @@ describe('native add-on base-work workspace', () => {
     expect(creation?.status()).toBe(200);
     await hydrate(page);
     await playExpect(page.getByText(/you can create a new catalogue identity/i)).toBeVisible();
-    await playExpect(page.getByRole('heading', { name: 'Work query suggestion', exact: true })).toBeVisible();
-    await playExpect(
-      page.getByText('This exact readable work came from page context.', { exact: false }),
-    ).toBeVisible();
+    await playExpect(page.getByRole('heading', { name: m.addon_base_context_title(), exact: true })).toBeVisible();
+    await playExpect(page.getByRole('link', { name: base.label })).toHaveAttribute(
+      'href',
+      subjectHref(base, 'en').href,
+    );
     const creationPicker = page.getByRole('combobox', { name: 'Base work', exact: true });
     await playExpect(creationPicker).toHaveValue('');
     await chooseSubject(page, 'Base work', base);
-    await playExpect(page.getByText('Staged for initial creation.', { exact: false })).toBeVisible();
-    await page.getByRole('button', { name: 'Discard draft', exact: true }).click();
-    const discard = page.getByRole('group', { name: 'Confirm: Remove field' });
+    await playExpect(page.getByText(m.addon_base_draft_note())).toBeVisible();
+    await page.getByRole('button', { name: m.recipe_remove_field(), exact: true }).click();
+    const discard = page.getByRole('group', { name: m.candidate_confirm_title({ action: m.recipe_remove_field() }) });
     await playExpect(discard).toBeVisible();
-    await discard.getByRole('button', { name: 'Discard draft', exact: true }).click();
+    await discard.getByRole('button', { name: m.recipe_remove_field(), exact: true }).click();
     await playExpect(creationPicker).toHaveValue('');
     const addonLabel = `Native add-on ${marker}`;
     const createStart = fixture.stack.kernelRequests().length;
@@ -110,20 +112,16 @@ describe('native add-on base-work workspace', () => {
     expect(navigation?.status()).toBe(200);
     await hydrate(correction);
 
-    await playExpect(correction.getByRole('heading', { name: 'Work query suggestion', exact: true })).toBeVisible();
+    await playExpect(correction.getByRole('heading', { name: m.addon_base_context_title(), exact: true })).toBeVisible();
     await playExpect(
       correction.getByRole('heading', { name: 'Current base-work membership', exact: true }),
     ).toBeVisible();
-    await playExpect(
-      correction.getByText('The current public read has no selected base-work statement.'),
-    ).toBeVisible();
+    await playExpect(correction.getByText(m.addon_base_current_empty())).toBeVisible();
     expect(await readPublicStatements(fixture.stack, addon.id, baseProperty)).toEqual([]);
 
-    const workspace = correction
-      .getByRole('heading', { name: 'Choose a base work explicitly', exact: true })
-      .locator('xpath=..');
-    await workspace.getByRole('button', { name: 'Open relation editor', exact: true }).click();
-    await playExpect(correction.getByLabel('Relation', { exact: true })).toHaveValue(baseProperty);
+    await correction.getByText(m.addon_base_workspace_title(), { selector: 'summary' }).click();
+    await correction.getByRole('button', { name: m.relation_open(), exact: true }).click();
+    await playExpect(correction.getByLabel(m.relation_property(), { exact: true })).toHaveText('expansion of');
     await chooseSubject(correction, 'Target subject', base);
     await correction.getByLabel('Citation URL', { exact: true }).fill(citation);
     await correction.getByRole('button', { name: 'Add citation', exact: true }).click();

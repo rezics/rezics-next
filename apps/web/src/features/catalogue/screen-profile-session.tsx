@@ -167,7 +167,7 @@ export function ScreenCurrentVisitRecovery({
       </p>
       {retry ? (
         <Button type="button" variant="outline" onClick={retry}>
-          {m.correction_retry({}, o)}
+          {m.catalogue_create_retry({}, o)}
         </Button>
       ) : null}
       {globalHref ? (

@@ -5,8 +5,9 @@ import { workbenchCaseHref, workbenchCaseQueueHref } from '../../../moderation/w
 import type { ReportQueueAction } from '../../../moderation/reports-view-action';
 import type { Report, ResolvedReportTarget } from '../../../moderation/reports-read';
 import { m } from '../../../paraglide/messages.js';
-import { localizeHref } from '../../../paraglide/runtime.js';
+import { getLocale, localizeHref } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
+import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { prepareReportReads } from '../reports/fixtures';
 import { PageStory, PatternStory } from '../../page';
 import { queueViewports } from '../queues/fixtures';
@@ -93,17 +94,17 @@ export const ReportedAndCurrent: Story = {
   play: async ({ canvasElement, args }) => {
     const main = await within(canvasElement).findByRole('main');
     const canvas = within(main);
-    await expect(await canvas.findByText(m.moderation_admission_current())).toBeVisible();
-    await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(report.id);
+    await expect(await canvas.findByRole('heading', { level: 1 })).toHaveTextContent(m.moderation_queue_submission());
     await expect(canvas.getByRole('heading', { name: m.moderation_reported_revision_label() })).toBeVisible();
     await expect(canvas.getByText('Join our reading group and order a new phone at half price today!')).toBeVisible();
     await expect(canvas.getByText('I removed the shop link. Can we still meet by the station at six?')).toBeVisible();
     await expect(canvas.getByText(report.evidence!)).toBeVisible();
     await expect(canvas.getByRole('navigation', { name: m.moderation_current_destination() })).toBeVisible();
-    const thread = canvas.getByRole('link', {
-      name: m.moderation_current_thread({ id: currentDestination.threadId }),
-    });
-    await expect(thread).toHaveAttribute('href', localizeHref(`/threads/${currentDestination.threadId}`));
+    const thread = canvas.getByRole('link', { name: m.moderation_signals_open() });
+    const address = new URL(thread.getAttribute('href')!, window.location.origin);
+    await expect(address.pathname).toBe(localizeHref(`/threads/${currentDestination.threadId}`));
+    await expect(address.searchParams.get('post')).toBe(report.target.id);
+    await expect(address.hash).toBe(`#post-${report.target.id}`);
     thread.focus();
     await expect(thread).toHaveFocus();
     const back = canvas.getByRole('link', { name: m.moderation_workbench_history_return() });
@@ -114,7 +115,8 @@ export const ReportedAndCurrent: Story = {
     const review = within(await canvas.findByRole('form', { name: m.moderation_queue_review() }));
     await expect(review.getByText(report.target.id, { exact: true })).toBeVisible();
     await expect(review.getByText(`${m.moderation_queue_details_report_id()}: ${report.id}`)).toBeVisible();
-    await expect(review.getByRole('button', { name: m.moderation_take_down() })).toBeDisabled();
+    await expect(review.queryByRole('button', { name: m.moderation_take_down() })).toBeNull();
+    await expect(review.queryByRole('textbox')).toBeNull();
     await expect(review.getByRole('button', { name: m.moderation_dismiss() })).toBeEnabled();
     await expect(args.onAction).not.toHaveBeenCalled();
   },
@@ -206,6 +208,12 @@ export const CurrentRevisionReview: Story = {
     const url = new URL(back.getAttribute('href')!, window.location.origin);
     await expect(url.searchParams.get('cursor')).toBe('page-two');
     await expect(url.searchParams.get('place')).toBe(placeId);
+    const original = view.getByRole('link', { name: m.revision_history_open_exact() });
+    await expect(original).toHaveAttribute(
+      'href',
+      exactRevisionHref({ postId: report.target.id, revisionId: report.revisionId! }, getLocale()),
+    );
+    await expect(original).toHaveAttribute('target', '_blank');
     const open = view.getByRole('button', { name: m.moderation_queue_review() });
     open.focus();
     await userEvent.keyboard('{Enter}');

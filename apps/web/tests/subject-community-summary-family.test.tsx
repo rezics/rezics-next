@@ -223,9 +223,10 @@ test('Subject discussion and review summaries keep native read destinations and 
         expect(primary.getAttribute('href')).toBe(primaryHrefs[index]!);
         const activity = row.querySelector<HTMLAnchorElement>('a[href$="#thread-posts-heading"]')!;
         expect(activity.getAttribute('href')).toBe(`${primaryHrefs[index]}#thread-posts-heading`);
-        expect(
-          row.querySelector('a a, a[href*="/audiences/"], a[href$="#reply"], [data-slot="community-actions"]'),
-        ).toBeNull();
+        expect(row.querySelector('a a, a[href$="#reply"], [data-slot="community-actions"]')).toBeNull();
+        for (const link of row.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+          expect(link.pathname === primaryHrefs[index] || link.pathname.startsWith('/fr/@')).toBe(true);
+        }
         if (index === 0) {
           await activate(primary);
           await activate(activity);

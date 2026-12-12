@@ -146,7 +146,8 @@ export function AccountIdentity(props: Record<string, unknown>) {
   const profile = accountOf(state.section.body);
   if (!profile) return null;
   const options = accountMessages(value.locale);
-  const name = profile.displayName ?? (profile.handle ? `@${profile.handle}` : value.unlabelled);
+  const handle = profile.handle ? `@${profile.handle}` : undefined;
+  const name = profile.displayName ?? handle ?? value.unlabelled;
   const subject = {
     id: profile.id,
     title: name,
@@ -182,16 +183,14 @@ export function AccountIdentity(props: Record<string, unknown>) {
           <h1 className="min-w-0 font-sans text-3xl font-semibold tracking-tight wrap-anywhere text-balance sm:text-4xl in-data-[heading-scale=lg]:sm:text-5xl">
             {name}
           </h1>
-          {profile.handle && (
-            <p data-slot="agent-handle" className="text-sm wrap-anywhere text-muted-foreground">
-              {`@${profile.handle}`}
+          {((handle && name !== handle) || profile.kind === 'organization') && (
+            <p className="flex flex-wrap items-baseline gap-x-2 text-sm wrap-anywhere text-muted-foreground">
+              {handle && name !== handle && <bdi data-slot="agent-handle">{handle}</bdi>}
+              {profile.kind === 'organization' && (
+                <span data-slot="agent-kind">{m.settings_verification_organization({}, options)}</span>
+              )}
             </p>
           )}
-          <p data-slot="agent-kind" className="text-sm text-muted-foreground">
-            {profile.kind === 'organization'
-              ? m.settings_verification_organization({}, options)
-              : m.settings_verification_person({}, options)}
-          </p>
         </header>
         <div data-slot="agent-description" className="col-span-full min-w-0 wrap-anywhere sm:col-span-1 sm:col-start-2">
           {profile.bio && (

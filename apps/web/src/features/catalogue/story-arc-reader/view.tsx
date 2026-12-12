@@ -1,4 +1,3 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -14,13 +13,12 @@ import { useArcWindow } from './reading/use-window';
 import { spoilerLevel, type PageLink } from '../../pages/shared';
 import type { PartRow } from '../work-parts';
 import { storyArcType } from '../story-arc-profile';
-import type { ArcAddress, ArcRead, ArcTransport } from './model';
+import type { ArcAddress, ArcRead, ArcStream, ArcTransport } from './model';
 
 const action = 'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
 const button = cn(buttonVariants({ variant: 'outline' }), action);
 const linkClassName = cn(buttonVariants({ variant: 'link' }), action, 'underline');
 type Ready = Extract<ArcRead, { ok: true }>;
-type Failure = Extract<ArcRead, { ok: false }>;
 type Props = {
   id: string;
   context: string;
@@ -150,8 +148,40 @@ function ArcWindow({
     setSelected(null);
   };
   const base: ArcAddress = { id, context, ...(arc ? { arc } : {}) };
+  const rowId = useId();
   const windowRead = useArcWindow({ base, initial, transport, current, beforeReplace });
   const { page, failure, busy, version, episode } = windowRead;
+  const kindLabel = (kind: ArcStream['kind']) =>
+    kind === 'sequence'
+      ? m.arc_reader_sequence_label({}, o)
+      : kind === 'appearance'
+        ? m.arc_reader_appearances({}, o)
+        : m.arc_reader_membership_label({}, o);
+  const streamLabel = (stream: ArcStream) => (
+    <>
+      <span lang={stream.label.lang ?? undefined}>{stream.label.text || kindLabel(stream.kind)}</span>
+      {' · '}
+      {stream.direction === 'forward'
+        ? m.character_relationships_direction_forward({}, o)
+        : m.character_relationships_direction_inverse({}, o)}
+    </>
+  );
+  const failedStream = page?.streams.find((stream) => stream.key === windowRead.pending?.address.stream);
+  const failedAction = () => {
+    switch (windowRead.pending?.intent) {
+      case 'stream':
+        return failedStream && streamLabel(failedStream);
+      case 'previous':
+        return m.arc_reader_previous({}, o);
+      case 'more':
+        return m.work_parts_more({}, o);
+      case 'start':
+        return m.work_parts_restart({}, o);
+      case 'discover':
+        return m.arc_reader_discover({}, o);
+    }
+  };
+  const restart = windowRead.accepted?.address.cursor || failure || !page?.caughtUp;
   const isCurrent = () => current() && episode.current();
   const callbacks = useRef({ current: isCurrent, focusHeading });
   callbacks.current = { current: isCurrent, focusHeading };
@@ -205,7 +235,7 @@ function ArcWindow({
   };
   const Link: PageLink = (props) => <a {...props} target="_blank" rel="noopener" onClick={returnFocus} />;
   const href = (target: string, label: string) => contextHref(subjectHref({ id: target, label }, locale).href, realm);
-  const operate = (operation: () => Promise<void> | undefined) => (event: MouseEvent<HTMLButtonElement>) => {
+  const operate = (operation: () => Promise<void> | undefined) => () => {
     if (!isCurrent() || busy) return;
     void operation();
   };
@@ -261,13 +291,6 @@ function ArcWindow({
       aria-busy={busy}
       data-slot={arc ? 'arc-appearance-window' : 'arc-outer-window'}
     >
-      {!arc && (
-        <>
-          <p className="text-sm text-muted-foreground">{m.arc_reader_scope({}, o)}</p>
-          <p className="text-sm text-muted-foreground">{m.arc_reader_return({}, o)}</p>
-        </>
-      )}
-      {arc && <p className="text-sm text-muted-foreground">{m.arc_reader_appearances({}, o)}</p>}
       {busy && <p role="status">{m.candidate_loading({}, o)}</p>}
       {failure && (
         <div role="alert" className="space-y-3 rounded-lg border border-border p-4">
@@ -280,7 +303,11 @@ function ArcWindow({
                   ? m.arc_reader_next_unavailable({}, o)
                   : m.arc_reader_unavailable({}, o)}
           </p>
-          {windowRead.pending && <Address address={windowRead.pending.address} locale={locale} failed />}
+          {page && (
+            <p>
+              {failedAction()} · {m.arc_reader_prior_page({}, o)}
+            </p>
+          )}
           <div className="flex flex-wrap gap-3">
             <button type="button" className={button} disabled={busy} onClick={operate(windowRead.retry)}>
               {m.subject_section_retry({}, o)}
@@ -293,57 +320,44 @@ function ArcWindow({
         </div>
       )}
       {page && !page.stream && <p role="status">{m.arc_reader_unsupported({}, o)}</p>}
-      {page && (
-        <a
-          className={linkClassName}
-          href={contextHref(`${subjectHref({ id, label: page.subject.label.text }, locale).href}/details`, realm)}
-          target="_blank"
-          rel="noopener"
-          onClick={returnFocus}
-        >
-          {m.subject_details({}, o)}
-        </a>
-      )}
       {page?.stream && (
         <>
-          <nav className="flex min-w-0 flex-wrap gap-2" aria-label={m.work_parts_relation({}, o)}>
-            {page.streams.map((stream) => (
-              <button
-                key={stream.key}
-                data-stream={stream.key}
-                type="button"
-                className={button}
-                aria-pressed={stream.key === page.stream?.key}
-                disabled={busy}
-                onClick={operate(() => windowRead.select(stream.key))}
-              >
-                <span lang={stream.label.lang ?? undefined}>{stream.label.text || stream.property}</span>
-                <span className="ml-2 text-sm">
-                  {stream.kind === 'sequence'
-                    ? m.arc_reader_sequence_label({}, o)
-                    : stream.kind === 'appearance'
-                      ? m.arc_reader_appearance_label({}, o)
-                      : m.arc_reader_membership_label({}, o)}
-                  {' · '}
-                  {stream.direction === 'forward'
-                    ? m.character_relationships_direction_forward({}, o)
-                    : m.character_relationships_direction_inverse({}, o)}
-                </span>
-              </button>
-            ))}
-          </nav>
-          <p className="text-sm text-muted-foreground">
-            {page.stream.kind === 'sequence'
-              ? m.arc_reader_sequence({}, o)
-              : page.stream.kind === 'appearance'
-                ? m.arc_reader_appearances({}, o)
-                : m.arc_reader_membership({}, o)}
-          </p>
-          <div className="min-w-0 space-y-2 rounded-lg bg-muted p-4" aria-live="polite">
-            <p>{failure ? m.arc_reader_prior_page({}, o) : m.arc_reader_current_page({}, o)}</p>
-            {windowRead.accepted && <Address address={windowRead.accepted.address} locale={locale} />}
-            <p>{page.caughtUp ? m.arc_reader_caught_up({}, o) : m.work_parts_pending({}, o)}</p>
-            {page.count ? (
+          {page.streams.length > 1 ? (
+            <nav className="space-y-3" aria-label={m.work_parts_relation({}, o)}>
+              {[...new Set(page.streams.map((stream) => stream.kind))].map((kind) => (
+                <div key={kind} className="space-y-1">
+                  <p className="text-sm text-muted-foreground">{kindLabel(kind)}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {page.streams
+                      .filter((stream) => stream.kind === kind)
+                      .map((stream) => (
+                        <button
+                          key={stream.key}
+                          type="button"
+                          className={cn(button, 'aria-pressed:bg-accent')}
+                          aria-pressed={stream.key === page.stream?.key}
+                          disabled={busy}
+                          onClick={operate(() => windowRead.select(stream.key))}
+                        >
+                          {streamLabel(stream)}
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              ))}
+            </nav>
+          ) : (
+            <p className="font-medium">{streamLabel(page.stream)}</p>
+          )}
+          <div
+            role="status"
+            className={page.caughtUp && !page.count && page.rows.length ? 'sr-only' : 'text-sm text-muted-foreground'}
+          >
+            <span key={version} className="sr-only">
+              {m.arc_reader_current_page({}, o)} · {streamLabel(page.stream)}
+            </span>
+            {!page.caughtUp && <p>{m.work_parts_pending({}, o)}</p>}
+            {page.count && (
               <p>
                 {m.work_parts_count(
                   {
@@ -353,13 +367,12 @@ function ArcWindow({
                   o,
                 )}
               </p>
-            ) : (
-              <p>{m.arc_reader_count_unknown({}, o)}</p>
             )}
+            {!page.rows.length && <p>{m.work_parts_empty({}, o)}</p>}
           </div>
-          {!page.rows.length && <p role="status">{m.work_parts_empty({}, o)}</p>}
           <ul className="min-w-0 divide-y divide-border">
-            {page.rows.map((row) => {
+            {page.rows.map((row, index) => {
+              const headingId = `${rowId}-${index}`;
               const key = `${version}:${row.holder}:${row.statementId}`;
               if (!row.statement)
                 return (
@@ -377,27 +390,34 @@ function ArcWindow({
                 summary;
               const content = (
                 <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
-                  <h3 className="font-semibold" lang={summary?.label?.language}>
-                    {summary?.label?.value || m.work_parts_unresolved({}, o)}
+                  <h3 id={headingId} className="font-semibold">
+                    {summary ? (
+                      <a
+                        className="underline underline-offset-4"
+                        lang={summary.label?.language}
+                        href={href(summary.id, summary.label?.value ?? '')}
+                        target="_blank"
+                        rel="noopener"
+                        onClick={returnFocus}
+                      >
+                        {summary.label?.value || m.arc_reader_open({}, o)}
+                      </a>
+                    ) : row.statement.value.type !== 'value' ? (
+                      <CandidateValue snak={row.statement} related={row.related} locale={locale} link={Link} />
+                    ) : (
+                      m.work_parts_unresolved({}, o)
+                    )}
                   </h3>
-                  {summary && (
-                    <a
-                      className={linkClassName}
-                      href={href(summary.id, summary.label?.value ?? '')}
-                      target="_blank"
-                      rel="noopener"
-                      onClick={returnFocus}
-                    >
-                      {m.arc_reader_open({}, o)}
-                    </a>
-                  )}
-                  {row.statement.value.type !== 'value' && (
-                    <CandidateValue snak={row.statement} related={row.related} locale={locale} link={Link} />
-                  )}
+                  <ArcFacts
+                    {...{ row, page, locale }}
+                    link={Link}
+                    values={row.statement.qualifiers.filter(inlineFact)}
+                  />
                   <div className="flex flex-wrap gap-3">
                     <button
                       type="button"
                       className={button}
+                      aria-describedby={headingId}
                       aria-expanded={inspected}
                       disabled={busy}
                       onClick={() => inspect(key)}
@@ -409,6 +429,7 @@ function ArcWindow({
                         type="button"
                         className={button}
                         disabled={busy}
+                        aria-describedby={headingId}
                         aria-expanded={member?.key === key}
                         onClick={(event) => openMember(key, row, event)}
                       >
@@ -421,8 +442,11 @@ function ArcWindow({
                       aria-label={m.arc_reader_inspect({}, o)}
                       className="min-w-0 space-y-3 border-t border-border pt-4"
                     >
-                      <p className="text-sm text-muted-foreground">{m.arc_reader_evidence_scope({}, o)}</p>
-                      <ArcEvidence {...{ row, page, locale }} link={Link} />
+                      <ArcEvidence
+                        {...{ row, page, locale }}
+                        link={Link}
+                        relation={page.stream && streamLabel(page.stream)}
+                      />
                     </section>
                   )}
                   {member?.key === key && (
@@ -458,28 +482,44 @@ function ArcWindow({
               );
             })}
           </ul>
-          <nav className="flex flex-wrap items-center gap-3" aria-label={m.arc_reader_pages({}, o)}>
-            <button
-              type="button"
-              className={button}
-              disabled={busy || !windowRead.previous}
-              onClick={operate(windowRead.back)}
-            >
-              {m.arc_reader_previous({}, o)}
-            </button>
-            {page.next ? (
-              <button type="button" className={button} disabled={busy || !!failure} onClick={operate(windowRead.more)}>
-                {m.work_parts_more({}, o)}
-              </button>
-            ) : (
-              !failure && <p role="status">{m.arc_reader_complete({}, o)}</p>
-            )}
-            <button type="button" className={button} disabled={busy} onClick={operate(windowRead.start)}>
-              {m.work_parts_restart({}, o)}
-            </button>
-          </nav>
+          {(windowRead.previous || page.next || restart) && (
+            <nav className="flex flex-wrap items-center gap-3" aria-label={m.arc_reader_pages({}, o)}>
+              {windowRead.previous && (
+                <button type="button" className={button} disabled={busy} onClick={operate(windowRead.back)}>
+                  {m.arc_reader_previous({}, o)}
+                </button>
+              )}
+              {page.next && !failure && (
+                <button type="button" className={button} disabled={busy} onClick={operate(windowRead.more)}>
+                  {m.work_parts_more({}, o)}
+                </button>
+              )}
+              {!page.next && page.caughtUp && !failure && windowRead.accepted?.address.cursor && !!page.rows.length && (
+                <p role="status">{m.arc_reader_complete({}, o)}</p>
+              )}
+              {restart && (
+                <button type="button" className={button} disabled={busy} onClick={operate(windowRead.start)}>
+                  {m.work_parts_restart({}, o)}
+                </button>
+              )}
+            </nav>
+          )}
           {windowRead.evicted && <p className="text-sm text-muted-foreground">{m.arc_reader_history_limit({}, o)}</p>}
         </>
+      )}
+      {page && (
+        <div className="flex flex-wrap items-center gap-x-3">
+          <a
+            className={linkClassName}
+            href={contextHref(`${subjectHref({ id, label: page.subject.label.text }, locale).href}/details`, realm)}
+            target="_blank"
+            rel="noopener"
+            onClick={returnFocus}
+          >
+            {m.subject_details({}, o)}
+          </a>
+          {!arc && <span className="text-sm text-muted-foreground">{m.arc_reader_return({}, o)}</span>}
+        </div>
       )}
       {page && !failure && !page.stream && (
         <button type="button" className={button} disabled={busy} onClick={operate(windowRead.discover)}>
@@ -523,31 +563,6 @@ function ArcDisclosure({
   );
 }
 
-function Address({ address, locale, failed = false }: { address: ArcAddress; locale: string; failed?: boolean }) {
-  const o = { locale: locale as never };
-  return (
-    <details className="min-w-0 text-sm [overflow-wrap:anywhere]">
-      <NativeDisclosureSummary className={`${action} cursor-pointer`}>
-        {failed ? m.arc_reader_failed_address({}, o) : m.arc_reader_page_address({}, o)}
-      </NativeDisclosureSummary>
-      <dl className="space-y-1">
-        <dt>{m.work_parts_holder({}, o)}</dt>
-        <dd>{address.id}</dd>
-        <dt>{m.work_parts_relation({}, o)}</dt>
-        <dd>{address.stream ?? m.arc_reader_discover({}, o)}</dd>
-        <dt>{m.arc_reader_page_address({}, o)}</dt>
-        <dd>{address.cursor ?? m.arc_reader_start_address({}, o)}</dd>
-        {address.arc && (
-          <>
-            <dt>{m.arc_reader_arc_filter({}, o)}</dt>
-            <dd>{address.arc}</dd>
-          </>
-        )}
-      </dl>
-    </details>
-  );
-}
-
 function MemberAppearances(
   props: Omit<WindowProps, 'focusHeading'> & {
     label: string;
@@ -569,7 +584,8 @@ function MemberAppearances(
   return (
     <section aria-label={m.arc_reader_characters({}, o)} className="min-w-0 space-y-4 border-t border-border pt-4">
       <h4 ref={heading} tabIndex={-1} className="font-semibold focus-visible:outline-2 focus-visible:outline-ring">
-        {props.label}
+        {m.arc_reader_appearances({}, o)}
+        {props.label && ` · ${props.label}`}
       </h4>
       <button type="button" className={button} onClick={props.closeMember}>
         {m.arc_reader_back({}, o)}
@@ -579,14 +595,19 @@ function MemberAppearances(
   );
 }
 
-function ArcEvidence({ row, page, locale, link }: { row: PartRow; page: Ready; locale: string; link: PageLink }) {
-  const o = { locale: locale as never };
-  const snaks = (values: NonNullable<PartRow['statement']>['qualifiers']): ReactNode => (
-    <dl className="space-y-2">
+type Facts = NonNullable<PartRow['statement']>['qualifiers'];
+type EvidenceProps = { row: PartRow; page: Ready; locale: string; link: PageLink };
+const inlineFact = (snak: Facts[number]) =>
+  ['schema:position', 'rezics:firstPart', 'rezics:lastPart', 'wdt:P3831'].includes(snak.property.id);
+
+function ArcFacts({ values, row, page, locale, link }: EvidenceProps & { values: Facts }) {
+  if (!values.length) return null;
+  return (
+    <dl className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
       {values.map((snak, index) => (
-        <div key={index}>
-          <dt className="text-sm text-muted-foreground" lang={page.labels[snak.property.id]?.lang ?? undefined}>
-            {page.labels[snak.property.id]?.text || snak.property.id}
+        <div key={index} className="min-w-0">
+          <dt className="text-muted-foreground" lang={page.labels[snak.property.id]?.lang ?? undefined}>
+            {page.labels[snak.property.id]?.text || m.subject_value_unlabelled({}, { locale: locale as never })}
           </dt>
           <dd>
             <CandidateValue snak={snak} related={row.related} locale={locale} link={link} />
@@ -595,48 +616,43 @@ function ArcEvidence({ row, page, locale, link }: { row: PartRow; page: Ready; l
       ))}
     </dl>
   );
+}
+
+function ArcEvidence({ relation, ...props }: EvidenceProps & { relation: ReactNode }) {
+  const { row, page, locale } = props;
+  const o = { locale: locale as never };
+  if (!row.statement || !page.stream) return null;
+  const forward = page.stream.direction === 'forward';
+  const holder = forward ? page.subject.label.text : row.summary?.label?.value;
   return (
     <>
-      {snaks(row.statement?.qualifiers ?? [])}
-      <details className="min-w-0 border-t border-border pt-3">
-        <NativeDisclosureSummary className={`${action} cursor-pointer`}>
-          {m.sources_citations({}, o)}
-        </NativeDisclosureSummary>
-        {row.statement?.references.length ? (
-          row.statement.references.map((reference, index) => (
-            <div key={index} className="mt-3">
-              {snaks(reference.parts)}
-            </div>
-          ))
-        ) : (
-          <p>{m.own_drafts_no_references({}, o)}</p>
-        )}
-      </details>
-      <details className="min-w-0 border-t border-border pt-3 text-sm">
-        <NativeDisclosureSummary className={`${action} cursor-pointer`}>
-          {m.catalogue_technical_details({}, o)}
-        </NativeDisclosureSummary>
-        <dl className="space-y-2">
-          <dt>{m.work_parts_holder({}, o)}</dt>
-          <dd>{row.holder}</dd>
-          <dt>{m.work_parts_relation({}, o)}</dt>
-          <dd>{page.stream?.property}</dd>
-          <dt>{m.arc_reader_direction({}, o)}</dt>
-          <dd>
-            {page.stream?.direction === 'forward'
-              ? m.character_relationships_direction_forward({}, o)
-              : m.character_relationships_direction_inverse({}, o)}
+      <dl className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+        <div>
+          <dt className="text-muted-foreground">{m.character_relationships_holder({}, o)}</dt>
+          <dd lang={(forward ? page.subject.label.lang : row.summary?.label?.language) ?? undefined}>
+            {holder || m.work_parts_unresolved({}, o)}
           </dd>
-          <dt>{m.arc_reader_statement({}, o)}</dt>
-          <dd>{row.statementId}</dd>
-          {row.summary && (
-            <>
-              <dt>{m.arc_reader_target({}, o)}</dt>
-              <dd>{row.summary.id}</dd>
-            </>
-          )}
-        </dl>
-      </details>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">{m.work_parts_relation({}, o)}</dt>
+          <dd>{relation}</dd>
+        </div>
+      </dl>
+      <ArcFacts {...props} values={row.statement.qualifiers.filter((snak) => !inlineFact(snak))} />
+      {!!row.statement.references.length && (
+        <section className="space-y-2">
+          <h4 className="text-sm font-medium">{m.sources_citations({}, o)}</h4>
+          {row.statement.references.map((reference, index) => (
+            <div key={index} className="border-s-2 ps-3">
+              {reference.parts.length ? (
+                <ArcFacts {...props} values={reference.parts} />
+              ) : (
+                <p>{m.value_reference_unavailable({}, o)}</p>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
     </>
   );
 }

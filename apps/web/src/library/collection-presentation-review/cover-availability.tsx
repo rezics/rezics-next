@@ -6,6 +6,7 @@ import { loadedCoverAvailability } from './model';
 /** A bounded explanation of the existing selector, not a media inventory or permission check. */
 export function CoverAvailability({ members }: { members: readonly CollectionMember[] }) {
   const availability = loadedCoverAvailability(members);
+  if (availability.eligible === members.length) return null;
   return (
     <NativeDisclosure
       label={m.collection_choice_cover_availability_heading()}
@@ -46,8 +47,6 @@ export function CoverAvailability({ members }: { members: readonly CollectionMem
             </div>
           ) : null}
         </dl>
-        <p className="text-sm text-muted-foreground">{m.collection_choice_failed_cover_help()}</p>
-        <p className="text-sm text-muted-foreground">{m.collection_choice_cover_selection_survives()}</p>
       </div>
     </NativeDisclosure>
   );

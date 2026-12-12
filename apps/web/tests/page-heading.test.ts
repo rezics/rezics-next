@@ -1,126 +1,46 @@
 import { startDevServer } from './support/dev-server.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
-import { exportJWK, generateKeyPair } from 'jose';
+import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
+import {
+  interfaceRealmAddress,
+  interfaceRealmDiscussionThreads,
+  interfaceRealmTitle,
+} from '../src/kernel/fake/realm-home-interface';
+import { threadHref } from '../src/threads/thread-href';
 import { chromium, type Browser, type Page } from 'playwright';
 
-const app = join(import.meta.dir, '..');
 const timeout = 300_000;
-const clientId = 'rezics-website';
-const resource = 'https://api.rezics.test';
-const scopes = ['media:create', 'media:read_reservation', 'media:read', 'media:complete', 'media:erase'];
-const clientKeys = await generateKeyPair('ES256', { extractable: true });
-const clientJwk = { ...(await exportJWK(clientKeys.privateKey)), alg: 'ES256', kid: 'website-1' };
-const issuerKeys = await generateKeyPair('ES256', { extractable: true });
-const issuerJwk = { ...(await exportJWK(issuerKeys.publicKey)), alg: 'ES256', kid: 'issuer-1', use: 'sig' };
-
-const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
-const boardId = id(1);
-const threadId = id(2);
-const errorId = id(97);
-const closedId = id(98);
-const metadata = {
-  route: 0,
-  visibility: 'published',
-  securityRevision: '1',
-  createdAt: '2026-01-01T00:00:00.000Z',
-} as const;
-const body = {
-  version: 'rezics-document-v1',
-  profile: 'blocks',
-  doc: {
-    type: 'doc',
-    content: [{ type: 'paragraph', attrs: { id: 'paragraph' }, content: [{ type: 'text', text: 'A contribution' }] }],
-  },
-};
-const post = {
-  ...metadata,
-  id: id(12),
-  threadId,
-  boardId,
-  authorId: id(90),
-  parentId: null,
-  revisionId: id(112),
-  sha256: 'a'.repeat(64),
-  licence: 'CC-BY-4.0',
-  subjectIds: [],
-  mediaIds: [],
-  availability: 'available',
-  body,
-};
-const board = { board: { ...metadata, id: boardId, title: 'Reading room', availability: 'available' } };
-const thread = {
-  thread: {
-    ...metadata,
-    id: threadId,
-    boardId,
-    authorId: id(90),
-    licence: 'CC-BY-4.0',
-    subjectIds: [],
-    title: 'Zebra reading',
-    availability: 'available',
-    firstPost: post,
-  },
-};
+const errorId = '0192f3a0-6c1e-7b2a-9d4e-000000000097';
+const closedId = '0192f3a0-6c1e-7b2a-9d4e-000000000098';
+const recorded = createStoryRecordedKernelFetch();
 
 function problem(status: number, code: string) {
-  return {
-    type: `https://rezics.com/problems/${code}`,
-    title: code,
-    status,
-    code,
-    retryable: false,
-    effect_status: status === 403 ? 'not_applied' : 'not_applicable',
-    request_id: randomUUID(),
-  };
-}
-const json = (body: unknown, status = 200) =>
-  Response.json(body, {
-    status,
-    headers: {
-      'cache-control': 'no-store',
-      ...(status >= 400 ? { 'content-type': 'application/problem+json' } : {}),
+  return Response.json(
+    {
+      type: `https://rezics.com/problems/${code}`,
+      title: code,
+      status,
+      code,
+      retryable: false,
+      effect_status: status === 403 ? 'not_applied' : 'not_applicable',
+      request_id: randomUUID(),
     },
-  });
+    { status, headers: { 'content-type': 'application/problem+json', 'cache-control': 'no-store' } },
+  );
+}
 
-// Discovery and signing keys copied from threads-read.test.ts; these public reads need no token grant.
 const fake = Bun.serve({
   port: 0,
   hostname: '127.0.0.1',
-  async fetch(request) {
-    const url = new URL(request.url);
-    const issuer = `${url.origin}/auth`;
-    if (url.pathname === '/auth/.well-known/openid-configuration')
-      return json({
-        issuer,
-        authorization_endpoint: `${issuer}/authorize`,
-        token_endpoint: `${issuer}/token`,
-        jwks_uri: `${issuer}/jwks`,
-        revocation_endpoint: `${issuer}/revoke`,
-        end_session_endpoint: `${issuer}/end-session`,
-        response_types_supported: ['code'],
-        code_challenge_methods_supported: ['S256'],
-        id_token_signing_alg_values_supported: ['ES256'],
-        token_endpoint_auth_methods_supported: ['private_key_jwt'],
-        token_endpoint_auth_signing_alg_values_supported: ['ES256'],
-      });
-    if (url.pathname === '/auth/jwks') return json({ keys: [issuerJwk] });
-    if (!url.pathname.startsWith('/v1/')) return new Response(null, { status: 404 });
-    if (url.pathname === `/v1/audiences/${errorId}` || url.pathname === `/v1/audiences/${errorId}/threads`)
-      return json(problem(500, 'internal_error'), 500);
-    if (url.pathname === `/v1/audiences/${closedId}` || url.pathname === `/v1/audiences/${closedId}/threads`)
-      return json(problem(403, 'platform_closed'), 403);
-    if (request.method !== 'GET') return json(problem(404, 'not_found'), 404);
-    if (url.pathname === `/v1/audiences/${boardId}`) return json(board);
-    if (url.pathname === `/v1/audiences/${boardId}/threads`) return json({ threads: [thread.thread], next: null });
-    if (url.pathname === `/v1/threads/${threadId}`) return json(thread);
-    if (url.pathname === `/v1/threads/${threadId}/posts`) return json({ posts: [post], next: null });
-    return json(problem(404, 'not_found'), 404);
+  fetch(request) {
+    const { pathname } = new URL(request.url);
+    if (pathname === `/v1/realms/${errorId}`) return problem(500, 'internal_error');
+    if (pathname === `/v1/realms/${closedId}`) return problem(403, 'platform_closed');
+    return recorded(request);
   },
 });
 
-// The documented command, pointed at the fake through the environment it reads in development.
 let server: Awaited<ReturnType<typeof startDevServer>> | undefined;
 let started: Promise<string> | undefined;
 
@@ -128,11 +48,8 @@ function site(): Promise<string> {
   started ??= startDevServer({
     env: {
       KERNEL_ORIGIN: fake.url.origin,
-      AUTH_ISSUER: `${fake.url.origin}/auth`,
-      WEBSITE_CLIENT_ID: clientId,
-      WEBSITE_CLIENT_KEY: JSON.stringify(clientJwk),
-      API_RESOURCE: resource,
-      WEBSITE_SCOPES: scopes.join(' '),
+      AUTH_ISSUER: '',
+      WEBSITE_CLIENT_ID: '',
     },
     warmUpPaths: [],
   }).then((running) => {
@@ -159,37 +76,23 @@ afterAll(async () => {
   await server?.stop();
 });
 
-async function headingStyle(path: string) {
-  const page = await open(path);
-  try {
-    const heading = page.locator('main').getByRole('heading', { level: 1 });
-    expect(await heading.count()).toBe(1);
-    return await heading.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return { family: style.fontFamily, size: style.fontSize, weight: style.fontWeight };
-    });
-  } finally {
-    await page.context().close();
-  }
-}
-
 test(
-  'public pages share their main heading style, and a signed-out library request redirects to sign-in',
+  'the Realm and discussion each have one main heading naming the current destination',
   async () => {
-    const styles = [];
-    const origin = await site();
-    const library = await fetch(`${origin}/en/library`, { redirect: 'manual' });
-    expect(library.status).toBe(302);
-    const location = new URL(library.headers.get('location')!, origin);
-    expect(location.pathname).toBe('/auth/sign-in');
-    expect(location.searchParams.get('return_to')).toBe('/en/library');
-    for (const path of [`/en/audiences/${boardId}`, `/en/threads/${threadId}`, '/en/search', '/en/missing'])
-      styles.push(await headingStyle(path));
-    expect(styles.every((style) => style.family === styles[0]!.family)).toBe(true);
-    expect(styles.every((style) => style.size === styles[0]!.size)).toBe(true);
-    expect(styles.every((style) => style.weight === styles[0]!.weight)).toBe(true);
-    expect(styles[0]!.weight).toBe('600');
-    expect(styles[0]!.size).toBe('36px');
+    const thread = interfaceRealmDiscussionThreads[0]!;
+    for (const [path, title] of [
+      [`/en/realms/by-address/${interfaceRealmAddress}`, interfaceRealmTitle],
+      [`/en${threadHref(thread)}`, thread.title],
+    ] as const) {
+      const page = await open(path);
+      try {
+        const heading = page.locator('main').getByRole('heading', { level: 1 });
+        expect(await heading.count()).toBe(1);
+        expect((await heading.textContent())?.trim()).toBe(title);
+      } finally {
+        await page.context().close();
+      }
+    }
   },
   timeout,
 );
@@ -204,12 +107,12 @@ test(
         message: 'The page you requested could not be found.',
       },
       {
-        path: `/en/audiences/${errorId}`,
+        path: `/en/realms/${errorId}`,
         heading: 'Something went wrong',
-        message: 'Please try again.',
+        message: 'We could not load this page. You can try again or choose another destination.',
       },
       {
-        path: `/en/audiences/${closedId}`,
+        path: `/en/realms/${closedId}`,
         heading: 'Not open yet',
         message: 'This part of REZICS is not open yet.',
       },

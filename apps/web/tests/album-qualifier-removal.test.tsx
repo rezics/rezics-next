@@ -1,3 +1,4 @@
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -91,7 +92,7 @@ test('Album qualifier cancellation, stable correction targets, selective removal
   const click = (scope: HTMLElement, name: string) =>
     act(async () => user.click(within(scope).getByRole('button', { name })));
   const select = (scope: HTMLElement, label: string, value: string) =>
-    act(async () => user.selectOptions(within(scope).getByRole('combobox', { name: label }), value));
+    chooseSelect(within(scope).getByRole('combobox', { name: label }), name(value));
   const addQualifier = async (scope: HTMLElement, id: string) => {
     await select(scope, m.relation_qualifier(), id);
     await click(scope, m.relation_add_qualifier());
@@ -141,7 +142,7 @@ test('Album qualifier cancellation, stable correction targets, selective removal
     expect(row.querySelector('[data-album-qualifier]')).toBeNull();
     delete release.properties['wdt:P1932'];
     await paint();
-    expect((within(row).getByRole('combobox', { name: m.relation_qualifier() }) as HTMLSelectElement).value).toBe('');
+    expect(selectValue(within(row).getByRole('combobox', { name: m.relation_qualifier() }))).toBe('');
     expect(within(row).getByRole('button', { name: m.relation_add_qualifier() }).matches(':disabled')).toBe(true);
     await click(row, m.relation_add_qualifier());
     expect(row.querySelector('[data-album-qualifier]')).toBeNull();

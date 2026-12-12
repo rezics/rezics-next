@@ -15,7 +15,9 @@ test('ordinary Game facts preserve work identity, exact editions, qualified cont
   expect(page.groups.find((group) => group.id === 'classification')?.fields.map((field) => field.property)).toContain(
     'schema:gamePlatform',
   );
-  const credit = page.groups.find((group) => group.id === 'credits')?.fields[0]?.statements[0];
+  const credit = page.groups
+    .find((group) => group.id === 'credits')
+    ?.fields.find((field) => field.property === 'wdt:P178')?.statements[0];
   expect(credit?.qualifiers[0]?.value.content).toBe('Harbour Studio');
   expect(credit?.references).toEqual(fixture.publicRead.subject.statements['wdt:P178']![0]!.references);
   expect(page.public.subject.sourceRecords).toEqual(fixture.publicRead.subject.sourceRecords);

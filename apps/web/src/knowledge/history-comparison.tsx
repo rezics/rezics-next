@@ -137,7 +137,7 @@ function RevisionBlock({
   locale,
   renderImage,
 }: {
-  renderImage: ReturnType<typeof useKnowledgeImageRenderer>;
+  renderImage: ReturnType<typeof useKnowledgeImageRenderer>['renderImage'];
   revision: KnowledgeHistoryRevision;
   entry: { block: DocumentBlock; position: number };
   side: 'left' | 'right';
@@ -344,7 +344,7 @@ export function KnowledgeHistoryComparisonView({
                     revision={comparison.left}
                     entry={pair.left}
                     side="left"
-                    renderImage={leftImage}
+                    renderImage={leftImage.renderImage}
                     difference={difference}
                     locale={locale}
                   />
@@ -355,7 +355,7 @@ export function KnowledgeHistoryComparisonView({
                       revision={comparison.right}
                       entry={pair.right}
                       side="right"
-                      renderImage={rightImage}
+                      renderImage={rightImage.renderImage}
                       difference={difference}
                       locale={locale}
                     />
@@ -375,8 +375,22 @@ export function KnowledgeHistoryComparisonView({
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             {m.knowledge_history_local_draft({}, options)}
           </p>
-          <DocumentBody document={draft} locale={locale} renderImage={rightImage} />
+          <DocumentBody document={draft} locale={locale} renderImage={rightImage.renderImage} />
         </section>
+      ) : null}
+      {leftImage.sources || rightImage.sources ? (
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          {leftImage.sources && (
+            <div aria-label={m.knowledge_history_left({}, options)} role="group">
+              {leftImage.sources}
+            </div>
+          )}
+          {rightImage.sources && (
+            <div className="lg:col-start-2" aria-label={m.knowledge_history_right({}, options)} role="group">
+              {rightImage.sources}
+            </div>
+          )}
+        </div>
       ) : null}
     </div>
   );

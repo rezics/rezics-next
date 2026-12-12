@@ -363,8 +363,9 @@ export function MyLogsPageView({
             </Exposure>
           ) : null}
         </div>
-        <p className="max-w-prose text-muted-foreground">{m.library_my_logs_description()}</p>
-        <p className="text-sm text-muted-foreground">{m.library_journal_public_boundary()}</p>
+        {page.state === 'loaded' ? (
+          <p className="text-sm text-muted-foreground">{m.library_journal_public_boundary()}</p>
+        ) : null}
       </header>
       {page.state === 'invalid-position' ? (
         <div className="space-y-3">

@@ -1,92 +1,72 @@
 import { expect, test } from 'bun:test';
-import { createElement } from 'react';
+import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { CoverCard, CoverGrid, CoverRow } from '@rezics/ui/cover-card';
-import { ProgressRow } from '@rezics/ui/progress-row';
+import { Cover, placeholderColors } from '@rezics/ui/cover';
+import { CoverCard, CoverGrid, CoverRow, type CoverCardProps } from '@rezics/ui/cover-card';
 
-const cover = { subject: { id: 'book', title: 'A book', types: ['schema:Book'] }, cover: null, src: () => '' };
-const card = (subject = cover.subject) =>
-  createElement(CoverCard, {
-    href: '/book',
-    title: 'A book',
-    cover: { ...cover, subject },
-    secondary: 'Author',
-    state: 'Reading',
-    menu: createElement('span', null, 'Remove'),
-  });
+const subject = { id: 'book', title: 'A book', types: ['schema:Book'], byline: 'A. Author' };
+const cover = { subject, cover: null, src: () => '' };
+const card = (props: Partial<CoverCardProps> = {}) =>
+  createElement(CoverCard, { href: '/book', title: subject.title, cover, ...props });
 
-test('card renders a title link and separate actions, with wrapping text and a fill cover', () => {
-  const html = renderToStaticMarkup(card());
-  expect(html).toContain('href="/book"');
-  expect(html).toContain('More actions for A book');
-  expect(html).toContain('data-size="fill"');
-  expect(html).toContain('width:min(100%, 160px);max-block-size:224px');
-  expect(html.match(/<article\b[^>]*>/u)?.[0]).not.toMatch(/max-block-size|overflow-hidden/u);
-  expect(html).toContain('wrap-anywhere');
-  expect(html).toContain('whitespace-normal');
-  const metadata = html.slice(html.indexOf('data-slot="cover-card-text"'));
-  expect(metadata).toContain('data-slot="cover-card-secondary"');
-  expect(metadata).not.toContain('line-clamp-');
-  expect(html.match(/<a\b/g)?.length).toBe(1);
-  expect(html.indexOf('</a>')).toBeLessThan(html.indexOf('<button'));
+test('the same work keeps its titled placeholder and colour in a tile, rail and standalone frame', () => {
+  const bare = createElement(Cover, { ...cover, size: 'md' });
+  const rail = createElement(CoverRow, { ratio: '2:3', label: 'Continue', children: card() });
+  for (const view of [bare, rail, card()]) {
+    const html = renderToStaticMarkup(view);
+    expect(html).toContain(`background-color:${placeholderColors(subject).background}`);
+    expect(html).toContain('data-slot="cover-placeholder-title"');
+    expect(html).toContain('A. Author');
+    expect(html).not.toContain('data-slot="cover-card-actions-row"');
+    expect(html).not.toContain('data-slot="cover-card-status"');
+  }
 });
 
-test('member Types set known list frames and composition supplies the unknown Type fallback', () => {
+test('only an unknown Type inherits the grid or rail ratio', () => {
   const unknown = { id: 'unknown', title: 'Unknown', types: ['type:NotReleased'] };
-  const grid = renderToStaticMarkup(createElement(CoverGrid, { ratio: '1:1', children: [card(), card(unknown)] }));
-  const row = renderToStaticMarkup(
-    createElement(CoverRow, { ratio: '2:3', label: 'Continue', children: card(unknown) }),
+  const other = () => card({ title: unknown.title, cover: { ...cover, subject: unknown } });
+  const grid = renderToStaticMarkup(
+    createElement(CoverGrid, { ratio: '1:1', children: createElement(Fragment, null, card(), other()) }),
   );
+  const row = renderToStaticMarkup(createElement(CoverRow, { ratio: '2:3', label: 'Continue', children: other() }));
   expect([...grid.matchAll(/data-ratio="([^"]+)"/gu)].map((match) => match[1])).toEqual(['5:7', '1:1']);
   expect(row).toContain('data-ratio="2:3"');
-  expect(row).toContain('aria-label="Continue"');
-  expect(row).toContain('tabindex="0"');
 });
 
-test('progress is a single row, with a bar only when progress is known', () => {
-  for (const value of [0, 0.42, 1]) {
-    const html = renderToStaticMarkup(createElement(ProgressRow, { value, label: 'Ep 3/12' }));
-    expect(html).toContain('role="progressbar"');
-    expect(html).toContain(`aria-valuenow="${value * 100}"`);
-    expect(html).toContain('tabular-nums');
+test('card metadata and progress replace their fallbacks without losing a supplied status or badge', () => {
+  for (const value of [0, 0.42, 1, null]) {
+    const label = value === null ? 'Chapter 5' : `${value * 100}%`;
+    const tile = card({
+      secondary: 'Fallback author',
+      meta: createElement('a', { href: '/people/author' }, 'Writer'),
+      status: { label: 'Reading' },
+      badge: '2 new',
+      state: 'Fallback state',
+      progress: { value, label },
+    });
+    const html = renderToStaticMarkup(
+      value === null
+        ? createElement(CoverRow, { ratio: '2:3', label: 'Continue', children: tile })
+        : createElement(CoverGrid, { ratio: '2:3', density: 'small', children: tile }),
+    );
+    expect(html).not.toContain('Fallback');
+    expect(html).toContain('2 new');
+    expect(html).toContain('href="/people/author"');
+    expect(html.match(/>Reading</g)).toHaveLength(1);
+    expect(html.match(/data-slot="progress-row"/g)).toHaveLength(1);
+    const order = ['title', 'secondary', 'status', 'state'].map((slot) =>
+      html.indexOf(`data-slot="cover-card-${slot}"`),
+    );
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((left, right) => left - right));
+    expect(html).toContain(`>${label}</span>`);
+    if (value === null) {
+      expect(html).not.toContain('role="progressbar"');
+    } else {
+      const bars = html.match(/<div\b[^>]*role="progressbar"[^>]*>/g);
+      expect(bars).toHaveLength(1);
+      expect(bars![0]).toContain(`aria-valuenow="${value * 100}"`);
+      expect(bars![0]).toContain(`aria-label="${label}"`);
+    }
   }
-  expect(renderToStaticMarkup(createElement(ProgressRow, { value: null, label: 'Unknown' }))).not.toContain(
-    'progressbar',
-  );
-});
-
-test('CoverCard keeps supplied metadata and exactly one known or unknown progress row with its missing-cover frame', () => {
-  const html = renderToStaticMarkup(
-    createElement(
-      'div',
-      null,
-      createElement(CoverCard, {
-        href: '/works/known',
-        title: 'Known progress',
-        cover,
-        secondary: createElement('a', { href: '/people/author' }, 'A. Author'),
-        progress: { value: 0.5, label: 'Ep 6/12' },
-      }),
-      createElement(CoverCard, {
-        href: '/works/unknown',
-        title: 'Unknown progress',
-        cover,
-        meta: 'Finished yesterday',
-        progress: { value: null, label: 'Position unavailable' },
-      }),
-    ),
-  );
-  const cards = [...html.matchAll(/<article\b[^>]*data-slot="cover-card"[\s\S]*?<\/article>/gu)].map(([card]) => card!);
-  expect(cards).toHaveLength(2);
-  expect(cards[0]!.match(/data-slot="cover-card-state"/g)).toHaveLength(1);
-  expect(cards[0]!.match(/data-slot="progress-row"/g)).toHaveLength(1);
-  expect(cards[0]!.match(/role="progressbar"/g)).toHaveLength(1);
-  expect(cards[0]).toContain('href="/people/author"');
-  expect(cards[0]).toContain('data-slot="cover-placeholder-title"');
-  expect(cards[1]!.match(/data-slot="cover-card-state"/g)).toHaveLength(1);
-  expect(cards[1]!.match(/data-slot="progress-row"/g)).toHaveLength(1);
-  expect(cards[1]!).not.toContain('role="progressbar"');
-  expect(cards[1]!.match(/Position unavailable/g)).toHaveLength(1);
-  expect(cards[1]).toContain('Finished yesterday');
-  expect(cards[1]).toContain('data-slot="cover-placeholder-title"');
 });

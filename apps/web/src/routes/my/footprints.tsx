@@ -32,7 +32,12 @@ function FootprintRoute() {
   const navigate = Route.useNavigate();
   const router = useRouter();
   const session = useSession();
-  if (loaded.kind !== 'ready')
+  if (
+    loaded.kind !== 'ready' ||
+    session.state !== 'signed-in' ||
+    session.subject !== loaded.viewer ||
+    session.csrfToken !== loaded.csrfToken
+  )
     return (
       <section className="mx-auto w-full max-w-4xl space-y-4">
         <PageHeading>{m.footprint_title()}</PageHeading>
@@ -45,12 +50,6 @@ function FootprintRoute() {
             {m.rw_personal_clear()}
           </Button>
         )}
-      </section>
-    );
-  if (session.state !== 'signed-in' || session.subject !== loaded.viewer || session.csrfToken !== loaded.csrfToken)
-    return (
-      <section className="mx-auto w-full max-w-4xl" role="status">
-        {m.footprint_unavailable()}
       </section>
     );
   return (

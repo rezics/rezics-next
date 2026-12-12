@@ -129,7 +129,7 @@ describe('series contributor creates an episode and returns to parts', () => {
       const body = JSON.parse(subjectPosts(label)[0]?.body ?? 'null') as { statements?: Record<string, unknown> };
       expect(body.statements?.['schema:isPartOf']).toBeUndefined();
       expect(createdRead(before)?.responseStatus).toBe(503);
-      await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).first().click();
+      await page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
       await playExpect(page.getByText(m.screen_episode_created(), { exact: true })).toBeVisible();
       await stack.syncKernelRequests();
       expect(subjectPosts(label)).toHaveLength(1);

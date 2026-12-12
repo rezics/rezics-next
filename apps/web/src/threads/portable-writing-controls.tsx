@@ -1,3 +1,4 @@
+import { clickDownloadLink } from '../shell/local-download';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
@@ -31,16 +32,7 @@ export function usePortableWriting(source: WritingSource, admitted: boolean) {
         download: (url, filename) => {
           if (typeof HTMLAnchorElement === 'undefined' || !('download' in HTMLAnchorElement.prototype))
             throw new Error('Download unavailable');
-          const link = window.document.createElement('a');
-          link.href = url;
-          link.download = filename;
-          link.hidden = true;
-          window.document.body.appendChild(link);
-          try {
-            link.click();
-          } finally {
-            link.remove();
-          }
+          clickDownloadLink(url, filename);
         },
         copy: async (text) => {
           await navigator.clipboard.writeText(text);

@@ -2,6 +2,7 @@ import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useContext } from 'react';
 import { AchievementUnlockNotices, ProfileAchievements } from '../achievements';
+import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
 import { readAchievementBadges, readAchievementUnlockNotices } from './actions';
 import { useAchievementViewer, type AchievementViewer } from './viewer';
@@ -40,23 +41,22 @@ function InboxNotices({ viewer }: { viewer: AchievementViewer }) {
       <AchievementUnlockNotices
         notices={data}
         renderProofLink={({ key, version, proofId, title }) => (
-          <div>
-            <Link
-              aria-label={`View achievement proof for ${title}`}
-              className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4"
-              search={{ key, version: String(version), proofId }}
-              to="/achievements"
-            >
-              View achievement proof
-            </Link>
-          </div>
+          <Link
+            aria-label={`${title} · ${m.rwproofreturn_heading()}`}
+            className="inline-flex min-h-11 min-w-0 items-center font-medium text-primary underline underline-offset-4"
+            search={{ key, version: String(version), proofId }}
+            to="/achievements"
+            preload={false}
+          >
+            {title}
+          </Link>
         )}
       />
       <a
-        className="w-fit text-sm font-medium text-primary underline underline-offset-4"
+        className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-primary underline underline-offset-4"
         href={localizeHref('/achievements')}
       >
-        View your achievements
+        {m.rwproofreturn_all()}
       </a>
     </section>
   );

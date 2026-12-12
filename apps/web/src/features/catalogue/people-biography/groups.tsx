@@ -210,7 +210,6 @@ export function PeopleBiographyGroups({
               context={subject.context}
               currentHref={subjectHref({ id: subject.id, label: title }, locale).href}
             />
-            <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.producer_history_intro({}, o)}</p>
           </section>
         ) : null}
       </div>

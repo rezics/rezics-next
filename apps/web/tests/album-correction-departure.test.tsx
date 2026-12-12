@@ -174,7 +174,7 @@ test('Album departure preserves all private siblings and exact retries, then per
     await navigate('/away');
     await click(m.thread_authoring_stay(), dialog());
     next = current;
-    await click(m.correction_retry());
+    await click(m.correction_reload());
     await settle();
     expect(input(sibling, m.correction_value()).value).toBe('fr');
     expect(within(field(sibling)).getByRole('checkbox').getAttribute('aria-checked')).toBe('false');

@@ -165,11 +165,18 @@ mock.module('@rezics/ui/shadcn/alert-dialog', () => ({
   AlertDialogHeader: Part,
   AlertDialogTitle: Part,
 }));
+const menuActions = new WeakMap<HTMLButtonElement, () => void>();
 mock.module('@rezics/ui/menu', () => ({
   Menu: ({ entries }: { entries: { label: string; onSelect: () => void }[] }) => (
     <>
       {entries.map((entry) => (
-        <button key={entry.label} onClick={entry.onSelect}>
+        <button
+          key={entry.label}
+          ref={(node) => {
+            if (node) menuActions.set(node, entry.onSelect);
+          }}
+          onClick={entry.onSelect}
+        >
           {entry.label}
         </button>
       ))}
@@ -924,6 +931,7 @@ test('The actual Copies route retires retained private rows and editor state on 
   const { Route } = await import('../src/routes/library/copies');
   const { requireSignedIn } = await import('../src/session/guard');
   const notices = await import('../src/library/copies-undo');
+  const buttons = await import('@rezics/ui/shadcn/button');
   const Page = Route.options.component!;
   expect(Route.options.beforeLoad).toBe(requireSignedIn);
   const lists: ReturnType<typeof deferred<CopiesCurrentRead>>[] = [];
@@ -974,6 +982,12 @@ test('The actual Copies route retires retained private rows and editor state on 
     return work.promise;
   });
   let retainedUndo: ComponentProps<typeof notices.UndoNotice>['restore'] | undefined;
+  const rendered = spyOn(buttons, 'Button');
+  const retainAction = (label: string) => {
+    const props = rendered.mock.calls.findLast(([button]) => button.children === label)?.[0];
+    if (!props?.onClick) throw new Error('Missing copy action');
+    return props.onClick as () => void;
+  };
   const NativeNotice = notices.UndoNotice;
   const notice = spyOn(notices, 'UndoNotice').mockImplementation((props) => {
     retainedUndo = props.restore;
@@ -1180,16 +1194,12 @@ test('The actual Copies route retires retained private rows and editor state on 
     await click(m.library_copy_compare_select());
     await click(m.library_copy_compare_open());
     const comparisonTrigger = button(m.library_copy_compare_selected());
-    const comparisonProps = Object.entries(button(m.library_copy_compare_close())).find(([key]) =>
-      key.startsWith('__reactProps$'),
-    )![1] as { onClick: () => void };
+    const closeComparison = retainAction(m.library_copy_compare_close());
     expect(host.querySelectorAll('article[data-copy-comparison-id]')).toHaveLength(1);
     expect(details).toHaveLength(0);
     expect(editions).toHaveLength(0);
     expect(writes).toHaveLength(0);
-    const oldInspect = Object.entries(button(m.library_copy_edit())).find(([key]) =>
-      key.startsWith('__reactProps$'),
-    )![1] as { onClick: () => void };
+    const oldInspect = menuActions.get(button(m.library_copy_edit()))!;
     await click(m.library_copy_edit());
     const oldDetail = details.at(-1)!;
     await refetch();
@@ -1201,10 +1211,10 @@ test('The actual Copies route retires retained private rows and editor state on 
     await acceptList('B');
     expect(host.querySelectorAll('article[data-copy-comparison-id]')).toHaveLength(0);
     expect(comparisonTrigger.isConnected).toBe(false);
-    await act(async () => comparisonProps.onClick());
+    await act(async () => closeComparison());
     expect(document.activeElement).not.toBe(comparisonTrigger);
     const inspections = details.length;
-    await act(async () => oldInspect.onClick());
+    await act(async () => oldInspect());
     expect(details).toHaveLength(inspections);
     await click(m.library_copy_edit());
     await acceptDetail({ ok: false, reason: 'closed' });
@@ -1233,7 +1243,7 @@ test('The actual Copies route retires retained private rows and editor state on 
     await show(viewer('A'));
     await acceptList('A');
     expect(host.querySelectorAll('article[data-copy-comparison-id]')).toHaveLength(0);
-    await act(async () => comparisonProps.onClick());
+    await act(async () => closeComparison());
     expect(document.activeElement).not.toBe(comparisonTrigger);
     expect(button(m.library_copy_compare_select()).getAttribute('aria-pressed')).toBe('false');
     await inspect('A');
@@ -1315,9 +1325,7 @@ test('The actual Copies route retires retained private rows and editor state on 
     // Unknown, sign-out, admission and address replacement retire a draft and confirmation synchronously.
     await inspect('B');
     await click(m.library_copy_delete(), form());
-    const retainedDelete = Object.entries(button(m.library_copy_delete_confirm(), form())).find(([key]) =>
-      key.startsWith('__reactProps$'),
-    )![1] as { onClick: () => void };
+    const retainedDelete = retainAction(m.library_copy_delete_confirm());
     const listsBeforeUnknown = lists.length;
     await show({ state: 'unknown', csrfToken: null });
     absent('B');
@@ -1327,12 +1335,14 @@ test('The actual Copies route retires retained private rows and editor state on 
     );
     expect(lists).toHaveLength(listsBeforeUnknown);
     expect(host.querySelector('[role="alertdialog"]')).toBeNull();
-    await act(async () => retainedDelete.onClick());
+    await act(async () => retainedDelete());
     expect(removals).toHaveLength(0);
     await show({ state: 'signed-out', csrfToken: null });
     absent('B');
     expect(host.querySelector('[data-route-state="unavailable"]')).toBeNull();
-    expect(host.textContent).toContain(m.library_sign_in());
+    expect(host.querySelector('a[href^="/auth/sign-in"]')?.getAttribute('href')).toBe(
+      '/auth/sign-in?return_to=%2Fen%2Flibrary%2Fcopies',
+    );
     await show(viewer('B'), false);
     absent('B');
     await show(viewer('B'));
@@ -1541,8 +1551,8 @@ test('The actual Copies route retires retained private rows and editor state on 
     await tick();
     expect(host.textContent).toContain(m.library_copy_inventory_unavailable());
     expect(host.textContent).not.toContain(m.library_copy_matching_empty());
-    expect(host.querySelector<HTMLSelectElement>('[name="kind"]')!.value).toBe('old.print');
-    expect(host.querySelector<HTMLSelectElement>('[name="status"]')!.value).toBe('retired');
+    expect(host.querySelector<HTMLInputElement>('input[name="kind"]')!.value).toBe('old.print');
+    expect(host.querySelector<HTMLInputElement>('input[name="status"]')!.value).toBe('retired');
     expect(
       [...host.querySelectorAll('a')].find((link) => link.textContent === m.library_copy_filter_reset())?.href,
     ).toContain(`subjectId=${id(10)}`);
@@ -1552,7 +1562,7 @@ test('The actual Copies route retires retained private rows and editor state on 
     releaseAdmission();
     client.clear();
     host.remove();
-    for (const spy of [read, detail, edition, write, create, remove, restore, notice, loader, address])
+    for (const spy of [read, detail, edition, write, create, remove, restore, notice, rendered, loader, address])
       spy.mockRestore();
   }
   expect(names).toHaveBeenCalled();

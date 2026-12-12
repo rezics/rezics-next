@@ -1,7 +1,7 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId, useMemo, type MouseEventHandler } from 'react';
 import { m } from '../../paraglide/messages.js';
-import type { ExportManifest, ExportOmissionKey } from './contract';
+import { EXPORT_OMISSION_KEYS, type ExportManifest, type ExportOmissionKey } from './contract';
 import { ExportAction, actionClass } from './controls';
 import { exportSectionLabel } from './meaning';
 import { ExportRecordPreview, type ExportNoteSelection, type ExportPreviewReader } from './preview';
@@ -52,11 +52,8 @@ export function ExportReady({
 
   return (
     <div className="space-y-5" data-export-stage={saveFailed ? 'save-failed' : empty ? 'empty' : 'ready'}>
-      {!bytesLost ? <p>{empty ? m.library_export_empty() : m.library_export_ready()}</p> : null}
-      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium tabular-nums">
-        <p>{m.library_export_manifest_rows({ rows: manifest.rows })}</p>
-        <p>{m.library_export_manifest_bytes({ bytes: manifest.recordBytes })}</p>
-      </div>
+      {empty && !bytesLost ? <p>{m.library_export_empty()}</p> : null}
+      <p className="text-sm font-medium tabular-nums">{m.library_export_manifest_rows({ rows: manifest.rows })}</p>
       <div className="flex min-w-0 flex-wrap items-center gap-4 border-y py-4">
         <div id={warningId} className="min-w-0 flex-1 basis-72 space-y-2 text-sm">
           {bytesLost ? (
@@ -87,16 +84,12 @@ export function ExportReady({
         <h3 id={omissionsId} className="font-semibold">
           {m.library_export_omissions_heading()}
         </h3>
-        <p>{m.library_export_full_false()}</p>
-        <p className="text-sm">{m.library_export_no_reimport()}</p>
-        <dl className="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
-          {Object.entries(manifest.omissions).map(([key, value]) => (
-            <div key={key} className="h-auto space-y-1 [overflow-wrap:anywhere]">
-              <dt className="font-medium">{omissionLabel(key as ExportOmissionKey)}</dt>
-              <dd className="text-muted-foreground">{value}</dd>
-            </div>
+        <ul className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
+          {EXPORT_OMISSION_KEYS.map((key) => (
+            <li key={key}>{omissionLabel(key)}</li>
           ))}
-        </dl>
+        </ul>
+        <p className="text-sm">{m.library_export_no_reimport()}</p>
       </section>
       <details className="border-t border-border pt-3">
         <LibraryDisclosureSummary className={`${actionClass} cursor-pointer font-medium`}>
@@ -115,9 +108,16 @@ export function ExportReady({
             <li>{m.library_export_privacy_value({ value: manifest.privacy })}</li>
             <li>{m.library_export_captured_at({ value: manifest.capturedAt })}</li>
             <li>{m.library_export_expires_at({ value: manifest.expiresAt })}</li>
-            <li>{m.library_export_manifest_rows({ rows: manifest.rows })}</li>
             <li>{m.library_export_manifest_bytes({ bytes: manifest.recordBytes })}</li>
           </ul>
+          <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+            {EXPORT_OMISSION_KEYS.map((key) => (
+              <div key={key}>
+                <dt className="font-medium">{key}</dt>
+                <dd className="text-muted-foreground">{manifest.omissions[key]}</dd>
+              </div>
+            ))}
+          </dl>
           <section className="space-y-3" aria-label={m.library_export_sections_heading()}>
             <h3 className="font-semibold">{m.library_export_sections_heading()}</h3>
             <ul className="grid min-w-0 gap-x-6 gap-y-3 sm:grid-cols-2">

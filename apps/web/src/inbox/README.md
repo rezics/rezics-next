@@ -18,6 +18,10 @@ individual acknowledgement, hide the separate achievement notices, and use the s
 page uses a default limit of 20 and carries the opaque continuation unchanged. A malformed or unknown item fails the
 whole page. Empty pages may still offer continuation. A sparse page can still have visible notices on later pages.
 
+In the admitted achievement list the title opens the saved proof for that key, version and proof ID.
+Keep the definition, contribution references and exact times on the proof page. The link to all achievements
+remains available on an admitted empty notice list. Denied and failed reads expose neither notices nor links.
+
 The browser performs no actor or target hydration for an Inbox page. It uses owner summaries instead of fetching post
 bodies. Withheld actors are shown neutrally and withheld target titles or IDs are not rendered. A reporter outcome may
 still open its admitted report-status destination with withheld target context. Open actions use only the supported
@@ -66,7 +70,9 @@ owner-admitted displayed boundary may mark notices read. Unread continuation doe
 Inbox groups replies, mentions and thread-watch notices when their admitted destinations match the same exact
 thread on the current page. Each expandable group shows its loaded unread count. A collapsed group previews
 the first unread member in native order, falling back to the first member when all are read. Expanding replaces
-the preview with the individual rows without another read. The original notice destinations
+the preview with the individual rows without another read. Each link retains its full accessible context.
+A row omits the visible context only when the group title or the row summary already says it. Board names
+and distinct thread titles remain visible. The original notice destinations
 and individual acknowledgements stay inside the group. Returning from an unread member reopens its group before
 restoring focus. The account unread summary continues to use its own native observation.
 

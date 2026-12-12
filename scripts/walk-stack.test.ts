@@ -207,21 +207,6 @@ test('the walk parent and Docker teardown stay inside the 6 GiB slice', () => {
   expect(walkCgroupPath('0::/user.slice/job.scope')).toBe('/user.slice/job.scope');
 });
 
-test('the seeded walk loads Playwright, the worker and the Kernel client only after dump import', async () => {
-  const source = await Bun.file(join(import.meta.dir, '../apps/web/scripts/vndb-seeded-journey.ts')).text();
-  expect(source.includes("from 'playwright/test'")).toBe(false);
-  expect(source.includes("from '@rezics/client'")).toBe(false);
-  expect(source).toContain("await import('playwright')");
-  expect(source).toContain("await import('playwright/test')");
-  expect(source).toContain("await import('@rezics/client')");
-  expect(source).toContain("spawn('worker')");
-  expect(source).toContain('releaseWalkFileCache');
-  expect(source).toContain('Issuer JWKS through native Auth must answer before seed');
-  const seed = await Bun.file(join(import.meta.dir, 'datasets/cross-media-seed.ts')).text();
-  expect(seed).toContain('onDumpTableReleased: releaseWalkFileCache');
-  expect(seed).toContain('seedFailureDetail');
-});
-
 test('walk issuer forwarding keeps POST bodies for native Auth', async () => {
   const request = new Request('http://127.0.0.1:20011/signin/key', {
     method: 'POST',

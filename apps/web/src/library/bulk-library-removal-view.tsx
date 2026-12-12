@@ -3,7 +3,8 @@ import { m } from '../paraglide/messages.js';
 import type { BulkLibraryRemovalController, BulkLibraryRemovalReview } from './bulk-library-removal-controller';
 import type { BulkLibraryRemovalTargetOutcome } from './bulk-library-removal';
 import { SelectionReviewList } from './selection-review-view';
-import { selectionResultState } from './selection-review';
+import { OperationDetailsLink } from './bulk-operation-presentation';
+import { hasOutstandingTargets, selectionResultState } from './selection-review';
 import { SelectionResultView } from './selection-result-view';
 
 function outcomeText(outcome: BulkLibraryRemovalTargetOutcome): string {
@@ -79,7 +80,6 @@ function BulkLibraryRemovalReview({
   pending: boolean;
 }) {
   const targetTitles = new Map(review.targets.map((target) => [target.subjectId, target.title]));
-  const targets = review.targets.map((target) => ({ ...target }));
   const results = review.outcomes.map((outcome) => ({
     key: `${outcome.ordinal}:${outcome.subjectId}`,
     subjectId: outcome.subjectId,
@@ -95,12 +95,18 @@ function BulkLibraryRemovalReview({
       className="space-y-2 rounded-lg border p-3 text-sm"
       data-bulk-library-removal-phase={review.phase}
     >
-      {review.operationId ? <p>{m.library_bulk_entry_remove_operation_id({ id: review.operationId })}</p> : null}
-      {review.targets.length ? (
+      {review.operationId && review.phase === 'complete' && controller.canRecover ? (
+        <OperationDetailsLink id={review.operationId} />
+      ) : review.operationId && review.phase !== 'ready' ? (
+        <p className="break-all text-muted-foreground">
+          {m.library_bulk_entry_remove_operation_id({ id: review.operationId })}
+        </p>
+      ) : null}
+      {hasOutstandingTargets(review.targets, review.outcomes) ? (
         <>
           <p>{m.library_bulk_entry_remove_review_summary({ count: review.targets.length })}</p>
           <p>{m.library_bulk_entry_remove_kept()}</p>
-          <SelectionReviewList items={targets} labelledBy={m.library_selection_heading()} />
+          <SelectionReviewList items={review.targets} labelledBy={m.library_selection_heading()} />
         </>
       ) : null}
       {review.phase === 'previewing' ? <p role="status">{m.library_bulk_entry_remove_previewing()}</p> : null}

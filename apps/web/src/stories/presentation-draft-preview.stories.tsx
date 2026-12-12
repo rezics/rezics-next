@@ -145,7 +145,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The mounted curator editor captures a whole candidate independently of ACTIVE inspection and publication. Use shared phone390/desktop1280, locale and theme globals.',
+          'Preview the whole draft as an anonymous reader, then return to the editor without publishing.',
       },
     },
   },
@@ -214,21 +214,25 @@ export const PendingEdits: Story = {
     await userEvent.type(canvas.getByRole('textbox', { name: m.curation_key() }), 'schema:Book');
     await userEvent.click(canvas.getByRole('button', { name: m.curation_add() }));
     await expect(controls.getByText(m.draft_preview_changed())).toBeVisible();
+    await expect(await controls.findByText(m.draft_preview_interrupted())).toBeVisible();
+    await userEvent.click(controls.getByRole('button', { name: m.draft_preview_retry() }));
     await userEvent.click(controls.getByRole('button', { name: m.draft_preview_interrupt() }));
-    await expect(controls.getByText(m.draft_preview_interrupted())).toBeVisible();
+    await expect(controls.getByText(m.draft_preview_stop_request())).toBeVisible();
   },
 };
 export const AdmissionReplacementPreservesDraft: Story = {
   render: () => <Connected state="pending" admissionReplacement />,
   play: async ({ canvasElement }) => {
-    const controls = await capture(canvasElement);
+    await capture(canvasElement);
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByRole('textbox', { name: m.curation_key() }), 'schema:Book');
     await userEvent.click(canvas.getByRole('button', { name: m.curation_add() }));
     await userEvent.click(canvas.getByRole('button', { name: 'Retire curator admission' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Return to curator' }));
-    await expect(canvas.getByRole('region', { name: m.curation_templates() })).toHaveTextContent('schema:Book');
-    await expect(controls.queryByText(m.draft_preview_success())).not.toBeInTheDocument();
+    const templates = await canvas.findByRole('region', { name: m.curation_templates() });
+    await expect(templates).toHaveTextContent('schema:Book');
+    const restored = within(await canvas.findByRole('region', { name: m.draft_preview_title() }));
+    await expect(restored.queryByRole('region', { name: m.draft_preview_captured_summary() })).toBeNull();
   },
 };
 export const Denied: Story = {

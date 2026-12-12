@@ -1,6 +1,8 @@
+import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { act, type ChangeEvent, type MouseEvent } from 'react';
+import { act, type ChangeEvent } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CreateResult } from '../src/features/catalogue/create-subject';
 import type { PeopleCommand } from '../src/features/catalogue/people-profile';
@@ -10,36 +12,19 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
+const { window, contributor } = installCatalogueCreationDom();
+
 test('People keyboard addition and removal retain sibling identities and obey current locks', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test/en/catalogue/people' });
-  const globals: Record<string, unknown> = { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true };
-  for (const key of [
-    'navigator',
-    'HTMLElement',
-    'Element',
-    'Node',
-    'Document',
-    'DocumentFragment',
-    'MutationObserver',
-    'ResizeObserver',
-  ])
-    globals[key] = Reflect.get(window, key);
-  for (const key of ['getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'])
-    globals[key] = Reflect.get(window, key).bind(window);
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  window.history.replaceState(null, '', '/en/catalogue/people');
   const { createRoot } = await import('react-dom/client');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { PeopleProfileEditor } = await import('../src/features/catalogue/people-profile-view');
   const { peopleProfileFixture } = await import('../src/kernel/fake/catalogue-people-profile');
   const { m } = await import('../src/paraglide/messages.js');
   const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
-  const user = userEvent.setup({ document: window.document, delay: null });
+  const { within } = await import(testing.resolve('@testing-library/dom'));
+  const { user } = contributor();
   const host = window.document.createElement('main') as HTMLElement;
   window.document.body.append(host);
   const root = createRoot(host),
@@ -126,10 +111,11 @@ test('People keyboard addition and removal retain sibling identities and obey cu
         </QueryClientProvider>,
       ),
     );
-    await waitFor(() => expect(canvas().getByRole('combobox', { name: m.catalogue_create_type() })).toBeDefined());
-    await act(async () =>
-      user.selectOptions(canvas().getByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Person'),
-    );
+    const choose = async (type: string) => {
+      const trigger = await canvas().findByRole('combobox', { name: m.catalogue_create_type() });
+      await chooseSelect(trigger, fixture.release.types[type]!.labels.en!);
+    };
+    await choose('schema:Person');
     await act(async () => user.type(canvas().getByRole('textbox', { name: m.catalogue_create_label() }), 'Person'));
     const addButton = (property: string) =>
       canvas().getByRole('button', {
@@ -137,17 +123,13 @@ test('People keyboard addition and removal retain sibling identities and obey cu
       });
     const retiredOpener = addButton('schema:url');
     const retiredAdd = props(retiredOpener).onClick;
-    await act(async () =>
-      user.selectOptions(canvas().getByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Organization'),
-    );
+    await choose('schema:Organization');
     const label = canvas().getByRole('textbox', { name: m.catalogue_create_label() }) as HTMLInputElement;
     label.focus();
     await act(async () => retiredAdd({ detail: 0, currentTarget: retiredOpener }));
     expect(row('schema:url')).toBeNull();
     expect(window.document.activeElement).toBe(label);
-    await act(async () =>
-      user.selectOptions(canvas().getByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Person'),
-    );
+    await choose('schema:Person');
     for (const property of ['schema:sameAs', 'schema:url']) {
       if (property === 'schema:url') {
         addButton(property).focus();
@@ -170,7 +152,7 @@ test('People keyboard addition and removal retain sibling identities and obey cu
     const opener = addButton('wdt:P3180');
     opener.focus();
     await act(async () => {
-      props(opener).onClick({ detail: 0, currentTarget: opener } as MouseEvent<HTMLButtonElement>);
+      opener.dispatchEvent(new window.MouseEvent('click', { detail: 0, bubbles: true }));
       label.focus();
     });
     expect(row('wdt:P3180')).not.toBeNull();
@@ -220,13 +202,9 @@ test('People keyboard addition and removal retain sibling identities and obey cu
       editCitation!('https://current.test/source');
     });
     expect(replacement.map((input) => input.value)).toEqual(['https://current.test/', 'https://current.test/source']);
-    await act(async () =>
-      user.selectOptions(canvas().getByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Organization'),
-    );
+    await choose('schema:Organization');
     await act(async () => editValue!('https://wrong-type.test/'));
-    await act(async () =>
-      user.selectOptions(canvas().getByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Person'),
-    );
+    await choose('schema:Person');
     expect(urls('schema:sameAs').map((input) => input.value)).toEqual([
       'https://current.test/',
       'https://current.test/source',
@@ -314,10 +292,6 @@ test('People keyboard addition and removal retain sibling identities and obey cu
   } finally {
     await act(async () => root.unmount());
     client.clear();
-    await window.happyDOM.abort();
-    for (const [key, descriptor] of saved)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
     mock.restore();
   }
 });

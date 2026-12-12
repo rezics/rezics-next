@@ -78,6 +78,7 @@ export const Members: Story = {
     const prince = canvas.getByRole('link', { name: 'The Little Prince' }).closest('[data-slot="cover-card"]')!;
     await waitFor(() => expect(prince.querySelector('img')?.naturalWidth ?? 0).toBeGreaterThan(0));
     await expect(canvas.queryByRole('link', { name: 'Kokoro' })).toBeNull();
+    await expect(canvasElement.querySelector('[data-cover-credit]')).toBeNull();
   },
 };
 export const Empty: Story = {
@@ -180,6 +181,15 @@ export const PresentationReview: Story = {
       } else {
         await expect(saved!.getBoundingClientRect().bottom).toBeLessThanOrEqual(draft!.getBoundingClientRect().top);
       }
+    }
+    for (const [reading, index] of [
+      ['saved', 2],
+      ['draft', 3],
+    ] as const) {
+      const cover = collectionStoryMembers[index]!.subject.cover!;
+      const preview = canvasElement.querySelector<HTMLElement>(`[data-cover-reading="${reading}"]`)!;
+      await expect(preview.querySelector('img')).toHaveAttribute('src', expect.stringContaining(cover.media));
+      await expect(within(preview).getByText(cover.credit.rightsHolder)).toBeVisible();
     }
     const review = heading.closest<HTMLElement>('[data-presentation-review]')!;
     review.scrollIntoView({ block: 'start' });

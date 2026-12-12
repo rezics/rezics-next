@@ -294,18 +294,20 @@ function PaymentMethodsWorkspace({
                       />
                     ) : setup ? (
                       <>
-                        <p>
-                          {setup.state === 'recovery_required'
-                            ? m.payment_methods_recovery_required()
-                            : m.payment_methods_interrupted()}
-                        </p>
+                        {feedback !== 'pending' && (
+                          <p>
+                            {setup.state === 'recovery_required'
+                              ? m.payment_methods_recovery_required()
+                              : m.payment_methods_interrupted()}
+                          </p>
+                        )}
                         <Button
                           type="button"
                           variant="outline"
                           disabled={disabled}
                           onClick={() => void command({ kind: 'resume', id: setup.id })}
                         >
-                          {setup.state === 'recovery_required'
+                          {setup.state === 'recovery_required' || feedback === 'pending'
                             ? m.payment_methods_check_setup()
                             : m.payment_methods_resume()}
                         </Button>

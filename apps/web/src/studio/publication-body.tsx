@@ -81,19 +81,21 @@ function ArticleOperands({
   presentation: ArticlePublicationPresentation | undefined;
 }) {
   const options = { locale: getLocale() };
+  if (!snapshot.subjectIds.length && !snapshot.mediaIds.length) return null;
+  const groups = [
+    [m.own_drafts_subjects({}, options), snapshot.subjectIds, presentation?.subjectLabels],
+    [m.own_drafts_media({}, options), snapshot.mediaIds, presentation?.mediaLabels],
+  ] as const;
   return (
     <details className="min-w-0 [overflow-wrap:anywhere]">
       <NativeDisclosureSummary className={control}>{m.studio_article_references({}, options)}</NativeDisclosureSummary>
-      <p className="studio-help">{m.studio_article_references_help({}, options)}</p>
-      {(
-        [
-          [m.own_drafts_subjects({}, options), snapshot.subjectIds, presentation?.subjectLabels],
-          [m.own_drafts_media({}, options), snapshot.mediaIds, presentation?.mediaLabels],
-        ] as const
-      ).map(([heading, ids, labels]) => (
-        <section key={heading} className="my-3 min-w-0">
-          <h5 className="font-medium">{heading}</h5>
-          {ids.length ? (
+      {snapshot.mediaIds.length ? (
+        <p className="studio-help">{m.studio_article_references_help({}, options)}</p>
+      ) : null}
+      {groups.map(([heading, ids, labels]) =>
+        ids.length ? (
+          <section key={heading} className="my-3 min-w-0">
+            <h5 className="font-medium">{heading}</h5>
             <ul className="space-y-2">
               {ids.map((id, index) => (
                 <li key={`${index}:${id}`}>
@@ -106,11 +108,9 @@ function ArticleOperands({
                 </li>
               ))}
             </ul>
-          ) : (
-            <p>{m.own_drafts_no_references({}, options)}</p>
-          )}
-        </section>
-      ))}
+          </section>
+        ) : null,
+      )}
     </details>
   );
 }
@@ -147,7 +147,6 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
   return (
     <section className="studio-release-review min-w-0" aria-label={m.studio_release_review_label({}, options)}>
       <header className="space-y-2 [overflow-wrap:anywhere]">
-        <p className="studio-help">{m.studio_article_prepared({}, options)}</p>
         <h3>{m.studio_release_review_heading({}, options)}</h3>
         <h4 className="text-xl font-semibold">
           <bdi>{title}</bdi>
@@ -163,7 +162,6 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
         className="studio-native-review studio-stack min-w-0"
         aria-label={m.studio_release_article_details({}, options)}
       >
-        <ArticleDestination snapshot={snapshot} presentation={presentation} />
         <ArticleOperands snapshot={snapshot} presentation={presentation} />
         <div className="min-w-0 space-y-3">
           <h4>{m.studio_account_review_body({}, options)}</h4>

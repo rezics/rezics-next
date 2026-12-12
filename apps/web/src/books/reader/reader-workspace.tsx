@@ -63,8 +63,12 @@ export function ReaderWorkspace({
       data-mobile-tools={mobileToolsHidden ? 'hidden' : 'visible'}
     >
       <header className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-1 wrap-anywhere">
-        {identity}
-        {contents}
+        {identity || contents ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+            {identity}
+            {contents}
+          </div>
+        ) : null}
         <div className="grid min-w-0 grid-cols-1 gap-1 py-2 sm:py-4">
           {titleLabel}
           <h1

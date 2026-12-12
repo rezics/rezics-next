@@ -175,7 +175,7 @@ test('native curator captions preserve measurement, exact wording, bounded histo
     expect((await call('PUT', command, fixture.member, input, key)).status).toBe(404);
     expect((await measurement()).rows[0]).toEqual(original);
 
-    await json(await call('POST', `${point}/$retire`, fixture.owner, { expectedLifecycleRevision: 1 }));
+    await json(await call('POST', `${point}:retire`, fixture.owner, { expectedLifecycleRevision: 1 }));
     expect((await json(await call('GET', point, fixture.owner))).lifecycle).toEqual({ state: 'retired', revision: 2 });
     expect((await json(await call('GET', history, fixture.owner))).labels).toEqual(complete.labels);
   } finally {

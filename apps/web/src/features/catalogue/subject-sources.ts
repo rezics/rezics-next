@@ -1,3 +1,4 @@
+import { coverSource } from '../../media/summary';
 import {
   selectedSynopsisMatchesCurrent,
   selectedSynopsisQuery,
@@ -229,7 +230,7 @@ export function explainSubjectSources(
     fields,
     related,
     sources: {
-      credit: exact ? null : (read.summary?.cover?.credit ?? null),
+      credit: exact ? null : coverSource(read.summary?.cover),
       // Native selected support owns this list. Citations above remain per field;
       // a record in this list grants neither field support nor prose/cover rights.
       records: subject.sourceRecords

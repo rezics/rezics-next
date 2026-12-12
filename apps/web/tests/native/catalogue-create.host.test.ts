@@ -1,5 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { m } from '../../src/paraglide/messages.js';
 import type { Page } from 'playwright';
+import {
+  chooseFood,
+  creationPosts,
+  creationReadStatuses,
+  expectExactCreationRetry,
+  loseCreationResponse,
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -16,17 +24,6 @@ afterAll(async () => {
   await stack?.stop();
 }, 180_000);
 
-async function chooseFood(page: Page) {
-  await page.locator('#create-type-search-mode').click();
-  await page.getByRole('option', { name: 'Exact Type ID' }).click();
-  const query = page.locator('#create-type-query');
-  await query.fill('wd:Q2095');
-  await query.press('Enter');
-  const select = page.getByRole('button', { name: /^Select / });
-  await select.waitFor({ state: 'visible' });
-  await select.click();
-}
-
 async function fillTerms(page: Page, token: string) {
   const en = {
     label: `Native catalogue food ${token}`,
@@ -42,24 +39,16 @@ async function fillTerms(page: Page, token: string) {
   await page.locator('#create-label-0').fill(en.label);
   await page.locator('#create-description-0').fill(en.description);
   await page.locator('#create-aliases-0').fill(en.alias);
-  await page.getByRole('button', { name: /add a language/i }).click();
+  await page.getByRole('button', { name: m.catalogue_create_add_language(), exact: true }).click();
   await page.locator('#create-language-1').fill('zh-Hans');
   await page.locator('#create-label-1').fill(zh.label);
   await page.locator('#create-description-1').fill(zh.description);
   await page.locator('#create-aliases-1').fill(zh.alias);
-  await page.getByRole('button', { name: 'Search catalogue identities' }).click();
-  await page.getByRole('button', { name: /continue with this type/i }).click();
-  await page.getByRole('button', { name: 'Review subject', exact: true }).click();
-  await page.getByRole('region', { name: 'Review the subject before creating' }).waitFor();
+  await page.getByRole('button', { name: m.identity_intake_search(), exact: true }).click();
+  await page.getByRole('button', { name: m.identity_intake_continue(), exact: true }).click();
+  await page.getByRole('button', { name: m.rw_catalogue_review(), exact: true }).click();
+  await page.getByRole('region', { name: m.catalogue_create_review_title(), exact: true }).waitFor();
   return { en, zh };
-}
-
-async function subjectPosts(label: string) {
-  await stack.syncKernelRequests();
-  return stack.kernelRequests().filter((request) => {
-    if (request.method !== 'POST' || request.url !== '/v1/subjects' || !request.body) return false;
-    return (JSON.parse(request.body) as { labels?: { en?: string } }).labels?.en === label;
-  });
 }
 
 async function publicSubjectIds(label: string) {
@@ -98,33 +87,14 @@ test('signed-in generic creation uses the native subject POST, exact uncertain r
   await chooseFood(page);
   const first = await fillTerms(page, crypto.randomUUID());
 
-  let droppedResponse: { status: number; body: string } | undefined;
-  const dropFirstCreateResponse = async (route: import('playwright').Route) => {
-    if (!droppedResponse && route.request().method() === 'POST') {
-      const response = await route.fetch();
-      droppedResponse = { status: response.status(), body: await response.text() };
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  };
-  await page.route('**/_serverFn/**', dropFirstCreateResponse);
   const submit = page.locator('#create-subject-submit');
-  await submit.click();
-  await page.getByRole('alert').waitFor({ state: 'visible' });
-  expect(await submit.innerText()).toMatch(/retry/i);
-  await submit.click();
+  const lostBody = await loseCreationResponse(page, first.en.label, () => submit.click());
+  expect(lostBody).not.toContain('Bearer ');
+  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes('/subjects/'));
-  await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
 
-  expect(droppedResponse?.status).toBe(200);
-  expect(droppedResponse?.body).not.toContain('Bearer ');
-  const firstPosts = await subjectPosts(first.en.label);
-  expect(firstPosts).toHaveLength(2);
-  expect(firstPosts.map((request) => request.responseStatus)).toEqual([201, 201]);
-  expect(firstPosts[0]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(firstPosts[1]?.idempotencyKey).toBe(firstPosts[0]?.idempotencyKey);
-  expect(firstPosts[1]?.body).toBe(firstPosts[0]?.body);
+  const firstPosts = await creationPosts(stack, first.en.label);
+  expectExactCreationRetry(firstPosts);
   expect(firstPosts[0]?.authorization?.startsWith('Bearer ')).toBe(true);
   expect(JSON.parse(firstPosts[0]!.body!)).toEqual({
     type: 'wd:Q2095',
@@ -145,26 +115,19 @@ test('signed-in generic creation uses the native subject POST, exact uncertain r
     status: 503,
     body: '{"title":"Reader temporarily unavailable","status":503}',
   });
-  await page.locator('#create-subject-submit').click();
+  await submit.click();
 
-  const outcome = page.locator('section[role="status"]');
-  await outcome.waitFor({ state: 'visible' });
-  expect(await outcome.innerText()).toMatch(/created/i);
-  const secondPosts = await subjectPosts(second.en.label);
-  expect(secondPosts).toHaveLength(1);
-  expect(secondPosts[0]?.responseStatus).toBe(201);
-  const failedRead = stack
-    .kernelRequests()
-    .findLast(
-      (request) =>
-        request.method === 'GET' && request.failure?.status === 503 && request.url.startsWith('/v1/subjects/'),
-    );
-  expect(failedRead).toBeDefined();
-  const secondId = failedRead!.url.slice('/v1/subjects/'.length);
+  const outcome = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
+  await outcome.getByText(m.catalogue_create_reader_unavailable()).waitFor();
+  const secondId = (await outcome.locator('code').innerText()).trim();
+  expect(secondId).toMatch(/^[0-9a-f-]{36}$/i);
+  const secondPosts = await creationPosts(stack, second.en.label);
+  expect(secondPosts.map((request) => request.responseStatus)).toEqual([201]);
+  expect(await creationReadStatuses(stack, secondId)).toEqual([503]);
 
-  await outcome.getByRole('button', { name: /retry/i }).click();
+  await outcome.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes(`/subjects/${secondId}`));
-  expect(await subjectPosts(second.en.label)).toHaveLength(1);
+  expect(await creationPosts(stack, second.en.label)).toHaveLength(1);
   expect(await publicSubjectIds(second.en.label)).toEqual([secondId]);
 
   const allBrowserHeaders = await Promise.all(browserHeaders);

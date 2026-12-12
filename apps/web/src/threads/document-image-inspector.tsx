@@ -1,3 +1,4 @@
+import { DocumentImageCredit } from './document-image-credit';
 import { Maximize } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -152,6 +153,15 @@ export function DocumentImageInspector({
               tabIndex={0}
               className="max-h-[25dvh] min-w-0 space-y-3 overflow-y-auto overscroll-contain [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
+              {image.credit ? (
+                <div
+                  role="group"
+                  aria-label={m.document_image_credit({}, options)}
+                  className="min-w-0 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]"
+                >
+                  <DocumentImageCredit credit={image.credit} locale={locale} />
+                </div>
+              ) : null}
               {title ? (
                 <section aria-label={m.editor_media_image_title({}, options)} className="min-w-0 space-y-1">
                   <h2 className="text-sm font-medium">{m.editor_media_image_title({}, options)}</h2>
@@ -163,24 +173,6 @@ export function DocumentImageInspector({
                   <h2 className="text-sm font-medium">{m.document_image_inspection_alt({}, options)}</h2>
                   <p className="whitespace-pre-wrap text-sm leading-relaxed">{alt}</p>
                 </section>
-              ) : null}
-              {image.credit ? (
-                <div
-                  role="group"
-                  aria-label={m.document_image_credit({}, options)}
-                  className="min-w-0 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]"
-                >
-                  {image.credit.rightsHolder} · {m.document_image_via({}, options)}{' '}
-                  <a
-                    href={image.credit.via.url}
-                    rel="noopener noreferrer nofollow ugc"
-                    className="break-words underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [overflow-wrap:anywhere]"
-                  >
-                    {image.credit.via.name}
-                  </a>
-                  {' · '}
-                  {image.credit.license}
-                </div>
               ) : null}
             </div>
           ) : null}

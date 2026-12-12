@@ -64,7 +64,8 @@ from the existing session producer, which is outside this reader-only contract.
 The route and credential lifetime cases live in `apps/web/tests/space-page-lifetime.test.tsx`.
 They cover public adoption, missing or mismatched private provenance, late reads after credential
 replacement, bounded recovery, recreated Query ownership, named redirects and management links.
-The native bounds remain in `realm-pages.test.ts`, `realm-publications.test.ts` and `realm-pages-cost.test.ts`.
+Address replacement and denied reads live in `realm-claim.test.ts`. The native request bounds remain in
+`realm-publications.test.ts` and `realm-pages-cost.test.ts`.
 
 Private first-render provenance remains unresolved. Serialized comparison fields do not prove the actual cookie or
 authorization credential, independent-cache provenance or unobserved credential history. This change does not alter
@@ -185,9 +186,13 @@ The name is the page heading and marks Home as current. On an interior page it l
 localized Home, clearing the previous selection. Starting a discussion, joining and managing a
 subscription stay in the header. Keep Report in the member's actions and authorized management links
 outside reader navigation. About holds the full artwork, introduction, rules and any admitted schedule.
-Show image credits there when the supplied licence imposes obligations. A missing count, avatar or
-banner leaves no status message. Keep actionable retries for failed images. Show the actual rules or
-their availability at the rules link target. Other public destinations reserve no banner space.
+End About with one Sources section for the current icon and banner. Label each disclosed credit by
+image, including credits without licence obligations. Omit the section if neither has a credit.
+Home shows a short introduction and a direct link to disclosed rules. Leave the full document, revision and
+licence together in About. Keep Home free of image credits at every width. A missing count, avatar
+or banner leaves no status message. Keep actionable retries for failed images. Show the actual rules,
+their revision and licence or their availability at the rules link target. Other public destinations
+reserve no banner space.
 
 Each disclosed schedule Edition opens the [hosted publication chooser](../books/reader/README.md#chapter-contents-and-publication-selection)
 for that exact Subject. The meeting text is guidance only. Readers choose a publication and chapter from

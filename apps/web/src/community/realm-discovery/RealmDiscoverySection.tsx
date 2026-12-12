@@ -1,4 +1,3 @@
-import { needsImageCredit } from '@rezics/ui/cover';
 import { createContext, useContext, type ReactElement } from 'react';
 import { CircleHelp } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -160,17 +159,6 @@ export function RealmDiscoverySection({
               {retryLabel}
             </Button>
           ) : null}
-          {state.realms.map((realm) =>
-            realm.avatar?.credit && needsImageCredit(realm.avatar.credit) ? (
-              <p key={realm.realmId} className="text-xs leading-relaxed text-muted-foreground">
-                <bdi>{realm.name}</bdi> · © {realm.avatar.credit.rightsHolder} ·{' '}
-                <a href={realm.avatar.credit.via.url} rel="noopener noreferrer nofollow" className="underline">
-                  {realm.avatar.credit.via.name}
-                </a>{' '}
-                · <span>{realm.avatar.credit.license}</span>
-              </p>
-            ) : null,
-          )}
         </>
       ) : (
         <div className={directory ? 'space-y-3 border-t border-border py-6' : 'space-y-3'}>

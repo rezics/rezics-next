@@ -224,7 +224,6 @@ test('each quotation assertion owns its evidence, language choice, inspection an
     expect(host.querySelector('h2')?.textContent).not.toContain(quote);
     expect(host.querySelector('[data-action-state="unavailable"]')).toBeTruthy();
     expect(host.textContent).not.toContain(m.quotation_correct());
-    expect(host.textContent).not.toContain(m.quotation_authoring());
     await compareJapanese();
     expect(host.querySelector(`[data-quotation-version="${japanese}"]`)?.textContent).toContain(
       m.quotation_unavailable(),

@@ -11,7 +11,7 @@ import { feedConversationActivity, formatConversationReplyCount } from '../../th
 import { homeFeedDestination, homeFeedTitle } from '../pages/home-feed-destination';
 import type { FeedItem } from '../pages/home-feed-read';
 import type { FeedItemPresentation } from './feed-results';
-import { FeedCardAccount, FeedCardAttribution, FeedImageNotice } from './card-attribution';
+import { FeedCardAccount, FeedCardByline } from './card-attribution';
 import {
   FeedCardContext,
   FeedCardParentContext,
@@ -88,7 +88,7 @@ export function homeFeedItemPresentation(
     context: (
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <FeedCardContext item={item} kind={kind} locale={locale} />
-        {conversation && <FeedCardAttribution item={item} locale={locale} />}
+        {conversation && <FeedCardByline item={item} locale={locale} />}
       </div>
     ),
     metadata: (
@@ -101,7 +101,6 @@ export function homeFeedItemPresentation(
           </span>
         )}
         {workId && <HomeWorkRating rowKey={item.id} subjectId={workId} locale={locale} />}
-        <FeedImageNotice item={item} locale={locale} />
         <FeedCardSubjectContext item={item} locale={locale} />
         {activity?.state === 'current' && item.destination.kind !== 'thread' ? (
           <p data-slot="conversation-activity" className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">

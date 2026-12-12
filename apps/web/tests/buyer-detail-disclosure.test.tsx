@@ -246,8 +246,8 @@ test('Active access shows the benefit, grant time and named receipt destination 
     const details = h.host.querySelector('details')!;
     expect(details.hasAttribute('open')).toBe(false);
     expect(details.querySelector('summary')?.textContent).toBe(m.entitlements_technical_details());
-    expect(details.querySelector('a')?.textContent).toBe(mappedEntitlement.orderId);
-    expect(details.querySelector('a')?.getAttribute('href')).toBe(`/en/orders/${mappedEntitlement.orderId}`);
+    expect(details.textContent).toContain(mappedEntitlement.orderId);
+    expect(h.host.querySelectorAll(`a[href="/en/orders/${mappedEntitlement.orderId}"]`)).toHaveLength(1);
     expect(details.textContent).not.toContain(m.entitlements_revoke_code());
     expect(h.host.innerHTML.indexOf(m.entitlements_granted())).toBeLessThan(h.host.innerHTML.indexOf('<details'));
   } finally {
@@ -269,9 +269,7 @@ test('Refund and dispute consequences are translated ahead of optional exact nat
         };
         const ordinary = h.show(<EntitlementPage page={{ kind: 'ready', data: record }} locale={locale} />);
         expect(ordinary.textContent).toContain(m.entitlements_revoked());
-        expect(ordinary.textContent).toContain(
-          reason === 'refund' ? m.entitlements_refund() : m.entitlements_dispute(),
-        );
+        expect(ordinary.textContent).not.toContain(m.benefit_reader_notice());
         expect(ordinary.textContent).toContain(
           reason === 'refund' ? m.entitlements_refund_consequence() : m.entitlements_dispute_consequence(),
         );

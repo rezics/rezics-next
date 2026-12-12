@@ -170,8 +170,16 @@ const labelResponse = (subject: string): LabelsCurrentRead => ({
 });
 const copyResponse = (subject: string): CopiesCurrentRead => ({
   sessionSubject: subject,
-  requested: { subjectId: null, cursor: 'opaque+/==', locale: 'en' },
-  page: { signedIn: true, subjectId: null, copies: [], next: null, addKey: id(84), csrfToken: `loader-${subject}` },
+  requested: { subjectId: null, kind: null, status: null, cursor: 'opaque+/==', locale: 'en' },
+  page: {
+    signedIn: true,
+    subjectId: null,
+    requestedCursor: 'opaque+/==',
+    copies: [],
+    next: null,
+    addKey: id(84),
+    csrfToken: `loader-${subject}`,
+  },
 });
 
 test('Healthy actual scoped admission enables Library workspace journeys while foreign legacy cache never authorizes reads or retained commands', async () => {
@@ -277,12 +285,14 @@ test('Healthy actual scoped admission enables Library workspace journeys while f
         'A',
         groups.filter((operation) => operation !== 'library_label.create'),
       );
-      expect(independent.isCurrent('library_label.create')).toBe(false);
+      expect(independent.headers('library_label.create')).toBeNull();
+      expect(independent.isCurrent('library_label.list')).toBe(true);
       expect(independent.isCurrent('library_label.rename')).toBe(true);
       settle(client, 'A');
       expect(independent.isCurrent('library_label.create')).toBe(false);
     });
     await tick();
+    expect(lists).toHaveLength(0);
     const old = label.originating!;
     await act(async () => {
       session(client, 'B');
@@ -606,9 +616,11 @@ test('Actual Progress start preserves sparse choice input and key on healthy obs
     expect(client.getQueryData(['exposure', 'viewer'])).toBeUndefined();
     expect(view.host.querySelector('form')).not.toBeNull();
     const first = submit();
-    await act(async () => {
-      void first({ preventDefault() {} });
-    });
+    const submitProgress = () =>
+      act(async () => {
+        view.host.querySelector('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+      });
+    await submitProgress();
     expect(commands).toHaveLength(1);
     await act(async () => commands[0]!.work.resolve({ ok: false, reason: 'unavailable' }));
     await tick();
@@ -621,9 +633,7 @@ test('Actual Progress start preserves sparse choice input and key on healthy obs
       void first({ preventDefault() {} });
     });
     expect(commands).toHaveLength(1);
-    await act(async () => {
-      void submit()({ preventDefault() {} });
-    });
+    await submitProgress();
     expect(commands).toHaveLength(2);
     expect(commands[1]!.input.data).toEqual(commands[0]!.input.data);
     expect(commands[1]!.input.data).toMatchObject({ subjectId: id(1), mode: 'completed_units', unit: 'sparse.unit' });
@@ -708,7 +718,9 @@ test('Copies and Labels keep authorized tokenless reads, exact addresses and ord
     await tick();
     await act(async () => view.host.querySelector<HTMLButtonElement>('button')!.click());
     await tick();
-    expect(reads.readCopiesCurrent).toHaveBeenCalledWith({ data: { subjectId: undefined, cursor: 'opaque+/==' } });
+    expect(reads.readCopiesCurrent).toHaveBeenCalledWith({
+      data: { subjectId: undefined, kind: undefined, status: undefined, cursor: 'opaque+/==' },
+    });
     expect(copy.originating!.isCurrent()).toBe(true);
     const before = copy.originating!;
     await act(async () => {

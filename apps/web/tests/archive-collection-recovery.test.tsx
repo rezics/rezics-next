@@ -1026,7 +1026,9 @@ test('an explicit current Type is sealed, retries its original confirmation afte
     expect(fake.calls.reviews[0]).toMatchObject({ body: { presentationKind: 'schema:Book' } });
     const sealed = view.host.querySelector('[data-recovery-presentation="sealed"]')!;
     expect(sealed.textContent).toContain('schema:Book');
-    expect(sealed.textContent).toContain(choice.releaseDigest);
+    const release = sealed.querySelector('details')!;
+    expect(release.open).toBe(false);
+    expect(release.textContent).toContain(choice.releaseDigest);
     expect(sealed.textContent).toContain(m.library_archive_recovery_presentation_source_alternative());
     await click(view.host.querySelector('input[type=checkbox]')!);
     await click(button(view.host, m.library_archive_recovery_apply_action()));

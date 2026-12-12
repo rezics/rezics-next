@@ -24,7 +24,7 @@ type Owner = { lease: CurationAdmissionLease; read: DraftPreviewRead };
 type Capture = { owner: Owner; input: DraftPreviewInput; digest: string };
 type Kind = 'subject' | 'account' | 'route';
 const sameOwner = (a: Owner, b: Owner) => a.lease === b.lease && a.read === b.read;
-const control = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const control = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const accountPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
@@ -65,7 +65,7 @@ function targetFromFields(kind: Kind, address: string, realm: string, view: View
   return { subject: entered, ...(selectedRealm ? { realm: selectedRealm } : {}), view };
 }
 
-function TargetSummary({
+function CapturedTarget({
   target,
   locale,
   options,
@@ -97,12 +97,16 @@ function TargetSummary({
   return (
     <dl className="grid min-w-0 gap-x-5 gap-y-3 border-y py-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
       <div className="min-w-0">
-        <dt className="text-muted-foreground">{m.presentation_preview_target({}, options)}</dt>
-        <dd className="mt-1 break-words font-medium [overflow-wrap:anywhere]">{kindName(target, options)}</dd>
-      </div>
-      <div className="min-w-0">
-        <dt className="text-muted-foreground">{m.draft_preview_entered_intent({}, options)}</dt>
-        <dd className="mt-1 break-all font-medium">{identity || m.draft_preview_not_entered({}, options)}</dd>
+        <dt className="text-muted-foreground">
+          {nativeIdentity === identity ? (
+            nativeLabel
+          ) : (
+            <>
+              {m.draft_preview_entered_intent({}, options)} · {kindName(target, options)}
+            </>
+          )}
+        </dt>
+        <dd className="mt-1 break-all font-medium">{identity}</dd>
       </div>
       <div className="min-w-0">
         <dt className="text-muted-foreground">{m.draft_preview_locale_label({}, options)}</dt>
@@ -122,7 +126,7 @@ function TargetSummary({
           <dd className="mt-1 break-all font-medium">{realmOf(target) ?? m.draft_preview_global_realm({}, options)}</dd>
         </div>
       )}
-      {page && (
+      {page && nativeIdentity !== identity && (
         <div className="min-w-0">
           <dt className="text-muted-foreground">{nativeLabel}</dt>
           <dd className="mt-1 break-all font-medium">
@@ -154,7 +158,8 @@ export function DraftPreviewPanel({
   const queryClient = useQueryClient();
   const options = presentationMessageOptions(locale);
   const [kind, setKind] = useState<Kind>('subject');
-  const [address, setAddress] = useState('');
+  const [addresses, setAddresses] = useState({ subject: '', account: '', route: '' });
+  const address = addresses[kind];
   const [realm, setRealm] = useState('');
   const [view, setView] = useState<View>('overview');
   const [capture, setCapture] = useState<Capture | null>(null);
@@ -436,40 +441,22 @@ export function DraftPreviewPanel({
     setReviewOpen(true);
   }
 
-  const capturedView = active ? viewOf(active.input.target) : null;
-  const currentView = viewOf(candidateTarget);
-  const targetChanged =
-    !!active &&
-    (kindOf(active.input.target) !== kindOf(candidateTarget) ||
-      identityOf(active.input.target) !== identityOf(candidateTarget));
-  const realmChanged = !!active && realmOf(active.input.target) !== realmOf(candidateTarget);
-
   return (
     <section ref={sectionRef} aria-labelledby={`${id}-title`} className="min-w-0 space-y-4">
       <header className="space-y-2">
         <h2 id={`${id}-title`} className="text-xl font-semibold">
           {m.draft_preview_title({}, options)}
         </h2>
-        <p className="text-sm text-muted-foreground">{m.draft_preview_help({}, options)}</p>
+        {reviewOpen && <p className="text-sm text-muted-foreground">{m.draft_preview_help({}, options)}</p>}
       </header>
 
       {!reviewOpen ? (
-        <div className="flex flex-wrap gap-3">
-          <Button type="button" className={control} onClick={reopenReview}>
-            {m.draft_preview_reopen({}, options)}
-          </Button>
-          <Button type="button" variant="outline" className={control} onClick={onReturn}>
-            {m.draft_preview_return_editor({}, options)}
-          </Button>
-        </div>
+        <Button type="button" className={control} onClick={reopenReview}>
+          {m.draft_preview_reopen({}, options)}
+        </Button>
       ) : (
         <>
           <form onSubmit={takeCapture} aria-busy={busy} className="space-y-4">
-            <div className="space-y-2">
-              <h3 className="font-semibold">{m.draft_preview_current_candidate({}, options)}</h3>
-              <TargetSummary target={candidateTarget} locale={locale} options={options} />
-            </div>
-
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor={`${id}-kind`}>{m.presentation_preview_target({}, options)}</FieldLabel>
@@ -480,7 +467,11 @@ export function DraftPreviewPanel({
                     { value: 'account', label: m.draft_preview_account({}, options) },
                     { value: 'route', label: m.presentation_preview_route({}, options) },
                   ]}
-                  onValueChange={(value) => value !== null && setKind(value as Kind)}
+                  onValueChange={(value) => {
+                    if (!value || value === kind) return;
+                    setKind(value as Kind);
+                    setAttempted(false);
+                  }}
                 >
                   <SharedSelect.SelectTrigger id={`${id}-kind`} className="w-full min-w-0">
                     <SharedSelect.SelectValue />
@@ -506,10 +497,11 @@ export function DraftPreviewPanel({
                   id={`${id}-address`}
                   value={address}
                   maxLength={kind === 'route' ? 512 : 64}
-
+                  autoComplete="off"
+                  spellCheck={false}
                   aria-invalid={!!addressError}
                   aria-describedby={`${id}-address-help${addressError ? ` ${id}-address-error` : ''}`}
-                  onChange={(event) => setAddress(event.target.value)}
+                  onChange={(event) => setAddresses({ ...addresses, [kind]: event.target.value })}
                 />
                 <p id={`${id}-address-help`} className="text-sm text-muted-foreground">
                   {addressHelp}
@@ -527,7 +519,8 @@ export function DraftPreviewPanel({
                     id={`${id}-realm`}
                     value={realm}
                     maxLength={36}
-
+                    autoComplete="off"
+                    spellCheck={false}
                     aria-invalid={!!realmError}
                     aria-describedby={`${id}-realm-help${realmError ? ` ${id}-realm-error` : ''}`}
                     onChange={(event) => setRealm(event.target.value)}
@@ -576,7 +569,10 @@ export function DraftPreviewPanel({
                 {m.draft_preview_profile_invalid({}, options)}
               </p>
             )}
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-sm text-muted-foreground">
+                {m.draft_preview_locale_label({}, options)} · {locale}
+              </span>
               <Button ref={captureButton} type="submit" className={control} disabled={!lease.isCurrent()}>
                 {active ? m.draft_preview_recapture({}, options) : m.draft_preview_capture({}, options)}
               </Button>
@@ -594,7 +590,7 @@ export function DraftPreviewPanel({
                   {m.draft_preview_interrupt({}, options)}
                 </Button>
               )}
-              {active && !busy && (
+              {active && !busy && (candidateChanged || result?.ok === false) && (
                 <Button
                   type="button"
                   variant="outline"
@@ -616,7 +612,7 @@ export function DraftPreviewPanel({
               <h3 id={`${id}-captured`} className="font-semibold">
                 {m.draft_preview_captured_summary({}, options)}
               </h3>
-              <TargetSummary
+              <CapturedTarget
                 target={active.input.target}
                 locale={active.input.locale}
                 options={options}
@@ -625,33 +621,6 @@ export function DraftPreviewPanel({
               {candidateChanged && (
                 <div role="status" className="space-y-2 rounded-md bg-muted/40 p-3 text-sm">
                   <p>{m.draft_preview_changed({}, options)}</p>
-                  {targetChanged && (
-                    <p className="break-words [overflow-wrap:anywhere]">
-                      <strong>{m.presentation_preview_target({}, options)}: </strong>
-                      {kindName(active.input.target, options)} · {identityOf(active.input.target)} →{' '}
-                      {kindName(candidateTarget, options)} · {identityOf(candidateTarget)}
-                    </p>
-                  )}
-                  {active.input.locale !== locale && (
-                    <p>
-                      <strong>{m.draft_preview_locale_label({}, options)}: </strong>
-                      {active.input.locale} → {locale}
-                    </p>
-                  )}
-                  {capturedView !== currentView && (capturedView !== null || currentView !== null) && (
-                    <p>
-                      <strong>{m.draft_preview_view({}, options)}: </strong>
-                      {capturedView ? presentationViewNames(active.input.locale)[capturedView] : '—'} →{' '}
-                      {currentView ? views[currentView] : '—'}
-                    </p>
-                  )}
-                  {realmChanged && kindOf(active.input.target) === 'subject' && kind === 'subject' && (
-                    <p className="break-all">
-                      <strong>{m.presentation_preview_realm({}, options)}: </strong>
-                      {realmOf(active.input.target) ?? m.draft_preview_global_realm({}, options)} →{' '}
-                      {realmOf(candidateTarget) ?? m.draft_preview_global_realm({}, options)}
-                    </p>
-                  )}
                   {currentProfileDigest !== active.digest && <p>{m.draft_preview_profile_changed({}, options)}</p>}
                 </div>
               )}
@@ -692,8 +661,8 @@ export function DraftPreviewPanel({
                     className={control}
                     onClick={() => {
                       setKind('account');
-                      setAddress(result.handle);
-                      setRealm('');
+                      setAddresses({ ...addresses, account: result.handle });
+                      setAttempted(false);
                       captureButton.current?.focus();
                     }}
                   >
@@ -704,19 +673,19 @@ export function DraftPreviewPanel({
             )}
             {active && result?.ok && (
               <div className="min-w-0 space-y-3">
-                <p role="status" aria-live="polite">
-                  {m.draft_preview_success({}, options)}
-                </p>
-                <p className="text-sm text-muted-foreground">{m.draft_preview_not_publication({}, options)}</p>
+                <div role="status" className="text-sm text-muted-foreground">
+                  <span>{m.draft_preview_success({}, options)}</span>{' '}
+                  <span>{m.draft_preview_not_publication({}, options)}</span>
+                </div>
                 <PublishedPresentationPage result={result} />
               </div>
             )}
           </div>
-          <div className="flex flex-wrap gap-3 border-t border-border pt-4">
+          {onReturn && (
             <Button type="button" variant="outline" className={control} onClick={returnToEditor}>
               {m.draft_preview_return_editor({}, options)}
             </Button>
-          </div>
+          )}
         </>
       )}
     </section>

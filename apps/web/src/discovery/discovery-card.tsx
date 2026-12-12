@@ -67,8 +67,9 @@ function avatarVisual(avatar: DiscoveryAvatar | undefined) {
 export function DiscoveryCard(props: DiscoveryCardProps) {
   const { title, titleDataSlot, introduction, avatar, layout, actions } = props;
   const id = useId();
-  const summary = introduction?.text ? (
-    <div lang={introduction.lang} data-slot={layout === 'tile' ? 'card-description' : undefined}>
+  const description = introduction?.text.trim();
+  const summary = description && description !== title.text.trim() ? (
+    <div lang={introduction?.lang} data-slot={layout === 'tile' ? 'card-description' : undefined}>
       <p
         className={
           layout === 'row'
@@ -76,7 +77,7 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
             : 'line-clamp-3 wrap-anywhere text-sm/6 text-muted-foreground'
         }
       >
-        {introduction.text}
+        {description}
       </p>
     </div>
   ) : undefined;
@@ -126,30 +127,27 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
           aria-labelledby={`${actionId} ${titleId}`}
         >
           <span id={actionId}>{open.label}</span>
-          <ArrowRight data-icon="inline-end" aria-hidden="true" />
+          <ArrowRight data-icon="inline-end" aria-hidden="true" className="rtl:rotate-180" />
         </Button>
         {actions}
       </div>
       {summary}
       {sections && sections.links.length > 0 ? (
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <p className="font-medium text-muted-foreground">{sections.label}</p>
-          <ul aria-label={sections.label} className="flex min-w-0 flex-wrap gap-x-1">
-            {sections.links.map(({ href, lang, text }) => (
-              <li key={href} className="min-w-0 max-w-full">
-                <Button
-                  variant="link"
-                  size="lg"
-                  nativeButton={false}
-                  className="h-auto min-h-8 max-w-full wrap-anywhere whitespace-normal underline"
-                  render={<a role="link" href={href} lang={lang} />}
-                >
-                  {text}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <ul aria-label={sections.label} className="flex min-w-0 flex-wrap gap-x-3 gap-y-1">
+          {sections.links.map(({ href, lang, text }) => (
+            <li key={href} className="min-w-0 max-w-full">
+              <Button
+                variant="link"
+                size="lg"
+                nativeButton={false}
+                className="h-auto min-h-8 max-w-full wrap-anywhere whitespace-normal underline"
+                render={<a role="link" href={href} lang={lang} />}
+              >
+                {text}
+              </Button>
+            </li>
+          ))}
+        </ul>
       ) : null}
     </ContentItemFrame>
   );

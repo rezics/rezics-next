@@ -1,4 +1,4 @@
-// UNRUN: focused, stack-free editor outcomes for later normal verification. No native/browser claim.
+import { chooseSelect } from './support/select';
 import { afterAll, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -150,11 +150,8 @@ test('Zone draft navigation stays with the exact edits, allows a deliberate leav
     ];
     await act(async () => session.edit(edited));
     const retained = session.snapshot().draft;
-    await act(async () => {
-      const page = host.querySelector<HTMLSelectElement>('#zone-page')!;
-      page.value = '1';
-      page.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    await chooseSelect(host.querySelector('#zone-page'), 'guide');
+    expect(host.querySelector('#zone-page')?.textContent).toBe('guide');
     expect(host.textContent).not.toContain(m.zone_editor_leave());
     await act(async () => {
       void router.navigate({ to: '/away' });
@@ -217,7 +214,7 @@ test('Zone configuration validation identifies a readable field and reachable co
     )!;
     expect(technical.open).toBe(false);
     await act(async () => correction(host, m.zone_recovery_route({ page: 2 })).click());
-    expect((host.querySelector('#zone-page') as HTMLSelectElement).value).toBe('1');
+    expect(host.querySelector('#zone-page')?.textContent).toBe('subjects/guide');
     expect(document.activeElement?.id).toBe('zone-route');
     const route = host.querySelector('#zone-route')!;
     expect(route.getAttribute('aria-invalid')).toBe('true');
@@ -370,7 +367,7 @@ test('correction preserves a conflict and cannot focus a removed page or a repla
     expect(host.textContent).toContain(m.zone_recovery_generic());
     expect(host.textContent).not.toContain(m.zone_recovery_correct({ field: m.zone_recovery_route({ page: 10 }) }));
     await act(async () => correction(host, m.zone_recovery_document({ page: 2 })).click());
-    expect((host.querySelector('#zone-page') as HTMLSelectElement).value).toBe('1');
+    expect(host.querySelector('#zone-page')?.textContent).toBe('guide');
     expect(host.querySelector('#zone-compose')?.getAttribute('aria-expanded')).toBe('false');
     expect(session.snapshot().conflict).toBe(conflict);
     expect(session.snapshot().draft).toBe(retained);

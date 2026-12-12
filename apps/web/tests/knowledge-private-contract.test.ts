@@ -16,6 +16,7 @@ import {
 } from '../src/knowledge/private-knowledge';
 import {
   knowledgeBody,
+  knowledgePublicationText,
   knowledgeDocumentId,
   knowledgeRevisionId,
   knowledgeSubjectId,
@@ -104,7 +105,7 @@ test('exact private head uses account-derived native route, no-store and canonic
   expect(result.state).toBe('ready');
   if (result.state !== 'ready') throw new Error('expected current private head');
   expect(result.head).toMatchObject({ accountId, ...address, revisionId, title: 'A private note' });
-  expect(JSON.stringify(result.head.body)).toContain('The selected publication keeps these exact words.');
+  expect(JSON.stringify(result.head.body)).toContain(knowledgePublicationText);
   expect(new URL(calls[0]!.url).pathname).toBe(
     `/v1/accounts/${accountId}/knowledge/notebooks/${notebookId}/documents/${documentId}`,
   );

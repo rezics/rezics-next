@@ -145,7 +145,7 @@ export const SameImmutableRevision: Story = {
       await expect(within(reader).getByText(selected.licence, { exact: false })).toBeVisible();
       await expect(within(reader).getByRole('link', { name: m.exact_revision_back() })).toHaveAttribute(
         'href',
-        `${threadLocation(getLocale(), page.thread)}#post-${encodeURIComponent(selected.id)}`,
+        threadLocation(getLocale(), page.thread, undefined, selected.id),
       );
     }
     // Reach the actual primitive through the keyboard; no controlled open state is supplied.

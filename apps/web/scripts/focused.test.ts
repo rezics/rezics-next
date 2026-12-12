@@ -102,7 +102,7 @@ test('mixed focused private-network invocation keeps only explicit host tests on
 
   const wrapShared = ['bun', 'scripts/with-dev-server.ts', '--'];
   expect(focusedInvocations(command, true, true)).toEqual([
-    { args: [...wrapShared, ...portableArgs], hostNetwork: false },
+    portable!,
     { args: [...wrapShared, ...hostArgs], hostNetwork: true },
   ]);
   const [hostOnly] = focusedInvocations(['bun', 'test', hostFile], false, true);

@@ -136,7 +136,7 @@ export function StripeCardSetup({
 
   return (
     <form className="space-y-3" onSubmit={submit} aria-busy={busy || state.kind === 'loading'}>
-      <p id={headingId} className="font-medium">
+      <p id={headingId} className={state.kind === 'card' ? 'font-medium' : 'sr-only'}>
         {m.payment_methods_card_details()}
       </p>
       <div

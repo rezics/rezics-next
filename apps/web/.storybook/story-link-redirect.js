@@ -1,6 +1,10 @@
 (() => {
   // Resolve published size-specific links before the manager or preview selects a story.
   const previousStories = new Map([
+    ...['desktop1280', 'phone390'].map((size) => [
+      `pages-library-collection-comparison--${size}`,
+      ['pages-library-collection-comparison--recovered-comparison', size],
+    ]),
     [
       'pages-account-erasure-progress--review-pending-on-phone',
       ['pages-account-erasure-progress--review-pending', 'phone390'],

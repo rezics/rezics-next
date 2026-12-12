@@ -282,7 +282,7 @@ function ProviderForm({
   }
   return (
     <details className="space-y-3">
-      <NativeDisclosureSummary className="cursor-pointer font-medium">
+      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium">
         {m.footprint_add_provider()}
       </NativeDisclosureSummary>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
@@ -363,7 +363,7 @@ function SteamLookup({
   }
   return (
     <details className="space-y-3">
-      <NativeDisclosureSummary className="cursor-pointer font-medium">
+      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium">
         {m.footprint_lookup_steam()}
       </NativeDisclosureSummary>
       <form
@@ -882,10 +882,11 @@ export function FootprintPage({
                       {subjectRoles.slice(1).map((role) => {
                         const id = entry[role];
                         return (
-                          id && (
+                          id && address[role] !== id && (
                             <Link
                               key={role}
                               to="/my/footprints"
+                              disabled={browsingDisabled}
                               search={{
                                 ...address,
                                 [role]: id,
@@ -939,7 +940,7 @@ export function FootprintPage({
             </ul>
           </div>
         ))}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 empty:hidden">
           {address.cursor && (
             <Button
               type="button"
@@ -967,30 +968,34 @@ export function FootprintPage({
           <h2 tabIndex={-1} id="footprint-providers" className="scroll-mt-24 text-xl font-semibold">
             {m.footprint_provider_totals()}
           </h2>
-          {data.providers === null && <p>{m.footprint_unavailable()}</p>}
-          {data.providers?.observations.length === 0 && <p>{m.footprint_empty()}</p>}
-          <ul className="divide-y">
-            {data.providers?.observations.map((item) => (
-              <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={item.id}>
-                <div>
-                  <strong>
-                    {providerLabels[item.provider]} · {duration(item.durationSeconds)}
-                  </strong>
-                  <p className="text-sm text-muted-foreground">
-                    {item.sourceAccount} · {item.externalTitle} ·{' '}
-                    {item.window === 'lifetime' ? m.footprint_lifetime() : m.footprint_recent()} ·{' '}
-                    {timestamp(item.observedAt)}
-                  </p>
-                </div>
-                {csrfToken && (
-                  <DeleteRecord
-                    busy={browsingDisabled}
-                    onDelete={() => void apply({ action: 'remove-provider', id: item.id })}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
+          {!data.providers ? (
+            <p>{m.footprint_unavailable()}</p>
+          ) : !data.providers.observations.length ? (
+            <p className="text-sm text-muted-foreground">{m.footprint_empty()}</p>
+          ) : (
+            <ul className="divide-y">
+              {data.providers.observations.map((item) => (
+                <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={item.id}>
+                  <div className="min-w-0">
+                    <strong>
+                      {providerLabels[item.provider]} · {duration(item.durationSeconds)}
+                    </strong>
+                    <p className="text-sm text-muted-foreground">
+                      {item.sourceAccount} · {item.externalTitle} ·{' '}
+                      {item.window === 'lifetime' ? m.footprint_lifetime() : m.footprint_recent()} ·{' '}
+                      {timestamp(item.observedAt)}
+                    </p>
+                  </div>
+                  {csrfToken && (
+                    <DeleteRecord
+                      busy={browsingDisabled}
+                      onDelete={() => void apply({ action: 'remove-provider', id: item.id })}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
           {address.providerCursor && (
             <Button
               type="button"

@@ -195,16 +195,23 @@ export const OverviewReactionsChinese: Story = {
 /** The signed-out subject page with its cover viewer open, for review of the original image and credit. */
 export const CoverViewerOpen: Story = {
   name: 'Cover Viewer Open',
-  render: () => <PageStory visitor="Signed Out" path={pagePaths.subject} />,
+  render: () => <PageStory visitor="Signed Out" path={`${pagePaths.subject}?sourceRecords=all`} />,
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     const heading = await canvas.findByRole('heading', { level: 1 });
     const title = heading.textContent?.trim() ?? '';
+    const sources = await canvas.findByRole('region', { name: m.subject_sources() });
+    const source = within(sources).getByRole('link', { name: 'Generated fixture' });
+    await expect(source).toBeVisible();
     const trigger = canvas.getByRole('button', { name: m.subject_cover_open({ title }) });
     await userEvent.click(trigger);
     const dialog = await within(document.body).findByRole('dialog', { name: title });
     await expect(dialog).toBeVisible();
+    await expect(within(dialog).getByRole('link', { name: source.textContent! })).toHaveAttribute(
+      'href',
+      source.getAttribute('href'),
+    );
   },
 };
 
@@ -274,7 +281,7 @@ function CoverViewerInteractionStory() {
         subject={viewerSubject}
         cover={withheld}
         src={viewerSource}
-        labels={{ title: viewerSubject.title, via: 'via', close: 'Close cover' }}
+        labels={{ title: viewerSubject.title, via: 'via', close: 'Close cover', unavailable: 'Image unavailable' }}
         open={open}
         onOpenChange={setOpen}
       />
@@ -515,12 +522,22 @@ export const PublicCommunity: Story = {
 
 const path = subjectViewHref(continuationSubject, 'en', 'editions').replace(/^\/en/, '');
 
+const continuedPath = `${path}?node=editions&cursor=continuation-next`;
+
 async function continuationReady(context: { canvasElement: HTMLElement }, later: boolean) {
   await pageReady(context);
-  const canvas = within(context.canvasElement);
-  await expect(canvas.getByText(later ? 'Later edition 3' : 'First edition 24')).toBeVisible();
-  const next = context.canvasElement.querySelector('a[data-slot="next-page"]');
-  await expect(next).toHaveAttribute('href', expect.stringContaining('?cursor=continuation-next'));
+  const stream = context.canvasElement.querySelector<HTMLElement>('[data-node="editions"]')!;
+  const canvas = within(stream);
+  await expect(await canvas.findByRole('link', { name: later ? 'Later edition 3' : 'First edition 12' })).toBeVisible();
+  const next = stream.querySelector<HTMLAnchorElement>('a[rel="next"]');
+  if (later) {
+    await expect(next).toBeNull();
+    await expect(canvas.queryByRole('link', { name: 'First edition 1' })).toBeNull();
+  } else {
+    const url = new URL(next!.href);
+    await expect(url.searchParams.get('node')).toBe('editions');
+    await expect(url.searchParams.get('cursor')).toBe('continuation-next');
+  }
 }
 
 export const Editions: Story = {
@@ -533,7 +550,7 @@ export const EditionsSecondPage: Story = {
   name: 'Editions, next page',
   tags: ['!dev'],
   play: (context) => continuationReady(context, true),
-  render: () => <PageStory visitor="Signed Out" path={`${path}?cursor=continuation-next`} />,
+  render: () => <PageStory visitor="Signed Out" path={continuedPath} />,
 };
 
 /** Connected route fixtures: assertions are authored, UNRUN in this source delivery. */

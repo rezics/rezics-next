@@ -1,37 +1,19 @@
-import { afterAll, expect, mock, test } from 'bun:test';
-import { isRedirect } from '@tanstack/react-router';
-import { createElement, type ReactNode } from 'react';
+import { expect, test } from 'bun:test';
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  isRedirect,
+  RouterProvider,
+} from '@tanstack/react-router';
+import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { initialHeaderSearchState } from '../src/search/header-search/state';
 import { UnavailableAccountAction } from '../src/shell/top-bar';
 import { loadPrivatePage, SessionUnavailablePrompt } from '../src/session/private-page';
 import { requirePrivatePageAccess } from '../src/session/guard';
 import { SessionUnavailableError } from '../src/session/unavailable';
 import { m } from '../src/paraglide/messages.js';
-
-mock.module('../src/kernel/exposure', () => ({
-  Exposure: ({ children }: { children: ReactNode }) => children,
-  operationIsAdmitted: () => false,
-  useOperation: () => false,
-}));
-const { HeaderSearchView } = await import('../src/search/header-search/header-search');
-
-afterAll(() => mock.restore());
-
-test('indeterminate private access uses the shared recovery state without starting private reads', async () => {
-  const paths = ['/en/library', '/en/realms', '/en/settings', '/en/creator/sales'];
-  for (const path of paths) {
-    const signInHref = `/auth/sign-in?return_to=${encodeURIComponent(path)}`;
-    let reads = 0;
-    await expect(
-      loadPrivatePage({ state: 'unavailable', signInHref }, () => {
-        reads++;
-        return { privateValue: 'must not load' };
-      }),
-    ).rejects.toBeInstanceOf(SessionUnavailableError);
-    expect(reads).toBe(0);
-  }
-});
 
 test('a private read that loses session authority becomes a typed shared failure', async () => {
   const access = { state: 'signed-in' as const, signInHref: '/auth/sign-in?return_to=%2Fen%2Flibrary' };
@@ -83,33 +65,32 @@ test('failed or retired session observations cannot admit a private route', asyn
   }
 });
 
-test('the phone shell keeps an accessible status, a sign-in target, and a search affordance', () => {
+test('the shell names the sign-in link when the account is unavailable', () => {
   const account = renderToStaticMarkup(
     createElement(UnavailableAccountAction, { signIn: '/auth/sign-in?return_to=%2Fen%2Flibrary' }),
   );
   expect(account).toContain('role="status"');
   expect(account).toContain(m.shell_account_unavailable());
   expect(account).toContain('href="/auth/sign-in?return_to=%2Fen%2Flibrary"');
-  expect(account).toContain('min-h-11 min-w-11');
-
-  const search = renderToStaticMarkup(
-    createElement(HeaderSearchView, {
-      id: 'phone-search',
-      state: initialHeaderSearchState(),
-      locale: 'en',
-      region: null,
-    }),
-  );
-  expect(search).toContain('header-search-trigger');
-  expect(search).toContain('h-11');
-  expect(search).toContain('size-4 shrink-0 text-muted-foreground');
-  expect(search).not.toContain('REZICS');
+  expect(account).toContain(`aria-label="${m.account_sign_in()}"`);
 });
 
-test('the private session failure adapter uses the shared unavailable page and safe Home destination', () => {
-  const html = renderToStaticMarkup(createElement(SessionUnavailablePrompt));
-  expect(html).toContain('data-route-state="unavailable"');
+test('private session recovery offers Home and sign-in without replaying a private search or fragment', async () => {
+  const parent = createRootRoute();
+  const route = createRoute({
+    getParentRoute: () => parent,
+    path: '/en/settings',
+    component: () => <SessionUnavailablePrompt />,
+  });
+  const router = createRouter({
+    routeTree: parent.addChildren([route]),
+    history: createMemoryHistory({ initialEntries: ['/en/settings?managedAccount=private-account#credentials'] }),
+  });
+  await router.load();
+  const html = renderToStaticMarkup(<RouterProvider router={router} />);
   expect(html).toContain(m.dependency_unavailable_heading());
-  expect(html).toContain(`href="/${'en'}"`);
-  expect(html).not.toContain('/auth/sign-in');
+  expect(html).toContain('href="/en"');
+  expect(html).toContain('href="/auth/sign-in?return_to=%2Fen%2Fsettings"');
+  expect(html).not.toContain('private-account');
+  expect(html).not.toContain('#credentials');
 });

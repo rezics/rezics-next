@@ -13,7 +13,6 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { AuthoringDepartureBoundary, AuthoringDepartureProvider } from '../threads/authoring-departure';
 import { createPrivateReaderLifetime, type PrivateReaderNavigation } from './private-reader-lifetime';
-import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { useSession } from '../session/query';
@@ -490,14 +489,6 @@ function AppealCard({
 }) {
   const id = useId();
   const identity = appealTarget(appeal);
-  const appealKind =
-    identity?.kind === 'post'
-      ? m.moderation_queue_post()
-      : identity?.kind === 'thread'
-        ? m.moderation_queue_thread()
-        : identity?.kind === 'board'
-          ? m.reporter_status_board()
-          : m.moderation_target_unavailable();
   const targetKind =
     identity?.kind === 'post'
       ? m.reporter_status_post()
@@ -512,7 +503,7 @@ function AppealCard({
       <ContentItemFrame as="article" className="space-y-5 p-4 sm:p-6" aria-labelledby={`${id}-title`}>
         <header className="space-y-2">
           <ContentItemHeading id={`${id}-title`} level={2} className="text-lg font-semibold">
-            {m.moderation_appeals_tab()} · {appealKind}
+            {m.moderation_appeals_tab()} · {targetKind}
           </ContentItemHeading>
           <p className="text-sm text-muted-foreground">
             {m.moderation_queue_submitted()} <AppealDate value={appeal.createdAt} />
@@ -521,12 +512,9 @@ function AppealCard({
         <AppealEvidence
           appeal={appeal}
           currentTarget={
-            <>
-              <Badge variant="outline">{targetKind}</Badge>
-              <blockquote className="min-w-0 border-l-2 pl-3 wrap-anywhere">
-                {moderationTargetContent(target)}
-              </blockquote>
-            </>
+            <blockquote className="min-w-0 border-s-2 ps-3 wrap-anywhere">
+              {moderationTargetContent(target)}
+            </blockquote>
           }
         />
         <ModerationActionRegion title={m.moderation_queue_review()}>

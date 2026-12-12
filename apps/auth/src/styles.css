@@ -258,7 +258,6 @@ body {
   font-weight: 650;
 }
 
-.auth-account-identity-secondary,
 .auth-account-identity details {
   color: var(--muted-foreground);
   font-size: 0.875rem;
@@ -296,85 +295,6 @@ body {
 
 .auth-card:has(.auth-account-home) h1 {
   margin-bottom: 1.25rem;
-}
-
-.auth-account-home {
-  display: grid;
-  gap: 1.75rem;
-  text-align: start;
-}
-
-.auth-account-home-intro,
-.auth-home-settings > p,
-.auth-home-entries > p {
-  color: var(--muted-foreground);
-}
-
-.auth-account-home-status:focus {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-.auth-account-home-email {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.auth-account-home-email dt {
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-}
-
-.auth-account-home-email dd {
-  font-weight: 600;
-}
-
-.auth-account-home details p {
-  overflow-wrap: anywhere;
-}
-
-.auth-home-settings,
-.auth-home-entries {
-  display: grid;
-  gap: 0.875rem;
-}
-
-.auth-home-settings h2,
-.auth-home-entries h2 {
-  margin: 0;
-  font-size: 1.125rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-
-.auth-home-settings nav,
-.auth-home-entries nav {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.auth-home-link,
-.auth-home-entry-link {
-  width: 100%;
-  justify-content: flex-start;
-  text-align: start;
-}
-
-.auth-home-link > span:first-child {
-  display: grid;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.auth-home-link small {
-  font-size: 0.875rem;
-  font-weight: 400;
-}
-
-.auth-home-current {
-  flex: none;
-  color: var(--muted-foreground);
-  font-size: 0.75rem;
 }
 
 .auth-security-page section {

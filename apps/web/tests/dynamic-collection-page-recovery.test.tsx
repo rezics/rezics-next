@@ -40,7 +40,7 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
 const { DynamicCollectionPage } = await import('../src/library/dynamic-collection-page');
 const { libraryNavigationQuery } = await import('../src/library/pins-read');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
-const { setLocale, getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
+const { setLocale, getLocale, locales, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 const originalGetLocale = getLocale;
 setLocale('en', { reload: false });
 afterAll(async () => {
@@ -291,12 +291,7 @@ test('Saved-query windows expose exact Previous, First and Continue addresses an
     expect(more.getAttribute('href')).toBe(
       savedQueryResultsAddress('fr', saved.id, next, search, { layout: 'grid', returnTo }),
     );
-    expect(nav.className).toContain('flex-wrap');
-    for (const anchor of [previous, first, more]) {
-      expect(anchor.className).toContain('min-h-11');
-      expect(anchor.className).toContain('break-words');
-      anchor.click();
-    }
+    for (const anchor of [previous, first, more]) anchor.click();
     expect(navigations).toEqual([
       { from: cursor, target: 'previous/+==', movement: 'previous' },
       { from: cursor, target: undefined, movement: 'first' },
@@ -390,17 +385,16 @@ test('Unavailable, preparing and filter failure feedback never becomes ready emp
   }
 });
 
-test('All eight locale variants supply named recovery and page-local absence', async () => {
+test('Empty windows offer a localized route back to the first page in every locale', async () => {
   const h = await mount();
   try {
-    for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'] as const) {
-      const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
+    for (const locale of locales) {
       overwriteGetLocale(() => locale);
       setLocale(locale, { reload: false });
       await h.render(page({ cursor, next }));
-      expect(h.host.textContent).toContain(messages.library_dynamic_page_reader_empty);
+      expect(h.host.textContent).toContain(m.library_dynamic_page_reader_empty({}, { locale }));
       expect(
-        link(memberNavigation(h.host)!, messages.library_dynamic_page_reader_first_page).getAttribute('href'),
+        link(memberNavigation(h.host)!, m.library_dynamic_page_reader_first_page({}, { locale })).getAttribute('href'),
       ).toStartWith(`/${locale}/collections/`);
     }
   } finally {

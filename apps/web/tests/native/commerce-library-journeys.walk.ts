@@ -6,21 +6,21 @@
  *
  * Kernel /v1/definitions/active must return a digest, identity-epoch topology
  * remaining must be zero, then an importer fence and a subject write must
- * succeed, before seed. Leftover seed journals are retired first. A 404 or
- * sign-in mismatch is a page failure except anonymous private pages, which
- * must leave the member shell.
+ * succeed, before seed. Leftover seed journals are retired first. Verify
+ * private access after hydration, including anonymous sign-in and concealment.
  */
+import en from '../../messages/en.json';
+import { waitForSignedInAccountMenu } from '../support/account-menu.ts';
+import { walkSiteOrigins, type WalkSiteOrigins as Stack } from '../../scripts/walk-origins.ts';
+import { registerWalkReader, signInWalkReader } from '../../scripts/walk-website-browser.ts';
+import { readWalkShowcase, walkSeedEnvironment, waitForSeedIdentity } from '../../scripts/walk-showcase.ts';
+import { walkWebsiteIdentity } from '../../scripts/walk-website.ts';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
-import {
-  identityEpochBootstrapRemaining,
-  kernelEnvironment,
-  retireDevelopmentSeedState,
-  startSeededFrontends,
-} from '../../../../services/auth/scripts/dev-stack.ts';
+import { startSeededFrontends } from '../../../../services/auth/scripts/dev-stack.ts';
 import {
   createAccountTokenProvider,
   CredentialServiceError,
@@ -31,46 +31,19 @@ import {
   createWalkKernel,
   FIRST_PUBLIC_JOURNEYS,
   publicFields,
-  requireId,
   runJourney,
   summarizeWalk,
-  waitUntilIdentityBootstrapRemainingZero,
   type JourneyWalkRow,
-  type WalkAccount,
   type WalkIdentities,
 } from '../../../../services/kernel/test/commerce/support/goal-journey-walk.ts';
 
 const root = resolve(import.meta.dir, '../../../..');
 const evidenceDir = join(root, '.temp/commerce-walk');
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const COMMERCE_JOURNEYS = new Set([
-  'offer-management',
-  'purchase',
-  'owned-use',
-  'payment-repair',
-  'creator-money',
-  'financial-lifecycle',
-]);
+const buyerJourneys = new Set(['purchase', 'owned-use', 'payment-repair', 'financial-lifecycle']);
+const sellerJourneys = new Set(['offer-management', 'creator-money']);
 
-type Stack = { web: string; issuer: string; kernel: string };
 type Json = Record<string, unknown>;
 type Viewer = 'owner' | 'other' | 'anonymous';
-
-function loopback(variable: string): string {
-  const value = process.env[variable];
-  if (value === undefined) throw new Error(`${variable} is required inside dev-stack walk`);
-  const url = new URL(value);
-  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1') throw new Error(`${variable} must be loopback HTTP`);
-  return url.origin;
-}
-
-function stackOrigins(): Stack {
-  return {
-    web: loopback('REZICS_LOCAL_STACK_WEB_ORIGIN'),
-    issuer: loopback('REZICS_LOCAL_STACK_ISSUER_ORIGIN'),
-    kernel: loopback('REZICS_LOCAL_STACK_KERNEL_ORIGIN'),
-  };
-}
 
 async function child(command: string[], name: string, env: NodeJS.ProcessEnv = process.env): Promise<void> {
   await mkdir(evidenceDir, { recursive: true, mode: 0o700 });
@@ -182,120 +155,8 @@ function transportDetail(error: ImportTransportError): string {
     .join(' ');
 }
 
-async function waitUntilIdentityCaughtUp(): Promise<void> {
-  const env = await kernelEnvironment();
-  const databaseUrl = env.DATABASE_URL;
-  if (!databaseUrl) throw new Error('KERNEL DATABASE_URL missing');
-  await waitUntilIdentityBootstrapRemainingZero(() => identityEpochBootstrapRemaining(databaseUrl));
-}
-
-async function parseEnv(path: string): Promise<Record<string, string>> {
-  const values: Record<string, string> = {};
-  for (const line of (await readFile(path, 'utf8')).split('\n')) {
-    const match = /^(?<name>[A-Z0-9_]+)=(?<value>.*)$/.exec(line);
-    if (match?.groups) values[match.groups.name!] = match.groups.value!.replace(/^'(.*)'$/, '$1');
-  }
-  return values;
-}
-
-async function accessToken(stack: Stack, email: string, password: string): Promise<string> {
-  const bindings = await parseEnv(join(root, 'apps/web/.dev.vars'));
-  const signin = await fetch(`${stack.issuer}/signin`, {
-    method: 'POST',
-    headers: { origin: stack.issuer, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      email,
-      password,
-      client_id: bindings.WEBSITE_CLIENT_ID ?? 'rezics-website',
-      scope: bindings.WEBSITE_SCOPES,
-    }),
-  });
-  if (!signin.ok) throw new Error(`website sign-in for ${email} failed: HTTP ${signin.status}`);
-  const token = await fetch(`${stack.issuer}/token`, {
-    method: 'POST',
-    headers: {
-      origin: stack.issuer,
-      'content-type': 'application/json',
-      cookie: signin.headers
-        .getSetCookie()
-        .map((cookie) => cookie.split(';')[0])
-        .join('; '),
-    },
-    body: '{}',
-  });
-  if (!token.ok) throw new Error(`token for ${email} failed: HTTP ${token.status}`);
-  const body = (await token.json()) as { access_token?: string };
-  if (!body.access_token) throw new Error(`token for ${email} omitted access_token`);
-  return body.access_token;
-}
-
 function sourceRevision(): string {
   return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
-}
-
-async function readShowcase(): Promise<{ workId: string; collectionId?: string; offerId?: string }> {
-  const result = JSON.parse(await readFile(join(root, '.temp/cross-media-seed/result.json'), 'utf8')) as {
-    developmentShowcase?: {
-      community?: { state?: string; source?: { subjectId?: unknown } };
-      collections?: { status?: string; public?: { id?: unknown } }[];
-      offer?: { state?: string; offerId?: unknown };
-    };
-  };
-  const community = result.developmentShowcase?.community;
-  if (community?.state !== 'published') throw new Error('the seed did not publish the Global discussion community');
-  const collection = (result.developmentShowcase?.collections ?? []).find(
-    (row) => row.status === 'current' && row.public?.id !== undefined,
-  );
-  const offer = result.developmentShowcase?.offer;
-  return {
-    workId: requireId(community.source?.subjectId, 'seeded work'),
-    ...(collection?.public?.id ? { collectionId: requireId(collection.public.id, 'seeded Collection') } : {}),
-    ...(offer?.state === 'created' && offer.offerId ? { offerId: requireId(offer.offerId, 'seeded offer') } : {}),
-  };
-}
-
-function accountFromBearer(bearer: string): string | undefined {
-  const payload = bearer.split('.')[1];
-  if (!payload) return undefined;
-  try {
-    const json = JSON.parse(Buffer.from(payload, 'base64url').toString()) as Json;
-    const id = json.sub ?? json.accountId;
-    return typeof id === 'string' && uuid.test(id) ? id : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-async function hydrated(page: Page): Promise<void> {
-  await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 180_000 });
-}
-
-async function signUp(page: Page, stack: Stack, account: { handle: string; email: string; password: string }) {
-  await page.goto(`${stack.issuer}/signup`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
-  await hydrated(page);
-  await page.locator('input[name="handle"]').fill(account.handle);
-  await page.locator('input[name="email"]').fill(account.email);
-  for (const field of await page.locator('input[type="password"]').all()) await field.fill(account.password);
-  await page.locator('form button[type="submit"]').first().click();
-  await page.waitForURL((url) => !url.pathname.startsWith('/signup'), { timeout: 180_000 });
-}
-
-async function signIn(page: Page, stack: Stack, account: { email: string; password: string }) {
-  await page.goto(`${stack.web}/en/auth/sign-in?return_to=${encodeURIComponent('/en/')}`, {
-    waitUntil: 'domcontentloaded',
-    timeout: 180_000,
-  });
-  for (let attempt = 0; attempt < 4 && new URL(page.url()).origin === stack.issuer; attempt++) {
-    await hydrated(page);
-    const email = page.locator('input[type="email"]');
-    if (await email.count()) {
-      await email.fill(account.email);
-      await page.locator('input[type="password"]').fill(account.password);
-    }
-    await page.locator('form button[type="submit"]').first().click();
-    await page.waitForLoadState('domcontentloaded');
-  }
-  await page.waitForURL((url) => url.origin === stack.web && url.pathname.startsWith('/en'), { timeout: 180_000 });
 }
 
 function localize(path: string): string {
@@ -312,80 +173,120 @@ function privatePath(path: string): boolean {
   );
 }
 
-function expandPath(path: string, identities: WalkIdentities): string | undefined {
-  if (path.includes(':id')) {
-    const id = path.startsWith('/offers/')
-      ? identities.offerId
-      : path.startsWith('/orders/')
-        ? identities.orderId
-        : path.startsWith('/collections/')
-          ? (identities.ownedCollectionId ?? identities.collectionId)
-          : path.startsWith('/library/progress/')
-            ? identities.sessionId
-            : path.startsWith('/logs/')
-              ? identities.publishedLogId
-              : path.startsWith('/creator/statements/')
-                ? undefined
-                : identities.workId;
-    if (!id) return undefined;
-    return path.replace(':id', id);
-  }
-  return path;
-}
-
-async function openPage(
-  page: Page,
-  stack: Stack,
-  path: string,
-): Promise<{ url: string; status: number | null; main: boolean; title: string; heading: string }> {
-  const href = `${stack.web}${localize(path)}`;
-  const response = await page.goto(href, { waitUntil: 'domcontentloaded', timeout: 120_000 });
-  await page
-    .locator('main')
-    .waitFor({ state: 'visible', timeout: 120_000 })
-    .catch(() => undefined);
-  const heading = (
-    (await page
-      .locator('main h1, main h2')
-      .first()
-      .textContent()
-      .catch(() => '')) ?? ''
-  ).trim();
-  return {
-    url: page.url(),
-    status: response?.status() ?? null,
-    main: (await page.locator('main').count()) > 0,
-    title: await page.title(),
-    heading,
+function expandPath(path: string, identities: WalkIdentities): string {
+  const ids: Record<string, string | undefined> = {
+    '/offers/:id': identities.offer?.id,
+    '/orders/:id': identities.orderId,
+    '/collections/:id': identities.ownedCollectionId ?? identities.collectionId,
+    '/library/progress/:id': identities.sessionId,
+    '/logs/:id': identities.publishedLogId,
   };
+  const id = ids[path];
+  return id ? path.replace(':id', id) : path;
 }
 
-function pageMismatch(
-  opened: { url: string; status: number | null; main: boolean; title: string; heading: string },
-  path: string,
-  viewer: Viewer,
-  stack: Stack,
-): string | undefined {
-  const url = new URL(opened.url);
-  const expected = localize(path).split('?')[0]!;
-  const missing = /not found|404/i.test(`${opened.title} ${opened.heading}`);
+class VisitFailure extends Error {}
+
+async function openPage(page: Page, stack: Stack, path: string, viewer: Viewer, identities: WalkIdentities) {
+  const expected = localize(path);
+  const response = await page.goto(stack.web + expected, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  const url = new URL(page.url());
+  // A sign-in redirect carries authorization parameters. Never record the query or fragment.
+  const status = response?.status();
+  const observed = { url: url.origin + url.pathname, status };
   if (viewer === 'anonymous' && privatePath(path)) {
-    const signedOut =
-      url.origin === stack.issuer ||
-      url.pathname.includes('/auth/sign-in') ||
-      opened.status === 401 ||
-      opened.status === 403;
-    if (signedOut) return undefined;
-    return `anonymous reached ${opened.status} ${opened.url}`;
+    if (
+      (url.origin === stack.issuer && url.pathname === '/login' && status === 200) ||
+      (url.origin === stack.web && (url.pathname === '/auth/sign-in' || status === 401 || status === 403))
+    )
+      return { ...observed, access: 'signed out' };
+    throw new VisitFailure(`anonymous reached ${status} ${observed.url}`);
   }
-  if (opened.status === 404 || (opened.status !== null && opened.status >= 400))
-    return `HTTP ${opened.status} ${opened.url}`;
-  if (url.origin !== stack.web) return `left web origin: ${opened.url}`;
-  if (url.origin === stack.issuer || url.pathname.includes('/auth/sign-in')) return `sign-in redirect ${opened.url}`;
-  if (!url.pathname.startsWith(expected)) return `path ${url.pathname} not ${expected}`;
-  if (!opened.main) return 'main landmark missing';
-  if (missing) return `missing page ${opened.title || opened.heading}`;
-  return undefined;
+  const samePath =
+    url.pathname === expected ||
+    url.pathname === expected + '/' ||
+    (path.startsWith('/subjects/') && url.pathname.startsWith(expected + '/'));
+  if (url.origin !== stack.web || !samePath) throw new VisitFailure(`unexpected destination ${observed.url}`);
+
+  // The public loader conceals a private Collection even from its owner. Only a
+  // fresh session read can recover it. A foreign order stays concealed throughout.
+  const collection = path === `/collections/${identities.ownedCollectionId}`;
+  const foreignOrder = viewer === 'other' && path === `/orders/${identities.orderId}`;
+  if (status !== 200 && !(status === 404 && (collection || foreignOrder)))
+    throw new VisitFailure(`HTTP ${status} ${observed.url}`);
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+  if (viewer !== 'anonymous') await waitForSignedInAccountMenu(page);
+  const main = page.locator('main');
+  await main.waitFor({ timeout: 120_000 });
+  if (foreignOrder || (collection && viewer !== 'owner')) {
+    await main.locator('[data-route-state="missing"]').waitFor();
+    const title = identities.ownedCollectionTitle;
+    if (collection && title && (await main.textContent())?.includes(title))
+      throw new VisitFailure('concealed Collection title disclosed');
+    if (foreignOrder && (await main.getByRole('link', { name: en.benefit_open_reader }).count()))
+      throw new VisitFailure('edition reader on concealed order');
+    return { ...observed, access: 'concealed' };
+  }
+  if (collection) {
+    if (!identities.ownedCollectionTitle) throw new VisitFailure('missing Collection title');
+    await main.getByRole('heading', { name: identities.ownedCollectionTitle, exact: true }).waitFor();
+  }
+  if (viewer === 'other' && path === `/entitlements/${identities.entitlementId}`) {
+    await main.getByRole('alert').getByText(en.entitlements_denied, { exact: true }).waitFor();
+    if (await main.getByRole('link', { name: en.benefit_open_reader }).count())
+      throw new VisitFailure('edition reader on denied entitlement');
+    return { ...observed, access: 'denied' };
+  }
+  if (path === '/orders' || path === '/entitlements') {
+    const id = path === '/orders' ? identities.orderId : identities.entitlementId;
+    const detail = main.locator(`a[href="${expected}/${id}"]`);
+    if (viewer === 'owner') await detail.first().waitFor();
+    else {
+      await main.getByText(path === '/orders' ? en.orders_empty : en.entitlements_empty, { exact: true }).waitFor();
+      if (await detail.count()) throw new VisitFailure('foreign buyer record disclosed');
+    }
+  }
+  const offer = identities.offer;
+  if (offer && (path === '/creator/offers' || path === '/creator/sales')) {
+    const offers = path === '/creator/offers';
+    const row = offers
+      ? main.locator(`a[href="/en/offers/${offer.id}"]`).first()
+      : main.getByRole('heading', { name: offer.body.title, exact: true });
+    if (viewer === 'owner') await row.waitFor();
+    else {
+      // Sales report partial projection coverage even when no rows are visible.
+      const notice = offers ? en.creator_offers_empty : en.creator_sales_preparing;
+      const denied = offers ? en.creator_offers_denied : en.creator_sales_denied;
+      await main
+        .getByText(notice, { exact: true })
+        .or(main.getByText(denied, { exact: true }))
+        .waitFor();
+      if (await row.count()) throw new VisitFailure('foreign seller record disclosed');
+    }
+  }
+  if (offer && path === `/offers/${offer.id}`) {
+    await main.getByRole('heading', { name: offer.body.title, exact: true }).waitFor();
+    if ((await main.textContent())?.includes(offer.text)) throw new VisitFailure('protected body on public offer');
+  }
+  const heading = await main.locator('h1, h2').first().innerText();
+  if (await main.locator('[data-route-state]').count()) throw new VisitFailure('route recovery instead of page');
+  return { ...observed, heading, title: await page.title() };
+}
+
+async function visitEdition(page: Page, stack: Stack, path: string, offer: NonNullable<WalkIdentities['offer']>) {
+  const readerPath = localize(`/editions/${offer.body.contentEditionId}`);
+  const open = page.getByRole('link', { name: en.benefit_open_reader, exact: true });
+  if ((await open.getAttribute('href')) !== readerPath) throw new VisitFailure('wrong edition reader');
+  await open.click();
+  await page.waitForURL(stack.web + readerPath);
+  await page.locator('main').getByText(offer.text, { exact: true }).waitFor();
+  const name = path.startsWith('/orders/') ? en.content_edition_return_order : en.content_edition_return_entitlement;
+  const back = page.getByRole('link', { name, exact: true }).first();
+  if ((await back.getAttribute('href')) !== localize(path)) throw new VisitFailure('wrong buyer return');
+  await back.click();
+  await page.waitForURL(stack.web + localize(path));
+  await open.waitFor();
+  return { readerPath, returnedTo: localize(path) };
 }
 
 function failSetup(
@@ -417,16 +318,6 @@ function assignedEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   return values;
 }
 
-async function seedEnv(stack: Stack): Promise<Record<string, string>> {
-  return assignedEnv({
-    ...process.env,
-    ...(await parseEnv(join(root, '.temp/local-stack/seed.env'))),
-    KERNEL_ORIGIN: stack.kernel,
-    AUTH_ORIGIN: stack.issuer,
-    KERNEL_PORT: new URL(stack.kernel).port,
-  });
-}
-
 async function seedCatalog(stack: Stack, env: Record<string, string>): Promise<void> {
   await mkdir(evidenceDir, { recursive: true, mode: 0o700 });
   await writeFile(
@@ -440,7 +331,7 @@ async function seedCatalog(stack: Stack, env: Record<string, string>): Promise<v
   } catch (first) {
     const observed = first instanceof Error ? first.message : String(first);
     if (!/Import transport request failed/i.test(observed)) throw first;
-    await waitUntilIdentityCaughtUp();
+    await waitForSeedIdentity();
     await waitUntilImportReady(stack.kernel, env);
     await child(command, 'seed-retry', env);
   }
@@ -448,109 +339,93 @@ async function seedCatalog(stack: Stack, env: Record<string, string>): Promise<v
 
 async function reviewJourneyPages(
   spec: (typeof FIRST_PUBLIC_JOURNEYS)[number],
-  native: Pick<JourneyWalkRow, 'pages'>,
+  templates: readonly string[],
   identities: WalkIdentities,
   stack: Stack,
   viewers: Record<Viewer, BrowserContext>,
-  phone: BrowserContext,
 ): Promise<{
   pages: { path: string; viewer: Viewer; observed: unknown }[];
   failure?: JourneyWalkRow['firstDiffering'];
 }> {
   const pages: { path: string; viewer: Viewer; observed: unknown }[] = [];
-  const templates = native.pages.length ? native.pages : spec.pages;
-  const roles: Viewer[] = spec.personas.includes('anonymous')
-    ? ['owner', 'anonymous']
-    : spec.personas.includes('other')
-      ? ['owner', 'other']
-      : ['owner'];
-  for (const viewer of roles) {
+  const visits: { viewer: Viewer; phone?: boolean }[] = [];
+  for (const viewer of spec.personas) {
+    if (viewer === 'owner' || viewer === 'other' || viewer === 'anonymous') visits.push({ viewer });
+  }
+  if (spec.id === 'everything-and-filters' || spec.id === 'offer-management')
+    visits.push({ viewer: 'owner', phone: true });
+  for (const { viewer, phone } of visits) {
     const page = await viewers[viewer].newPage();
+    let command = `served page as ${viewer}`;
     try {
-      for (const template of templates) {
+      if (phone) await page.setViewportSize({ width: 390, height: 844 });
+      for (const template of phone ? templates.slice(0, 1) : templates) {
         const path = expandPath(template, identities);
-        if (!path) continue;
-        const opened = await openPage(page, stack, path);
-        pages.push({ path, viewer, observed: opened });
-        const mismatch = pageMismatch(opened, path, viewer, stack);
-        if (mismatch) {
-          return {
-            pages,
-            failure: {
-              command: `GET ${localize(path)} as ${viewer}`,
-              expected: 'intended served page',
-              observed: mismatch,
-            },
-          };
+        const visit = { path: phone ? `${path}#phone-390` : path, viewer };
+        command = `GET ${localize(visit.path)} as ${viewer}`;
+        if (path.includes(':id')) throw new VisitFailure('missing native identity');
+        const observed = await openPage(page, stack, path, viewer, identities);
+        pages.push({ ...visit, observed });
+        if (
+          spec.id === 'owned-use' &&
+          viewer === 'owner' &&
+          (path === `/orders/${identities.orderId}` || path === `/entitlements/${identities.entitlementId}`)
+        ) {
+          command = `open edition and return to ${localize(path)}`;
+          if (!identities.offer) throw new VisitFailure('missing purchased edition');
+          const reader = await visitEdition(page, stack, path, identities.offer);
+          pages.push({ path: reader.readerPath, viewer, observed: reader });
         }
       }
     } catch (error) {
+      // Playwright errors can include a protected text locator or a full authorization URL.
       return {
         pages,
         failure: {
-          command: `served page as ${viewer}`,
-          expected: 'page opens',
-          observed: error instanceof Error ? error.message : String(error),
+          command,
+          expected: 'intended served page and viewer access',
+          observed:
+            error instanceof VisitFailure ? error.message : error instanceof Error ? error.name : 'visit failed',
         },
       };
     } finally {
       await page.close();
     }
   }
-  if (spec.id === 'everything-and-filters' || spec.id === 'offer-management') {
-    const phonePage = await phone.newPage();
-    try {
-      const path = expandPath(templates[0] ?? spec.pages[0]!, identities);
-      if (path) {
-        const opened = await openPage(phonePage, stack, path);
-        pages.push({ path: `${path}#phone-390`, viewer: 'owner', observed: opened });
-        const mismatch = pageMismatch(opened, path, 'owner', stack);
-        if (mismatch) {
-          return {
-            pages,
-            failure: {
-              command: `GET ${localize(path)} phone-390`,
-              expected: 'intended served page',
-              observed: mismatch,
-            },
-          };
-        }
-      }
-    } finally {
-      await phonePage.close();
-    }
-  }
   return { pages };
 }
 
 async function main() {
-  const stack = stackOrigins();
+  const stack = walkSiteOrigins();
   const revision = sourceRevision();
   const started = Date.now();
   const utc = new Date().toISOString();
   await mkdir(evidenceDir, { recursive: true, mode: 0o700 });
   await mkdir('/tmp/rw', { recursive: true, mode: 0o700 });
 
-  let rows: JourneyWalkRow[] = [];
+  const rows: JourneyWalkRow[] = [];
   let frontends: Awaited<ReturnType<typeof startSeededFrontends>> | undefined;
   let browser: Browser | undefined;
   try {
     await waitUntilActiveRelease(stack.kernel);
-    await retireDevelopmentSeedState(root);
-    await waitUntilIdentityCaughtUp();
-    await child(['bun', 'services/auth/scripts/dev-stack.ts', 'persona'], 'persona');
-    const env = await seedEnv(stack);
+    await waitForSeedIdentity();
+    const env = assignedEnv({ ...(await walkSeedEnvironment()), KERNEL_PORT: new URL(stack.kernel).port });
     await waitUntilImportReady(stack.kernel, env);
     await seedCatalog(stack, env);
     frontends = await startSeededFrontends();
-    const showcase = await readShowcase();
-    const keys = JSON.parse(await readFile(join(root, '.temp/local-stack/keys.json'), 'utf8')) as { password: string };
+    const showcase = await readWalkShowcase();
+    let password: string;
+    try {
+      password = JSON.parse(await readFile(join(root, '.temp/local-stack/keys.json'), 'utf8')).password;
+      if (typeof password !== 'string' || !password) throw new Error();
+    } catch {
+      throw new Error('Missing or invalid walk developer credentials');
+    }
     browser = await chromium.launch({ headless: true, env: { ...process.env, TMPDIR: '/tmp/rw' } });
     const anonymousContext = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 900 } });
     const identities: WalkIdentities = {
       workId: showcase.workId,
-      collectionId: showcase.collectionId,
-      offerId: showcase.offerId,
+      ...(showcase.collections[0] ? { collectionId: showcase.collections[0].id } : {}),
     };
 
     // Public/anonymous pages run before any website sign-in.
@@ -558,25 +433,24 @@ async function main() {
     try {
       const publicPaths = [
         `/subjects/${showcase.workId}`,
-        ...(showcase.collectionId ? [`/collections/${showcase.collectionId}`] : []),
+        ...(identities.collectionId ? [`/collections/${identities.collectionId}`] : []),
         ...(showcase.offerId ? [`/offers/${showcase.offerId}`] : []),
       ];
       for (const path of publicPaths) {
-        const opened = await openPage(anonymousPage, stack, path);
-        const mismatch = pageMismatch(opened, path, 'anonymous', stack);
-        if (mismatch) throw new Error(`anonymous ${path}: ${mismatch}`);
+        try {
+          await openPage(anonymousPage, stack, path, 'anonymous', identities);
+        } catch (error) {
+          throw new Error(`anonymous ${path}: ${error instanceof VisitFailure ? error.message : 'visit failed'}`);
+        }
       }
     } finally {
       await anonymousPage.close();
     }
 
-    const ownerToken = await accessToken(stack, 'developer@rezics.test', keys.password);
+    const seller = { email: 'developer@rezics.test', password };
+    const developer = await walkWebsiteIdentity(stack, seller);
+    if (developer.accountId !== env.REZICS_DEV_PERSONA_ACCOUNT) throw new Error('Unexpected seller identity');
     const kernel = createWalkKernel(stack.kernel);
-    const owner: WalkAccount = {
-      bearer: ownerToken,
-      accountId: accountFromBearer(ownerToken),
-      handle: 'developer',
-    };
     const member = {
       handle: `walk-${randomBytes(3).toString('hex')}`,
       email: `walk.member.${randomBytes(4).toString('hex')}@rezics.test`,
@@ -590,43 +464,53 @@ async function main() {
     const developerContext = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 900 } });
     const memberContext = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 900 } });
     const otherContext = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 900 } });
-    const phoneContext = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } });
     const developerPage = await developerContext.newPage();
     const memberPage = await memberContext.newPage();
     const otherPage = await otherContext.newPage();
-    await signIn(developerPage, stack, { email: 'developer@rezics.test', password: keys.password });
-    await signUp(memberPage, stack, member);
-    await signUp(otherPage, stack, otherAccount);
-    await signIn(memberPage, stack, member);
-    await signIn(otherPage, stack, otherAccount);
-    await developerPage.close();
-    const memberToken = await accessToken(stack, member.email, member.password);
-    const otherToken = await accessToken(stack, otherAccount.email, otherAccount.password);
-    const ctx = {
-      kernel,
-      revision,
-      owner,
-      other: { bearer: otherToken, accountId: accountFromBearer(otherToken), handle: otherAccount.handle },
-      identities,
-    };
-    const memberCtx = {
-      ...ctx,
-      owner: { bearer: memberToken, accountId: accountFromBearer(memberToken), handle: member.handle },
-      other: { bearer: otherToken, accountId: accountFromBearer(otherToken), handle: otherAccount.handle },
-    };
-    const viewers: Record<Viewer, BrowserContext> = {
-      owner: memberContext,
-      other: otherContext,
-      anonymous: anonymousContext,
-    };
-
-    for (const spec of FIRST_PUBLIC_JOURNEYS) {
-      const native = await runJourney(COMMERCE_JOURNEYS.has(spec.id) ? ctx : memberCtx, spec.id);
-      const pageViewers: Record<Viewer, BrowserContext> = {
-        ...viewers,
-        owner: COMMERCE_JOURNEYS.has(spec.id) ? developerContext : memberContext,
-      };
-      const reviewed = await reviewJourneyPages(spec, native, identities, stack, pageViewers, phoneContext);
+    let memberId: string;
+    let otherId: string;
+    try {
+      await signInWalkReader(developerPage, stack, seller);
+      memberId = await registerWalkReader(memberPage, stack, member);
+      otherId = await registerWalkReader(otherPage, stack, otherAccount);
+      await signInWalkReader(memberPage, stack, member);
+      await signInWalkReader(otherPage, stack, otherAccount);
+    } catch {
+      throw new Error('Could not establish the seller, Library and buyer browser sessions');
+    }
+    await Promise.all([developerPage.close(), memberPage.close(), otherPage.close()]);
+    const memberIdentity = await walkWebsiteIdentity(stack, member);
+    const otherIdentity = await walkWebsiteIdentity(stack, otherAccount);
+    if (
+      memberId !== memberIdentity.accountId ||
+      otherId !== otherIdentity.accountId ||
+      new Set([developer.accountId, memberId, otherId]).size !== 3
+    )
+      throw new Error('Commerce requires three separate accounts');
+    const sellerVisit = { identity: developer, context: developerContext };
+    const buyerVisit = { identity: otherIdentity, context: otherContext };
+    const libraryVisit = { identity: memberIdentity, context: memberContext };
+    // The buyer also exercises foreign Library reads. Suspend only after those visits.
+    const plan = [...FIRST_PUBLIC_JOURNEYS].sort(
+      (a, b) => Number(a.id === 'financial-lifecycle') - Number(b.id === 'financial-lifecycle'),
+    );
+    for (const spec of plan) {
+      const buyer = buyerJourneys.has(spec.id);
+      const owner = buyer ? buyerVisit : sellerJourneys.has(spec.id) ? sellerVisit : libraryVisit;
+      const lifecycle = spec.id === 'financial-lifecycle';
+      const other = lifecycle ? sellerVisit : buyer ? libraryVisit : buyerVisit;
+      const review = (pages: readonly string[]) =>
+        reviewJourneyPages(spec, pages, identities, stack, {
+          owner: owner.context,
+          other: other.context,
+          anonymous: anonymousContext,
+        });
+      const living = lifecycle ? await review(spec.pages) : undefined;
+      const native = await runJourney(
+        { kernel, revision, owner: owner.identity, other: other.identity, identities },
+        spec.id,
+      );
+      const reviewed = living ?? (await review(native.pages));
       const row: JourneyWalkRow = {
         ...native,
         evidence: `.temp/commerce-walk/${spec.id}.json`,
@@ -641,14 +525,16 @@ async function main() {
       );
     }
   } catch (error) {
-    if (rows.length === 0)
-      rows = failSetup(revision, utc, Math.round((Date.now() - started) / 1000), 'seeded walk setup', error);
+    const stage = rows.length ? 'interrupted walk' : 'seeded walk setup';
+    const failed = failSetup(revision, utc, Math.round((Date.now() - started) / 1000), stage, error);
+    rows.push(...failed.filter((failure) => !rows.some((row) => row.journey === failure.journey)));
   } finally {
     await browser?.close();
     await frontends?.stop();
   }
 
-  const report = summarizeWalk(revision, rows);
+  const ordered = FIRST_PUBLIC_JOURNEYS.map((spec) => rows.find((row) => row.journey === spec.id)!);
+  const report = summarizeWalk(revision, ordered);
   await writeFile(
     join(evidenceDir, 'results.json'),
     `${JSON.stringify({ stack, report: publicFields(report) }, null, 2)}\n`,

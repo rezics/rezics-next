@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState } from 'react';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { m } from '../paraglide/messages.js';
@@ -222,7 +223,9 @@ function CitationCheck({
         setOpen(event.currentTarget.open);
       }}
     >
-      <summary className="cursor-pointer underline underline-offset-4">{m.library_my_ratings_review_original()}</summary>
+      <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center underline underline-offset-4">
+        {m.library_my_ratings_review_original()}
+      </NativeDisclosureSummary>
       {open ? (
         <div className="space-y-1 py-2" role="status">
           {result?.question.retired ? <p>{m.subject_community_retired_question()}</p> : null}
@@ -334,6 +337,7 @@ function QuestionSelection({
         </label>
       )}
       {disabled ? null : <ReviewPageControls {...options} label={m.home_question_label()} />}
+      {choice && !current && !disabled ? <p role="status">{m.subject_rating_control_reading()}</p> : null}
       {current?.failed ? (
         <p role="alert">{m.thread_review_vote_read_failed()}</p>
       ) : current && !current.vote ? (
@@ -359,12 +363,15 @@ function QuestionSelection({
           type="button"
           variant="link"
           disabled={disabled}
+          aria-disabled={!current}
+          className="h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere"
           onClick={() => {
+            if (!current) return;
             setRead(undefined);
             setAttempt((n) => n + 1);
           }}
         >
-          {m.library_my_ratings_review_original()}
+          {current?.failed ? m.thread_review_vote_retry() : m.library_my_ratings_review_original()}
         </Button>
       ) : null}
     </div>

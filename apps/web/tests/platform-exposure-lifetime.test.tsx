@@ -427,7 +427,7 @@ test('production route and page retire reader-bound work without losing same-own
   await act(async () => root.render(app()));
   expect(container.textContent).not.toContain('late');
   expect(container.textContent).not.toContain('search');
-  expect(container.textContent).toContain(m.exposure_current_unavailable());
+  expect(container.textContent).not.toContain(m.exposure_grants_link());
 
   await act(async () => root.unmount());
 });
@@ -452,7 +452,8 @@ test('an expired continuation can restart the same visit at its first-page limit
   await click(button(container, m.exposure_first_page()));
   expect(readCalls[1]!.query).toEqual({ limit: 20 });
   await resolveRead(1, envelope(subjectA, 'collections'));
-  expect(container.textContent).toContain(m.exposure_current_page());
+  expect(container.textContent).toContain(m.exposure_grants_link());
+  expect(container.textContent).not.toContain(m.exposure_first_page());
   expect(container.textContent).not.toContain(m.exposure_invalid_cursor());
 
   await act(async () => root.unmount());
