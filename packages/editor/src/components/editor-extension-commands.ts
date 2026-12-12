@@ -1,0 +1,173 @@
+import type { Editor } from '@tiptap/core';
+import { closeHistory } from '@tiptap/pm/history';
+import { Fragment, type Node } from '@tiptap/pm/model';
+import { TextSelection, type Selection, type Transaction } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
+import type { ReactNode } from 'react';
+import type {
+  DocumentExtensionContext,
+  DocumentExtensionInput,
+  DocumentExtensionOccurrence,
+} from './document-extension.ts';
+import { currentMediaPosition, type MediaEditTarget } from './editor-media-commands.ts';
+import { editorSnapshot } from './rich-text-editor-snapshot.ts';
+import { slashPluginKey } from './editor-slash-menu.tsx';
+
+export type EditorExtensionControls = Readonly<{
+  editable: boolean;
+  update: (payload: unknown, fallback: string) => boolean;
+  remove: () => boolean;
+}>;
+
+export type EditorExtensionRenderer = (
+  occurrence: DocumentExtensionOccurrence,
+  controls: EditorExtensionControls,
+) => ReactNode;
+
+export type EditorExtensionTools = Readonly<{
+  insert: (input: DocumentExtensionInput) => boolean;
+  /** A pending typed shortcut. Cancelling it leaves the author's text in place. */
+  request: number | null;
+  dismiss: () => void;
+  context: DocumentExtensionContext;
+}>;
+
+export type ExtensionRequest = {
+  id: number;
+  doc: Node;
+  selection: Selection;
+  from: number;
+  to: number;
+};
+
+/** Host shortcuts are literal tokens, never regular expressions or arbitrary input rules. */
+export function extensionShortcut(
+  view: EditorView,
+  from: number,
+  to: number,
+  text: string,
+  defaultInsert: () => Transaction,
+  shortcuts: readonly string[],
+  open: (range: Omit<ExtensionRequest, 'id'>) => void,
+): boolean {
+  if (!view.editable || view.composing || from !== to || !text || !view.state.schema.nodes.extensionInline)
+    return false;
+  const { $from, empty } = view.state.selection;
+  if (!empty || $from.pos !== from || !$from.parent.isTextblock || $from.parent.type.name === 'codeBlock') return false;
+  if ((view.state.storedMarks ?? $from.marks()).some((mark) => ['code', 'link'].includes(mark.type.name))) return false;
+  const token = shortcuts.find((shortcut) => {
+    if (!shortcut || !shortcut.endsWith(text)) return false;
+    const prefix = shortcut.length - text.length;
+    const start = $from.parentOffset - prefix;
+    if (start < 0) return false;
+    const before = $from.parent.textBetween(Math.max(0, start - 1), $from.parentOffset, '', '\ufffc');
+    if (start > 0 && (before[0] === '\\' || (shortcut.startsWith('/') && !/^\s/.test(before)))) return false;
+    return before.slice(start > 0 ? 1 : 0) === shortcut.slice(0, prefix);
+  });
+  if (!token) return false;
+  // Apply the native text input first. A declined or dismissed request must keep the complete literal.
+  view.dispatch(defaultInsert().setMeta(slashPluginKey, { exit: true }));
+  const { doc, selection } = view.state;
+  const end = from + text.length;
+  const start = end - token.length;
+  if (selection.empty && selection.from === end && doc.textBetween(start, end, '', '\ufffc') === token)
+    open({ doc, selection, from: start, to: end });
+  return true;
+}
+
+export function currentExtensionRequest(editor: Editor, request: ExtensionRequest): boolean {
+  return editor.state.doc === request.doc && editor.state.selection.eq(request.selection);
+}
+
+function apply(editor: Editor, transaction: Transaction): boolean {
+  if (!transaction.docChanged) return false;
+  try {
+    editorSnapshot(transaction.doc, 'blocks');
+  } catch {
+    return false;
+  }
+  const before = editor.state.doc;
+  editor.view.dispatch(closeHistory(transaction));
+  return editor.state.doc !== before;
+}
+
+/** Keep a text caret after the block, including a previously unfocused, empty reply. */
+function insertBlock(transaction: Transaction, block: Node): boolean {
+  const { $from } = transaction.selection;
+  if (!$from.parent.isTextblock) return false;
+  const parent = $from.node(-1);
+  const index = $from.index(-1);
+  if (!$from.parentOffset && parent.canReplaceWith(index, index, block.type)) {
+    transaction.insert($from.before(), block);
+    transaction.setSelection(TextSelection.create(transaction.doc, $from.pos + block.nodeSize));
+    return true;
+  }
+  const paragraph = block.type.schema.nodes.paragraph!;
+  if ($from.parentOffset < $from.parent.content.size) {
+    const attrs = { ...$from.parent.attrs, id: crypto.randomUUID() };
+    transaction.split($from.pos, 1, [{ type: $from.parent.type, attrs }]);
+    transaction.insert($from.pos + 1, block);
+    transaction.setSelection(TextSelection.create(transaction.doc, $from.pos + 2 + block.nodeSize));
+    return true;
+  }
+  const tail = paragraph.create({
+    id: crypto.randomUUID(),
+    lang: $from.parent.attrs.lang,
+    dir: $from.parent.attrs.dir,
+  });
+  const content = Fragment.from([block, tail]);
+  if (!parent.canReplace(index + 1, index + 1, content)) return false;
+  transaction.insert($from.after(), content);
+  transaction.setSelection(TextSelection.create(transaction.doc, $from.after() + block.nodeSize + 1));
+  return true;
+}
+
+export function insertExtension(
+  editor: Editor,
+  input: DocumentExtensionInput,
+  isCurrent: () => boolean,
+  request?: ExtensionRequest | null,
+): boolean {
+  if (!isCurrent() || editor.isDestroyed || !editor.isEditable || editor.view.composing) return false;
+  if (request && !currentExtensionRequest(editor, request)) return false;
+  const { selection, schema, tr } = editor.state;
+  const { inline, definition, version, payload, fallback } = input;
+  const type = schema.nodes[inline ? 'extensionInline' : 'extensionBlock'];
+  if (!type || !(selection instanceof TextSelection) || !selection.$from.sameParent(selection.$to)) return false;
+  if (selection.$from.parent.type.name === 'codeBlock') return false;
+  try {
+    const node = type.create({ id: crypto.randomUUID(), definition, version, payload, fallback });
+    if (request) tr.delete(request.from, request.to);
+    if (inline) {
+      if (!tr.selection.$from.parent.type.contentMatch.matchType(type)) return false;
+      const { $from, $to } = tr.selection;
+      const marks = tr.storedMarks ?? $from.marksAcross($to) ?? $from.marks();
+      tr.replaceSelectionWith(node.mark(marks.filter((mark) => !['code', 'link'].includes(mark.type.name))), false);
+    } else {
+      if (!tr.selection.empty) tr.deleteSelection();
+      if (!insertBlock(tr, node)) return false;
+    }
+  } catch {
+    return false;
+  }
+  return apply(editor, tr.scrollIntoView());
+}
+
+export function extensionControls(target: MediaEditTarget, isCurrent: () => boolean): EditorExtensionControls {
+  const { editor, node } = target;
+  const editable = editor.isEditable;
+  const position = () => (editable ? currentMediaPosition(target, isCurrent) : null);
+  return {
+    editable,
+    update(payload, fallback) {
+      const pos = position();
+      if (pos === null) return false;
+      return apply(editor, editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, payload, fallback }));
+    },
+    remove() {
+      const pos = position();
+      if (pos === null) return false;
+      return apply(editor, editor.state.tr.delete(pos, pos + node.nodeSize));
+    },
+  };
+}

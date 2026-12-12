@@ -1,5 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+
+// Hidden text still reserves space. Interactive children must wait for the deliberate reveal.
+export const ConcealedSpoiler = createContext(false);
 
 const useIsoLayoutEffect = typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -53,7 +56,7 @@ export function DocumentSpoiler({
       }}
     >
       <span aria-hidden="true" style={{ visibility: 'hidden' }}>
-        {children}
+        <ConcealedSpoiler.Provider value>{children}</ConcealedSpoiler.Provider>
       </span>
     </Button>
   );
