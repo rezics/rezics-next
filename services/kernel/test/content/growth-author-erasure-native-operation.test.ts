@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { createInitiatorRestorer } from '../../src/access/durable-initiator.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { erasePostLogicalPageAsInitiator, type ErasureInitiator } from '../../src/content/erase-post.ts';
-import { readErasureInitiator } from '../../src/content/erasure-initiator.ts';
+import { readErasureInitiatorSnapshot } from './support/erasure-initiator-reader.ts';
 import {
   pageAuthorErasurePosts,
   nullErasedRevisionPage,
@@ -95,17 +95,7 @@ function nativeInitiator(
     restorer: createInitiatorRestorer({
       pool: db.pool,
       access: f.system.access,
-      readOperation: async (client, operation, time) => {
-        await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-        try {
-          const record = await readErasureInitiator(client, operation, time);
-          await client.query('COMMIT');
-          return record;
-        } catch (error) {
-          await client.query('ROLLBACK');
-          throw error;
-        }
-      },
+      readOperation: readErasureInitiatorSnapshot,
       readConsent: ({ actorAccountId, clientId }) => f.consent.readCurrentConsent({ actorAccountId, clientId }),
     }),
   };
