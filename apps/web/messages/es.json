@@ -12384,6 +12384,8 @@
   "rwfieldwhy_open": "Ver este valor en las fuentes actuales",
   "rwfieldwhy_return": "Volver a la revisión del valor",
   "rwfieldwhy_unavailable": "Este valor ha cambiado o no está disponible en esta vista. Las fuentes actuales se muestran a continuación.",
+  "rwfollowdesk_links": "Explorar «{title}»",
+  "rwfollowdesk_title": "Entradas que sigues",
   "rwfootlocate_missing": "Cambios guardados. El registro actualizado no aparece en esta página.",
   "rwfootlocate_saved": "Cambios guardados.",
   "rwfootlocate_show": "Ver el registro actualizado",

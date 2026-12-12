@@ -1,6 +1,6 @@
 import { realmHomePath } from '../../community/realm-destination';
 import * as v from 'valibot';
-import { subjectHref } from '../../subject/subject-href';
+import { subjectHref, subjectUrlForView } from '../../subject/subject-href';
 import type { MineFollow } from '../mine-following';
 import type { SelectedRealm } from './realm-reader';
 
@@ -57,6 +57,26 @@ export function suppliedDestination(follow: MineFollow, title: string, locale: s
   )
     return null;
   return { kind: 'realm', href: `/${encodeURIComponent(locale)}${realmHomePath(supplied.realmId, supplied.address)}` };
+}
+
+/** The inspection reuses a disclosed entry address. Account attribution supplies no editorial target. */
+export function followedEntryLinks(follow: MineFollow, destination: FollowingDestination | null) {
+  if (
+    destination?.kind !== 'subject' ||
+    follow.state !== 'following' ||
+    follow.targetType !== 'subject' ||
+    !follow.target ||
+    follow.target.accountKind ||
+    follow.target.id !== follow.targetId ||
+    !v.is(uuid, follow.targetId)
+  )
+    return null;
+  return {
+    history: subjectUrlForView(destination, 'changes'),
+    discussion: subjectUrlForView(destination, 'discussion'),
+    sources: subjectUrlForView(destination, 'sources'),
+    proposals: subjectUrlForView(destination, 'details') + '#candidate-review',
+  };
 }
 
 /** A selected native read confirms the FULL page's supplied destination before inspection uses it. */

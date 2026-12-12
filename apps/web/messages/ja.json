@@ -12384,6 +12384,8 @@
   "rwfieldwhy_open": "現在の出典ページでこの値を確認",
   "rwfieldwhy_return": "値の確認に戻る",
   "rwfieldwhy_unavailable": "この値は変更されたか、この画面では表示できません。現在の出典を以下に示します。",
+  "rwfollowdesk_links": "「{title}」を詳しく見る",
+  "rwfollowdesk_title": "フォロー中の項目",
   "rwfootlocate_missing": "変更を保存しました。更新した記録はこのページに表示されていません。",
   "rwfootlocate_saved": "変更を保存しました。",
   "rwfootlocate_show": "更新した記録を表示",

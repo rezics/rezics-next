@@ -5,6 +5,12 @@ control and page refresh remain independent controls. Native kind stays visible,
 exposure withdrawal and return suspension explain why opening is unavailable without changing the follow. Inspection
 groups exact references, follow source and command meaning in a disclosure. The installed FULL target has no
 description field; only a deliberate current Realm read supplies its summary. No row enrichment is added.
+Encyclopedia links to `/library/following?kind=subject` for a signed-in reader with the list operation.
+Inspecting a disclosed Subject with a matching native ID offers its history, discussion, sources and proposal
+review. These links share the existing Following return and contain only the canonical Subject address, view
+and optional public review fragment. The destination admits each visit independently. A follow has no unread
+change count or review grant. Account attribution and missing or mismatched rows offer no editorial shortcuts.
+
 The shared [ContentItem](../../../../../packages/ui/src/components/content-item.md) slots own the row layout.
 `following-target-reading.test.tsx` covers supplied identities, independent opening, current Realm prose and the
 reference disclosure. `following-reading-return.test.tsx` covers kind-bound return suspension and retirement.

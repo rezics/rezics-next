@@ -12384,6 +12384,8 @@
   "rwfieldwhy_open": "在当前来源中查看此值",
   "rwfieldwhy_return": "返回值审核",
   "rwfieldwhy_unavailable": "此值已更改，或在此视图中不可用。下方显示当前的来源。",
+  "rwfollowdesk_links": "探索“{title}”",
+  "rwfollowdesk_title": "你关注的条目",
   "rwfootlocate_missing": "已保存更改。更新后的足迹未显示在本页。",
   "rwfootlocate_saved": "已保存更改。",
   "rwfootlocate_show": "查看更新后的足迹",

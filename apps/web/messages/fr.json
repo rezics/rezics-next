@@ -12384,6 +12384,8 @@
   "rwfieldwhy_open": "Voir cette valeur dans les sources actuelles",
   "rwfieldwhy_return": "Revenir à l’examen de la valeur",
   "rwfieldwhy_unavailable": "Cette valeur a changé ou n’est pas disponible dans cette vue. Les sources actuelles figurent ci-dessous.",
+  "rwfollowdesk_links": "Explorer « {title} »",
+  "rwfollowdesk_title": "Fiches suivies",
   "rwfootlocate_missing": "Modifications enregistrées. L’entrée mise à jour ne figure pas sur cette page.",
   "rwfootlocate_saved": "Modifications enregistrées.",
   "rwfootlocate_show": "Voir l’entrée mise à jour",
