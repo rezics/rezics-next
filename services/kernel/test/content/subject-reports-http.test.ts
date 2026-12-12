@@ -5,7 +5,7 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { resourceAuthorization } from '../../src/access/resource-authorization.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { globalContextAnchor } from '../../src/semantic/context.ts';
@@ -268,11 +268,11 @@ test('catalogue keysets are bounded, credential/scope bound and require current 
     ).response.status,
   ).toBe(404);
   await fixture.grant(fixture.principal, 'moderation:read_reports', globalContextAnchor.resource);
-  const paths = (openApiDocument(app) as any).paths;
-  expect(paths['/v1/reports'].post['x-resource-types']).toContain('semantic.subject');
-  expect(paths['/v1/subjects/{id}/reports'].get.operationId).toBe('subject_report.list');
-  expect(paths['/v1/subjects/{id}/reports'].get['x-resource-types']).toEqual(['semantic.subject']);
-  expect(paths['/v1/catalogue/reports'].get.operationId).toBe('catalogue_report.list');
+  const { paths } = committedOpenApi();
+  expect(paths['/v1/reports']?.post?.['x-resource-types']).toContain('semantic.subject');
+  expect(paths['/v1/subjects/{id}/reports']?.get?.operationId).toBe('subject_report.list');
+  expect(paths['/v1/subjects/{id}/reports']?.get?.['x-resource-types']).toEqual(['semantic.subject']);
+  expect(paths['/v1/catalogue/reports']?.get?.operationId).toBe('catalogue_report.list');
 });
 
 test('visibility reductions action pending reports, repair late projection after restore and conceal unreadable targets', async () => {
