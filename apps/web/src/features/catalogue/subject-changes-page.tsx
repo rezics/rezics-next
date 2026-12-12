@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type M
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Link2 } from 'lucide-react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { SubjectFrame, ViewHeading } from '../pages/subject-frame';
 import { viewTabLabels } from '../pages/route-support';
@@ -13,8 +14,10 @@ import {
   appendChangePage,
   firstChangePage,
   saveSubjectChangesReturn,
+  subjectRevisionHref,
   type ChangePageHistory,
   type SubjectChangesReturn,
+  type SubjectRevisionAddress,
 } from './subject-changes-navigation';
 import { m } from '../../paraglide/messages.js';
 import {
@@ -42,6 +45,7 @@ type Props = {
   rootRef?: Ref<HTMLElement>;
   focusResult?: FocusResult | undefined;
   state: ChangesState;
+  exact?: SubjectRevisionAddress;
   currentPageHasAdoptions?: boolean | undefined;
   onFilterChange?: () => void;
   locale: string;
@@ -218,6 +222,7 @@ function RevisionFilters({
 /** Shared subject frame and controls; no historical payload, actor or raw identifier is rendered. */
 export function SubjectChangesPage({
   state,
+  exact,
   currentPageHasAdoptions,
   onFilterChange,
   locale,
@@ -244,10 +249,18 @@ export function SubjectChangesPage({
   const activeFilter = relationSelection ? 'all' : filter;
   const adoptionsOnly = activeFilter === 'adoptions' && !!page?.revisions.length;
   const revisions = matchingRows(page?.revisions ?? [], activeFilter);
-  const showSelection = state.selected !== undefined && revisions.some((row) => row.revision === state.selected);
+  const showSelection =
+    state.selected !== undefined &&
+    (exact
+      ? page?.id === exact.id && state.selected === exact.revision
+      : revisions.some((row) => row.revision === state.selected));
   const selected = showSelection ? state.selected : undefined;
   const detailState = showSelection ? state.detail : undefined;
-  const detail = detailState?.kind === 'ready' ? detailState.detail : undefined;
+  const detail =
+    detailState?.kind === 'ready' && detailState.detail.id === page?.id && detailState.detail.revision === selected
+      ? detailState.detail
+      : undefined;
+  const permalink = !exact && page && detail ? subjectRevisionHref(page, locale, detail) : undefined;
   const reading =
     detail?.summary.kind === 'candidate' || detail?.summary.kind === 'decision' ? detail.summary.reading : undefined;
   const emptyAdoptionPage = adoptionsOnly && (currentPageHasAdoptions === false || revisions.length === 0);
@@ -364,7 +377,7 @@ export function SubjectChangesPage({
             detail={detail}
             revision={detail.revision}
             locale={locale}
-            pageHref={page?.href}
+            pageHref={exact ? undefined : page?.href}
             onReviewCandidate={onReviewCandidate}
             currentOperations={state.currentOperations ?? detailState?.currentOperations}
             onCorrectCurrent={onCorrectCurrent}
@@ -397,18 +410,33 @@ export function SubjectChangesPage({
               <a className={currentLinkClassName} href={page.href}>
                 {m.changes_current({}, o)}
               </a>
+              {exact && (
+                <a className={currentLinkClassName} href={`${page.href}/changes`}>
+                  {m.changes_return_to_changes({}, o)}
+                </a>
+              )}
             </nav>
           }
         />
       )}
       <header className="space-y-2">
-        <ViewHeading label={m.changes_title({}, o)} headingClassName="font-sans" />
-        <p className="max-w-prose text-sm text-muted-foreground">{m.wikitimeline_intro({}, o)}</p>
+        <ViewHeading
+          label={exact ? m.changes_explanation({}, o) : m.changes_title({}, o)}
+          headingClassName="font-sans"
+        />
+        {!exact && <p className="max-w-prose text-sm text-muted-foreground">{m.wikitimeline_intro({}, o)}</p>}
       </header>
       {!page && currentHref && (
-        <a className={`${currentLinkClassName} text-sm text-primary`} href={currentHref}>
-          {m.changes_current({}, o)}
-        </a>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-5 text-sm text-primary">
+          <a className={currentLinkClassName} href={currentHref}>
+            {m.changes_current({}, o)}
+          </a>
+          {exact && state.failure && (
+            <a className={currentLinkClassName} href="./changes">
+              {m.changes_return_to_changes({}, o)}
+            </a>
+          )}
+        </div>
       )}
       {state.loading === 'list' && <p role="status">{m.changes_loading({}, o)}</p>}
       {historyTruncated && <p role="status">{m.changes_history_truncated({}, o)}</p>}
@@ -440,7 +468,8 @@ export function SubjectChangesPage({
           )}
         </div>
       )}
-      {page && (
+      {page && exact && showSelection && explanation}
+      {page && !exact && (
         <div className="min-w-0">
           <section className="min-w-0 space-y-3" aria-label={m.changes_revisions({}, o)}>
             <ContentItemHeading level={2} className="text-xl font-semibold">
@@ -496,7 +525,17 @@ export function SubjectChangesPage({
                         <span className="min-w-0 text-sm font-medium">{revisionKind(row.kind, locale)}</span>
                       </span>
                     </Button>
-                    {selected === row.revision && explanation}
+                    {selected === row.revision && (
+                      <div className="min-w-0">
+                        {explanation}
+                        {permalink && (
+                          <a href={permalink} className={`${currentLinkClassName} gap-2 text-sm text-primary`}>
+                            <Link2 aria-hidden="true" className="size-4 shrink-0" />
+                            {m.rwhistref_link({ revision: String(row.revision) }, o)}
+                          </a>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </li>
               ))}
@@ -520,11 +559,14 @@ export function SubjectChanges(props: {
   locale: string;
   transport: ChangesTransport;
   currentHref?: string;
+  exact?: SubjectRevisionAddress;
   lease?: CandidateSessionLease;
   initialReturn?: SubjectChangesReturn;
   relationSelection?: RelationHistorySelection;
 }) {
-  const work = useCatalogueLifetime(JSON.stringify([props.locale, props.currentHref]));
+  const work = useCatalogueLifetime(
+    JSON.stringify([props.locale, props.currentHref, props.exact?.id, props.exact?.revision]),
+  );
   return <SubjectChangesReader key={work.generation} {...props} work={work} />;
 }
 
@@ -532,6 +574,7 @@ function SubjectChangesReader({
   locale,
   transport,
   currentHref,
+  exact,
   lease,
   initialReturn,
   relationSelection,
@@ -540,6 +583,7 @@ function SubjectChangesReader({
   locale: string;
   transport: ChangesTransport;
   currentHref?: string;
+  exact?: SubjectRevisionAddress;
   lease?: CandidateSessionLease;
   initialReturn?: SubjectChangesReturn;
   relationSelection?: RelationHistorySelection;
@@ -623,7 +667,7 @@ function SubjectChangesReader({
   }
   useEffect(() => {
     mounted.current = true;
-    if (initialReturn) void restore(initialReturn);
+    if (initialReturn && !exact) void restore(initialReturn);
     else void load();
     return () => {
       mounted.current = false;
@@ -658,6 +702,17 @@ function SubjectChangesReader({
     try {
       const result = await currentTransport.current.list(cursor, session.current);
       if (!operation.current()) return;
+      if (exact && result.kind === 'ready') {
+        // A linked revision can predate this window. Never follow private cursors to locate it.
+        if (!subjectRevisionHref(result.page, locale, exact)) {
+          finish({ type: 'list', result: { kind: 'invalid' }, more: false });
+          return;
+        }
+        session.current = result.session;
+        dispatch({ type: 'list', result, more: false });
+        await readDetail(exact.revision, operation, explicit);
+        return;
+      }
       if (result.kind === 'ready') {
         session.current = result.session ?? session.current;
         if (cursor === undefined && !explicit) {
@@ -683,24 +738,31 @@ function SubjectChangesReader({
     }
   }
   async function select(revision: number, event?: ChangeAction) {
-    if (!latest.current.page?.revisions.some((row) => row.revision === revision)) return;
+    const page = latest.current.page;
+    if (!page) return;
+    if (exact) {
+      if (page.id !== exact.id || revision !== exact.revision) return;
+    } else if (!page.revisions.some((row) => row.revision === revision)) return;
     const operation = begin(event);
     if (!operation) return;
+    try {
+      await readDetail(revision, operation, true);
+    } finally {
+      operation.finish();
+    }
+  }
+  async function readDetail(revision: number, operation: { current: () => boolean }, explicit: boolean) {
     dispatch({ type: 'detail-start', revision });
     try {
       const result = await currentTransport.current.detail(revision, session.current);
       if (!operation.current()) return;
       if (result.kind === 'ready') session.current = result.session ?? session.current;
       dispatch({ type: 'detail', result });
-      setFocusResult({ kind: 'detail' });
     } catch {
-      if (operation.current()) {
-        dispatch({ type: 'detail', result: { kind: 'unavailable' } });
-        setFocusResult({ kind: 'detail' });
-      }
-    } finally {
-      operation.finish();
+      if (!operation.current()) return;
+      dispatch({ type: 'detail', result: { kind: 'unavailable' } });
     }
+    if (explicit) setFocusResult({ kind: 'detail' });
   }
   async function restore(visit: SubjectChangesReturn) {
     const operation = begin();
@@ -815,6 +877,7 @@ function SubjectChangesReader({
       focusResult={focusResult}
       onFilterChange={() => setFocusResult(undefined)}
       state={state}
+      {...(exact ? { exact } : {})}
       currentPageHasAdoptions={currentPageHasAdoptions}
       locale={locale}
       historyTruncated={historyTruncated}

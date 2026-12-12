@@ -50,11 +50,14 @@ function Visit(props: Props & { owner: string; revision: number }) {
 
   // History can change both the cursor and period. Keep the visible page's filters until its successor settles.
   const [displayed, setDisplayed] = useState(filters);
-  if (
-    !busy &&
-    (filters.days !== displayed.days || filters.window !== displayed.window || filters.from !== displayed.from)
-  )
-    setDisplayed(filters);
+  const filtersChanged =
+    filters.days !== displayed.days || filters.window !== displayed.window || filters.from !== displayed.from;
+  if (!busy && filtersChanged) setDisplayed(filters);
+  // A visit from a retained row would send Back to the incoming page.
+  const replacing =
+    busy &&
+    applied?.result.kind === 'ready' &&
+    (applied.result.selection.cursor !== address.cursor || filtersChanged);
 
   useEffect(() => {
     if (address.cursor !== cursor || !current()) return;
@@ -94,6 +97,7 @@ function Visit(props: Props & { owner: string; revision: number }) {
       {...props}
       filters={busy ? displayed : filters}
       busy={busy}
+      replacing={replacing}
       result={applied?.result ?? null}
       current={current}
       onRead={() => {

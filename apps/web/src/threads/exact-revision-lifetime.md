@@ -4,11 +4,18 @@ A valid history return leads the reader back to their place. A lost selection sh
 have no selection to restore and skip that notice. The ready result alone supplies the current thread
 link and its available title, the recorded byline and licence, and the immutable body. Only the available opening post can
 confirm a different revision in the thread read. A reply may differ, and the reader makes no claim about which
-revision is newer. No additional read is needed. Support references remain selectable in a disclosure.
+revision is newer. That comparison uses the thread read. Support references remain selectable in a disclosure.
 
 After the body, readers can copy the localized exact revision address without a history receipt or open the
 post in the live thread. The thread link targets the post by ID and leaves current disclosure to the thread
 reader. Both actions disappear with the ready result.
+
+For a published text revision in a Realm, one optional Realm metadata read uses the admitted thread's place
+and the same viewer credential. Only an active, readable Realm still selecting this post as its rules supplies
+a name, a Home link and a link to the public rules on About. Compare the selected revision with the immutable
+revision independently of the current thread opening. The Realm may still use an older revision. Never substitute
+the current rules body or expose another revision ID. A denied, removed or unrelated Realm supplies no return
+context. Global and non-text revisions make no Realm read.
 
 The route loader captures the original post, immutable revision, locale and credential mode together with a
 read-only session-cache observation before the existing exact read starts. That serializable binding travels to

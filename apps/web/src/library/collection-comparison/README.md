@@ -16,6 +16,10 @@ or note; no index or subject ID is promoted to an occurrence ID. If filtered occ
 producer must supply the actual occurrence ID and note in that projection; the reader already accepts these fields
 on curated member rows.
 
+**Copy reference link** copies the canonical localized Subject address for the member or supplied fact target.
+The link readers follow retains its `via` return, but the clipboard receives no Collection address, occurrence,
+filters or directory cursor. **Copy collection link from this item** remains the separate public occurrence share.
+
 Admitted empty facts, absent observations and unavailable definitions have distinct presentation. A label without
 a supplied destination remains text. A concealed target is never reconstructed from its label. The installed fact
 union has no disclosure reason for omitted facts, so omission is not relabelled as confirmed withholding.

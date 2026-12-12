@@ -74,6 +74,11 @@ before replacing its button with the preparing state. Collection exposure withdr
 and retained link callbacks without replacing the follow command owner. Destination admission remains authoritative, so denied or
 not-found recovery never removes a follow.
 
+When the refreshed page replaces the list, the same visit can restore Inspect on the returned target once.
+Only the target ID and current admission key survive the row replacement. Moving focus elsewhere, changing
+the reader, locale, kind or cursor, or losing admission cancels that handoff. A missing target or a reset
+cursor never transfers focus to another row. The inspection stays closed.
+
 The installed [`personalLibraryRoutes` declaration](../../../../../packages/client/src/kernel/library/personal-routes.d.ts)
 carries optional `destination` and `actions` operands on FULL Realm rows. The browser preserves those exact generated
 values and does not reconstruct them from the follow reason or Realm UUID. Following exposes only supplied Realm

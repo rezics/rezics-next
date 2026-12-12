@@ -31,24 +31,28 @@ export const SubjectChangesSession = candidateSession(function SubjectChangesSes
   id,
   locale,
   currentHref,
+  revision,
   relationSelection,
 }: {
   id: string;
   locale: string;
   currentHref: string;
+  revision?: number;
   relationSelection?: RelationHistorySelection;
 }) {
   const observed = useSession();
   const { browser, client, read } = useHistorySessionRead();
-  const work = useCatalogueLifetime('subject-history');
+  const work = useCatalogueLifetime(JSON.stringify(['subject-history', id, locale, revision]));
   const embedded = relationSelection !== undefined;
-  const presentation = relationSelection ? { relationSelection } : {};
+  const exact = !embedded && revision !== undefined ? { id, revision } : undefined;
+  const presentation = relationSelection ? { relationSelection } : exact ? { exact } : {};
+  const allowReturn = !embedded && revision === undefined;
   const lease = useMemo(
     () =>
-      !embedded && observed.state === 'signed-in' && observed.subject
+      allowReturn && observed.state === 'signed-in' && observed.subject
         ? captureCandidateSession(client, observed.subject)
         : undefined,
-    [client, embedded, observed.state, observed.subject, observed.csrfToken],
+    [client, allowReturn, observed.state, observed.subject, observed.csrfToken],
   );
   const [restored, setRestored] = useState<{
     lease?: CandidateSessionLease;
@@ -56,7 +60,7 @@ export const SubjectChangesSession = candidateSession(function SubjectChangesSes
     visit?: SubjectChangesReturn;
   }>({ checked: false });
   useEffect(() => {
-    if (embedded) return;
+    if (!allowReturn) return;
     const visit = lease ? takeSubjectChangesReturn(id, lease.reader, locale) : undefined;
     // Replaying the mount effect must not consume a second return or drop the first one.
     setRestored((previous) => {
@@ -70,7 +74,7 @@ export const SubjectChangesSession = candidateSession(function SubjectChangesSes
         return previous;
       return { ...(lease ? { lease } : {}), checked: true, ...(visit ? { visit } : {}) };
     });
-  }, [embedded, id, lease, locale]);
+  }, [allowReturn, id, lease, locale]);
   const transport = useMemo(() => {
     const headers = observed.csrfToken ? { 'X-CSRF-Token': observed.csrfToken } : {};
     const address = () => {
@@ -126,7 +130,7 @@ export const SubjectChangesSession = candidateSession(function SubjectChangesSes
       currentHref={currentHref}
       {...presentation}
       {...(lease ? { lease } : {})}
-      {...(restored.lease === lease && restored.visit ? { initialReturn: restored.visit } : {})}
+      {...(allowReturn && restored.lease === lease && restored.visit ? { initialReturn: restored.visit } : {})}
     />
   );
 });

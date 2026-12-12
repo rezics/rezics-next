@@ -4,6 +4,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { valueExplanationFixture, valueCursor, valueLastCursor } from '../src/kernel/fake/value-explanation';
 import { readValueExplanation, type ValueRead } from '../src/features/catalogue/value-explanation';
+import { resolveValueEvidence, valueEvidenceHref } from '../src/features/catalogue/value-evidence';
+import { explainSubjectSources } from '../src/features/catalogue/subject-sources';
 import { m } from '../src/paraglide/messages.js';
 import { readSubjectRevisionDetail } from '../src/features/catalogue/subject-changes-detail';
 import type { NativeRevisionDetail } from '../src/features/catalogue/subject-changes';
@@ -56,6 +58,60 @@ test('Explain why a currently selected value is being read through existing curr
       scenario === 'review-denied' ? m.value_metadata_denied() : m.value_metadata_unavailable(),
     );
   }
+});
+
+test('only an exact current disclosure can return from Sources to the reviewed value', async () => {
+  const fixture = valueExplanationFixture();
+  const result = await fixture.transport();
+  if (result.kind !== 'ready') throw new Error('Expected selected value');
+  const before = fixture.calls.length;
+  const sources = explainSubjectSources(fixture.read, 'en');
+  const selected = sources.fields[0]!;
+  const fact = selected.facts[0]!;
+  const href = await valueEvidenceHref(result.page, 'en');
+  if (!href) throw new Error('Expected a scoped Sources link');
+  const url = new URL(href, 'https://site.invalid');
+  expect(url.pathname).toBe(new URL(sources.sourcesHref, url).pathname);
+  expect(url.search).toBe('');
+  expect(url.hash).toMatch(/^#field-evidence=schema:isbn~[a-f0-9]{64}$/);
+  expect(href).not.toContain(fixture.selected.id);
+  const other = { ...fact, statement: '00000000-0000-8000-8000-000000000080' };
+  const page = { ...sources, fields: [{ ...selected, facts: [other, fact] }] };
+  const match = await resolveValueEvidence(page, 'en', url.hash);
+  expect(match?.fact).toBe(fact);
+  const back = new URL(match!.href, url);
+  expect(back.pathname).toBe(new URL(`${result.page.href}/value`, url).pathname);
+  expect(back.searchParams.get('property')).toBe(selected.property);
+  expect(back.searchParams.get('statement')).toBe(fixture.selected.id);
+  expect(back.searchParams.get('context')).toBe(result.page.context);
+  expect(back.hash).toBe('#value-citations');
+  const moved = { ...sources, fields: [{ ...selected, facts: [other] }] };
+  expect(await resolveValueEvidence(moved, 'en', url.hash)).toBeUndefined();
+  expect(await resolveValueEvidence(page, 'ja', url.hash)).toBeUndefined();
+  expect(await resolveValueEvidence({ ...page, id: other.statement }, 'en', url.hash)).toBeUndefined();
+  expect(await resolveValueEvidence({ ...page, selectedSynopsis: 'matched' }, 'en', url.hash)).toBeUndefined();
+  for (const hash of ['', '#subject-sources', `${url.hash}~more`, `${url.hash}&via=https://outside.invalid`])
+    expect(await resolveValueEvidence(page, 'en', hash)).toBeUndefined();
+
+  const realm = '00000000-0000-8000-8000-000000000081';
+  const context = '00000000-0000-8000-8000-000000000082';
+  const scoped = { ...result.page, context };
+  expect(await valueEvidenceHref(scoped, 'en')).toBeUndefined();
+  const realmUrl = new URL((await valueEvidenceHref(scoped, 'en', realm))!, url);
+  expect(realmUrl.searchParams.get('realm')).toBe(realm);
+  expect(await resolveValueEvidence(page, 'en', realmUrl.hash)).toBeUndefined();
+  const realmPage = {
+    ...page,
+    realm,
+    context: { id: context, population: { kind: 'realm' as const, id: realm, title: 'Readers' } },
+  };
+  const scopedMatch = await resolveValueEvidence(realmPage, 'en', realmUrl.hash);
+  const scopedBack = new URL(scopedMatch!.href, url);
+  expect(scopedBack.searchParams.get('realm')).toBe(realm);
+  expect(scopedBack.searchParams.get('context')).toBe(context);
+  const fallback = { ...realmPage, context: { id: result.page.context, population: { kind: 'global' as const } } };
+  expect(await resolveValueEvidence(fallback, 'en', realmUrl.hash)).toBeUndefined();
+  expect(fixture.calls).toHaveLength(before);
 });
 
 test('a native terms revision cannot masquerade as the origin of a currently selected statement', async () => {

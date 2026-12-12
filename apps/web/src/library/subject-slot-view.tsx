@@ -9,6 +9,7 @@ import { EntryUndoForm, EntryRemoveForm, EntryRestoreFeedback } from './entry-un
 import { Exposure, operationIsAdmitted, useOperation } from '../kernel/exposure';
 import { undoToast } from '@rezics/ui/undo-toast';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import { Menu } from '@rezics/ui/menu';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
@@ -95,6 +96,11 @@ type SubjectSlotProps = {
 const buttonClass = buttonVariants({ variant: 'outline' });
 const primaryClass = buttonVariants({ variant: 'default' });
 const linkClass = 'text-sm text-primary underline-offset-4 hover:underline';
+const personalLinkClass = cn(
+  buttonVariants({ variant: 'outline', size: 'sm' }),
+  'h-auto min-h-8 min-w-0 max-w-full py-1 text-center whitespace-normal wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
+  'max-sm:min-h-11 max-sm:flex-1 pointer-coarse:min-h-11',
+);
 const labelButtonClass = 'h-auto min-h-7 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const labelChoiceClass =
   'h-auto min-h-7 w-full min-w-0 justify-start whitespace-normal text-start [overflow-wrap:anywhere]';
@@ -1752,7 +1758,11 @@ function SubjectLibrarySlotView({
           className={
             bookLayout
               ? 'flex flex-wrap gap-x-4 gap-y-2 empty:hidden'
-              : 'mt-4 flex flex-col gap-2 border-t border-border pt-3 empty:hidden'
+              : cn(
+                  'flex min-w-0 max-w-full flex-wrap items-stretch gap-2 empty:hidden max-sm:w-full',
+                  // The end-aligned collections popup needs a full row when it wraps below these links.
+                  'max-sm:[&+[data-public-collections]]:w-full',
+                )
           }
         >
           <Exposure operation="progress_session.create">
@@ -1760,15 +1770,28 @@ function SubjectLibrarySlotView({
               to="/library/progress"
               search={{ subjectId: subject.id }}
               state={subjectProgressEntryLocationState(returnTo) as never}
-              className={linkClass}
+              className={bookLayout ? linkClass : personalLinkClass}
+              aria-description={bookLayout ? undefined : subject.label}
             >
               {m.library_subject_start_progress()}
             </Link>
           </Exposure>
           <Exposure operation="copy.list">
-            <a className={linkClass} href={`/library/copies?subjectId=${encodeURIComponent(subject.id)}`}>
-              {m.library_subject_your_copies()}
-            </a>
+            {bookLayout ? (
+              <a className={linkClass} href={`/library/copies?subjectId=${encodeURIComponent(subject.id)}`}>
+                {m.library_subject_your_copies()}
+              </a>
+            ) : (
+              <Link
+                to="/library/copies"
+                search={{ subjectId: subject.id }}
+                preload={false}
+                className={personalLinkClass}
+                aria-description={subject.label}
+              >
+                {m.library_subject_your_copies()}
+              </Link>
+            )}
           </Exposure>
         </nav>
       ) : null}
@@ -1792,7 +1815,9 @@ function SubjectLibrarySlotView({
     <section
       ref={slotSection}
       aria-label={m.library_subject_heading()}
-      className={bookLayout ? 'grid min-w-0 w-full gap-3' : 'flex flex-wrap items-center gap-2'}
+      className={
+        bookLayout ? 'grid min-w-0 w-full gap-3' : 'flex min-w-0 max-w-full flex-wrap items-center gap-2 max-sm:w-full'
+      }
     >
       {undoReceipt && data.entryAvailable ? (
         <div
@@ -1833,7 +1858,7 @@ function SubjectLibrarySlotView({
             method="get"
             action={action}
             onSubmit={(event) => event.preventDefault()}
-            className={bookLayout ? 'min-w-0 w-full' : 'flex flex-wrap items-center gap-2'}
+            className={bookLayout ? 'min-w-0 w-full' : 'flex min-w-0 max-w-full flex-wrap items-center gap-2'}
           >
             <input type="hidden" name="subjectId" value={subject.id} />
             {entry ? <input type="hidden" name="revision" value={entry.revision} /> : null}

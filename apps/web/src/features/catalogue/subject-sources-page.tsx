@@ -1,5 +1,6 @@
 import { websiteSignInHref } from '../../session/return-target';
-import { focusEvidence, SourceFieldIndex } from './source-field-index';
+import { focusEvidence, SourceFieldIndex, useEvidenceFocus } from './source-field-index';
+import { useEvidenceReturn } from './value-evidence';
 import { useId, useRef, useState, type MouseEventHandler, type Ref } from 'react';
 import { ContextNavigation, contextHref } from '../pages/context-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -85,6 +86,12 @@ export function SubjectSourcesPage({
   const providers = useRef<HTMLDivElement>(null);
   const [origin, setOrigin] = useState<SourceField | null>(null);
   const o = { locale: isLocale(locale) ? locale : getLocale() };
+  const evidence = useEvidenceReturn(
+    result.kind === 'ready' && !returnTo && !observation && !result.page.selectedSynopsis ? result.page : undefined,
+    locale,
+  );
+  const evidenceId = `${headingId}-value-evidence`;
+  useEvidenceFocus(evidence && !busy ? evidenceId : undefined);
   if (result.kind !== 'ready')
     return (
       <article className="space-y-4" aria-busy={busy || result.kind === 'loading'}>
@@ -220,6 +227,16 @@ export function SubjectSourcesPage({
           headingTabIndex={-1}
         />
         <p className="text-sm text-muted-foreground">{m.sources_intro({}, o)}</p>
+        {evidence && !evidence.match && (
+          <p
+            id={evidenceId}
+            role="status"
+            tabIndex={-1}
+            className="scroll-mt-32 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {m.rwfieldwhy_unavailable({}, o)}
+          </p>
+        )}
       </div>
       <ContextNavigation
         context={page.context}
@@ -323,6 +340,18 @@ export function SubjectSourcesPage({
                       data-slot="source-statement"
                       className="min-w-0 space-y-2 py-3 [overflow-wrap:anywhere] [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:max-w-full [&_a]:items-center [&_a]:rounded-sm [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
                     >
+                      {evidence?.match?.fact === fact && (
+                        <a
+                          id={evidenceId}
+                          className={`${linkClassName} scroll-mt-32 flex-wrap gap-x-2 text-sm font-medium text-primary`}
+                          href={evidence.match.href}
+                        >
+                          {m.rwfieldwhy_return({}, o)}
+                          <bdi lang={field.label.lang} className="min-w-0">
+                            {field.label.text || unlabelled}
+                          </bdi>
+                        </a>
+                      )}
                       <ContentItemHeading
                         level={4}
                         dir="auto"
