@@ -1,3 +1,4 @@
+import { websiteSignInHref } from '../../session/return-target';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -77,10 +78,20 @@ function IdentifiersProfileLive({
   return (
     <section className="flex flex-col gap-4" data-slot="identifiers-profile">
       {!readable && (
-        <div className="flex flex-col gap-4 p-6">
+        <div className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-4 p-4 wrap-anywhere sm:p-6">
           <ViewHeading label={m.identifiers_title({}, o)} headingClassName="font-sans" />
           {session === 'signed-out' ? (
-            <p role="status">{m.catalogue_create_signed_out({}, o)}</p>
+            <>
+              <p role="status">{m.identifiers_intro({}, o)}</p>
+              {editorHref && (
+                <a
+                  className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                  href={websiteSignInHref(editorHref)}
+                >
+                  {m.account_sign_in({}, o)}
+                </a>
+              )}
+            </>
           ) : session === 'unavailable' || query.isError ? (
             <EditorFailure reason="unavailable" locale={locale} />
           ) : query.data && !query.data.ok ? (
@@ -94,7 +105,7 @@ function IdentifiersProfileLive({
             <Button
               type="button"
               variant="link"
-              className="h-auto min-h-7 justify-start text-start"
+              className="h-auto min-h-11 justify-start whitespace-normal text-start"
               onClick={() => void query.refetch()}
             >
               {m.correction_reload({}, o)}
@@ -131,7 +142,10 @@ function IdentifiersProfileLive({
                   <p>{m.identifiers_global_only_notice({}, o)}</p>
                   {originHref && (
                     <a
-                      className={buttonVariants({ variant: 'link', className: 'h-auto min-h-7 justify-start' })}
+                      className={buttonVariants({
+                        variant: 'link',
+                        className: 'h-auto min-h-11 justify-start whitespace-normal',
+                      })}
                       href={originHref}
                     >
                       {m.identifiers_return_origin({}, o)}
@@ -142,7 +156,10 @@ function IdentifiersProfileLive({
                 <div className="space-y-2">
                   <p>{m.identifiers_global_only_notice({}, o)}</p>
                   <a
-                    className={buttonVariants({ variant: 'link', className: 'h-auto min-h-7 justify-start' })}
+                    className={buttonVariants({
+                      variant: 'link',
+                      className: 'h-auto min-h-11 justify-start whitespace-normal',
+                    })}
                     href={globalHref ?? identifierOriginHref({ id, label }, locale)}
                   >
                     {m.identifiers_open_global_subject({}, o)}

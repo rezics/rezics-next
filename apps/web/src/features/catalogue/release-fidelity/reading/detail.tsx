@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { SubjectRead } from '@rezics/client';
 import { cn } from '@rezics/ui/utils';
 import { pickText } from '@rezics/composition';
@@ -91,12 +92,27 @@ export function ReleaseSelectedDetail({
     return m.release_fidelity_facts({}, o);
   };
   return (
-    <ContentItemFrame as="div" className="min-w-0 space-y-4 p-4" data-slot="release-detail">
+    <ContentItemFrame
+      as="div"
+      className="my-3 min-w-0 space-y-4 border-s-2 border-border py-2 ps-4 [overflow-wrap:anywhere]"
+      data-slot="release-detail"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented || disabled) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
+    >
       <header className="min-w-0 space-y-2">
-        <h3 ref={headingRef} id="release-selected-detail-heading" tabIndex={-1} className="break-words font-semibold ">
+        <h3
+          ref={headingRef}
+          id="release-selected-detail-heading"
+          tabIndex={-1}
+          className="text-sm font-medium text-muted-foreground"
+        >
           {m.release_fidelity_inspector_title({}, o)}
         </h3>
-        <p className="break-words" lang={heading.lang ?? undefined}>
+        <p className="text-lg font-semibold" lang={heading.lang ?? undefined}>
           {heading.text || m.subject_value_unlabelled({}, o)}
         </p>
         {type?.text && (
@@ -121,11 +137,16 @@ export function ReleaseSelectedDetail({
           <p className="text-sm">
             {occurrence.direction === 'inverse' ? '←' : '→'} {propertyLabel(read, occurrence.relation, locale)}
           </p>
-          <ReleaseStatementEvidence
-            statement={row.statement}
-            read={{ release: read.release, public: { related: { ...read.public.related, ...row.related } } }}
-            locale={locale}
-          />
+          <details className="text-sm">
+            <NativeDisclosureSummary className="cursor-pointer font-medium">
+              {m.sources_citations({}, o)}
+            </NativeDisclosureSummary>
+            <ReleaseStatementEvidence
+              statement={row.statement}
+              read={{ release: read.release, public: { related: { ...read.public.related, ...row.related } } }}
+              locale={locale}
+            />
+          </details>
           {row.historical && <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>}
           {row.provenance.map((code, index) => (
             <p key={`${index}:${code}`} className="break-words text-sm text-muted-foreground">
@@ -148,12 +169,15 @@ export function ReleaseSelectedDetail({
               <section key={group.id} className="min-w-0 space-y-3">
                 <h4 className="font-semibold">{groupLabel(group.id)}</h4>
                 {group.rows.map((fact) => (
-                  <div key={fact.property} className="min-w-0 space-y-2 border-t border-border pt-3">
+                  <div
+                    key={fact.property}
+                    className="grid min-w-0 gap-x-4 gap-y-2 border-t border-border pt-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+                  >
                     <p className="break-words text-sm text-muted-foreground" lang={fact.label.lang ?? undefined}>
                       {fact.label.text || fact.property}
                     </p>
                     {fact.statements.map((statement) => (
-                      <div key={statement.id} className="min-w-0 space-y-2">
+                      <div key={statement.id} className="min-w-0 space-y-2 sm:col-start-2">
                         {fact.property === 'schema:datePublished' ? (
                           <p data-slot="release-detail-publication-date">
                             <ReleaseDateValue value={statement.value} locale={locale} />

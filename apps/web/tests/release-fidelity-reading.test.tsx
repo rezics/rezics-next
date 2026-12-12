@@ -1,3 +1,4 @@
+import { chooseSelect } from './select-interaction';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -61,6 +62,8 @@ async function mount(
     navigator: window.navigator,
     location: window.location,
     HTMLElement: window.HTMLElement,
+    DocumentFragment: window.DocumentFragment,
+    Document: window.Document,
     HTMLInputElement: window.HTMLInputElement,
     HTMLFormElement: window.HTMLFormElement,
     Element: window.Element,
@@ -80,12 +83,16 @@ async function mount(
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 
+  const streamLabels = new Map<string, string>();
   const transport: ReleaseFidelityTransport = {
-    read: (...address) => {
+    read: async (...address) => {
       hooks.reads.push(address);
       if (address[2] && hooks.holdNextDetail?.())
         return new Promise((resolve) => hooks.pendingReads.push({ address, resolve }));
-      return fixture.read(...address);
+      const result = await fixture.read(...address);
+      if (result.ok)
+        for (const stream of result.streams) streamLabels.set(stream.key, stream.label.text || stream.property);
+      return result;
     },
     facts: {
       read: async () => ({ ok: false, reason: 'unavailable' }),
@@ -129,7 +136,7 @@ async function mount(
       </QueryClientProvider>,
     );
   });
-  await waitFor(() => expect(host.querySelector('[data-slot="release-related"] select')).not.toBeNull());
+  await waitFor(() => expect(host.querySelector('[data-slot="release-related"] [role="combobox"]')).not.toBeNull());
 
   const click = async (button: HTMLButtonElement) => {
     button.focus();
@@ -141,14 +148,12 @@ async function mount(
     return button;
   };
   const selectStream = async (key: string) => {
-    const select = host.querySelector<HTMLSelectElement>('[data-slot="release-related"] select');
-    if (!select) throw new Error('Missing relation stream selector');
-    await act(async () => {
-      select.value = key;
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    const label = streamLabels.get(key);
+    if (!label) throw new Error(`Missing stream: ${key}`);
+    const trigger = host.querySelector<HTMLElement>('[data-slot="release-related"] [role="combobox"]')!;
+    if (trigger.textContent !== label) await chooseSelect(trigger, label);
   };
-  const rows = () => Array.from(host.querySelectorAll<HTMLElement>('[data-slot="release-related"] ul > li'));
+  const rows = () => Array.from(host.querySelectorAll<HTMLElement>('[data-slot="release-related"] > ul > li'));
   let mounted = true;
   const unmount = async () => {
     if (!mounted) return;
@@ -180,9 +185,7 @@ async function mount(
 
 async function chooseLaterBasedOnPage(visit: Awaited<ReturnType<typeof mount>>) {
   const stream = `forward:${basedOnProperty}`;
-  const select = visit.host.querySelector<HTMLSelectElement>('[data-slot="release-related"] select');
-  if (!select) throw new Error('Missing relation stream selector');
-  if (select.value !== stream) await visit.selectStream(stream);
+  await visit.selectStream(stream);
   await visit.waitFor(() => expect(visit.rows()).toHaveLength(20));
   const concealed = visit.rows()[10]!;
   expect(concealed.textContent).toContain(m.release_fidelity_related_concealed({}, options));
@@ -218,6 +221,8 @@ test('a later page inspects one exact repeated occurrence and returns from its e
 
     const selected = visit.rows().find((row) => row.getAttribute('aria-current') === 'location');
     expect(selected).toBe(duplicateRows[0]);
+    expect(selected?.querySelector('[data-slot="release-detail-facts"]')).not.toBeNull();
+    expect(duplicateRows[1]!.querySelector('[data-slot="release-detail"]')).toBeNull();
     const identity = JSON.parse(selected!.dataset.selectedOccurrence!) as string[];
     expect(identity).toEqual([
       `forward:${basedOnProperty}`,
@@ -253,6 +258,9 @@ test('a later page inspects one exact repeated occurrence and returns from its e
     ).toBe(JSON.stringify(identity));
     expect(visit.window.document.activeElement?.id).toBe('release-selected-detail-heading');
     expect(visit.host.textContent).toContain('978-1-11-000020-0');
+    await visit.click(visit.byLabel(m.release_fidelity_back_to_list({}, options)));
+    expect(visit.host.querySelector('[data-slot="release-detail"]')).toBeNull();
+    expect(visit.window.document.activeElement).toBe(visit.rows()[0]!.querySelector('[data-release-inspect]'));
   } finally {
     await visit.close();
   }

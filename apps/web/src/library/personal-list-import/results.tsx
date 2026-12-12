@@ -87,7 +87,7 @@ export function VndbResultPage({
               {m.library_bangumi_discard()}
             </ImportAction>
           ) : null}
-          <ImportReturn />
+          <ImportReturn currentLibrary />
         </div>
       }
     >

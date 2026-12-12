@@ -562,6 +562,24 @@ test('The default home route renders a bounded mixed discovery Following and Con
     ),
   ).rejects.toThrow();
   expect(calls).toHaveLength(beforeInvalid);
+  // A concurrent request cannot supply or revoke another read's follow advice.
+  selected = 'reading';
+  const privateRequest = (token: string) =>
+    new Request('https://rezics.example/en', {
+      headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}`, 'X-CSRF-Token': token },
+    });
+  const readMember = () => readPrivateHomePage({ data: { locale: 'en', viewer: viewer.subject, stream: 'home' } });
+  request = privateRequest('csrf-a');
+  const matching = readMember();
+  request = privateRequest('rotated');
+  const mismatch = readMember();
+  const [current, retired] = await Promise.all([matching, mismatch]);
+  if (current.state !== 'ready' || retired.state !== 'ready') throw new Error('Expected both member reads');
+  expect(current.page.viewerFollows).toEqual(homeFeedStoryPage('en', true, 'reading').viewerFollows);
+  expect(current.page.viewerFollows?.state).toBe('current');
+  expect(retired.page).not.toHaveProperty('viewerFollows');
+  expect(retired.page.feedItems).toEqual(current.page.feedItems);
+  selected = 'mixed';
   const personalReads = sessionReads;
   request = new Request('https://rezics.example/en');
   const anonymous = await readPublicHomePage({ data: { locale: 'en' } });

@@ -1,3 +1,4 @@
+import { AdmittedImportSources } from '../../library/personal-list-import/admitted-sources';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { hasKernelOrigin, preparePrivatePage } from '../../kernel/client';
@@ -30,5 +31,9 @@ function GoodreadsImportRoute() {
   const { available } = Route.useLoaderData();
   const admitted = useOperation('library_import_goodreads.preview');
   if (!available || !admitted) return <GoodreadsUnavailable />;
-  return <GoodreadsImportPage />;
+  return (
+    <AdmittedImportSources current="goodreads">
+      <GoodreadsImportPage />
+    </AdmittedImportSources>
+  );
 }

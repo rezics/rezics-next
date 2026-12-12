@@ -1,7 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { cn } from '@rezics/ui/utils';
-import { ContentItemFrame } from '@rezics/ui/content-item';
+import { MusicListingRow } from '../music-listing-row';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
@@ -234,10 +234,141 @@ export function AlbumTrackWindow({
     }
   }, [selectedKey]);
 
+  const inspection = (() => {
+    if (!page?.stream || !selected?.summary) return null;
+    const summary = selected.summary;
+    const type = page.types[summary.type];
+    const targetHref = contextHref(
+      subjectHref({ id: summary.id, label: summary.label?.value ?? '' }, locale).href,
+      realm,
+    );
+    const holderLabel = selected.holder === id ? page.album.label.text : (summary?.label?.value ?? '');
+    const holder = contextHref(subjectHref({ id: selected.holder, label: holderLabel }, locale).href, realm);
+    const correction = contextHref(`${holder.split('?')[0]}/relation-edit`, realm);
+    return (
+      <section
+        data-slot="album-track-inspection"
+        id={inspectionId}
+        role="region"
+        aria-labelledby={inspectionHeadingId}
+        className="my-3 min-w-0 space-y-4 border-s-2 border-border ps-4 [overflow-wrap:anywhere]"
+      >
+        <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+          <h3
+            id={inspectionHeadingId}
+            ref={inspectionHeading}
+            tabIndex={-1}
+            className="font-semibold [overflow-wrap:anywhere]"
+          >
+            {summary?.label?.value || m.work_parts_unresolved({}, o)}
+          </h3>
+          <button
+            type="button"
+            className={cn(buttonVariants({ variant: 'outline' }), action, 'shrink-0')}
+            onClick={closeInspection}
+          >
+            {m.candidate_close({}, o)}
+          </button>
+        </header>
+        <p className="text-sm text-muted-foreground">
+          {page.stream.direction === 'forward' ? m.work_parts_order_forward({}, o) : m.work_parts_order_inverse({}, o)}
+        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <a className={link} href={targetHref} target="_blank" rel="noopener" onClick={returnFocus}>
+            {m.album_tracks_open({}, o)}
+          </a>
+          <p className="text-sm">
+            <span>{m.album_tracks_kind({}, o)}: </span>
+            <span lang={type?.lang ?? undefined}>{type?.text || summary.type}</span>
+          </p>
+        </div>
+        {selected.statement ? (
+          <div className="space-y-3">
+            <h4 className="font-medium">{m.album_tracks_membership({}, o)}</h4>
+            <div>
+              <p className="text-sm text-muted-foreground">{m.album_tracks_target({}, o)}</p>
+              <CandidateValue
+                snak={selected.statement}
+                related={selected.statement.value.type === 'value' ? {} : selected.related}
+                locale={locale}
+              />
+            </div>
+            {selected.statement.qualifiers.length ? (
+              <dl className="space-y-2">
+                {selected.statement.qualifiers.map((snak, index) => (
+                  <div key={index}>
+                    <dt
+                      className="text-sm text-muted-foreground"
+                      lang={page.labels[snak.property.id]?.lang ?? undefined}
+                    >
+                      {page.labels[snak.property.id]?.text || snak.property.id}
+                    </dt>
+                    <dd>
+                      <CandidateValue snak={snak} related={selected.related} locale={locale} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+            <details className="min-w-0 border-t border-border pt-3">
+              <NativeDisclosureSummary className={`${action} cursor-pointer`}>
+                {m.sources_citations({}, o)}
+              </NativeDisclosureSummary>
+              {selected.statement.references.length ? (
+                selected.statement.references.map((reference, index) => (
+                  <dl key={index} className="mt-3 space-y-2">
+                    {reference.parts.map((snak, part) => (
+                      <div key={part}>
+                        <dt lang={page.labels[snak.property.id]?.lang ?? undefined}>
+                          {page.labels[snak.property.id]?.text || snak.property.id}
+                        </dt>
+                        <dd>
+                          <CandidateValue snak={snak} related={selected.related} locale={locale} />
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                ))
+              ) : (
+                <p>{m.music_reader_source_unavailable({}, o)}</p>
+              )}
+            </details>
+          </div>
+        ) : (
+          <p>{m.work_parts_assertion_unavailable({}, o)}</p>
+        )}
+        <details className="min-w-0 border-t border-border pt-3">
+          <NativeDisclosureSummary className={`${action} cursor-pointer`}>
+            {m.catalogue_technical_details({}, o)}
+          </NativeDisclosureSummary>
+          <dl className="mt-3 space-y-2 text-sm [overflow-wrap:anywhere]">
+            <div>
+              <dt>{m.work_parts_holder({}, o)}</dt>
+              <dd>{selected.holder}</dd>
+            </div>
+            <div>
+              <dt>{m.album_tracks_membership({}, o)}</dt>
+              <dd>{selected.statementId}</dd>
+            </div>
+            <div>
+              <dt>{m.album_tracks_target({}, o)}</dt>
+              <dd>{summary.id}</dd>
+            </div>
+            <div>
+              <dt>{m.work_parts_relation({}, o)}</dt>
+              <dd>{page.stream.property}</dd>
+            </div>
+          </dl>
+        </details>
+        <a className={link} href={correction} target="_blank" rel="noopener" onClick={returnFocus}>
+          {m.album_tracks_correction({}, o)}
+        </a>
+      </section>
+    );
+  })();
+
   return (
     <div className="min-w-0 space-y-4" aria-busy={busy}>
-      <p className="text-sm text-muted-foreground">{m.album_tracks_scope({}, o)}</p>
-      <p className="text-sm text-muted-foreground">{m.album_tracks_return({}, o)}</p>
       {busy ? <p role="status">{m.candidate_loading({}, o)}</p> : null}
       {failure ? (
         <div role="alert" className="space-y-2">
@@ -262,7 +393,10 @@ export function AlbumTrackWindow({
               type="button"
               aria-pressed={stream.key === selectedStream}
               disabled={busy}
-              className={cn(buttonVariants({ variant: 'outline' }), action)}
+              className={cn(
+                buttonVariants({ variant: stream.key === selectedStream ? 'secondary' : 'outline' }),
+                action,
+              )}
               onClick={request({ ...base, stream: stream.key })}
             >
               <span lang={stream.label.lang ?? undefined}>{stream.label.text || stream.property}</span>
@@ -272,248 +406,74 @@ export function AlbumTrackWindow({
       ) : null}
       {page && page.stream ? (
         <>
-          <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
-            <div className="min-w-0">
-              <dt className="text-sm text-muted-foreground">{m.album_tracks_title({}, o)}</dt>
-              <dd className="[overflow-wrap:anywhere]">
-                <span lang={page.album.label.lang ?? undefined}>{page.album.label.text || page.album.id}</span>
-                <span className="block text-sm text-muted-foreground">{page.album.id}</span>
-              </dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-sm text-muted-foreground">{m.work_parts_relation({}, o)}</dt>
-              <dd className="[overflow-wrap:anywhere]">
-                <span lang={page.stream.label.lang ?? undefined}>{page.stream.label.text || page.stream.property}</span>
-                <span className="block text-sm">{page.stream.property}</span>
-                <span className="block text-sm text-muted-foreground">
-                  {page.stream.direction === 'forward'
-                    ? m.work_parts_order_forward({}, o)
-                    : m.work_parts_order_inverse({}, o)}
-                </span>
-              </dd>
-            </div>
-            {page.count ? (
-              <div>
-                <dt className="text-sm text-muted-foreground">
-                  {page.count.exact ? m.work_parts_exact({}, o) : m.work_parts_at_least({}, o)}
-                </dt>
-                <dd>{page.count.value}</dd>
-              </div>
-            ) : null}
-          </dl>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 [overflow-wrap:anywhere]">
+            <p className="font-semibold" lang={page.album.label.lang ?? undefined}>
+              {page.album.label.text || m.subject_value_unlabelled({}, o)}
+            </p>
+            {page.count && (
+              <p className="text-sm tabular-nums">
+                {m.work_parts_count(
+                  {
+                    accuracy: page.count.exact ? m.work_parts_exact({}, o) : m.work_parts_at_least({}, o),
+                    count: page.count.value,
+                  },
+                  o,
+                )}
+              </p>
+            )}
+          </div>
           <p className="text-sm text-muted-foreground">{m.work_parts_slice({}, o)}</p>
           <p role="status" className="text-sm text-muted-foreground">
             {page.caughtUp ? m.album_tracks_current({}, o) : m.work_parts_pending({}, o)}
           </p>
           {!page.rows.length ? <p role="status">{m.work_parts_empty({}, o)}</p> : null}
           <ul className="min-w-0 divide-y divide-border">
-            {page.rows.map((row) => {
-              const summary = row.summary;
-              const type = summary ? page.types[summary.type] : undefined;
+            {page.rows.map((row, index) => {
+              if (!row.summary)
+                return (
+                  <li key={`withheld:${index}`} data-slot="album-track-row" className="py-3 text-muted-foreground">
+                    <p role="status">{m.work_parts_unresolved({}, o)}</p>
+                  </li>
+                );
               const key = `${row.holder}:${row.statementId}`;
               return (
                 <li key={key} data-slot="album-track-row" className="min-w-0">
-                  <ContentItemFrame as="div" className="min-w-0 py-3 [overflow-wrap:anywhere]">
-                    <button
-                      data-slot="album-track-inspect"
-                      type="button"
-                      aria-expanded={selectedKey === key}
-                      aria-controls={selectedKey === key ? inspectionId : undefined}
-                      aria-label={`${m.album_tracks_inspect({}, o)}: ${summary?.label?.value || m.work_parts_unresolved({}, o)}; ${row.holder}; ${row.statementId}`}
-                      disabled={busy}
-                      className={cn(buttonVariants({ variant: 'ghost' }), action, 'w-full flex-col items-start gap-1')}
-                      onClick={(event) => {
-                        if (!current()) return;
-                        selectionOpener.current = event.currentTarget;
-                        keyboardSelection.current = event.detail === 0;
-                        setSelectedKey(key);
-                      }}
-                    >
-                      <span className="font-semibold" lang={summary?.label?.language}>
-                        {summary?.label?.value || m.work_parts_unresolved({}, o)}
-                      </span>
-                      {summary ? (
-                        <span className="text-sm">
-                          {m.album_tracks_kind({}, o)}:{' '}
-                          <span lang={type?.lang ?? undefined}>{type?.text || summary.type}</span>
-                        </span>
-                      ) : null}
-                      <span className="text-sm text-muted-foreground">{m.album_tracks_inspect({}, o)}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {m.work_parts_holder({}, o)}: {row.holder} · {m.album_tracks_membership({}, o)}:{' '}
-                        {row.statementId}
-                      </span>
-                    </button>
-                  </ContentItemFrame>
+                  <MusicListingRow
+                    kind="album"
+                    row={row}
+                    page={page}
+                    locale={locale}
+                    expanded={selectedKey === key}
+                    inspectionId={inspectionId}
+                    busy={busy}
+                    onClose={closeInspection}
+                    onInspect={(event) => {
+                      if (!current() || busy) return;
+                      selectionOpener.current = event.currentTarget;
+                      keyboardSelection.current = event.detail === 0;
+                      setSelectedKey(key);
+                    }}
+                  >
+                    {selectedKey === key ? inspection : null}
+                  </MusicListingRow>
                 </li>
               );
             })}
           </ul>
-          {selected
-            ? (() => {
-                const summary = selected.summary;
-                const type = summary ? page.types[summary.type] : undefined;
-                const targetHref = summary
-                  ? contextHref(subjectHref({ id: summary.id, label: summary.label?.value ?? '' }, locale).href, realm)
-                  : undefined;
-                const holderLabel = selected.holder === id ? page.album.label.text : (summary?.label?.value ?? '');
-                const holder = contextHref(
-                  subjectHref({ id: selected.holder, label: holderLabel }, locale).href,
-                  realm,
-                );
-                const correction = contextHref(`${holder.split('?')[0]}/relation-edit`, realm);
-                return (
-                  <section
-                    data-slot="album-track-inspection"
-                    id={inspectionId}
-                    role="region"
-                    aria-labelledby={inspectionHeadingId}
-                    className="min-w-0 space-y-4 border-t border-border pt-4"
-                  >
-                    <header className="flex min-w-0 items-start justify-between gap-3">
-                      <h3
-                        id={inspectionHeadingId}
-                        ref={inspectionHeading}
-                        tabIndex={-1}
-                        className="font-semibold [overflow-wrap:anywhere]"
-                      >
-                        {summary?.label?.value || m.work_parts_unresolved({}, o)}
-                      </h3>
-                      <button
-                        type="button"
-                        className={cn(buttonVariants({ variant: 'outline' }), action, 'shrink-0')}
-                        onClick={closeInspection}
-                      >
-                        {m.candidate_close({}, o)}
-                      </button>
-                    </header>
-                    <p className="text-sm text-muted-foreground">
-                      {page.stream.direction === 'forward'
-                        ? m.work_parts_order_forward({}, o)
-                        : m.work_parts_order_inverse({}, o)}
-                    </p>
-                    {summary ? (
-                      <div className="space-y-2">
-                        <p className="text-sm">
-                          <span>{m.album_tracks_kind({}, o)}: </span>
-                          <span lang={type?.lang ?? undefined}>{type?.text || summary.type}</span>
-                        </p>
-                        {targetHref ? (
-                          <a className={link} href={targetHref} target="_blank" rel="noopener" onClick={returnFocus}>
-                            {m.album_tracks_open({}, o)}
-                          </a>
-                        ) : null}
-                      </div>
-                    ) : (
-                      <p>{m.work_parts_unresolved({}, o)}</p>
-                    )}
-                    <dl className="grid min-w-0 gap-2 sm:grid-cols-2">
-                      <div>
-                        <dt className="text-sm text-muted-foreground">{m.work_parts_holder({}, o)}</dt>
-                        <dd className="[overflow-wrap:anywhere]">{selected.holder}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-sm text-muted-foreground">{m.album_tracks_membership({}, o)}</dt>
-                        <dd className="[overflow-wrap:anywhere]">{selected.statementId}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-sm text-muted-foreground">{m.work_parts_relation({}, o)}</dt>
-                        <dd className="[overflow-wrap:anywhere]">{page.stream.property}</dd>
-                      </div>
-                      {summary ? (
-                        <div>
-                          <dt className="text-sm text-muted-foreground">{m.album_tracks_target({}, o)}</dt>
-                          <dd className="[overflow-wrap:anywhere]">{summary.id}</dd>
-                        </div>
-                      ) : null}
-                    </dl>
-                    {selected.statement ? (
-                      <div className="space-y-3">
-                        <h4 className="font-medium">{m.album_tracks_membership({}, o)}</h4>
-                        <div>
-                          <p className="text-sm text-muted-foreground">{m.album_tracks_target({}, o)}</p>
-                          <CandidateValue
-                            snak={selected.statement}
-                            related={selected.statement.value.type === 'value' ? {} : selected.related}
-                            locale={locale}
-                          />
-                        </div>
-                        {selected.statement.qualifiers.length ? (
-                          <dl className="space-y-2">
-                            {selected.statement.qualifiers.map((snak, index) => (
-                              <div key={index}>
-                                <dt
-                                  className="text-sm text-muted-foreground"
-                                  lang={page.labels[snak.property.id]?.lang ?? undefined}
-                                >
-                                  {page.labels[snak.property.id]?.text || snak.property.id}
-                                </dt>
-                                <dd>
-                                  <CandidateValue snak={snak} related={selected.related} locale={locale} />
-                                </dd>
-                              </div>
-                            ))}
-                          </dl>
-                        ) : null}
-                        <details className="min-w-0 border-t border-border pt-3">
-                          <NativeDisclosureSummary className={`${action} cursor-pointer`}>
-                            {m.sources_citations({}, o)}
-                          </NativeDisclosureSummary>
-                          {selected.statement.references.length ? (
-                            selected.statement.references.map((reference, index) => (
-                              <dl key={index} className="mt-3 space-y-2">
-                                {reference.parts.map((snak, part) => (
-                                  <div key={part}>
-                                    <dt lang={page.labels[snak.property.id]?.lang ?? undefined}>
-                                      {page.labels[snak.property.id]?.text || snak.property.id}
-                                    </dt>
-                                    <dd>
-                                      <CandidateValue snak={snak} related={selected.related} locale={locale} />
-                                    </dd>
-                                  </div>
-                                ))}
-                              </dl>
-                            ))
-                          ) : (
-                            <p>{m.music_reader_source_unavailable({}, o)}</p>
-                          )}
-                        </details>
-                      </div>
-                    ) : (
-                      <p>{m.work_parts_assertion_unavailable({}, o)}</p>
-                    )}
-                    <details className="min-w-0 border-t border-border pt-3">
-                      <NativeDisclosureSummary className={`${action} cursor-pointer`}>
-                        {m.catalogue_technical_details({}, o)}
-                      </NativeDisclosureSummary>
-                      <dl className="mt-3 space-y-2 text-sm [overflow-wrap:anywhere]">
-                        <div>
-                          <dt>{m.work_parts_holder({}, o)}</dt>
-                          <dd>{selected.holder}</dd>
-                        </div>
-                        <div>
-                          <dt>{m.album_tracks_membership({}, o)}</dt>
-                          <dd>{selected.statementId}</dd>
-                        </div>
-                        {summary ? (
-                          <div>
-                            <dt>{m.album_tracks_target({}, o)}</dt>
-                            <dd>{summary.id}</dd>
-                          </div>
-                        ) : null}
-                        <div>
-                          <dt>{m.work_parts_relation({}, o)}</dt>
-                          <dd>{page.stream.property}</dd>
-                        </div>
-                      </dl>
-                    </details>
-                    <a className={link} href={correction} target="_blank" rel="noopener" onClick={returnFocus}>
-                      {m.album_tracks_correction({}, o)}
-                    </a>
-                  </section>
-                );
-              })()
-            : null}
+          <details className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+            <NativeDisclosureSummary className="cursor-pointer">
+              {m.catalogue_technical_details({}, o)}
+            </NativeDisclosureSummary>
+            <p>{page.album.id}</p>
+            <p>
+              {page.stream.property} ·{' '}
+              {page.stream.direction === 'forward'
+                ? m.work_parts_order_forward({}, o)
+                : m.work_parts_order_inverse({}, o)}
+            </p>
+            <p>{m.album_tracks_scope({}, o)}</p>
+          </details>
+          <p className="text-sm text-muted-foreground">{m.album_tracks_return({}, o)}</p>
         </>
       ) : null}
       {page && !page.next && page.stream ? <p role="status">{m.album_tracks_complete({}, o)}</p> : null}

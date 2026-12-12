@@ -678,7 +678,7 @@ function MineFollowingPageState({
   );
   const directory =
     !addressRejected && !page.forbidden && active.length ? (
-      <ul className="min-w-0 list-none space-y-1" aria-label={m.library_following_heading()}>
+      <ul className="min-w-0 list-none divide-y divide-border" aria-label={m.library_following_heading()}>
         {active.map((row) => {
           const { follow, title } = row;
           return (
@@ -697,7 +697,8 @@ function MineFollowingPageState({
               }
               inspect={(trigger) => {
                 const current = prepared.byId.get(follow.targetId);
-                if (current) reading.select(current, trigger);
+                if (reading.selection?.row === row) reading.close();
+                else if (current) reading.select(current, trigger);
               }}
               controls={
                 follow.targetId ? (
@@ -802,29 +803,22 @@ function MineFollowingPageState({
       </Exposure>
     ) : null;
   const selected = reading.selection;
-  const selection = selected
-    ? {
-        title: selected.row.title.text,
-        titleLang: selected.row.title.lang,
-        close: () => reading.close(),
-        inspection: (
-          <FollowingInspection
-            key={selected.id}
-            selection={selected}
-            subject={readingOrigin.subject}
-            locale={locale}
-            canReadCollection={canReadCollection}
-            close={reading.close}
-            readRealm={readRealm}
-            returnFrontier={
-              readingOrigin.subject
-                ? followingReturnFrontier(locale, readingOrigin.subject, cursor, kind, selected.row.follow.targetId)
-                : null
-            }
-          />
-        ),
+  const inspection = selected ? (
+    <FollowingInspection
+      key={selected.id}
+      selection={selected}
+      subject={readingOrigin.subject}
+      locale={locale}
+      canReadCollection={canReadCollection}
+      close={reading.close}
+      readRealm={readRealm}
+      returnFrontier={
+        readingOrigin.subject
+          ? followingReturnFrontier(locale, readingOrigin.subject, cursor, kind, selected.row.follow.targetId)
+          : null
       }
-    : undefined;
+    />
+  ) : null;
 
   return (
     <FollowingWorkspace
@@ -838,7 +832,9 @@ function MineFollowingPageState({
       windowStatus={windowStatus}
       directory={directory}
       windowNavigation={windowNavigation}
-      selection={selection}
+      inspection={inspection}
+      locale={locale}
+      showCounts={page.signedIn && !page.forbidden && !addressRejected && !status && !navigationDisabled}
     />
   );
 }

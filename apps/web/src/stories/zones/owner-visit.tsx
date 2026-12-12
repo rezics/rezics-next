@@ -1,0 +1,98 @@
+import { useLocation } from '@tanstack/react-router';
+import { useMemo, useState } from 'react';
+import { CreateZone } from '../../features/zones/manage/create';
+import { fixtureZone, zonesFixture, type Scenario } from '../../features/zones/manage/fixtures';
+import type { ListOutcome } from '../../features/zones/manage/model';
+import { zonesNavigation } from '../../features/zones/manage/navigation';
+import { ZonesOwnerWorkspace } from '../../features/zones/manage/workspace';
+import { getLocale } from '../../paraglide/runtime.js';
+import { navigationPathname } from '../../shell/navigation';
+import { AppShell } from '../../shell/shell';
+import { PatternStory } from '../page';
+
+type VisitProps = {
+  scenario: Scenario | 'loading' | 'signed-out';
+  onNavigate?: ((href: string) => void) | undefined;
+};
+
+/** Share the synthetic native instance across visits, but retire the form when its route closes. */
+export function ZoneOwnerStory({ path, ...props }: VisitProps & { path: string }) {
+  return (
+    <PatternStory path={path} visitor={props.scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}>
+      <AppShell navigation={zonesNavigation}>
+        <OwnerVisit {...props} />
+      </AppShell>
+    </PatternStory>
+  );
+}
+
+function OwnerVisit({ scenario, onNavigate = () => {} }: VisitProps) {
+  const locale = getLocale();
+  const location = useLocation();
+  const path = navigationPathname({ locale, pathname: location.pathname });
+  const fixture = useMemo(
+    () => zonesFixture(scenario === 'loading' || scenario === 'signed-out' ? 'empty' : scenario),
+    [scenario],
+  );
+  if (path === '/my/zones/new') {
+    return (
+      <CreateZone
+        locale={locale}
+        session={scenario === 'loading' ? 'unknown' : scenario === 'signed-out' ? 'signed-out' : 'signed-in'}
+        onCreate={fixture.create}
+        onNavigate={onNavigate}
+      />
+    );
+  }
+  if (path !== '/my/zones') return null;
+  return (
+    <Directory
+      scenario={scenario}
+      fixture={fixture}
+      deleted={new URLSearchParams(location.searchStr).get('deleted') === 'true'}
+    />
+  );
+}
+
+function Directory({
+  scenario,
+  fixture,
+  deleted,
+}: Pick<VisitProps, 'scenario'> & { fixture: ReturnType<typeof zonesFixture>; deleted: boolean }) {
+  const locale = getLocale();
+  const [outcome, setOutcome] = useState<ListOutcome | null>(() => {
+    if (scenario === 'loading') return null;
+    if (['signed-out', 'denied', 'actor', 'closed', 'missing', 'stale', 'unavailable'].includes(scenario))
+      return { kind: scenario as Exclude<ListOutcome['kind'], 'ready'> };
+    const supplied = fixture.initial();
+    if (scenario === 'list' && supplied.page.zones.length === 2) {
+      const [first, second] = supplied.page.zones;
+      first!.labels = { en: 'Night Train · Editions and translations', ja: '夜行列車の版と翻訳' };
+      second!.labels = { en: 'A guide to winter reading', 'zh-Hant': '冬季閱讀指南' };
+      second!.navigation = [{ route: '' }];
+    }
+    return supplied;
+  });
+  return (
+    <ZonesOwnerWorkspace
+      locale={locale}
+      input={{ deleted }}
+      outcome={outcome}
+      duplicateLayout={{
+        submit: async (command) => ({
+          kind: 'saved',
+          zone: {
+            ...fixtureZone(),
+            id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e88',
+            revision: '1',
+            labels: command.labels,
+            primaryLanguage: command.primaryLanguage,
+          },
+        }),
+        navigate: () => {},
+      }}
+      onChange={fixture.change}
+      onReload={async () => setOutcome(await fixture.list({ deleted }))}
+    />
+  );
+}
