@@ -79,25 +79,34 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 async function proposeCorrection(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await userEvent.click(await canvas.findByRole('button', { name: m.work_parts_correct() }));
-  await userEvent.click(await canvas.findByRole('button', { name: m.relation_open() }));
-  const position = await canvas.findByLabelText(
-    pickText(bundledRelease.properties['schema:position']!.labels, getLocale()).text,
-  );
+  const correct = await canvas.findByRole('button', { name: m.work_parts_correct() });
+  correct.focus();
+  await userEvent.keyboard('{Enter}');
+  const draft = within(await canvas.findByRole('region', { name: m.rw_relations_draft({ number: '1' }) }));
+  await expect(await draft.findByRole('heading', { name: m.relation_title() })).toHaveFocus();
+  await userEvent.click(await draft.findByRole('button', { name: m.relation_open() }));
+  const position = await draft.findByRole('textbox', {
+    name: pickText(bundledRelease.properties['schema:position']!.labels, getLocale()).text,
+  });
+  await expect(position).toHaveValue('2');
   await userEvent.clear(position);
   await userEvent.type(position, '10');
-  await userEvent.click(await canvas.findByRole('button', { name: m.relation_propose() }));
-  const confirmation = await canvas.findByRole('group', {
+  await expect(position).toHaveValue('10');
+  await userEvent.click(draft.getByRole('button', { name: m.relation_propose() }));
+  const confirmation = await draft.findByRole('group', {
     name: m.candidate_confirm_title({ action: m.relation_propose() }),
   });
+  await expect(confirmation).toHaveTextContent('10');
   await userEvent.click(within(confirmation).getByRole('button', { name: m.relation_propose() }));
-  return canvas;
+  return draft;
 }
 export const Current: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = await proposeCorrection(canvasElement);
+    const draft = await proposeCorrection(canvasElement);
+    await expect(await draft.findByText(m.relation_proposed())).toBeVisible();
+    const review = within(await draft.findByRole('region', { name: m.relation_review_slot() }));
     await expect(
-      canvas.findByText(m.work_parts_candidate({ candidate: '00000000-0000-4000-8000-000000000804' })),
+      review.findByText(m.work_parts_candidate({ candidate: '00000000-0000-4000-8000-000000000804' })),
     ).resolves.toBeVisible();
   },
 };
@@ -260,8 +269,8 @@ export const Pending: Story = { args: { scenario: 'pending' } };
 export const Uncertain: Story = {
   args: { scenario: 'uncertain' },
   play: async ({ canvasElement }) => {
-    const canvas = await proposeCorrection(canvasElement);
-    await expect(canvas.findByRole('alert')).resolves.toHaveTextContent(m.candidate_unavailable());
+    const draft = await proposeCorrection(canvasElement);
+    await expect(draft.findByRole('alert')).resolves.toHaveTextContent(m.candidate_unavailable());
   },
 };
 export const Loading: Story = { args: { scenario: 'loading' } };
