@@ -11,6 +11,7 @@ import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { disposeHostedTitles } from './account-erasure-authored-hosted.ts';
 import { markAccountErasureFound } from './account-erasure-progress.ts';
+import { eraseManuscriptMediaPage } from './manuscript-media-erasure.ts';
 
 type Page = { catalogueId: string; documentId: string; more: boolean };
 const deadline = () => deadlineFor(120_000);
@@ -187,7 +188,8 @@ export function createManuscriptErasureEffect(pool: Pool): Effect {
               [route, catalogueId, current],
             );
           const result = await redactPage(tx, route, catalogueId, current);
-          let next: string | null = result.more ? current : null;
+          const media = await eraseManuscriptMediaPage(tx, route, catalogueId, current);
+          let next: string | null = result.more || media.more ? current : null;
           if (!next && documentId === catalogueId) {
             const { rows } = await tx.query<{ document_id: string }>(
               `SELECT document_id FROM content.manuscript
@@ -197,7 +199,7 @@ export function createManuscriptErasureEffect(pool: Pool): Effect {
             );
             next = rows[0]?.document_id ?? null;
           }
-          if (terminal && !result.changed) return noEffect(next);
+          if (terminal && !result.changed && !media.events.length) return noEffect(next);
           return {
             value: next,
             events: [
@@ -206,6 +208,7 @@ export function createManuscriptErasureEffect(pool: Pool): Effect {
                 subject: current,
                 data: { catalogueId, documentId: current },
               },
+              ...media.events,
             ],
           };
         });
