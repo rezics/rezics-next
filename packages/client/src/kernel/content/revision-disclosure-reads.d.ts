@@ -1,8 +1,24 @@
 import type { AccessClient, Actor } from '../request/access.ts';
+import type { AnchoredPosition } from './model.ts';
+import { type ContentReadDependencies } from './reads.ts';
 import { type RevisionDisclosureLookupInput, type RevisionDisclosureMembership, type RevisionDisclosureObservation, type RevisionDisclosureReadDependencies, type RevisionDisclosureReaderGate, type RevisionDisclosureReaderIntent } from './revision-disclosure-model.ts';
 export type RevisionDisclosureReadContext = Readonly<{
     deadline: number;
     actor: Actor;
+}>;
+type IssuerStatus = {
+    state: 'issued';
+    catalogueId: string;
+    disclosureId: string;
+} | {
+    state: 'none';
+    catalogueId: string;
+};
+/** The source author may recover a revocation handle without issuing consent.
+ * Resolve both presence and absence inside the retained Post's final snapshot. */
+export declare function readIssuerRevisionDisclosure(deps: ContentReadDependencies, input: RevisionDisclosureLookupInput, context: RevisionDisclosureReadContext): Promise<{
+    value: IssuerStatus;
+    anchors: AnchoredPosition[];
 }>;
 /** Exact issued consent. Revoked rows are visible to the issuer only as revoked. */
 export declare function readRevisionDisclosure(deps: RevisionDisclosureReadDependencies, disclosureId: string, context: RevisionDisclosureReadContext): Promise<RevisionDisclosureObservation>;
@@ -27,3 +43,4 @@ export declare function revisionDisclosureReaderGate(observation: RevisionDisclo
 /** Shape Book will pass after it proves publication membership internally. */
 export declare function revisionDisclosureReaderIntent(observation: RevisionDisclosureObservation, membership: RevisionDisclosureMembership): RevisionDisclosureReaderIntent | null;
 export declare function revisionDisclosureStillIssued(client: AccessClient, disclosureId: string): Promise<boolean>;
+export {};

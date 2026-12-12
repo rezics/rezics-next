@@ -1,3 +1,4 @@
+import { questionListReturn } from '../../threads/publication-return';
 import { realmReadingReturn } from '../../community/realm-reading-return';
 import { subjectHref } from '../../subject/subject-href';
 import { sharedCollectionMemberReturn } from '../../subject/collection-return';
@@ -1100,6 +1101,11 @@ function subjectDiscussionReturn(value: unknown, locale?: string): string | unde
   if (
     new Set(keys).size !== keys.length ||
     keys.some((key) => {
+      if (key === 'placeReturn')
+        return (
+          match[2] !== 'questions' ||
+          !questionListReturn(url.searchParams.get(key), url.searchParams.get('realm') ?? undefined, match[1]!)
+        );
       if (key === 'realm')
         return match[2] !== 'questions' || !new RegExp(`^${uuid}$`).test(url.searchParams.get(key) ?? '');
       if (key !== 'communityCursor' && (key !== 'realmsCursor' || match[2] !== 'discussion')) return true;

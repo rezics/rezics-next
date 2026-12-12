@@ -1,9 +1,16 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { exactRevisionHref, isExactRevisionCitation } from './exact-revision-href';
-import { selectedPostQuote, subscribePostSelection } from './post-quote-selection';
+import {
+  capturePostQuote,
+  type PostQuote,
+  quoteIsCurrent,
+  selectedPostQuote,
+  subscribePostSelection,
+} from './post-quote-selection';
 import { copyPostReferenceDestination } from './post-reference-copy';
 
 type Props = {
@@ -18,7 +25,11 @@ export function PostQuoteCopy(props: Props) {
 }
 
 function QuoteAction({ postId, revisionId, frame, isCurrent }: Props) {
-  const [state, setState] = useState<'hidden' | 'ready' | 'pending' | 'copied' | 'failed'>('hidden');
+  const [state, setState] = useState<'hidden' | 'ready' | 'pending' | 'copied' | { quote: PostQuote; href: string }>(
+    'hidden',
+  );
+  const field = useRef<HTMLTextAreaElement>(null);
+  const manual = typeof state === 'object' ? state : null;
   const current = useRef(isCurrent);
   const attempt = useRef(0);
   useLayoutEffect(() => {
@@ -33,6 +44,8 @@ function QuoteAction({ postId, revisionId, frame, isCurrent }: Props) {
     const element = frame.current;
     if (!element || !isExactRevisionCitation(exactRevisionHref({ postId, revisionId }, getLocale()), '')) return;
     const unsubscribe = subscribePostSelection(element, (selected) => {
+      // The control owns its selection until blur. Never treat that selection as a new quote.
+      if (field.current && element.ownerDocument.activeElement === field.current) return;
       attempt.current++;
       const ready = selected && current.current() && selectedPostQuote(element, postId) !== null;
       setState(ready ? 'ready' : 'hidden');
@@ -46,10 +59,10 @@ function QuoteAction({ postId, revisionId, frame, isCurrent }: Props) {
   async function copy() {
     const element = frame.current;
     if (!element || !current.current() || state === 'pending') return;
-    const text = selectedPostQuote(element, postId);
+    const quote = capturePostQuote(element, postId);
     const origin = element.ownerDocument.location.origin;
     const href = origin + exactRevisionHref({ postId, revisionId }, getLocale());
-    if (!text || !isExactRevisionCitation(href, origin)) {
+    if (!quote || !isExactRevisionCitation(href, origin)) {
       setState('hidden');
       return;
     }
@@ -58,13 +71,30 @@ function QuoteAction({ postId, revisionId, frame, isCurrent }: Props) {
     let copied = false;
     try {
       const clipboard = element.ownerDocument.defaultView?.navigator.clipboard;
-      copied = (await copyPostReferenceDestination(`${text}\n\n${href}`, clipboard)) === 'success';
+      copied = (await copyPostReferenceDestination(`${quote.text}\n\n${href}`, clipboard)) === 'success';
     } catch {
       // Some browsers deny access to the clipboard property itself.
     }
-    if (ticket === attempt.current && frame.current === element && current.current())
-      setState(copied ? 'copied' : 'failed');
+    if (ticket !== attempt.current || frame.current !== element || !current.current()) return;
+    if (!quoteIsCurrent(element, postId, quote, true)) return setState('hidden');
+    setState(copied ? 'copied' : { quote, href });
   }
+
+  function canRecover(requireSelection: boolean) {
+    const element = frame.current;
+    return (
+      manual &&
+      element &&
+      current.current() &&
+      manual.href === element.ownerDocument.location.origin + exactRevisionHref({ postId, revisionId }, getLocale()) &&
+      quoteIsCurrent(element, postId, manual.quote, requireSelection)
+    );
+  }
+
+  useLayoutEffect(() => {
+    const input = field.current;
+    if (manual && (!input || !canRecover(input.ownerDocument.activeElement !== input))) setState('hidden');
+  });
 
   if (state === 'hidden') return null;
   return (
@@ -83,8 +113,49 @@ function QuoteAction({ postId, revisionId, frame, isCurrent }: Props) {
       <span role="status">
         {state === 'pending' ? m.post_quote_copy_pending() : null}
         {state === 'copied' ? m.post_quote_copied() : null}
-        {state === 'failed' ? m.post_quote_copy_failed() : null}
+        {manual ? m.post_quote_copy_failed() : null}
       </span>
+      {manual ? (
+        <div className="grid min-w-0 basis-full gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-auto max-w-full justify-self-start whitespace-normal"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              const input = field.current;
+              if (!input || !canRecover(input.ownerDocument.activeElement !== input)) return setState('hidden');
+              input.focus();
+              input.select();
+            }}
+          >
+            {m.post_quote_select()}
+          </Button>
+          <Textarea
+            ref={field}
+            aria-label={m.post_quote_manual()}
+            readOnly
+            spellCheck={false}
+            dir="auto"
+            className="max-h-48 overflow-y-auto"
+            value={`${manual.quote.text}\n\n${manual.href}`}
+            onFocus={(event) => {
+              if (!canRecover(false)) return setState('hidden');
+              event.currentTarget.select();
+            }}
+            onCopy={(event) => {
+              if (canRecover(false)) return;
+              event.preventDefault();
+              setState('hidden');
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') event.currentTarget.blur();
+            }}
+            onBlur={() => setState('hidden')}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

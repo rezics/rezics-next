@@ -10,6 +10,7 @@ import {
   moderationDirectoryPageIssues,
 } from './moderation-directory-schemas.ts';
 import { locateThreadPost } from './post-location.ts';
+import { locateReplyTail } from './reply-tail.ts';
 import { editionRoutes } from './edition-routes.ts';
 import { listAuthorThreads, listAuthorPosts } from './author-item-reads.ts';
 import { readAuthorContributionActions } from './author-contribution-actions.ts';
@@ -965,6 +966,36 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               next: page.nextCursor,
               reactionsAsOf,
             };
+          }),
+        );
+      },
+    )
+    .get(
+      '/v1/threads/:id/reply-tail',
+      {
+        params,
+        response: {
+          200: withHeaders(
+            t.Object({ cursor: t.Union([t.String(), t.Null()]) }, { additionalProperties: false }),
+            sessionHeader(),
+          ),
+          ...readFailures(),
+        },
+        detail: {
+          operationId: 'thread.reply_tail',
+          'x-exposure': 'public',
+          'x-action': 'post:read',
+          security: readSecurity,
+        },
+      },
+      async ({ params: { id }, actor, admission, job, session, set }) => {
+        existingId(id);
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, async () => {
+            const location = await locateReplyTail(dependencies, id, { actor, deadline: job.deadline });
+            session.record(sessionComponent(location.anchor));
+            return location.value;
           }),
         );
       },

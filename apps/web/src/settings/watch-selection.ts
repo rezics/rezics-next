@@ -15,6 +15,7 @@ export function useWatchSelection(
   controller: WatchController,
   state: WatchState,
   heading: RefObject<HTMLElement | null>,
+  visible: readonly ManagedWatch[],
 ) {
   const router = useRouter({ warn: false });
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -37,12 +38,13 @@ export function useWatchSelection(
     };
   }, [controller, router]);
 
-  if (choice && choice.page !== state) setChoice(null);
-  const active = choice?.page === state ? choice : null;
+  const active =
+    choice?.page === state && choice.selected.every((row) => visible.includes(row)) ? choice : null;
+  if (choice && !active) setChoice(null);
   const selected = active?.selected ?? [];
   const available = state.read === 'ready' && !state.command && controller.canRemove();
   const choose = (rows: readonly ManagedWatch[]) => {
-    if (!available || state !== controller.snapshot()) return;
+    if (!available || state !== controller.snapshot() || !rows.every((row) => visible.includes(row))) return;
     const generation = visit.current;
     const address = window.location.href;
     const current = () =>
@@ -56,9 +58,15 @@ export function useWatchSelection(
   return {
     available,
     selected,
-    choose,
+    reset() {
+      visit.current++;
+      setChoice(null);
+    },
+    toggleAll() {
+      choose(selected.length ? [] : visible);
+    },
     toggle(row: ManagedWatch, checked: boolean) {
-      choose(state.rows.filter((item) => (item === row ? checked : selected.includes(item))));
+      choose(visible.filter((item) => (item === row ? checked : selected.includes(item))));
     },
     reviewing: available && active?.reviewing === true,
     review(reviewing: boolean) {

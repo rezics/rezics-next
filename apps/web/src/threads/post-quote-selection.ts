@@ -76,14 +76,48 @@ function allowed(element: Element) {
   );
 }
 
-/** Walk only the selected interval. Never stringify the selection, including its skipped descendants. */
-export function selectedPostQuote(frame: HTMLElement, postId: string): string | null {
+export type PostQuote = Readonly<{ text: string; range: Range }>;
+
+function selectionRange(frame: HTMLElement) {
   const document = frame.ownerDocument;
   const selection = document.getSelection();
-  if (!frame.isConnected || frame.id !== `post-${postId}`) return null;
   if (!selection || selection.rangeCount !== 1 || selection.isCollapsed) return null;
   if (document.activeElement?.closest('input,textarea,select,[contenteditable],[role="textbox"]')) return null;
-  const range = selection.getRangeAt(0);
+  return selection.getRangeAt(0);
+}
+
+export function selectedPostQuote(frame: HTMLElement, postId: string): string | null {
+  const range = selectionRange(frame);
+  return range && readQuote(frame, postId, range);
+}
+
+export function capturePostQuote(frame: HTMLElement, postId: string): PostQuote | null {
+  const range = selectionRange(frame);
+  const text = range && readQuote(frame, postId, range);
+  return range && text ? { text, range: range.cloneRange() } : null;
+}
+
+/** Focusing a manual copy field can collapse the browser selection. Its source must still be readable. */
+export function quoteIsCurrent(frame: HTMLElement, postId: string, quote: PostQuote, requireSelection: boolean) {
+  const { range, text } = quote;
+  if (requireSelection) {
+    const selected = selectionRange(frame);
+    if (
+      !selected ||
+      selected.startContainer !== range.startContainer ||
+      selected.startOffset !== range.startOffset ||
+      selected.endContainer !== range.endContainer ||
+      selected.endOffset !== range.endOffset
+    )
+      return false;
+  }
+  return readQuote(frame, postId, range) === text;
+}
+
+/** Walk only the selected interval. Never stringify the selection, including its skipped descendants. */
+function readQuote(frame: HTMLElement, postId: string, range: Range): string | null {
+  if (!frame.isConnected || frame.id !== `post-${postId}` || range.collapsed) return null;
+  const document = frame.ownerDocument;
   const start = range.startContainer;
   const end = range.endContainer;
   if (start.nodeType !== Node.TEXT_NODE || end.nodeType !== Node.TEXT_NODE) return null;

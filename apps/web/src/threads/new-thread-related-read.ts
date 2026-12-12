@@ -10,6 +10,7 @@ export type RelatedDiscussion = {
   id: string;
   title: string;
   subjectIds: string[];
+  question: boolean;
   status: BoardQuestionStatus | null;
 };
 
@@ -56,7 +57,13 @@ function publicOpenings(page: PublicationThreadsResponse, placeId: string): Rela
       !thread.subjectIds.every(isPublicationScopeId)
     )
       continue;
-    rows.set(thread.id, { id: thread.id, title: thread.title, subjectIds: [...thread.subjectIds], status: null });
+    rows.set(thread.id, {
+      id: thread.id,
+      title: thread.title,
+      subjectIds: [...thread.subjectIds],
+      question: thread.question === true,
+      status: null,
+    });
   }
   for (const question of receiveBoardQuestions(page.questions, seen) ?? []) {
     const row = rows.get(question.threadId);
