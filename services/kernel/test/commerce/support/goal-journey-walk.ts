@@ -3,12 +3,12 @@
  * The seeded page walk in apps/web/tests/native/commerce-library-journeys.walk.ts
  * is the single user-visible acceptance for the 26 finishing-register rows.
  */
+import { isDeepStrictEqual } from 'node:util';
+import { routeOf } from '../../../src/route/contract.ts';
 import { fromPlainText } from '@rezics/document';
 
 export const GLOBAL_CONTEXT = '00000000-0000-8000-8000-000000000000';
 export const STANDARD_QUESTION = '00000000-0000-7000-8000-000000000001';
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 export const FIRST_PUBLIC_JOURNEYS = [
   {
     id: 'offer-management',
@@ -214,18 +214,14 @@ export type WalkReport = {
   rows: JourneyWalkRow[];
 };
 
-export type WalkAccount = { bearer?: string; accountId?: string; handle?: string };
+export type WalkAccount = { bearer: string; accountId: string };
 
 export type WalkIdentities = {
   workId: string;
   collectionId?: string;
-  offerId?: string;
-  offerRevision?: number;
+  offer?: Awaited<ReturnType<typeof createEditionOffer>>;
   orderId?: string;
   entitlementId?: string;
-  editionId?: string;
-  editionSubjectId?: string;
-  editionSha256?: string | undefined;
   labelId?: string;
   labelRevision?: number;
   sessionId?: string;
@@ -262,7 +258,7 @@ export type JourneyContext = {
 if (FIRST_PUBLIC_JOURNEYS.length !== 26) throw new Error(`first-public catalog has ${FIRST_PUBLIC_JOURNEYS.length}`);
 
 export function requireId(value: unknown, label: string): string {
-  if (typeof value !== 'string' || !uuid.test(value)) throw new Error(`${label} is not a native identity`);
+  if (typeof value !== 'string' || routeOf(value) === null) throw new Error(`${label} is not a native identity`);
   return value;
 }
 
@@ -271,7 +267,7 @@ export function publicFields(value: unknown): unknown {
   if (!value || typeof value !== 'object') return value;
   const output: Json = {};
   for (const [key, field] of Object.entries(value as Json)) {
-    if (/token|password|cookie|authorization|secret|credential/i.test(key)) continue;
+    if (/token|password|cookie|authorization|secret|credential|checkoutUrl|^body$|^text$/i.test(key)) continue;
     output[key] = publicFields(field);
   }
   return output;
@@ -327,7 +323,9 @@ export function createWalkKernel(origin: string, timeoutMs = 30_000): WalkKernel
 
 export function checkoutSessionIdFromUrl(checkoutUrl: string): string | undefined {
   try {
-    const match = /\/pay\/(cs_(?:(?:test|live)_)?[A-Za-z0-9]+)$/.exec(new URL(checkoutUrl).pathname);
+    const url = new URL(checkoutUrl);
+    if (url.origin !== 'https://checkout.stripe.com' || url.username || url.password) return undefined;
+    const match = /^\/c\/pay\/(cs_(?:test_)?[A-Za-z0-9]+)$/.exec(url.pathname);
     return match?.[1];
   } catch {
     return undefined;
@@ -340,6 +338,7 @@ export function walkStripeOrigin(env: NodeJS.ProcessEnv = process.env): string |
   try {
     const url = new URL(host);
     if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.pathname !== '/') return undefined;
+    if (url.username || url.password || url.search || url.hash) return undefined;
     return url.origin;
   } catch {
     return undefined;
@@ -373,7 +372,7 @@ class Recorder {
   readonly steps: NativeStep[] = [];
   constructor(
     readonly kernel: WalkKernel,
-    readonly bearer: string | undefined,
+    readonly bearer: string,
   ) {}
 
   async expect(
@@ -383,7 +382,8 @@ class Recorder {
     allowed: readonly number[],
     options: WalkCallOptions = {},
   ): Promise<KernelCall> {
-    const call = await this.kernel.call(method, path, { ...options, bearer: options.bearer ?? this.bearer });
+    // An explicit undefined is the anonymous persona.
+    const call = await this.kernel.call(method, path, { bearer: this.bearer, ...options });
     const ok = allowed.includes(call.status);
     this.steps.push({
       name,
@@ -416,54 +416,43 @@ class Recorder {
     return { call, id };
   }
 
-  async waitForPaidOrder(orderId: string, ms = 90_000): Promise<KernelCall> {
-    const deadline = Date.now() + ms;
-    let last: KernelCall | undefined;
-    while (Date.now() < deadline) {
-      last = await this.kernel.call('GET', `/v1/orders/${orderId}`, { bearer: this.bearer });
-      const settlement = nested(last.value, 'order.settlement');
-      const entitlementId = nested(last.value, 'order.entitlementId');
-      if (last.status === 200 && settlement === 'paid' && typeof entitlementId === 'string') {
-        this.steps.push({
-          name: 'paid order',
-          command: last.command,
-          ok: true,
-          status: last.status,
-          observed: publicFields(last.value),
-          expected: 'HTTP 200 paid entitlement',
-        });
-        return last;
+  check(call: KernelCall, matches: boolean, expected: string) {
+    if (matches) return;
+    const evidence = publicFields(call.value);
+    this.steps.push({ name: expected, command: call.command, ok: false, expected, observed: evidence });
+    throw new JourneyFailure(call.command, expected, JSON.stringify(evidence).slice(0, 400), this.steps);
+  }
+
+  async waitFor(name: string, path: string, matches: (value: Json) => boolean, options: WalkCallOptions = {}) {
+    const deadline = Date.now() + 90_000;
+    for (;;) {
+      const call = await this.kernel.call('GET', path, { bearer: this.bearer, ...options });
+      const ok = call.status === 200 && matches(call.value);
+      if (ok || call.status !== 200 || Date.now() >= deadline) {
+        const observed = publicFields(call.value);
+        this.steps.push({ name, command: call.command, ok, status: call.status, observed });
+        if (ok) return call;
+        const detail = JSON.stringify(observed).slice(0, 400);
+        throw new JourneyFailure(call.command, name, `HTTP ${call.status} ${detail}`, this.steps);
       }
       await Bun.sleep(500);
     }
-    this.steps.push({
-      name: 'paid order',
-      command: last?.command ?? `GET /v1/orders/${orderId}`,
-      ok: false,
-      ...(typeof last?.status === 'number' ? { status: last.status } : {}),
-      observed: publicFields(last?.value ?? {}),
-      expected: 'HTTP 200 paid entitlement',
-    });
-    throw new JourneyFailure(
-      `GET /v1/orders/${orderId}`,
-      'paid entitlement after signed Checkout',
-      last ? `HTTP ${last.status} ${JSON.stringify(publicFields(last.value)).slice(0, 400)}` : 'no order read',
-      this.steps,
-    );
   }
 }
 
 export async function settleWalkCheckout(kernel: WalkKernel, checkoutUrl: string, stripeOrigin: string): Promise<void> {
   const sessionId = checkoutSessionIdFromUrl(checkoutUrl);
-  if (!sessionId) throw new JourneyFailure('POST /v1/orders', 'hosted Checkout session', checkoutUrl);
+  if (!sessionId) throw new JourneyFailure('POST /v1/orders', 'hosted Checkout session', 'invalid checkout URL');
   const pay = await fetch(`${stripeOrigin}/walk/pay`, {
     method: 'POST',
+    redirect: 'error',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ sessionId }),
   });
   if (!pay.ok) throw new JourneyFailure('POST /walk/pay', 'signed fixture pay', `HTTP ${pay.status}`);
   const signed = await fetch(`${stripeOrigin}/walk/event`, {
     method: 'POST',
+    redirect: 'error',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ type: 'checkout.session.completed', objectId: sessionId }),
   });
@@ -475,75 +464,107 @@ export async function settleWalkCheckout(kernel: WalkKernel, checkoutUrl: string
     payload.headers && typeof payload.headers === 'object' ? (payload.headers as Record<string, string>) : undefined;
   const signature = headers?.['stripe-signature'];
   if (!bytes || !signature)
-    throw new JourneyFailure('POST /walk/event', 'signed webhook bytes', JSON.stringify(payload).slice(0, 200));
+    throw new JourneyFailure('POST /walk/event', 'signed webhook bytes', 'invalid fixture response');
   const webhook = await fetch(`${kernel.origin}/v1/webhooks/stripe`, {
     method: 'POST',
+    redirect: 'error',
     headers: { 'stripe-signature': signature },
     body: bytes,
   });
   if (!webhook.ok) throw new JourneyFailure('POST /v1/webhooks/stripe', 'HTTP 200 received', `HTTP ${webhook.status}`);
 }
 
-async function publishEdition(kernel: WalkKernel, bearer: string, title: string) {
-  const suffix = crypto.randomUUID();
-  const rec = new Recorder(kernel, bearer);
-  const scheme = await rec.id('edition scheme', 'POST', '/v1/subjects', [201], 'subject.id', {
-    body: { type: 'skos:ConceptScheme', labels: { en: `Walk edition scheme ${suffix}` } },
-  });
-  const category = await rec.id('edition board concept', 'POST', '/v1/subjects', [201], 'subject.id', {
-    body: {
-      type: 'skos:Concept',
-      labels: { en: `Walk edition board ${suffix}` },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-      },
-    },
-  });
-  const board = await rec.id('edition board', 'POST', '/v1/audiences', [201], 'board.id', {
-    body: {
-      conceptId: category.id,
-      title: `Walk edition board ${suffix}`,
-      visibility: 'published',
-      purpose: 'discussion',
-    },
-  });
+async function createEditionOffer(
+  rec: Recorder,
+  seller: string,
+  home: { schemeId: string; placeId: string },
+  title: string,
+) {
   const subject = await rec.id('edition subject', 'POST', '/v1/subjects', [201], 'subject.id', {
     body: {
       type: 'skos:Concept',
       labels: { en: title },
       statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
+        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: home.schemeId } }],
       },
     },
   });
-  const thread = await rec.expect('edition thread', 'POST', '/v1/threads', [201], {
+  const text = `Walk edition body ${crypto.randomUUID()}`;
+  const thread = await rec.id('protected source', 'POST', '/v1/threads', [201], 'thread.id', {
     body: {
       title,
-      body: fromPlainText(`Walk edition body ${suffix}`),
+      body: fromPlainText(text),
       licence: 'CC0-1.0',
       subjectIds: [subject.id],
-      boardId: board.id,
+      placeId: home.placeId,
       visibility: 'protected',
     },
   });
-  const firstPost = asRecord(asRecord(thread.value.thread).firstPost);
-  const edition = await rec.expect('content edition', 'POST', '/v1/contentEditions', [201], {
-    body: {
-      postId: requireId(firstPost.id, 'edition post'),
-      revisionId: requireId(firstPost.revisionId, 'edition revision'),
-      targetSubjectId: subject.id,
-    },
+  const source = asRecord(thread.call.value.thread);
+  const firstPost = asRecord(source.firstPost);
+  const postId = requireId(firstPost.id, 'edition post');
+  const revisionId = requireId(firstPost.revisionId, 'edition revision');
+  const sha256 = firstPost.sha256;
+  rec.check(
+    thread.call,
+    source.placeId === home.placeId &&
+      source.visibility === 'protected' &&
+      firstPost.authorId === seller &&
+      typeof sha256 === 'string' &&
+      /^[a-f0-9]{64}$/.test(sha256),
+    'seller-authored protected revision in the selected Realm',
+  );
+  const edition = await rec.id('content edition', 'POST', '/v1/contentEditions', [201], 'editionId', {
+    body: { postId, revisionId, targetSubjectId: subject.id },
   });
-  const editionId = requireId(edition.value.editionId, 'content edition');
-  await rec.expect('publish edition', 'POST', `/v1/contentEditions/${editionId}:publish`, [200], {
-    headers: { 'if-match': JSON.stringify(edition.value.editionRevision) },
+  const published = await rec.expect('publish edition', 'POST', `/v1/contentEditions/${edition.id}:publish`, [200], {
+    headers: { 'if-match': JSON.stringify(edition.call.value.editionRevision) },
+    body: {},
   });
-  return {
-    rec,
-    contentEditionId: editionId,
-    targetSubjectId: subject.id,
-    sha256: typeof firstPost.sha256 === 'string' ? firstPost.sha256 : undefined,
+  rec.check(published, published.value.editionId === edition.id, 'exact draft published');
+  const body = {
+    contentEditionId: edition.id,
+    title,
+    currency: 'usd',
+    unitAmountMinor: 1200,
+    taxCode: 'txcd_10302000',
   };
+  const created = await rec.id('create offer', 'POST', '/v1/offers', [201], 'offer.id', { body });
+  const saleTermsReference = nested(created.call.value, 'offer.contentEdition.saleTermsReference');
+  rec.check(created.call, typeof saleTermsReference === 'string' && !!saleTermsReference, 'captured sale terms');
+  const terms = {
+    creatorAccountId: seller,
+    targetSubjectId: subject.id,
+    benefit: {
+      kind: 'content-edition',
+      resourceType: 'content.edition',
+      resource: { id: edition.id, route: routeOf(edition.id) },
+      version: { revisionId, sha256 },
+      action: 'edition:read',
+    },
+    source: { licence: 'CC0-1.0' },
+    saleTermsReference,
+    delivery: 'fixed-content-edition',
+    acquisition: 'one-time-account-bound',
+    quantity: 1,
+  };
+  const read = await rec.expect('public offer', 'GET', `/v1/offers/${created.id}`, [200], { bearer: undefined });
+  const offer = asRecord(read.value.offer);
+  const revision = offer.revision;
+  if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1)
+    throw new JourneyFailure(read.command, 'positive public offer revision', 'missing or invalid revision', rec.steps);
+  rec.check(
+    read,
+    offer.id === created.id &&
+      offer.state === 'active' &&
+      offer.targetSubjectId === subject.id &&
+      offer.currency === body.currency &&
+      offer.unitAmountMinor === body.unitAmountMinor &&
+      isDeepStrictEqual(offer.contentEdition, terms) &&
+      !JSON.stringify(offer).includes(text),
+    'public fixed edition and price without protected source',
+  );
+  return { id: created.id, revision, body, terms, text, threadId: thread.id, postId };
 }
 
 type Runner = (ctx: JourneyContext) => Promise<{ persona: string; steps: NativeStep[]; pages: string[] }>;
@@ -552,175 +573,239 @@ const offerManagement: Runner = async (ctx) => {
   const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
   await rec.expect('owner offer list', 'GET', '/v1/offers', [200]);
   await rec.expect('anonymous offer list', 'GET', '/v1/offers', [401, 403], { bearer: undefined });
-  const edition = await publishEdition(ctx.kernel, ctx.owner.bearer!, 'Walk first-public offer');
-  rec.steps.push(...edition.rec.steps);
-  const created = await rec.id('create offer', 'POST', '/v1/offers', [201], 'offer.id', {
+  const suffix = crypto.randomUUID();
+  const scheme = await rec.id('edition scheme', 'POST', '/v1/subjects', [201], 'subject.id', {
+    body: { type: 'skos:ConceptScheme', labels: { en: `Walk edition scheme ${suffix}` } },
+  });
+  const realm = await rec.id('edition Realm', 'POST', '/v1/realms', [201], 'realm.realmId', {
+    body: { title: `Walk editions ${suffix}`, visibility: 'public', contextId: GLOBAL_CONTEXT },
+  });
+  const home = { schemeId: scheme.id, placeId: realm.id };
+  const first = await createEditionOffer(rec, ctx.owner.accountId, home, 'Walk first-public offer');
+  const path = `/v1/offers/${first.id}`;
+  await rec.expect('revise price', 'PATCH', path, [200], {
+    body: { unitAmountMinor: 1500, expectedRevision: first.revision },
+  });
+  // The write response omits the revision. Re-read the exact terms before delisting.
+  const current = await rec.expect('revised public price', 'GET', path, [200], { bearer: undefined });
+  const revised = asRecord(current.value.offer);
+  rec.check(
+    current,
+    revised.revision === first.revision + 1 &&
+      revised.currency === first.body.currency &&
+      revised.unitAmountMinor === 1500 &&
+      isDeepStrictEqual(revised.contentEdition, first.terms),
+    'same edition at revised price',
+  );
+  await rec.expect('delist offer', 'POST', `${path}:delist`, [200], { body: { expectedRevision: revised.revision } });
+  await rec.expect('delisted public read', 'GET', path, [404], { bearer: undefined });
+  const live = await createEditionOffer(rec, ctx.owner.accountId, home, 'Walk live offer');
+  await rec.expect('other cannot create', 'POST', '/v1/offers', [403], {
+    bearer: ctx.other.bearer,
+    body: { ...live.body, title: 'Other offer' },
+  });
+  // Parent visibility allows checking the delivery chain. No Post or edition grant is supplied.
+  await rec.expect('buyer can read the parent thread', 'POST', '/v1/grants', [201], {
     body: {
-      contentEditionId: edition.contentEditionId,
-      title: 'Walk first-public offer',
-      currency: 'usd',
-      unitAmountMinor: 1200,
-      taxCode: 'txcd_10302000',
+      resource: { route: routeOf(live.threadId), id: live.threadId },
+      subject: { kind: 'account', id: ctx.other.accountId },
+      actions: ['thread:read'],
+      valid: '(,)',
     },
   });
-  const publicRead = await rec.expect('public offer', 'GET', `/v1/offers/${created.id}`, [200], { bearer: undefined });
-  const offer = asRecord(publicRead.value.offer);
-  const revision = offer.revision;
-  if (typeof revision !== 'number' || revision < 1)
-    throw new JourneyFailure(
-      'GET /v1/offers/:id',
-      'public revision >= 1',
-      JSON.stringify(publicFields(offer)),
-      rec.steps,
-    );
-  ctx.identities.offerId = created.id;
-  ctx.identities.offerRevision = revision;
-  ctx.identities.editionId = edition.contentEditionId;
-  ctx.identities.editionSubjectId = edition.targetSubjectId;
-  ctx.identities.editionSha256 = edition.sha256;
-  const revised = await rec.expect('revise price', 'PATCH', `/v1/offers/${created.id}`, [200], {
-    body: { unitAmountMinor: 1500, expectedRevision: revision },
-  });
-  const next = asRecord(revised.value.offer).revision;
-  await rec.expect('delist offer', 'POST', `/v1/offers/${created.id}:delist`, [200], {
-    body: { expectedRevision: next },
-  });
-  await rec.expect('delisted public read', 'GET', `/v1/offers/${created.id}`, [404], { bearer: undefined });
-  const live = await publishEdition(ctx.kernel, ctx.owner.bearer!, 'Walk live offer');
-  rec.steps.push(...live.rec.steps);
-  const selling = await rec.id('live offer', 'POST', '/v1/offers', [201], 'offer.id', {
-    body: {
-      contentEditionId: live.contentEditionId,
-      title: 'Walk live offer',
-      currency: 'usd',
-      unitAmountMinor: 1200,
-      taxCode: 'txcd_10302000',
-    },
-  });
-  const sellingRead = await rec.expect('live public offer', 'GET', `/v1/offers/${selling.id}`, [200], {
-    bearer: undefined,
-  });
-  ctx.identities.offerId = selling.id;
-  ctx.identities.offerRevision = asRecord(sellingRead.value.offer).revision as number;
-  ctx.identities.editionId = live.contentEditionId;
-  ctx.identities.editionSubjectId = live.targetSubjectId;
-  ctx.identities.editionSha256 = live.sha256;
-  if (ctx.other.bearer)
-    await rec.expect('other cannot create', 'POST', '/v1/offers', [401, 403], {
-      bearer: ctx.other.bearer,
-      body: {
-        contentEditionId: live.contentEditionId,
-        title: 'Other offer',
-        currency: 'usd',
-        unitAmountMinor: 1200,
-        taxCode: 'txcd_10302000',
-      },
-    });
-  return { persona: 'owner', steps: rec.steps, pages: ['/creator/offers', `/offers/${ctx.identities.offerId}`] };
+  ctx.identities.offer = live;
+  return {
+    persona: 'owner',
+    steps: rec.steps,
+    pages: ['/creator/offers', '/creator/offers/new', `/offers/${live.id}`],
+  };
 };
 
 const purchase: Runner = async (ctx) => {
   const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
-  if (!ctx.identities.offerId || ctx.identities.offerRevision === undefined)
-    throw new JourneyFailure(
-      'POST /v1/orders',
-      'live offer from Offer management',
-      'offer identity missing',
-      rec.steps,
-    );
-  const subject = ctx.identities.editionSubjectId;
-  if (subject)
-    await rec.expect('subject offers', 'GET', `/v1/subjects/${subject}/offers`, [200], { bearer: undefined });
-  await rec.expect('public offer page data', 'GET', `/v1/offers/${ctx.identities.offerId}`, [200], {
+  const offer = ctx.identities.offer;
+  if (!offer) throw new JourneyFailure('POST /v1/orders', 'live offer from Offer management', 'offer identity missing');
+  const { targetSubjectId, benefit } = offer.terms;
+  const matches = (item: Json) =>
+    item.id === offer.id &&
+    item.revision === offer.revision &&
+    item.targetSubjectId === targetSubjectId &&
+    item.unitAmountMinor === offer.body.unitAmountMinor &&
+    item.currency === offer.body.currency &&
+    isDeepStrictEqual(item.contentEdition, offer.terms);
+  await rec.waitFor(
+    'subject lists the live offer',
+    `/v1/subjects/${targetSubjectId}/offers`,
+    ({ offers }) => Array.isArray(offers) && offers.some(matches),
+    { bearer: undefined },
+  );
+  const detail = await rec.expect('public offer page data', 'GET', `/v1/offers/${offer.id}`, [200], {
     bearer: undefined,
   });
-  const buyer = ctx.other.bearer ? ctx.other : ctx.owner;
-  const order = await rec.expect('create order', 'POST', '/v1/orders', [201], {
-    bearer: buyer.bearer,
-    body: { offerId: ctx.identities.offerId, expectedOfferRevision: ctx.identities.offerRevision },
-  });
-  const orderId = requireId(nested(order.value, 'order.id'), 'order');
-  ctx.identities.orderId = orderId;
-  const checkout = nested(order.value, 'order.checkoutUrl');
-  if (typeof checkout !== 'string' || checkout.length < 8)
-    throw new JourneyFailure('POST /v1/orders', 'hosted checkout URL', JSON.stringify(publicFields(order.value)));
+  rec.check(detail, matches(asRecord(detail.value.offer)), 'same public price and revision as discovery');
+  const revision = `/v1/contentEditions/${benefit.resource.id}/revision`;
+  await rec.expect('unpaid reader', 'GET', revision, [404]);
+  await rec.expect('anonymous reader', 'GET', revision, [401], { bearer: undefined });
+  const body = { offerId: offer.id, expectedOfferRevision: offer.revision };
+  await rec.expect('anonymous cannot buy', 'POST', '/v1/orders', [401, 403], { bearer: undefined, body });
+  const order = await rec.id('create order', 'POST', '/v1/orders', [201], 'order.id', { body });
+  const created = asRecord(order.call.value.order);
+  rec.check(
+    order.call,
+    created.offerId === offer.id &&
+      created.entitlementId === null &&
+      isDeepStrictEqual(created.contentEdition, offer.terms),
+    'checkout reserves the advertised edition without granting access',
+  );
+  const checkout = created.checkoutUrl;
+  if (typeof checkout !== 'string' || !checkout)
+    throw new JourneyFailure(order.call.command, 'hosted checkout URL', 'missing', rec.steps);
   const stripeOrigin = walkStripeOrigin();
   if (!stripeOrigin)
-    throw new JourneyFailure('POST /v1/orders', 'signed walk Stripe origin', 'STRIPE_API_HOST missing');
-  const buyerRec = new Recorder(ctx.kernel, buyer.bearer);
+    throw new JourneyFailure(order.call.command, 'signed walk Stripe origin', 'STRIPE_API_HOST missing', rec.steps);
   await settleWalkCheckout(ctx.kernel, checkout, stripeOrigin);
-  const paid = await buyerRec.waitForPaidOrder(orderId);
-  rec.steps.push(...buyerRec.steps);
-  ctx.identities.entitlementId = requireId(nested(paid.value, 'order.entitlementId'), 'entitlement');
-  await rec.expect('anonymous cannot buy', 'POST', '/v1/orders', [401, 403], {
-    bearer: undefined,
-    body: { offerId: ctx.identities.offerId, expectedOfferRevision: ctx.identities.offerRevision },
+  const paid = await rec.waitFor('paid order', `/v1/orders/${order.id}`, (value) => {
+    const receipt = asRecord(value.order);
+    return receipt.settlement === 'paid' && typeof receipt.entitlementId === 'string';
   });
-  return { persona: 'owner', steps: rec.steps, pages: [`/offers/${ctx.identities.offerId}`, `/orders/${orderId}`] };
+  const receipt = asRecord(paid.value.order);
+  rec.check(
+    paid,
+    receipt.id === order.id &&
+      receipt.offerId === offer.id &&
+      receipt.targetSubjectId === targetSubjectId &&
+      receipt.currency === offer.body.currency &&
+      receipt.unitAmountMinor === offer.body.unitAmountMinor &&
+      receipt.taxCode === offer.body.taxCode &&
+      isDeepStrictEqual(receipt.contentEdition, offer.terms),
+    'receipt retains paid edition, subject, currency, amount and tax code',
+  );
+  ctx.identities.orderId = order.id;
+  ctx.identities.entitlementId = requireId(receipt.entitlementId, 'entitlement');
+  return { persona: 'owner', steps: rec.steps, pages: [`/offers/${offer.id}`, `/orders/${order.id}`] };
 };
 
 const ownedUse: Runner = async (ctx) => {
-  const rec = new Recorder(ctx.kernel, ctx.other.bearer ?? ctx.owner.bearer);
-  if (!ctx.identities.orderId)
-    throw new JourneyFailure('GET /v1/orders/:id', 'order from Purchase', 'order identity missing');
-  const order = await rec.expect('owner order', 'GET', `/v1/orders/${ctx.identities.orderId}`, [200]);
-  const entitlementId =
-    typeof nested(order.value, 'order.entitlementId') === 'string'
-      ? requireId(nested(order.value, 'order.entitlementId'), 'entitlement')
-      : undefined;
-  if (!entitlementId)
-    throw new JourneyFailure(
-      `GET /v1/orders/${ctx.identities.orderId}`,
-      'current entitlement after purchase',
-      JSON.stringify(publicFields(order.value)),
-      rec.steps,
-    );
-  ctx.identities.entitlementId = entitlementId;
-  await rec.expect('owner entitlement', 'GET', `/v1/entitlements/${entitlementId}`, [200]);
+  const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
+  const { orderId, entitlementId, offer } = ctx.identities;
+  if (!orderId || !entitlementId || !offer)
+    throw new JourneyFailure('GET /v1/orders/:id', 'paid order from Purchase', 'receipt identity missing');
+  const order = await rec.expect('owner order', 'GET', `/v1/orders/${orderId}`, [200]);
+  const receipt = asRecord(order.value.order);
+  rec.check(order, receipt.settlement === 'paid' && receipt.entitlementId === entitlementId, 'paid receipt reopens');
+  const access = await rec.expect('owner entitlement', 'GET', `/v1/entitlements/${entitlementId}`, [200]);
+  const entitlement = asRecord(access.value.entitlement);
+  rec.check(
+    access,
+    entitlement.id === entitlementId &&
+      entitlement.orderId === orderId &&
+      entitlement.offerId === offer.id &&
+      entitlement.active === true &&
+      entitlement.targetSubjectId === offer.terms.targetSubjectId &&
+      isDeepStrictEqual(entitlement.contentEdition, offer.terms),
+    'active entitlement bound to this receipt and fixed edition',
+  );
+  const { resource, version } = offer.terms.benefit;
+  const revision = `/v1/contentEditions/${resource.id}/revision`;
+  const read = await rec.expect('purchased edition', 'GET', revision, [200]);
+  rec.check(
+    read,
+    read.value.editionId === resource.id &&
+      read.value.revisionId === version.revisionId &&
+      read.value.sha256 === version.sha256 &&
+      isDeepStrictEqual(read.value.body, fromPlainText(offer.text)),
+    'exact captured edition bytes',
+  );
+  const source = `/v1/posts/${offer.postId}/revisions/${version.revisionId}`;
+  await rec.expect('protected source remains private', 'GET', source, [404]);
   await rec.expect('order list', 'GET', '/v1/orders', [200]);
-  await rec.expect('anonymous order', 'GET', `/v1/orders/${ctx.identities.orderId}`, [401, 403, 404], {
-    bearer: undefined,
-  });
-  if (ctx.owner.bearer && ctx.other.bearer)
-    await rec.expect('other-account order', 'GET', `/v1/orders/${ctx.identities.orderId}`, [403, 404], {
-      bearer: ctx.owner.bearer,
-    });
+  await rec.expect('anonymous order', 'GET', `/v1/orders/${orderId}`, [401, 403, 404], { bearer: undefined });
+  const other = { bearer: ctx.other.bearer };
+  await rec.expect('other-account order', 'GET', `/v1/orders/${orderId}`, [404], other);
+  await rec.expect('other-account entitlement', 'GET', `/v1/entitlements/${entitlementId}`, [404], other);
+  await rec.expect('other-account edition', 'GET', revision, [404], other);
   return {
     persona: 'owner',
     steps: rec.steps,
-    pages: [`/orders/${ctx.identities.orderId}`, '/orders'],
+    pages: [`/orders/${orderId}`, '/orders', `/entitlements/${entitlementId}`, '/entitlements'],
   };
 };
 
 const paymentRepair: Runner = async (ctx) => {
-  const rec = new Recorder(ctx.kernel, ctx.other.bearer ?? ctx.owner.bearer);
-  if (!ctx.identities.orderId)
+  const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
+  const { orderId } = ctx.identities;
+  if (!orderId)
     throw new JourneyFailure('POST /v1/orders/:id:reconcile', 'order from Purchase', 'order identity missing');
-  await rec.expect('order before repair', 'GET', `/v1/orders/${ctx.identities.orderId}`, [200]);
-  await rec.expect('reconcile', 'POST', `/v1/orders/${ctx.identities.orderId}:reconcile`, [200, 403, 409], {
+  await rec.expect('other cannot request repair', 'POST', `/v1/orders/${orderId}:reconcile`, [404], {
+    bearer: ctx.other.bearer,
     body: {},
   });
-  return { persona: 'repair', steps: rec.steps, pages: [`/orders/${ctx.identities.orderId}`] };
+  await rec.expect('order before repair', 'GET', `/v1/orders/${orderId}`, [200]);
+  const repair = await rec.expect('reconcile', 'POST', `/v1/orders/${orderId}:reconcile`, [202], { body: {} });
+  rec.check(repair, repair.value.orderId === orderId && repair.value.reconciliation === 'queued', 'repair queued');
+  return { persona: 'repair', steps: rec.steps, pages: [`/orders/${orderId}`] };
 };
 
 const creatorMoney: Runner = async (ctx) => {
   const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
-  await rec.expect('creator sales', 'GET', '/v1/commerceSales', [200]);
+  const { offer, orderId } = ctx.identities;
+  if (!offer || !orderId) throw new JourneyFailure('GET /v1/commerceSales', 'paid order', 'missing');
+  await rec.expect('seller cannot use buyer receipt', 'GET', `/v1/orders/${orderId}`, [404]);
+  await rec.waitFor(
+    'creator sale for the paid order',
+    '/v1/commerceSales',
+    ({ sales }) =>
+      Array.isArray(sales) &&
+      sales.some(
+        (sale) =>
+          sale.orderId === orderId &&
+          sale.offerId === offer.id &&
+          sale.settlement === 'paid' &&
+          sale.currency === offer.body.currency &&
+          sale.unitAmountMinor === offer.body.unitAmountMinor,
+      ),
+  );
   await rec.expect('creator statements', 'GET', '/v1/payoutStatements', [200]);
   await rec.expect('anonymous sales', 'GET', '/v1/commerceSales', [401, 403], { bearer: undefined });
-  if (ctx.other.bearer)
-    await rec.expect('other sales', 'GET', '/v1/commerceSales', [200, 403], { bearer: ctx.other.bearer });
+  const other = await rec.expect('other sales', 'GET', '/v1/commerceSales', [200, 403], { bearer: ctx.other.bearer });
+  rec.check(other, !JSON.stringify(other.value).includes(orderId), 'sale excluded from a different ledger');
   return { persona: 'owner', steps: rec.steps, pages: ['/creator/sales', '/creator/statements'] };
 };
 
 const financialLifecycle: Runner = async (ctx) => {
-  const rec = new Recorder(ctx.kernel, ctx.other.bearer ?? ctx.owner.bearer);
-  if (ctx.identities.orderId) {
-    await rec.expect('retained order while living', 'GET', `/v1/orders/${ctx.identities.orderId}`, [200, 401, 404]);
-  }
-  await rec.expect('private orders', 'GET', '/v1/orders', [200, 401]);
+  const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
+  const { orderId, entitlementId, offer } = ctx.identities;
+  if (!orderId || !entitlementId || !offer || offer.terms.creatorAccountId !== ctx.other.accountId)
+    throw new JourneyFailure('GET /v1/orders/:id', 'paid order and its seller', 'missing');
+  const path = `/v1/orders/${orderId}`;
+  await rec.expect('retained order while living', 'GET', path, [200]);
+  await rec.expect('private orders', 'GET', '/v1/orders', [200]);
   await rec.expect('anonymous orders', 'GET', '/v1/orders', [401, 403], { bearer: undefined });
-  return { persona: 'suspended/terminal', steps: rec.steps, pages: ['/orders'] };
+  const suspend = `/v1/accounts/${ctx.owner.accountId}:suspend`;
+  const suspended = await rec.expect('suspend walk buyer', 'POST', suspend, [200], {
+    bearer: ctx.other.bearer,
+    body: { reason: 'Commerce walk buyer access after suspension' },
+  });
+  const result = asRecord(suspended.value.suspension);
+  rec.check(
+    suspended,
+    result.accountId === ctx.owner.accountId && result.state === 'suspended',
+    'suspension of the registered buyer',
+  );
+  for (const resource of [
+    path,
+    `/v1/entitlements/${entitlementId}`,
+    `/v1/contentEditions/${offer.body.contentEditionId}/revision`,
+  ]) {
+    const denied = await rec.expect('former buyer credential refused', 'GET', resource, [401]);
+    rec.check(
+      denied,
+      denied.value.code === 'invalid_credentials' &&
+        denied.headers['www-authenticate'] === 'Bearer error="invalid_token"',
+      'former credential loses access after suspension',
+    );
+  }
+  return { persona: 'suspended/terminal', steps: rec.steps, pages: ['/orders', '/entitlements'] };
 };
 
 const entryFacts: Runner = async (ctx) => {

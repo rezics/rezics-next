@@ -32,20 +32,13 @@ import {
   runJourney,
   summarizeWalk,
   type JourneyWalkRow,
-  type WalkAccount,
   type WalkIdentities,
 } from '../../../../services/kernel/test/commerce/support/goal-journey-walk.ts';
 
 const root = resolve(import.meta.dir, '../../../..');
 const evidenceDir = join(root, '.temp/commerce-walk');
-const COMMERCE_JOURNEYS = new Set([
-  'offer-management',
-  'purchase',
-  'owned-use',
-  'payment-repair',
-  'creator-money',
-  'financial-lifecycle',
-]);
+const buyerJourneys = new Set(['purchase', 'owned-use', 'payment-repair', 'financial-lifecycle']);
+const sellerJourneys = new Set(['offer-management', 'creator-money']);
 
 type Stack = { web: string; issuer: string; kernel: string };
 type Json = Record<string, unknown>;
@@ -198,7 +191,7 @@ function privatePath(path: string): boolean {
 function expandPath(path: string, identities: WalkIdentities): string | undefined {
   if (path.includes(':id')) {
     const id = path.startsWith('/offers/')
-      ? identities.offerId
+      ? identities.offer?.id
       : path.startsWith('/orders/')
         ? identities.orderId
         : path.startsWith('/collections/')
@@ -325,7 +318,6 @@ async function reviewJourneyPages(
   identities: WalkIdentities,
   stack: Stack,
   viewers: Record<Viewer, BrowserContext>,
-  phone: BrowserContext,
 ): Promise<{
   pages: { path: string; viewer: Viewer; observed: unknown }[];
   failure?: JourneyWalkRow['firstDiffering'];
@@ -371,8 +363,9 @@ async function reviewJourneyPages(
     }
   }
   if (spec.id === 'everything-and-filters' || spec.id === 'offer-management') {
-    const phonePage = await phone.newPage();
+    const phonePage = await viewers.owner.newPage();
     try {
+      await phonePage.setViewportSize({ width: 390, height: 844 });
       const path = expandPath(templates[0] ?? spec.pages[0]!, identities);
       if (path) {
         const opened = await openPage(phonePage, stack, path);
@@ -404,7 +397,7 @@ async function main() {
   await mkdir(evidenceDir, { recursive: true, mode: 0o700 });
   await mkdir('/tmp/rw', { recursive: true, mode: 0o700 });
 
-  let rows: JourneyWalkRow[] = [];
+  const rows: JourneyWalkRow[] = [];
   let frontends: Awaited<ReturnType<typeof startSeededFrontends>> | undefined;
   let browser: Browser | undefined;
   try {
@@ -415,13 +408,18 @@ async function main() {
     await seedCatalog(stack, env);
     frontends = await startSeededFrontends();
     const showcase = await readWalkShowcase();
-    const keys = JSON.parse(await readFile(join(root, '.temp/local-stack/keys.json'), 'utf8')) as { password: string };
+    let password: string;
+    try {
+      password = JSON.parse(await readFile(join(root, '.temp/local-stack/keys.json'), 'utf8')).password;
+      if (typeof password !== 'string' || !password) throw new Error();
+    } catch {
+      throw new Error('Missing or invalid walk developer credentials');
+    }
     browser = await chromium.launch({ headless: true, env: { ...process.env, TMPDIR: '/tmp/rw' } });
     const anonymousContext = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 900 } });
     const identities: WalkIdentities = {
       workId: showcase.workId,
       ...(showcase.collections[0] ? { collectionId: showcase.collections[0].id } : {}),
-      ...(showcase.offerId ? { offerId: showcase.offerId } : {}),
     };
 
     // Public/anonymous pages run before any website sign-in.
@@ -429,7 +427,7 @@ async function main() {
     try {
       const publicPaths = [
         `/subjects/${showcase.workId}`,
-        ...(showcase.collectionId ? [`/collections/${showcase.collectionId}`] : []),
+        ...(identities.collectionId ? [`/collections/${identities.collectionId}`] : []),
         ...(showcase.offerId ? [`/offers/${showcase.offerId}`] : []),
       ];
       for (const path of publicPaths) {
@@ -441,12 +439,10 @@ async function main() {
       await anonymousPage.close();
     }
 
-    const developer = await walkWebsiteIdentity(stack, { email: 'developer@rezics.test', password: keys.password });
+    const seller = { email: 'developer@rezics.test', password };
+    const developer = await walkWebsiteIdentity(stack, seller);
+    if (developer.accountId !== env.REZICS_DEV_PERSONA_ACCOUNT) throw new Error('Unexpected seller identity');
     const kernel = createWalkKernel(stack.kernel);
-    const owner: WalkAccount = {
-      ...developer,
-      handle: 'developer',
-    };
     const member = {
       handle: `walk-${randomBytes(3).toString('hex')}`,
       email: `walk.member.${randomBytes(4).toString('hex')}@rezics.test`,
@@ -460,16 +456,21 @@ async function main() {
     const developerContext = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 900 } });
     const memberContext = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 900 } });
     const otherContext = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 900 } });
-    const phoneContext = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } });
     const developerPage = await developerContext.newPage();
     const memberPage = await memberContext.newPage();
     const otherPage = await otherContext.newPage();
-    await signInWalkReader(developerPage, stack, { email: 'developer@rezics.test', password: keys.password });
-    const memberId = await registerWalkReader(memberPage, stack, member);
-    const otherId = await registerWalkReader(otherPage, stack, otherAccount);
-    await signInWalkReader(memberPage, stack, member);
-    await signInWalkReader(otherPage, stack, otherAccount);
-    await developerPage.close();
+    let memberId: string;
+    let otherId: string;
+    try {
+      await signInWalkReader(developerPage, stack, seller);
+      memberId = await registerWalkReader(memberPage, stack, member);
+      otherId = await registerWalkReader(otherPage, stack, otherAccount);
+      await signInWalkReader(memberPage, stack, member);
+      await signInWalkReader(otherPage, stack, otherAccount);
+    } catch {
+      throw new Error('Could not establish the seller, Library and buyer browser sessions');
+    }
+    await Promise.all([developerPage.close(), memberPage.close(), otherPage.close()]);
     const memberIdentity = await walkWebsiteIdentity(stack, member);
     const otherIdentity = await walkWebsiteIdentity(stack, otherAccount);
     if (
@@ -478,30 +479,30 @@ async function main() {
       new Set([developer.accountId, memberId, otherId]).size !== 3
     )
       throw new Error('Commerce requires three separate accounts');
-    const ctx = {
-      kernel,
-      revision,
-      owner,
-      other: { ...otherIdentity, handle: otherAccount.handle },
-      identities,
-    };
-    const memberCtx = {
-      ...ctx,
-      owner: { ...memberIdentity, handle: member.handle },
-    };
-    const viewers: Record<Viewer, BrowserContext> = {
-      owner: memberContext,
-      other: otherContext,
-      anonymous: anonymousContext,
-    };
-
-    for (const spec of FIRST_PUBLIC_JOURNEYS) {
-      const native = await runJourney(COMMERCE_JOURNEYS.has(spec.id) ? ctx : memberCtx, spec.id);
-      const pageViewers: Record<Viewer, BrowserContext> = {
-        ...viewers,
-        owner: COMMERCE_JOURNEYS.has(spec.id) ? developerContext : memberContext,
-      };
-      const reviewed = await reviewJourneyPages(spec, native, identities, stack, pageViewers, phoneContext);
+    const sellerVisit = { identity: developer, context: developerContext };
+    const buyerVisit = { identity: otherIdentity, context: otherContext };
+    const libraryVisit = { identity: memberIdentity, context: memberContext };
+    // The buyer also exercises foreign Library reads. Suspend only after those visits.
+    const plan = [...FIRST_PUBLIC_JOURNEYS].sort(
+      (a, b) => Number(a.id === 'financial-lifecycle') - Number(b.id === 'financial-lifecycle'),
+    );
+    for (const spec of plan) {
+      const buyer = buyerJourneys.has(spec.id);
+      const owner = buyer ? buyerVisit : sellerJourneys.has(spec.id) ? sellerVisit : libraryVisit;
+      const lifecycle = spec.id === 'financial-lifecycle';
+      const other = lifecycle ? sellerVisit : buyer ? libraryVisit : buyerVisit;
+      const review = (pages: string[]) =>
+        reviewJourneyPages(spec, { pages }, identities, stack, {
+          owner: owner.context,
+          other: other.context,
+          anonymous: anonymousContext,
+        });
+      const living = lifecycle ? await review([...spec.pages]) : undefined;
+      const native = await runJourney(
+        { kernel, revision, owner: owner.identity, other: other.identity, identities },
+        spec.id,
+      );
+      const reviewed = living ?? (await review(native.pages));
       const row: JourneyWalkRow = {
         ...native,
         evidence: `.temp/commerce-walk/${spec.id}.json`,
@@ -516,14 +517,16 @@ async function main() {
       );
     }
   } catch (error) {
-    if (rows.length === 0)
-      rows = failSetup(revision, utc, Math.round((Date.now() - started) / 1000), 'seeded walk setup', error);
+    const stage = rows.length ? 'interrupted walk' : 'seeded walk setup';
+    const failed = failSetup(revision, utc, Math.round((Date.now() - started) / 1000), stage, error);
+    rows.push(...failed.filter((failure) => !rows.some((row) => row.journey === failure.journey)));
   } finally {
     await browser?.close();
     await frontends?.stop();
   }
 
-  const report = summarizeWalk(revision, rows);
+  const ordered = FIRST_PUBLIC_JOURNEYS.map((spec) => rows.find((row) => row.journey === spec.id)!);
+  const report = summarizeWalk(revision, ordered);
   await writeFile(
     join(evidenceDir, 'results.json'),
     `${JSON.stringify({ stack, report: publicFields(report) }, null, 2)}\n`,
