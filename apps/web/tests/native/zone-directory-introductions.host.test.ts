@@ -89,10 +89,12 @@ async function expectAnonymousDirectoryDocument(
     window.document.body.innerHTML = await response.text();
     const directory = window.document.querySelector('[data-slot="zone-directory"]');
     expect(directory?.querySelector('h1')?.textContent, `${path} directory heading`).toBe(
-      m.zone_directory_heading({}, { locale }),
+      filter ? m.zone_directory_heading({}, { locale }) : m.following_kind_zone({}, { locale }),
     );
     const form = directory?.querySelector('form[method="get"]');
     expect(form?.getAttribute('action')).toBe(`/${locale}/zones`);
+    expect(form?.querySelector('[name="view"]')?.getAttribute('value')).toBe('all');
+    if (!filter) expect(directory?.querySelector('a[href$="?view=all"]')).toBeTruthy();
     const language = form?.querySelector('select');
     expect(language?.getAttribute('name')).toBe('primaryLanguage');
     expect(language?.value).toBe(filter?.primaryLanguage ?? '');
@@ -215,7 +217,8 @@ async function visitDirectory(
   const response = await navigate();
   expect(response?.status(), `${locale} anonymous directory navigation status`).toBe(200);
   const directory = page.locator('[data-slot="zone-directory"]');
-  await directory.getByRole('heading', { name: m.zone_directory_heading({}, { locale }), level: 1 }).waitFor();
+  await directory.getByRole('heading', { name: m.following_kind_zone({}, { locale }), level: 1 }).waitFor();
+  await directory.getByRole('link', { name: m.rw_zones_all({}, { locale }), exact: true }).waitFor();
   const card = directory.getByRole('article').filter({ has: page.locator(entryLink(id)) });
   await card.waitFor();
   await card

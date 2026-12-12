@@ -97,7 +97,7 @@ function ZoneHomeRoute() {
 
         const heading = zonePageTitle(page.zone, '', locale);
         return (
-          <ZoneShell zone={page.zone} locale={locale} directory={directory.kind === 'zones'}>
+          <ZoneShell zone={page.zone} locale={locale}>
             <ZonePageSurface zone={page.zone} document={page.document}>
               {() => {
                 if (directory.kind === 'realms')
@@ -105,8 +105,12 @@ function ZoneHomeRoute() {
                     <RealmDirectory
                       locale={locale}
                       sort={sort}
+                      zoneId={id}
+                      catalogue={search.view === 'all'}
                       heading={heading}
-                      onSortChange={(next) => void navigate({ search: next === 'all' ? {} : { sort: next } })}
+                      onSortChange={(next) =>
+                        void navigate({ search: next === 'all' ? { view: 'all' } : { sort: next } })
+                      }
                     />
                   );
                 if (directory.listing.kind === 'ready')
@@ -114,6 +118,7 @@ function ZoneHomeRoute() {
                     <ZoneDirectoryPage
                       locale={locale}
                       page={directory.listing.page}
+                      catalogue={search.view === 'all'}
                       zoneId={id}
                       {...(cursor ? { compositionCursor: cursor } : {})}
                       heading={heading}
@@ -121,7 +126,10 @@ function ZoneHomeRoute() {
                       {...(primaryLanguage ? { primaryLanguage } : {})}
                       onLanguageChange={(next) =>
                         void navigate({
-                          search: { ...(cursor ? { cursor } : {}), ...(next ? { primaryLanguage: next } : {}) },
+                          search: {
+                            ...(cursor ? { cursor } : {}),
+                            ...(next ? { primaryLanguage: next } : { view: 'all' }),
+                          },
                         })
                       }
                     />

@@ -55,9 +55,14 @@ Updated while preserving its original completion date. Sixteen completed serials
 widest setting, ordered by completion date, rating or weekly readers. The topic carousel, reading guides,
 themed lists and reader reviews refer to the same catalogue.
 
-The other discovery homes use fictional fixtures. All run inside the Web application shell on development-only preview
-routes. The Zone Directory and Realm Directory stories also exercise the installed directory reads in their
-Public Home and Catalogue cases.
+The other discovery homes use fictional fixtures. All run inside the Web application shell on development-only
+preview routes. Each discovery site opens with a signed-in reader and offers a separate Guest visit.
+[Zones](../../stories/zones/discovery/zones.stories.tsx) and [Realms](../../stories/zones/discovery/realms.stories.tsx)
+lead with Home and Catalogue alongside Software. Editorial Settings changes the sample for the current visit.
+
+Public Home and All Zones or All Realms exercise the [native discovery and catalogue routes](../../../../../docs/zones.md#public-directory)
+using isolated responses. These routes have no dependency on the illustrative rankings and topic collections.
+Each site keeps its direct-route, continuation and recovery examples alongside its public home.
 
 ## Navigation
 

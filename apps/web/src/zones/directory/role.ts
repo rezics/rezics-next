@@ -66,19 +66,36 @@ export function zoneDirectorySearch(value: unknown): ZoneDirectorySearch {
   };
 }
 
-export type DirectoryZoneSearch = ZonePageSearch & {
-  directoryCursor?: string;
-  primaryLanguage?: ZoneLanguage;
+type CatalogueView = { view?: 'all' };
+
+/** The full catalogue is a presentation choice. Never send it to a native listing read. */
+export function zoneBrowseSearch({ view, ...query }: Record<string, unknown>): ZoneDirectorySearch & CatalogueView {
+  const listing = zoneDirectorySearch(query);
+  return view === 'all' && !listing.cursor && !listing.primaryLanguage ? { view } : listing;
+}
+
+export function realmBrowseSearch(search: Record<string, unknown>): CatalogueView & {
   sort?: Exclude<RealmDiscoverySort, 'all'>;
-};
+} {
+  const { sort, view } = search;
+  if (sort === 'popular' || sort === 'trending') return { sort };
+  return view === 'all' ? { view } : {};
+}
+
+export type DirectoryZoneSearch = ZonePageSearch &
+  CatalogueView & {
+    directoryCursor?: string;
+    primaryLanguage?: ZoneLanguage;
+    sort?: Exclude<RealmDiscoverySort, 'all'>;
+  };
 
 /** Listing cursors belong to the directory endpoint. The composition read retains its own cursor. */
 export function directoryZoneSearch(search: Record<string, unknown>): DirectoryZoneSearch {
-  const { directoryCursor, primaryLanguage, sort, ...zoneSearch } = search;
+  const { directoryCursor, primaryLanguage, sort, view, ...zoneSearch } = search;
   return {
     ...zonePageSearch(zoneSearch),
     ...(validDirectoryCursor(directoryCursor) ? { directoryCursor } : {}),
     ...(validDirectoryLanguage(primaryLanguage) ? { primaryLanguage } : {}),
-    ...(sort === 'popular' || sort === 'trending' ? { sort } : {}),
+    ...realmBrowseSearch({ sort, view }),
   };
 }

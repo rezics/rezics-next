@@ -446,6 +446,17 @@ owner's rows are mutated. Error paths leave no new revision, receipt or event.
 
 ## Public directory
 
+Discover links to separate Zones and Realms homes at `/zones` and `/realms/directory`. Each shows the
+first few entries from its own public window in the [featured carousel](../apps/web/src/discovery/featured-carousel.tsx).
+The remaining cards follow in disclosure order. One entry needs no slide controls. An empty window
+uses the native empty or continuation state. The homes keep their existing public visibility checks,
+including for signed-in readers. The carousel neither reorders the results nor implies a ranking.
+
+**All Zones** and **All Realms** open the full catalogue at `?view=all` on the same home. A Zone language
+or cursor and a Realm ranking also open the catalogue. Discover returns to the unfiltered home.
+Direct visits retain these choices when redirected to the configured Zone identity. Only native listing
+criteria reach each API. [Realm browsing](../apps/web/src/community/realm-discovery/README.md#public-directory)
+
 `GET /v1/zones/directory?limit=&cursor=&primaryLanguage=` supplies the public `/zones` Web index. It applies the
 anonymous `zone:read` decision, requires current public visibility and a readable name, and lists
 Zones whose current home document can be opened without a source read. Deleted, unlisted, private

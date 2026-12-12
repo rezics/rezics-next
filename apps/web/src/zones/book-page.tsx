@@ -26,7 +26,7 @@ import { bookChapterReader, BookChapterTarget, BookReviewTarget } from './book-t
 import { isLocale, type Locale } from '../paraglide/runtime.js';
 import { Check, X } from 'lucide-react';
 import { bookFilterShareHref, BookFilterShare } from './book-filter-share';
-import { BookFeatured } from './book-featured';
+import { FeaturedCarousel } from '../discovery/featured-carousel';
 import { bookFeedCaption } from './book-feed-caption';
 import { bookEditorialNames } from './book-editorial-names';
 import { useBookIndex } from './book-index';
@@ -636,7 +636,16 @@ function BookEditorial(props: Record<string, unknown>) {
   const locale = isLocale(visit.locale) ? visit.locale : 'en';
   const label = bookEditorialNames[locale][slot.read.section];
   if (slot.read.section === 'featured') {
-    return <BookFeatured id={node} locale={locale} label={label} cards={visible} />;
+    return (
+      <FeaturedCarousel
+        markers={{ 'data-book-section': node, 'data-book-editorial': 'featured' }}
+        locale={locale}
+        label={label}
+        previous={m.bd_feature_previous({}, { locale })}
+        next={m.bd_feature_next({}, { locale })}
+        cards={visible}
+      />
+    );
   }
   return (
     <ol

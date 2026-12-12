@@ -11,15 +11,21 @@ import { SectionHeading } from '../library/section-heading';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 
-type Features = { label: string; locale: Locale; cards: ReactElement[] };
+type Features = {
+  label: string;
+  locale: Locale;
+  cards: ReactElement[];
+  previous: string;
+  next: string;
+};
 const arrow = 'static inset-auto m-0 size-11';
 
-function Slides({ cards, label, locale }: Features) {
+function Slides({ cards, label, locale, previous, next }: Features) {
   const { api } = useCarousel();
   const [active, setActive] = useState(0);
   useLayoutEffect(() => {
     if (!api) return;
-    // A Work or Collection return can focus its link before the carousel hydrates.
+    // A history return can focus its link before the carousel hydrates.
     const root = api.rootNode();
     const focused = api.slideNodes().findIndex((slide) => slide.contains(root.ownerDocument.activeElement));
     root.scrollLeft = 0;
@@ -41,11 +47,11 @@ function Slides({ cards, label, locale }: Features) {
         <SectionHeading>{label}</SectionHeading>
         {api && (
           <div className="flex flex-wrap items-center gap-2">
-            <CarouselPrevious type="button" className={arrow} aria-label={m.bd_feature_previous({}, { locale })} />
+            <CarouselPrevious type="button" className={arrow} aria-label={previous} />
             <span role="status" aria-atomic="true" className="text-sm text-muted-foreground tabular-nums">
               {position(active)}
             </span>
-            <CarouselNext type="button" className={arrow} aria-label={m.bd_feature_next({}, { locale })} />
+            <CarouselNext type="button" className={arrow} aria-label={next} />
           </div>
         )}
       </div>
@@ -57,7 +63,7 @@ function Slides({ cards, label, locale }: Features) {
               aria-label={position(index)}
               aria-roledescription={undefined}
               onKeyDown={(event) => {
-                // The shared carousel handles arrow keys during capture. Keep Enter on the visible Work.
+                // The shared carousel handles arrow keys during capture. Keep Enter on the visible card.
                 if (!api || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
                 const selected = api.selectedScrollSnap();
                 if (selected !== index) {
@@ -82,11 +88,10 @@ function Slides({ cards, label, locale }: Features) {
   );
 }
 
-/** Only current, admitted editorial rows participate in slide positions and keyboard navigation. */
-export function BookFeatured({ id, ...features }: Features & { id: string }) {
+/** Only currently disclosed cards participate in slide positions and keyboard navigation. */
+export function FeaturedCarousel({ markers, ...features }: Features & { markers?: Record<`data-${string}`, string> }) {
   const section = {
-    'data-book-section': id,
-    'data-book-editorial': 'featured',
+    ...markers,
     'aria-label': features.label,
     tabIndex: -1,
     className: 'min-w-0 scroll-mt-24 space-y-4',
