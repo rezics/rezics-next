@@ -1,7 +1,8 @@
 import { afterAll, expect, test } from 'bun:test';
 import { subjectAlias, subjectIndexDefinition, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch, SearchUnavailableError, type OpenSearch } from '../../src/search/opensearch.ts';
-import { installTemplates, SEARCH_TEMPLATE, SUGGEST_TEMPLATE } from '../../src/search/query.ts';
+import { searchRatingSubjects as query, type RatingQueryPlan as Plan } from '../../src/search/rating-query.ts';
+import { installTemplates, SEARCH_TEMPLATE, SUGGEST_TEMPLATE, type SearchResult } from '../../src/search/query.ts';
 
 const url = process.env.OPENSEARCH_URL;
 if (!url) throw new Error("OPENSEARCH_URL must name the check's OpenSearch node");
@@ -16,32 +17,6 @@ const rating = {
 };
 type Tuple = (string | number | null)[];
 type Phase = 'scored' | 'unscored';
-// The additive contract may land independently. Resolve its runtime export only after the native baseline;
-// an absent module must be a regression assertion, not a static import/setup failure.
-type Plan = {
-  rating: typeof rating;
-  size: number;
-  generation?: number;
-  ratingPhase?: Phase;
-  after?: Tuple;
-  query?: Record<string, unknown>;
-  filter?: Record<string, unknown>;
-};
-type Hit = {
-  id: string;
-  index: string;
-  partition: number;
-  securityRevision: number;
-  matched: string[];
-  sort: Tuple;
-  ratingPhase?: Phase;
-};
-type Result = {
-  hits: Hit[];
-  generation?: number;
-  total: { value: number; relation: 'exact' | 'lower_bound' };
-};
-type Query = (client: OpenSearch, prefix: string, plan: Plan, template: string) => Promise<Result>;
 type NativeHit = { _id: string; _index: string; sort: Tuple };
 type NativeResponse = {
   timed_out: boolean;
@@ -138,9 +113,10 @@ function bounded(calls: Recorded[], q: number, generation = 1) {
   }
   expect(returned).toBeLessThanOrEqual(q);
 }
-function rawHits(result: Result, calls: Recorded[], epoch: number | null) {
+function rawHits(result: SearchResult, calls: Recorded[], epoch: number | null) {
+  const receipts = new Map(calls.flatMap((call) => call.response.hits.hits.map((hit) => [hit._id, hit] as const)));
   for (const hit of result.hits) {
-    const raw = calls.flatMap((call) => call.response.hits.hits).find((entry) => entry._id === hit.id)!;
+    const raw = receipts.get(hit.id)!;
     expect(raw).toBeDefined();
     expect(hit.sort).toEqual(raw.sort);
     expect(hit.index).toBe(raw._index);
@@ -204,7 +180,7 @@ test('native mixed epoch phases are exhaustive disjoint generation pinned and bo
     expect(response.body.timed_out).toBe(false);
     return response.body.hits.hits;
   }
-  // Establish actual ICU normalization, null sorting and the exact complement before loading unfinished code.
+  // The engine order independently establishes the scored and unscored partitions.
   const nativeA = await native('scored');
   const nativeB = await native('unscored');
   expect(nativeA.map((hit) => hit._id)).toEqual(a);
@@ -214,15 +190,6 @@ test('native mixed epoch phases are exhaustive disjoint generation pinned and bo
   expect(nativeB.at(-1)!.sort).toEqual([null, id(14)]);
   expect(new Set([...nativeA, ...nativeB].map((hit) => hit._id)).size).toBe(14);
 
-  const modulePath = '../../src/search/rating-query.ts';
-  const implementation = (
-    (await Bun.file(new URL(modulePath, import.meta.url)).exists()) ? await import(modulePath) : {}
-  ) as { searchRatingSubjects?: Query };
-  expect(
-    implementation.searchRatingSubjects,
-    'native baseline passed; missing additive searchRatingSubjects export',
-  ).toBeFunction();
-  const query = implementation.searchRatingSubjects!;
   const plan: Plan = { rating, query: common, filter, size: 200 };
   async function run(patch: Partial<Plan> = {}, observer = recording()) {
     const result = await query(observer.client, prefix, { ...plan, ...patch }, SEARCH_TEMPLATE);

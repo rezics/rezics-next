@@ -15,7 +15,6 @@ type Token = { token: string; position: number; start_offset: number; end_offset
 type Analysis = { tokens: Token[] };
 type Hit = { _id: string; sort: (string | null)[] };
 type Hits = { hits: { hits: Hit[] } };
-type Prepare = (search: OpenSearch, index: string, actions: IndexAction[]) => Promise<IndexAction[]>;
 
 function subject(n: number, name: string | null): IndexedSubject {
   return {
@@ -148,10 +147,6 @@ test('native normalization bounds complete name sort values on writes while pres
       null,
     ]);
 
-    // The intended red is a missing production preparation helper, after a proven native baseline.
-    const moduleUrl = new URL('../../src/search/bounded-sort-keys.ts', import.meta.url).href;
-    const { prepareBoundedSortKeys: prepare } = (await import(moduleUrl)) as { prepareBoundedSortKeys: Prepare };
-    expect(prepare).toBeFunction();
     const boundary = '\uFDFA'.repeat(28) + 'Ａ'.repeat(8);
     const supplementary = '\uFDFA'.repeat(27) + '𠀀'.repeat(13);
     const names = [
@@ -181,7 +176,7 @@ test('native normalization bounds complete name sort values on writes while pres
     expect(expected[6]!.length).toBe(512);
     expect(expected[7]!.length).toBe(513);
     const observed = observe(index);
-    const prepared = await prepare(observed.client, index, originals);
+    const prepared = await prepareBoundedSortKeys(observed.client, index, originals);
     expect(originals).toEqual(before);
     expect(prepared).toHaveLength(originals.length);
     for (const [n, action] of prepared.entries()) {
@@ -248,7 +243,7 @@ test('native normalization bounds complete name sort values on writes while pres
     const many = actionsFor([...manyNames, ...manyNames, 'key 0'].map((name, n) => subject(1000 + n, name)));
     const manyBefore = structuredClone(many);
     const batches = observe(index);
-    const bounded = await prepare(batches.client, index, many);
+    const bounded = await prepareBoundedSortKeys(batches.client, index, many);
     expect(many).toEqual(manyBefore);
     expect(batches.requests.flatMap(({ texts }) => texts).sort()).toEqual([...manyNames, 'key 0'].sort());
     expect(batches.requests.map(({ texts }) => texts.length).sort((a, b) => a - b)).toEqual([
@@ -280,7 +275,11 @@ test('native normalization bounds complete name sort values on writes while pres
     }
     const byteNames = Array.from({ length: 6 }, (_, n) => `${'x'.repeat(11_999)}${n}`);
     const byteBatches = observe(index);
-    await prepare(byteBatches.client, index, actionsFor(byteNames.map((name, n) => subject(2000 + n, name))));
+    await prepareBoundedSortKeys(
+      byteBatches.client,
+      index,
+      actionsFor(byteNames.map((name, n) => subject(2000 + n, name))),
+    );
     expect(byteBatches.requests.map(({ texts }) => texts).sort((a, b) => a.length - b.length)).toEqual([
       byteNames.slice(5),
       byteNames.slice(0, 5),
@@ -288,7 +287,7 @@ test('native normalization bounds complete name sort values on writes while pres
 
     const overBudgetName = 'z'.repeat(MAX_ANALYSIS_BATCH_BYTES + 1);
     const indivisibleBatches = observe(index);
-    await prepare(
+    await prepareBoundedSortKeys(
       indivisibleBatches.client,
       index,
       actionsFor([subject(3000, overBudgetName), subject(3001, 'nearby')]),
@@ -303,12 +302,12 @@ test('native normalization bounds complete name sort values on writes while pres
     ]);
 
     const empty = observe(index);
-    expect(await prepare(empty.client, index, [nullAction, originals.at(-1)!])).toEqual([
+    expect(await prepareBoundedSortKeys(empty.client, index, [nullAction, originals.at(-1)!])).toEqual([
       nullAction,
       originals.at(-1)!,
     ]);
     expect(empty.requests).toEqual([]);
-    expect(await prepare(empty.client, index, [])).toEqual([]);
+    expect(await prepareBoundedSortKeys(empty.client, index, [])).toEqual([]);
 
     // Only negative transport/shape cases are faked. The helper is a preparation boundary, not an indexer proof.
     for (const malformed of [
@@ -331,7 +330,7 @@ test('native normalization bounds complete name sort values on writes while pres
       const saved = structuredClone(input);
       await expect(
         (async () => {
-          const output = await prepare(broken, index, input);
+          const output = await prepareBoundedSortKeys(broken, index, input);
           await broken.bulk(bulkLines(index, output));
           checkpoint = 42n;
         })(),
@@ -346,7 +345,7 @@ test('native normalization bounds complete name sort values on writes while pres
         throw new Error('must not bulk');
       }) as OpenSearch['bulk'],
     };
-    await expect(prepare(unavailable, index, actionsFor([subject(8001, expanded)]))).rejects.toThrow();
+    await expect(prepareBoundedSortKeys(unavailable, index, actionsFor([subject(8001, expanded)]))).rejects.toThrow();
   } finally {
     for (const name of created.reverse()) await search.request('DELETE', `/${name}`);
   }
@@ -380,7 +379,10 @@ test('each physical writer retains only ambiguous native identities supported by
       expect(action.document.names).toEqual(['Harbor', 'Bay']);
       expect(action.document.match_atoms).toEqual(attributed ? expected : undefined);
       await search.request('PUT', '/' + name + '/_doc/' + current.id, action.document);
-      const result = await search.request<{ _source: { match_atoms?: unknown } }>('GET', '/' + name + '/_doc/' + current.id);
+      const result = await search.request<{ _source: { match_atoms?: unknown } }>(
+        'GET',
+        '/' + name + '/_doc/' + current.id,
+      );
       expect(result.body._source.match_atoms).toEqual(attributed ? expected : undefined);
     }
   } finally {
