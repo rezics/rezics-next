@@ -21,7 +21,7 @@ import { MetaLine } from '@rezics/ui/meta-line';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
-import { coverOf, coverSubject, type SubjectSummary } from '../../media/summary';
+import { coverOf, coverSource, coverSubject, type SubjectSummary } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
 import { originalLanguage } from '../../subject/language';
 import {
@@ -1778,7 +1778,7 @@ export function SourcesSection({
 }) {
   const Link = value.link;
   const profile = value.account && value.profile?.id === value.account.id ? value.profile : undefined;
-  const credit = profile ? (profile.avatar?.withheld ? null : profile.avatar?.credit) : sources.credit;
+  const credit = profile ? coverSource(profile.avatar) : sources.credit;
   const imageLabel = profile
     ? m.settings_profile_avatar({}, { locale: value.locale as never })
     : value.labels.cover.credit || value.cover;

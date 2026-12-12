@@ -26,10 +26,6 @@ export type Stmt = Snak & {
   qualifiers: Snak[];
   references: { parts: Snak[] }[];
 };
-/** Only an admitted cover contributes to the public bibliography. */
-export function coverSource(cover: Summary['cover'] | undefined) {
-  return cover && !('withheld' in cover && cover.withheld) ? cover.credit : null;
-}
 
 export type Sources = {
   credit: NonNullable<Summary['cover']>['credit'] | null;

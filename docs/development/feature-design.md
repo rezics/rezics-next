@@ -123,7 +123,7 @@ lists, including thumbnails, avatars and galleries. Keep the image data intact. 
 for the current image at the foot of its destination, alongside Sources. A single quiet line can name the
 image, rights holder, source and licence. Keep the licence distinct from the work and its references.
 
-Show that same credit immediately in an open image viewer or an explicit image comparison. A missing or
+Show that same credit immediately in an open image viewer or an explicit image comparison. A placeholder or
 withheld image has no public credit. Only link a valid HTTP or HTTPS source. The placement follows the
 reader's task regardless of the licence or the number of obligations. Editorial tools retain the supplied
 terms. Keep authors, curators, cast and citations with the content they describe.

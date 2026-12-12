@@ -107,7 +107,19 @@ test('Composed and default Sources preserve artwork, citations, locale and keybo
       'example:catalogue': { labels: { fr: 'identifiant du catalogue', ja: '目録番号' } },
       'example:arabic': { labels: { ar: 'معرّف الأرشيف' } },
     },
-    summary: { id: subject, type: 'schema:Book', cover: { media: 'cover-file', credit } },
+    summary: {
+      id: subject,
+      type: 'schema:Book',
+      cover: {
+        media: 'cover-file',
+        width: 960,
+        height: 1200,
+        variants: [{ format: 'webp', width: 480 }],
+        focalPoint: null,
+        placeholder: { thumbhash: '', color: '#456' },
+        credit,
+      },
+    },
   };
   const before = structuredClone(body);
   const navigations: string[] = [];
@@ -263,6 +275,13 @@ test('Composed and default Sources preserve artwork, citations, locale and keybo
     await show('default', 'fr', unsafe);
     expect(host.textContent).toContain(credit.via.name);
     expect(host.querySelector('a[href^="javascript:"]')).toBeNull();
+
+    const unavailable = structuredClone(body);
+    unavailable.summary.cover.variants = [];
+    await show('composed', 'fr', unavailable);
+    expect(host.textContent).not.toContain(credit.rightsHolder);
+    expect(host.textContent).not.toContain(credit.via.name);
+    expect(host.querySelector('h3')?.textContent).toBe(records[0]!.name);
 
     const empty = structuredClone(body);
     empty.subject.sourceRecords = [{ name: 'Missing destination' }, { url: 'https://unnamed.example.test/' }, null];

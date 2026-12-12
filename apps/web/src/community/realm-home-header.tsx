@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { coverSource } from '../media/summary';
 import { ImageSources } from '../shell/cover-credit';
 import { realmRulesAnchor } from './realm-destination';
 import type { RealmHome } from './realm-page-model';
@@ -124,13 +125,15 @@ export function RealmHomeDetails({ realm, about = false }: { realm: RealmHome; a
 export function RealmImageSources({ realm }: { realm: RealmHome }) {
   if (realm.presentation?.state !== 'available') return null;
   const community = realm.presentation.value;
-  const avatar = community.avatar.state === 'available' ? community.avatar.value : null;
-  const banner = community.banner.state === 'available' ? community.banner.value : null;
-  if (!avatar?.credit && !banner?.credit) return null;
+  const avatar =
+    community.avatar.state === 'available' && coverSource(community.avatar.value) ? community.avatar.value : null;
+  const banner =
+    community.banner.state === 'available' && coverSource(community.banner.value) ? community.banner.value : null;
+  if (!avatar && !banner) return null;
   return (
     <ImageSources locale={getLocale()}>
-      {avatar?.credit ? <ImageCredit image={avatar} slot="avatar" /> : null}
-      {banner?.credit ? <ImageCredit image={banner} slot="banner" /> : null}
+      {avatar ? <ImageCredit image={avatar} slot="avatar" /> : null}
+      {banner ? <ImageCredit image={banner} slot="banner" /> : null}
     </ImageSources>
   );
 }

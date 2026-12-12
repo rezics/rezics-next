@@ -1,3 +1,4 @@
+import { coverSource } from '../../media/summary';
 import {
   selectedSynopsisMatchesCurrent,
   selectedSynopsisQuery,
@@ -9,7 +10,6 @@ import type { KernelClient, SubjectRead } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT, pickLanguage } from '@rezics/composition';
 import {
   bestRank,
-  coverSource,
   fieldLabel,
   isRecord,
   pageText,

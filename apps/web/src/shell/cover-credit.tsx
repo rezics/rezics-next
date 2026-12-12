@@ -1,5 +1,6 @@
 import { CoverCreditLine, type CoverSummary } from '@rezics/ui/cover';
 import { useId, type ReactNode } from 'react';
+import { coverSource } from '../media/summary';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 
@@ -41,8 +42,8 @@ export function ImageSources({ children, locale }: { children: ReactNode; locale
   );
 }
 
-export function CoverSources({ cover, locale }: { cover: ImageSource; locale: string }) {
-  if (!cover?.credit || cover.withheld) return null;
+export function CoverSources({ cover, locale }: { cover: CoverSummary | null | undefined; locale: string }) {
+  if (!coverSource(cover)) return null;
   return (
     <ImageSources locale={locale}>
       <CoverCredit cover={cover} locale={locale} />

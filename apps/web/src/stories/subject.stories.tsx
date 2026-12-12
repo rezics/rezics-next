@@ -281,7 +281,7 @@ function CoverViewerInteractionStory() {
         subject={viewerSubject}
         cover={withheld}
         src={viewerSource}
-        labels={{ title: viewerSubject.title, via: 'via', close: 'Close cover' }}
+        labels={{ title: viewerSubject.title, via: 'via', close: 'Close cover', unavailable: 'Image unavailable' }}
         open={open}
         onOpenChange={setOpen}
       />

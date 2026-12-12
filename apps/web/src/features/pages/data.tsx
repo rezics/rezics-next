@@ -25,7 +25,7 @@ import { TypeList, TypeListContext } from './type-list';
 import type { TypeListTarget } from './type-list-model';
 import { Fragment, createContext, useContext, useMemo, type ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
-import { coverOf, coverSubject } from '../../media/summary';
+import { coverOf, coverSource, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
 import { originalLanguage, originalTitle } from '../../subject/language';
 import { defaultReader, type Reader } from '../../subject/reader';
@@ -89,7 +89,6 @@ import {
   type PageLink,
   type Snak,
   type Sources,
-  coverSource,
   type Stmt,
 } from './shared';
 import { DocumentValue } from './document-value';
