@@ -14,7 +14,6 @@ development checks out of the queue. Source delivery and demonstrated behavior a
 | Priority | Outcome | Owner | First decisive observation |
 | --- | --- | --- | --- |
 | P1 | [Profile privacy on Back](profile-return.md) | Profile Web | A restored document drops the withdrawn listing and cursor. |
-| P1 | [Offline draft preparation](offline-draft.md) | Studio | After reconnection, retry activates the new shell and the original bookmark opens the draft offline. |
 | P1 | [Following history](following.md) | Home Web | Physical Back restores the same reader's older window. |
 | P1 | [Question previews](question-previews.md) | Subject and Thread Web | Keyboard and touch reach the selected answer and return to the original row. |
 | P1 | [Browse and return in Books](books.md) | Zones, Web and source owners | A shared tag opens its scoped works and a genre narrows that same list. |

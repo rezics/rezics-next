@@ -322,7 +322,7 @@ native export returned 404 and a fresh visit to the same address withheld the co
 were verified.
 [Knowledge publication and withdrawal acceptance](../knowledge-workspaces-acceptance.md)
 
-### CI-STUDIO-02 · Bound offline preparation transfer · P1
+### CI-STUDIO-02 · Bound offline preparation transfer · verified
 
 The prior production service worker precached 23 resources totaling 8.12 MB uncompressed. Eight locale emoji
 datasets accounted for 6.26 MB. Studio published the smaller required locale set, preparation status, and retry
@@ -338,8 +338,16 @@ the device unlock control before going offline.
 Fixture fix `8a2eac60e16a8` explicitly drives browser connectivity. On `e2ffe1946a48e` the mounted
 phone case recorded nine resources and 2,612,580 bytes. The existing encrypted draft opened during
 the interrupted update. The browser stopped at the retry control after reconnecting.
-`aa5004a70eaca` restores connectivity before returning focus to Studio. Replacement activation and
-the next offline reopening remain unverified on the revised journey.
+`aa5004a70eaca` restores connectivity before returning focus to Studio.
+
+The [mounted phone case](../../apps/web/tests/native/studio-device-draft.host.test.ts) passed on
+`4b21e93fbd453` in a 390 × 844 Chromium viewport. The active shell used nine resources and 2,667,020
+decoded bytes. Its replacement used nine resources and 2,666,980 decoded bytes. After an interrupted
+download and again after HTTP 503, the original bookmark reopened the saved draft offline. Reconnection
+locked the standalone editor. The original Studio tab confirmed the account grant and exact revision before
+Retry. The replacement activated and the same bookmark reopened the original draft offline. First install,
+conflict recovery, revocation and account isolation passed in that case. Physical devices remain a separate
+[qualification](tasks/qualification.md).
 
 The separate [attachment retry case](../../apps/web/tests/native/publish-attachment-reply.host.test.ts)
 in that run stopped at an outdated status matcher. `11cc85c3fe5d6` uses the localized message and
