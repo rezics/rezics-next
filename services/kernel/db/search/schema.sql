@@ -6699,6 +6699,7 @@ CREATE INDEX public_filter_pit_claim_physical_due ON search.public_filter_pit_cl
 
 CREATE INDEX public_filter_pit_owned ON search.public_filter_pit USING btree (partition_no, observation, id) WHERE (state = 'owned'::text);
 
+
 --
 -- Name: public_filter_pit_reader; Type: INDEX; Schema: search; Owner: -
 --
