@@ -12227,6 +12227,8 @@
   "rwcreditorigin_return": "Zurück zu dieser Mitwirkung",
   "rwcriteria_active_questions": "Aktive Fragen",
   "rwcriteria_back_to_definition": "Zurück zur Definition",
+  "rwctxrestore_loading": "Das zuletzt geöffnete Thema wird geprüft…",
+  "rwctxrestore_recent": "Zuletzt in diesem Kontext geöffnet",
   "rwctxsubject_return": "Zurück zur Themenauswahl im Kontext",
   "rwdecisionpath_context": "Diese Version betrifft einen bestimmten Context. Die Links führen zu den aktuellen globalen Quellen und zur allgemeinen Diskussion über diesen Eintrag.",
   "rwdecisionpath_current": "Die Quellen und die Diskussion zum Eintrag können sich seit dieser Version geändert haben. Hier findest du den aktuellen Stand.",

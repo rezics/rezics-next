@@ -12227,6 +12227,8 @@
   "rwcreditorigin_return": "このクレジットに戻る",
   "rwcriteria_active_questions": "有効な質問",
   "rwcriteria_back_to_definition": "定義に戻る",
+  "rwctxrestore_loading": "前回開いた主題を確認しています…",
+  "rwctxrestore_recent": "このコンテキストで前回開いた主題",
   "rwctxsubject_return": "コンテキストの主題選択に戻る",
   "rwdecisionpath_context": "この版は特定の Context に関するものです。リンク先では、現在のグローバルな出典と項目全体のディスカッションを確認できます。",
   "rwdecisionpath_current": "この版の記録後に、項目の出典やディスカッションが変わっている場合があります。現在の内容を確認できます。",

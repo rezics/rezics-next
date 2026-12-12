@@ -10,12 +10,14 @@ import {
   readContextCreation,
   readContextDirectory,
   readContextSettings,
+  readContextSubjectChoice,
   readContextTargets,
   readContextWorkspace,
 } from './actions';
 import { DirectoryWindowNavigation } from './directory-window-navigation';
 import { directoryScopeFor } from './directory-return';
 import type { SettingsRead } from './settings';
+import type { SubjectChoiceReader } from './subject-choice';
 import { ContextAdmissions, ContextWork, useContextVisit, type ContextAdmission } from './lifetime';
 import {
   contextQueryKey,
@@ -131,6 +133,24 @@ function VisitSession({
     },
     [visit],
   );
+  const context = props.mode === 'detail' ? props.id : undefined;
+  const restoreChoice = useMemo<SubjectChoiceReader>(
+    () => async (id, signal) => {
+      visit.assertCurrent();
+      if (!context) return null;
+      const combined = AbortSignal.any([signal, visit.signal]);
+      combined.throwIfAborted();
+      const result = await readContextSubjectChoice({
+        data: { id, context, locale, ...(visit.session ? { session: visit.session } : {}) },
+        headers: visit.headers,
+        signal: combined,
+      });
+      visit.assertCurrent();
+      combined.throwIfAborted();
+      return result.kind === 'ready' ? result.value : null;
+    },
+    [visit, context, locale],
+  );
   const search = useMemo(
     () => async (text: string, signal: AbortSignal) => {
       visit.assertCurrent();
@@ -195,6 +215,7 @@ function VisitSession({
           submit={submit}
           reload={reload}
           search={search}
+          restoreChoice={restoreChoice}
           loadSettings={loadSettings}
         />
       )}

@@ -39,6 +39,7 @@ const policies: SettingsRead = {
 };
 const longContextTitle = '旅の読者たちと物語を読み続けるための、とても長い多言語の編集コミュニティ';
 const reviewSubject = { id: '018f1234-5678-7000-8000-000000000022', label: 'Kokoro' };
+const rereadSubject = { id: reviewSubject.id, label: 'Kokoro (The Heart of Things)' };
 type WorkspaceScenario = Scenario | 'loading' | 'search-empty' | 'directory-deleted' | 'directory-multilingual';
 
 function WorkspaceStory({ scenario = 'directory' }: { scenario?: WorkspaceScenario }) {
@@ -98,7 +99,10 @@ function WorkspaceVisit({
   const path = navigationPathname({ locale, pathname });
   if (
     scenario === 'directory-review' &&
-    `/${locale}${path}${searchStr}` === subjectViewHref(reviewSubject, locale, 'context-review', `?context=${fixture.id}`)
+    [reviewSubject, rereadSubject].some(
+      (subject) =>
+        `/${locale}${path}${searchStr}` === subjectViewHref(subject, locale, 'context-review', `?context=${fixture.id}`),
+    )
   )
     return <ReviewWorkspace fixture={fixture} />;
   if (path !== '/my/contexts' && path !== '/my/contexts/new' && path !== `/my/contexts/${fixture.id}`) return null;
@@ -149,6 +153,14 @@ function WorkspacePage({
 }) {
   const locale = getLocale();
   const directoryScope = useMemo(() => ({ key: fixture, version: scenario }), [fixture, scenario]);
+  const restoreChoice = useMemo(
+    () => async (id: string, signal: AbortSignal) => {
+      signal.throwIfAborted();
+      if (id !== rereadSubject.id || fixture.initialDetail().kind !== 'ready') return null;
+      return { id, context: fixture.id, title: rereadSubject.label, lang: 'en', type: 'core:book' };
+    },
+    [fixture],
+  );
   const [directory, setDirectory] = useState(() => {
     const supplied = fixture.initialDirectory(input);
     if (scenario === 'directory-multilingual' && supplied.page.kind === 'ready') {
@@ -190,6 +202,7 @@ function WorkspacePage({
       directoryScope={directoryScope}
       locale={locale}
       data={detail}
+      restoreChoice={restoreChoice}
       settings={policies}
       reload={readDetail}
       submit={async (command) => {
@@ -258,6 +271,8 @@ export const ReviewFromResults: Story = {
     link.focus();
     await userEvent.keyboard('{Enter}');
     const picker = await canvas.findByRole('combobox', { name: m.ctxw_choose_subject() });
+    await expect(picker).toHaveValue('');
+    await expect(canvas.queryByRole('link', { name: m.ctxw_review_subject() })).toBeNull();
     await expect(canvas.getByRole('button', { name: m.ctxw_delete() })).toBeDisabled();
     await userEvent.type(picker, 'Kokoro');
     await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Kokoro/ });
@@ -276,9 +291,20 @@ export const ReviewFromResults: Story = {
     chooser.focus();
     await userEvent.keyboard('{Enter}');
     const returnedPicker = await canvas.findByRole('combobox', { name: m.ctxw_choose_subject() });
+    const reopened = await canvas.findByRole('link', { name: m.ctxw_review_subject() });
     await expect(returnedPicker).toHaveFocus();
-    await expect(returnedPicker).toHaveValue('');
-    await expect(canvas.queryByRole('link', { name: m.ctxw_review_subject() })).toBeNull();
+    await expect(returnedPicker).toHaveValue(rereadSubject.label);
+    await expect(reopened).toHaveAccessibleDescription(`${rereadSubject.label} ${m.rwctxrestore_recent()}`);
+    await expect(reopened).toHaveAttribute(
+      'href',
+      subjectViewHref(rereadSubject, getLocale(), 'context-review', `?context=${fixtureId}`),
+    );
+    reopened.focus();
+    await userEvent.keyboard('{Enter}');
+    const again = await canvas.findByRole('link', { name: m.rwctxsubject_return() });
+    await expect(again).toHaveAttribute('href', `${directory}/${fixtureId}`);
+    await userEvent.click(again);
+    await canvas.findByRole('link', { name: m.ctxw_review_subject() });
     const back = canvas.getByRole('link', { name: m.wikicontextnav_return() });
     await expect(back).toHaveAttribute('href', `${directory}?query=Readers&cursor=opaque%2B%2Fpage%3D%3D`);
     back.focus();

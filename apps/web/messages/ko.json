@@ -12227,6 +12227,8 @@
   "rwcreditorigin_return": "이 크레딧으로 돌아가기",
   "rwcriteria_active_questions": "활성 질문",
   "rwcriteria_back_to_definition": "정의로 돌아가기",
+  "rwctxrestore_loading": "마지막으로 연 주제를 확인하는 중…",
+  "rwctxrestore_recent": "이 컨텍스트에서 마지막으로 연 주제",
   "rwctxsubject_return": "컨텍스트의 주제 선택으로 돌아가기",
   "rwdecisionpath_context": "이 버전은 특정 Context에 관한 기록입니다. 아래 링크에서 현재 전역 출처와 항목 전체에 대한 토론을 확인할 수 있습니다.",
   "rwdecisionpath_current": "이 버전이 기록된 후 항목의 출처와 토론이 달라졌을 수 있습니다. 현재 내용을 확인하세요.",

@@ -12227,6 +12227,8 @@
   "rwcreditorigin_return": "返回这条署名",
   "rwcriteria_active_questions": "已启用的问题",
   "rwcriteria_back_to_definition": "返回问题定义",
+  "rwctxrestore_loading": "正在确认上次打开的主题…",
+  "rwctxrestore_recent": "在此语境中上次打开的主题",
   "rwctxsubject_return": "返回语境选择主题",
   "rwdecisionpath_context": "这次修订涉及特定的 Context。以下链接指向当前的全局来源和整个条目的讨论。",
   "rwdecisionpath_current": "自这次修订以来，条目的来源和讨论可能已有变化。可在下方查看当前内容。",
