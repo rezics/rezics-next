@@ -19,8 +19,8 @@ const meta = {
     description: 'Add something to begin.',
     actions: (
       <>
-        <Button onClick={fn()}>Browse</Button>
-        <Button variant="outline" onClick={fn()}>
+        <Button size="lg" className="ui-control-lg" onClick={fn()}>Browse</Button>
+        <Button className="ui-control" variant="outline" onClick={fn()}>
           Import
         </Button>
       </>
@@ -36,7 +36,7 @@ export const Tab: Story = {
     kind: 'tab',
     title: 'Nothing here yet',
     description: 'Find something to read next.',
-    actions: <Button onClick={fn()}>Browse</Button>,
+    actions: <Button size="lg" className="ui-control-lg" onClick={fn()}>Browse</Button>,
   },
 };
 export const NoMatch: Story = {
@@ -60,12 +60,12 @@ function FilteredShelf(args: ComponentProps<typeof ShelfEmpty>) {
           The Architecture of the Night
         </a>
         <div>
-          <Button variant="outline" onClick={() => setFiltered(true)}>
+          <Button className="ui-control" variant="outline" onClick={() => setFiltered(true)}>
             Restore filter
           </Button>
         </div>
       </div>
     );
   }
-  return <ShelfEmpty {...args} actions={<Button onClick={() => setFiltered(false)}>Clear filters</Button>} />;
+  return <ShelfEmpty {...args} actions={<Button className="ui-control" onClick={() => setFiltered(false)}>Clear filters</Button>} />;
 }

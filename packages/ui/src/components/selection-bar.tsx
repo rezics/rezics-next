@@ -33,7 +33,7 @@ export function SelectionBar({
     <div
       role={ariaLabel ? 'region' : undefined}
       aria-label={ariaLabel}
-      className="fixed inset-x-0 z-40 flex flex-wrap items-center justify-between gap-3 border-t bg-background p-3"
+      className="fixed inset-x-0 z-40 flex flex-wrap items-center justify-between gap-3 wrap-anywhere border-t bg-background p-3"
       style={{ bottom: bottomOffset ?? 'calc(env(safe-area-inset-bottom, 0px) + var(--bottom-nav-height, 0px))' }}
     >
       {statusMessage ? (
@@ -44,10 +44,10 @@ export function SelectionBar({
       <span aria-live="polite" aria-atomic="true">
         {label(count)}
       </span>
-      <ButtonGroup className="hidden sm:flex">
+      <ButtonGroup className="hidden max-w-full flex-wrap sm:flex">
         {primaryAction}
         {actions}
-        <Button variant="outline" onClick={onCancel}>
+        <Button variant="outline" className="ui-control" onClick={onCancel}>
           {cancelLabel}
         </Button>
       </ButtonGroup>
@@ -58,13 +58,13 @@ export function SelectionBar({
             title={moreLabel}
             content={actions}
             trigger={
-              <Button variant="outline" size="icon" aria-label={moreLabel}>
+              <Button variant="outline" size="icon" className="ui-touch-target" aria-label={moreLabel}>
                 <EllipsisIcon aria-hidden="true" />
               </Button>
             }
           />
         )}
-        <Button variant="outline" onClick={onCancel}>
+        <Button variant="outline" className="ui-control" onClick={onCancel}>
           {cancelLabel}
         </Button>
       </div>

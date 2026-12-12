@@ -19,9 +19,9 @@ type NativeDisclosureSummaryProps = Omit<ComponentProps<'summary'>, 'children'> 
   ({ children: ReactNode; moreLabel?: never; lessLabel?: never } | ({ children?: never } & DisclosureLabelsProps));
 
 /** Text control for a native details element. The browser owns focus and the open state. */
-export function NativeDisclosureSummary({ children, moreLabel, lessLabel, ...props }: NativeDisclosureSummaryProps) {
+export function NativeDisclosureSummary({ children, moreLabel, lessLabel, className, ...props }: NativeDisclosureSummaryProps) {
   return (
-    <summary {...props} data-slot="native-disclosure-summary">
+    <summary {...props} data-slot="native-disclosure-summary" className={cn('ui-touch-target', className)}>
       {moreLabel === undefined ? children : <DisclosureLabels moreLabel={moreLabel} lessLabel={lessLabel} />}
     </summary>
   );
@@ -68,7 +68,7 @@ export function NativeTextDisclosure({
 export function NativeDisclosure({ label, children, className, ...props }: NativeDisclosureProps) {
   return (
     <details {...props} data-slot="native-disclosure" className={cn('group/disclosure min-w-0 text-sm', className)}>
-      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center rounded-sm py-2 font-medium underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9">
+      <NativeDisclosureSummary className="min-h-9 cursor-pointer content-center rounded-sm py-2 font-medium underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {label}
       </NativeDisclosureSummary>
       <div className="min-w-0 border-t py-3 [overflow-wrap:anywhere] motion-safe:group-open/disclosure:animate-in motion-safe:group-open/disclosure:fade-in">

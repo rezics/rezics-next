@@ -109,7 +109,7 @@ export function ShelfTable({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-auto min-h-6 max-w-full whitespace-normal font-medium"
+                  className="ui-control-sm"
                   onClick={() =>
                     onSort(column.id, sort?.field === column.id && sort.direction === 'asc' ? 'desc' : 'asc')
                   }
@@ -149,8 +149,9 @@ export function ShelfTable({
               {hasSelection && (
                 <TableCell>
                   {row.selectable && (
-                    <Field orientation="horizontal" className="w-auto">
+                    <Field orientation="horizontal" className="ui-touch-target w-auto justify-center">
                       <Checkbox
+                        className="max-md:after:-inset-[15px] pointer-coarse:after:-inset-[15px]"
                         aria-label={row.selectLabel}
                         checked={!!row.selected}
                         onCheckedChange={(checked) => row.onSelectedChange?.(checked === true)}
@@ -173,7 +174,7 @@ export function ShelfTable({
                     <>
                       {row.href ? (
                         <a
-                          className="font-medium underline-offset-4 hover:underline"
+                          className="ui-touch-target font-medium underline-offset-4 hover:underline"
                           href={row.href}
                           lang={row.titleLang}
                           onClick={
@@ -453,7 +454,7 @@ export function ShelfColumnPicker({
                     className="flex min-w-0 flex-wrap items-center gap-1 rounded-md border p-1"
                   >
                     <span
-                      className="min-w-0 flex-1 touch-none whitespace-normal break-words px-2 text-sm"
+                      className="ui-touch-target flex flex-1 touch-none items-center whitespace-normal wrap-anywhere px-2 text-sm"
                       onPointerDown={(event) => startTouch(event, column.id)}
                       onPointerUp={(event) => endTouch(event, true)}
                       onPointerCancel={(event) => endTouch(event, false)}
@@ -464,7 +465,7 @@ export function ShelfColumnPicker({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="min-w-0 max-w-full whitespace-normal break-words text-left"
+                      className="ui-control-sm text-left"
                       onClick={() => {
                         const current = currentConfiguration();
                         if (!current) return;
@@ -478,6 +479,7 @@ export function ShelfColumnPicker({
                     <Button
                       variant="ghost"
                       size="icon-sm"
+                      className="ui-touch-target"
                       aria-label={`${labels.moveUp} ${column.label}`}
                       disabled={position === 0}
                       onClick={() => move(column.id, peers[position - 1]!.id)}
@@ -487,6 +489,7 @@ export function ShelfColumnPicker({
                     <Button
                       variant="ghost"
                       size="icon-sm"
+                      className="ui-touch-target"
                       aria-label={`${labels.moveDown} ${column.label}`}
                       disabled={position === peers.length - 1}
                       onClick={() => move(column.id, peers[position + 1]!.id)}
