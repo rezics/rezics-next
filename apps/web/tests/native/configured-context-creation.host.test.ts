@@ -1,3 +1,6 @@
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
+import { expect as ui } from 'playwright/test';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { BrowserContext, Page } from 'playwright';
 import { releaseDigest, type Release } from '@rezics/definitions';
@@ -141,18 +144,23 @@ test('both Web creation callers capture a reviewed released policy and keep nati
   const personal = await visit('/en/my/contexts/new');
   await personal.getByLabel('Context name').fill(personalLabel);
   await personal.getByRole('button', { name: 'Add a language' }).click();
-  await personal.locator('[data-context-label-row]').nth(1).locator('select').selectOption('ja');
-  await personal.locator('[data-context-label-row]').nth(1).locator('input').fill('設定済み');
+  const secondName = personal.locator('[data-context-label-row]').nth(1);
+  await ui(secondName.getByRole('textbox')).toBeFocused();
+  await chooseBrowserSelect(secondName.getByRole('combobox'), 'Japanese');
+  await secondName.getByRole('textbox').fill('設定済み');
   await personal.getByText('Suppress published policy', { exact: true }).click();
-  await expect(personal.getByText('Review this Context')).toBeVisible();
+  await ui(personal.getByText('Review this Context')).toBeVisible();
   const personalStart = stack.kernelRequests().length;
   const personalBff = personal.waitForResponse(
     (response) => response.request().method() === 'POST' && isServerFn(response.url()),
   );
   await personal.getByRole('button', { name: 'Create a Context' }).click();
   expect((await personalBff).status()).toBe(200);
-  await expect(personal.getByText('The request was confirmed')).toBeVisible();
-  await expect(personal.getByText('suppress-readers')).toBeVisible();
+  await ui(personal.getByText(m.ctxw_confirmed())).toBeVisible();
+  const captured = personal.locator('[data-context-captured-settings]');
+  await captured.getByText(m.ctx_reader_settings_details(), { exact: true }).click();
+  await ui(captured.getByText('suppress-readers', { exact: true })).toBeVisible();
+  await ui(captured.getByText(first, { exact: true })).toBeVisible();
   const personalWrites = bffRequests(personalStart).filter(
     (request) => request.method === 'POST' && new URL(request.url, stack.kernelOrigin).pathname === '/v1/contexts',
   );
@@ -232,11 +240,12 @@ test('both Web creation callers capture a reviewed released policy and keep nati
       ),
   ).toBe(true);
   const editorial = await visit(`/en/contexts/new?${new URLSearchParams({ subject: book.subject.id, slug })}`);
-  await editorial.locator('[data-context-label-row]').nth(0).locator('input').fill(editorialLabel);
+  await editorial.locator('[data-context-label-row]').first().getByRole('textbox').fill(editorialLabel);
   await editorial.getByRole('button', { name: 'Add a language' }).click();
-  await editorial.locator('[data-context-label-row]').nth(1).locator('select').selectOption('ja');
+  const translation = editorial.locator('[data-context-label-row]').nth(1);
+  await chooseBrowserSelect(translation.getByRole('combobox'), 'Japanese');
   const editorialJapaneseLabel = `讀者設定 ${crypto.randomUUID().slice(0, 6)}`;
-  await editorial.locator('[data-context-label-row]').nth(1).locator('input').fill(editorialJapaneseLabel);
+  await translation.getByRole('textbox').fill(editorialJapaneseLabel);
   await editorial.getByText('Inherit published policy', { exact: true }).click();
   const editorialStart = stack.kernelRequests().length;
   const editorialBff = editorial.waitForResponse(
@@ -244,7 +253,7 @@ test('both Web creation callers capture a reviewed released policy and keep nati
   );
   await editorial.getByRole('button', { name: 'Create Context' }).click();
   expect((await editorialBff).status()).toBe(200);
-  await expect(editorial.getByText('Context created')).toBeVisible();
+  await ui(editorial.getByText('Context created')).toBeVisible();
   await waitForBff(editorial);
   const creationAuthorityRequests = bffRequests(editorialStart).filter(
     (request) => request.method === 'POST' && new URL(request.url, stack.kernelOrigin).pathname === '/v1/viewerActions',
@@ -264,7 +273,7 @@ test('both Web creation callers capture a reviewed released policy and keep nati
     settings: 'inherit-readers',
   });
   const review = editorial.getByRole('link', { name: 'Review this subject' });
-  await expect(review).toBeVisible();
+  await ui(review).toBeVisible();
   const editorialId = new URL(await review.getAttribute('href')!, stack.web).searchParams.get('context')!;
   const editorialRead = await json<ContextBody>(
     await stack.kernel(`/v1/contexts/${editorialId}`),
@@ -286,7 +295,7 @@ test('both Web creation callers capture a reviewed released policy and keep nati
   expect(suppressed.subject.resolution['schema:url']).toBe('suppressed');
   await review.click();
   await editorial.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-  await expect(editorial.getByRole('heading', { name: 'Review Context', exact: true })).toBeVisible();
+  await ui(editorial.getByRole('heading', { name: 'Review Context', exact: true })).toBeVisible();
   await editorial.close();
 
   const later = await activateSettings({ 'schema:url': 'suppress' }, { 'schema:url': 'inherit' });
@@ -299,6 +308,7 @@ test('both Web creation callers capture a reviewed released policy and keep nati
   const raced = await visit('/en/my/contexts/new');
   await raced.getByLabel('Context name').fill(racedLabel);
   await raced.getByText('Inherit published policy', { exact: true }).click();
+  const createStart = stack.kernelRequests().length;
   await stack.injectKernelFailureOnce({
     method: 'GET',
     path: '/v1/definitions/active',
@@ -318,28 +328,35 @@ test('both Web creation callers capture a reviewed released policy and keep nati
   );
   await raced.getByRole('button', { name: 'Create a Context' }).click();
   expect((await racedBff).status()).toBe(200);
-  await expect(raced.getByText('Current released policies are unavailable. Check again.')).toBeVisible();
+  await ui(raced.getByText(m.ctxw_policy_unavailable())).toBeVisible();
   await waitForBff(raced);
   expect(
     bffRequests(createStart).filter(
       (request) => request.method === 'POST' && new URL(request.url, stack.kernelOrigin).pathname === '/v1/contexts',
     ),
   ).toHaveLength(0);
-  await raced.getByRole('button', { name: 'Read current state' }).click();
-  await expect(raced.getByText('Review this Context')).toBeVisible();
+  await raced
+    .getByRole('status')
+    .filter({ hasText: m.ctxw_policy_unavailable() })
+    .getByRole('button', { name: m.ctxw_reread() })
+    .click();
+  await ui(raced.getByText('Review this Context')).toBeVisible();
   const retryBff = raced.waitForResponse(
     (response) => response.request().method() === 'POST' && isServerFn(response.url()),
   );
   await raced.getByRole('button', { name: 'Create a Context' }).click();
   expect((await retryBff).status()).toBe(200);
-  await expect(raced.getByText('The request was confirmed')).toBeVisible();
+  await ui(raced.getByText(m.ctxw_confirmed())).toBeVisible();
   const racedHref = await raced.getByRole('link', { name: 'Open Context' }).getAttribute('href');
   const racedId = racedHref!.split('/').at(-1)!;
   const racedRead = await json<ContextBody>(await stack.kernel(`/v1/contexts/${racedId}`), 'raced context', 200);
   expect(racedRead.context.settings?.id).toBe('inherit-readers');
   expect(racedRead.context.settings?.release).toBe(later);
-  if (racedRead.context.settings?.release !== first)
-    await expect(raced.getByText('The returned Context captured a different policy')).toBeVisible();
+  expect(racedRead.context.defaults).toEqual({ 'schema:url': 'suppress' });
+  const saved = raced.locator('[data-context-captured-settings]');
+  await saved.getByText(m.ctx_reader_settings_details(), { exact: true }).click();
+  await ui(saved.getByText(later, { exact: true })).toBeVisible();
+  await ui(saved.getByText(m.ctxw_captured_mismatch())).toHaveCount(0);
   await raced.close();
 
   const bobIdentity = await stack.authPersona('bob');
@@ -368,7 +385,7 @@ test('both Web creation callers capture a reviewed released policy and keep nati
   await bobPage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   const revokedLabel = `Revoked creation ${crypto.randomUUID()}`;
   await bobPage.getByLabel('Context name').fill(revokedLabel);
-  await expect(bobPage.getByRole('button', { name: 'Create a Context' })).toBeEnabled();
+  await ui(bobPage.getByRole('button', { name: 'Create a Context' })).toBeEnabled();
   const revoke = await stack.kernel(
     '/v1/grants:revoke',
     {
@@ -390,7 +407,7 @@ test('both Web creation callers capture a reviewed released policy and keep nati
   );
   await bobPage.getByRole('button', { name: 'Create a Context' }).click();
   expect((await revokedBff).status()).toBe(200);
-  await expect(bobPage.getByText('Your current permissions do not allow this request.')).toBeVisible();
+  await ui(bobPage.getByRole('alert').getByText(m.ctxw_denied())).toBeVisible();
   await waitForBff(bobPage);
   const revokedWrites = bffRequests(revokedStart).filter(
     (request) => request.method === 'POST' && new URL(request.url, stack.kernelOrigin).pathname === '/v1/contexts',
