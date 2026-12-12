@@ -11,11 +11,13 @@ import { createRegistrationProofBindings } from '../../src/access/registration-p
 import installedRoles from '../../src/access/resource-roles.json';
 import { resolveResourceRoles } from '../../src/access/resource-roles.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
 import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
 import type { ActionCatalogue } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 import { checkGrowth, openGrowthDatabase, seed, type Population } from '../support/growth.ts';
 import { observeSql } from './support/sql-observer.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
@@ -26,7 +28,6 @@ const password = 'reactions http registration password with enough entropy';
 const routeKey = new Uint8Array(32).fill(91);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(92)]]) };
 const contentRoute = 0x4231;
-const boardRoute = 0x5231;
 const reactionPaths = ['/v1/threads/{id}/reaction', '/v1/posts/{id}/reaction'] as const;
 
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
@@ -114,23 +115,22 @@ function standingCatalogue(actions: ActionCatalogue): ActionCatalogue {
 }
 
 async function insertThread(visibility: 'published' | 'taken_down', count: number, title: string) {
-  const board = newId(boardRoute);
+  const board = await readPublicationPolicy(
+    db.pool,
+    { placeId: GLOBAL_CONTEXT, kind: 'discussion' },
+    Date.now() + 10_000,
+  );
+  if (!board) throw new Error('Missing Global discussion publication policy');
   const thread = newId(contentRoute);
   const posts: string[] = [];
   const client = await db.admin.connect();
   try {
     await client.query('BEGIN');
-    await client.query(
-      `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-       VALUES ($1,$2,$3,$4,'published',1,$2)`,
-      [boardRoute, board, author.accountId, title],
-    );
     const first = newId(contentRoute);
     await client.query(
-      `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
-       VALUES ($1,$2,$3,$4,$5,$6,1,$2,$7,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [contentRoute, thread, author.accountId, board, title, visibility, first],
+      `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,publication_place_id)
+       VALUES ($1,$2,$3,$4,$5,$6,1,$2,$7,$8)`,
+      [contentRoute, thread, author.accountId, board, title, visibility, first, GLOBAL_CONTEXT],
     );
     for (let index = 0; index < count; index++) {
       const post = index === 0 ? first : newId(contentRoute);
@@ -548,6 +548,7 @@ test.serial(
       body: { kind: 'downvote' },
     });
     expect(restored.response.status).toBe(200);
+    expect(restored.value).toEqual({ kind: 'downvote' });
     const viewerRoute = routeOf(member.accountId)!;
     const population: Population = {
       name: `reaction-viewer-${crypto.randomUUID()}`,
@@ -587,7 +588,8 @@ test.serial(
           expect(page.response.status).toBe(200);
           const posts = page.value?.posts as { id: string; viewerReaction: string | null }[];
           expect(posts).toHaveLength(published.posts.length);
-          expect(posts.map((post) => post.viewerReaction)).toEqual(['laugh', null, null, null]);
+          expect(posts[0]?.id).toBe(published.posts[0]!);
+          expect(posts.map((post) => post.viewerReaction)).toEqual(['downvote', null, null, null]);
           expect(trace.records.filter((record) => /\bcontent\.reaction\b/.test(record.statement))).toHaveLength(1);
         } finally {
           await trace.close();
