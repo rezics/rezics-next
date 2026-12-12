@@ -12428,6 +12428,8 @@
   "rwinviteresult_joined": "You joined the group.",
   "rwinviteresult_uncertain": "We couldn’t confirm the change. Check the request status before deciding again.",
   "rwinviteresult_withdrawn": "Message request withdrawn.",
+  "rwkbtrash_applied": "Search results for",
+  "rwkbtrash_review": "Open a document to check its restore status. Restoring it won’t republish it.",
   "rwlifecyclepath_match": "Find the proposal with this statement ID and check the deadline for restoring it.",
   "rwmessagefind_clear": "Clear search",
   "rwmessagefind_empty": "No matches in the conversations loaded so far.",
