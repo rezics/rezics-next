@@ -9,6 +9,7 @@ import { prepareBookShowcase } from '../kernel/fake/book-showcase';
 import { editorialEntryFailure, editorialSubject } from '../kernel/fake/editorial-entry';
 import { book } from '../kernel/fixtures/book-showcase';
 import { pageText } from '../features/pages/data';
+import { candidateContext } from '../features/catalogue/candidate-context';
 import { AppShell } from '../shell/shell';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -79,6 +80,10 @@ async function open(canvasElement: HTMLElement, visitor: 'signed-in' | 'signed-o
   await openReadingOverviewTools(canvasElement);
   const findTrigger = () => canvas.findByRole('button', { name: m.contribute_title() });
   const trigger = await findTrigger();
+  const actions = within(trigger.closest<HTMLElement>('[data-slot="subject-contribute"]')!);
+  const history = actions.getByRole('link', { name: m.wikientry_history() });
+  const historyPath = history.getAttribute('href')!.split('?', 1)[0]!;
+  await expect(historyPath).toMatch(new RegExp(`^/${getLocale()}/subjects/[^/]+/[^/]+/changes$`));
   trigger.focus();
   await expect(trigger).toHaveFocus();
   await userEvent.keyboard('{Enter}');
@@ -86,7 +91,10 @@ async function open(canvasElement: HTMLElement, visitor: 'signed-in' | 'signed-o
   const panel = await waitFor(
     () => body.queryByRole('dialog', { name: m.contribute_title() }) ?? body.getByRole('menu'),
   );
-  return { body, panel, findTrigger };
+  return { body, panel, findTrigger, history, base: historyPath.slice(0, -'/changes'.length) };
+}
+function firstLevelLink(panel: HTMLElement, name: string) {
+  return within(panel).getByRole(panel.getAttribute('role') === 'dialog' ? 'link' : 'menuitem', { name });
 }
 async function group(canvasElement: HTMLElement, label: string, visitor?: 'signed-in' | 'signed-out') {
   const { body, panel } = await open(canvasElement, visitor);
@@ -127,39 +135,34 @@ export const Review: Story = {
     <PageStory visitor="Signed In" path={subjectHref(book, getLocale()).href} prepareFixture={prepareBookShowcase} />
   ),
   play: async ({ canvasElement }) => {
-    const { body } = await group(canvasElement, m.contribute_review());
-    await waitFor(() =>
-      expect(
-        body.queryByRole('link', { name: m.context_title() }) ??
-          body.getByRole('menuitem', { name: m.context_title() }),
-      ).toHaveAttribute('href', expect.stringContaining('/context-review?context=')),
+    const { panel, base } = await open(canvasElement);
+    await expect(base).toContain(`/subjects/${book.id}/`);
+    await expect(firstLevelLink(panel, m.candidate_entry())).toHaveAttribute('href', `${base}/details#candidate-review`);
+    await expect(firstLevelLink(panel, m.context_title())).toHaveAttribute(
+      'href',
+      `${base}/context-review?context=${candidateContext}`,
     );
   },
 };
 export const Explanation: Story = {
   play: async ({ canvasElement }) => {
-    const { body } = await group(canvasElement, m.contribute_read());
-    await waitFor(() =>
-      expect(
-        body.queryByRole('link', { name: m.subject_sources() }) ??
-          body.getByRole('menuitem', { name: m.subject_sources() }),
-      ).toHaveAttribute('href', expect.stringContaining('/sources')),
-    );
-    await waitFor(() =>
-      expect(
-        body.queryByRole('link', { name: m.changes_title() }) ??
-          body.getByRole('menuitem', { name: m.changes_title() }),
-      ).toHaveAttribute('href', expect.stringContaining('/changes')),
-    );
+    const { panel, history, base } = await open(canvasElement);
+    await expect(firstLevelLink(panel, m.wikientry_sources())).toHaveAttribute('href', `${base}/sources`);
+    const changes = new URL(history.getAttribute('href')!, 'https://rezics.test');
+    await expect(changes.pathname).toContain(`/subjects/${editorialSubject.id}/`);
+    await expect(changes.searchParams.get('via')).toBe(`${new URL(base, changes.origin).pathname}#connections`);
+    await expect(panel.querySelector('a[href*="/changes"]')).toBeNull();
   },
 };
 export const Keyboard: Story = {
   play: async ({ canvasElement }) => {
-    const { panel, findTrigger } = await open(canvasElement);
+    const { panel, findTrigger, history } = await open(canvasElement);
     await waitFor(() => expect(panel).not.toHaveAttribute('data-starting-style'));
     await userEvent.keyboard('{Escape}');
     const trigger = await findTrigger();
     await waitFor(() => expect(trigger).toHaveFocus());
+    await userEvent.tab();
+    await expect(history).toHaveFocus();
   },
 };
 export const SignedOut: Story = {
@@ -174,6 +177,21 @@ export const SignedOut: Story = {
       expect(href.pathname).toBe('/auth/sign-in');
       expect(href.searchParams.get('return_to')).toContain('/terms');
     });
+  },
+};
+export const SignedOutReview: Story = {
+  args: { scenario: 'signed-out' },
+  play: async ({ canvasElement }) => {
+    const { panel, base } = await open(canvasElement, 'signed-out');
+    await expect(firstLevelLink(panel, m.wikientry_sources())).toHaveAttribute('href', `${base}/sources`);
+    for (const [label, target] of [
+      [m.candidate_entry(), `${base}/details#candidate-review`],
+      [m.context_title(), `${base}/context-review?context=${candidateContext}`],
+    ] as const) {
+      const signIn = new URL(firstLevelLink(panel, label).getAttribute('href')!, 'https://rezics.test');
+      await expect(signIn.pathname).toBe('/auth/sign-in');
+      await expect(signIn.searchParams.get('return_to')).toBe(target);
+    }
   },
 };
 export const Denied: Story = {

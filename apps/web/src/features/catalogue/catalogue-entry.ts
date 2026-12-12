@@ -2,6 +2,7 @@ import { mangaPublicCorrectionHref, type MangaPublicOrigin } from './manga-publi
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
 import { subjectVisitReturn } from '../pages/subject-visit-navigation';
+import { candidateContext } from './candidate-context';
 import { gameTypes } from './game-profile';
 import type { Release } from '@rezics/definitions';
 import { isFileOrGroupType } from './catalogue-file-profile/model';
@@ -31,6 +32,7 @@ export type QuotationEntry =
     };
 type Locale = { locale: string };
 type Subject = Locale & { id: string; label: string };
+type SubjectVisit = Subject & { context?: string | undefined; realm?: string | undefined };
 const options = (locale: string) => ({ locale: locale as never });
 const subject = ({ id, label, locale }: Subject) => subjectHref({ id, label }, locale).href;
 const utf8Bytes = (value: string) => new TextEncoder().encode(value).length;
@@ -482,29 +484,53 @@ export function contributionHref(entry: CatalogueEntry, signedOut: boolean): str
   return signedOut && entry.group !== 'read' ? `/auth/sign-in?return_to=${encodeURIComponent(entry.href)}` : entry.href;
 }
 
+/** Only a public reading of this same Subject can be the return destination of its history. */
+export function subjectHistoryHref(address: SubjectVisit, currentHref: string | undefined): string | undefined {
+  const base = subject(address);
+  const history = `${base}/changes`;
+  const publicPath = new URL(base, 'https://rezics.invalid').pathname;
+  const currentPath = currentHref?.split(/[?#]/u, 1)[0];
+  if (currentPath === history || currentPath === `${publicPath}/changes`) return;
+  const via = subjectVisitReturn(currentHref, address.locale);
+  if (!via) return history;
+  const { pathname, searchParams } = new URL(via, 'https://rezics.invalid');
+  if (
+    (pathname !== publicPath && !pathname.startsWith(`${publicPath}/`)) ||
+    searchParams.get('realm') !== (address.realm ?? null) ||
+    (searchParams.has('context') && searchParams.get('context') !== address.context)
+  )
+    return history;
+  return `${history}?${new URLSearchParams({ via })}`;
+}
+
 /** Exact current Context and Realm addresses come from the page read, never Source provenance or a grant guess. */
-export function subjectContributionEntries(
-  address: Subject & { context?: string | undefined; realm?: string | undefined },
-): CatalogueEntry[] {
+export function subjectContributionEntries(address: SubjectVisit): CatalogueEntry[] {
   const base = subject(address);
   const relationOrigin = createRelationPublicOrigin(address);
-  return [
+  const o = options(address.locale);
+  const realm: Record<string, string> = address.realm ? { realm: address.realm } : {};
+  const entries: CatalogueEntry[] = [
     {
       group: 'edit',
-      label: m.relation_title({}, options(address.locale)),
+      label: m.relation_title({}, o),
       href: relationOrigin
         ? relationPublicCorrectionHref(`${base}/relation-edit`, relationOrigin)
         : `${base}/relation-edit${address.realm ? `?${new URLSearchParams({ realm: address.realm })}` : ''}`,
     },
-    ...(address.context
-      ? [
-          {
-            group: 'review' as const,
-            label: m.context_title({}, options(address.locale)),
-            href: `${base}/context-review?${new URLSearchParams({ context: address.context })}`,
-          },
-        ]
-      : []),
-    { group: 'read', label: m.subject_sources({}, options(address.locale)), href: `${base}/sources` },
   ];
+  // The Details proposal reader is Global only. Other selections use their own Context review.
+  if (!address.realm && address.context === candidateContext)
+    entries.push({ group: 'review', label: m.candidate_entry({}, o), href: `${base}/details#candidate-review` });
+  entries.push({
+    group: 'read',
+    label: m.wikientry_sources({}, o),
+    href: address.realm ? `${base}/sources?${new URLSearchParams(realm)}` : `${base}/sources`,
+  });
+  if (address.context)
+    entries.push({
+      group: 'review',
+      label: m.context_title({}, o),
+      href: `${base}/context-review?${new URLSearchParams({ context: address.context, ...realm })}`,
+    });
+  return entries;
 }
