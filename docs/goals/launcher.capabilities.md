@@ -29,17 +29,17 @@ for packaged CLI runs and opt-in public metadata checks.
 | An agent generates a package and tests fixtures through scoped MCP. Required dependencies block activation and recover after installation. | `apps/launcher/scripts/extension-author.test.ts`, `apps/launcher/scripts/mcp.test.ts`, `packages/launcher-core/test/dependency-activation.test.ts` | Independent loaders beyond local games. |
 | A player orders mods, keeps unknown fields and rejects stale changes. Safe mode restores the stock library. | `packages/launcher-core/test/workbench.test.ts`, `apps/launcher/src/renderer/workbench.test.tsx` | Physical locks, interrupted writes and third-party loaders. |
 | A publisher uses the [workflow](../../examples/launcher/github/publish-extension.yml). Recorded metadata exercises tags, repository, digest, redirects, ambiguity and changed installs. | `packages/launcher-core/test/extension-github.test.ts` | Public .rezext release, update and offline reuse. |
-| A player previews a transfer between two profiles and handles a conflicting revision on loopback. | `apps/launcher/src/main/automation-workbench.test.ts`, `packages/client/tests/launcher-preferences.test.ts` and Access checks below | Database, client generation, account erasure, desktop write grant and two devices. |
+| A player previews a transfer between two profiles and handles a conflicting revision on loopback. | `apps/launcher/src/main/automation-workbench.test.ts`, `packages/client/tests/application-data.test.ts` and Application Data checks below | Database, client generation, account erasure, desktop write grant and two devices. |
 
-### Access and generated contracts
+### Application Data, Access and generated contracts
 
 ```sh
-bun run --cwd services/kernel check test/access/preferences.test.ts test/access/preferences-erasure.test.ts test/access/notification-preferences.test.ts test/access/growth-preferences.test.ts
-bun run --cwd services/kernel typecheck --generate-only --emit-client --emit-schema=access --emit-openapi
+bun run --cwd services/kernel check test/application-data/native.test.ts test/application-data/contract.test.ts test/access/preferences.test.ts test/access/preferences-erasure.test.ts test/access/notification-preferences.test.ts test/access/growth-preferences.test.ts
+bun run --cwd services/kernel typecheck --generate-only --emit-client --emit-schema=access,application_data --emit-openapi
 ```
 
 Use [compiler placement](../development/compiler-check-placement.md) for SQL-backed entrypoints. A refusal
-leaves the corresponding acceptance open. The [schema unit](../../services/kernel/test/access/launcher-preferences-schema.test.ts)
+leaves the corresponding acceptance open. The [schema unit](../../services/kernel/test/application-data/contract.test.ts)
 checks the wire shape independently. It cannot establish persisted data, self-only authorization, erasure
 or replay. The [sync inventory](../launcher/cloud-sync.md) tracks each remaining data class.
 
@@ -50,8 +50,8 @@ or replay. The [sync inventory](../launcher/cloud-sync.md) tracks each remaining
 | Electron renderer and main | Library, Extensions, game details, IPC, first use, Overlay settings, DevTools and isolated profiles | Installed Windows package and actual OS focus remain open. |
 | Host CLI and agents | Discovery, import, inspection, development watch, file review, command execution, mod changes and explicit sync | The stdio MCP surface only handles author fixtures. It cannot execute arbitrary host commands. |
 | Overlay | Contributed panels, existing bridge and settings | The [Windows qualification script](../../apps/overlay/tools/qualify-windows.ps1) needs a visible native window, WebView2 and real shortcuts. Hidden checks leave the sidecar off. |
-| Kernel and typed client | Account preferences only for this workbench slice | Settings are private. There is no anonymous or administrator write journey. Local game operations need no Kernel route. |
-| REZICS Web and mobile | Web Library handoff and the existing shared preferences wire | No new extension management or mobile UI ships here. Public discovery of external plugin releases remains open. |
+| Kernel and typed client | Typed private Application Data and Launcher settings | Settings are private. There is no anonymous or administrator write journey. Local game operations need no Kernel route. |
+| REZICS Web and mobile | Web Library handoff and account preferences | No new extension management or mobile UI ships here. Public discovery of external plugin releases remains open. |
 | External providers | Recorded fixtures and anonymous metadata probes | GitHub publication, Microsoft sign-in, gameplay and REZICS account operations require separate evidence. |
 
 ## Stock game qualification

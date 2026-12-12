@@ -25,13 +25,16 @@ Atlas publications and private exploration use the shared document contracts thr
 client. The installed route types in `src/atlas.ts` yield to the corresponding mounted declarations as
 the managed generator publishes them. See [World atlases](../../docs/atlas.md).
 
-Use [Launcher preferences](../../docs/launcher/cloud-sync.md) through `readLauncherPreferences(client, accountId)`
-and `writeLauncherPreferences(client, accountId, { expectedVersion, launcher, key })`. Both accept an optional
-final abort signal. Supply an authorized client per viewer and a raw UUID for each new change. The helper quotes
-the key, sends only the reviewed Launcher section, returns `{ version, launcher, writable }` and reports
-`LauncherPreferenceError.status` for HTTP refusals. Transport errors can leave delivery unknown. Retry the same
-change and key, then read again for current state. Access ships its pure settings validator through the same
-runtime generator as the rating schemas.
+[Application Data](../../services/kernel/src/application-data/README.md) stores typed private Launcher records.
+Use `readApplicationData(client, accountId, { kind: 'settings', id: 'default' })` for a review. Send the
+reviewed `generation`, `expectedRevision`, `kind`, `id`, replacement `value` and a fresh UUID `key` to
+`writeApplicationData`. A null value deletes only the selected record. Both helpers accept a final abort signal.
+`listApplicationData` and `exportApplicationData` accept `{ cursor, limit, signal }` and return bounded pages.
+`clearApplicationData` requires a final reviewed cursor and its own command UUID.
+
+`ApplicationDataError.status` reports refusals without copying private response contents. A transport failure
+can leave delivery unknown. Retry the same input and key and read again for current state. The installed
+package ships the same closed value validators as Kernel.
 
 Knowledge portability uses the mounted notebook and account methods. The client type binding fills the exact
 paths while declarations are pending and prefers the generated methods after publication.

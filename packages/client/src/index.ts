@@ -1,3 +1,4 @@
+import type { ApplicationDataRoutes } from './application-data.ts';
 import { treaty, type Treaty } from '@elysia/eden';
 import type { Static } from 'typebox';
 import type { AtlasAccounts, AtlasPublications } from './atlas.ts';
@@ -111,13 +112,26 @@ export {
   type PreferenceSpoilerLevel,
   type PreferenceSuitability,
 } from './preference-page.ts';
-export { isLauncherPreferences, type LauncherPreferences } from './kernel/access/launcher-preferences.ts';
 export {
-  LauncherPreferenceError,
-  readLauncherPreferences,
-  writeLauncherPreferences,
-  type LauncherPreferenceSnapshot,
-} from './launcher-preferences.ts';
+  applicationDataLimits,
+  isApplicationDataKey,
+  isApplicationDataValue,
+  isLauncherPreferences,
+  type ApplicationDataKey,
+  type ApplicationDataKind,
+  type ApplicationDataPage,
+  type ApplicationDataRecord,
+  type ApplicationDataValues,
+  type LauncherPreferences,
+} from './kernel/application-data/contract.ts';
+export {
+  ApplicationDataError,
+  clearApplicationData,
+  exportApplicationData,
+  listApplicationData,
+  readApplicationData,
+  writeApplicationData,
+} from './application-data.ts';
 export type {
   PersonalEntry,
   PersonalEntryAnnotationWrite,
@@ -358,7 +372,7 @@ type ClientApp = Elysia<
           hostedCatalogues: InstalledHostedCatalogueRoutes;
           knowledge: KnowledgePortabilityRoutes<KnowledgeCollaborationRoutes>;
           atlases: AtlasPublications<Routes>;
-          accounts: AtlasAccounts<KnowledgePortabilityAccounts<InstalledAccountRoutes>>;
+          accounts: AtlasAccounts<ApplicationDataRoutes<KnowledgePortabilityAccounts<InstalledAccountRoutes>>>;
           paymentMethods: InstalledBuyerPaymentMethodRoutes;
         }
       : KernelType['~Routes'][Prefix];

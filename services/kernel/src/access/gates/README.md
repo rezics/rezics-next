@@ -43,6 +43,10 @@ Issuer deployments provision `rezics-launcher` with the trusted Auth `registerCl
 `create-or-match`, the first-party flag and the Launcher scope ceiling exported by `@rezics/auth-contract`.
 Operators separately assign the direct platform grant through Global access management.
 
+[Application Data](../../application-data/README.md) requires the direct `gate:application_data`
+Global identity grant plus the requested action scope on the signed-in owner's approved client.
+Device approval and this grant have independent lifetimes.
+
 Content favorites use the same direct-account rule via `gate:content_favorites`, scoped to the mounted list and
 manage actions. Exposure discovery includes each visible `content_favorite.*` operation so a read-only first-party
 session can open its list while save, note, move and remove controls still require command scope. The exact grant

@@ -43,6 +43,7 @@ function productEventTypes() {
         ),
         'com.rezics.history.minimized.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.economy.market.repair_accepted.v1': Type.Object({}, { additionalProperties: false }),
+        'com.rezics.application-data.changed.v1': Type.Object({}, { additionalProperties: false }),
         ...RECENT_SEARCH_EVENTS,
         ...SEARCH_ERASURE_EVENTS,
         ...TRENDING_SEARCH_EVENTS,

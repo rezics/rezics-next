@@ -734,7 +734,9 @@ for optional kinds. Sending a reviewed reset requires current reset advice. Fail
 defaults. Unavailable unread data must be distinct from real zero. Current count measures capped stored
 candidates, not the Access-filtered visible inbox population.
 
-Reading, notifications, shelf, editor and [Launcher](launcher/cloud-sync.md) share one preferences version.
+Reading, notifications, shelf and editor share one preferences version.
+[Application Data](../services/kernel/src/application-data/README.md) stores Launcher choices under separate
+record revisions and dedicated read and write permissions.
 Reading defaults to `spoilerLevel: 0` (0/1/2) and `suitability: blur` (blur/show). Summaries remain spoiler-safe.
 Reset uses PATCH with those defaults, the reviewed `expectedVersion` and `account:update`. Shelf stores only
 overrides. URL choices take precedence, absent fields inherit consumer defaults and `shelf: null` resets
