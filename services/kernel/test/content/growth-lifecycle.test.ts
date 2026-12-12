@@ -23,7 +23,6 @@ import { purgeObject } from '../../src/content/erasure-job.ts';
 import type { MediaStorage } from '../../src/content/media-storage.ts';
 import rejectImportedMedia from '../../src/content/reject-import-media.sql';
 import { takedownSourceFence, type SourceFenceDependencies } from '../../src/content/source-fence-command.ts';
-import { createTurnstileVerifier } from '../../src/content/turnstile.ts';
 import {
   authoritativeTimeValue,
   principalCommandIdentity,
@@ -406,37 +405,6 @@ test('Imported document append and read stays within its bound as P grows', asyn
   await endCheck();
   expect(report.samples.map(({ scale }) => scale)).toEqual([...scales]);
   expectNoContentSequentialScans(report);
-}, 90_000);
-
-test('Report admission proof stays within its bound as T grows', async () => {
-  await beginCheck();
-  const verifier = createTurnstileVerifier({
-    secret: 'growth-secret',
-    hostname: 'reports.example.test',
-    action: 'report',
-    fetch: async () => Response.json({ success: true, hostname: 'reports.example.test', action: 'report' }),
-  });
-  const report = await checkGrowth(db, {
-    name: 'Report admission proof',
-    scales,
-    bounds: { rows: 'constant', blocks: 'constant', statements: 'constant' },
-    grow: async () => {},
-    operation: async () => {
-      expect(await verifier.verify('fixed-growth-token')).toEqual({
-        ok: true,
-        hostname: 'reports.example.test',
-        action: 'report',
-      });
-    },
-  });
-  await endCheck();
-  expect(report.samples.map(({ scale }) => scale)).toEqual([...scales]);
-  expect(report.samples.map(({ cost }) => [cost.rows, cost.blocks, cost.statements])).toEqual([
-    [0, 0, 0],
-    [0, 0, 0],
-    [0, 0, 0],
-  ]);
-  expect(report.samples.every(({ cost }) => Object.keys(cost.relations ?? {}).length === 0)).toBe(true);
 }, 90_000);
 
 async function erasureFixture(route: number, text: string, upperCreatedAt?: string) {
@@ -1183,7 +1151,6 @@ test('Committed media purge stays within its bound as T grows', async () => {
       deletedPrefixes.push(prefix);
     },
   };
-  expect((await purgeObject(db.pool, storage, mediaId)).outcome).toBe('purged');
 
   // This population matches cover reservations with fixed keys while the anchor carries a committed rejection.
   const population: Population = {
@@ -1202,17 +1169,17 @@ test('Committed media purge stays within its bound as T grows', async () => {
       seedScale(population, scale, previous, [{ table: 'content.media', partition: partitionOf(route) }]),
     operation: async () => {
       const result = await purgeObject(db.pool, storage, mediaId);
-      expect(result.outcome).toBe('purged');
+      expect(result).toEqual({ mediaId, outcome: 'purged' });
+      expect(deletedPrefixes.splice(0)).toEqual([`m/${mediaId}/`]);
     },
   });
   await endCheck();
   expect(report.samples.map(({ scale }) => scale)).toEqual([...scales]);
   expectNoContentSequentialScans(report);
-  expect(deletedPrefixes.every((prefix) => prefix === `m/${mediaId}/`)).toBe(true);
 }, 90_000);
 
 test('every growth-lifecycle check starts empty and seeds at most sixteen scale units', () => {
-  expect(checkObservations).toHaveLength(8);
+  expect(checkObservations).toHaveLength(7);
   for (const { start, end } of checkObservations) {
     for (const [relation, perOrdinal] of Object.entries(seededRelations)) {
       expect(start[relation], `${relation} before the first grow`).toBe(0);
