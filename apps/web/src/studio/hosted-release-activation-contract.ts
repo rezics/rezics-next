@@ -2,9 +2,11 @@ import { canonicalLanguageKey } from '@rezics/definitions/language';
 import * as v from 'valibot';
 import type { StudioFailure, StudioResult } from './contract';
 import {
+  hostedChapterFor,
   hostedId,
   hostedKey,
   hostedOwnerViewer,
+  hostedTarget,
   type HostedBookNative,
   type HostedPublicationPointNative,
 } from './hosted-contract';
@@ -60,12 +62,7 @@ const comparisonLanguage = v.nullable(
 );
 const comparisonBody = v.strictObject({
   title: v.string(),
-  target: v.strictObject({
-    threadId: hostedId,
-    postId: hostedId,
-    revisionId: hostedId,
-    sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
-  }),
+  target: hostedTarget,
   isDefault: v.boolean(),
 });
 const comparisonAddress = { occurrenceId: hostedId, language: comparisonLanguage };
@@ -86,12 +83,21 @@ const comparisonItem = v.variant('change', [
     after: v.null(),
   }),
 ]);
-export const comparisonPage = v.strictObject({
-  ...comparisonAnchors,
-  sourceRevisionId: hostedId,
-  items: v.pipe(v.array(comparisonItem), v.maxLength(20)),
-  nextCursor: comparisonCursor,
-});
+export const comparisonPage = v.pipe(
+  v.strictObject({
+    ...comparisonAnchors,
+    sourceRevisionId: hostedId,
+    items: v.pipe(v.array(comparisonItem), v.maxLength(20)),
+    nextCursor: comparisonCursor,
+  }),
+  v.check(({ catalogueId, items }) =>
+    items.every(
+      ({ before, after }) =>
+        (!before || hostedChapterFor(catalogueId, before.target)) &&
+        (!after || hostedChapterFor(catalogueId, after.target)),
+    ),
+  ),
+);
 export type ComparisonPage = v.InferOutput<typeof comparisonPage>;
 export type ComparisonBody = v.InferOutput<typeof comparisonBody>;
 export type ReadComparison = (input: ComparisonRequest, signal: AbortSignal) => Promise<StudioResult<ComparisonPage>>;

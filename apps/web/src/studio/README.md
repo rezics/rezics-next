@@ -1119,16 +1119,18 @@ Ordinary acceptance, native, browser, Storybook and broader suites remain deferr
 
 Decision: a dedicated action beside the publication panel uses the shared localized `HostedBookReaderLink` and
 pins the current confirmed nonempty release in `release`. It never selects the draft or an implicit latest release.
-The owner-only read is insufficient: the catalogue Post must be published and one anonymous native catalogue
-metadata read must admit that exact publication. This read uses the existing generated operation without author
+The Book opening must be public, whether it is an original manuscript or a Post. Studio also requires one
+anonymous native catalogue metadata read to admit that exact publication. The generated operation uses no author
 credentials, chapter bodies, outline hydration or per-entry requests. The destination performs normal current
 reader admission again. Private/protected catalogues, denied/unavailable public reads, draft-only Books and empty
 withdrawal manifests have no action.
 
 When the workbench also has the matching complete release manifest, it offers a named chapter in a new tab.
 It prefers an exact saved document match and otherwise names the first released chapter. The link pins the release,
-occurrence, body Post, revision, digest and disclosed body language. An empty manifest, a replaced release or
-bounded metadata alone supplies no chapter coordinates. Reader admission runs at the destination.
+occurrence, revision, digest and disclosed body language. It carries either `bodyPost` for a reused Post or
+`bodyDocument` for a manuscript in the Book identified by the route. Studio withholds chapter links for an empty,
+replaced or mismatched manifest, including any manuscript from another Book or the opening itself.
+Bounded metadata alone supplies no chapter coordinates. Reader admission runs at the destination.
 
 The action is a visit-local projection bound by `hosted-workspace.ts`. Fresh owner observations reconfirm or remove
 it; starting a publication command clears it. Only the verified release and matching owner pointer can restore it,
@@ -1275,8 +1277,12 @@ The final Activate action is separate. Progress, pass identity and decimal count
 Before activation, Studio can compare the sealed candidate with its expected current publication. Each explicit
 page reads Content's authorized comparison for the same catalogue, stage and candidate generation. Studio matches
 the returned source revision and publication before showing added, changed or removed chapter-language targets.
+Both sides must identify a Post in its Thread or a chapter document of this Book. Studio preserves the returned
+order. A details-only change requires matching source kind, source IDs, revision and digest.
 Unavailable entries carry no language or body metadata. A page can contain no changes and still have a continuation.
-Comparison reads never advance the authority pass or send an activation command.
+Comparison reads never advance the authority pass or send an activation command. If the opening is private,
+the author must explicitly make it public before retrying. An original Book uses its opening visibility control.
+A Book started from a Post keeps the article publication flow.
 
 An ambiguous command retains its original body, idempotency key, viewer comparison and CSRF credential in memory for
 exact replay. Reading a current publication cannot settle that command. Once activation is acknowledged, current

@@ -2,9 +2,10 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
-import type { StudioResult } from '../src/studio/contract';
+import type { PublicationRecord, StudioResult } from '../src/studio/contract';
 import { StudioController } from '../src/studio/controller';
 import type { HostedBook, HostedBookNative, HostedOwnedBook } from '../src/studio/hosted-contract';
+import { HostedReleaseReaderLinkProjection } from '../src/studio/hosted-release-reader-link';
 import { HostedReleaseReaderLink } from '../src/studio/hosted-release-reader-link-action';
 import { publicHostedReleaseAdmission } from '../src/studio/hosted-release-reader-link-admission';
 import { openHostedStudio, type StudioDocumentPort } from '../src/studio/hosted-workspace';
@@ -229,4 +230,60 @@ test('chapter links use the selected published body and its language only for th
   expect(render(nextId)).not.toContain('occurrence=');
   f.state.current = false;
   expect(render(releaseId)).toBe('');
+});
+
+test('an original Book links the exact admitted manuscript in a mixed release and withholds invalid manifests', async () => {
+  const owner = {
+    catalogueId,
+    threadId: null,
+    documentRevisionId: id(9),
+    createdAt: '2026-11-13T01:02:03Z',
+    title: 'The harbour',
+    visibility: 'published',
+    headRevisionId: structureId,
+    publicationId: releaseId,
+  } as const;
+  const selected = { catalogueId, documentId: id(7), revisionId: id(8), sha256: 'a'.repeat(64) };
+  const post = { postId: id(7), revisionId: id(8), sha256: selected.sha256 };
+  const chapter = { document: selected, occurrenceId: id(22), title: 'The pier', bodyLanguage: 'fr' };
+  const publication: PublicationRecord = {
+    publicationId: releaseId,
+    revision: releaseId,
+    publishedAt: null,
+    state: 'published',
+    entries: [{ document: post, occurrenceId, title: 'First light' }, chapter],
+  };
+  const admitted: string[] = [];
+  const binding = new HostedReleaseReaderLinkProjection(
+    catalogueId,
+    () => true,
+    async (address) => {
+      admitted.push(address.releaseRevisionId);
+      return true;
+    },
+  );
+  const signal = new AbortController().signal;
+  const render = (record: PublicationRecord) =>
+    renderToStaticMarkup(
+      <HostedReleaseReaderLink binding={binding} selected={selected} publication={record} locale="en" />,
+    );
+  await binding.confirm({ ...owner, visibility: 'draft' }, publication, signal);
+  expect(render(publication)).toBe('');
+  expect(admitted).toEqual([]);
+  await binding.confirm(owner, publication, signal);
+  expect(render(publication)).toContain(
+    `release=${releaseId}&amp;occurrence=${id(22)}&amp;view=chapter&amp;bodyLanguage=fr&amp;bodyDocument=${id(7)}&amp;bodyRevision=${id(8)}&amp;bodySha256=${selected.sha256}`,
+  );
+  expect(render(publication)).not.toContain('bodyPost=');
+  expect(render({ ...publication, publicationId: nextId })).not.toContain('occurrence=');
+  for (const document of [
+    { ...selected, catalogueId: id(88) },
+    { ...selected, documentId: catalogueId },
+  ]) {
+    const invalid = { ...publication, entries: [{ ...chapter, document }] };
+    expect(render(invalid)).not.toContain('The pier');
+    await binding.confirm(owner, invalid, signal);
+    expect(render(invalid)).toBe('');
+  }
+  expect(admitted).toEqual([releaseId]);
 });
