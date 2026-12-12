@@ -304,6 +304,8 @@
   "arc_history_checking": "Die öffentliche Ausgabe wird geprüft…",
   "arc_history_reader_unconfirmed": "Der Lesezugriff konnte nicht bestätigt werden. Aktualisiere den Buchverlauf oder versuche es erneut.",
   "arc_import_outline_more": "Der Buchaufbau enthält weitere Einträge. Prüfe die nächste Seite, um fortzufahren. Studio fügt das gespeicherte Kapitel nur hinzu, wenn es im gesamten Buchaufbau fehlt.",
+  "arc_language_chapters": "Beim Kapitelwechsel wird zuerst nach einer Fassung in {language} gesucht.",
+  "arc_language_preferred": "{language} bevorzugt",
   "arc_point_publish_manuscript": "Mit der Bestätigung werden genau diese Kapitelversion und alle zugeordneten Sprachfassungen öffentlich.",
   "arc_point_renew_consent": "Freigabe für diese Version und dieses Buch erneuern",
   "arc_point_replace_help": "Beim Ersetzen bleiben der öffentliche Titel, der übergeordnete Teil und die Reihenfolge erhalten. Der festgelegte Text, die Standardsprache und die zugeordneten Sprachfassungen werden aus dem Entwurf übernommen.",
