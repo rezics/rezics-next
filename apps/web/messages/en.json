@@ -15150,6 +15150,7 @@
   "thread_poll_closed": "Poll closed",
   "thread_poll_closes_at": "Closes {time}",
   "thread_poll_complete_fields": "Enter a question and distinct options. Any closing time must be in the future.",
+  "thread_poll_concealed_vote": "Your vote is recorded for an option you can no longer see.",
   "thread_poll_confirm_close": "Close poll now",
   "thread_poll_deadline": "Closing time (optional)",
   "thread_poll_discard_option_warning": "The text or selected subject for this option will be lost.",

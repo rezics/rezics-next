@@ -15150,6 +15150,7 @@
   "thread_poll_closed": "投票は終了しました",
   "thread_poll_closes_at": "締め切り：{time}",
   "thread_poll_complete_fields": "質問と重複しない選択肢を入力してください。締め切りは未来の日時を指定してください。",
+  "thread_poll_concealed_vote": "投票した選択肢は現在表示されませんが、投票は記録されています。",
   "thread_poll_confirm_close": "今すぐ締め切る",
   "thread_poll_deadline": "締め切り日時（任意）",
   "thread_poll_discard_option_warning": "この選択肢のテキストまたは選択したカタログ項目が削除されます。",

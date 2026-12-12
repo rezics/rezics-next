@@ -15150,6 +15150,7 @@
   "thread_poll_closed": "Encuesta cerrada",
   "thread_poll_closes_at": "Cierra el {time}",
   "thread_poll_complete_fields": "Escribe una pregunta y opciones distintas. Si fijas una fecha de cierre, debe ser futura.",
+  "thread_poll_concealed_vote": "Tu voto está registrado para una opción que ya no puedes ver.",
   "thread_poll_confirm_close": "Cerrar encuesta ahora",
   "thread_poll_deadline": "Fecha de cierre (opcional)",
   "thread_poll_discard_option_warning": "Se perderá el texto o el elemento del catálogo seleccionado para esta opción.",

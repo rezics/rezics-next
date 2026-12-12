@@ -15150,6 +15150,7 @@
   "thread_poll_closed": "Umfrage geschlossen",
   "thread_poll_closes_at": "Endet {time}",
   "thread_poll_complete_fields": "Gib eine Frage und unterschiedliche Optionen ein. Ein Endzeitpunkt muss in der Zukunft liegen.",
+  "thread_poll_concealed_vote": "Deine Stimme wurde für eine Option erfasst, die du nicht mehr sehen kannst.",
   "thread_poll_confirm_close": "Umfrage jetzt schließen",
   "thread_poll_deadline": "Endzeitpunkt (optional)",
   "thread_poll_discard_option_warning": "Der Text oder der gewählte Katalogeintrag für diese Option geht verloren.",

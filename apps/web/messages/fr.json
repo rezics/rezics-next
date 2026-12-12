@@ -15150,6 +15150,7 @@
   "thread_poll_closed": "Sondage clos",
   "thread_poll_closes_at": "Clôture le {time}",
   "thread_poll_complete_fields": "Saisissez une question et des options distinctes. Toute date de clôture doit être dans le futur.",
+  "thread_poll_concealed_vote": "Votre vote est enregistré pour une option que vous ne pouvez plus voir.",
   "thread_poll_confirm_close": "Clore le sondage maintenant",
   "thread_poll_deadline": "Date de clôture (facultative)",
   "thread_poll_discard_option_warning": "Le texte ou le sujet du catalogue choisi pour cette option sera perdu.",

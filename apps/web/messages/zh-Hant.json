@@ -15150,6 +15150,7 @@
   "thread_poll_closed": "投票已結束",
   "thread_poll_closes_at": "於 {time} 結束",
   "thread_poll_complete_fields": "請輸入問題及各不相同的選項。若設定結束時間，請選擇未來的時間。",
+  "thread_poll_concealed_vote": "你的投票已記錄，但目前無法查看所選的選項。",
   "thread_poll_confirm_close": "立即結束投票",
   "thread_poll_deadline": "結束時間（選填）",
   "thread_poll_discard_option_warning": "此選項中輸入的文字或選取的目錄主題將會被清除。",
