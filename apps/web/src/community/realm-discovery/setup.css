@@ -1,0 +1,49 @@
+/* Only the live form can offer a visibility choice. Receipts and address-only editors need no guide. */
+[data-slot='realm-setup-workspace'] {
+  &:not(:has(fieldset)) > [data-slot='realm-setup-guide'] {
+    display: none;
+  }
+
+  & fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1.5rem;
+  }
+
+  & fieldset > label {
+    min-height: 2.75rem;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  & fieldset input {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  & form > button {
+    height: auto;
+    min-height: 2.75rem;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  @container setup (max-width: 30rem) {
+    & form > button {
+      width: 100%;
+    }
+  }
+
+  @container setup (min-width: 48rem) {
+    &:has(fieldset) {
+      grid-template-columns: minmax(0, 1fr) 16rem;
+    }
+
+    & > [data-slot='realm-setup-guide'] {
+      grid-column: 2;
+      grid-row: 1;
+      border-inline-start: 1px solid var(--border);
+      padding-inline-start: 1.5rem;
+    }
+  }
+}

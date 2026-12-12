@@ -88,7 +88,7 @@ test('a paid order shows a linked receipt and next steps without an ISO timestam
   );
   expect(text(html)).toContain(orderId);
   expect(html.match(/<h1\b/g)).toHaveLength(1);
-  expect(html).not.toMatch(/\d{4}-\d\d-\d\dT\d\d:\d\d/);
+  expect(text(html)).not.toMatch(/\d{4}-\d\d-\d\dT\d\d:\d\d/);
 });
 
 test('pending, failed, and canceled orders communicate their state and the failure states link to the offer', () => {
@@ -120,6 +120,10 @@ test('buyer order history shows captured terms and current order state with boun
         unitAmountMinor: 1299,
         taxCode: 'txcd_10302000',
         amountTaxMinor: null,
+        taxBehavior: 'exclusive',
+        moneyUnit: { system: 'stripe-api', exponent: 2, factsVersion: 'stripe-money-v1' },
+        contentEdition: null,
+        contentPost: null,
         settlement: 'paid',
         entitlementId,
         createdAt: paidOrder.createdAt,

@@ -4,6 +4,68 @@
 population and continuation. A section is an authored block or a projection of an admitted list;
 it is not a Zone type, discovery engine or new search authority.
 
+## Discovery sources
+
+A reader can follow a tag, browse a genre, open a curated list or ask what is popular.
+Each needs an identity, a population and a destination. Keep those independent of the
+carousel, tabs or grid that presents them. [Books discovery](book-discovery.md) specifies the
+first concrete model, its capability inventory and the checks for promotion from a preview.
+[First public scope](scope.md) still determines exposure.
+
+| Reader intent | Source of truth | What changes the result |
+| --- | --- | --- |
+| Browse a tag or genre | A selected statement to a Concept, under the released property and scheme | A change to the eligible works or their classification |
+| Browse by format, language, platform or status | The corresponding typed fact on the correct Subject | A change to an admitted fact or relationship |
+| Follow a curated selection | Ordered Collection occurrences or authored links with localized notes | A curator edits the source or a destination loses eligibility |
+| Find popular entries or tags | A named, versioned aggregate for an approved population and period | A window closes, eligible activity changes or a contribution is withdrawn |
+| See new releases, chapters or reviews | The publishing owner's disclosed occurrences | Publication or withdrawal of an occurrence |
+
+**Topic** has no independent catalogue identity here. The [classification profile](../packages/definitions/catalogue/classification.yaml)
+represents a tag with `schema:keywords` and a genre with `schema:genre`. Both point to
+`skos:Concept`. Keep the property even if two statements point to the same Concept. A Concept
+can have several schemes and languages. Select a scheme explicitly when ambiguous. Apply the
+[existing Concept predicate](search-conditions.md#concept-valued-statements), with exact matches by
+default and qualifiers on that same statement. A translated label, source weight, alias or
+`skos:closeMatch` cannot merge groups. A personal [Library label](library-labels.md), a
+[Realm thread tag](../apps/web/src/community/realm-community/tag-transport.ts) and a
+[trending query](../services/kernel/src/search/README.md#trending-searches) have different populations.
+
+**Selection and order are separate decisions.** A curator can choose which tag links appear.
+A facet can discover available values. An approved ranking can order tags by a specific measure.
+Each link opens the same scoped predicate for that tag. The order of works after the click belongs
+to the destination list. A popular tag can open a title-ordered list. The number of works carrying
+a tag measures catalogue coverage. It cannot establish recent readership or growth.
+
+[Public facets](search-facets.md) stay count-free and use their native value order. Their response
+provides no evidence for a ranked group, representative image or exact total. Keep optional summaries
+and ranked groups in separately admitted reads under [analysis](entity-analysis.md) and the relevant
+source owner. Require the same authorized population and observation for the summary, order and drill-down.
+Omit an unsupported decoration. If the missing fact determines eligibility or order, the list itself
+cannot be served as ranked.
+
+## Other discovery homes
+
+The [preview registry](../apps/web/src/zones/previews/preview-zones.ts) supplies five sample homes.
+[Books](book-discovery.md#capability-inventory) has its own inventory. The other four reuse
+[the same renderer](../apps/web/src/zones/previews/discovery-home.tsx) but need different data.
+Share list admission, presentation, selection and return behavior. Require each owner to define
+what qualifies an item for each tab. The four familiar tab labels alone supply no metric.
+
+| Specified journey | Backend implemented | Interface exposed | Tested surface | Missing capability and check |
+| --- | --- | --- | --- | --- |
+| Find a game by play style and compatible release | [Game profiles](../packages/definitions/catalogue/game.yaml) distinguish work, release and add-on. Work facets include genre, keywords, platform and player count. | [Games preview](../apps/web/src/zones/previews/games.tsx) authors play styles, hardware, lists and chart order. The [starter](../packages/definitions/presentation/game/zone.json) lists works by name. | [Profile](../packages/definitions/test/game-profile.test.ts) and [story](../apps/web/src/stories/zones/game.stories.tsx) | Bind each play style to a reviewed classification or curated list. Prove compatibility on one actual release and keep add-ons separate. Change one release and verify its matching destinations. |
+| Find software by task, workflow and platform | [Definitions](../packages/definitions/catalogue/software.yaml) include application, gallery, licence and upstream release identity. The application has no released task facets. | [Software preview](../apps/web/src/zones/previews/software.tsx) uses task links, platform filters, sample updates and a promotion. | [Release profile](../packages/definitions/test/software-release.test.ts) and [story](../apps/web/src/stories/zones/software.stories.tsx) | Supply an admitted application list, task and workflow meanings, package compatibility, exact release evidence and authorized gallery slot. Revoke the selected release or image and verify the next read. |
+| Discover Zones | [Public directory](zones.md#public-directory) uses primary language and ID order with eligible section links. | [Directory reader](../apps/web/src/zones/directory/server.ts) and a separate [editorial example](../apps/web/src/zones/previews/directories.tsx) | [Directory](../services/kernel/test/zones/directory.test.ts) and [story](../apps/web/src/stories/zones/zone-directory.stories.tsx) | Category groups and four authored chart arrays need explicit selections or independent owner measures. Withdrawing a Zone must remove its directory and editorial links. |
+| Discover Realms | [Community discovery](../services/kernel/src/community/discovery.ts) has Popular and Trending orders for public discussion activity over 30 and 1 complete UTC days. | Native directory controls coexist with the editorial example. | [Window and cursor](../services/kernel/test/community/discovery.test.ts) and [story](../apps/web/src/stories/zones/realm-directory.stories.tsx) | Preserve those orders and sparse continuation. Define separate evidence for categories, New and Updated before offering them. Retract a discussion and recheck the affected window. |
+
+The ten `packages/definitions/presentation/*/zone.json` starters are a separate inventory.
+Anime, Books, Character, City, Games, Manga, Recipe, Series and Visual Novel use name order
+on their home TypeList. [Music](../packages/definitions/presentation/music/zone.json) uses
+geographic distance. The [Anime](../packages/definitions/presentation/anime/zone.json) releases page and Books works
+page also declare name-ordered TypeLists. None of these declarations supplies ranked tags.
+Keep geography, game compatibility and software release relationships as typed facts. Do not
+turn them into keywords to fill a shared control. No expansion of public scope follows from this inventory.
+
 ## What determines the title
 
 - **Editorial sections** use a localized title map supplied by their author. Give the section and

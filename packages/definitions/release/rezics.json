@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.16"
+    "version": "1.0.18"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -786,6 +786,7 @@
         "schema:author",
         "schema:character",
         "schema:contributor",
+        "schema:creativeWorkStatus",
         "schema:datePublished",
         "schema:genre",
         "schema:image",
@@ -1035,7 +1036,14 @@
     "schema:City": {
       "iri": "http://schema.org/City",
       "labels": {
-        "en": "city"
+        "de": "Stadt",
+        "en": "city",
+        "es": "ciudad",
+        "fr": "ville",
+        "ja": "都市",
+        "ko": "도시",
+        "zh-Hans": "城市",
+        "zh-Hant": "城市"
       },
       "mappings": [],
       "bases": [
@@ -1058,13 +1066,27 @@
       },
       "schemaOrgType": "https://schema.org/City",
       "descriptions": {
-        "en": "A city with a distinct name and identity in the geographic catalogue."
+        "de": "Eine Stadt mit eigenem Namen und eigener Identität im geografischen Katalog.",
+        "en": "A city with a distinct name and identity in the geographic catalogue.",
+        "es": "Una ciudad con nombre e identidad propios en el catálogo geográfico.",
+        "fr": "Une ville ayant un nom et une identité propres dans le catalogue géographique.",
+        "ja": "地理カタログで固有の名称を持ち、個別に識別される都市です。",
+        "ko": "지리 목록에서 고유한 이름과 식별 정보를 갖는 도시입니다.",
+        "zh-Hans": "在地理目录中有独立名称和标识的城市。",
+        "zh-Hant": "在地理目錄中有獨立名稱和識別碼的城市。"
       }
     },
     "schema:Country": {
       "iri": "http://schema.org/Country",
       "labels": {
-        "en": "country"
+        "de": "Land",
+        "en": "country",
+        "es": "país",
+        "fr": "pays",
+        "ja": "国",
+        "ko": "국가",
+        "zh-Hans": "国家",
+        "zh-Hant": "國家"
       },
       "mappings": [],
       "bases": [
@@ -1087,7 +1109,14 @@
       },
       "schemaOrgType": "https://schema.org/Country",
       "descriptions": {
-        "en": "A named country represented as an administrative place."
+        "de": "Ein benanntes Land, das als Verwaltungsgebiet dargestellt wird.",
+        "en": "A named country represented as an administrative place.",
+        "es": "Un país con nombre representado como área administrativa.",
+        "fr": "Un pays nommé représenté comme une zone administrative.",
+        "ja": "行政区域として表す名称のある国です。",
+        "ko": "행정 구역으로 나타낸 이름 있는 국가입니다.",
+        "zh-Hans": "以行政区表示的具名国家。",
+        "zh-Hant": "以行政區表示的具名國家。"
       }
     },
     "schema:ProductModel": {
@@ -4404,7 +4433,9 @@
       "mappings": [],
       "datatype": "wikibase-item",
       "multivalued": true,
-      "qualifiers": [],
+      "qualifiers": [
+        "schema:startDate"
+      ],
       "value": {
         "type": "string",
         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"

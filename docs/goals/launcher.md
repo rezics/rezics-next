@@ -1,10 +1,11 @@
-# Mature desktop Launcher
+# Extensible desktop game workbench
 
 ## Outcome
 
-A player can create or import an isolated game, sign in where the game requires it, prepare compatible files,
-launch and recover from failures, and manage the game's mods and saves. The desktop and Overlay use REZICS
-components. First-party features can ship with both a React frontend and a desktop backend contribution.
+A player can start with a disconnected computer, import a local game and manage it without a REZICS account.
+The same workbench handles demanding games such as Minecraft Java. Players can replace parts of their
+workspace and add a new game's loader without waiting for a Launcher upgrade. A person or agent can build,
+test, share and improve that support. Another player can use it without an agent or developer tools.
 
 The [Launcher owner contract](../launcher.md) defines shared UI, plugins, supported Minecraft lanes, data
 custody and distribution. The [Minecraft source comparison](../research/minecraft-launcher-maturity-codex.md)
@@ -12,9 +13,24 @@ records the upstream evidence for the supported journey and provider boundaries.
 
 ## Done when
 
+- A fresh profile offers sign-in and offline mode. Development uses a clearly labeled mock. Restart, loss of
+  connectivity, sign-out and switching modes preserve local installations, settings, mods and backups.
+  Explicit online actions explain their requirements. Game-specific authorization remains separate.
+- An independent author can use the [SDK](../launcher/extension-sdk.md) to add game support. A second author
+  can target that game with a separate loader, change its rules, test on fixtures and ship a portable package.
+  A player can review the source, change an enabled mod, reorder a list, recover a configuration and disable
+  either provider. An invalid update, script error or missing provider leaves the local library usable.
+- Players can replace the default library view, invoke contributed commands and inspect game and Overlay
+  contributions. Agent and desktop operations enforce the same review and file boundaries. The stock game
+  integrations migrate to public extension points as those contracts gain equivalent capability.
+- An author can publish a reviewed package on GitHub Releases and share its URL directly. The client pins
+  the repository and release, detects a replaced asset and retains the installed version offline. The same
+  package works through file transfer. REZICS discovery can refer to the external release.
+- An authorized player can transfer explicitly chosen preferences through REZICS. A stale writer must
+  review conflicts. A new device cannot inherit credentials, paths or permission to run code.
 - A caller can operate the Launcher host without opening its window. A batch of local visual novels can be
-  inspected, selected and imported with stable instance IDs on retry. The desktop Library defaults to the online
-  REZICS Library. Its Installed filter shows local games, which can link to online entries by Subject ID.
+  inspected, selected and imported with stable instance IDs on retry. Local games can link to online
+  entries by Subject ID and remain usable when REZICS is unavailable.
   Agents can combine Launcher host commands with authorized REZICS CLI or MCP operations where provisioned.
 - Desktop and Overlay use the shared theme and interaction components. Native session, focus and window
   behavior have fixture coverage. Every stock feature remains reachable through the actual packaged entry.
@@ -37,11 +53,18 @@ records the upstream evidence for the supported journey and provider boundaries.
   and move a portable backup to another local installation. Tests preserve unrelated worlds, instances
   and files across restore and interruption.
 
+## Scope
+
+The [capability inventory](../launcher/workbench.md#capabilities-and-gaps) distinguishes usable features,
+unfinished platform work and the next verification for each. The [native sync plan](../launcher/cloud-sync.md)
+owns portable data classes. [Public scope](../scope.md) still governs access to online services.
+
 ## Ownership and verification
 
 `apps/launcher`, `apps/overlay`, `packages/launcher-core` and `packages/launcher-contract` own desktop entry
 points, lifecycle and bundled features. Reuse `packages/ui` and `packages/client` within their existing ownership.
-The Kernel distribution module owns published releases and artifact metadata.
+The Kernel distribution module owns its catalogue and artifact metadata. Access owns account preferences.
+The [acceptance matrix](launcher.capabilities.md) maps player and author journeys to executable checks.
 
 Verify the shared UI at desktop widths in both themes. Use a fixture executable and recorded provider
 responses to exercise process output, per-instance recovery, plugin and search paths, and denied or damaged

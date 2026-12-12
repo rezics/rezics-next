@@ -151,7 +151,17 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(summary).toBeGreaterThan(header);
     const ratings = html.indexOf('data-slot="work-ratings"');
     expect(ratings).toBeGreaterThan(summary);
-    expect(reviews).toBeGreaterThan(ratings);
+    expect(html.match(/id="work-ratings"/g)).toHaveLength(1);
+    if (domain === 'book') {
+      const personal = html.indexOf('id="book-ratings-and-reviews"');
+      expect(html.slice(header, summary)).toContain('href="#book-ratings-and-reviews"');
+      expect(personal).toBeGreaterThan(summary);
+      expect(reviews).toBeGreaterThan(personal);
+      expect(ratings).toBeGreaterThan(reviews);
+      expect(ratings).toBeLessThan(html.indexOf('data-slot="subject-review"'));
+    } else {
+      expect(reviews).toBeGreaterThan(ratings);
+    }
     expect(community).toBeGreaterThan(reviews);
     expect(tools).toBeGreaterThan(community);
     expect(html).toContain('data-slot="subject-library-actions"');
@@ -160,19 +170,29 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(html).toContain('A quiet story with a lasting afterglow');
     expect(html).toContain('A place I wanted to return to');
     expect(html.includes('Notes for a second visit')).toBe(domain === 'book');
-    expect(html).toContain('CC-BY-4.0');
+    const review = fixture.page.community!.regions.review!;
+    if (review.state !== 'ready') throw new Error('Expected a review preview');
+    expect(review.threads[0]!.licence).toBe('CC-BY-4.0');
+    expect(html).toContain(`href="${threadLocation('en', review.threads[0]!)}"`);
+    expect(html).not.toContain('data-slot="community-licence"');
     expect(html).toContain('Read more');
     expect(html).toMatch(/<details data-slot="reading-overview-tools"[^>]*>/);
     expect(html).not.toMatch(/<details data-slot="reading-overview-tools"[^>]* open/);
-    expect(html).not.toContain('data-slot="subject-list"');
-    expect(subjectTabs(fixture.page).map(({ view }) => view)).toContain('relations');
+    const offered = subjectTabs(fixture.page).map(({ view }) => view);
+    expect(offered).toContain('relations');
     if (domain === 'book') {
-      const offered = subjectTabs(fixture.page).map(({ view }) => view);
       expect(offered).toContain('editions');
-      expect(offered).not.toContain('contents');
+      expect(offered).toContain('contents');
+      const disclosure = html.indexOf('data-slot="book-details-disclosure"');
+      const bar = html.indexOf('data-slot="view-tabs"');
+      expect(disclosure).toBeGreaterThan(summary);
+      expect(bar).toBeGreaterThan(disclosure);
+      expect(html.slice(disclosure, bar)).toContain('data-slot="subject-list"');
       expect(html).toContain('data-slot="literary-overview-destinations"');
       expect(html).toContain(`href="${hostedWorkLink(fixture)}"`);
       expect(html).toContain('href="/en/library?type=schema%3ABook"');
+    } else {
+      expect(html).not.toContain('data-slot="subject-list"');
     }
   });
 
@@ -231,7 +251,7 @@ test('Book Overview keeps admitted bibliography and reading destinations after c
   });
   const editions = literaryAddress({
     id: fixture.identity.id,
-    label: '',
+    label: fixture.identity.title,
     locale: 'en',
     view: 'editions',
     context: fixture.page.context,
@@ -269,7 +289,33 @@ test('community destinations retain population and return, distinguish supplied 
     .replace(/\s+/g, ' ')
     .trim();
   expect(text).toBe('Join the conversation Discussion 0 Reviews Lists 1,234+');
+  expect(html).not.toContain('/questions');
   expect(renderToStaticMarkup(<ReadingCommunity {...navigation} tabs={[{ view: 'details' }]} />)).toBe('');
+});
+
+test('Questions is available only on the matching Subject with a ready Global discussion', () => {
+  const base = '/en/subjects/00000000-0000-4000-8000-000000007803/the-last-observatory';
+  const realm = '00000000-0000-4000-8000-000000000001';
+  const community = readingOverviewExample('anime').page.community!;
+  const navigation = { base, locale: 'en', labels: viewTabLabels(), tabs: [{ view: 'discussion' } as const] };
+  const render = (address: string, data = community) =>
+    renderToStaticMarkup(<ReadingCommunity {...navigation} base={address} community={data} />);
+  const discussion = community.regions.discussion;
+  if (discussion?.state !== 'ready') throw new Error('Expected a Global discussion preview');
+  expect(render(base)).toContain(`href="${base}/questions"`);
+  expect(render('/en/zones/books/subjects/work')).not.toContain('/questions');
+  expect(render('/en/subjects/00000000-0000-4000-8000-000000007802/harbour-lights')).not.toContain('/questions');
+  expect(render(base, { ...community, regions: {} })).not.toContain('/questions');
+  for (const state of ['loading', 'closed', 'unavailable', 'expired'] as const) {
+    expect(render(base, { ...community, regions: { discussion: { state } } })).not.toContain('/questions');
+  }
+  const scoped = { ...discussion.context, place: { kind: 'realm' as const, id: realm, title: 'Library' } };
+  expect(render(base, { ...community, regions: { discussion: { ...discussion, context: scoped } } })).not.toContain(
+    '/questions',
+  );
+  expect(renderToStaticMarkup(<ReadingCommunity {...navigation} realm={realm} community={community} />)).not.toContain(
+    '/questions',
+  );
 });
 
 test('a hosted chapter returns to the selected online Contents with its public window', () => {
@@ -287,6 +333,12 @@ test('reading overviews leave review previews to the mounted review section', as
     const community = /<nav\b[^>]*data-slot="reading-community"[^>]*>[\s\S]*?<\/nav>/.exec(html)?.[0];
     expect(html).toContain('data-slot="review-list"');
     expect(community).toContain('data-view="discussion"');
+    expect(community).toMatch(/href="\/en\/subjects\/[^"]+\/questions"/);
+    expect(community).toContain(m.subject_questions());
+    const bar = /<nav\b[^>]*data-slot="view-tabs"[^>]*>[\s\S]*?<\/nav>/.exec(html)?.[0];
+    expect(bar).toContain('aria-current="page"');
+    expect(bar).not.toContain('/questions');
+    expect(html.match(/href="[^"]+\/questions"/g)).toHaveLength(1);
     expect(community).not.toContain('data-view="reviews"');
   }
 });

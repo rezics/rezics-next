@@ -34,7 +34,11 @@ export async function appendHostedOrderedRootChapter(
     parentId: null,
     beforeOccurrenceId: null,
     title: chapter.title,
-    placement: { kind: 'chapter', target: chapter.target },
+    placement: {
+      kind: 'chapter',
+      target: chapter.target,
+      ...(chapter.chapterRole === undefined ? {} : { chapterRole: chapter.chapterRole }),
+    },
   });
 }
 

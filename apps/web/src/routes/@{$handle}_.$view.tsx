@@ -1,6 +1,7 @@
 import { readAgentPage } from '../features/pages/agent-actions';
 import { PublicRealmsRoute } from '../accounts/public-profile/realm-windows/route';
 import { PublicAccountState } from '../accounts/public-profile/view';
+import { useProfileCollectionReturn } from '../accounts/public-profile/collection-windows/return';
 import { useEffect } from 'react';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';
@@ -195,6 +196,7 @@ function NamedAccountViewRoute({
       : {}),
   });
   const queryIdentity = JSON.stringify(query.queryKey);
+  const withdrawal = useProfileCollectionReturn(view === 'collections' ? queryIdentity : undefined);
   useEffect(() => {
     if (view !== 'collections') return;
     // Cursor coordinates survive; predecessor response bodies do not become a second page cache.
@@ -206,11 +208,11 @@ function NamedAccountViewRoute({
     handle,
     locale,
     path: { kind: 'view', view: rawView },
-    enabled: data.kind === 'page',
+    enabled: !withdrawal && data.kind === 'page',
     owner: data,
   });
   const windows = useAccountCollectionWindows({
-    ...(data.kind === 'page' ? { page: data.page } : {}),
+    ...(!withdrawal && data.kind === 'page' ? { page: data.page } : {}),
     failure: data.kind === 'state' ? data.state : undefined,
     owner: handle,
     revision: dataUpdatedAt,
@@ -226,6 +228,7 @@ function NamedAccountViewRoute({
       void router.invalidate();
     },
   });
+  if (withdrawal) return <PublicAccountState page {...withdrawal} />;
   if (data.kind === 'redirect') {
     throw redirect({ href: data.redirectTo, statusCode: 302, headers: { 'Cache-Control': 'private, no-store' } });
   }
@@ -259,6 +262,7 @@ function NamedAccountViewRoute({
         link={SubjectLink}
         view={view}
         tabs={data.tabs}
+        overviewViews={data.overview.views}
         tabLabels={viewTabLabels()}
         base={`/${encodeURIComponent(locale)}/@${encodeURIComponent(handle)}`}
         heading={{

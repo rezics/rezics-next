@@ -24,5 +24,5 @@ This library is research and design evidence; production behavior remains in the
   [REZICS design](zone/games/rezics-structure.md).
 - Software Zone: [Flathub and Snap Store page structures](zone/software/first-party-structure.md) and
   [REZICS design](zone/software/rezics-structure.md).
-
-Realm can use the same workflow for discovery, community home, boards, threads and participation states.
+- [Web navigation study](web/reference-structure.md) and [rebuild proposal](web/rezics-structure.md)
+  (Accounts, Realm discovery and operations, Studio and the wider route review).

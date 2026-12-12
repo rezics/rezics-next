@@ -29,7 +29,7 @@ import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 import { useSettingsCurrent, useSettingsReadCurrent, useSettingsDisposal } from './settings-session-owner';
 import type { NotificationPreferenceKind } from './notification-target';
 
-const preferenceActionClassName = 'h-auto max-w-full whitespace-normal wrap-anywhere min-h-7';
+const preferenceActionClassName = 'h-auto max-w-full whitespace-normal wrap-anywhere min-h-11';
 
 type NotificationFocusAction = 'restore' | 'apply' | 'keep-current' | 'retry' | 'reload';
 type NotificationFocusRequest = {
@@ -118,6 +118,7 @@ export function NotificationsCard({
   action,
   initialFailed = false,
   focusKind,
+  onOpenWatches,
   onVersionChange,
   io,
 }: {
@@ -127,6 +128,7 @@ export function NotificationsCard({
   action: string;
   initialFailed?: boolean;
   focusKind?: NotificationPreferenceKind | undefined;
+  onOpenWatches?: ((event: MouseEvent<HTMLAnchorElement>) => void) | undefined;
   onVersionChange: (version: number) => void;
   io?: NotificationEditorIO;
 }) {
@@ -308,7 +310,7 @@ export function NotificationsCard({
       </ContentSectionHeader>
       <ContentSectionBody className="min-w-0 space-y-4">
         <div ref={focusRoot} role="group" aria-label={m.settings_notifications_heading()} className="space-y-4">
-          <WatchNotificationGuide />
+          <WatchNotificationGuide onOpenWatches={onOpenWatches} />
           <FieldGroup>
             <div className="flex flex-col gap-3">
               {Object.entries(state.draft).map(([kind, checked]) => {
@@ -382,7 +384,7 @@ export function NotificationsCard({
                       </Field>
                     </FieldLabel>
                     <Button
-                      className="h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere"
+                      className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
                       type="submit"
                       form={formId}
                       size="sm"

@@ -1,6 +1,7 @@
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useId, useState } from 'react';
+import { LayoutGridIcon, ListIcon, Table2Icon } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -27,6 +28,7 @@ import { useHydrated } from './shelf-rows';
 
 type Display = ShelfDisplay;
 const shelfDisplayTarget = 'min-h-11 min-w-11';
+const layoutIcons = { grid: LayoutGridIcon, list: ListIcon, table: Table2Icon };
 
 function layoutLabel(layout: ShelfLayout): string {
   return layout === 'grid'
@@ -202,6 +204,7 @@ export function DisplayControls({
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <ToggleGroup
         aria-label={m.library_layout()}
+        spacing={compact ? 0 : 2}
         value={[display.layout]}
         onValueChange={(values) => {
           const layout = values[0] as ShelfLayout | undefined;
@@ -209,15 +212,20 @@ export function DisplayControls({
         }}
         variant="outline"
       >
-        {shelfLayouts.map((layout) => (
-          <ToggleGroupItem
-            key={layout}
-            value={layout}
-            className={layout === 'table' ? `${shelfDisplayTarget} max-sm:hidden` : shelfDisplayTarget}
-          >
-            {layoutLabel(layout)}
-          </ToggleGroupItem>
-        ))}
+        {shelfLayouts.map((layout) => {
+          const Icon = layoutIcons[layout];
+          return (
+            <ToggleGroupItem
+              key={layout}
+              value={layout}
+              title={layoutLabel(layout)}
+              className={layout === 'table' ? `${shelfDisplayTarget} max-sm:hidden` : shelfDisplayTarget}
+            >
+              {compact ? <Icon aria-hidden="true" /> : null}
+              <span className={compact ? 'sr-only' : undefined}>{layoutLabel(layout)}</span>
+            </ToggleGroupItem>
+          );
+        })}
       </ToggleGroup>
       {display.layout === 'table' && !label && tableAvailable ? (
         <div className="hidden sm:block">
@@ -231,7 +239,9 @@ export function DisplayControls({
       ) : null}
       {display.layout === 'grid' ? (
         <ToggleGroup
+          className="max-w-full flex-wrap"
           aria-label={m.library_size()}
+          spacing={compact ? 0 : 2}
           value={[display.size]}
           onValueChange={(values) => {
             const size = values[0] as ShelfSize | undefined;
@@ -262,6 +272,7 @@ export function DisplayControls({
 
 /** Ordinary URL form works before hydration and resets the keyset when the selected predicate changes. */
 export function SortControls({
+  compact = false,
   locale,
   state,
   type,
@@ -270,6 +281,7 @@ export function SortControls({
   presentation,
   isCurrent,
 }: {
+  compact?: boolean;
   locale: string;
   state?: string;
   type?: string;
@@ -329,7 +341,7 @@ export function SortControls({
             : m.library_sort_oldest(),
     },
   ];
-  return (
+  const form = (
     <form
       method="get"
       action={`/${locale}/library`}
@@ -422,6 +434,16 @@ export function SortControls({
         {m.library_sort_apply()}
       </Button>
     </form>
+  );
+  if (!compact) return form;
+  return (
+    <details className="min-w-0 max-w-full" data-shelf-sort>
+      <LibraryDisclosureSummary className="text-sm">
+        {m.library_sort_by()} · {orderOptions.find(({ value }) => value === sort.orderBy)?.label}
+        {sort.direction === 'asc' ? ' ↑' : ' ↓'}
+      </LibraryDisclosureSummary>
+      {form}
+    </details>
   );
 }
 

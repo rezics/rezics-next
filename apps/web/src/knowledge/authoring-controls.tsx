@@ -6,8 +6,7 @@ import {
   type KnowledgePlacementChoice,
   type KnowledgeTemplateKind,
 } from './authoring.ts';
-
-const controlClass = 'h-auto min-h-7 max-w-full whitespace-normal break-words leading-snug';
+import { knowledgeControl as controlClass } from './workspace';
 
 function localeOptions(locale: string) {
   return { locale: locale as never };
@@ -102,9 +101,6 @@ export function KnowledgeTemplatePicker({
       <h2 id="knowledge-private-template" className="text-lg font-semibold">
         {m.knowledge_private_template({}, options)}
       </h2>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-        {m.knowledge_private_template_intro({}, options)}
-      </p>
       <div role="group" aria-label={m.knowledge_private_template({}, options)} className="flex min-w-0 flex-wrap gap-3">
         {knowledgeTemplateKinds.map((kind) => (
           <Button

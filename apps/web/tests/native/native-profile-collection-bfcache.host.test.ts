@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import type { Page, Request } from 'playwright';
+import localeConfig from '../../project.inlang/paraglide.config.ts';
 import { SESSION_COOKIE } from '../../src/session/cookies.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { nativeTest } from './lifecycle.ts';
@@ -33,16 +34,58 @@ type ProfileRead = {
   state: 'pending' | 'finished' | 'failed';
 };
 type ReturnEvidence = Awaited<ReturnType<typeof observeProfileCollectionBack>> & { reads: ProfileRead[] };
+type Admission = {
+  document: 'overview' | 'named' | 'collection';
+  compiledEntry: boolean;
+  viteClientRequested: boolean;
+  webSocketsSoFar: number;
+  noStore: boolean;
+  localeCookiePresent: boolean;
+  localeExpiryAdvanced: boolean;
+  otherCookies: number;
+};
 type Evidence = {
   case: string;
   status: 'PASS' | 'FAIL' | 'INCONCLUSIVE';
   stage: string;
+  admissions: Admission[];
   nextPath?: string;
   ownerPublicationWithdrawn?: boolean;
   named?: ReturnEvidence;
   overview?: ReturnEvidence;
   directReopen?: { status: number | null; path: string };
 };
+
+function observeAdmissions(page: Page, admissions: Admission[]) {
+  let webSocketsSoFar = 0;
+  let viteClientRequested = false;
+  let previousExpiry: number | undefined;
+  page.on('websocket', () => webSocketsSoFar++);
+  page.on('request', (request) => {
+    if (request.resourceType() === 'script' && new URL(request.url()).pathname === '/@vite/client')
+      viteClientRequested = true;
+  });
+  return async (document: Admission['document'], href: string) => {
+    const response = await settledPage(page, href);
+    expect(response?.status()).toBe(200);
+    const compiledEntry = /<script\b[^>]*\ssrc="\/assets\/index-[\w-]+\.js"/u.test((await response?.text()) ?? '');
+    const cookies = await page.context().cookies(href);
+    const locale = cookies.find((cookie) => cookie.name === localeConfig.cookieName);
+    admissions.push({
+      document,
+      compiledEntry,
+      viteClientRequested,
+      webSocketsSoFar,
+      noStore: /\bno-store\b/iu.test(response?.headers()['cache-control'] ?? ''),
+      localeCookiePresent: !!locale,
+      localeExpiryAdvanced: previousExpiry !== undefined && !!locale && locale.expires > previousExpiry,
+      otherCookies: cookies.length - Number(!!locale),
+    });
+    previousExpiry = locale?.expires;
+    expect(compiledEntry, 'The document names the compiled hydration entry').toBe(true);
+    expect(viteClientRequested, 'The observer must not load the Vite HMR client').toBe(false);
+  };
+}
 
 function observeProfileReads(page: Page, profile: URL, handle: string) {
   const reads = new Map<Request, ProfileRead>();
@@ -117,21 +160,29 @@ async function verifyPersistedWithdrawal(stack: NativeWebStack, auth: NativeAuth
       expect((await anonymous.cookies(stack.web)).some((cookie) => cookie.name === SESSION_COOKIE)).toBe(false);
       const observer = await anonymous.newPage();
       observer.setDefaultTimeout(20_000);
-      await installProfileCollectionProbe(observer, { origin: profile.origin, collectionPath, title, description });
+      await installProfileCollectionProbe(observer, {
+        profileHref: profile.href,
+        profileName: nativeProfileName,
+        collectionPath,
+        title,
+        description,
+      });
       const listed = observer.locator('[data-slot="account-collections"]');
       const row = listed.getByRole('link', { name: title, exact: true });
+      const visit = observeAdmissions(observer, evidence.admissions);
 
-      expect((await settledPage(observer, profile.href))?.status()).toBe(200);
+      await visit('overview', profile.href);
       expect(observer.url()).toBe(profile.href);
       await observer.getByRole('heading', { level: 1, name: nativeProfileName, exact: true }).waitFor();
       await row.waitFor();
       expect(await row.getAttribute('href')).toBe(collectionPath);
       const overview = await observeProfileCollectionDocument(observer);
       if (!overview) throw new Error('The overview document has no observation token');
+      expect(overview.settledOverview).toBe(true);
       expect(overview.surfaces.row.exposed).toBe(true);
       expect(overview.surfaces.description.exposed).toBe(true);
 
-      expect((await settledPage(observer, namedHref))?.status()).toBe(200);
+      await visit('named', namedHref);
       expect(observer.url()).toBe(namedHref);
       await observer
         .locator('[data-slot="view-heading"]')
@@ -157,7 +208,7 @@ async function verifyPersistedWithdrawal(stack: NativeWebStack, auth: NativeAuth
       if (href !== collectionPath) throw new Error('The named view row does not link to the exact public Collection');
       const collectionHref = new URL(href, profile).href;
       const collectionHeading = observer.getByRole('heading', { level: 1, name: title, exact: true });
-      expect((await settledPage(observer, collectionHref))?.status()).toBe(200);
+      await visit('collection', collectionHref);
       expect(observer.url()).toBe(collectionHref);
       await collectionHeading.waitFor();
       await observer.getByText(description, { exact: true }).waitFor();
@@ -211,9 +262,9 @@ async function verifyPersistedWithdrawal(stack: NativeWebStack, auth: NativeAuth
 }
 
 nativeTest(caseName, 660_000, async () => {
-  const evidence: Evidence = { case: caseName, status: 'FAIL', stage: 'start the native Web fixture' };
+  const evidence: Evidence = { case: caseName, status: 'FAIL', stage: 'start the native Web fixture', admissions: [] };
   try {
-    const stack = await startNativeWebStack();
+    const stack = await startNativeWebStack({ bundledClient: true });
     try {
       evidence.stage = 'start the BFCache-enabled native Auth fixture';
       const auth = await startAuthStack(stack, { enableBackForwardCache: true });

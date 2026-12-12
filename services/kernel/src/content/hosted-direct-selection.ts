@@ -68,6 +68,9 @@ export async function commitHostedDirectSelection(
       subtreeHeight,
       chapterCount,
       target: placement.kind === 'chapter' ? placement.target : null,
+      ...(placement.kind === 'chapter' && placement.chapterRole !== undefined
+        ? { chapterRole: placement.chapterRole }
+        : {}),
       ...(placement.kind === 'chapter' && placement.bodyLanguages !== undefined
         ? { bodyLanguages: placement.bodyLanguages }
         : {}),

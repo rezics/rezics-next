@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { env } from '../../../../.storybook/cloudflare-workers';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { expect, userEvent, within } from 'storybook/test';
 import { selectManagementStory, organization, human, detailExample } from '../../../accounts/management/story-api';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -15,10 +17,83 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 function render(mode: Parameters<typeof selectManagementStory>[0]) {
   selectManagementStory(mode);
-  return <PageStory visitor="Signed In" path={`/organizations/${organization.id}`} />;
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={human.id}
+      credentialMode="session"
+      path={`/organizations/${organization.id}`}
+    />
+  );
 }
+
+// The real route projects this bounded management response through the deployment's page allowlist.
+function membersFixture() {
+  const original = globalThis.fetch;
+  const previous = Object.getOwnPropertyDescriptor(env, 'AUTH_MANAGEMENT_PAGE_ROUTES');
+  Object.defineProperty(env, 'AUTH_MANAGEMENT_PAGE_ROUTES', {
+    configurable: true,
+    value: '["/organizations/members"]',
+  });
+  globalThis.fetch = (async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    if (url.origin !== storyKernelOrigin || url.pathname !== `/v1/accounts/${organization.id}/management`)
+      return original(input, init);
+    const request = new Request(input, init);
+    if (request.method !== 'GET' || !request.headers.has('authorization')) return new Response(null, { status: 403 });
+    const value = detailExample(organization.id);
+    const member = {
+      ...human,
+      id: '01a1a000-0000-7000-8000-000000000198',
+      handle: 'mirachen',
+      displayName: 'Mira Chen',
+    };
+    value.members.items.push({ accountId: member.id, account: member, role: 'member' });
+    value.members.items.push({ accountId: '01a1a000-0000-7000-8000-000000000199', account: null, role: 'member' });
+    return Response.json({
+      ...value,
+      authActions: {
+        state: 'ready',
+        operations: [
+          {
+            operationId: 'auth.organization.membership',
+            action: 'organization:membership',
+            resource: { id: organization.id, route: 0 },
+          },
+        ],
+      },
+    });
+  }) as typeof fetch;
+  return () => {
+    globalThis.fetch = original;
+    if (previous) Object.defineProperty(env, 'AUTH_MANAGEMENT_PAGE_ROUTES', previous);
+    else Reflect.deleteProperty(env, 'AUTH_MANAGEMENT_PAGE_ROUTES');
+  };
+}
+function owner() {
+  selectManagementStory('populated');
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={human.id}
+      credentialMode="session"
+      path={`/organizations/${organization.id}?fromOrganizations=groups-2&fromOperators=operators-2`}
+      prepareFixture={membersFixture}
+    />
+  );
+}
+async function inspectOptions(canvasElement: HTMLElement) {
+  const view = within(canvasElement);
+  const disclosure = view.getByText(m.managed_changes_title(), { selector: 'summary' });
+  disclosure.focus();
+  await userEvent.keyboard('{Enter}');
+  await expect(view.getByText(m.managed_options_guidance())).toBeVisible();
+  await expect(view.getByText(m.managed_operation_status())).toBeVisible();
+  await userEvent.keyboard(' ');
+}
+
 export const Owner: Story = {
-  render: () => render('populated'),
+  render: owner,
   play: async (context) => {
     await ready(context);
     await expect(within(context.canvasElement).getByRole('heading', { name: m.managed_holders_title() })).toBeVisible();
@@ -26,7 +101,26 @@ export const Owner: Story = {
       'href',
       `/${getLocale()}/settings?managedAccount=${encodeURIComponent(organization.id)}#account`,
     );
-    await expect(within(context.canvasElement).getByText(m.managed_options_guidance())).toBeVisible();
+    await inspectOptions(context.canvasElement);
+    const canvas = within(context.canvasElement);
+    await expect(canvas.getByRole('link', { name: m.managed_back() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/accounts?organizationsCursor=groups-2&operatorsCursor=operators-2`,
+    );
+    const roster = within(canvas.getByRole('region', { name: m.managed_holders_title() }));
+    await expect(roster.getByRole('link', { name: m.managed_actions_members() })).toHaveAttribute(
+      'href',
+      `https://auth.example.test/organizations/members?organizationId=${organization.id}`,
+    );
+    const filter = roster.getByRole('searchbox', { name: m.rw_access_filter_members() });
+    await userEvent.type(filter, 'mira');
+    await expect(roster.getByRole('link', { name: 'Mira Chen' })).toHaveAttribute('href', `/${getLocale()}/@mirachen`);
+    await expect(roster.queryByRole('heading', { name: human.displayName })).toBeNull();
+    await userEvent.type(filter, 'x');
+    await expect(roster.getByText(m.rw_access_no_matches())).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: m.managed_operated_title() })).toBeVisible();
+    await userEvent.clear(filter);
+    await expect(filter).toHaveFocus();
     const holder = within(context.canvasElement)
       .getByRole('heading', { level: 3, name: human.displayName })
       .closest('li')!;
@@ -43,7 +137,10 @@ export const Member: Story = {
   render: () => render('member'),
   play: async (context) => {
     await ready(context);
-    await expect(within(context.canvasElement).getByText(m.managed_holders_denied())).toBeVisible();
+    const view = within(context.canvasElement);
+    await expect(view.getByText(m.managed_holders_denied())).toBeVisible();
+    await expect(view.queryByRole('link', { name: m.managed_actions_members() })).toBeNull();
+    await expect(view.queryByRole('searchbox', { name: m.rw_access_filter_members() })).toBeNull();
     await expect(within(context.canvasElement).queryByRole('heading', { name: m.managed_operated_title() })).toBeNull();
     await expect(
       within(context.canvasElement).queryByRole('heading', { level: 3, name: human.displayName }),
@@ -53,10 +150,40 @@ export const Member: Story = {
       'href',
       `/${getLocale()}/settings?managedAccount=${encodeURIComponent(organization.id)}#account`,
     );
-    await expect(within(context.canvasElement).getByText(m.managed_options_guidance())).toBeVisible();
+    await inspectOptions(context.canvasElement);
   },
 };
-export const LongNames: Story = { render: () => render('long'), play: ready };
+export const LongNames: Story = {
+  render: () => render('long'),
+  play: async (context) => {
+    await ready(context);
+    const view = within(context.canvasElement);
+    await expect(view.getByText(m.rw_access_members_unavailable())).toBeVisible();
+    await expect(view.queryByRole('link', { name: m.managed_actions_members() })).toBeNull();
+    const main = view.getByRole('main');
+    await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
+  },
+};
+export const WrongTarget: Story = {
+  render: () => {
+    selectManagementStory('populated');
+    return (
+      <PageStory
+        visitor="Signed In"
+        accountId={human.id}
+        credentialMode="session"
+        path={`/organizations/${human.id}`}
+      />
+    );
+  },
+  play: async (context) => {
+    await ready(context);
+    const view = within(context.canvasElement);
+    await expect(view.getByText(m.managed_missing_title())).toBeVisible();
+    await expect(view.queryByRole('link', { name: m.managed_options() })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.managed_delete_self() })).toBeNull();
+  },
+};
 export const Empty: Story = { render: () => render('empty'), play: ready };
 export const Denied: Story = {
   render: () => render('denied'),

@@ -155,7 +155,12 @@ const { bindNativeRealmHomeOperations, readNativeRealmHome, nativeRealmHomeShelv
   await import('../src/community/realm-home-native');
 const { readRealmJoinAdvice: readInstalledRealmJoinAdvice } = await import('../src/community/native-operations');
 const { loadRealmPageWithOrigin } = await import('../src/community/realm-page-model');
-const { RealmPage, RealmShelf } = await import('../src/session/community-application');
+const { RealmPage, RealmShelf, useCommunityApplication } = await import('../src/session/community-application');
+const { RealmManagement } = await import('../src/community/realm-management/workspace');
+function ModerationWorkspace({ page, section }: { page: RealmPageData; section: 'bans' | 'moderation' }) {
+  const application = useCommunityApplication();
+  return <RealmManagement application={application} page={page} search={{ section }} />;
+}
 const { bindRealmPageResult, captureRealmPageAdmission, RealmPageLifetimeHost, releaseRealmPageSessionSource } =
   await import('../src/community/realm-page-lifetime');
 const { releaseRealmMembershipLifetime } = await import('../src/community/realm-membership-lifetime');
@@ -498,8 +503,18 @@ function keepSessionInCache() {
   client.setQueryData(queryKey, session);
   return queryKey;
 }
-async function paint(page: RealmPageData, source = operations, admission?: RealmPageAdmission, realmTabs = false) {
-  const content = <RealmPage page={page} nativeOperations={source} realmTabs={realmTabs} />;
+async function paint(
+  page: RealmPageData,
+  source = operations,
+  admission?: RealmPageAdmission,
+  realmTabs = false,
+  section?: 'bans' | 'moderation',
+) {
+  const content = section ? (
+    <ModerationWorkspace page={page} section={section} />
+  ) : (
+    <RealmPage page={page} nativeOperations={source} realmTabs={realmTabs} />
+  );
   await settle(() => {
     if (!admission) client.setQueryData(sessionModule.sessionQuery.queryKey, session);
     root.render(
@@ -596,8 +611,34 @@ test('one typed native page renders 0/1/6/12 works and explicit nonmember advice
     expect(host.textContent).toContain(m.realm_catalogue_works_heading());
     expect(host.querySelector('[data-slot="realm-membership"]')).not.toBeNull();
     expect(host.querySelectorAll('a[href*="?realm="]')).toHaveLength(count);
-    expect(host.textContent).not.toContain(m.community_manage());
+    expect(host.textContent).not.toContain(m.rw_realm_manage());
     if (!count) expect(host.textContent).toContain(m.realm_published_empty());
+  }
+});
+
+test('discussion moderation and Insights require the exact publication-place report operation', async () => {
+  const realm = { kind: 'realm' as const, id: id(1) };
+  for (const [action, operation, admitted] of [
+    ['realm:manage', 'publication_place.reports', false],
+    ['moderation:read_reports', 'realm.reports', false],
+    ['moderation:read_reports', 'publication_place.reports', true],
+  ] as const) {
+    const kernel = createKernelClient('https://kernel.test', {
+      fetch: async () =>
+        Response.json({
+          resources: [
+            {
+              type: 'community.realm',
+              id: realm.id,
+              viewerActions: [{ action, operations: [operation] }],
+            },
+          ],
+        }),
+    });
+    const advice = await queueAdmission.readCommunityModerationAdvice(kernel, 'Bearer moderator', [realm]);
+    expect(advice.discussionRealmId).toBe(admitted ? realm.id : undefined);
+    expect(advice.targets).toEqual(operation === 'realm.reports' ? [realm] : []);
+    expect(advice.banRealmId).toBeNull();
   }
 });
 
@@ -606,7 +647,7 @@ test('Realm Home offers only the report scope admitted for its promoted signed-i
   const readerOrigin = { subject: session.subject, csrfFingerprint: await privateReaderFingerprint(session.csrfToken) };
   const advice = mock(async ({ data }: Parameters<typeof originalQueueTargets>[0]) => ({
     readerOrigin,
-    targets: data.filter((target) => target.kind === 'space'),
+    targets: data.filter((target) => target.kind === 'realm'),
     banRealmId: null,
   }));
   loadQueueTargets = advice;
@@ -615,7 +656,7 @@ test('Realm Home offers only the report scope admitted for its promoted signed-i
     const anonymousPage = await readNativeRealmHome(operations, { ...input, credentialMode: 'anonymous' });
     const anonymous = captureRealmPageAdmission(client, { target, locale: 'en', credentialMode: 'anonymous' });
     await paint(anonymousPage, operations, bindRealmPageResult(anonymousPage, anonymous, { kind: 'anonymous' })!);
-    expect(controls()).not.toContain(m.community_manage());
+    expect(controls()).not.toContain(m.rw_realm_manage());
     expect(advice).not.toHaveBeenCalled();
 
     native = fixture(0, 'none');
@@ -623,26 +664,21 @@ test('Realm Home offers only the report scope admitted for its promoted signed-i
     const signedIn = bindRealmPageResult(signedInPage, capture(), { kind: 'signed-in', subject: session.subject })!;
     await paint(signedInPage, operations, signedIn);
     expect(advice).toHaveBeenCalledTimes(1);
-    expect(advice.mock.calls[0]?.[0].data).toEqual([
-      { kind: 'space', id: id(2) },
-      { kind: 'realm', id: id(1) },
-    ]);
-    const manage = [...host.querySelectorAll('button')].find((button) => button.textContent === m.community_manage());
-    expect(manage).toBeDefined();
-    await settle(() => manage!.click());
-    expect(manage?.getAttribute('aria-expanded')).toBe('true');
-    const workspace = host.querySelector('[data-slot="community-management-workspace"]');
-    expect(workspace?.hasAttribute('hidden')).toBe(false);
-    const links = [...workspace!.querySelectorAll('a')];
-    const spaceReports = links.find((link) => link.textContent === m.moderation_scope_space_reports());
-    expect(spaceReports).toBeDefined();
-    expect(new URL(spaceReports!.href).pathname).toMatch(/\/moderation\/workbench$/);
-    expect(new URL(spaceReports!.href).searchParams.get('scope')).toBe('space');
-    expect(new URL(spaceReports!.href).searchParams.get('container')).toBe(id(2));
-    expect(links.some((link) => link.textContent === m.moderation_scope_realm_reports())).toBe(false);
-
+    expect(advice.mock.calls[0]?.[0].data).toEqual([{ kind: 'realm', id: id(1) }]);
+    const moderation = [...host.querySelectorAll('a')].find((link) => link.textContent === m.rw_realm_moderation());
+    expect(new URL(moderation!.href).searchParams.get('section')).toBe('moderation');
+    expect(controls()).not.toContain(m.rw_realm_manage());
+    await paint(signedInPage, operations, signedIn, false, 'moderation');
+    const reports = [...host.querySelectorAll('a')].find(
+      (link) => link.textContent === m.moderation_scope_realm_reports(),
+    );
+    expect(reports).toBeDefined();
+    expect(new URL(reports!.href).pathname).toMatch(/\/moderation\/workbench$/);
+    expect(new URL(reports!.href).searchParams.get('scope')).toBe('realm');
+    expect(new URL(reports!.href).searchParams.get('container')).toBe(id(1));
+    expect(controls()).not.toContain(m.rw_realm_manage());
     await settle(() => client.setQueryData(sessionKey, { state: 'signed-out' }));
-    expect(controls()).not.toContain(m.moderation_scope_space_reports());
+    expect(controls()).not.toContain(m.moderation_scope_realm_reports());
   } finally {
     loadQueueTargets = originalQueueTargets;
   }
@@ -687,9 +723,7 @@ test('a Realm moderator without manage or report advice can open current ban rev
       });
     },
   });
-  const open = () => [...host.querySelectorAll('button')].find((button) => button.textContent === m.community_manage());
-  const close = () =>
-    [...host.querySelectorAll('button')].find((button) => button.textContent === m.community_manage_close());
+  const open = () => [...host.querySelectorAll('a')].find((link) => link.textContent === m.realm_bans_heading());
   loadQueueTargets = async ({ data }) => ({
     readerOrigin,
     ...(await queueAdmission.readCommunityModerationAdvice(moderatorClient, authorization, data)),
@@ -703,28 +737,25 @@ test('a Realm moderator without manage or report advice can open current ban rev
     await paint(page, operations, admission);
     expect(adviceRequests).toHaveLength(1);
     expect(await adviceRequests[0]!.json()).toEqual({
-      resources: [
-        { type: 'community.space', id: id(2) },
-        { type: 'community.realm', id: id(1) },
-      ],
+      resources: [{ type: 'community.realm', id: id(1) }],
     });
     expect(adviceRequests[0]!.headers.get('authorization')).toBe(authorization);
     expect(banRequests).toHaveLength(0);
     expect(open()).toBeDefined();
-    await settle(() => open()!.click());
+    await paint(page, operations, admission, false, 'bans');
     await settle(() => {});
     expect(host.textContent).toContain(ban.reason);
     expect(controls()).toContain(m.realm_bans_unban());
     expect(controls()).not.toContain(m.moderation_scope_realm_reports());
-    expect(controls()).not.toContain(m.moderation_scope_space_reports());
+    expect(controls()).not.toContain(m.rw_realm_manage());
     expect(banRequests).toHaveLength(1);
 
-    await settle(() => close()!.click());
+    await paint(page, operations, admission);
     expect(host.textContent).not.toContain(ban.reason);
-    expect(open()?.getAttribute('aria-expanded')).toBe('false');
-    await settle(() => open()!.click());
+    expect(new URL(open()!.href).searchParams.get('section')).toBe('bans');
+    await paint(page, operations, admission, false, 'bans');
     await settle(() => {});
-    expect(adviceRequests).toHaveLength(1);
+    expect(adviceRequests).toHaveLength(4);
     expect(banRequests.map((request) => [request.method, request.url, request.headers.get('authorization')])).toEqual(
       Array.from({ length: 2 }, () => ['GET', `https://kernel.test/v1/realms/${id(1)}/bans?limit=20`, authorization]),
     );
@@ -756,7 +787,7 @@ test('Realm ban advice for a different reader cannot reveal a management entry',
     const admission = bindRealmPageResult(page, capture(), { kind: 'signed-in', subject: session.subject })!;
     await paint(page, operations, admission);
     expect(advice).toHaveBeenCalledTimes(1);
-    expect(controls()).not.toContain(m.community_manage());
+    expect(controls()).not.toContain(m.rw_realm_manage());
   } finally {
     loadQueueTargets = originalQueueTargets;
   }
@@ -781,7 +812,8 @@ test('unavailable, refused and empty Realm advice never hide public reading or i
 
   joinAdvice = { state: 'current', allowed: false };
   await paint(await readNativeRealmHome(operations, input));
-  expect(host.textContent).toContain(m.realm_native_access_denied());
+  expect(host.textContent).toContain(m.rw_realm_public_join_denied());
+  expect(host.textContent).not.toContain(m.realm_native_access_denied());
   expect(controls()).not.toContain(m.realm_join());
   expect(host.textContent).toContain(m.realm_published_empty());
 });
@@ -949,7 +981,7 @@ test('member actions use current native advice while denied participation and or
   native = fixture(0, 'member', { manage: true });
   await paint(await readNativeRealmHome(operations, input));
   expect(host.textContent).toContain(m.realm_joined());
-  expect(host.textContent).toContain(m.community_manage());
+  expect(host.textContent).toContain(m.rw_realm_manage());
   expect(controls()).not.toContain(m.realm_join());
 
   native = fixture(0, 'none', { participation: 'denied' });

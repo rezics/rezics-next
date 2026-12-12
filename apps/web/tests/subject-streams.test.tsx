@@ -89,3 +89,11 @@ test('the native role directory is localized, keyboard reachable and usable with
   expect(html).toContain('min-h-11');
   expect(html).toContain('focus-visible:outline');
 });
+
+test('a different relation group retires the exact source selection and preserves the opener', () => {
+  const href = subjectStreamHref(
+    '/en/subjects/work/title/relations?via=%2Fen%2Fsearch&node=cast&cursor=old&evidence=actor&evidenceKey=character&evidenceProperty=wdt%3AP725',
+    'adaptations',
+  );
+  expect(href).toBe('/en/subjects/work/title/relations?via=%2Fen%2Fsearch&node=adaptations#adaptations');
+});

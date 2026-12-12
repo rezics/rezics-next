@@ -21,9 +21,10 @@ same Zone ID; do not reserve a route name or introduce another resource or creat
 navigation and layout use the existing reader. Live metrics follow [entity analysis](entity-analysis.md)
 and the relevant source owners; neither a Zone link nor selecting a default document mounts a source.
 
-The [composed sections contract](zone-sections.md) describes localized titles, continuations, the public palette
-and private extensions. The [scope](scope.md#zone-and-realm-directories) identifies the current directories and
-links to the historical Explore prototype.
+[Composed sections](zone-sections.md) cover sources, titles and continuation.
+[Books discovery](book-discovery.md) maps the preview to native capabilities.
+[Scope](scope.md#zone-and-realm-directories) identifies the current directories and links to the
+historical Explore prototype.
 
 The product value is scoped catalogue navigation: open a Zone, browse its admitted catalogue or collection
 context, open an eligible Subject, and return to the same context. An empty or unavailable scope must not
@@ -145,17 +146,26 @@ Owner browser paths use the same locale prefixes: `/my/zones` is the authenticat
 `/my/zones/new` creates a private site from an explicitly selected inert starter, and
 `/my/zones/{id}/edit` is the selected saved-configuration destination. My Zones uses one native owner-list
 page at a time with `limit=20`, `deleted=false` for Active and `deleted=true` for Trash. It preserves opaque
-`next` cursors without decoding, walking the whole index or deriving totals. Changing tabs starts at the
-first page; invalid or stale continuations offer a first-page link. This list does not enumerate delegated
-grants or act as public discovery. Open links to the independently authorized current `/zones/{id}` reader;
-Configure links to the selected editor destination without borrowing reader or source authority.
+`next` cursors without decoding, walking the whole index or deriving totals. Active and Trash filter this list.
+Changing the filter starts at the first page. Invalid or stale continuations offer a first-page link. An empty
+continuation says only that this page has no visible Zones. This list does not enumerate delegated
+grants or act as public discovery. Open links to the independently authorized current `/zones/{id}` reader.
+The active title and Configure open the same editor. Each active row shows visibility and counts only the
+pages in the disclosed navigation. A page in navigation can still depend on an unavailable source.
+On narrow screens row actions follow the name. Trash omits reader and editor links. Creation and
+configuration both link back to My Zones through the existing departure guards.
+
+Before creation the starter picker shows Home and the selected starter’s exact page paths in order, using only
+the bundled definitions. These paths are an outline. Opening saved pages still requires a confirmed creation
+and an independent reader check. Changing starters keeps authored names and translations. Duplicating an
+owned layout keeps its source revision and starts with empty names, without a starter choice.
 
 Creation copies the selected `packages/definitions/presentation/*/zone.json` into an ordinary create
 command, retaining its pages and saved scopes, empty mounts and private visibility. The owner authors a primary
 name in a selected supported language; translations are optional and are never filled from starter labels. No label translation, source data or grants are synthesized. Later releases never instantiate
 or rewrite the saved site. A confirmed create navigates to its returned ID's configuration destination;
 an owner who deliberately leaves while creation is unresolved is not redirected back if that request later succeeds.
-source-dependent starter pages remain subject to current source Access, feature admission and readiness.
+Source-dependent starter pages remain subject to current source Access, feature admission and readiness.
 The form does not promise that creating the resource makes those reads available.
 
 The configuration editor connects route selection, the common composition editor, labels and appearance,
@@ -610,10 +620,9 @@ covered ranges and retains actual unfinished owner progress. A MemberSource is i
 Direct targets require current native membership before the common Subject/type/view reader; a source-free direct
 target is concealed 404. No Source ID, Zone ownership or exposure grant supplies membership.
 
-Name/count TypeLists call the exact selected Scope `nativeOrder` preparation and `orderedPrefix` ports, preserving
-native tuples and work receipts. Their current native bodies are still unavailable in this input; the composition
-propagates standard retryable 503 rather than substituting a UUID page or complete public Search result. Underlying
-Source `metadata_missing` remains an independent owner dependency. See the [callable runtime inventory](../services/kernel/src/zones/README.md).
+Name and public Collection-count TypeLists use [native ordered preparation](../services/kernel/src/search/scope-source.ts)
+and `orderedPrefix`. Preserve native order and work receipts. Missing source metadata or privacy evidence
+still requires a retryable 503. See [runtime dependencies](../services/kernel/src/zones/README.md#owner-dependencies-and-verification-boundary).
 
 Real bounded advancing work retains disposable locators and returns private/no-store `202 {next}`; complete pages
 return 200. Native unavailability or impossible/no-progress work returns 503 with Retry-After and no partial document

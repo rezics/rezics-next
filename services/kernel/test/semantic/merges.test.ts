@@ -6,7 +6,11 @@ import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
-import { createRealAccess } from './real-access.ts';
+import { createRealAccess, subjectIdentityEditor } from './real-access.ts';
+import { actionCatalogue } from '../../src/http/request.ts';
+import { createAccess } from '../../src/access/index.ts';
+import { readFirstBookListing } from '../../src/semantic/book-lifecycle-reader.ts';
+import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
 import { newId, routeOf, partitionOf } from '../../src/route/route.ts';
 import type { SubjectDocument } from '../../src/search/document.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
@@ -275,6 +279,28 @@ async function createReviewedPeople(claims: readonly ReviewedClaim[], label: (cl
   }
   return reviewed;
 }
+
+test('the survivor inherits the earlier public Book admission without rewriting either original', async () => {
+  const access = createAccess({ actions: actionCatalogue(kernel), auth: realAccess.auth });
+  const listing = (work: string) => readFirstBookListing({ pool, access, deadline: Date.now() + 30_000 }, work);
+  // The older identity enters the Book catalogue later than its duplicate.
+  const survivor = await created({ type: 'bf:Instance', labels: { en: 'Misclassified Work' } });
+  const duplicate = await created({ type: 'schema:Book', labels: { en: 'First public Work' } });
+  const admission = await listing(duplicate.id);
+  expect(admission?.original).toBe(duplicate.id);
+  await updateSubjectIdentity(pool, {
+    subject: survivor.id,
+    type: 'schema:Book',
+    release: { digest: bundledDigest, release: bundledRelease },
+    ...(await subjectIdentityEditor(pool, realAccess, 'editor')),
+  });
+  expect((await listing(survivor.id))!.listedAt > admission!.listedAt).toBe(true);
+  const result = await merge({ subjects: [survivor.id, duplicate.id] });
+  expect(result.response.status).toBe(202);
+  await publishMerge(result.body.operation.id, survivor.id, duplicate.id);
+  expect(await listing(duplicate.id)).toBeNull();
+  expect(await listing(survivor.id)).toEqual({ ...admission, work: survivor.id });
+});
 
 test('a merge redirects the larger id to the smallest with one revision in the redirected partition', async () => {
   const first = await person('Natsume Sōseki');

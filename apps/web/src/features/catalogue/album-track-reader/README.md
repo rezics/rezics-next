@@ -27,7 +27,7 @@ window mounted; returning restores the keyboard origin when it is still meaningf
 
 Decision: One selected membership opens a single in-page inspection, and every accepted page replacement clears it.
 
-The destination uses the ordinary Subject reader until a specialized Recording reader is installed. Membership
+The destination uses the ordinary Subject composition, including the Recording reader when admitted. Membership
 correction goes to the existing holder's relation editor with its normal recovery and context restrictions;
 Album correction, classification and Library owners retain their interfaces. This public reader creates no
 commands and does not publish native configuration or import bindings. In particular, the bundled MusicAlbum

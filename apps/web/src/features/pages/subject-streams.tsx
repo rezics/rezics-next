@@ -32,6 +32,10 @@ export function selectedStreamDocument(document: PageDocument, streams: SubjectS
 export function subjectStreamHref(href: string, node: string): string {
   const url = new URL(href, 'https://rezics.invalid');
   url.searchParams.set('node', node);
+  if (url.pathname.endsWith('/relations')) {
+    // Evidence belongs to the previous statement and must never follow a group switch.
+    for (const key of ['evidence', 'evidenceProperty', 'evidenceKey']) url.searchParams.delete(key);
+  }
   for (const key of ['cursor', 'streamProperty', 'streamDirection', 'history', 'focus']) url.searchParams.delete(key);
   return `${url.pathname}${url.search}#${node}`;
 }

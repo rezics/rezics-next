@@ -244,7 +244,10 @@ export function committedDeclarations(): Map<string, string> {
  * byte for byte to the same relative path under `packages/client/src/kernel`, so relative imports resolve unchanged.
  * Only `elysia` may be imported from outside the closure: the package cannot depend on Kernel services.
  */
-export const CLIENT_RUNTIME_ENTRIES = ['rating/question-management-schemas.ts'] as const;
+export const CLIENT_RUNTIME_ENTRIES = [
+  'access/launcher-preferences.ts',
+  'rating/question-management-schemas.ts',
+] as const;
 const RUNTIME_PACKAGES: ReadonlySet<string> = new Set(['elysia']);
 
 export function runtimeClosure(
@@ -262,7 +265,9 @@ export function runtimeClosure(
     result.set(key, content);
     for (const specifier of declarationSpecifiers(content)) {
       if (specifier.startsWith('.')) {
-        const target = relative(sourceRoot, resolve(sourceRoot, dirname(key), specifier));
+        const target = relative(sourceRoot, resolve(sourceRoot, dirname(key), specifier))
+          .split(sep)
+          .join('/');
         if (target.startsWith('..') || !target.endsWith('.ts'))
           throw new Error(`Runtime closure ${key} imports ${specifier}, outside the Kernel source tree`);
         pending.push(target);

@@ -27,8 +27,8 @@ determines the order of information. Each family reuses its existing release, co
   contributor credits, rating, synopsis, editions and other leading facts scroll with the document in the right
   column. The sticky column ends with the two-column region. Both columns then leave the viewport as the full-width
   view navigation arrives. About the author presents the first admitted author in the native author order below
-  the tabs. The title byline and Credits view retain the other admitted credits. Related works and community
-  content remain below the tabs. Narrow screens use document flow for the same content and actions.
+  the navigation. The title byline and Credits view retain the other admitted credits. Related works and community
+  content remain below the navigation. Narrow screens use document flow for the same content and actions.
   Present the Library state and collection actions as two aligned controls with the same width and height.
   Use the theme's primary fill for Library state and its outline treatment for the collection action. Link to
   hosted reading alongside the other reading destinations.
@@ -41,7 +41,7 @@ determines the order of information. Each family reuses its existing release, co
 
 Principal contributor groups can show multiple independently linked people or organizations, with admitted roles and
 native ordering. Keep Book bibliography, editions and series, Game platforms and releases, and Screen seasons,
-episodes and progress with their existing destination owners. Detailed relations retain canonical tabs when their
+episodes and progress with their existing destination owners. Detailed relations retain canonical links when their
 previews fit. Use only supplied facts, counts, media and action availability.
 
 Dense facts use compact label and value rows with separators between rows. Keep the list flush with its section
@@ -129,6 +129,16 @@ existing `anime.film` and `anime.series` Library controls. Opening an admitted `
 subject uses that grain's released fields and Library pin; Bangumi episode family bootstrap stays unpublished on the
 series page. A Screen work reader can still browse already-admitted TVSeason and Episode members from the released
 work-parts relation; this does not create an episode family or imply personal completion.
+
+An album reader can choose an edition before reading the full credits. The
+[Discogs review](research/subject-page-ia-deep.md) showed why a particular pressing needs its own destination.
+The edition keeps its format and date beside its album relationship. Album contents and music releases share
+[listing rows](../apps/web/src/features/catalogue/music-listing-row.tsx). Show supplied positions and slot labels
+in native order, including gaps and repeated recordings. Leave an absent position blank. A withheld summary
+offers no inspection, identifier or link. One action opens the exact occurrence under its row. Escape returns
+to its control. On phones the action wraps below the title. Recording facts keep their own qualified credits
+and statement return. Album correction section controls move focus within the mounted editor, preserving
+drafts and review state. Opening Global from a public reading keeps the original return available.
 
 Correction uses the existing album and screen editors: an explicit proposal, native candidate review, and a current
 reread of the same subject. Empty, loading, denied, stale and unavailable readings keep useful copy and a bounded retry;
@@ -465,21 +475,19 @@ UTF-8 bytes, and the reader keeps at most eight cursor addresses plus its curren
 
 ## Create a catalogue subject
 
-`/{locale}/catalogue/new` is the generic initial-terms form, discoverable in the ordinary subject header's
-content action slot. It offers the existing header search and search page first; opening a matching subject keeps
-that existing identity. Creation never merges identities or assigns a client-generated subject ID.
+The ordinary Subject header links to [catalogue creation](catalogue-editing.md#choosing-a-creation-page).
+The directory, active Type choices, match search and generic initial terms and facts belong to
+[direct identity intake](catalogue-editing.md#browser-flow-direct-generic-identity-intake). Opening a matching
+Subject keeps its existing identity. Creation never merges identities or assigns a client-generated Subject ID.
 
 The ordinary creation entry remains an SSR anchor to its existing destination. It needs an explicit 44px target
 on phones and coarse pointers, full label wrapping and visible focus through the complete creation journey,
 without editing frozen generated button variants. The [quality finding](research/quality-round3-backlog.md#catalogue-entry-make-the-linked-creation-action-a-real-phone-control)
 is source-only geometry evidence, not a measured current visual result or a separate link-repair delivery.
 
-The form reads the active immutable definition release through the shared release helpers. Its Type choices and
-localized help come from emitted metadata and the existing language fallback. Work, edition and release remain
-different objects. The data-language tags on names, descriptions and aliases are independent of the interface
-language. One name is required per entered language; descriptions and newline-separated aliases are optional.
-This route creates initial terms only, with no manufactured statement, citation, custom Type publication, Type
-migration or post-create term-update API. Later field contributions use their separate editor.
+The data-language tags on names, descriptions and aliases are independent of the interface language.
+One name is required per entered language. Descriptions and newline-separated aliases are optional.
+Later field contributions use their separate editor.
 
 Submission uses the generated `POST /v1/subjects` ItemInputSchema body and the existing session BFF, CSRF check
 and native idempotency key. A confirmed response means **created**, not a pending proposal: initial facts are
@@ -730,6 +738,12 @@ Malformed selectors and unsupported search intent are rejected. A `realm` addres
 native reader; it is never treated as a Context or replaced with Global. Canonical identity reads use that selected
 Context and preserve only validated review and return intent. The mounted caller session retains its original
 admission, query key and retirement rules.
+
+Identify the current release, work and date together. Show the relationship selector beside the related
+releases and files, before supporting fact groups and sources. A current selection opens directly under
+its occurrence, including on a phone. Close or Escape returns to the exact disclosed control if it survives,
+otherwise to the relationship heading. An open correction keeps the existing draft protection.
+A stale selection without a current row reports its status at the list boundary.
 
 Decision: explicit non-Global release visits offer other release companions in that exact Context; Work, File,
 Sources and Changes visits are unavailable until those destination owners expose a compatible Context selector.
@@ -1495,7 +1509,19 @@ the generated native Context creation method. No-setting creation remains the de
 by native create as `{id,release}` plus the released inherit/suppress defaults; the returned Context DTO is not an
 Item.
 
-Empty directory pages with continuation use page-local copy; exhausted later pages offer restart with the same search and filter, while only an exhausted first page uses directory-empty or no-matches copy.
+Search narrows the Active or Deleted list in the same directory. Each row opens the named Context and identifies Global or
+community scope. Deleted rows show the supplied purge date when disclosed. Empty pages with continuation use
+page-local copy. Exhausted later pages offer restart with the same search and filter. Clearing an empty search
+keeps the selected filter and drops the cursor. Only an exhausted first page can report an empty directory.
+
+An active Context leads with Subject review. Wide layouts place the picker beside the saved policy.
+Phones put the picker first. Deletion and restoration stay separate from Subject review. Personal pages
+link back to Editorial Contexts. Catalogue entries with a validated Subject and slug also offer a return to
+that Subject. Neither path transfers permission.
+
+Names, policy selection and review share one creation draft across widths. Filtering policies keeps the selected
+option available even outside the matching page. Enter in that filter never creates a Context. If the chosen
+policy disappears, withhold its preview and require a new selection or an explicit return to built-in defaults.
 
 `/{locale}/my/contexts/{id}` reads the native Context and read-only settings/defaults. A disclosed subject picker
 links to the existing subject Context review with the selected Context; reading grants no acceptance or adoption.
@@ -1539,6 +1565,16 @@ reviewed at both widths through viewport globals:
 Theme and locale also use globals; these fixtures make no native or visual approval claim.
 
 ## Relation contributions
+
+The relation editor starts with its Subject and the admitted return. A signed-out visitor can sign in and come
+back to the same editor. Review names the selected relation, target and role when disclosed. Technical details
+retain the exact slot. Returning to the draft moves focus without changing the comparison or sending a command.
+
+Work Parts and Character Relationships keep each open draft independently reachable by a local number.
+Numbers are private to that mounted page and never become route operands. Work Parts links the current list
+to its addition form and active position review. The Character editor groups its selector by appearances,
+relationships and voice credits. After a group change, only the successful current stream supplies corrections.
+Unavailable fields stay in a separate disclosure. All existing holder, consent and command checks still apply.
 
 Decision: the public relation entry carries one closed `origin` observation with the admitted Subject, actual
 Context, optional admitted Realm, locale and one immediate public Subject return. It is visit intent only. The route
@@ -1738,7 +1774,7 @@ Decision: Overview and configured named-view aggregate reads follow the lifetime
 The anonymous Global subview visit asks the public Overview for its canonical
 address before opening the named view. A stale address returns the canonical
 destination and preserves the visit's search and fragment. An admitted Overview
-supplies the frame, tabs and previews to the named-view response. The named view
+supplies the frame, navigation and previews to the named-view response. The named view
 and each continuation still run their own current read and must agree with the
 Overview's Subject and Context. When the Overview supplies a Book type frame,
 the same response carries it. The exact loader Query owns the composed visit.
@@ -1761,22 +1797,24 @@ they voiced or played) when any exist. A character shows Appearances (works, wit
 A Realm-routed page adds nothing to this list; it changes the population of scores, reviews and discussion (see
 [Realm context](#realm-context)).
 
-Repeated previews of the same planned list, including different limits, contribute its strongest supplied count once (an exact total before a lower bound); any unknown total stays unknown, distinct lists add as before, and every preview must independently fit before its tab is hidden.
+Repeated previews of the same planned list, including different limits, contribute its strongest supplied count once (an exact total before a lower bound); any unknown total stays unknown, distinct lists add as before, and every preview must independently fit before its link is hidden.
 
-Views appear in the order above. Each tab shows its count when the count is known. A view whose feature is not open is
-left out, with no panel or notice; its URL redirects to the overview. A view with no data is left out, except Reviews
-and Discussion, whose open reads invite the first contribution when empty. A list view whose items all fit in
-its overview preview, with nothing to filter, has no tab: the overview section shows all of it without a "See all"
-link, and the view's URL still renders. With typical catalogue data (a median work has about five characters, two
-credits and one relation) most subjects show Overview, Reviews, Discussion, Lists and Details, and no tab repeats
-the overview. A template may give a view the vertical's word (Contents is "Episodes" on an anime, "Volumes" on a
-manga). The tab bar stays in view under the top bar while the page scrolls. On narrow screens it scrolls
-horizontally with the active view in sight; it never wraps into several rows.
-The bar is navigation between URLs: ordinary links expose the current page with `aria-current`, and retain native
-keyboard and modified-click behaviour. A defined list whose read is unavailable stays reachable without an invented
-count; a concealed or closed read does not expose a tab. A full-view frame supplies one compact identity. A single
-paged list owns its own heading and continuation; the frame adds a page heading only for documents with several
-groups or without a list heading, and never repeats a list's continuation.
+Separate available destinations from the few links promoted for readers. A closed feature has no link and its
+URL redirects to the overview. Omit empty views except Reviews and Discussion, whose open reads invite the first
+contribution. When an unfiltered list fits in its overview preview, omit its navigation and See all links. Its
+direct URL still renders. Keep a defined but temporarily unavailable list reachable without an invented count.
+
+Promote Overview, one structural destination (Contents, Works or Appearances in that order) and Reviews when
+offered. Outside Books and manga, Discussion can fill the community position when Reviews is absent. Keep the
+remaining admitted links in their original order in More, with their counts when known. More shows the current
+secondary destination by name. A single current link needs no bar unless the reader can also change language.
+A template can label Contents as Episodes or Volumes. On narrow screens the primary links scroll horizontally
+beside More. Keep the bar below the shell header and preserve the Book cover handoff. Use ordinary links with
+`aria-current` for page destinations. Escape closes the current disclosure and restores focus to its control.
+
+A full-view frame supplies one compact identity. A single paged list owns its heading and continuation.
+The frame adds a page heading only for documents with several groups or without a list heading. It never repeats
+a list's continuation.
 
 Relations retain one native page per stream: successful More replaces it, pending or transport failure preserves its exact retry, native refusal removes it, and repeated cursors or 64 successful requests (including the supplied page, excluding retries) require a native first-page restart; empty pages follow their actual continuation and announcements count only the accepted window.
 
@@ -2025,6 +2063,15 @@ version, application, publication date and its own cited license. Each license a
 Subject. See [Software releases](../apps/web/src/features/catalogue/software-releases/README.md).
 
 ## Relations, characters and credits on pages
+
+Open evidence immediately after the Subject identity, before the relation groups. Each reference retains its
+parts and typed values. An unknown or unavailable value remains distinct from an absent citation. Close returns
+to the same window. Switching groups clears the previous evidence selection. A property-only visit offers the
+full relations destination and retains the admitted opener on continuation and restart.
+
+The [graph interaction contract](../apps/web/src/features/pages/graph-browser/README.md#selection-and-return)
+keeps a single selection across both presentations. As in the [October 31 cross-media comparison](research/subject-page-ia-current.md#comparative-product-evidence),
+separate destinations let readers follow related works without mixing credits into the Subject header.
 
 Decision: ordinary relation readers and Subject history share one exact node, property, direction and cursor selection on retry and return. Omitted native counts stay unknown. Franchise navigation stays with the existing franchise journey.
 
@@ -2372,13 +2419,25 @@ Cost:
 
 ## Subject Discussion and Questions
 
-The general Discussion page has a separately paged Realms section above the community feed. An adopted
-Realm can appear in the directory. Subject editors can mark one associated Realm as official and opt in
-dedicated Realms as additional feed sources. Within the feed, opening discussions, reviews, questions and
+Offer Questions alongside the open Discussion preview on the general Subject overview and as a link at the
+mixed feed. It filters that feed at `/questions`. Keep it out of the Subject header. Use the current window
+for the active filter link. A rating question defines a score, and Realm question management configures rating
+questions. Neither belongs in reader Q&A. The overview link adds no feed read and carries no question count.
+
+On wide screens show related Realms beside Discussion. On phones put the feed first and link to the directory
+below it. Each list keeps its own continuation. The Questions page shows only the filtered list. Choosing Ask
+in a related Realm selects the publication place without restricting the list or granting permission to post.
+Switching back to Global keeps the question cursor. Use current publication advice for the composer.
+
+An adopted Realm can appear in the directory. Subject editors can mark one associated Realm as official and
+opt in dedicated Realms as additional feed sources. Within the feed, opening discussions, reviews, questions and
 direct quotations link to their existing details. A Realm with multiple subjects contributes directly
 referenced content through the ordinary Subject index. Questions lists classified openings for the same
 Subject. A reader can ask from that Subject with the selected publication place and return to Questions
-after posting.
+after posting. Opening a question preserves its Subject, publication choice and cursor. The Thread return
+focuses that question’s primary link in the current window, or the Questions region if the row is gone.
+The [Thread reader](../apps/web/src/threads/README.md#accepted-answers) owns the gated answer preview and
+announces selection after confirming the exact reply revision.
 
 Quotations uses current direct work and speaker relations on the general Subject page. A selected Context
 can still expose quotations through its declared relations. Source references, speaker and credited creator

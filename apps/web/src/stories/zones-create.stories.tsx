@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { CreateZone } from '../features/zones/manage/create';
 import { zonesFixture, fixtureZoneId, type Scenario } from '../features/zones/manage/fixtures';
 import { zonesNavigation } from '../features/zones/manage/navigation';
@@ -88,6 +88,7 @@ export const SignedOut: Story = { args: { scenario: 'signed-out' } };
 async function submit(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await selectSharedOption(await canvas.findByRole('combobox', { name: m.zones_create_starter() }), bookStarterLabel());
+  await userEvent.type(canvas.getByRole('textbox', { name: m.zone_name_primary() }), 'Night Train · Reader editions');
   await userEvent.click(canvas.getByRole('button', { name: m.zones_create_submit() }));
   return canvas;
 }
@@ -107,9 +108,10 @@ export const Created: Story = {
 export const Validation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.zones_create_submit() }));
+    (await canvas.findByRole('button', { name: m.zones_create_submit() })).focus();
+    await userEvent.keyboard('{Enter}');
     expect(await canvas.findByRole('alert')).toHaveTextContent(m.zones_owner_invalid());
-    expect(canvas.getByRole('combobox')).toHaveFocus();
+    await waitFor(() => expect(canvas.getByRole('combobox', { name: m.zones_create_starter() })).toHaveFocus());
   },
 };
 export const Names: Story = {
@@ -119,7 +121,20 @@ export const Names: Story = {
       await canvas.findByRole('combobox', { name: m.zones_create_starter() }),
       bookStarterLabel(),
     );
-    expect(canvas.getAllByRole('textbox')).toHaveLength(8);
+    const name = canvas.getByRole('textbox', { name: m.zone_name_primary() });
+    await expect(name).toHaveValue('');
+    await expect(canvas.getByRole('heading', { name: m.rw_curation_starter_pages() })).toBeVisible();
+    await expect(canvas.getByText('/editions')).toBeVisible();
+    await userEvent.type(name, 'Night Train · Reader editions');
+    const game = starterChoices.find((choice) => choice.id === 'game')!;
+    await selectSharedOption(
+      canvas.getByRole('combobox', { name: m.zones_create_starter() }),
+      pickText(game.labels, getLocale()).text,
+    );
+    await expect(canvas.getByText('/add-ons')).toBeVisible();
+    await expect(canvas.queryByText('/editions')).toBeNull();
+    await expect(name).toHaveValue('Night Train · Reader editions');
+    await expect(canvas.getByRole('button', { name: m.zones_create_submit() })).toBeEnabled();
   },
 };
 export const Denied: Story = {
@@ -155,10 +170,8 @@ export const RejectedNames: Story = {
   args: { scenario: 'invalid' },
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
-    expect(await canvas.findByRole('textbox', { name: m.zones_create_label({ language: 'en' }) })).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
+    await canvas.findByRole('alert');
+    expect(await canvas.findByRole('textbox', { name: m.zone_name_primary() })).toHaveAttribute('aria-invalid', 'true');
   },
 };
 export const UncertainRetry: Story = {

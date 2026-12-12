@@ -330,7 +330,7 @@ test('the first-page pins read remains one request for 0, 8, and 100 pins', asyn
   }
 });
 
-test('the Collection tab bar is bounded to eight pins and the phone shows at most three beside one selector', () => {
+test('the rail includes eight pins without a second set of shortcuts or a second current page', () => {
   const pins = {
     state: 'loaded' as const,
     revision: 2,
@@ -341,14 +341,10 @@ test('the Collection tab bar is bounded to eight pins and the phone shows at mos
     })),
   };
   const html = renderToStaticMarkup(createElement(LibraryNavigation, { current: 'tracked', pins, collections: [] }));
-  const tabsStart = html.indexOf('data-library-navigation-desktop');
-  const tabsEnd = html.indexOf('</div>', tabsStart);
-  const tabs = html.slice(tabsStart, tabsEnd);
-  expect((tabs.match(/data-library-pin=/g) ?? []).length).toBe(8);
-  expect((tabs.match(/href="\/en\/library\/collections"/g) ?? []).length).toBe(1);
-  expect(html).toContain('data-library-navigation-phone');
-  expect((html.slice(html.indexOf('data-library-navigation-phone')).match(/data-library-pin=/g) ?? []).length).toBe(3);
-  expect(html).toContain(`aria-label="${m.library_nav_selector()}"`);
+  expect(html.match(/data-library-pin=/g)).toHaveLength(8);
+  expect(html.match(/href="\/en\/library\/collections"/g)).toHaveLength(1);
+  expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+  expect(html).toContain(m.library_nav_selector());
   expect(html).toContain('aria-current="page"');
 });
 

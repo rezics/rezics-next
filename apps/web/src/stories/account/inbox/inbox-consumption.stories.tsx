@@ -50,7 +50,7 @@ async function installedWatch({ canvasElement }: { canvasElement: HTMLElement })
   const view = within(canvasElement);
   const list = await view.findByRole('list', { name: m.inbox_heading() });
   await expect(within(list).getByText(m.inbox_kind_thread_activity())).toBeVisible();
-  await expect(within(list).getByRole('link', { name: 'A new post on a thread you watch' })).toHaveAttribute(
+  await expect(within(list).getByRole('link', { name: /^A new post on a thread you watch\./ })).toHaveAttribute(
     'href',
     watchHref,
   );

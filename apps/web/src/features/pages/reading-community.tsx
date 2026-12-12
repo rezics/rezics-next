@@ -1,8 +1,9 @@
-import { ArrowUpRight, ChevronRight, LibraryBig, MessagesSquare, Quote, Star } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, CircleHelp, LibraryBig, MessagesSquare, Quote, Star } from 'lucide-react';
 import { useId } from 'react';
 import { formatCount } from '../count';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
+import { subjectUrlForView } from '../../subject/subject-href';
 import { threadLocation } from '../../threads/thread-href';
 import { communityWindowCount, type CommunityRegion, type SubjectCommunity } from './subject-community';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
@@ -64,6 +65,22 @@ export function ReadingCommunity({
     return [{ ...destination, count, preview }];
   });
   if (!links.length) return null;
+  // A Realm on Questions chooses a publication place. Never infer that choice from a scoped reading.
+  const discussion = community?.regions.discussion;
+  const questions =
+    reading.available &&
+    discussion?.state === 'ready' &&
+    discussion.context.place.kind === 'global' &&
+    !navigation.realm &&
+    navigation.base.startsWith(`/${locale}/subjects/${discussion.context.subjectId}/`) ? (
+      <a
+        href={subjectUrlForView({ href: navigation.base }, 'questions')}
+        className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-sm text-sm font-medium wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <CircleHelp aria-hidden="true" className="size-4 shrink-0" />
+        {m.subject_questions({}, { locale: locale as never })}
+      </a>
+    ) : null;
   return (
     <nav
       data-slot="reading-community"
@@ -76,11 +93,11 @@ export function ReadingCommunity({
           : m.subject_community_join({}, { locale: locale as never })}
       </h2>
       {book ? (
-        <ul className="mt-4 grid gap-y-1 @lg:grid-cols-[repeat(3,minmax(0,1fr))] @lg:gap-5 sm:mt-7">
+        <ul className="mt-4 grid gap-y-1 @lg:grid-cols-[repeat(auto-fit,minmax(0,1fr))] @lg:gap-5 sm:mt-7">
           {links.map(({ view, Icon, tone, count }) => {
             const Mark = view === 'reviews' ? Star : Icon;
             return (
-              <li key={view} className="min-w-0">
+              <li key={view} className="min-w-0 only:flex only:flex-wrap only:items-center only:gap-x-8">
                 <a
                   href={viewNavigationHref(navigation, view)}
                   data-view={view}
@@ -106,6 +123,7 @@ export function ReadingCommunity({
                     </span>
                   </span>
                 </a>
+                {view === 'discussion' && questions}
               </li>
             );
           })}
@@ -128,6 +146,7 @@ export function ReadingCommunity({
                 )}
                 <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
               </a>
+              {view === 'discussion' && questions}
               {preview && (
                 <a
                   href={threadLocation(locale, preview)}

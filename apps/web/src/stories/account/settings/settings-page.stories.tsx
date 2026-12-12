@@ -1,6 +1,6 @@
 import { accountIdentityAndSafety } from './account-identity.interaction';
 import { sharedVersionRecovery } from './notification-version.interaction';
-import { preferenceControls } from './preference-controls.interaction';
+import { chooseVisibility, preferenceControls } from './preference-controls.interaction';
 import { savingBoundaries } from './saving-boundaries.interaction';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useQueryClient } from '@tanstack/react-query';
@@ -16,7 +16,7 @@ import { requirePrivatePageAccess } from '../../../session/guard';
 import { PageHeading } from '../../../shell/page-heading';
 import { AppShell } from '../../../shell/shell';
 import { PageStory, pageReady, PatternStory } from '../../page';
-import { selectSettingsCategory } from './category-navigation';
+import { selectSettingsCategory, settingsNavigation } from './category-navigation';
 
 const meta = {
   title: 'Account/Settings/Settings Page',
@@ -62,15 +62,13 @@ function SettingsSignInRedirect() {
   );
 }
 
-function notificationName(kind: string): string {
-  if (kind === 'reply') return m.settings_notification_reply();
-  if (kind === 'mention') return m.settings_notification_mention();
-  return kind
-    .split(/[_-]+/)
-    .filter(Boolean)
-    .map((word) => word[0]!.toLocaleUpperCase() + word.slice(1))
-    .join(' ');
-}
+const notificationLabels = {
+  reply: m.settings_notification_reply,
+  mention: m.settings_notification_mention,
+  thread_watch: m.settings_notification_thread_watch,
+  publication_activity: m.settings_notification_publication_activity,
+  geo_subscription: m.settings_notification_geo_subscription,
+} satisfies Record<keyof typeof settingsPreferencesRecording.notifications, () => string>;
 
 /** The page shows the recorded level as chosen and the other controls ready to change. */
 async function settingsReady(context: { canvasElement: HTMLElement }, expectVerification = true) {
@@ -83,44 +81,54 @@ async function settingsReady(context: { canvasElement: HTMLElement }, expectVeri
     'aria-checked',
     settingsPreferencesRecording.suitability === 'show' ? 'true' : 'false',
   );
-  await selectSettingsCategory(context.canvasElement, m.settings_notifications_heading());
-  const notificationGroup = await view.findByRole('group', { name: m.settings_notifications_heading() });
+  const notices = await selectSettingsCategory(context.canvasElement, m.settings_notifications_heading());
+  const notificationGroup = await notices.findByRole('group', { name: m.settings_notifications_heading() });
   const notificationView = within(notificationGroup);
   const notificationSwitches = await notificationView.findAllByRole('switch');
-  const notifications = Object.entries(settingsPreferencesRecording.notifications);
+  const notifications = Object.entries(notificationLabels);
   await expect(notificationSwitches).toHaveLength(notifications.length);
-  for (const [index, [kind, checked]] of notifications.entries()) {
-    const control = await notificationView.findByRole('switch', { name: notificationName(kind) });
+  const recorded = Object.entries(settingsPreferencesRecording.notifications);
+  for (const [index, [kind, label]] of notifications.entries()) {
+    const [recordedKind, checked] = recorded[index]!;
+    await expect(recordedKind).toBe(kind);
+    const control = notificationView.getByRole('switch', { name: label() });
     if (checked) await expect(control).toBeChecked();
     else await expect(control).not.toBeChecked();
-    await expect(notificationSwitches[index]).toHaveAccessibleName(notificationName(kind));
+    await expect(notificationSwitches[index]).toHaveAccessibleName(label());
   }
+  const guide = within(notificationView.getByRole('complementary', { name: m.settings_watch_notifications_heading() }));
+  await expect(guide.getByRole('link', { name: m.settings_notifications_watches_destination() })).toHaveAttribute(
+    'href',
+    '#watches',
+  );
+  await expect(guide.getByText(m.settings_watch_notifications_support())).toBeVisible();
+  await expect(notificationView.getByText(m.settings_notification_moderation_decision())).toBeVisible();
   await notificationView.findByText(m.settings_notifications_mandatory());
-  await selectSettingsCategory(context.canvasElement, m.settings_account_heading());
-  await view.findByRole('button', { name: m.account_sign_out() });
-  await selectSettingsCategory(context.canvasElement, m.settings_privacy_heading());
-  await view.findByRole('heading', { level: 2, name: m.settings_privacy_heading() });
-  const collectionRow = (await view.findByRole('link', { name: 'Books to revisit' })).closest('li');
+  const account = await selectSettingsCategory(context.canvasElement, m.settings_account_heading());
+  await account.findByRole('button', { name: m.account_sign_out() });
+  const privacy = await selectSettingsCategory(context.canvasElement, m.settings_privacy_heading());
+  await privacy.findByRole('heading', { level: 2, name: m.settings_privacy_heading() });
+  const collectionRow = (await privacy.findByRole('link', { name: 'Books to revisit' })).closest('li');
   if (!collectionRow) throw new Error('Collection row missing');
-  await view.findByRole('link', { name: /unusually long Collection title/i });
+  await privacy.findByRole('link', { name: /unusually long Collection title/i });
   await within(collectionRow).findByRole('combobox', { name: m.settings_privacy_visibility_label() });
-  await selectSettingsCategory(context.canvasElement, m.settings_profile_heading());
-  await view.findByRole('heading', { level: 2, name: m.settings_profile_heading() });
-  await view.findByRole('textbox', { name: m.settings_profile_display_name() });
-  await view.findByRole('textbox', { name: m.settings_profile_biography() });
-  await selectSettingsCategory(context.canvasElement, m.settings_public_activity_heading());
-  await view.findByRole('heading', { level: 2, name: m.settings_public_activity_heading() });
+  const profile = await selectSettingsCategory(context.canvasElement, m.settings_profile_heading());
+  await profile.findByRole('heading', { level: 2, name: m.settings_profile_heading() });
+  await profile.findByRole('textbox', { name: m.settings_profile_display_name() });
+  await profile.findByRole('textbox', { name: m.settings_profile_biography() });
+  const activity = await selectSettingsCategory(context.canvasElement, m.settings_public_activity_heading());
+  await activity.findByRole('heading', { level: 2, name: m.settings_public_activity_heading() });
   for (const label of [
     m.settings_public_posts(),
     m.settings_public_reviews(),
     m.settings_public_collections(),
     m.settings_public_realms(),
   ])
-    await view.findByRole('switch', { name: label });
-  await expect(view.queryByRole('switch', { name: m.settings_public_speakers() })).toBeNull();
+    await activity.findByRole('switch', { name: label });
+  await expect(activity.queryByRole('switch', { name: m.settings_public_speakers() })).toBeNull();
   if (expectVerification) {
-    await selectSettingsCategory(context.canvasElement, m.settings_verification_heading());
-    await view.findByRole('heading', { level: 2, name: m.settings_verification_heading() });
+    const verification = await selectSettingsCategory(context.canvasElement, m.settings_verification_heading());
+    await verification.findByRole('heading', { level: 2, name: m.settings_verification_heading() });
   }
   await selectSettingsCategory(context.canvasElement, m.settings_reading_heading());
 }
@@ -134,6 +142,44 @@ export const SignedIn: Story = {
   name: 'Owner',
   play: settingsReady,
   render: () => verificationStory('none'),
+};
+
+export const ProfileWorkspace: Story = {
+  name: 'Profile draft and section navigation',
+  globals: { viewport: { value: 'phone390', isRotated: false } },
+  render: () => <PageStory visitor="Signed In" accountId="story-viewer" path="/settings?profile=self#profile" />,
+  play: async (context) => {
+    await pageReady(context);
+    const { canvasElement } = context;
+    const main = within(within(canvasElement).getByRole('main'));
+    const name = await main.findByRole('textbox', { name: m.settings_profile_display_name() });
+    await expect(main.getByText('story-viewer', { selector: 'bdi' })).toBeVisible();
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Mira Chen');
+    const navigation = await settingsNavigation(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const current = navigation.getByRole('link', { name: m.settings_profile_heading() });
+    await expect(current).toHaveAttribute('aria-current', 'location');
+    await expect(current.closest('[data-shell-context-navigation-host]')).not.toBeNull();
+    await expect(canvasElement.ownerDocument.querySelectorAll('[data-settings-sections]')).toHaveLength(1);
+    await expect(navigation.getByRole('link', { name: m.managed_title() })).toBeVisible();
+    const menu = page.queryByRole('dialog', { name: m.shell_navigation() });
+    if (menu) {
+      await waitFor(() => expect(menu.contains(canvasElement.ownerDocument.activeElement)).toBe(true));
+      current.focus();
+      await expect(current).toHaveFocus();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(page.queryByRole('dialog', { name: m.shell_navigation() })).toBeNull());
+    }
+    await expect(main.getByRole('textbox', { name: m.settings_profile_display_name() })).toBe(name);
+    await selectSettingsCategory(canvasElement, m.settings_search_heading());
+    await expect(name).not.toBeVisible();
+    await selectSettingsCategory(canvasElement, m.settings_profile_heading(), 'keyboard');
+    await expect(name).toHaveValue('Mira Chen');
+    await waitFor(() => expect(name).toHaveFocus());
+    await expect(page.queryByRole('alertdialog')).toBeNull();
+    await expect(main.getByRole('article').scrollWidth).toBeLessThanOrEqual(main.getByRole('article').clientWidth + 1);
+  },
 };
 
 const categoryRequests: { method: string; path: string; key: string | null; body: string }[] = [];
@@ -169,7 +215,6 @@ export const FocusedCategories: Story = {
       async () => {
         await pageReady(context);
         const canvas = within(within(context.canvasElement).getByRole('main'));
-        const navigation = within(canvas.getByRole('navigation', { name: m.settings_sections_label() }));
         const selected = async (id: string, label: string) => {
           await waitFor(() => {
             expect(context.canvasElement.querySelectorAll('[data-settings-panel]:not([hidden])')).toHaveLength(1);
@@ -177,8 +222,13 @@ export const FocusedCategories: Story = {
               'data-settings-panel',
               id,
             );
-            expect(navigation.getAllByRole('link').filter((link) => link.hasAttribute('aria-current'))).toHaveLength(1);
-            expect(navigation.getByRole('link', { name: label })).toHaveAttribute('aria-current', 'location');
+            const rail = within(context.canvasElement).queryByRole('region', { name: m.settings_sections_label() });
+            if (rail) {
+              expect(rail.querySelectorAll('[aria-current="location"]')).toHaveLength(1);
+              expect(within(rail).getByRole('link', { name: label })).toHaveAttribute('aria-current', 'location');
+            } else {
+              expect(canvas.getByRole('button', { name: `${m.settings_sections_label()} · ${label}` })).toBeVisible();
+            }
           });
           const url = new URL(requestForStory().url);
           await expect(url.searchParams.get('from')).toBe('account');
@@ -193,6 +243,7 @@ export const FocusedCategories: Story = {
         );
 
         // Keyboard selection focuses the selected heading without a discard decision.
+        const navigation = await settingsNavigation(context.canvasElement);
         navigation.getByRole('link', { name: m.settings_profile_heading() }).focus();
         await userEvent.keyboard('{Enter}');
         await selected('profile', m.settings_profile_heading());
@@ -311,10 +362,13 @@ export const StaleVisibility: Story = {
     const row = link.closest('li');
     if (!row) throw new Error('Collection row missing');
     const select = within(row).getByRole('combobox');
-    await userEvent.selectOptions(select, 'private');
+    await chooseVisibility(select, m.settings_privacy_private());
     await view.findByText(m.settings_privacy_conflict_text());
     await view.findByRole('button', { name: m.settings_privacy_reload_row() });
-    await expect(select).toHaveValue('public');
+    await expect(select).toHaveAccessibleDescription(
+      m.settings_privacy_current({ visibility: m.settings_privacy_public() }),
+    );
+    await expect(select).toHaveTextContent(m.settings_privacy_private());
   },
   render: () => <PageStory visitor="Signed In" path="/settings" />,
 };
@@ -328,9 +382,9 @@ export const SavedVisibility: Story = {
     const firstRow = view.getByRole('link', { name: 'Books to revisit' }).closest('li');
     if (!firstRow) throw new Error('Collection row missing');
     const select = within(firstRow).getByRole('combobox');
-    await userEvent.selectOptions(select, 'unlisted');
-    await expect(select).toHaveValue('unlisted');
-    await view.findByText(m.settings_privacy_unlisted_text());
+    await chooseVisibility(select, m.settings_privacy_unlisted());
+    await within(firstRow).findByText(m.settings_saved());
+    await within(firstRow).findByText(m.settings_privacy_unlisted_text());
   },
   render: () => <PageStory visitor="Signed In" path="/settings" />,
 };
@@ -353,9 +407,14 @@ export const CollectionsClosed: Story = {
       'id',
       'settings-display-heading',
     );
-    await expect(view.getByRole('link', { name: m.settings_display_heading() })).toHaveAttribute('href', '#display');
     await expect(view.queryByRole('heading', { level: 2, name: m.settings_privacy_heading() })).toBeNull();
-    await expect(view.queryByRole('link', { name: m.settings_privacy_heading() })).toBeNull();
+    const navigation = await settingsNavigation(context.canvasElement);
+    await expect(navigation.getByRole('link', { name: m.settings_display_heading() })).toHaveAttribute(
+      'href',
+      '#display',
+    );
+    await expect(navigation.queryByRole('link', { name: m.settings_privacy_heading() })).toBeNull();
+    await userEvent.keyboard('{Escape}');
   },
   render: () => <PageStory visitor="Signed In" path="/settings" />,
 };

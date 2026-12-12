@@ -9,7 +9,7 @@ import { threadLocation } from '../../src/threads/thread-href';
 import { prepareNativeAuthMessages, startAuthStack } from './auth-stack.ts';
 import { nativeTest } from './lifecycle.ts';
 import { createNativeDiscussionFixture } from './native-discussion-fixture.ts';
-import { createPublishAttachmentWorkBoard } from './publish-attachment-reply-fixture.ts';
+import { createPublishAttachmentWorkPlace } from './publish-attachment-reply-fixture.ts';
 import { startNativeWebStack, type NativeKernelRequest, type NativeWebStack } from './stack.ts';
 
 const timeout = 900_000;
@@ -103,9 +103,9 @@ function documentText(value: unknown): string {
 
 nativeTest('a second signed-in browser resumes and clears the exact private discussion position', timeout, async () => {
   await prepareNativeAuthMessages();
-  const positionStack = await startNativeWebStack({ localShowcaseBoardCreation: true });
+  const positionStack = await startNativeWebStack();
   const positionAuth = await startAuthStack(positionStack, { preparedMessages: true, useHeadlessShell: true });
-  const { boardId } = await createPublishAttachmentWorkBoard(positionStack);
+  const { placeId } = await createPublishAttachmentWorkPlace(positionStack);
   const replyText = 'A reply to continue reading on another device';
   const send = (path: string, value: object) =>
     positionStack.kernel(
@@ -122,7 +122,7 @@ nativeTest('a second signed-in browser resumes and clears the exact private disc
     );
   const { thread } = await responseJson<{ thread: { id: string; title: string } }>(
     await send('/v1/threads', {
-      boardId,
+      placeId,
       title: 'Resume a discussion',
       body: fromPlainText('Opening a discussion'),
       visibility: 'published',

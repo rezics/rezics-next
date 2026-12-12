@@ -51,7 +51,7 @@ function PreparedShellPreview({
     if (session === 'unknown') {
       void client
         .getQueryCache()
-        .build(client, { ...sessionQuery, queryFn: () => new Promise<never>(() => {}) })
+        .build(client, { queryKey: sessionQuery.queryKey, queryFn: () => new Promise<never>(() => {}) })
         .fetch();
     } else if (session) {
       client.setQueryData(sessionQuery.queryKey, {
@@ -143,7 +143,7 @@ function WorkspacePreview() {
   const [draft, setDraft] = useState('An unsaved chapter title');
   return (
     <>
-      <ShellContextNavigation label={m.studio_workspace_book_navigation()}>
+      <ShellContextNavigation workspace label={m.studio_workspace_book_navigation()}>
         <ul className="grid min-w-0 gap-1">
           {[m.book_reader_root(), m.book_reader_contents()].map((label, index) => (
             <li key={index}>
@@ -277,6 +277,19 @@ export const FoldedCommunities: Story = {
       ? await within(document.body).findByRole('navigation', { name: m.shell_navigation() })
       : await canvas.findByRole('navigation', { name: m.shell_navigation() });
     const surface = within(navigation);
+    const discover = within(navigation.querySelector<HTMLElement>('[data-shell-discovery-links]')!);
+    await expect(discover.getByRole('link', { name: m.board_directory_discussion() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/discussions`,
+    );
+    await expect(discover.getByRole('link', { name: m.realm_directory_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms/directory`,
+    );
+    await expect(discover.getByRole('link', { name: m.zone_directory_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/zones`,
+    );
     const zones = navigation.querySelector<HTMLElement>('[data-shell-navigation-group="zones"]')!;
     const realms = navigation.querySelector<HTMLElement>('[data-shell-navigation-group="realms"]')!;
     const zone = within(zones).getByRole('link', { name: 'Field Notes' });
@@ -422,6 +435,11 @@ export const CurrentWorkspaceNavigation: Story = {
     }
     const region = await within(document.body).findByRole('region', { name: m.studio_workspace_book_navigation() });
     await expect(region).toBeVisible();
+    const rail = region.closest('nav')!;
+    expect(
+      rail.querySelector('[data-shell-primary-links],[data-shell-navigation-group],[data-shell-discovery-links]'),
+    ).toBeNull();
+    expect(within(rail).queryByRole('region', { name: m.library_following_heading() })).toBeNull();
     expect(document.querySelectorAll('[data-shell-context-navigation]')).toHaveLength(1);
     expect(main.queryByRole('region', { name: m.studio_workspace_book_navigation() })).toBeNull();
     await expect(within(region).getByRole('link', { name: m.book_reader_root() })).toHaveAttribute(

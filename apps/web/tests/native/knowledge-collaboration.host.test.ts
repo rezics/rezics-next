@@ -83,6 +83,7 @@ nativeTest(
     ownerEditor.setDefaultTimeout(60_000);
     await fixture.hydrate(ownerEditor);
     await expect(ownerEditor.locator('.ProseMirror')).toHaveText(publishedBody);
+    await ownerEditor.getByText(m.knowledge_workspace_tools(), { exact: true }).click();
     await knowledgeJourneyClick(ownerEditor, copy.reviewPublication);
     await knowledgeJourneyClick(ownerEditor, copy.publishExact);
     await fixture.waitStatus(ownerEditor, copy.publicationObserved);

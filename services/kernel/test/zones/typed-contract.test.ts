@@ -14,6 +14,33 @@ test('Zone page request is a closed route-or-subject target with the shared view
   expect(check.Check({ target: { subject: id, view: 'arbitrary-script' } })).toBe(false);
   expect(check.Check({ target: { route: '' }, ownerId: id })).toBe(false);
 });
+
+test('Book selection is a bounded route-only input with exact Concept and scheme identities', () => {
+  const check = Compile(ZonePageRequestSchema());
+  const target = { route: 'works' };
+  const keyword = { node: 'all', property: 'schema:keywords', scheme: id, concept: id };
+  const genre = { ...keyword, property: 'schema:genre' };
+  const selection = { tabs: { catalogue: 'all' }, filters: [keyword, genre] };
+  expect(check.Check({ target, selection, languages: ['zh-Hant'] })).toBe(true);
+  expect(check.Check({ target: { subject: id }, selection })).toBe(false);
+  expect(check.Check({ target, selection, geoClusters: { viewport: [0, 0, 1, 1], zoom: 5 } })).toBe(false);
+  for (const invalid of [
+    { ...selection, source: id },
+    { ...selection, viewer: id },
+    { ...selection, sort: 'popular' },
+    { tabs: { 'unbounded/route': 'all' } },
+    { tabs: { catalogue: 'x'.repeat(65) } },
+    { tabs: { catalogue: ['all'] } },
+    { filters: [keyword, keyword] },
+    { filters: [{ ...keyword, property: 'schema:author' }] },
+    { filters: [{ ...keyword, concept: 'Family' }] },
+    { filters: [{ ...keyword, scheme: 'tags' }] },
+    { filters: [{ ...keyword, includeChildren: true }] },
+    { filters: [{ ...keyword, filter: { saved: 'book/all' } }] },
+  ])
+    expect(check.Check({ target, selection: invalid }), JSON.stringify(invalid)).toBe(false);
+});
+
 test('public Zone schema cannot serialize private owner mount or scope descriptors', () => {
   const check = Compile(ZonePublicSchema());
   const visible = {

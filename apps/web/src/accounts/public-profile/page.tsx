@@ -2,7 +2,7 @@ import { ProfileAchievementBadges } from '../../features/achievement-live/projec
 import { AccountPageApplication } from '../../features/pages/account-page-application';
 import { pageProfile } from '../../features/pages/account-profile-reading';
 import type { AccountProfilePort } from '../../features/pages/account-profile-port';
-import { useOperationAdmission } from '../../kernel/exposure';
+import { useOperation, useOperationAdmission } from '../../kernel/exposure';
 import { accountProfilePageBinding } from './page-binding';
 import type { QueryKey } from '@tanstack/react-query';
 import type { ComponentProps } from 'react';
@@ -10,6 +10,7 @@ import { SubjectPage } from '../../features/pages/subject';
 import { ContributionActionsPageScope } from './contribution-actions/host';
 import { ProfileReadingResponse, ProfileReadingStatus } from './reader-presentation/view';
 import type { ProfileReading } from './reader-presentation/adapter';
+import { profileNavigation } from './navigation';
 import { PublicAccountLinks } from './view';
 import { ContributionWindowRouteScope, type ContributionWindowRoute } from './contribution-windows/route';
 import { AccountStaffLinks } from '../staff-navigation/links';
@@ -20,6 +21,7 @@ import { m } from '../../paraglide/messages.js';
 /** Keep the native composition, Content activity and Library readers on the production account path. */
 export function PublicProfilePage({
   publicRealms,
+  overviewViews,
   reading,
   cursor = null,
   contributionWindowRoute,
@@ -28,6 +30,7 @@ export function PublicProfilePage({
   ...props
 }: ComponentProps<typeof SubjectPage> & {
   publicRealms: boolean;
+  overviewViews?: readonly string[] | undefined;
   cursor?: string | null;
   sourceQueryKey?: QueryKey | undefined;
   reading?: ProfileReading;
@@ -37,14 +40,23 @@ export function PublicProfilePage({
 }) {
   const isContributionView = props.view === 'posts' || props.view === 'reviews' || props.view === 'discussion';
   const handle = props.page.account?.handle;
-  const searchAdmission = useOperationAdmission('search.profile_contributions');
-  const publicProfile = pageProfile(props.page);
+  const search = useOperationAdmission('search.profile_contributions') === 'available';
+  const collections = useOperation('account.collections');
+  const resolved = pageProfile(props.page);
+  const publicProfile = handle && resolved?.handle === handle && !resolved.movedTo ? resolved : undefined;
+  const active = props.view ?? 'overview';
+  const navigation = publicProfile
+    ? profileNavigation({
+        profile: publicProfile,
+        offered: props.tabs ?? [],
+        defined: overviewViews ?? props.page.views,
+        active,
+        search,
+        collections,
+      })
+    : { peers: [], links: [] };
   const profileReport =
-    handle &&
-    publicProfile?.handle === handle &&
-    publicProfile.reportProfileVersion &&
-    !publicProfile.movedTo &&
-    props.verification ? (
+    handle && publicProfile?.reportProfileVersion && props.verification ? (
       <ResourceMoreActions
         target={{ kind: 'account', id: publicProfile.id }}
         profileVersion={publicProfile.reportProfileVersion}
@@ -56,16 +68,6 @@ export function PublicProfilePage({
         }}
       />
     ) : null;
-  // The anonymous preview can fit on the overview while the admitted reader still needs its Search entry.
-  const searchTabs =
-    searchAdmission === 'available' &&
-    publicProfile?.publicViews.posts &&
-    props.page.account?.id === publicProfile.id &&
-    publicProfile.handle === handle
-      ? (['posts', 'discussion'] as const)
-          .filter((view) => props.page.views?.includes(view) && !props.tabs?.some((tab) => tab.view === view))
-          .map((view) => ({ view }))
-      : [];
   const windowRoute = isContributionView
     ? (contributionWindowRoute ?? {
         pathname:
@@ -83,7 +85,7 @@ export function PublicProfilePage({
         <ContributionActionsPageScope
           page={props.page}
           cursor={cursor}
-          view={props.view ?? 'overview'}
+          view={active}
           verification={props.verification}
           sourceQueryKey={sourceQueryKey}
         >
@@ -96,24 +98,30 @@ export function PublicProfilePage({
                   {profileReport}
                 </>
               }
-              {...(searchTabs.length ? { tabs: [...(props.tabs ?? []), ...searchTabs] } : {})}
+              tabs={navigation.peers}
+              {...(props.tabLabels
+                ? { tabLabels: { ...props.tabLabels, views: m.settings_public_activity_heading() } }
+                : {})}
               {...(reading ? { reader: reading.reader } : {})}
               curation={
                 <>
-                  {reading && <ProfileReadingStatus reading={reading} locale={props.locale} />}
-                  {props.page.account && (
+                  {publicProfile && handle && (
                     <PublicAccountLinks
-                      handle={props.page.account.handle}
+                      handle={handle}
                       locale={props.locale}
-                      realms={publicRealms}
+                      realms={publicRealms && publicProfile.publicViews.realms}
+                      links={navigation.links}
+                      labels={props.tabLabels?.names}
+                      active={active}
                     />
                   )}
-                  {props.page.account && (!props.view || props.view === 'overview') ? (
-                    <>
-                      <ProfileAchievementBadges accountId={props.page.account.id} />
-                      <AccountStaffLinks accountId={props.page.account.id} />
-                    </>
-                  ) : null}
+                  {publicProfile && active === 'overview' && <ProfileAchievementBadges accountId={publicProfile.id} />}
+                  {reading && <ProfileReadingStatus reading={reading} locale={props.locale} />}
+                  {publicProfile && active === 'overview' && (
+                    <div className="border-t border-border pt-4 text-sm empty:hidden" data-slot="profile-staff">
+                      <AccountStaffLinks accountId={publicProfile.id} />
+                    </div>
+                  )}
                 </>
               }
             />

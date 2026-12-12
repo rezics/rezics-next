@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:a5cc5ffdc98757e844b2f304cd104a85a67a0d12951d40883b2a0c361d66f802",
+  "digest": "sha256:c5c36a4621ea892299ef4f3bef9bc0d438936e9b7cc0e59458ae83b8f4de0ad3",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -429,6 +429,7 @@
           "schema:author",
           "schema:character",
           "schema:contributor",
+          "schema:creativeWorkStatus",
           "schema:datePublished",
           "schema:genre",
           "schema:image",
@@ -2316,6 +2317,66 @@
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
         "schemaOrgType": "https://schema.org/Thing"
+      },
+      "schema:City": {
+        "iri": "http://schema.org/City",
+        "labels": {
+          "en": "city",
+          "de": "Stadt",
+          "es": "ciudad",
+          "fr": "ville",
+          "ja": "都市",
+          "ko": "도시",
+          "zh-Hans": "城市",
+          "zh-Hant": "城市"
+        },
+        "mappings": [],
+        "bases": ["schema:AdministrativeArea", "schema:Place", "schema:Thing"],
+        "properties": ["schema:containedInPlace", "schema:image", "schema:name", "schema:sameAs", "schema:url"],
+        "facets": [],
+        "coverRatio": "5:7",
+        "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
+        "schemaOrgType": "https://schema.org/City",
+        "descriptions": {
+          "en": "A city with a distinct name and identity in the geographic catalogue.",
+          "de": "Eine Stadt mit eigenem Namen und eigener Identität im geografischen Katalog.",
+          "es": "Una ciudad con nombre e identidad propios en el catálogo geográfico.",
+          "fr": "Une ville ayant un nom et une identité propres dans le catalogue géographique.",
+          "ja": "地理カタログで固有の名称を持ち、個別に識別される都市です。",
+          "ko": "지리 목록에서 고유한 이름과 식별 정보를 갖는 도시입니다.",
+          "zh-Hans": "在地理目录中有独立名称和标识的城市。",
+          "zh-Hant": "在地理目錄中有獨立名稱和識別碼的城市。"
+        }
+      },
+      "schema:Country": {
+        "iri": "http://schema.org/Country",
+        "labels": {
+          "en": "country",
+          "de": "Land",
+          "es": "país",
+          "fr": "pays",
+          "ja": "国",
+          "ko": "국가",
+          "zh-Hans": "国家",
+          "zh-Hant": "國家"
+        },
+        "mappings": [],
+        "bases": ["schema:AdministrativeArea", "schema:Place", "schema:Thing"],
+        "properties": ["schema:containedInPlace", "schema:image", "schema:name", "schema:sameAs", "schema:url"],
+        "facets": [],
+        "coverRatio": "5:7",
+        "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
+        "schemaOrgType": "https://schema.org/Country",
+        "descriptions": {
+          "en": "A named country represented as an administrative place.",
+          "de": "Ein benanntes Land, das als Verwaltungsgebiet dargestellt wird.",
+          "es": "Un país con nombre representado como área administrativa.",
+          "fr": "Un pays nommé représenté comme une zone administrative.",
+          "ja": "行政区域として表す名称のある国です。",
+          "ko": "행정 구역으로 나타낸 이름 있는 국가입니다.",
+          "zh-Hans": "以行政区表示的具名国家。",
+          "zh-Hant": "以行政區表示的具名國家。"
+        }
       }
     },
     "format": "https://rezics.com/definitions/release/1",
@@ -2720,6 +2781,32 @@
           "zh-Hans": "2000年以前的发行版",
           "zh-Hant": "2000 年前的發行"
         }
+      },
+      "geo/cities": {
+        "labels": {
+          "de": "Städte",
+          "en": "Cities",
+          "es": "Ciudades",
+          "fr": "Villes",
+          "ja": "都市",
+          "ko": "도시",
+          "zh-Hans": "城市",
+          "zh-Hant": "城市"
+        },
+        "filter": { "type": { "in": ["schema:City"] } }
+      },
+      "geo/music-venues": {
+        "labels": {
+          "de": "Musikspielstätten",
+          "en": "Music venues",
+          "es": "Recintos musicales",
+          "fr": "Salles de concert",
+          "ja": "音楽会場",
+          "ko": "음악 공연장",
+          "zh-Hans": "音乐场馆",
+          "zh-Hant": "音樂場館"
+        },
+        "filter": { "type": { "in": ["schema:MusicVenue"] } }
       }
     },
     "contexts": {
@@ -2838,7 +2925,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.16" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.18" },
     "generator": { "name": "@neverblink/linkml", "version": "0.17.2" },
     "properties": {
       "wdt:P31": {
@@ -7661,7 +7748,7 @@
         "mappings": [],
         "datatype": "wikibase-item",
         "multivalued": true,
-        "qualifiers": [],
+        "qualifiers": ["schema:startDate"],
         "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
         "relation": {
           "group": "classification",

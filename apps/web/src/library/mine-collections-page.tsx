@@ -376,7 +376,7 @@ export function MineCollectionsPageView({
   const navigationCollections = page.navigationCollections ?? page.collections;
   const firstPageEmpty = loaded && !page.collections.length && !currentCursor && !page.next;
   const createAction = (
-    <a href={`/${getLocale()}/collections/new`} className={buttonVariants({ variant: 'outline' })}>
+    <a href={`/${getLocale()}/collections/new`} className={buttonVariants()}>
       <PlusIcon aria-hidden="true" />
       {m.library_collection_new()}
     </a>
@@ -388,28 +388,27 @@ export function MineCollectionsPageView({
         <div id="mine-collections-directory-heading" className="min-w-0">
           <PageHeading>{m.library_collections_heading()}</PageHeading>
         </div>
-        {loaded && (page.collections.length > 0 || canCreate) ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {page.collections.length ? (
-              <Exposure operation="library_label.list">
-                <Link to="/library/labels" className={buttonVariants({ variant: 'outline' })}>
-                  {m.library_labels_heading()}
-                </Link>
-              </Exposure>
-            ) : null}
-            {canCreate ? <Exposure operation="collection.create">{createAction}</Exposure> : null}
-          </div>
-        ) : null}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {page.signedIn ? (
+            <CurrentLibraryNavigation
+              current="collections"
+              currentHref={currentCursor || layout !== 'rows' ? currentHref : undefined}
+              pins={pins}
+              collections={loaded ? navigationCollections : []}
+              collectionsState={page.state ?? 'loaded'}
+              showCollectionsNotice={false}
+            />
+          ) : null}
+          {loaded && page.collections.length ? (
+            <Exposure operation="library_label.list">
+              <Link to="/library/labels" className={buttonVariants({ variant: 'ghost' })}>
+                {m.library_labels_heading()}
+              </Link>
+            </Exposure>
+          ) : null}
+          {loaded && canCreate ? <Exposure operation="collection.create">{createAction}</Exposure> : null}
+        </div>
       </header>
-      {page.signedIn ? (
-        <CurrentLibraryNavigation
-          current="collections"
-          pins={pins}
-          collections={loaded ? navigationCollections : []}
-          collectionsState={page.state ?? 'loaded'}
-          showCollectionsNotice={false}
-        />
-      ) : null}
       {loaded ? <CollectionBrowseToolbar layout={layout} onLayoutChange={setLayout} /> : null}
       {page.signedIn && (page.cursorReset || windowSnapshot.cursorReset) ? (
         <p role="status">{m.library_collections_cursor_reset()}</p>
@@ -463,7 +462,7 @@ export function MineCollectionsPageView({
           role="region"
           aria-label={m.library_collections_heading()}
           tabIndex={-1}
-          className="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+          className="space-y-6 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
           data-collections-list-region
         >
           {collections.length ? (
@@ -483,6 +482,15 @@ export function MineCollectionsPageView({
           ) : (
             <ResultEmptyState locale={getLocale()} headingLevel={2} title={m.library_collections_page_empty()} />
           )}
+          {viewerId ? (
+            <SavedQueryDirectory
+              collections={page.collections}
+              capability={savedQueryCapability}
+              viewerId={viewerId}
+              canEditRules={canEditRules}
+              currentHref={currentHref}
+            />
+          ) : null}
         </div>
       )}
       {loaded && (canPrevious || canFirst || page.next) ? (
@@ -560,25 +568,7 @@ export function MineCollectionsPageView({
       ) : null}
     </section>
   );
-  const savedQueries =
-    loaded && viewerId ? (
-      <SavedQueryDirectory
-        collections={page.collections}
-        capability={savedQueryCapability}
-        viewerId={viewerId}
-        canEditRules={canEditRules}
-        currentHref={currentHref}
-        next={page.next}
-        layout={layout}
-      />
-    ) : null;
   return (
-    <MineCollectionsWorkspace
-      directory={directory}
-      savedQueries={savedQueries}
-      pins={pins}
-      pinsOrigin={pinsOrigin}
-      signedIn={page.signedIn}
-    />
+    <MineCollectionsWorkspace directory={directory} pins={pins} pinsOrigin={pinsOrigin} signedIn={page.signedIn} />
   );
 }

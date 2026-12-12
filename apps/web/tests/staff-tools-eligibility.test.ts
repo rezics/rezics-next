@@ -15,6 +15,8 @@ test('staff eligibility uses bounded native reads and preserves independent perm
   for (const [directory, catalogue, verification, expected] of [
     ['open', 403, 403, { moderation: 'permitted', catalogue: 'denied', verification: 'denied' }],
     ['open', 200, 403, { moderation: 'permitted', catalogue: 'permitted', verification: 'denied' }],
+    ['denied', 403, 403, { moderation: 'denied', catalogue: 'denied', verification: 'denied' }],
+    ['unavailable', 403, 403, { moderation: 'unavailable', catalogue: 'denied', verification: 'denied' }],
     ['both', 403, 403, { moderation: 'permitted', catalogue: 'permitted', verification: 'denied' }],
     ['empty', 403, 200, { moderation: 'denied', catalogue: 'denied', verification: 'permitted' }],
     ['empty', 403, 404, { moderation: 'denied', catalogue: 'denied', verification: 'denied' }],
@@ -47,14 +49,14 @@ test('staff eligibility uses bounded native reads and preserves independent perm
             validUntil: new Date(Date.now() + (directory === 'expired' ? -1_000 : 10_000)).toISOString(),
             next: directory === 'sparse' ? 'retained-cursor' : null,
             items:
-              directory === 'open' || directory === 'both' || directory === 'expired'
+              directory !== 'empty' && directory !== 'sparse'
                 ? [
                     {
-                      scope: { kind: 'board', id: 'private-board-id' },
-                      viewer: { open: 'permitted' },
-                      label: 'private-board-label',
-                      queues: ['reports'],
-                      parent: null,
+                      scope: { kind: 'publication', id: 'private-realm-id' },
+                      viewer: { open: directory === 'denied' || directory === 'unavailable' ? directory : 'permitted' },
+                      label: 'private-realm-label',
+                      queues: ['reports', 'appeals', 'resolved'],
+                      parent: { id: 'private-realm-id', label: 'private-realm-label' },
                     },
                     ...(directory === 'both'
                       ? [
@@ -96,6 +98,8 @@ test('staff eligibility uses bounded native reads and preserves independent perm
       catalogue: result.catalogue.state,
       verification: result.verification.state,
     }).toEqual(expected);
+    if (directory === 'open' || directory === 'both')
+      expect(result.moderation).toMatchObject({ destination: 'workbench' });
     if (directory === 'sparse') expect(result.moderation).toMatchObject({ destination: 'directory' });
     expect(JSON.stringify(result)).not.toMatch(/private|cursor|native-observation/);
     expect(calls.size).toBe(directory === 'both' ? 4 : 5);

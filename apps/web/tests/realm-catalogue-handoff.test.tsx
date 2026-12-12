@@ -78,9 +78,7 @@ test('Connections returns to the current Realm overlay and keeps the two indepen
   expect(realmCatalogueReturnHref(`${expected}&node=boards`, 'en')).toBeUndefined();
   const catalogue = searchOverlayHref('/en/realms/by-address/reading?view=catalogue', filters);
   expect(realmCatalogueReturnHref(catalogue, 'en')).toBe(catalogue);
-  expect(
-    realmCatalogueReturnHref(searchOverlayHref('/en/realms/by-address/reading?view=settings', filters), 'en'),
-  ).toBeUndefined();
+  expect(realmCatalogueReturnHref(searchOverlayHref(`/en/realms/${realm}/manage`, filters), 'en')).toBeUndefined();
   expect(
     realmCatalogueReturnHref(searchOverlayHref('/en/realms/by-address/reading?view=polls', filters), 'en'),
   ).toBeUndefined();

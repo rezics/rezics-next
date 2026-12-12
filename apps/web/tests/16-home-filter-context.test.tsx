@@ -116,9 +116,9 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
         asOf: '2026-11-01T00:00:00Z',
       };
     },
-    readSpace: async () => {
+    readRealm: async () => {
       metadata++;
-      return fail ? { status: 'denied' as const } : { status: 'ready' as const, space: homeStorySpace };
+      return fail ? { status: 'denied' as const } : { status: 'ready' as const, realm: homeStorySpace };
     },
     readQuestions: async (cursor: string | undefined) => {
       metadata++;
@@ -314,7 +314,7 @@ test('phone and desktop retain immediate meaning, keyboard focus and independent
         expect(view.calls.at(-1)).toEqual({
           stream: 'home',
           kind: kind.id,
-          spaceId: homeStorySpace.spaceId,
+          realmId: homeStorySpace.realmId,
           ratingQuestionId: question.id,
         });
         if (locale === 'fr') {
@@ -336,7 +336,7 @@ test('phone and desktop retain immediate meaning, keyboard focus and independent
         await view.click(m.home_questions_next({}, o)); // Selected choice survives replacement of its directory page.
         expect(view.calls.length).toBe(selectedRead);
         expect(selectValue(selectTrigger(view.filterSection(m.home_question_label({}, o))))).toBe(question.id);
-        const remove = summary.querySelector<HTMLButtonElement>('[data-home-filter-remove=space]')!;
+        const remove = summary.querySelector<HTMLButtonElement>('[data-home-filter-remove=realm]')!;
         remove.focus();
         await act(async () => remove.click());
         expect(view.calls.length).toBe(selectedRead + 1);
@@ -462,7 +462,7 @@ test('failed restored choices remain explained and removable without an unfilter
     expect(view.calls.length).toBe(count);
     expect(view.panel().textContent).toContain(m.home_questions_lost());
     await view.click(m.refinement_remove({ value: question.label }), view.panel());
-    expect(view.calls.length).toBe(count); // The still-denied Space suppresses replacement.
+    expect(view.calls.length).toBe(count); // The still-denied Realm suppresses replacement.
     await view.click(m.refinement_clear(), view.panel());
     expect(view.calls.length).toBe(count + 1);
     await view.restore({ stream: 'home', ratingQuestionId: question.id });

@@ -228,11 +228,12 @@ test('installed declarations point SQL imports at .sql.d.ts so a consumer mapper
   ).toEqual([]);
 });
 
-test('the installed package ships the question-management schemas as byte copies of their Kernel source', () => {
+test('the installed package ships Launcher preferences and question schemas as byte copies of their Kernel source', () => {
   const sourceRoot = resolve(repository, 'services/kernel/src');
   const packageRoot = resolve(repository, 'packages/client/src/kernel');
   const closure = runtimeClosure();
   expect([...closure.keys()]).toEqual([
+    'access/launcher-preferences.ts',
     'memoized.ts',
     'rating/question-management-schemas.ts',
     'rating/vote-response-schemas.ts',

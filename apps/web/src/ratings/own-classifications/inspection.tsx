@@ -2,15 +2,15 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
-import { subjectHref } from '../../subject/subject-href';
 import { ClassificationEditor, type ClassificationCommands } from './editor';
 import type { OwnClassification } from './types';
 
-export const classificationControl = 'h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere';
+export const classificationControl = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
 
 /** Supplied detail belongs to exactly one original inventory occurrence. */
 export function ClassificationInspection({
   id,
+  titleId,
   row,
   commands,
   locale,
@@ -20,6 +20,7 @@ export function ClassificationInspection({
   onClose,
 }: {
   id: string;
+  titleId: string;
   row: OwnClassification;
   commands?: ClassificationCommands | undefined;
   locale: string;
@@ -32,9 +33,9 @@ export function ClassificationInspection({
   return (
     <section
       id={id}
-      aria-labelledby={`${id}-title`}
+      aria-labelledby={titleId}
       tabIndex={-1}
-      className="min-w-0 space-y-3 border-t pt-3 wrap-anywhere"
+      className="col-span-full min-w-0 space-y-4 border-s-2 ps-4 wrap-anywhere sm:ps-6"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();
@@ -43,16 +44,9 @@ export function ClassificationInspection({
         }
       }}
     >
-      <Button className={classificationControl} variant="outline" onClick={() => isCurrent() && onClose()}>
+      <Button className={classificationControl} variant="ghost" onClick={() => isCurrent() && onClose()}>
         {m.own_classifications_close({}, options)}
       </Button>
-      <h2 id={`${id}-title`} className="text-xl font-semibold">
-        {row.state === 'available'
-          ? `${row.subject.label ?? m.subject_value_unlabelled({}, options)} · ${row.target.label ?? m.subject_value_unlabelled({}, options)}`
-          : m.own_classifications_withheld({}, options)}
-      </h2>
-      <OwnState row={row} locale={locale} />
-      <ClassificationAvailability row={row} locale={locale} />
       {commands ? (
         <ClassificationEditor
           row={row}
@@ -91,20 +85,6 @@ export function ClassificationInspection({
                   </div>
                 ))}
               </dl>
-              <div className="flex flex-wrap items-center gap-2">
-                {[row.subject, row.target].map((summary, position) => (
-                  <a
-                    key={position}
-                    className={`${classificationControl} inline-flex items-center underline`}
-                    href={subjectHref({ id: summary.id, label: '' }, locale).href}
-                    onClick={(event) => {
-                      if (!isCurrent()) event.preventDefault();
-                    }}
-                  >
-                    {summary.label ?? m.subject_value_unlabelled({}, options)}
-                  </a>
-                ))}
-              </div>
             </div>
           </details>
           <Aggregate row={row} locale={locale} />
@@ -126,8 +106,8 @@ export function ClassificationAvailability({ row, locale }: { row: OwnClassifica
 export function OwnState({ row, locale }: { row: OwnClassification; locale: string }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   return (
-    <div className="space-y-1 text-sm">
-      <p>
+    <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm leading-relaxed text-muted-foreground">
+      <p className="font-medium text-foreground">
         {row.own.assessment === 'support'
           ? m.subject_classification_assessment_own_support({}, options)
           : m.subject_classification_assessment_own_oppose({}, options)}
@@ -150,8 +130,10 @@ function Aggregate({ row, locale }: { row: OwnClassification; locale: string }) 
   if (row.aggregate.state === 'suppressed') return <p>{m.subject_classification_assessment_suppressed({}, options)}</p>;
   const number = new Intl.NumberFormat(locale);
   return (
-    <div className="space-y-1">
-      <h3>{m.subject_classification_assessment_published({}, options)}</h3>
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+      <h3 className="w-full font-medium text-foreground">
+        {m.subject_classification_assessment_published({}, options)}
+      </h3>
       <p>
         {m.subject_classification_assessment_support_count(
           { count: number.format(row.aggregate.supportCount) },

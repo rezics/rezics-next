@@ -1,3 +1,4 @@
+import { useDirectoryReviewer } from '../../accounts/management/reviewer';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
@@ -35,7 +36,18 @@ function AccountsRoute() {
       void router.invalidate();
     },
   });
+  const viewerId = window.page.state === 'ready' ? window.page.value.viewer.account.id : null;
+  const reviewer = useDirectoryReviewer(viewerId);
   return (
-    <ManagedAccountsPage page={window.page} cursors={cursors} navigation={window.navigation} retry={window.retry} />
+    <ManagedAccountsPage
+      page={window.page}
+      cursors={cursors}
+      navigation={window.navigation}
+      reviewer={reviewer.current}
+      retry={(event) => {
+        window.retry(event);
+        reviewer.refresh();
+      }}
+    />
   );
 }

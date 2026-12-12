@@ -55,7 +55,13 @@ test('default mixed SearchPage offers direct result-kind navigation that retains
         hitTypes: {}, yearProperties: [], facetsAvailable: true, facetRetry: false,
         facetIndexNotReady: false, staleCursorRestarted: false, sort: state.sort ?? 'relevance',
         discovery: { status: 'ready', page: { ...discoveryExample,
-          next: 'signed-next+/=', kinds: { ...discoveryExample.kinds, next: 'signed-kind-page+/=' } } }
+          next: 'signed-next+/=', kinds: {
+            values: [
+              { id: 'schema:Event', labels: { en: 'Public readings, workshops and author appearances' }, icon: 'calendar' },
+              ...discoveryExample.kinds.values,
+            ],
+            next: 'signed-kind-page+/=',
+          } } }
       }} />;
     }, validateSearch: value => value });
     const stringifySearch = search => {
@@ -114,6 +120,26 @@ test('default mixed SearchPage offers direct result-kind navigation that retains
     const account = navigation.getByRole('link', { name: 'Account', exact: true });
     const all = navigation.getByRole('link', { name: 'All', exact: true });
     expect(await all.getAttribute('aria-current')).toBe('page');
+    const event = navigation.getByRole('link', { name: 'Public readings, workshops and author appearances' });
+    const disclosure = navigation.locator('summary');
+    expect(await navigation.getByRole('link').allTextContents()).toEqual(['All', 'Book', 'Account', 'Person']);
+    expect(await navigation.getByRole('tab').count()).toBe(0);
+    expect(await navigation.getByRole('checkbox').count()).toBe(0);
+    await disclosure.focus();
+    await page.keyboard.press('Enter');
+    await event.waitFor();
+    await page.keyboard.press('Tab');
+    expect(await event.evaluate((node) => document.activeElement === node)).toBe(true);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => (window as any).kindRouter.state.location.search.kinds === 'schema:Event');
+    expect(await event.getAttribute('aria-current')).toBe('page');
+    expect(await disclosure.evaluate((node) => node.closest('details')!.open)).toBe(false);
+    await page.evaluate(() => (window as any).kindRouter.history.back());
+    await page.waitForFunction(() => (window as any).kindRouter.state.location.search.cursor === 'signed-result+/=');
+    expect(await page.evaluate(() => (window as any).kindRouter.state.location.search)).toEqual(original);
+    expect(await all.getAttribute('aria-current')).toBe('page');
+    expect(await event.isVisible()).toBe(false);
+
     const destination = new URL((await account.getAttribute('href'))!, 'https://site.test');
     expect(destination.pathname).toBe('/en/search');
     expect(destination.searchParams.get('kinds')).toBe('account');
@@ -164,7 +190,7 @@ test('default mixed SearchPage offers direct result-kind navigation that retains
     });
     await page.setViewportSize({ width: 390, height: 844 });
     await navigation.getByText('Selected result types: Book, catalogue:Atlas', { exact: true }).waitFor();
-    expect(await all.getAttribute('aria-current')).toBeNull();
+    expect(await navigation.locator('[aria-current]').count()).toBe(0);
     expect(await navigation.getByRole('link', { name: 'catalogue:Atlas', exact: true }).isVisible()).toBe(true);
     expect(await navigation.getByText('Choose more result types in Filters.', { exact: true }).isVisible()).toBe(true);
     const exact = new URL(

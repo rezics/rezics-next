@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useDirectoryReviewer } from '../src/accounts/management/reviewer';
+import { privateReaderFingerprint, type PrivateReaderOrigin } from '../src/moderation/private-reader-origin';
 import type { ReactNode } from 'react';
 import { AccountManagementPage, ManagedAccountsPage, managementHref } from '../src/accounts/management/pages';
 import type { Cursors, Detail, Inventory, Page, PageFailure } from '../src/accounts/management/data';
@@ -46,6 +49,7 @@ test('directory, organization, account and recovery retain independent phone con
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);
   const root = createRoot(host);
+  const client = new QueryClient();
   const mount = async (view: ReactNode) => {
     await act(async () => root.render(view));
   };
@@ -76,6 +80,7 @@ test('directory, organization, account and recovery retain independent phone con
     ...human,
     displayName: 'Alexandria · 読書会 · Cercle de lecture · 독서 모임 · ' + 'HumanName'.repeat(24),
   };
+  inventory.viewer.account = inventory.account;
   inventory.organizations.next = 'org +/=?& after';
   inventory.responsibilities.next = 'operator +/=?& after';
   // A reconciling identity may expose its supplied public profile, never management authority.
@@ -109,6 +114,7 @@ test('directory, organization, account and recovery retain independent phone con
   const assertControls = () => {
     for (const control of host.querySelectorAll<HTMLElement>('a, button')) {
       expect(control.closest('a a, a button, button a, button button')).toBeNull();
+      if (control.matches(':disabled')) continue;
       control.focus();
       expect(window.document.activeElement).toBe(control);
       if (control.matches('[data-slot="list-row-link"]')) continue;
@@ -130,12 +136,18 @@ test('directory, organization, account and recovery retain independent phone con
     expect(text()).toContain(m.managed_owner());
     expect(text()).toContain(m.managed_current());
     expect(text()).toContain(m.managed_reconciling());
-    expect(host.querySelector(`a[href="/en/accounts/01a1a000-0000-7000-8000-000000000189"]`)).toBeNull();
+    const pending = [...host.querySelectorAll('li')].find((item) =>
+      item.textContent?.includes(m.managed_reconciling()),
+    );
+    expect(pending?.textContent).toContain(m.rw_account_pending());
+    expect(pending?.querySelector('a')).toBeNull();
+    expect(link(managementHref(automation, cursors)).closest('li')?.textContent).toContain(m.rw_account_hold());
+    expect(host.querySelector('a[href*="01a1a000-0000-7000-8000-000000000189"]')).toBeNull();
     link('/en/@retired%20%2B%2F%3D%3F%26');
     const nextPages = new Map<string, ReactNode>([
-      [managementHref(organization), account(detail)],
-      [managementHref(human), account(self)],
-      [managementHref(automation), account(operated)],
+      [managementHref(organization, cursors), account(detail)],
+      [managementHref(human, cursors), account(self)],
+      [managementHref(automation, cursors), account(operated)],
       ['/en/accounts', directory()],
     ]);
     const follow = async (href: string) => {
@@ -147,10 +159,59 @@ test('directory, organization, account and recovery retain independent phone con
     assertPaging('organizationsCursor', inventory.organizations.next!);
     assertPaging('operatorsCursor', inventory.responsibilities.next!);
     link(`/en/accounts/${human.id}/verification`);
+    expect(host.querySelector('a[href$="/review/account-verifications"]')).toBeNull();
+    link('/en/settings#account');
+    const session = (csrfToken: string) =>
+      client.setQueryData(['session'], { state: 'signed-in', subject: human.id, csrfToken });
+    type Result = { origin: PrivateReaderOrigin; validUntil: number };
+    const reads: { signal: AbortSignal; resolve: (value: Result) => void }[] = [];
+    const read = (signal: AbortSignal) => new Promise<Result>((resolve) => reads.push({ signal, resolve }));
+    function ReviewerDirectory() {
+      const reviewer = useDirectoryReviewer(human.id, read);
+      return (
+        <ManagedAccountsPage
+          page={ready(inventory)}
+          cursors={cursors}
+          reviewer={reviewer.current}
+          retry={reviewer.refresh}
+        />
+      );
+    }
+    const waitForRead = async (count: number) => {
+      const deadline = Date.now() + 2000;
+      while (reads.length < count && Date.now() < deadline) await Bun.sleep(5);
+      expect(reads).toHaveLength(count);
+    };
+    const result = {
+      origin: { subject: human.id, csrfFingerprint: await privateReaderFingerprint('original') },
+      validUntil: Date.now() + 30_000,
+    };
+    session('original');
+    await mount(
+      <QueryClientProvider client={client}>
+        <ReviewerDirectory />
+      </QueryClientProvider>,
+    );
+    await waitForRead(1);
+    await act(async () => reads[0]!.resolve(result));
     link('/en/review/account-verifications');
-    link('/en/settings');
+    assertControls();
+    await act(async () => host.querySelector<HTMLButtonElement>('button')!.click());
+    await waitForRead(2);
+    expect(host.querySelector('a[href$="/review/account-verifications"]')).toBeNull();
+    await act(async () => {
+      session('replacement');
+    });
+    await waitForRead(3);
+    expect(reads[1]!.signal.aborted).toBe(true);
+    await act(async () => {
+      reads[1]!.resolve(result);
+      reads[2]!.resolve(result);
+    });
+    expect(host.querySelector('a[href$="/review/account-verifications"]')).toBeNull();
+    await mount(directory());
     link('https://auth.example.test/organizations/new');
-    await follow(managementHref(organization));
+    await follow(managementHref(organization, cursors));
     link(`/en/@${human.handle}`);
     link(`/en/settings?managedAccount=${organization.id}#account`);
     assertPaging('membersCursor', detail.members.next!);
@@ -160,16 +221,54 @@ test('directory, organization, account and recovery retain independent phone con
     );
     expect(unavailableHolder!.querySelector('a')).toBeNull();
     expect(host.innerHTML).not.toContain('01a1a000-0000-7000-8000-000000000199');
+    expect(host.querySelector('a[href*="/organizations/members"]')).toBeNull();
+    const membersHref = `https://auth.example.test/organizations/members?organizationId=${organization.id}`;
+    const projected = (accountId: string, value: Detail): Page<Detail> => ({
+      ...ready(value),
+      authNavigation: {
+        accountId,
+        viewerId: human.id,
+        actions: {
+          members: { state: 'available', href: membersHref },
+          transfer: { state: 'denied' },
+          rename: { state: 'denied' },
+          delete: { state: 'denied' },
+        },
+      },
+    });
+    const restricted: Detail = {
+      ...detail,
+      role: 'member',
+      responsibilities: null,
+      members: { ...detail.members, state: 'denied' },
+    };
+    await mount(
+      <AccountManagementPage
+        page={projected(organization.id, restricted)}
+        cursors={{ fromOrganizations: 'groups-2', fromOperators: 'ops-2', membersCursor: 'private' }}
+        retry={retry}
+      />,
+    );
+    assertControls();
+    link('/en/accounts?organizationsCursor=groups-2&operatorsCursor=ops-2');
+    const members = host.querySelector('[data-management-feed="membersCursor"]')!;
+    expect(members.contains(link(membersHref))).toBe(true);
+    expect(members.querySelector('input, li, nav')).toBeNull();
+    expect(members.textContent).toContain(m.managed_holders_denied());
+    expect(members.textContent).not.toContain(human.displayName);
+    await mount(<AccountManagementPage page={projected(automation.id, detail)} retry={retry} />);
+    expect(host.querySelector('a[href*="/organizations/members"]')).toBeNull();
+    expect(host.querySelector('[data-management-feed="membersCursor"] input[type="search"]')).toBeTruthy();
     await follow('/en/accounts');
-    await follow(managementHref(human));
+    await follow(managementHref(human, cursors));
     expect(text()).toContain(inventory.account.displayName!);
     expect(text()).toContain(m.managed_options_guidance());
     expect(text()).toContain(m.managed_operation_status());
     link('https://auth.example.test/account/delete');
-    link('/en/settings');
+    link('/en/settings#profile');
     link(`/en/settings?managedAccount=${human.id}#account`);
     await follow('/en/accounts');
-    await follow(managementHref(automation));
+    await follow(managementHref(automation, cursors));
     expect(text()).toContain(m.managed_missing_title());
     expect(text()).toContain(m.managed_transfer_unavailable());
     expect(host.querySelector('a[href="https://auth.example.test/account/delete"]')).toBeNull();
@@ -225,9 +324,8 @@ test('directory, organization, account and recovery retain independent phone con
         // Supplied capability, section preparation and page emptiness remain distinct.
         for (const available of [false, null] as const) {
           await mount(directory({ ...ready(inventory), organizationsAvailable: available }));
-          expect(text()).toContain(
-            available === false ? m.managed_creation_closed() : m.managed_creation_unavailable(),
-          );
+          expect(text()).not.toContain(m.managed_create_organization());
+          expect(text()).toContain(m.managed_owner());
           expect(host.querySelector('a[href="https://auth.example.test/organizations/new"]')).toBeNull();
         }
         for (const next of [null, 'sparse-next']) {
@@ -306,6 +404,7 @@ test('directory, organization, account and recovery retain independent phone con
     expect(requests).toBe(0);
   } finally {
     await act(async () => root.unmount());
+    client.clear();
     await window.happyDOM.close();
     overwriteGetLocale(previousGetLocale);
     globalThis.fetch = previousFetch;

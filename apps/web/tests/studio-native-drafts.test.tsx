@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, expect, spyOn, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { fromPlainText, type DocumentSnapshot } from '@rezics/document';
@@ -15,6 +15,8 @@ import type {
   StudioSelection,
 } from '../src/studio/contract';
 
+import type { StudioDeviceDraftVault } from '../src/studio/device-draft-vault';
+import type { DeviceDraftStatus } from '../src/studio/device-draft-visit';
 import { installPostReadingDom } from './post-reading-dom';
 
 const dom = installPostReadingDom();
@@ -109,7 +111,12 @@ function port(options: { uncertainCreate?: boolean; uncertainPublish?: boolean }
       current = await selection({
         body: command.body,
         title: command.title,
-        native: { ...native, boardId: command.audienceId ?? command.placeId, licence: command.licence, subjectIds: command.subjectIds },
+        native: {
+          ...native,
+          boardId: command.audienceId ?? command.placeId,
+          licence: command.licence,
+          subjectIds: command.subjectIds,
+        },
       });
       return ok(current);
     },
@@ -182,6 +189,114 @@ const createInput: NativeDraftCreate = {
   subjectIds: [],
   mediaIds: [],
 };
+
+test('device recovery protects pending changes, retries failed writes and removal, and stops on a changed token', async () => {
+  const { admitDeviceDraftViewer, deviceViewerObservationTime } = await import('../src/session/device-draft-viewer');
+  const { DeviceDraftVisit } = await import('../src/studio/device-draft-visit');
+  const admission = await import('../src/studio/authoring-admission');
+  const opening = await selection();
+  const scope = { accountId: projectId, authorizationEpoch: '7', projectId, postId };
+  const controller = new StudioController(input(opening), {
+    ...port().value,
+    readCurrentDraft: async () => ok(opening),
+  });
+  const writes: [string, string | null][] = [];
+  const removals: string[] = [];
+  const statuses: DeviceDraftStatus[] = [];
+  const vault: StudioDeviceDraftVault = {
+    read: async () => ({ state: 'ready', entry: null }),
+    async write(draft, token) {
+      writes.push([draft.local.title, token]);
+      if (writes.length === 1) throw new Error('Storage closed');
+      if (writes.length === 3) return { state: 'unavailable' };
+      if (writes.length === 5) return { state: 'changed' };
+      return { state: 'saved', token: 'token-' + writes.length };
+    },
+    async remove(token) {
+      removals.push(token);
+      if (removals.length === 1) throw new Error('Storage closed');
+      return { state: 'removed' };
+    },
+    close() {},
+  };
+  const protectedOnUnload = () => {
+    const event = new window.Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const expectStatus = (status: DeviceDraftStatus) => waitFor(() => expect(statuses.at(-1)).toBe(status));
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const markers = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => markers.get(key) ?? null,
+    setItem(key: string, value: string) {
+      markers.set(key, value);
+    },
+  } satisfies Pick<Storage, 'getItem' | 'setItem'>;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
+  const grant = spyOn(admission, 'readStudioAuthoringAdmission').mockResolvedValue('available');
+  const disconnect = controller.connect();
+  const visit = new DeviceDraftVisit(
+    controller,
+    scope,
+    vault,
+    null,
+    opening.revision,
+    opening.revision,
+    (status) => statuses.push(status),
+    () => {
+      throw new Error('Unexpected denial');
+    },
+  );
+  let stop: (() => void) | undefined;
+  try {
+    expect(admitDeviceDraftViewer(projectId, scope.authorizationEpoch, deviceViewerObservationTime())).toBe(true);
+    stop = visit.connect();
+    expect(protectedOnUnload()).toBe(false);
+    controller.changeTitle('First edit');
+    expect(protectedOnUnload()).toBe(true);
+    await expectStatus('unavailable');
+    expect(protectedOnUnload()).toBe(true);
+    visit.retry();
+    await expectStatus('ready');
+    expect(writes).toEqual([
+      ['First edit', null],
+      ['First edit', null],
+    ]);
+    expect(protectedOnUnload()).toBe(false);
+
+    controller.changeTitle('Second edit');
+    controller.changeTitle('Newer edit');
+    await expectStatus('unavailable');
+    visit.retry();
+    await expectStatus('ready');
+    expect(writes.slice(2)).toEqual([
+      ['Second edit', 'token-2'],
+      ['Newer edit', 'token-2'],
+    ]);
+
+    controller.discard();
+    await expectStatus('unavailable');
+    expect(protectedOnUnload()).toBe(true);
+    visit.retry();
+    await expectStatus('ready');
+    expect(removals).toEqual(['token-4', 'token-4']);
+    expect(protectedOnUnload()).toBe(false);
+
+    controller.changeTitle('Conflicting edit');
+    await expectStatus('changed');
+    visit.retry();
+    expect(writes).toHaveLength(5);
+    expect(protectedOnUnload()).toBe(true);
+  } finally {
+    stop?.();
+    disconnect();
+    grant.mockRestore();
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+  expect(protectedOnUnload()).toBe(false);
+});
 
 test('native Studio creation retries the same private intent after an uncertain response', async () => {
   const fixture = port({ uncertainCreate: true });
@@ -257,6 +372,30 @@ test('uncertain article publication retries its frozen exact revision and reads 
     expect(controller.snapshot().selected?.source.revision.body).toEqual(frozen.articleSnapshot?.body);
   } finally {
     disconnect();
+  }
+});
+
+test('direct creation opens the existing composer once and honors its capability', async () => {
+  for (const canCreateDraft of [true, false]) {
+    const fixture = port();
+    const mounted = await mountAuthoringFixture(
+      createElement(StudioWorkspace, {
+        input: { ...input(), canCreateDraft },
+        port: fixture.value,
+        startCreating: true,
+      }),
+    );
+    try {
+      const form = queryByRole(mounted.host, 'form', { name: m.studio_account_create() });
+      expect(Boolean(form)).toBe(canCreateDraft);
+      expect(fixture.createCalls).toHaveLength(0);
+      if (form) {
+        await act(async () => getByRole(mounted.host, 'button', { name: workbenchCopy.en.newDraft }).click());
+        expect(getByRole(mounted.host, 'form', { name: m.studio_account_create() })).toBe(form);
+      }
+    } finally {
+      await mounted.close();
+    }
   }
 });
 

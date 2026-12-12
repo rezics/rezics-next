@@ -41,6 +41,7 @@ const page = v.strictObject({
       v.pipe(
         v.strictObject({
           realmId: id,
+          address: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(64))),
           name: v.pipe(
             v.string(),
             v.check((value) => Array.from(value).length >= 1 && Array.from(value).length <= 1024),

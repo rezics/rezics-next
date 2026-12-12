@@ -5,6 +5,7 @@ import { littlePrinceRealm } from '../kernel/fake/little-prince-readers';
 import { interfaceRealmHome, interfaceRealmAddress } from '../kernel/fake/realm-home-interface';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { websiteSignInHref, websiteSignUpHref } from '../session/return-target';
 import { PageStory, pageReady, type PageStoryContext } from './page';
 
 const meta = {
@@ -28,14 +29,14 @@ const cursor = 'realm-directory-story-next';
 const { realm } = interfaceRealmHome(false);
 const quietRealm = {
   realmId: realm.realmId,
-
+  address: realm.address,
   name: realm.title,
   description: realm.summary,
   avatar: null,
 };
 const activeRealm = {
   realmId: littlePrinceRealm.realmId,
-
+  address: littlePrinceRealm.address,
   name: littlePrinceRealm.title,
   description: littlePrinceRealm.summary,
   avatar: null,
@@ -64,21 +65,28 @@ function prepareDirectory(
   };
 }
 
-const sampleNames = [
-  'Reading across languages',
-  'Harbour walking club',
-  '大聲讀詩與討論翻譯的地方',
-  'A community for writers revisiting the long coastal routes and the stories people tell along the way',
-  'Les lecteurs du soir',
-];
+const samples = [
+  ['Reading across languages', 'Read short fiction in translation and compare the changes between editions.'],
+  ['Harbour walking club', 'Walk the old harbour together and help map its public paths.'],
+  ['大聲讀詩與討論翻譯的地方', '每月選一首詩，交換朗讀錄音與翻譯筆記。'],
+  [
+    'A community for writers revisiting the long coastal routes and the stories people tell along the way',
+    'Bring a first draft or an annotated map of a journey that stayed with you.',
+  ],
+  ['Les lecteurs du soir', 'Un rendez-vous après le travail pour partager nos dernières lectures.'],
+  ['東海岸沿線の街と暮らしを歩いて記録する読書会'.repeat(4), '読んだ本の感想や旅の記録を持ち寄りましょう。'],
+] as const;
 const directoryId = (index: number) => `01a1a801-0000-7000-8000-${String(index).padStart(12, '0')}`;
-const longDirectory = Array.from({ length: 240 }, (_, index) => ({
-  realmId: directoryId(index + 1),
-
-  name: `${sampleNames[index % sampleNames.length]} · ${index + 1}`,
-  description: index % 4 === 0 ? '' : quietRealm.description,
-  avatar: null,
-}));
+const longDirectory = Array.from({ length: 240 }, (_, index) => {
+  const [name, description] = samples[index % samples.length]!;
+  return {
+    realmId: directoryId(index + 1),
+    address: null,
+    name: `${name} · ${index + 1}`,
+    description: index % 4 === 0 ? '' : description,
+    avatar: null,
+  };
+});
 const largeFrontiers = Array.from({ length: 11 }, (_, index) => `realm-directory-archive/+page=${index + 2}`);
 const prepareLarge = prepareDirectory(
   (query) => {
@@ -163,6 +171,56 @@ export const Home: Story = {
   render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBrowse} />,
 };
 
+export const GuestCreation: Story = {
+  name: 'Create a Realm · sign in and return to setup',
+  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBrowse} prepareSessionOnEntry />,
+  play: async (context) => {
+    await pageReady(context);
+    const main = within(context.canvasElement).getByRole('main');
+    const view = within(main);
+    const trigger = await view.findByRole('button', { name: m.realm_setup_create_realm() });
+    await expect(view.queryByRole('link', { name: m.realms_heading() })).toBeNull();
+    await expect(await view.findByRole('link', { name: quietRealm.name })).toBeVisible();
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = within(
+      await within(main.ownerDocument.body).findByRole('dialog', { name: m.account_action_dialog_title() }),
+    );
+    const target = `/${getLocale()}/realms/new`;
+    await expect(dialog.getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
+      'href',
+      websiteSignInHref(target),
+    );
+    await expect(dialog.getByRole('link', { name: m.account_action_create_account() })).toHaveAttribute(
+      'href',
+      websiteSignUpHref(target),
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
+  },
+};
+
+export const SignedInDirectory: Story = {
+  name: 'Choose a membership or create a Realm',
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path={path} prepareFixture={prepareBrowse} />,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const view = within(canvas.getByRole('main'));
+    await expect(await view.findByRole('link', { name: quietRealm.name })).toBeVisible();
+    await expect(view.getByRole('link', { name: m.realms_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms`,
+    );
+    const create = view.getByRole('link', { name: m.realm_setup_create_realm() });
+    await expect(create).toHaveAttribute('href', `/${getLocale()}/realms/new`);
+    await userEvent.click(create);
+    await expect(await canvas.findByRole('textbox', { name: m.realm_setup_title() })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.realm_setup_create_realm() })).toBeDisabled();
+  },
+};
+
 async function enterQuietRealm(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
   const canvas = within(context.canvasElement);
@@ -193,6 +251,17 @@ export const QuietRealmCategories: Story = {
 export const LargeDirectory: Story = {
   name: 'Directory with 240 Realms',
   render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareLarge} />,
+  play: async (context) => {
+    await pageReady(context);
+    const main = within(context.canvasElement).getByRole('main');
+    const results = within(await within(main).findByRole('region', { name: m.realm_directory_all() }));
+    await expect(await results.findByRole('link', { name: longDirectory[3]!.name })).toBeVisible();
+    await expect(results.getAllByRole('listitem')).toHaveLength(20);
+    await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
+    await expect(
+      results.getByRole('button', { name: m.realm_discovery_continue() }).getBoundingClientRect().height,
+    ).toBeGreaterThanOrEqual(44);
+  },
 };
 
 export const SparseDirectory: Story = {
@@ -221,7 +290,14 @@ export const BrowseAndEnter: Story = {
     await expect(sort.getByRole('button', { name: m.realm_directory_all() })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(sort.getByRole('button', { name: m.realm_discovery_trending() }));
     await expect(await view.findByText(m.realm_discovery_empty())).toBeVisible();
-    await expect(view.getByText(m.realm_directory_ranked())).toBeVisible();
+    await expect(view.getByText(m.realm_discovery_trending_window())).toBeVisible();
+    const help = view.getByRole('button', { name: m.board_feed_order_help() });
+    help.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(
+      await within(context.canvasElement.ownerDocument.body).findByText(m.realm_directory_ranked()),
+    ).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await expect(view.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
 
     await userEvent.click(canvas.getByRole('button', { name: m.realm_discovery_popular() }));

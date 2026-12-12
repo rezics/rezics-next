@@ -185,3 +185,20 @@ the admitted destination, or to Back to Inbox with the original filters and curs
 destination. The handoff requires the same button to still hold focus in the current detail. Pointer activation
 and moving focus while waiting leave the reader in control. Following the link takes a separate activation.
 [Interaction research](../../../../docs/research/inbox-notice-continuation-astra.md)
+
+## Scanning and filtering notices
+
+Inbox owns one notification list. All and Unread select the page, and Mention narrows either selection.
+Keep the applied choice and existing rows visible while the first page of a new filter loads. Show foreground
+progress and preserve filter focus. Retained rows cannot authorize writes, discussion controls or links to a
+detail with the pending address. A failed filter replacement drops those rows. A denial retires the page.
+
+The title opens only the admitted destination. Notice details and Mark as read remain separate controls.
+A grouped discussion exposes its title and loaded unread state on the disclosure itself. Delivery options
+explain the reason, link to the exact preference and offer discussion controls when admitted. Expanding the
+reason does not read mute state. Returning from Settings reopens the group and delivery options before focus.
+
+The [December 2 notification review](../../../../docs/research/inbox-notice-continuation-astra.md) distinguishes
+GitHub's read and done actions and records Master UI's keyboard continuation at phone and desktop widths.
+Keep explicit acknowledgement and the next visible action in REZICS. Exercise the routed Mixed and Keyboard
+Return examples and the delayed Unread test. Check a withheld target and a report that can still open its status.

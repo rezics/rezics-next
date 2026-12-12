@@ -92,3 +92,50 @@ test('a reader retries the original attempt and reads visible history until thei
     await dom.restore();
   }
 });
+
+test('the composer reserves plain Enter for a line break and ignores composition, repeats and unavailable sends', async () => {
+  const dom = installPostReadingDom();
+  const { createRoot } = await import('react-dom/client');
+  const { MessagingComposer } = await import('../src/messaging/conversation');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const sent: string[] = [];
+  const render = (body: string, disabled = false) =>
+    act(async () => {
+      root.render(
+        <MessagingComposer
+          body={body}
+          disabled={disabled}
+          maxLength={10}
+          onBodyChange={() => {}}
+          onSend={(text) => sent.push(text)}
+        />,
+      );
+    });
+  const enter = (options: KeyboardEventInit) => {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter', ...options });
+    if (options.isComposing) Object.defineProperty(event, 'isComposing', { value: true });
+    if (options.repeat) Object.defineProperty(event, 'repeat', { value: true });
+    host.querySelector('textarea')!.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  try {
+    await render('  first  ');
+    expect(host.querySelector('output')?.textContent).toContain('9 / 10');
+    expect(enter({})).toBe(false);
+    expect(enter({ ctrlKey: true, isComposing: true })).toBe(false);
+    enter({ metaKey: true, repeat: true });
+    expect(sent).toEqual([]);
+    expect(enter({ ctrlKey: true })).toBe(true);
+    expect(sent).toEqual(['first']);
+    expect(document.activeElement).toBe(host.querySelector('textarea'));
+    await render('  ');
+    enter({ metaKey: true });
+    await render('blocked', true);
+    enter({ ctrlKey: true });
+    expect(sent).toEqual(['first']);
+  } finally {
+    await act(async () => root.unmount());
+    await dom.restore();
+  }
+});

@@ -137,15 +137,19 @@
                   "type": "Heading",
                   "props": {
                     "id": "title",
-                    "text": "Editions",
-                    "level": 2
+                    "text": { "en": "Editions", "zh-Hant": "版本" },
+                    "level": 1
                   }
                 },
                 {
-                  "type": "Text",
+                  "type": "TypeList",
                   "props": {
-                    "id": "intro",
-                    "text": "Published editions of book works, including translations and versions."
+                    "id": "editions",
+                    "title": { "en": "All editions", "zh-Hant": "全部版本" },
+                    "types": ["bf:Instance"],
+                    "sort": "name",
+                    "limit": 12,
+                    "paged": true
                   }
                 },
                 {

@@ -11,6 +11,7 @@ const globals = {
   HTMLElement: window.HTMLElement,
   Element: window.Element,
   Node: window.Node,
+  scrollTo: window.scrollTo.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
@@ -42,6 +43,7 @@ type State = {
   admitted: boolean;
   surface: 'desktop' | 'phone' | 'closed';
   parent: boolean;
+  workspace?: boolean;
   documentContents?: boolean;
 };
 const initial: State = { label: 'Current draft', admitted: true, surface: 'desktop', parent: false };
@@ -51,12 +53,12 @@ function Contents() {
   return <a href="#chapter">{useContext(ReaderLabel)}</a>;
 }
 function Workspace() {
-  const { label, admitted, documentContents } = useContext(State);
+  const { label, admitted, documentContents, workspace } = useContext(State);
   const [outlet, setOutlet] = useState<HTMLDivElement | null>(null);
   return (
     <ReaderLabel value={`${label} chapter`}>
       {admitted && (
-        <ShellContextNavigation label={label} documentOutlet={documentContents ? outlet : null}>
+        <ShellContextNavigation label={label} documentOutlet={documentContents ? outlet : null} workspace={workspace}>
           <Contents />
         </ShellContextNavigation>
       )}
@@ -71,7 +73,10 @@ function Frame() {
     <ShellContextNavigationProvider>
       {surface !== 'closed' && (
         <nav key={surface} aria-label={surface}>
-          <ShellContextNavigationOutlet />
+          <ShellContextNavigationOutlet
+            primary={<a href="/">Browse</a>}
+            following={<a href="/following">Following</a>}
+          />
         </nav>
       )}
       {parent && (
@@ -142,6 +147,32 @@ async function mount() {
   return { render, router };
 }
 
+test('only an admitted workspace takes the rail and drawer, preserving the mounted editor', async () => {
+  const { render, router } = await mount();
+  const links = () => Array.from(document.querySelectorAll('nav a'), (link) => link.textContent);
+  const editor = document.querySelector('textarea')!;
+  editor.value = 'Changed text';
+  expect(links()).toEqual(['Browse', 'Current draft chapter', 'Following']);
+  await render({ workspace: true, parent: true });
+  expect(links()).toEqual(['Current draft chapter']);
+  await render({ surface: 'closed' });
+  expect(links()).toEqual([]);
+  await render({ surface: 'phone' });
+  expect(links()).toEqual(['Current draft chapter']);
+  expect(document.querySelector('textarea')).toBe(editor);
+  expect(editor.value).toBe('Changed text');
+  await render({ documentContents: true });
+  expect(links()).toEqual(['Browse', 'Following']);
+  expect(document.querySelector('[data-document-contents] a')?.textContent).toBe('Current draft chapter');
+  await render({ documentContents: false, surface: 'desktop' });
+  expect(links()).toEqual(['Current draft chapter']);
+  await render({ admitted: false });
+  expect(links()).toEqual(['Browse', 'Parent chapter', 'Following']);
+  await render({ admitted: true, parent: false });
+  await act(async () => router.navigate({ href: '/plain' }));
+  expect(links()).toEqual(['Browse', 'Following']);
+});
+
 test('current props and reader context replace one region; admission and route removal erase old content', async () => {
   const { render, router } = await mount();
   expect(region()?.textContent).toBe('Current draftCurrent draft chapter');
@@ -196,7 +227,8 @@ test('a contents page exposes one outline in the document with the phone menu cl
   expect(link?.textContent).toBe('Current draft chapter');
   await render({ surface: 'phone', documentContents: true });
   expect(document.querySelector('[data-document-contents] a')).toBe(link);
-  expect(document.querySelector('nav a')).toBeNull();
+  expect(document.querySelector('nav a[href="#chapter"]')).toBeNull();
+  expect(document.querySelectorAll('nav a')).toHaveLength(2);
   await render({ surface: 'phone', documentContents: false });
   expect(region()?.querySelector('a')?.textContent).toBe('Current draft chapter');
   expect(document.querySelectorAll('a[href="#chapter"]')).toHaveLength(1);

@@ -18,7 +18,6 @@ export type ClassicBook = {
   source: string;
   year: number;
   language: string;
-  topics: string[];
   characters: { id: string; label: Labels }[];
   relations: { from: string; property: string; to: string; source: string; spoiler?: boolean }[];
   cover?: {
@@ -102,13 +101,16 @@ function add(owner: Subject, row: Statement) {
   }
 }
 
+for (const scheme of classics.schemes) node(scheme.id, 'skos:ConceptScheme', scheme.labels);
+for (const concept of Object.values(classics.concepts)) {
+  const item = node(concept.id, 'skos:Concept', concept.labels);
+  add(item, statement(classicFixtureId(item.id, 1), 'skos:inScheme', concept.scheme, classics.classificationSource));
+}
+
 for (const book of classicBooks) {
   const owner = node(book.id, 'schema:Book', book.title, book.synopsis, book.source);
   node(book.author.id, 'schema:Person', book.author.label);
   for (const character of book.characters) node(character.id, 'wd:Q95074', character.label);
-  const topics = book.topics.map((topic, index) =>
-    node(classicFixtureId(book.id, index + 100), 'skos:Concept', { en: topic }),
-  );
 
   const rows: [string, unknown][] = [
     ['schema:author', book.author.id],
@@ -122,7 +124,9 @@ for (const book of classicBooks) {
       },
     ],
     ...book.characters.map(({ id }): [string, unknown] => ['schema:character', id]),
-    ...topics.map(({ id }): [string, unknown] => ['schema:keywords', id]),
+    ...Object.values(classics.concepts)
+      .filter(({ works }) => works.includes(book.id))
+      .map(({ property, id }): [string, unknown] => [property, id]),
   ];
   rows.forEach(([property, value], index) =>
     add(owner, statement(classicFixtureId(book.id, index + 200), property, value, book.source)),

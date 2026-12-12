@@ -4,8 +4,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRootRoute, createRouter, createMemoryHistory, RouterContextProvider } from '@tanstack/react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
+import { LITERARY_REVIEW_PREVIEW_LIMIT } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 import {
+  COMMUNITY_PREVIEW_LIMIT,
   composedCommunityRegion,
   readSubjectCommunity,
   withSubjectCommunity,
@@ -16,8 +18,9 @@ import {
   SubjectPage as SubjectPageContent,
   type SubjectPageData,
 } from '../src/features/pages/subject';
+import { subjectHref } from '../src/subject/subject-href';
 import { subjectTabs } from '../src/features/pages/views';
-import { subjectPageMessages } from '../src/features/pages/route-support';
+import { subjectPageMessages, viewTabLabels } from '../src/features/pages/route-support';
 import { GLOBAL } from '../src/features/pages/subject-ratings';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import {
@@ -52,10 +55,14 @@ const threadReads = (requests: Request[]) =>
   requests.filter((request) => new URL(request.url).pathname.endsWith('/threads'));
 const isCommunity = (request: Request) =>
   new URL(request.url).pathname === `/v1/subjects/${communitySubject.id}/threads`;
+const base = subjectHref(communitySubject, 'en').href;
+
 function pageHtml(page: SubjectPageData) {
+  const view = page.requestedView ?? 'overview';
+  const currentHref = view === 'overview' ? base : `${base}/${view}`;
   const router = createRouter({
     routeTree: createRootRoute(),
-    history: createMemoryHistory({ initialEntries: [`/en/subjects/${page.subject}/work`] }),
+    history: createMemoryHistory({ initialEntries: [currentHref] }),
   });
   return renderToStaticMarkup(
     createElement(RouterContextProvider, {
@@ -64,6 +71,10 @@ function pageHtml(page: SubjectPageData) {
         client: new QueryClient(),
         children: createElement(SubjectPage, {
           page,
+          view,
+          subjectLabel: communitySubject.label,
+          currentHref,
+          ...(view === 'overview' ? { tabs: subjectTabs(page), tabLabels: viewTabLabels() } : {}),
           locale: 'en',
           messages: subjectPageMessages(),
           renderJsonLd: false,
@@ -74,27 +85,48 @@ function pageHtml(page: SubjectPageData) {
 }
 
 test('Subject lists expose readable native cards and keep writes unavailable without native advice', async () => {
-  const { client, requests } = fixture();
+  const { client, requests } = fixture((request) => {
+    if (!isCommunity(request)) return;
+    const query = new URL(request.url).searchParams;
+    const kind = query.get('kind');
+    if (kind !== 'review' && kind !== 'discussion') throw new Error('Expected a community list');
+    const later = query.has('cursor');
+    return Response.json(
+      communityThreadPage(kind, communitySubject, [communityThread(kind, later)], later ? null : 'community-next'),
+    );
+  });
   const loaded = await withSubjectCommunity(client, await loadSubjectPage(client, communitySubject.id));
   if (loaded.kind !== 'page') throw new Error('Expected subject page');
   const html = pageHtml(loaded.page);
   expect(html).toContain('A small book with lasting questions');
-  expect(html).toContain('What does the fox teach the prince?');
+  const community = /<nav[^>]*data-slot="reading-community"[\s\S]*?<\/nav>/.exec(html)?.[0];
+  expect(community).toContain(`href="${base}/discussion"`);
+  expect(community).toContain('1+');
+  expect(community).toContain(`href="${base}/questions"`);
+  expect(html).not.toContain('What does the fox teach the prince?');
+  const bar = /<nav[^>]*data-slot="view-tabs"[\s\S]*?<\/nav>/.exec(html)?.[0];
+  expect(bar).toContain('data-view="discussion"');
+  expect(bar).not.toContain('/questions');
   expect(html).toContain('The desert journey leaves room for tenderness and responsibility.');
   expect(html).toContain('Mira Okabe');
   expect(html).toContain(`data-context-subject-id="${communitySubject.id}"`);
   expect(html).toContain(`data-context-place-id="${GLOBAL}"`);
-  expect(html).toContain(threadLocation('en', communityThread('review')));
+  const review = threadLocation('en', communityThread('review'));
+  expect(html).toContain(`href="${review}?subjectReturn=${encodeURIComponent(`${base}#subject-community-reviews`)}"`);
   expect(html).not.toContain(`subject=${communitySubject.id}`);
   expect(html).not.toContain('data-slot="create-thread"');
-  expect(html).not.toContain('data-slot="community-entry"');
+  expect(html).toContain('data-slot="community-entry" data-state="unavailable"');
+  expect(html).not.toContain('data-slot="community-entry-start"');
+  expect(html).not.toContain('/publish/');
   expect(subjectTabs(loaded.page).map((tab) => tab.view)).toEqual(expect.arrayContaining(['reviews', 'discussion']));
   const reads = threadReads(requests);
   expect(reads).toHaveLength(2);
   for (const request of reads) {
     const query = new URL(request.url).searchParams;
     expect(query.get('place')).toBe(GLOBAL);
-    expect(query.get('limit')).toBe('5');
+    expect(query.get('limit')).toBe(
+      String(query.get('kind') === 'review' ? LITERARY_REVIEW_PREVIEW_LIMIT : COMMUNITY_PREVIEW_LIMIT),
+    );
     expect(request.headers.has('authorization')).toBe(false);
     expect(request.headers.has('cookie')).toBe(false);
   }
@@ -113,7 +145,7 @@ test('Subject lists expose readable native cards and keep writes unavailable wit
     'reviews',
   );
   if (view.kind !== 'page') throw new Error('Expected review view');
-  expect(pageHtml(view.page)).toContain('?cursor=community-next');
+  expect(pageHtml(view.page)).toContain(`href="${base}/reviews?cursor=community-next&amp;node=reviews"`);
   expect(new URL(threadReads(requests)[0]!.url).searchParams.get('limit')).toBe('20');
   requests.length = 0;
   const later = await withSubjectCommunity(
@@ -125,6 +157,9 @@ test('Subject lists expose readable native cards and keep writes unavailable wit
   if (later.kind !== 'page') throw new Error('Expected review continuation');
   const laterHtml = pageHtml(later.page);
   expect(laterHtml).toContain('Reading it again');
+  const laterReview = threadLocation('en', communityThread('review', true));
+  const returnTo = `${base}/reviews?cursor=community-next&node=reviews#subject-community-reviews`;
+  expect(laterHtml).toContain(`href="${laterReview}?subjectReturn=${encodeURIComponent(returnTo)}"`);
   expect(laterHtml).not.toContain('data-slot="community-next"');
   expect(threadReads(requests)).toHaveLength(1);
   expect(new URL(threadReads(requests)[0]!.url).searchParams.get('cursor')).toBe('community-next');
@@ -197,6 +232,31 @@ test('current hidden, unavailable and closed reads are distinct from empty, and 
     expect(html.includes('data-slot="community-next"')).toBe(next !== null);
     if (next) expect(html).not.toContain('No discussions');
   }
+});
+
+test('an open Subject discussion preview links Questions without borrowing a review or a closed read', () => {
+  const render = (kind: 'discussion' | 'review', status: number, paged = false) =>
+    renderToStaticMarkup(
+      createElement(SubjectCommunityRegion, {
+        id: kind,
+        kind,
+        region: composedCommunityRegion(
+          { status, body: status === 200 ? communityThreadPage(kind, communitySubject, [], null) : null },
+          { kind: 'subjectThreads', id: communitySubject.id, place: GLOBAL, threadKind: kind, limit: 5 },
+        ),
+        authors: {},
+        now: '2026-10-24T01:00:00.000Z',
+        subject: communitySubject,
+        locale: 'en',
+        href: `${base}/${kind === 'review' ? 'reviews' : 'discussion'}`,
+        questionsHref: `${base}/questions`,
+        paged,
+      }),
+    );
+  expect(render('discussion', 200)).toContain(`href="${base}/questions"`);
+  expect(render('discussion', 200, true)).not.toContain('/questions');
+  expect(render('review', 200)).not.toContain('/questions');
+  for (const status of [403, 404, 503]) expect(render('discussion', status)).not.toContain('/questions');
 });
 
 test('only public available summaries and one author batch leave the reader; cursor input remains bounded', async () => {

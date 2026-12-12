@@ -1,3 +1,5 @@
+import { pickText } from '@rezics/composition';
+import { knowledgeCreateSubject } from '../../../kernel/fake/knowledge-create-entry';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useMemo } from 'react';
@@ -15,7 +17,7 @@ import {
   type KnowledgeNavigationResult,
 } from '../../../knowledge/navigation-read';
 import { knowledgeViewports } from './knowledge-document-fixtures';
-import { locales, type Locale } from '../../../paraglide/runtime.js';
+import { getLocale, locales, type Locale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 
 const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
@@ -42,7 +44,7 @@ function NavigationExample({ scenario, locale = 'en' }: { scenario: Scenario; lo
               notebooks: [
                 {
                   notebookId,
-                  subjectId: documentId,
+                  subjectId: knowledgeCreateSubject.id,
                   structureRevisionId,
                   title: 'Character studies and narrative structure',
                   createdAt: '2026-11-10T10:00:00Z',
@@ -54,7 +56,7 @@ function NavigationExample({ scenario, locale = 'en' }: { scenario: Scenario; lo
                   title: 'Learning notes: assumptions, definitions and proofs',
                   createdAt: '2026-11-11T10:00:00Z',
                 },
-              ],
+              ].filter((notebook) => !request.subjectId || request.subjectId === notebook.subjectId),
             },
             request,
           );
@@ -152,6 +154,25 @@ export const Owned: Story = {
     ).toHaveLength(2);
   },
 };
+export const FilterBySubject: Story = {
+  tags: ['interaction'],
+  args: { scenario: 'owned' },
+  play: async ({ canvas, canvasElement, args }) => {
+    const name = m.rw_knowledge_filter({}, { locale: args.locale });
+    const subject = pickText(knowledgeCreateSubject.labels, getLocale()).text;
+    const picker = await canvas.findByRole('combobox', { name });
+    await userEvent.type(picker, subject);
+    const choices = within(await within(canvasElement.ownerDocument.body).findByRole('listbox', { name }));
+    await userEvent.click(await choices.findByRole('option', { name: (label) => label.includes(subject) }));
+    await expect(
+      await canvas.findByRole('heading', { name: 'Character studies and narrative structure' }),
+    ).toBeVisible();
+    await expect(canvas.queryByRole('heading', { name: /Learning notes/ })).toBeNull();
+    await userEvent.clear(picker);
+    await expect(await canvas.findByRole('heading', { name: /Learning notes/ })).toBeVisible();
+  },
+};
+
 export const Outline: Story = {
   args: { scenario: 'outline' },
   play: async ({ canvasElement, args }) => {

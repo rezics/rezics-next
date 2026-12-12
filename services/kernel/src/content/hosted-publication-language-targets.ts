@@ -1,3 +1,4 @@
+import { recordHostedChapterReleases } from './hosted-chapter-release-store.ts';
 import type { AccessClient, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { snapshot, ContentNotFoundError } from './reads.ts';
@@ -118,22 +119,20 @@ export async function prepareHostedPublicationLanguageTargets(
         );
         const admitted = rows.slice(0, 20 - processed);
         processed += admitted.length;
-        let canonical: OrderedHostedPlacement | null = null;
-        if (admitted.some((row) => row.language === candidate.body_languages.defaultLanguage)) {
-          const version = await readHostedDraftPointSnapshot(tx, locator.catalogueId, candidate.source_revision_id);
-          if (!version) throw new HostedPublicationStagingConflictError('The draft has no canonical ordered selection');
-          canonical = await readVersionedHostedPlacement(tx, version, candidate.occurrence_id);
-          if (canonical?.kind !== 'chapter')
-            throw new HostedPublicationStagingConflictError('The declared default chapter is unavailable');
-        }
+
+        const version = await readHostedDraftPointSnapshot(tx, locator.catalogueId, candidate.source_revision_id);
+        if (!version) throw new HostedPublicationStagingConflictError('The draft has no canonical ordered selection');
+        const canonical = await readVersionedHostedPlacement(tx, version, candidate.occurrence_id);
+        if (canonical?.kind !== 'chapter')
+          throw new HostedPublicationStagingConflictError('The declared default chapter is unavailable');
         for (const row of admitted) {
           if (row.title === null || row.target === null) continue;
           const isDefault = row.language === candidate.body_languages.defaultLanguage;
-          const selected =
-            isDefault && canonical?.kind === 'chapter' ? { title: canonical.title, target: canonical.target } : row;
+          const selected = isDefault ? { title: canonical.title, target: canonical.target } : row;
           snapshots.push({
             occurrenceId: candidate.occurrence_id,
             language: row.language,
+            ...(canonical.chapterRole === undefined ? {} : { chapterRole: canonical.chapterRole }),
             firstVersion: row.firstVersion,
             title: selected.title!,
             target: selected.target!,
@@ -215,6 +214,7 @@ export async function applyHostedPublicationLanguageTargets(
   await createHostedLanguageNamespace(tx, locator.catalogueId, locator.stageId, locator.stageId);
   if (preparation.rows.length)
     await appendHostedLanguageNamespaceRows(tx, locator.catalogueId, locator.stageId, preparation.rows);
+  await recordHostedChapterReleases(tx, locator.catalogueId, { stageId: locator.stageId }, preparation.rows);
   const inserted = await insertObservations(preparation.observations);
   if (preparation.members.length)
     await tx.query(

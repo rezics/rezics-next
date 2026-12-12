@@ -8,7 +8,7 @@ import type {
 } from './hosted-contract';
 import { HostedOutlineWindow, type HostedOutlineWindowState } from './hosted-outline-window';
 
-/** Only the admitted hosted workspace supplies this binding; local Studio has no author history. */
+/** Only a current owner inventory row or hosted workspace supplies this binding. */
 export type HostedHistoryBinding = Readonly<{
   native: Pick<HostedBookNative, 'listHistory'>;
   catalogueId: string;
@@ -127,6 +127,9 @@ export class HostedHistoryVisit {
       }
       if (cursor !== null) this.consumed.add(cursor);
       this.update({ kind: 'ready', cursor, page, selection: { kind: 'none' } });
+    } catch {
+      if (!this.isCurrent() || request.signal.aborted) return this.retire();
+      this.update({ kind: 'failed', cursor, error: { kind: 'unavailable', message: 'Book history is unavailable.' } });
     } finally {
       if (this.pageRequest === request) this.pageRequest = null;
     }

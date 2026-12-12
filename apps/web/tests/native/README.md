@@ -61,20 +61,23 @@ bun scripts/check-placement.ts --returns .temp/continuous-improvement/18c-profil
   tests/native/native-profile-collection-withdrawal.host.test.ts
 ```
 
-### Deferred persisted Back observation
+### Persisted Back observation
 
-The named Collections loader reads current publication on entry. Its mounted query disables automatic refetch on
-mount, focus and reconnect. The Books ISBN intake explicitly rereads on a persisted return. These source paths
-leave the behavior of a restored Collections document open. [Named Profile loader](../../src/routes/@{$handle}_.$view.tsx) ·
-[ISBN return handling](../../src/books/catalogue/isbn-intake-view.tsx)
+The [Profile return handler](../../src/accounts/public-profile/collection-windows/return.ts) withdraws both
+readings before a persisted departure and runs the current route loader on restoration. Only a native return
+can establish what the browser actually restored and displayed.
 
 The [persisted Back case](./native-profile-collection-bfcache.host.test.ts) uses the 18C Profile and Collection
 fixture helpers with one owner login and one independent anonymous context in the same case-owned full Chromium
 process. For that launch it omits only Playwright's `--disable-back-forward-cache` through `ignoreDefaultArgs`.
+Prebuild the production Worker and client to exclude Vite's development WebSocket. The case checks the compiled
+entry and absence of the Vite client on all three hydrated documents. It records socket counts, cache policy
+and anonymous locale cookie renewal without changing browser activity or retaining cookie values.
 The cold Back and old-cursor case retains its own selector.
 
 ```sh
-bun scripts/check-placement.ts --returns .temp/continuous-improvement/18c-profile-collection-withdrawal/bfcache-case.json -- \
+NATIVE_WEB_BUNDLED_CLIENT=prebuild \
+  bun scripts/check-placement.ts --returns .temp/continuous-improvement/18c-profile-collection-withdrawal/bfcache-case.json -- \
   bun scripts/check.ts --host --test-name-pattern '^18C Profile Collection BFCache withdrawal$' \
   tests/native/native-profile-collection-bfcache.host.test.ts
 ```
@@ -96,29 +99,31 @@ bun scripts/check-placement.ts --returns .temp/continuous-improvement/18c-profil
 
 Record a verdict per original document. A stale row, preview or Next control that remains visible or actionable
 reproduces stale presentation on a confirmed restore. With the controls satisfied, absence of those surfaces at
-the first rendered observation and after settling clears the exercised document. A cold return, a missing event
-or a different document leaves the BFCache question open. The case records this as `INCONCLUSIVE` and exits
-nonzero. It includes `notRestoredReasons` when Chromium supplies it.
+the first rendered observation and after settling clears the exercised document. Settlement requires the original
+document to show the hydrated Profile overview at its exact address with the owner's heading and no pending Profile
+read. A cold return, a missing event or a different document leaves the BFCache question open. The case records
+this as `INCONCLUSIVE` and exits nonzero. Each Back captures Chromium's `Page.backForwardCacheNotUsed` reasons
+alongside navigation timing's `notRestoredReasons` when supplied, including across a server redirect.
 Retain event-time markup as a diagnostic and use the rendered or actionable state to establish exposure. Keep
 this receipt separate from cold Back evidence.
 
 ## Realm question and answer return
 
 The CI-QA-01 selection in `first-public-community.host.test.ts` uses the W29 composer and W31 Realm fixture
-boundaries. One owned native stack configures one published discussion Board. On desktop with keyboard and on
+boundaries. The native stack enables answer selection for the fixture Realm. On desktop with keyboard and on
 a 390-pixel touch viewport, the browser actors join the same Realm, publish a question and two distinct replies,
 and accept the first reply. Its author edits the Post after acceptance. The asker's reply notification reaches the
-current Post, while the Answered Board follows up to six exposed Next links to the exact Thread and opens the
-immutable accepted revision. Each return preserves its list, including the Answered cursor and row. If the case
-fails, the receipt identifies the actor and operation during sign-in or the fixed Board, exact row, revision,
-or return operation. It records trusted input on the Answered row, fixed status evidence for the exact Thread
+current Post. Subject Questions follows up to six visible continuations to the Thread and opens the immutable
+accepted revision. The mounted status announces acceptance. Controls have accessible names. The return preserves
+the Realm and cursor and visibly focuses the original question link. The receipt identifies the actor and failed
+operation, trusted input on the question row, status evidence for the exact Thread
 document, and visibility of the conversation's level-one heading after the exact URL is committed.
 A phone activation failure records the visibility, enabled-state or tap phase, fixed Playwright retry
 reasons, and before/after hit tests for the row midpoint and visible title. The tap uses the normal
 locator action throughout.
-Before following Next or opening the exact row, the witness waits for the hydrated member Board.
+Before continuing or opening the exact row, the witness waits for the hydrated member Questions page.
 A missing actionable row or continuation retains the current window's visible state and a bounded
-native comparison of the filtered window, unfiltered starting page, and selected historical revision.
+native comparison of the current Subject Questions window and selected historical revision.
 
 For each of the two replies, the case waits for the exact parent and mounted editor, checks the single native
 POST result, reads the exact current Post, and verifies its visible reading body. Reply failure receipts
@@ -134,14 +139,14 @@ NATIVE_WEB_BUNDLED_CLIENT=prebuild \
 
 ## Withdrawn accepted answer recovery
 
-The CI-QA-02 selection uses the same single configured discussion Board. Ordinary Realm members
+The CI-QA-02 selection uses the same configured Realm. Ordinary Realm members
 publish one question and two distinct replies through native Content. The author accepts the first
-reply in Web, and an independent anonymous reader opens it from the Answered Board. The existing
+reply in Web, and an independent anonymous reader opens it from Subject Questions. The existing
 Content moderation command withdraws the exact selected reply under a grant scoped to that Post.
 
-The reader's same-visit transition to the former exact revision preserves the original filtered
-Board window. Fresh reads show a withheld Thread row and a neutral old revision. The copied link
-alone grants no Board recovery. The author clears the hidden selection and accepts the other reply
+The reader returns through the Thread to the original Subject Questions window and focused row.
+Fresh reads show a withheld Thread row and a neutral old revision. The copied link alone grants no
+return to Questions. The author clears the hidden selection and accepts the other reply
 in Web. The reader confirms the replacement points to the expected exact revision.
 
 The author receipt separates native clear capability, the signed-in Thread reload and its private

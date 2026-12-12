@@ -209,7 +209,7 @@ function ReviewFieldsVisit({
           onValueChange={chooseSubject}
         />
       )}
-      {subject ? (
+      {subject && !fixedSubject ? (
         <p data-slot="review-selected-subject" className="min-w-0 text-sm [overflow-wrap:anywhere]">
           {m.thread_review_details_selected_subject({ title: subject.title })}
         </p>

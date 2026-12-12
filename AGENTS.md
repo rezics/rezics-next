@@ -7,13 +7,16 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
 - Use English for code, comments, docs and commits. Rewrite adopted topics without machine translation, attribution
   or superseded material. Include task and ticket IDs in commits. Keep temporary files in `.temp/` and durable
   decisions in owner documents.
+- Use the [project Codex model](.codex/config.toml) for all roles, including reviews and parallel workers.
+  Adjust [reasoning effort](docs/development/efficiency.md#operating-discipline) to the task.
 - Keep development credentials, including the local Telegram bot configuration, in the primary checkout's
   `.temp/.vault/`. Preserve that directory during cleanup and keep its contents out of Git and tool output.
 - Use `legacy`, `legacy-final` and `legacy-main-final` as read-only behaviour references outside merges.
   Port only code the new contract needs, add tests and cite `legacy-final:<path>` in the commit.
 - REZICS is pre-production. Update contracts, fixtures and local data directly, without shims or migrations for
   superseded pre-release contracts or data.
-- Infer the requirement from the assignment and relevant owner sections. Fix the owning module and affected uses
+- For product context, start with [How REZICS works](docs/README.md).
+  Infer the requirement from the assignment and relevant owner sections. Fix the owning module and affected uses
   in scope. Coordinate cross-owner findings with the responsible owner. [Direct ownership](docs/development/ownership.md)
 - When designing, building or reviewing UI, look for the whole interaction across pages. Use
   [shared interface components](docs/development/feature-design.md#shared-interface-components) for standard controls

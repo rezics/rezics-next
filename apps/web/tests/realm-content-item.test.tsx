@@ -13,12 +13,13 @@ import {
   type RealmDiscoveryEntry,
   type RealmDiscoveryState,
 } from '../src/community/realm-discovery';
+import { DirectoryPresentation } from '../src/community/realm-discovery/RealmDiscoverySection';
 import { m } from '../src/paraglide/messages.js';
 import { ZoneDirectoryCard } from '../src/zones/directory/card';
 
 const realm: RealmDiscoveryEntry = {
   realmId: '0192f3a0-6c1e-7b2a-a005-000000000001',
-
+  address: 'local-gardeners',
   name: 'Local Gardeners',
   description: 'Share nearby growing advice and seasonal harvests. '.repeat(2),
   avatar: {
@@ -43,7 +44,7 @@ const realm: RealmDiscoveryEntry = {
 };
 const initialsRealm: RealmDiscoveryEntry = {
   realmId: '0192f3a0-6c1e-7b2a-a005-000000000004',
-
+  address: null,
   name: 'Open Gardeners',
   description: '',
   avatar: null,
@@ -69,7 +70,7 @@ test('Realm discovery composes supplied cards as shared ContentItem rows with na
   expect(rows.every((row) => row.includes('data-discovery-card="row"'))).toBe(true);
   expect(rows[0]).toContain(`<a `);
   expect(rows[0]).toContain(`href="/en/realms/${encodeURIComponent(realm.realmId)}"`);
-  expect(rows[0]).not.toContain(`/realms/by-address/${realm.spaceId}`);
+  expect(rows[0]).not.toContain(`/realms/by-address/${realm.address}`);
   expect(rows[0]).toContain('<h3 ');
   expect(rows[0]).toContain('data-slot="realm-discovery-title"');
   expect(rows[0]).toContain('data-content-item-slot="preview"');
@@ -147,4 +148,41 @@ test('sparse and final empty pages, and unavailable state keep their distinct me
   const unavailable = render({ kind: 'unavailable' });
   expect(unavailable).toContain(m.realm_discovery_unavailable({}, { locale: 'en' }));
   expect(unavailable).toContain(m.realm_discovery_retry({}, { locale: 'en' }));
+});
+
+test('the directory names the applied period and keeps public actions separate through recovery', () => {
+  for (const sort of ['popular', 'trending'] as const) {
+    const section = (state: RealmDiscoveryState, pending = false) =>
+      renderToStaticMarkup(
+        <DirectoryPresentation value>
+          <RealmDiscoverySection
+            locale="en"
+            sort={sort}
+            state={state}
+            pending={pending}
+            onNext={() => {}}
+            renderActions={(entry) => <button type="button">{entry.name} actions</button>}
+          />
+        </DirectoryPresentation>,
+      );
+    const options = { locale: 'en' } as const;
+    const period = sort === 'popular' ? m.realm_discovery_popular_window : m.realm_discovery_trending_window;
+    const loading = section({ kind: 'loading' });
+    expect(loading).toContain('data-slot="skeleton"');
+    expect(loading).toContain(m.realm_discovery_loading({}, options));
+    const pending = section({ kind: 'ready', realms: [realm], next: 'private-frontier' }, true);
+    expect(pending).toContain(period({}, options));
+    expect(pending).toContain(`href="/en/realms/${realm.realmId}"`);
+    expect(pending).toContain(`${realm.name} actions`);
+    expect(pending).toContain('aria-busy="true"');
+    expect(pending).toContain('disabled=""');
+    expect(pending).not.toContain('private-frontier');
+    expect(pending).not.toContain('<time');
+    expect(pending).not.toContain('data-slot="skeleton"');
+    const closed = section({ kind: 'closed' });
+    expect(closed).toContain(m.realm_discovery_closed({}, options));
+    expect(closed).not.toContain(realm.name);
+    expect(closed).not.toContain('Garden contributor');
+    expect(closed).not.toContain(m.realm_discovery_continue({}, options));
+  }
 });

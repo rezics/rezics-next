@@ -12,16 +12,34 @@ import {
 
 export const MAX_PAGE_READS = 16;
 
-/** Subjects the distinct reads of one page may return in total. */
+/** Output slots the distinct reads of one page may return in total. */
 export const MAX_PAGE_COST = 128;
 
-/** Subjects one read can return: one subject, or a search read's limit. */
+// Each themed Collection keeps this many native occurrences, including repeated works.
+export const BOOK_THEMED_PREVIEW_LIMIT = 6;
+
+/** Charge dependent rows too. A shared read is counted once, before disclosure can shorten its output. */
 export function readCost(read: PageRead): number {
-  return read.kind === 'subject' || read.kind === 'reactions' || read.kind === 'account'
-    ? 1
-    : read.kind === 'search'
-      ? read.body.limit
-      : read.limit;
+  switch (read.kind) {
+    case 'subject':
+    case 'reactions':
+    case 'account':
+      return 1;
+    case 'search':
+      return read.body.limit;
+    case 'bookFeed':
+      // Updated collapses releases by work, but still returns the exact chapter alongside the work.
+      return read.order === 'updated' || read.order === 'latestChapters' || read.order === 'recentReviews'
+        ? 2 * read.limit
+        : read.limit;
+    case 'bookEditorial':
+      if (read.section === 'themed') return read.limit * (1 + BOOK_THEMED_PREVIEW_LIMIT);
+      if (read.section === 'guide') return read.limit + read.entries.filter((entry) => entry.chapterId).length;
+      if (read.section === 'featured') return read.limit + read.entries.filter((entry) => entry.collectionId).length;
+      return read.limit;
+    default:
+      return read.limit;
+  }
 }
 
 export interface PageReadPlan {
@@ -37,7 +55,7 @@ export class PageContinuationError extends Error {
 
 export class PageReadLimitError extends Error {
   constructor() {
-    super(`A page may need at most ${MAX_PAGE_READS} distinct reads`);
+    super(`A page may need at most ${MAX_PAGE_READS} distinct reads and ${MAX_PAGE_COST} slots`);
   }
 }
 
@@ -55,11 +73,16 @@ function isNode(value: unknown): value is CompositionNode {
 }
 
 /** Valid documents only: visit the parent first, then slots in registry order. */
-function* walkNodes(registry: CompositionRegistry, document: CompositionDocument): Generator<CompositionNode> {
+export function* walkNodes(registry: CompositionRegistry, document: CompositionDocument): Generator<CompositionNode> {
   const components = new Map(registry.components.map((component) => [component.type, component]));
   function* visit(nodes: CompositionNode[]): Generator<CompositionNode> {
     for (const node of nodes) {
       yield node;
+      if (node.type === 'BookTabs') {
+        const children = node.props.children as CompositionNode[];
+        yield children.find((child) => child.props.id === node.props.active)!;
+        continue;
+      }
       for (const slot of components.get(node.type)!.slots) yield* visit(node.props[slot] as CompositionNode[]);
     }
   }
@@ -82,6 +105,53 @@ export function* walkStructuralContent(registry: CompositionRegistry, content: u
   yield* visit(content);
 }
 
+type Candidate = { cost: number; positions: Set<string> };
+
+/**
+ * Each distinct read needs one position, either a fixed node or one group that offers it.
+ * These matchable sets form a transversal matroid. Adding reads in descending cost order,
+ * moving earlier matches when necessary, maximizes both total cost and cardinality.
+ * At most one edge per authored read node, independent of the product of the tab counts.
+ */
+export function allPlansFit(registry: CompositionRegistry, document: CompositionDocument, page: PageContext): boolean {
+  const components = new Map(registry.components.map((component) => [component.type, component]));
+  const groups = new Map<string, string>();
+  const candidates = new Map<string, Candidate>();
+  for (const node of walkStructuralContent(registry, document.content)) {
+    if (node.type === 'BookTabs') {
+      for (const child of node.props.children as CompositionNode[]) groups.set(child.props.id, node.props.id);
+      continue;
+    }
+    const read = components.get(node.type)!.read?.(node.props, page);
+    if (!read) continue;
+    const key = canonicalize(read)!;
+    const candidate = candidates.get(key) ?? { cost: readCost(read), positions: new Set<string>() };
+    candidate.positions.add(groups.get(node.props.id) ?? node.props.id);
+    candidates.set(key, candidate);
+  }
+
+  const matches = new Map<string, Candidate>();
+  function place(candidate: Candidate, visited: Set<string>): boolean {
+    for (const position of candidate.positions) {
+      if (visited.has(position)) continue;
+      visited.add(position);
+      const previous = matches.get(position);
+      if (!previous || place(previous, visited)) {
+        matches.set(position, candidate);
+        return true;
+      }
+    }
+    return false;
+  }
+  let cost = 0;
+  for (const candidate of [...candidates.values()].sort((a, b) => b.cost - a.cost)) {
+    if (!place(candidate, new Set())) continue;
+    cost += candidate.cost;
+    if (matches.size > MAX_PAGE_READS || cost > MAX_PAGE_COST) return false;
+  }
+  return true;
+}
+
 /** Plan code-owned reads for a valid document without executing them or changing the document. */
 export function planReads(
   registry: CompositionRegistry,
@@ -93,6 +163,7 @@ export function planReads(
   const reads: Record<string, PageRead> = {};
   const nodes = new Map<string, string>();
   let continued = false;
+  let cost = 0;
   for (const node of walkNodes(registry, document)) {
     let read = components.get(node.type)!.read?.(node.props, page);
     if (page.continuation?.node === node.props.id) {
@@ -116,7 +187,9 @@ export function planReads(
     const canonical = canonicalize(read)!;
     let key = keys.get(canonical);
     if (key === undefined) {
-      if (keys.size === MAX_PAGE_READS) throw new PageReadLimitError();
+      // A cursor or a refinement can split two reads that were identical at publication.
+      cost += readCost(read);
+      if (keys.size === MAX_PAGE_READS || cost > MAX_PAGE_COST) throw new PageReadLimitError();
       key = `r${keys.size}`;
       keys.set(canonical, key);
       reads[key] = read;

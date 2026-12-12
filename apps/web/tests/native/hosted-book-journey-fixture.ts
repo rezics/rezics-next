@@ -5,7 +5,7 @@ import { fromPlainText, type DocumentSnapshot, serializeDocument } from '@rezics
 import { partitionOf, routeOf } from '../../../../services/kernel/src/route/route.ts';
 import { hostedOccurrenceId } from '../../src/studio/hosted-structure.ts';
 import type { NativeWebStack } from './stack.ts';
-import { createPublishAttachmentWorkBoard } from './publish-attachment-reply-fixture.ts';
+import { createPublishAttachmentWorkPlace } from './publish-attachment-reply-fixture.ts';
 
 export type JourneyPost = Readonly<{
   title: string;
@@ -19,7 +19,7 @@ export type JourneyPost = Readonly<{
 export type HostedBookJourneySeed = Readonly<{
   subjectId: string;
   subjectTitle: string;
-  boardId: string;
+  placeId: string;
   authorAccountId: string;
   memberAccountId: string;
   author: KernelClient;
@@ -91,7 +91,7 @@ function digest(body: DocumentSnapshot): string {
 }
 
 async function createJourneySubject(stack: NativeWebStack, label: string) {
-  const board = await createPublishAttachmentWorkBoard(stack);
+  const { placeId } = await createPublishAttachmentWorkPlace(stack);
   const credential = await stack.authPersona('alice');
   const author = nativeKernelClient(stack, 'alice', credential.authorization);
   const memberCredential = await stack.authPersona('bob');
@@ -100,12 +100,14 @@ async function createJourneySubject(stack: NativeWebStack, label: string) {
     { type: 'schema:Book', labels: { en: subjectTitle } },
     { headers: { 'idempotency-key': JSON.stringify(randomUUID()) } },
   );
-  const data = admitted(created, 201, 'Generated Book subject creation') as { subject: { id: string } };
+  const { subject } = admitted(created, 201, 'Generated Book subject creation');
+  if (!subject.id || subject.type !== 'schema:Book' || subject.labels.en !== subjectTitle)
+    throw new Error('Generated Book creation returned a different Subject');
   return {
-    board,
+    placeId,
     author,
     authorAccountId: credential.accountId,
-    subjectId: data.subject.id,
+    subjectId: subject.id,
     subjectTitle,
     member: nativeKernelClient(stack, 'bob', memberCredential.authorization),
     memberAccountId: memberCredential.accountId,
@@ -113,9 +115,9 @@ async function createJourneySubject(stack: NativeWebStack, label: string) {
   };
 }
 
-async function createPost(
+export async function createJourneyPost(
   author: KernelClient,
-  boardId: string,
+  placeId: string,
   subjectId: string | null,
   title: string,
   content: string | DocumentSnapshot,
@@ -125,33 +127,39 @@ async function createPost(
   const body = typeof content === 'string' ? fromPlainText(content) : content;
   const result = await author.threads.post(
     {
-      boardId,
+      placeId,
       title,
       body,
       licence,
+      // Studio drafts keep editable references, including the opening awaiting its first Book binding.
       subjectIds: subjectId === null ? [] : [subjectId],
       visibility,
     },
     { headers: { 'idempotency-key': JSON.stringify(randomUUID()) } },
   );
-  const data = admitted(result, 201, `Generated ${visibility} manuscript creation`) as {
-    thread: {
-      id: string;
-      firstPost: {
-        availability: string;
-        id: string;
-        revisionId: string;
-        sha256: string;
-      };
-    };
-  };
-  const post = data.thread.firstPost;
-  if (post.availability !== 'available') throw new Error(`Generated manuscript ${title} has no saved body`);
+  const { thread } = admitted(result, 201, `Generated ${visibility} manuscript creation`);
+  const post = thread.firstPost;
+  const matchesSubject = (ids: readonly string[]) =>
+    subjectId === null ? ids.length === 0 : ids.length === 1 && ids[0] === subjectId;
+  if (
+    thread.placeId !== placeId ||
+    thread.kind !== 'discussion' ||
+    thread.availability !== 'available' ||
+    thread.visibility !== visibility ||
+    thread.title !== title ||
+    !matchesSubject(thread.subjectIds) ||
+    post.availability !== 'available' ||
+    post.threadId !== thread.id ||
+    post.authorId !== thread.authorId ||
+    post.visibility !== visibility ||
+    !matchesSubject(post.subjectIds)
+  )
+    throw new Error(`Generated manuscript ${title} returned a different opening or post`);
   if (post.sha256 !== digest(body))
     throw new Error(`Generated manuscript ${title} digest differs from its source bytes`);
   return {
     title,
-    threadId: data.thread.id,
+    threadId: thread.id,
     postId: post.id,
     revisionId: post.revisionId,
     sha256: post.sha256,
@@ -164,43 +172,36 @@ export async function createHostedBookJourneySeed(
   label = 'Private draft journey',
 ): Promise<HostedBookJourneySeed> {
   const base = await createJourneySubject(stack, label);
-  const opening = await createPost(
+  const opening = await createJourneyPost(
     base.author,
-    base.board.boardId,
+    base.placeId,
     base.subjectId,
     `${label} · Book opening`,
     'At the last ferry of the evening, Mara found a brass lantern still warm from the crossing.',
   );
-  const chapterOne = await createPost(
+  const chapterOne = await createJourneyPost(
     base.author,
-    base.board.boardId,
+    base.placeId,
     base.subjectId,
     `${label} · Chapter one draft`,
     'Mara counted the lights along the harbor while the tide carried the ferry home.',
   );
-  const chapterTwo = await createPost(
+  const chapterTwo = await createJourneyPost(
     base.author,
-    base.board.boardId,
+    base.placeId,
     base.subjectId,
     `${label} · Chapter two draft`,
     'At dawn, the ferryman left a map beneath the lantern for the next traveler.',
   );
-  const chapterFrench = await createPost(
+  const chapterFrench = await createJourneyPost(
     base.author,
-    base.board.boardId,
+    base.placeId,
     base.subjectId,
     `${label} · French chapter draft`,
     'Mara regardait les lanternes du port pendant que le dernier bac rentrait à la maison.',
   );
   return {
-    subjectId: base.subjectId,
-    subjectTitle: base.subjectTitle,
-    boardId: base.board.boardId,
-    authorAccountId: base.authorAccountId,
-    memberAccountId: base.memberAccountId,
-    author: base.author,
-    member: base.member,
-    anonymous: base.anonymous,
+    ...base,
     opening,
     chapterOne,
     chapterTwo,
@@ -215,9 +216,9 @@ export async function createUnlinkedHostedBookJourneySeed(stack: NativeWebStack)
   if (subjectRoute === null) throw new Error('The journey Subject has no native home');
 
   for (let attempt = 0; attempt < 4; attempt++) {
-    const opening = await createPost(
+    const opening = await createJourneyPost(
       base.author,
-      base.board.boardId,
+      base.placeId,
       null,
       `${label} · Opening ${attempt + 1}`,
       'At dusk, Nia untied the boat and waited for the tide to turn.',
@@ -226,9 +227,9 @@ export async function createUnlinkedHostedBookJourneySeed(stack: NativeWebStack)
     if (openingRoute === null) throw new Error('The journey opening has no native home');
     if (partitionOf(openingRoute) === partitionOf(subjectRoute)) continue;
 
-    const chapter = await createPost(
+    const chapter = await createJourneyPost(
       base.author,
-      base.board.boardId,
+      base.placeId,
       base.subjectId,
       `${label} · Chapter draft`,
       'Nia followed the channel markers until the painted boathouse came into view.',
@@ -270,17 +271,17 @@ export async function createPrepublishedReaderControl(
   const publicationTitle = options.publicationTitle ?? 'Prepublished reader control';
   const chapterTitle = options.chapterTitle ?? 'Control chapter · Beside the harbor steps';
   const base = await createJourneySubject(stack, publicationTitle);
-  const opening = await createPost(
+  const opening = await createJourneyPost(
     base.author,
-    base.board.boardId,
+    base.placeId,
     base.subjectId,
     `${publicationTitle} · Book record`,
     'This one-chapter control exists only to exercise the mounted reader after a separate author journey.',
     'published',
   );
-  const chapter = await createPost(
+  const chapter = await createJourneyPost(
     base.author,
-    base.board.boardId,
+    base.placeId,
     base.subjectId,
     `${publicationTitle} · Chapter draft`,
     chapterBody,
@@ -293,9 +294,9 @@ export async function createPrepublishedReaderControl(
     ? {
         occurrenceId: await hostedOccurrenceId(opening.postId, randomUUID()),
         title: options.nextChapter.title,
-        post: await createPost(
+        post: await createJourneyPost(
           base.author,
-          base.board.boardId,
+          base.placeId,
           base.subjectId,
           `${publicationTitle} · Next chapter draft`,
           options.nextChapter.body,

@@ -980,6 +980,13 @@ export const prepareKnowledgeOrganizationVisit = createServerFn({ method: 'POST'
 
 const notebookFetch = { cache: 'no-store', redirect: 'manual' } as const;
 
+function notebookCommandOptions(identity: Identity, idempotencyKey: string) {
+  return {
+    headers: { authorization: identity.authorization, 'idempotency-key': JSON.stringify(idempotencyKey) },
+    fetch: notebookFetch,
+  };
+}
+
 export const readKnowledgeNotebookMetadataVisit = createServerFn({ method: 'POST' })
   .validator((value: unknown) => {
     if (!record(value)) throw new Error('Invalid Knowledge notebook metadata read');
@@ -1040,21 +1047,13 @@ export const renameKnowledgeNotebookVisit = createServerFn({ method: 'POST' })
     const identity = await commandIdentity(data.binding);
     if ('state' in identity) return { state: identity.state };
     try {
-      const result = await kernelClient()
-        .knowledge.notebooks({ id: data.notebookId })
-        .$rename.post(
-          {
-            title: data.title,
-            expectedMetadataRevisionId: data.expectedMetadataRevisionId,
-          },
-          {
-            headers: {
-              authorization: identity.authorization,
-              'idempotency-key': JSON.stringify(data.binding.idempotencyKey),
-            },
-            fetch: notebookFetch,
-          },
-        );
+      const result = await kernelClient().knowledge.notebooks({ id: data.notebookId }).$rename.post(
+        {
+          title: data.title,
+          expectedMetadataRevisionId: data.expectedMetadataRevisionId,
+        },
+        notebookCommandOptions(identity, data.binding.idempotencyKey),
+      );
       if (!result.response || result.status >= 500 || result.status === 409) return { state: 'uncertain' };
       if (result.status === 401 || result.status === 403) return { state: 'denied' };
       if (result.status === 404) return { state: 'not-found' };
@@ -1291,13 +1290,7 @@ export const changeKnowledgeCollaborator = createServerFn({ method: 'POST' })
       .accounts({ accountId: identity.viewer })
       .knowledge.notebooks({ notebookId: data.notebookId })
       .collaborators({ collaboratorId: data.accountId });
-    const options = {
-      headers: {
-        authorization: identity.authorization,
-        'idempotency-key': JSON.stringify(data.binding.idempotencyKey),
-      },
-      fetch: notebookFetch,
-    };
+    const options = notebookCommandOptions(identity, data.binding.idempotencyKey);
     try {
       const result =
         data.role === null ? await member.delete(undefined, options) : await member.put({ role: data.role }, options);
@@ -1390,10 +1383,7 @@ export const reviseKnowledgeCollaborativeHead = createServerFn({ method: 'POST' 
       const result = await kernelClient()
         .knowledge.notebooks({ id: data.notebookId })
         .collaboration.documents({ documentId: data.documentId })
-        .patch(knowledgeRevisionBody(data), {
-          headers: { authorization: identity.authorization, 'idempotency-key': JSON.stringify(data.idempotencyKey) },
-          fetch: notebookFetch,
-        });
+        .patch(knowledgeRevisionBody(data), notebookCommandOptions(identity, data.idempotencyKey));
       return admitKnowledgeRevisionResult(result);
     } catch (error) {
       return isPlatformClosedError(error)

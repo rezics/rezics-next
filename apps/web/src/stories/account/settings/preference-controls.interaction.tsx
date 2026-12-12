@@ -11,9 +11,17 @@ let notificationMode = false;
 
 type Story = StoryObj;
 
+export async function chooseVisibility(trigger: HTMLElement, label: string) {
+  await expect(trigger).toHaveAttribute('data-slot', 'select-trigger');
+  await userEvent.click(trigger);
+  const list = await within(trigger.ownerDocument.body).findByRole('listbox');
+  await userEvent.click(within(list).getByRole('option', { name: label }));
+  await waitFor(() => expect(trigger).toHaveTextContent(label));
+}
+
 async function comfortableControls(region: HTMLElement) {
   const controls = [
-    ...region.querySelectorAll<HTMLElement>('[data-slot="button"], [data-slot="native-select"]'),
+    ...region.querySelectorAll<HTMLElement>('[data-slot="button"], [data-slot="select-trigger"]'),
   ].filter((control) => !control.hidden);
   await expect(controls.length).toBeGreaterThan(0);
   for (const control of controls) {
@@ -47,7 +55,7 @@ export const preferenceControls: Story = {
       const url = new URL(request.url);
       if (
         url.origin === 'http://kernel.local' &&
-        /^\/v1\/(accounts\/[^/]+\/(preferences|collections)|collections\/[^/]+)$/.test(url.pathname)
+        /^\/v1\/(accounts\/[^/]+\/preferences|collections(?:\/[^/]+)?)$/.test(url.pathname)
       ) {
         requests.push({
           method: request.method,
@@ -104,7 +112,7 @@ export const preferenceControls: Story = {
     await expect(writes()).toHaveLength(2);
 
     notificationMode = true;
-    await selectSettingsCategory(context.canvasElement, m.settings_notifications_heading());
+    await selectSettingsCategory(context.canvasElement, m.settings_notifications_heading(), 'keyboard');
     const noticesElement = await view.findByRole('region', { name: m.inbox_notification_preferences() });
     const notices = within(noticesElement);
     await expect(notices.getByRole('heading', { name: m.settings_notifications_heading() })).toHaveFocus();
@@ -128,7 +136,7 @@ export const preferenceControls: Story = {
     await expect(writes()).toHaveLength(3);
     await expect(reads()).toHaveLength(initialReads + 1);
     // Real category navigation retains the unresolved original and later draft, without additional reads.
-    await selectSettingsCategory(context.canvasElement, m.settings_reading_heading());
+    await selectSettingsCategory(context.canvasElement, m.settings_reading_heading(), 'keyboard');
     await expect(spoiler).toBeChecked();
     await expect(suitability).not.toBeChecked();
     await expect(reading.getByRole('heading', { name: m.settings_reading_heading() })).toHaveFocus();
@@ -164,26 +172,27 @@ export const preferenceControls: Story = {
     await privacy.findByText(m.settings_automatic_save_help());
     await expect(reads()).toHaveLength(initialReads + 3);
     const pageRead = reads().at(-1)!;
-    await expect(pageRead.path).toBe('/v1/accounts/story-viewer/collections');
+    await expect(pageRead.path).toBe('/v1/collections');
+    await expect(new URLSearchParams(pageRead.search).get('curatorAccountId')).toBe('story-viewer');
+    await expect(new URLSearchParams(pageRead.search).get('ownerManagement')).toBe('true');
     await expect(new URLSearchParams(pageRead.search).get('limit')).toBe('20');
     await expect(pageRead.key).toBeNull();
     const savedRow = privacy.getByRole('link', { name: 'Books to revisit' }).closest('li');
     const conflictRow = privacy.getByRole('link', { name: /unusually long Collection title/ }).closest('li');
     if (!savedRow || !conflictRow) throw new Error('Owner Collection rows missing');
     const select = within(savedRow).getByRole('combobox');
-    await expect(select).toHaveAttribute('data-slot', 'native-select');
     await expect(select.closest('[data-slot="list-row-control"]')).not.toBeNull();
     await expect(select).toHaveAccessibleDescription(
       m.settings_privacy_current({ visibility: m.settings_privacy_private() }),
     );
-    await userEvent.selectOptions(select, 'unlisted');
+    await chooseVisibility(select, m.settings_privacy_unlisted());
     await within(savedRow).findByText(m.settings_saved());
     await expect(writes()).toHaveLength(6);
     await expect(writes()[5]!.path).toBe('/v1/collections/settings-collection-1');
     await expect(JSON.parse(writes()[5]!.body)).toEqual({ revision: 3, visibility: 'unlisted' });
     await expect(writes()[5]!.key).toBeTruthy();
     await expect(reads()).toHaveLength(initialReads + 3);
-    await userEvent.selectOptions(within(conflictRow).getByRole('combobox'), 'private');
+    await chooseVisibility(within(conflictRow).getByRole('combobox'), m.settings_privacy_private());
     await within(conflictRow).findByText(m.settings_privacy_conflict_text());
     await comfortableControls(privacyElement);
     await expect(writes()).toHaveLength(7);
@@ -191,7 +200,10 @@ export const preferenceControls: Story = {
     await expect(JSON.parse(writes()[6]!.body)).toEqual({ revision: 9, visibility: 'private' });
     await expect(reads()).toHaveLength(initialReads + 3);
     await userEvent.click(within(conflictRow).getByRole('button', { name: m.settings_privacy_reload_row() }));
-    await waitFor(() => expect(within(conflictRow).getByRole('combobox')).toHaveValue('public'));
+    await within(conflictRow).findByText(m.settings_privacy_review_title());
+    await expect(within(conflictRow).getByRole('combobox')).toHaveTextContent(m.settings_privacy_private());
+    await userEvent.click(within(conflictRow).getByRole('button', { name: m.settings_privacy_use_current() }));
+    await expect(within(conflictRow).getByRole('combobox')).toHaveTextContent(m.settings_privacy_public());
     await expect(within(conflictRow).queryByRole('alert')).toBeNull();
     await within(conflictRow).findByText(m.settings_privacy_current({ visibility: m.settings_privacy_public() }));
     await expect(reads()).toHaveLength(initialReads + 4);

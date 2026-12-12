@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
+import classics from '../../../fixtures/literature/classics.json';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import { prepareClassicBookFixture } from '../src/kernel/fake/classic-books';
 import { recordedBookState } from '../src/kernel/fake/library-entry-states';
 import { QUESTION } from '../src/ratings/question-ids';
-import { classicBook, classicBooks } from '../src/kernel/fixtures/classic-books';
+import { classicBook, classicBooks, classicSubjectRead } from '../src/kernel/fixtures/classic-books';
 
 const client = () => createKernelClient('https://kernel.invalid', { fetch: createStoryRecordedKernelFetch() });
 
@@ -37,6 +38,37 @@ test('the four classic subjects use the installed Book route and serve their sou
     expect(exact.status).toBe(200);
     expect(exact.data?.document.digest).toBe(synopsis.digest);
   }
+});
+
+test('a localized family keyword opens all four classics and the historical genre opens only War and Peace', async () => {
+  const kernel = client();
+  const { familyRelationships: family, historicalFiction: history } = classics.concepts;
+  async function works(id: string, property: string) {
+    const result = await kernel.subjects({ id }).links.get({ query: { property, limit: 12 } });
+    expect(result.status).toBe(200);
+    return result.data!.links.map(({ subject }) => subject).sort();
+  }
+
+  for (const concept of Object.values(classics.concepts)) {
+    const { subject, related } = classicSubjectRead(concept.id, 'zh-Hant');
+    expect(subject.statements['skos:inScheme']).toMatchObject([{ value: { content: concept.scheme } }]);
+    expect(related[concept.scheme]).toMatchObject({ type: 'skos:ConceptScheme' });
+    expect(await works(concept.id, concept.property)).toEqual(concept.works.toSorted());
+  }
+  for (const book of classicBooks) {
+    const { subject, related } = classicSubjectRead(book.id, 'zh-Hant');
+    expect(related[family.id]).toMatchObject({ label: { value: '家庭關係', language: 'zh-Hant' } });
+    expect(subject.statements['schema:keywords']).toContainEqual(
+      expect.objectContaining({
+        value: { type: 'value', content: family.id },
+        references: [expect.objectContaining({ hash: book.source })],
+      }),
+    );
+  }
+  expect(await works(family.id, 'schema:keywords')).toEqual(classicBooks.map(({ id }) => id).sort());
+  expect(await works(history.id, 'schema:genre')).toEqual([classicBook('war-and-peace').id]);
+  expect(await works(history.id, 'schema:keywords')).toEqual([]);
+  expect(await works(family.id, 'schema:genre')).toEqual([]);
 });
 
 test('all 120 Cheng–Jia chapters have stable ordered CreativeWork membership across native pages', async () => {

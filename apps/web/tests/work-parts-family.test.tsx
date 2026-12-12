@@ -1,3 +1,4 @@
+import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
@@ -14,7 +15,7 @@ async function mounted(
     host: HTMLElement;
     render: (node: ReactNode) => Promise<void>;
     click: (name: string, scope?: ParentNode) => Promise<void>;
-    change: (select: HTMLSelectElement, value: string) => Promise<void>;
+    change: (select: HTMLButtonElement, value: string) => Promise<void>;
     input: (element: HTMLInputElement, value: string) => Promise<void>;
     until: (predicate: () => boolean) => Promise<void>;
   }) => Promise<void>,
@@ -66,12 +67,7 @@ async function mounted(
         expect(button.disabled).toBe(false);
         await act(async () => button.click());
       },
-      change: async (select, value) => {
-        await act(async () => {
-          select.value = value;
-          select.dispatchEvent(new window.Event('change', { bubbles: true }));
-        });
-      },
+      change: chooseSelect,
       input: async (element, value) => {
         await act(async () => {
           Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(element, value);
@@ -155,7 +151,7 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
       ),
     );
     const panels = [...host.querySelectorAll<HTMLElement>('article')];
-    const controls = panels.map((panel) => panel.querySelector<HTMLSelectElement>('select')!);
+    const controls = panels.map((panel) => selectTrigger(panel));
     expect(controls[0]!.id).not.toBe(controls[1]!.id);
     for (const [index, panel] of panels.entries()) {
       const label = panel.querySelector<HTMLLabelElement>('label')!;
@@ -175,14 +171,17 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
         expect(host.ownerDocument.activeElement).toBe(control);
       }
     }
+    await click(m.work_parts_add(), panels[0]);
+    expect(host.ownerDocument.activeElement?.textContent).toBe(m.work_parts_add());
+    expect(panels[0]!.contains(host.ownerDocument.activeElement)).toBe(true);
     const leftInitial = ready(left.snapshot());
     const alternative = leftInitial.streams.find(
       (stream) => stream.direction === 'inverse' && stream.key !== leftInitial.stream!.key,
     )!;
     expect(alternative).toBeDefined();
     await change(controls[0]!, alternative.key);
-    await until(() => controls[0]!.value === alternative.key);
-    expect(controls[1]!.value).toBe(leftInitial.stream!.key);
+    await until(() => selectValue(controls[0]!) === alternative.key);
+    expect(selectValue(controls[1]!)).toBe(leftInitial.stream!.key);
     expect(right.calls).toHaveLength(0);
     expect(left.calls).toHaveLength(2);
     expect(left.calls[1]!.query).toMatchObject({ property: alternative.property, language: 'en', limit: '20' });
@@ -192,6 +191,8 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
     await click(m.work_parts_correct(), panels[0]);
     const correction = panels[0]!.querySelector(':scope > div > section > details > summary')!;
     expect(correction).not.toBeNull();
+    await click(m.rw_relations_draft({ number: '1' }), panels[0]);
+    expect(host.ownerDocument.activeElement).toBe(correction.closest('section'));
     expect(panels[1]!.querySelector(':scope > div > section > details > summary')).toBeNull();
     expect(left.calls).toHaveLength(4); // Opening a correction is local; opening the editor is deliberate.
     expect(right.calls).toHaveLength(0);

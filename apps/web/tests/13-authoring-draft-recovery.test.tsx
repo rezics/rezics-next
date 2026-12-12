@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { publicationWritingScope } from '../src/threads/publication-writing-scope';
 import { dirname } from 'node:path';
 import { act } from 'react';
 import { documentText, fromPlainText } from '@rezics/document';
@@ -88,6 +89,19 @@ function harness(storage = new MemoryStorage()) {
     pending: () => Boolean(queued),
   };
 }
+
+test('a browser publication copy only loads for its exact account and post kind', () => {
+  const h = harness();
+  const placeId = '00000000-0000-8000-8000-000000000000';
+  const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
+  const discussion = publicationWritingScope({ kind: 'discussion', placeId, subjectId }, [])!;
+  const review = publicationWritingScope({ kind: 'review', placeId, subjectId }, [])!;
+  const original = saved(h.store.save(actor, discussion, payload(), null));
+  expect(h.store.load(actor, discussion)?.revision).toBe(original.revision);
+  expect(h.store.load(actor, review)).toBeNull();
+  expect(h.store.load('other-account', discussion)).toBeNull();
+  expect(h.store.load(actor, { kind: 'thread', boardId: placeId, subjects: [subjectId] })).toBeNull();
+});
 
 test('explicit choice, one idle save, exact restore/discard, refusal and success keep commands out of browser storage', () => {
   const h = harness();

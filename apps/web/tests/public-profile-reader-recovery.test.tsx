@@ -130,7 +130,9 @@ for (const view of ['overview', 'posts'] as const) {
       await waitForStatus('unavailable');
       expect(status().textContent).toContain('unavailable');
       safe();
-      const publicLink = host.querySelector<HTMLAnchorElement>('[data-slot="view-tabs"] a[href]')!;
+      const publicLink = host.querySelector<HTMLAnchorElement>(
+        view === 'posts' ? '[data-slot="view-heading"] a[href]' : '[data-slot="view-tabs"] a[href]',
+      )!;
       expect(publicLink).not.toBeNull();
       const recovery = host.querySelector('[data-slot="contribution-return-recovery"]');
       if (view === 'posts') expect(recovery).not.toBeNull();

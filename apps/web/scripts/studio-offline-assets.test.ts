@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { build } from 'vite';
@@ -140,6 +141,10 @@ test('the Website keeps one client entry while Studio publishes a scoped offline
     expect(String(changed.source).match(/const cacheName = .*;/)?.[0]).not.toBe(
       script.match(/const cacheName = .*;/)?.[0],
     );
+
+    const otherLocale = createRequire(pickerData).resolve('emojibase-data/ja/data.json');
+    await writeFile(join(offline, 'chapter.ts'), `export { default } from ${JSON.stringify(otherLocale)};`);
+    await expect(packageWebsite()).rejects.toThrow('Unexpected Studio offline emoji locale: ja');
   } finally {
     await rm(root, { recursive: true, force: true });
   }

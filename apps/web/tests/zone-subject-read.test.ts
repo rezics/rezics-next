@@ -168,3 +168,38 @@ test('Zone member pages retain the exact recorded subject and related facts acro
     }
   }
 });
+
+test('Book selection travels in the route body on preparation and restart and cannot supply extra authority', async () => {
+  const selection = {
+    tabs: { shelf: 'fiction' },
+    filters: [{ node: 'fiction', property: 'schema:genre' as const, scheme: zoneId, concept: subjectId }],
+  };
+  const input = { id: zoneId, locale: 'zh-Hant', target: { route: 'works' }, selection, cursor: 'expired' };
+  expect(validateZonePageInput(input)).toEqual(input);
+  for (const invalid of [
+    { target: { subject: subjectId } },
+    { selection: { ...selection, viewer: subjectId } },
+    { selection: { filters: [{ ...selection.filters[0], source: zoneId }] } },
+    { selection: { tabs: { shelf: '../fiction' } } },
+    { selection: { filters: [{ ...selection.filters[0], concept: 'label' }] } },
+  ])
+    expect(() => validateZonePageInput({ ...input, ...invalid })).toThrow();
+  const sent: unknown[] = [];
+  const client = createKernelClient('https://kernel.example.test', {
+    fetch: (async (resource, init) => {
+      const request = new Request(resource, init);
+      const cursor = new URL(request.url).searchParams.get('cursor');
+      sent.push([cursor, await request.json()]);
+      if (cursor === 'expired') return Response.json({ code: 'stale_cursor' }, { status: 409 });
+      if (!cursor) return Response.json({ next: 'preparation-2' }, { status: 202 });
+      return Response.json({ code: 'not_found' }, { status: 404 });
+    }) as typeof fetch,
+  });
+  expect(await readZonePageForRoute(client, input)).toEqual({ kind: 'missing' });
+  const body = { target: input.target, languages: [input.locale], selection };
+  expect(sent).toEqual([
+    ['expired', body],
+    [null, body],
+    ['preparation-2', body],
+  ]);
+});

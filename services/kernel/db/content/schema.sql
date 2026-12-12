@@ -2666,6 +2666,29 @@ CREATE TABLE content.hosted_chapter_purchase_binding (
 
 
 --
+-- Name: hosted_chapter_release; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.hosted_chapter_release (
+    route integer NOT NULL,
+    catalogue_id uuid NOT NULL,
+    set_id uuid NOT NULL,
+    occurrence_id uuid NOT NULL,
+    language text NOT NULL COLLATE pg_catalog."C",
+    first_publication_id uuid,
+    released_at timestamp with time zone,
+    candidate_generation_id uuid,
+    candidate_sequence bigint,
+    namespace_id uuid,
+    CONSTRAINT hosted_chapter_release_check CHECK (((released_at IS NULL) = (first_publication_id IS NULL))),
+    CONSTRAINT hosted_chapter_release_check1 CHECK (((candidate_generation_id IS NULL) = (candidate_sequence IS NULL))),
+    CONSTRAINT hosted_chapter_release_check2 CHECK (((released_at IS NOT NULL) OR (candidate_generation_id IS NOT NULL) OR (namespace_id IS NOT NULL))),
+    CONSTRAINT hosted_chapter_release_language_check CHECK ((length(language) <= 63)),
+    CONSTRAINT hosted_chapter_release_released_at_check CHECK (isfinite(released_at))
+);
+
+
+--
 -- Name: hosted_migration_input; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -3320,6 +3343,20 @@ CREATE TABLE content.hosted_publication_staging_target (
     CONSTRAINT hosted_publication_staging_target_body_sha256_check CHECK ((octet_length(body_sha256) = 32)),
     CONSTRAINT hosted_publication_staging_target_check CHECK (((thread_id IS NOT NULL) AND (post_id IS NOT NULL) AND (target_revision_id IS NOT NULL))),
     CONSTRAINT hosted_publication_staging_target_observed_at_check CHECK (isfinite(observed_at))
+);
+
+
+--
+-- Name: hosted_serial_start; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.hosted_serial_start (
+    route integer NOT NULL,
+    catalogue_id uuid NOT NULL,
+    language text NOT NULL COLLATE pg_catalog."C",
+    set_id uuid NOT NULL,
+    occurrence_id uuid NOT NULL,
+    publication_id uuid
 );
 
 
@@ -6446,6 +6483,14 @@ ALTER TABLE ONLY content.hosted_chapter_purchase_binding
 
 
 --
+-- Name: hosted_chapter_release hosted_chapter_release_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.hosted_chapter_release
+    ADD CONSTRAINT hosted_chapter_release_pkey PRIMARY KEY (route, catalogue_id, set_id, language, occurrence_id);
+
+
+--
 -- Name: hosted_migration_input hosted_migration_input_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -6683,6 +6728,14 @@ ALTER TABLE ONLY content.hosted_publication_staging_step
 
 ALTER TABLE ONLY content.hosted_publication_staging_target
     ADD CONSTRAINT hosted_publication_staging_target_pkey PRIMARY KEY (route, catalogue_id, stage_id, thread_id, post_id, target_revision_id, body_sha256);
+
+
+--
+-- Name: hosted_serial_start hosted_serial_start_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.hosted_serial_start
+    ADD CONSTRAINT hosted_serial_start_pkey PRIMARY KEY (route, catalogue_id, language, set_id);
 
 
 --
@@ -8207,6 +8260,34 @@ CREATE INDEX hosted_publication_staging_input_pending ON content.hosted_publicat
 
 
 --
+-- Name: hosted_release_candidate; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX hosted_release_candidate ON content.hosted_chapter_release USING btree (route, catalogue_id, candidate_generation_id, occurrence_id, candidate_sequence) WHERE (candidate_generation_id IS NOT NULL);
+
+
+--
+-- Name: hosted_release_first; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX hosted_release_first ON content.hosted_chapter_release USING btree (route, catalogue_id, occurrence_id, language, released_at);
+
+
+--
+-- Name: hosted_release_language; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX hosted_release_language ON content.hosted_chapter_release USING btree (route, catalogue_id, namespace_id, occurrence_id, language) WHERE (namespace_id IS NOT NULL);
+
+
+--
+-- Name: hosted_release_order; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX hosted_release_order ON content.hosted_chapter_release USING btree (route, catalogue_id, set_id, language, released_at DESC, occurrence_id DESC);
+
+
+--
 -- Name: hosted_sibling_root_asof; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -8828,6 +8909,13 @@ CREATE INDEX thread_review_discovery_page_idx ON content.thread USING btree (rou
 --
 
 CREATE INDEX thread_review_discovery_population_idx ON content.thread USING btree (route, thread_id) WHERE (kind = 'review'::text);
+
+
+--
+-- Name: thread_review_discovery_recent_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX thread_review_discovery_recent_idx ON content.thread USING btree (published_at DESC, thread_id) INCLUDE (review_subject_id) WHERE ((kind = 'review'::text) AND review_live AND (availability = 'available'::text) AND (visibility = 'published'::text) AND (published_at IS NOT NULL));
 
 
 --
@@ -10113,6 +10201,54 @@ ALTER TABLE ONLY content.hosted_publication_staging_step
 
 ALTER TABLE ONLY content.hosted_publication_staging_target
     ADD CONSTRAINT hosted_publication_staging_tar_route_catalogue_id_stage_id_fkey FOREIGN KEY (route, catalogue_id, stage_id) REFERENCES content.hosted_publication_staging(route, catalogue_id, stage_id);
+
+
+--
+-- Name: hosted_chapter_release hosted_release_candidate_fk; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.hosted_chapter_release
+    ADD CONSTRAINT hosted_release_candidate_fk FOREIGN KEY (route, catalogue_id, candidate_generation_id, occurrence_id, candidate_sequence) REFERENCES content.hosted_occurrence_state_version(route, catalogue_id, generation_id, occurrence_id, sequence) ON DELETE CASCADE;
+
+
+--
+-- Name: hosted_chapter_release hosted_release_language_fk; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.hosted_chapter_release
+    ADD CONSTRAINT hosted_release_language_fk FOREIGN KEY (route, catalogue_id, namespace_id, occurrence_id, language) REFERENCES content.hosted_chapter_language_snapshot(route, catalogue_id, namespace_id, occurrence_id, language) ON DELETE CASCADE;
+
+
+--
+-- Name: hosted_chapter_release hosted_release_occurrence_fk; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.hosted_chapter_release
+    ADD CONSTRAINT hosted_release_occurrence_fk FOREIGN KEY (route, catalogue_id, occurrence_id) REFERENCES content.hosted_occurrence(route, catalogue_id, occurrence_id);
+
+
+--
+-- Name: hosted_chapter_release hosted_release_publication_fk; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.hosted_chapter_release
+    ADD CONSTRAINT hosted_release_publication_fk FOREIGN KEY (route, catalogue_id, first_publication_id) REFERENCES content.hosted_version_revision(route, catalogue_id, revision_id);
+
+
+--
+-- Name: hosted_serial_start hosted_serial_start_publication_fk; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.hosted_serial_start
+    ADD CONSTRAINT hosted_serial_start_publication_fk FOREIGN KEY (route, catalogue_id, publication_id) REFERENCES content.hosted_version_revision(route, catalogue_id, revision_id);
+
+
+--
+-- Name: hosted_serial_start hosted_serial_start_release_fk; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.hosted_serial_start
+    ADD CONSTRAINT hosted_serial_start_release_fk FOREIGN KEY (route, catalogue_id, set_id, language, occurrence_id) REFERENCES content.hosted_chapter_release(route, catalogue_id, set_id, language, occurrence_id) ON DELETE CASCADE;
 
 
 --

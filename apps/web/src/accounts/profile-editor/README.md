@@ -1,9 +1,25 @@
 # Account-specific profile editor
 
-The route is `/accounts/$accountId/profile` (localized URL: `/{locale}/accounts/{immutableAccountId}/profile`).
-Performance can link its existing account/organization management detail to this route using the selected account's
-immutable ID. `accountProfileHref` in `address.ts` supplies that exact URL. A management DTO is selection only and
-does not imply permission to edit. No handle or attribution/operator link supplies authority.
+Settings opens `/{locale}/accounts/{immutableAccountId}/profile` through `accountProfileHref` only after
+checking the selected account's Profile action. The read-only management page offers that account's Settings
+options. Membership and Auth actions supply no Profile grant. The editor has one return to the same
+`/settings?managedAccount={immutableAccountId}#account` through the shared departure decision. A direct visit
+uses that same return. Keep verification, credentials and the account directory out of the editor.
+
+On desktop and phone show the current name, managed status and inspectable immutable ID above the form.
+The native editable read alone supplies the public handle. A canonical handle opens the published page
+separately so editing can resume in place. Only the signed-in subject can open the existing signed-out
+visitor preview. All admitted targets, including handleless accounts, can preview local changes independently.
+The [Accounts comparison](../../../../../docs/research/accounts-design-agents-profiles.md#existing-research-and-primary-source-additions)
+(2026-10-31) distinguishes GitHub's authenticated edits from public reads and Mastodon's public markings
+from authority. Here a draft, a published address and an approved change have three different sources.
+
+Keep the profile and public activity forms on one mounted editor. A keyboard jump reaches the activity
+choices without losing text or an image selection. Confirm the current target and only the selected changes,
+including cleared fields and lists being hidden. Cancellation resumes the initiating control. An uncertain
+save can show its original changes separately from later edits while the current read remains admitted.
+If the read fails or access ends, withdraw identity, previews and change details together. Review adds no
+reads or persistent storage and examines at most five links, four public lists and one speaker choice.
 
 The browser creates a new editor per target, viewer and session CSRF identity, without a shared profile cache.
 Each committed browser session result or query-client replacement retires the previous editor, even when viewer
@@ -31,8 +47,6 @@ The shared editor takes `SettingsAmbient` from composition (`SettingsAmbientProv
 adapter and does not acquire `Date.now` or UUIDs in the constructor. Session observation identity uses `ambient.id()`.
 Missing real `KERNEL_ORIGIN` is unavailable, including development; the editor never consumes the fake kernel.
 
-Integration acceptance remains the contract's web suite and native authority oracles. Web owns visual review.
-
 Profile reads and saves use Web’s ten-second deadline through headers and body decoding, composed with caller cancellation; a timed-out PATCH retains its exact command and draft for explicit recovery, and only a fresh account-bound read confirms current state.
 
 Settings owns the consumed account capability in `settings/ports/accounts.ts`; its ordinary route binds this feature's
@@ -40,8 +54,9 @@ exact-account address, without importing this page into Settings. The delegated 
 presentation through `settings/ports/profile-editor-view.ts`. The editor, private reads and writes consume only the
 narrow `settings/ports/profile-editor.ts` owner contract instead of Settings private cards, navigation or write modules.
 The installed native GET remains authoritative for the selected immutable account and the current actor independently.
-Existing confirmation, current-read recovery and immutable-original tests retain their assertions; composed-capability
-coverage adds no story states. Worker validation is Web typing; integration owns native, browser and growth acceptance.
+The [routed stories](../../stories/account/profile/profile-editor.stories.tsx) exercise a delegated return,
+separate approvals, original retry, denial after acknowledgement, limited fields, long labels and visitor preview.
+Integration owns native, browser and growth acceptance.
 
 `ports.ts` describes the delegated runtime without importing session or request implementations. Route composition
 installs `adapters.ts`, which owns query-client observation identity, committed-session revision, attachment custody and

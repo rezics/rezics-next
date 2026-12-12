@@ -1,27 +1,29 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Link, useNavigate } from '@tanstack/react-router';
-import { sharedRatio, type CoverSubject } from '@rezics/ui/cover';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Cover, sharedRatio, type CoverSubject } from '@rezics/ui/cover';
 import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
 import type { MenuEntry } from '@rezics/ui/menu';
-import { CalendarCheckIcon } from 'lucide-react';
+import { ArrowLeftIcon, CalendarCheckIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { RealmMembership } from './realm-membership';
 import { RealmHomeActions, type RealmFollowSession } from './realm-home-actions';
 import { RealmCharacters } from './realm-community/characters';
 import { RealmDiscussionFeed } from './realm-community/feed';
-import { RealmDiscussionSlowMode, RealmDiscussionWatch } from './realm-community/publication-controls';
+import { RealmDiscussionWatch } from './realm-community/publication-controls';
 import { CommunityFeedLayout, FeedInformationSidebar } from '../features/feed/community-feed-layout';
 import { RealmCommunityTags } from './realm-community/tags';
 import { RealmCommunityPolls } from './realm-community/polls';
 import { usePollDirectoryAdmission } from './realm-community/polls-admission';
-import { RealmViewNavigation } from './realm-community/view-navigation';
-import { realmVisit, realmViewHref } from './realm-community/views';
+import { RealmManagementEntry } from './realm-management/entry';
+import {
+  RealmPageLink,
+  RealmReadingLinks,
+  RealmViewNavigation,
+  type RealmPageNavigation,
+} from './realm-community/view-navigation';
+import { realmVisit } from './realm-community/views';
 import { CommunitySectionNavigation } from './realm-community/navigation';
 import { RealmShelfSection } from './realm-community/shelf-section';
-import { RealmBansPanel } from './realm-bans-panel';
-import { RealmMembersEntry } from './members/entry';
 import type { PublishedSubject, RealmHome, RealmPageData } from './realm-page-model';
-import { RealmSetupEntry, useRealmSetupRead } from './realm-setup-page';
 import { useShelfList } from './realm-queries';
 import {
   nativeHomeBinding,
@@ -35,9 +37,6 @@ import {
   useShelfContinuationFocus,
   usePublicationControls,
 } from './publication-controls-view';
-import { ContainerLifecyclePanel } from './container-lifecycle-controls';
-import type { ContainerLifecycleAdapter } from './container-lifecycle';
-import { RealmAppearancePanel } from './realm-presentation-panel';
 import { RealmClaimPanel } from './realm-claim-panel';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import {
@@ -47,11 +46,9 @@ import {
   type RealmClaimSnapshot,
 } from './realm-claim';
 import { RealmHomeDetails, RealmHomeHeader } from './realm-home-header';
-import { ReadingScheduleEditor, ReadingScheduleView } from './reading-schedule-view';
+import { ReadingScheduleView } from './reading-schedule-view';
 import { RealmCatalogueCurrent } from './realm-catalogue-current';
-import { Button } from '@rezics/ui/shadcn/button';
-import { CommunityManagementContext, type CommunityManagementOperation } from './community-management';
-import { CommunityQueueLinks, useCommunityModerationAdvice } from '../moderation/community/entry';
+import { useCommunityModerationAdvice } from '../moderation/community/entry';
 import { realmReadingSelection, realmShelfReturn } from './realm-reading-return';
 import type { RealmCompleted, RealmPublicationCompletion } from './realm-community/completion';
 import type { CommunityVisitApplication, RealmShelfTransport } from './contract/visit';
@@ -71,6 +68,60 @@ function subjectTitle(subject: PublishedSubject, locale: string): string {
     subject.labels.en ??
     Object.values(subject.labels)[0] ??
     m.library_subject_unavailable()
+  );
+}
+
+function RealmReadingPreview({
+  application,
+  realm,
+  navigation,
+}: {
+  application: CommunityVisitApplication;
+  realm: RealmHome;
+  navigation: RealmPageNavigation;
+}) {
+  const { locale } = application;
+  function guard(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (!navigation.current()) event.preventDefault();
+  }
+  return (
+    <RealmReadingLinks navigation={navigation}>
+      {realm.published.length ? (
+        <ul className="grid min-w-0 gap-3 px-2 pt-2">
+          {realm.published.slice(0, 2).map((subject) => {
+            const title = subjectTitle(subject, locale);
+            return (
+              <li key={subject.id} className="flex min-w-0 items-center gap-3">
+                <Cover
+                  size="xs"
+                  subject={{ id: subject.id, title, types: subject.types }}
+                  cover={subject.cover}
+                  src={application.coverSrc}
+                  decorative
+                />
+                <div className="min-w-0">
+                  <a
+                    href={application.publicationHref(
+                      { id: subject.id, label: title },
+                      realm.id,
+                      navigation.path,
+                      locale,
+                    )}
+                    className="inline-flex min-h-9 items-center rounded-sm text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
+                    onClick={guard}
+                    onAuxClick={guard}
+                    onContextMenu={guard}
+                  >
+                    {title}
+                  </a>
+                  {subject.typeName ? <p className="text-xs text-muted-foreground">{subject.typeName}</p> : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </RealmReadingLinks>
   );
 }
 
@@ -360,9 +411,6 @@ export function RealmPage(props: {
   application: CommunityVisitApplication;
   page: RealmPageData;
   realmTabs?: boolean;
-  realmManagement?: ReactNode;
-  realmAppearance?: ReactNode;
-  lifecycleAdapter?: ContainerLifecycleAdapter;
   realmClaimAdapter?: RealmClaimAdapter;
   onDiscussionPinsChanged?: () => void;
 }) {
@@ -482,9 +530,6 @@ const currentWithoutLifetime = () => true;
 function RealmHome({
   application,
   page,
-  realmManagement,
-  realmAppearance,
-  lifecycleAdapter,
   realmClaimAdapter,
   onDiscussionPinsChanged,
   viewer,
@@ -497,14 +542,15 @@ function RealmHome({
   shelfGeneration: number;
   visit: ReturnType<typeof realmVisit> | undefined;
 }) {
-  const { localizedHref, initialReturn, readingReturn, readingReturnRef, updateReadingReturn, setReadingReturn } =
-    useRealmReadingReturn(page, visit?.sourceHref ?? application.href, application.locale);
-  const navigate = useNavigate();
+  const { localizedHref, initialReturn, readingReturn, readingReturnRef, updateReadingReturn } = useRealmReadingReturn(
+    page,
+    visit?.sourceHref ?? application.href,
+    application.locale,
+  );
   const pageRoot = useRef<HTMLElement | null>(null);
   const lifetime = useRealmPageLifetime();
   const catalogueRevision = useRef(0);
   const catalogueVersion = catalogueRevision.current;
-  const [realmRestriction, restrictRealm] = useState<{ id: string; state: 'removed' | 'orphaned' } | null>(null);
   const [claim, setClaim] = useState<{
     realmId: string;
     read: RealmClaimRead;
@@ -519,52 +565,16 @@ function RealmHome({
     (read: RealmClaimRead) => {
       catalogueRevision.current++;
       if (realmId) setClaim({ realmId, read, pageSource });
-      if (read.kind === 'ready' && read.snapshot.ownershipState === 'owned') {
-        restrictRealm((previous) => (previous?.state === 'orphaned' && previous.id === realmId ? null : previous));
-      }
     },
     [realmId, pageSource],
   );
-  const onRealmRestriction = useCallback(
-    (state: 'removed' | 'orphaned') => {
-      catalogueRevision.current++;
-      if (!realmId) return;
-      updateReadingReturn(`/${application.locale}/realms/${realmId}`);
-      restrictRealm((previous) =>
-        previous?.id === realmId && previous.state === state ? previous : { id: realmId, state },
-      );
-    },
-    [realmId, updateReadingReturn],
-  );
-  const realmRestricted = realmRestriction?.id === page.realm?.id ? realmRestriction?.state : null;
-  const realmRemoved = realmRestricted === 'removed';
   const readable = claimRead?.kind !== 'denied' && claimRead?.kind !== 'closed';
   const frozen =
     nativeObservation?.viewer.state === 'orphaned' ||
-    realmRestricted === 'orphaned' ||
     (claimRead
       ? claimRead.kind !== 'ready' || claimRead.snapshot.governanceReadOnly
       : page.realm?.continuity?.governanceReadOnly === true);
-  const [managementExpanded, setEntered] = useState(false);
-  const entered = visit ? visit.view === 'settings' : managementExpanded;
-  const managementId = useId();
-  const managementHeadingId = `${managementId}-heading`;
-  const catalogueId = `${managementId}-catalogue`;
-  const managementTrigger = useRef<HTMLButtonElement>(null);
-  const managementHeading = useRef<HTMLHeadingElement>(null);
-  const closeManagement = () => {
-    if (visit) {
-      void navigate({ href: realmViewHref(visit.path, 'home'), resetScroll: false });
-      return;
-    }
-    setEntered(false);
-    managementTrigger.current?.focus();
-  };
-  const [admissions, setAdmissions] = useState<Partial<Record<CommunityManagementOperation, boolean>>>({});
-  const report = useCallback((operation: CommunityManagementOperation, admitted: boolean) => {
-    setAdmissions((previous) => (previous[operation] === admitted ? previous : { ...previous, [operation]: admitted }));
-  }, []);
-  const management = useMemo(() => ({ entered, report }), [entered, report]);
+  const catalogueId = useId();
   const currentReader = useSyncExternalStore(
     lifetime?.subscribe ?? subscribeWithoutLifetime,
     lifetime?.current ?? currentWithoutLifetime,
@@ -572,14 +582,23 @@ function RealmHome({
   );
   const managementReader =
     viewer !== null && currentReader && (!lifetime || lifetime.admission.credentialMode === 'session');
-  const { targets: reportTargets, banRealmId } = useCommunityModerationAdvice({
-    realmId: realmRemoved || !readable ? undefined : realmId,
-    active: managementReader,
-    visit: visit?.sourceHref ?? application.href,
+  const nativeReader =
+    managementReader &&
+    !frozen &&
+    readable &&
+    page.realm.credentialMode === 'session' &&
+    nativeObservation?.viewer.state === 'member';
+  const {
+    targets: reportTargets,
+    banRealmId,
+    discussionRealmId,
+  } = useCommunityModerationAdvice({
+    realmId: readable ? realmId : undefined,
+    active: nativeReader,
+    visit: lifetime?.scopeKey ?? visit?.sourceHref ?? application.href,
   });
   const orphaned =
     nativeObservation?.viewer.state === 'orphaned' ||
-    realmRestricted === 'orphaned' ||
     (claimRead?.kind === 'ready'
       ? claimRead.snapshot.ownershipState === 'orphaned'
       : pageSource?.ownershipState === 'orphaned');
@@ -590,41 +609,16 @@ function RealmHome({
     initialReturn,
     readingReturnRef,
     pageRoot,
-    realmRemoved,
+    realmRemoved: page.realm.presentation?.state === 'hidden',
     orphaned,
     frozen,
     readable,
   });
-  const managementRestricted = realmRemoved || orphaned || !readable;
+  const managementRestricted = frozen || orphaned || !readable;
   const nativeManageAdmitted = nativeObservation?.actions.manage === 'admitted' && !orphaned;
   const nativeBanAdmitted = banRealmId !== null && banRealmId === realmId && !managementRestricted;
-  const showRealmSettings = !nativeObservation || (entered && nativeManageAdmitted);
-  const showRealmBans =
-    !nativeObservation ||
-    (entered && managementReader && !managementRestricted && (nativeBanAdmitted || nativeManageAdmitted));
-  // Native home already decides management admission; setup details belong to the opened workspace.
-  const setup = useRealmSetupRead(
-    page.realm.id,
-    !nativeObservation || (entered && nativeManageAdmitted && !managementRestricted),
-  );
-  const setupAdmitted =
-    !managementRestricted && setup?.kind === 'ready' && Object.values(setup.permitted).some(Boolean);
-  const admitted =
-    managementReader &&
-    (reportTargets.length > 0 ||
-      (nativeObservation
-        ? nativeManageAdmitted || nativeBanAdmitted
-        : setupAdmitted ||
-          (!orphaned && admissions['realm-lifecycle']) ||
-          (!managementRestricted && (admissions.appearance || admissions.bans))));
-  const settingsOpen = entered && (!visit || Boolean(admitted));
-  useEffect(() => {
-    if (settingsOpen && admitted) managementHeading.current?.focus();
-  }, [settingsOpen, admitted]);
   const presentationCurrent =
-    !realmRemoved &&
     readable &&
-    (realmRestricted !== 'orphaned' || pageSource?.governanceReadOnly === true) &&
     (!claimRead ||
       (claimRead.kind === 'ready' && !!pageSource && sameRealmClaimSource(pageSource, claimRead.snapshot)));
   const showCommunity = presentationCurrent && page.realm && page.realm.presentation?.state !== 'hidden';
@@ -632,7 +626,6 @@ function RealmHome({
   const currentView = showViews ? visit?.view : undefined;
   const pollAdmission = usePollDirectoryAdmission(showViews);
   const readingSchedule = showCommunity && managementReader ? page.realm?.readingSchedule : undefined;
-  const scheduleHead = page.realm?.nativeSource?.realm.headRevisionId;
   const verification = page.reportVerification?.sitekey ? page.reportVerification : null;
   const sourceIsCurrent = lifetime ? () => lifetime.current() : undefined;
   const waitingForReader =
@@ -667,9 +660,13 @@ function RealmHome({
       />
     );
   };
-  const { Follow: FollowTargetControl, ResourceAccess: ResourceAccessLink } = application;
+  const { Follow: FollowTargetControl } = application;
   const coverSrc = application.coverSrc;
   const participationReturn = showViews ? localizedRealmHref(application.href, locale) : readingReturn;
+  const returnShelf = realmReadingSelection(readingReturn).node;
+  const returnToShelf =
+    (currentView === 'publications' && returnShelf === 'publications') ||
+    (currentView === 'categories' && returnShelf === 'characters');
   const discussionControls = useMemo(
     () => ({
       key: JSON.stringify([lifetime?.scopeKey, localizedHref, shelfGeneration]),
@@ -677,6 +674,29 @@ function RealmHome({
     }),
     [lifetime, localizedHref, page, shelfGeneration],
   );
+  const navigation =
+    showViews && visit
+      ? {
+          view: visit.view,
+          path: localizedRealmHref(visit.path, locale),
+          polls: currentReader && pollAdmission === 'available',
+          current: discussionControls.isCurrent,
+        }
+      : null;
+  const management =
+    showCommunity && nativeReader && !managementRestricted ? (
+      <RealmManagementEntry
+        realm={page.realm}
+        locale={locale}
+        href={readingReturn !== initialReturn && returnToShelf ? readingReturn : participationReturn}
+        permissions={{
+          manage: nativeManageAdmitted,
+          reports: reportTargets.some((target) => target.kind === 'realm' && target.id === realmId),
+          bans: nativeBanAdmitted,
+          discussions: discussionRealmId === realmId,
+        }}
+      />
+    ) : null;
   const participation = showCommunity ? (
     <RealmHomeActions
       targetId={page.realm.id}
@@ -685,7 +705,17 @@ function RealmHome({
       locale={locale}
       session={followSession}
       moreActions={homeActions}
-      discussionHref={page.realm && currentView === 'home' ? `/${locale}/discussions/new/${page.realm.id}` : undefined}
+      discussion={
+        showViews &&
+        currentReader &&
+        !waitingForReader &&
+        !frozen &&
+        !orphaned &&
+        nativeObservation &&
+        (nativeReader || (followSession === 'signed-out' && page.realm.credentialMode === 'anonymous'))
+          ? { observation: nativeObservation, current: discussionControls.isCurrent }
+          : null
+      }
       discussionWatch={
         showCommunity && page.realm && nativeObservation ? (
           <RealmDiscussionWatch
@@ -697,7 +727,7 @@ function RealmHome({
         ) : null
       }
       membership={
-        page.realm && !realmRemoved && (nativeObservation ? true : readable && !frozen) ? (
+        page.realm && (nativeObservation ? true : readable && !frozen) ? (
           <RealmMembership
             realm={page.realm}
             returnTo={participationReturn}
@@ -713,21 +743,48 @@ function RealmHome({
   return (
     <article
       ref={pageRoot}
-      className="mx-auto w-full min-w-0 max-w-6xl space-y-6 text-foreground [overflow-wrap:anywhere]"
+      className="mx-auto w-full min-w-0 max-w-6xl space-y-4 text-foreground [overflow-wrap:anywhere]"
     >
       <div data-slot="community-home-identity" className="min-w-0 space-y-6">
         {showCommunity ? (
-          <RealmHomeHeader realm={page.realm} participation={participation} showDetails={!showViews} />
+          <RealmHomeHeader
+            realm={page.realm}
+            participation={participation}
+            management={management}
+            showDetails={!showViews}
+            current={currentView === 'home'}
+            renderName={
+              navigation && navigation.view !== 'home'
+                ? (name) => (
+                    <RealmPageLink navigation={navigation} to="home" className="inline-flex items-center gap-2">
+                      <ArrowLeftIcon aria-hidden className="size-5 shrink-0 rtl:rotate-180" />
+                      <span>{name}</span>
+                    </RealmPageLink>
+                  )
+                : undefined
+            }
+            about={
+              navigation ? (
+                <RealmPageLink
+                  navigation={navigation}
+                  to="about"
+                  className="inline-flex min-h-9 items-center text-sm font-medium pointer-coarse:min-h-11"
+                >
+                  {m.realm_view_about()}
+                </RealmPageLink>
+              ) : null
+            }
+          />
         ) : null}
-        {realmRemoved || orphaned ? (
+        {orphaned ? (
           <p role="status" className="text-sm text-muted-foreground">
-            {realmRemoved ? m.container_lifecycle_removed_state() : m.container_lifecycle_orphaned()}
+            {m.container_lifecycle_orphaned()}
           </p>
         ) : null}
         {!showViews && readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
           <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
         ) : null}
-        {!visit && page.realm && !realmRemoved && readable ? (
+        {!visit && page.realm && readable ? (
           <CommunitySectionNavigation
             catalogueId={catalogueId}
             pageRoot={pageRoot}
@@ -735,30 +792,23 @@ function RealmHome({
           />
         ) : null}
       </div>
-      {showViews && visit ? (
-        <RealmViewNavigation
-          view={visit.view}
-          path={visit.path}
-          settings={Boolean(admitted)}
-          polls={currentReader && pollAdmission === 'available'}
-          current={() => !lifetime || lifetime.current()}
-        />
-      ) : null}
+      {navigation && navigation.view !== 'home' ? <RealmViewNavigation navigation={navigation} /> : null}
       <div data-slot="community-public-discovery" className="min-w-0 space-y-6">
         <RealmCatalogueCurrent
           page={page}
           headingId={catalogueId}
-          available={Boolean(page.realm && !realmRemoved && !orphaned && presentationCurrent)}
+          available={Boolean(page.realm && !orphaned && presentationCurrent)}
           sourceRevision={catalogueVersion}
           isCurrentSource={() => catalogueRevision.current === catalogueVersion}
           visible={!visit || currentView === 'catalogue'}
         />
-        {page.realm && showViews && visit && currentView === 'home' ? (
+        {navigation?.view === 'home' ? (
           <CommunityFeedLayout>
             <RealmDiscussionFeed
               realm={page.realm}
               locale={locale}
-              path={localizedHref.split(/[?#]/u, 1)[0]!}
+              path={navigation.path}
+              discovery={<RealmViewNavigation navigation={navigation} />}
               origin={{
                 ...discussionControls,
                 reader: managementReader && page.realm.credentialMode === 'session' ? viewer : null,
@@ -769,10 +819,10 @@ function RealmHome({
               {...(onDiscussionPinsChanged ? { onPinsChanged: onDiscussionPinsChanged } : {})}
             />
             <FeedInformationSidebar label={m.realm_view_about()}>
-              <div className="space-y-4 rounded-xl bg-muted/45 p-4 sm:p-5">
+              <RealmReadingPreview application={application} realm={page.realm} navigation={navigation} />
+              <div className="space-y-3 px-2 py-2">
                 <h2 className="text-base font-semibold">{m.realm_view_about()}</h2>
                 <RealmHomeDetails realm={page.realm} summary />
-                <CommunityQueueLinks targets={reportTargets.filter((target) => target.kind === 'realm')} />
               </div>
             </FeedInformationSidebar>
           </CommunityFeedLayout>
@@ -782,7 +832,7 @@ function RealmHome({
             <h2 id="realm-about-heading" className="text-2xl font-semibold">
               {m.realm_view_about()}
             </h2>
-            <RealmHomeDetails realm={page.realm} summary />
+            <RealmHomeDetails realm={page.realm} summary showBanner />
             {readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
               <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
             ) : null}
@@ -805,7 +855,7 @@ function RealmHome({
             onReadingChange={updateReadingReturn}
           />
         ) : null}
-        {page.realm && !realmRemoved && readable && (!visit || currentView === 'publications') ? (
+        {page.realm && readable && (!visit || currentView === 'publications') ? (
           <RealmShelf
             realm={page.realm}
             frozen={frozen}
@@ -817,13 +867,8 @@ function RealmHome({
             {...(visit ? { shown: 'publications' } : {})}
           />
         ) : null}
-        {showViews && currentView === 'settings' && !admitted ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {m.access_denied()}
-          </p>
-        ) : null}
       </div>
-      {page.realm && !realmRemoved && (!nativeObservation || nativeObservation.actions.claim === 'admitted') ? (
+      {page.realm && (!nativeObservation || nativeObservation.actions.claim === 'admitted') ? (
         <RealmClaimPanel
           realmId={page.realm.id}
           initial={page.realm.continuity ?? null}
@@ -832,105 +877,6 @@ function RealmHome({
           {...(realmClaimAdapter ? { adapter: realmClaimAdapter } : {})}
         />
       ) : null}
-      {admitted && !visit ? (
-        <section data-slot="community-management-entry" className="min-w-0 space-y-3" aria-label={m.community_manage()}>
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {m.community_manage_description()}
-          </p>
-          <Button
-            ref={managementTrigger}
-            variant="outline"
-            className="h-auto min-h-7 max-w-full whitespace-normal"
-            aria-expanded={entered}
-            aria-controls={managementId}
-            onClick={() => (entered ? closeManagement() : setEntered(true))}
-          >
-            {m.community_manage()}
-          </Button>
-        </section>
-      ) : null}
-      <CommunityManagementContext.Provider value={management}>
-        <section
-          id={managementId}
-          data-slot="community-management-workspace"
-          aria-labelledby={managementHeadingId}
-          hidden={!settingsOpen}
-          inert={!settingsOpen}
-          className="min-w-0 space-y-8 border-t border-border pt-5 [&_button]:max-w-full [&_button]:whitespace-normal"
-        >
-          {settingsOpen ? (
-            <header className="flex flex-wrap items-center justify-between gap-3">
-              <h2
-                id={managementHeadingId}
-                ref={managementHeading}
-                tabIndex={-1}
-                className="text-2xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-              >
-                {visit ? m.realm_view_settings() : m.community_manage()}
-              </h2>
-              <Button variant="ghost" className="h-auto min-h-7 whitespace-normal" onClick={closeManagement}>
-                {visit ? m.nav_home() : m.community_manage_close()}
-              </Button>
-            </header>
-          ) : null}
-          {settingsOpen && setupAdmitted ? <RealmSetupEntry realmId={page.realm.id} read={setup} /> : null}
-          {settingsOpen && onDiscussionPinsChanged && page.realm && managementReader && viewer ? (
-            <RealmDiscussionSlowMode placeId={page.realm.id} viewerId={viewer} authority={discussionControls} />
-          ) : null}
-          {settingsOpen && reportTargets.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
-              <CommunityQueueLinks targets={reportTargets} />
-            </div>
-          ) : null}
-          {settingsOpen && !managementRestricted ? <ResourceAccessLink resourceId={page.realm.id} /> : null}
-          {settingsOpen && !managementRestricted && page.realm ? (
-            <Button
-              variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
-              nativeButton={false}
-              render={<Link to="/realms/$id/questions" params={{ id: page.realm.id }} />}
-            >
-              {m.realm_question_management_link()}
-            </Button>
-          ) : null}
-          {settingsOpen && !managementRestricted && page.realm ? (
-            <RealmMembersEntry
-              realmId={page.realm.id}
-              nativeCanManage={nativeObservation ? nativeManageAdmitted : undefined}
-              appearance={admissions.appearance === true}
-              setup={setup}
-            />
-          ) : null}
-          {viewer && page.realm && (showRealmSettings || showRealmBans) ? (
-            <div hidden={managementRestricted} inert={managementRestricted} className="min-w-0 space-y-8">
-              {showRealmSettings ? (realmAppearance ?? <RealmAppearancePanel realmId={page.realm.id} />) : null}
-              {settingsOpen && nativeManageAdmitted && scheduleHead && readingSchedule ? (
-                <ReadingScheduleEditor
-                  key={scheduleHead}
-                  application={application}
-                  realmId={page.realm.id}
-                  head={scheduleHead}
-                  schedule={readingSchedule}
-                />
-              ) : null}
-              {showRealmBans ? (
-                <CommunityManagementContext.Provider value={nativeObservation ? null : management}>
-                  {realmManagement ?? <RealmBansPanel realmId={page.realm.id} />}
-                </CommunityManagementContext.Provider>
-              ) : null}
-            </div>
-          ) : null}
-          {page.realm ? (
-            <ContainerLifecyclePanel
-              key={`realm:${page.realm.id}`}
-              target={{ kind: 'realm', id: page.realm.id }}
-              title={page.realm.title}
-              {...(lifecycleAdapter ? { adapter: lifecycleAdapter } : {})}
-              onRestriction={onRealmRestriction}
-            />
-          ) : null}
-        </section>
-      </CommunityManagementContext.Provider>
     </article>
   );
 }

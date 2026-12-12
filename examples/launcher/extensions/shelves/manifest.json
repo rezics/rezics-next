@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "example.shelves",
+  "version": "1.0.0",
+  "name": "Local shelves",
+  "description": "Two ways to browse installed games, with no scripts or external data.",
+  "contributes": {
+    "libraries": [
+      {
+        "id": "grouped",
+        "title": "Game shelves",
+        "layout": "grid",
+        "sort": "name",
+        "groupBy": "kind"
+      },
+      {
+        "id": "reverse",
+        "title": "Compact Z to A",
+        "layout": "compact",
+        "sort": "name",
+        "descending": true
+      }
+    ]
+  }
+}

@@ -131,7 +131,7 @@ export type PublicationRecord = Readonly<{
   /** The hosted API currently omits publication timestamps. */
   publishedAt: string | null;
   state: 'published' | 'withdrawn';
-  entries: readonly { occurrenceId: string | null; title: string; document: ExactDocument }[];
+  entries: readonly { occurrenceId: string | null; title: string; document: ExactDocument; bodyLanguage?: string }[];
   /** Present only after account article publication has been acknowledged and read back. */
   readbackSelection?: StudioSelection;
 }>;

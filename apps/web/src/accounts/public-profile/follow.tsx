@@ -1,7 +1,8 @@
 import { lazy, Suspense, useSyncExternalStore } from 'react';
 import { useSession } from '../../session/query';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { websiteSignInHref } from '../../session/return-target';
+import { useLocation, useRouter } from '@tanstack/react-router';
+import { Button } from '@rezics/ui/shadcn/button';
+import { AccountActionDialog } from '../../session/account-action-dialog';
 import { m } from '../../paraglide/messages.js';
 
 const FollowTargetControl = lazy(async () => {
@@ -24,20 +25,36 @@ export function AccountFollow(props: AccountFollowProps) {
 
 function CurrentAccountFollow({ targetId, accountId, returnTo }: AccountFollowProps) {
   const session = useSession();
-  if (session.state === 'signed-out') {
-    return (
-      <a
-        href={websiteSignInHref(returnTo)}
-        className={`${buttonVariants({ variant: 'outline', size: 'sm' })} h-auto min-h-6 max-w-full whitespace-normal`}
-      >
-        {m.library_follow()}
-      </a>
-    );
-  }
+  const router = useRouter({ warn: false });
+  if (session.state === 'signed-out')
+    return router ? <RoutedFollowPrompt returnTo={returnTo} /> : <FollowPrompt returnTo={returnTo} />;
   if (session.state !== 'signed-in' || session.subject === accountId) return null;
   return (
     <Suspense fallback={null}>
       <FollowTargetControl targetId={targetId} />
     </Suspense>
+  );
+}
+
+function RoutedFollowPrompt({ returnTo }: { returnTo: string }) {
+  const address = useLocation({ select: (location) => location.publicHref });
+  const current = address.split(/[?#]/, 1)[0];
+  return <FollowPrompt returnTo={current === returnTo || current?.startsWith(returnTo + '/') ? address : returnTo} />;
+}
+
+function FollowPrompt({ returnTo }: { returnTo: string }) {
+  return (
+    <AccountActionDialog
+      returnTo={returnTo}
+      trigger={
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-auto min-h-8 max-w-full whitespace-normal pointer-coarse:min-h-11"
+        >
+          {m.library_follow()}
+        </Button>
+      }
+    />
   );
 }

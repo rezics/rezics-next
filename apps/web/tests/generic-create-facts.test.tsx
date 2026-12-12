@@ -1,3 +1,4 @@
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
@@ -101,6 +102,8 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
       ),
     );
   const choose = async (query: string, label: string) => {
+    const change = canvas().queryByRole('button', { name: m.rw_catalogue_change() });
+    if (change) await user.click(change);
     const input = canvas().getByRole('textbox', { name: m.catalogue_create_type_search() });
     await user.clear(input);
     await user.type(input, query);
@@ -111,19 +114,23 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
 
   try {
     await render();
+    await choose('food', food.label);
     await waitFor(() => expect(canvas().getByRole('textbox', { name: m.catalogue_create_label() })).toBeDefined());
     const term = canvas().getByRole('textbox', { name: m.catalogue_create_label() });
     await user.type(term, 'A food subject');
     await choose('book', book.label);
-    await waitFor(() => expect(host.querySelector('a[href="/en/catalogue/literary"]')).toBeDefined());
+    const handoff = await canvas().findByRole('link', { name: m.catalogue_create_specialized_open() });
+    expect(handoff.getAttribute('href')).toBe('/en/catalogue/literary');
     expect(host.querySelector('#generic-create-property')).toBeNull();
-    expect(canvas().getByRole('button', { name: m.catalogue_create_submit() })).toBeDisabled();
-    expect((term as HTMLInputElement).value).toBe('A food subject');
-
+    expect(host.querySelector('#create-subject-submit')).toBeNull();
+    expect(fixture.calls).toHaveLength(0);
     await choose('food', food.label);
-    await waitFor(() => expect(host.querySelector('#generic-create-property')).toBeDefined());
+    await waitFor(() => expect(host.querySelector('#generic-create-property')).not.toBeNull());
+    expect((canvas().getByRole('textbox', { name: m.catalogue_create_label() }) as HTMLInputElement).value).toBe(
+      'A food subject',
+    );
     const property = canvas().getByRole('combobox', { name: m.correction_add() });
-    await user.selectOptions(property, 'schema:url');
+    await chooseSelect(property, 'schema:url');
     await user.click(canvas().getByRole('button', { name: m.people_profile_add_fact({ field: 'URL' }) }));
     const urlFact = host.querySelector<HTMLFieldSetElement>('fieldset[id^="generic-fact-"]')!;
     const urlInputs = urlFact.querySelectorAll<HTMLInputElement>('input[type="url"]');
@@ -131,7 +138,7 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
     await user.type(urlInputs[0]!, 'https://food.example/item');
     await user.type(urlInputs[1]!, 'https://food.example/source');
 
-    await user.selectOptions(property, 'schema:name');
+    await chooseSelect(property, 'schema:name');
     await user.click(canvas().getByRole('button', { name: m.people_profile_add_fact({ field: 'name' }) }));
     const nameFact = host.querySelectorAll<HTMLFieldSetElement>('fieldset[id^="generic-fact-"]')[1]!;
     await user.type(within(nameFact).getByRole('textbox', { name: m.correction_value() }), 'Meal name');
@@ -142,7 +149,7 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
     );
 
     const submit = () => canvas().getByRole('button', { name: m.catalogue_create_submit() });
-    await user.click(submit());
+    await user.click(canvas().getByRole('button', { name: m.rw_catalogue_review() }));
     const review = await canvas().findByRole('region', { name: m.catalogue_create_review_title() });
     expect(review.textContent).toContain('https://food.example/item');
     const openButtons = within(review).getAllByRole('button', { name: m.people_profile_review_open(), exact: true });
@@ -151,7 +158,7 @@ test('the generic Type-directory route preserves terms, hands off specialized Ty
     const itemUrl = within(urlFact).getAllByRole('textbox', { name: m.correction_url() })[0]!;
     await user.clear(itemUrl);
     await user.type(itemUrl, 'https://food.example/repaired');
-    await user.click(submit());
+    await user.click(canvas().getByRole('button', { name: m.rw_catalogue_review() }));
     expect((await canvas().findByRole('region', { name: m.catalogue_create_review_title() })).textContent).toContain(
       'https://food.example/repaired',
     );

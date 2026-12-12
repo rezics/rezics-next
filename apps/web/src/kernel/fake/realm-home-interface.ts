@@ -16,6 +16,7 @@ import { communityCharacter } from './subject-community';
 // These supply no native producer, workflow or browser verification evidence.
 const id = (suffix: number) => `01a1a800-0000-7000-8000-${String(suffix).padStart(12, '0')}`;
 export const interfaceRealmId = id(2);
+export const participationAccountId = id(91);
 export const interfaceRealmAddress = 'readers-realm';
 export const interfaceRealmTitle = 'Readers Across Languages';
 export const interfaceThreadTitle = 'Which translation stayed with you?';
@@ -221,7 +222,7 @@ function fixtureThread(suffix: number, title: string, text: string, date: string
   } satisfies ReadingPageResponse['thread'];
 }
 
-const recentDiscussions = [
+export const interfaceRealmDiscussionThreads = [
   thread,
   fixtureThread(
     50,
@@ -230,10 +231,6 @@ const recentDiscussions = [
     '2026-10-29',
     '507cf54f3ed5e6bbe55fa4eb3d908eaf372df1ce630817c498d724e60be782e4',
   ),
-];
-
-export const interfaceRealmDiscussionThreads = [
-  ...recentDiscussions,
   fixtureThread(
     53,
     'Reading The Little Prince again as an adult',
@@ -256,6 +253,10 @@ export const interfaceRealmDiscussionThreads = [
     'cfc07c9e2b52245c2e4bdda5f24cc8ef06ccffa253bf2328bceb684200a96648',
   ),
 ];
+
+export const newestRealmDiscussions = interfaceRealmDiscussionThreads.toSorted((left, right) =>
+  right.createdAt.localeCompare(left.createdAt),
+);
 
 function workSummary(languages: readonly string[]) {
   const [language, value] = Object.entries(chosenLabels(interfaceWork.labels, languages))[0] ?? [
@@ -285,9 +286,9 @@ export function interfaceRealmHome(signedIn: boolean, languages: readonly string
     presentation,
     discussions: {
       state: 'current',
-      complete: true,
+      complete: newestRealmDiscussions.length <= 3,
       pinRevision: '0',
-      threads: recentDiscussions.map((discussion) => ({
+      threads: newestRealmDiscussions.slice(0, 3).map((discussion) => ({
         thread: discussion,
         pinned: false,
         target: { kind: 'thread', id: discussion.id, boardId: discussionPolicyId },
@@ -394,9 +395,12 @@ export function interfaceInventory(cursor: string | null): MyRealmsNativePage | 
   };
 }
 
+export type ParticipationAccess = 'allowed' | 'read-only' | 'join-denied';
+
 let participationFixture:
   | {
       member: boolean;
+      access: ParticipationAccess;
       following: boolean;
       followReadsUntilJoined: number;
       watching: boolean;
@@ -404,8 +408,15 @@ let participationFixture:
     }
   | undefined;
 
-export function prepareRealmParticipationFixture(member: boolean) {
-  participationFixture = { member, following: member, followReadsUntilJoined: 0, watching: false, watchRevision: 0 };
+export function prepareRealmParticipationFixture(member: boolean, access: ParticipationAccess = 'allowed') {
+  participationFixture = {
+    member,
+    access,
+    following: member,
+    followReadsUntilJoined: 0,
+    watching: false,
+    watchRevision: 0,
+  };
   return () => {
     participationFixture = undefined;
   };
@@ -417,7 +428,7 @@ function fixtureRealmHome(signedIn: boolean, languages: readonly string[]) {
     home.viewer = {
       readability: 'allowed',
       membership: { state: 'none', since: null, reservationId: null, transactionId: null },
-      participation: 'allowed',
+      participation: participationFixture.access === 'read-only' ? 'denied' : 'allowed',
     };
     home.actions.leave = { state: 'prohibited', reason: 'not_authorized' };
   }
@@ -429,21 +440,24 @@ export const routes: FakeRoute[] = [
     method: 'POST',
     path: '/v1/viewerActions',
     story: async ({ request }) => {
-      if (!participationFixture || !request.headers.has('authorization')) return;
+      const fixture = participationFixture;
+      if (!fixture || storyAccountId() !== participationAccountId || !request.headers.has('authorization')) return;
       const { resources } = (await request.json()) as { resources: { id: string; type: string }[] };
       if (resources.length !== 1 || resources[0]?.type !== 'community.realm' || resources[0].id !== interfaceRealmId)
         return;
-      return {
-        status: 200,
-        resources: [{ ...resources[0], viewerActions: [{ action: 'realm:join', operations: ['realm.join'] }] }],
-      };
+      if (fixture !== participationFixture || storyAccountId() !== participationAccountId) return;
+      const viewerActions =
+        !fixture.member && fixture.access === 'allowed' ? [{ action: 'realm:join', operations: ['realm.join'] }] : [];
+      return { status: 200, resources: [{ ...resources[0], viewerActions }] };
     },
   },
   {
     method: 'POST',
     path: `/v1/realms/${interfaceRealmId}/membership`,
     story: ({ request }) => {
-      if (!participationFixture || !request.headers.has('authorization')) return;
+      if (!participationFixture || storyAccountId() !== participationAccountId || !request.headers.has('authorization'))
+        return;
+      if (participationFixture.access !== 'allowed') return { status: 403 };
       participationFixture.member = true;
       // Let the read confirm membership before the workflow's follow becomes visible.
       if (!participationFixture.following) participationFixture.followReadsUntilJoined = 1;

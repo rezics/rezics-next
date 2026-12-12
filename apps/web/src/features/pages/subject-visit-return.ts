@@ -31,6 +31,7 @@ const characterPersonDestination = /^\/(en|zh-Hant|zh-Hans|ja|ko|fr|de|es)\/sear
 const returnAddressCap = 32768;
 const literaryHistoryLimit = 8;
 const collectionDestination = new RegExp(`^/(en|zh-Hant|zh-Hans|ja|ko|fr|de|es)/collections/${uuid}$`);
+const questionFragment = new RegExp(`^#subject-question-${uuid}$`);
 const subjectCommunityFragment = /^#subject-community-[A-Za-z0-9_-]{1,64}$/u;
 const personBiographyWindows = ['biography', 'occupations', 'languages', 'affiliations'] as const;
 export const bookContentsChaptersFragment = '#book-contents-chapters';
@@ -1092,7 +1093,7 @@ function subjectDiscussionReturn(value: unknown, locale?: string): string | unde
     url.origin !== 'https://rezics.invalid' ||
     (match?.[2] !== 'discussion' && match?.[2] !== 'questions') ||
     (locale !== undefined && locale !== match[1]) ||
-    url.hash !== '#subject-community-feed'
+    (url.hash !== '#subject-community-feed' && !(match[2] === 'questions' && questionFragment.test(url.hash)))
   )
     return;
   const keys = [...url.searchParams.keys()];
@@ -1114,7 +1115,9 @@ function subjectDiscussionReturn(value: unknown, locale?: string): string | unde
 export function subjectCommunityVisitReturn(value: unknown, locale?: string): string | undefined {
   const reading = realmReadingReturn(value, locale);
   if (reading) return reading;
-  const accepted = subjectDiscussionReturn(value, locale) ?? subjectVisitReturn(value, locale);
+  const discussion = subjectDiscussionReturn(value, locale);
+  if (discussion) return discussion;
+  const accepted = subjectVisitReturn(value, locale);
   if (!accepted) return;
   return subjectCommunityFragment.test(new URL(accepted, 'https://rezics.invalid').hash) ? accepted : undefined;
 }

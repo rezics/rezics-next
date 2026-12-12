@@ -65,7 +65,7 @@ export const ContinueAbsent: Story = {
     await expect(canvas.queryByRole('region', { name: m.home_continue_heading() })).toBeNull();
     await expect(canvas.getByRole('heading', { level: 2, name: m.library_tracked_entries() })).toBeVisible();
     await expect(canvas.queryByText(m.library_continue_empty())).toBeNull();
-    if (window.matchMedia('(min-width: 1024px)').matches) {
+    if (window.matchMedia('(min-width: 768px)').matches) {
       await expect(canvas.getByRole('link', { name: m.library_continue() })).toHaveAttribute(
         'href',
         `/${getLocale()}/library/continue`,
@@ -227,8 +227,13 @@ export const ChronologicalOrder: Story = {
   }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole('combobox', { name: m.library_sort_by() })).toHaveValue('finishedAt');
-    await expect(canvas.getByRole('combobox', { name: m.library_sort_direction() })).toHaveValue('asc');
+    await userEvent.click(canvasElement.querySelector('[data-shelf-sort] summary')!);
+    await expect(await canvas.findByRole('combobox', { name: m.library_sort_by() })).toHaveTextContent(
+      m.library_sort_finished(),
+    );
+    await expect(canvas.getByRole('combobox', { name: m.library_sort_direction() })).toHaveTextContent(
+      m.library_sort_oldest(),
+    );
     await expect(canvas.getByRole('link', { name: m.library_next_page() })).toHaveAttribute(
       'href',
       `/${getLocale()}/library?orderBy=finishedAt&direction=asc&layout=table&cursor=constructed-next-page`,

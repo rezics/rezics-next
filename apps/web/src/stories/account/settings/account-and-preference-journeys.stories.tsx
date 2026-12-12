@@ -11,7 +11,8 @@ import { sessionQuery } from '../../../session/query';
 import type { SettingsPage } from '../../../settings/preferences';
 import { readSettingsPage } from '../../../settings/actions';
 import { setFakeVerificationState } from '../../../kernel/fake/verification';
-import { selectSettingsCategory } from './category-navigation';
+import { selectSettingsCategory, settingsNavigation } from './category-navigation';
+import { chooseVisibility } from './preference-controls.interaction';
 
 const meta = {
   title: 'Account/Settings/Account and Preference Journeys',
@@ -28,14 +29,33 @@ export const Default: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(within(context.canvasElement).getByRole('main'));
-    const nav = within(await canvas.findByRole('navigation', { name: m.settings_sections_label() }));
-    const link = nav.getByRole('link', { name: m.settings_account_heading() });
-    for (const anchor of nav.getAllByRole('link')) {
-      await userEvent.click(anchor);
-      await expect(anchor).toHaveAttribute('aria-current', 'location');
-      await expect(context.canvasElement.querySelector(anchor.getAttribute('href')!)).not.toBeNull();
+    const nav = await settingsNavigation(context.canvasElement);
+    await expect(nav.getByRole('link', { name: m.managed_title() }).getAttribute('href')).toMatch(/\/accounts\/?$/);
+    for (const label of [
+      m.settings_display_heading(),
+      m.settings_search_heading(),
+      m.settings_notifications_heading(),
+      m.settings_watches_heading(),
+      m.settings_profile_heading(),
+      m.settings_public_activity_heading(),
+      m.settings_account_heading(),
+    ]) {
+      const panel = await selectSettingsCategory(context.canvasElement, label);
+      if (label === m.settings_notifications_heading()) {
+        const guide = panel.getByRole('link', { name: m.settings_notifications_watches_destination() });
+        await expect(guide).toHaveAttribute('href', '#watches');
+        guide.focus();
+        await userEvent.keyboard('{Enter}');
+        const watches = await canvas.findByRole('heading', { level: 2, name: m.settings_watches_heading() });
+        await waitFor(() => expect(watches).toHaveFocus());
+        await expect(guide).not.toBeVisible();
+        await selectSettingsCategory(context.canvasElement, m.settings_notifications_heading());
+        await expect(guide).toBeVisible();
+        await expect(guide).not.toHaveFocus();
+      }
     }
-    await userEvent.click(link);
+    await expect(context.canvasElement.querySelector('[data-slot="managed-accounts"]')).toBeNull();
+    await expect(context.canvasElement.querySelector('#account-tools')).toBeNull();
     const account = within(canvas.getByRole('region', { name: m.settings_account_heading() }));
     await expect(account.getByRole('link', { name: m.account_security_settings() })).toHaveAttribute(
       'href',
@@ -252,10 +272,9 @@ const draftDecision: Story = {
     await selectSettingsCategory(context.canvasElement, m.settings_privacy_heading());
     const row = (await canvas.findByRole('link', { name: /unusually long Collection title/i })).closest('li')!;
     const visibility = within(row).getByRole('combobox');
-    await userEvent.selectOptions(visibility, 'private');
+    await chooseVisibility(visibility, m.settings_privacy_private());
     await within(row).findByText(m.settings_privacy_conflict_title());
-    const sections = within(canvas.getByRole('navigation', { name: m.settings_sections_label() }));
-    await userEvent.click(sections.getByRole('link', { name: m.settings_account_heading() }));
+    await selectSettingsCategory(context.canvasElement, m.settings_account_heading());
     await expect(within(document.body).queryByRole('alertdialog')).toBeNull();
     const home = canvas.getByRole('link', { name: 'REZICS' });
     home.focus();
@@ -268,7 +287,7 @@ const draftDecision: Story = {
     await userEvent.click(dialog.getByRole('button', { name: m.settings_profile_stay() }));
     await waitFor(() => expect(home).toHaveFocus());
     await expect(statement).toHaveValue('Evidence to finish before submitting.');
-    await expect(visibility).toHaveValue('private');
+    await expect(visibility).toHaveTextContent(m.settings_privacy_private());
     // Leave the shared decision visible for the whole-page review.
     await userEvent.keyboard('{Enter}');
     await within(document.body).findByRole('alertdialog', { name: m.settings_all_drafts_leave_title() });

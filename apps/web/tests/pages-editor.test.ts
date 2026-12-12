@@ -2,7 +2,12 @@ import { expect, test } from 'bun:test';
 import { platformRegistry, UI_LOCALES, validateComposition } from '@rezics/composition';
 import { editorConfig, fromComposition, publishErrors, toComposition } from '../src/features/pages/editor-config.ts';
 
-const config = editorConfig(platformRegistry, { locale: 'en' });
+const works = {
+  type: 'TypeList',
+  props: { id: 'works', title: { en: 'Works' }, types: ['schema:Book'], sort: 'name', limit: 5 },
+};
+const sourcePage = { root: { props: {} }, content: [works] };
+const config = editorConfig(platformRegistry, { locale: 'en', currentDocument: () => sourcePage });
 const fields = (type: string) => (config.components as Record<string, { fields: Record<string, any> }>)[type]!.fields;
 const document = {
   root: { props: { appearance: { density: 'compact' } } },
@@ -42,7 +47,10 @@ test("the editor's fields come from the registry", () => {
   expect((config.root as { fields: Record<string, { type: string }> }).fields.density?.type).toBe('select');
   for (const component of platformRegistry.components) {
     const node = { type: component.type, props: { id: 'x', ...config.components[component.type]!.defaultProps } };
-    expect(validateComposition(platformRegistry, toComposition({ root: { props: {} }, content: [node] }))).toEqual([]);
+    // A feed always requires a declared source on the same page.
+    const data = fromComposition(component.type === 'BookFeed' ? sourcePage : { root: { props: {} }, content: [] });
+    data.content.push(node);
+    expect(publishErrors(platformRegistry, data)).toEqual([]);
   }
 });
 
@@ -80,4 +88,64 @@ test('publishing refuses a document the platform would refuse', () => {
     expect.arrayContaining(['/content/0/props/text/en', '/content/1/props/limit']),
   );
   expect(errors.length).toBeGreaterThanOrEqual(2);
+});
+
+test('inserting Books groups gives each group its own active list and preserves the selected order through reload', () => {
+  const insert = (id: string) => ({ type: 'BookTabs', props: { id, ...config.components.BookTabs!.defaultProps } });
+  const data = fromComposition(sourcePage);
+  data.content.push(insert('one'), insert('two'));
+  const page = toComposition(data);
+  expect(validateComposition(platformRegistry, page)).toEqual([]);
+  const group = page.content[1]!.props;
+  const lists = group.children as { props: { id: string } }[];
+  expect(group.active).toBe(lists[0]!.props.id);
+  expect(group.active).not.toBe(page.content[2]!.props.active);
+  group.active = lists[1]!.props.id;
+  expect(toComposition(fromComposition(page))).toEqual(page);
+  group.active = 'works';
+  expect(validateComposition(platformRegistry, page)).toContainEqual({
+    pointer: '/content/1/props/active',
+    code: 'invalid',
+  });
+});
+
+test('a Book feed binds a live independent source at insertion and never substitutes a removed source on reload', () => {
+  const page = { root: { props: {} }, content: [works] };
+  const editor = editorConfig(platformRegistry, { locale: 'en', currentDocument: () => page });
+  const insert = () => ({ type: 'BookFeed', props: { id: 'recent', ...editor.components.BookFeed!.defaultProps } });
+  const data = fromComposition(page);
+  data.content.push(insert());
+  expect(data.content[1]!.props.source).toBe('works');
+  const saved = toComposition(data);
+  expect(validateComposition(platformRegistry, saved)).toEqual([]);
+  expect(toComposition(fromComposition(saved))).toEqual(saved);
+
+  page.content[0] = { ...works, props: { ...works.props, id: 'another' } };
+  expect(insert().props).toMatchObject({ source: 'another' });
+  saved.content[0] = page.content[0];
+  expect(publishErrors(platformRegistry, fromComposition(saved))).toContainEqual({
+    pointer: '/content/1/props/source',
+    code: 'invalid',
+  });
+
+  page.content = [];
+  const missing = fromComposition(page);
+  missing.content.push(insert());
+  expect(publishErrors(platformRegistry, missing)).toContainEqual({
+    pointer: '/content/0/props/source',
+    code: 'invalid',
+  });
+});
+
+test('moving editorial entries keeps all note translations bound to the stable entry ID', () => {
+  const item = (id: string, workId: string, note: Record<string, string>) => ({ id, workId, note });
+  const left = item('left', '018f0000-0000-7000-8000-00a000000001', { en: 'First.', it: 'Primo.' });
+  const right = item('right', '018f0000-0000-7000-8000-00a000000002', { ja: '次。' });
+  const data = fromComposition({
+    root: { props: {} },
+    content: [{ type: 'BookEditorial', props: { id: 'picks', section: 'featured', entries: [left, right] } }],
+  });
+  data.content[0]!.props.entries = [right, left];
+  expect(publishErrors(platformRegistry, data)).toEqual([]);
+  expect(toComposition(data).content[0]!.props.entries).toEqual([right, left]);
 });

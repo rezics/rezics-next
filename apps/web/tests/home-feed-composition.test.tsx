@@ -12,8 +12,6 @@ import { m } from '../src/paraglide/messages.js';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   createHomeFeedWindow,
-  homeFeedHistoryState,
-  homeFeedNavigationDescriptor,
   homeFeedViewer,
   readHomeFeedNavigationDescriptor,
   type FeedInput,
@@ -30,6 +28,7 @@ import {
 import { setLocale } from '../src/paraglide/runtime.js';
 import homePageRecording from '../src/kernel/recorded/home-page.json';
 import type { BrowserSession } from '../src/reader/lifetime/contract';
+import { createReadingHistory } from '../src/shell/reading-history';
 import { installPostReadingDom } from './post-reading-dom';
 import { selectTrigger, selectValue } from './support/select';
 
@@ -397,15 +396,15 @@ test('The default home route renders a bounded mixed discovery Following and Con
         );
       return Response.json({ ...question, revision, label: pointLabel ?? question.label });
     }
-    if (url.pathname.startsWith('/v1/spaceAddresses/')) {
+    if (url.pathname.startsWith('/v1/realmAddresses/')) {
       expect(call.cache).toBe('no-store');
       expect(call.redirect).toBe('manual');
-      return Response.json({ spaceId: homeStorySpace.spaceId });
+      return Response.json({ realmId: homeStorySpace.realmId });
     }
-    if (url.pathname === `/v1/spaces/${homeStorySpace.spaceId}`) {
+    if (url.pathname === `/v1/realms/${homeStorySpace.realmId}`) {
       expect(call.cache).toBe('no-store');
       expect(call.redirect).toBe('manual');
-      return Response.json({ space: homeStorySpace, community: null });
+      return Response.json({ realm: homeStorySpace });
     }
     if (url.pathname === '/v1/subjects:search') {
       const body = (await call.json()) as {
@@ -449,7 +448,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
       state,
       url.searchParams.get('cursor') ?? undefined,
       url.searchParams.get('kind') ?? undefined,
-      url.searchParams.get('spaceId') ?? undefined,
+      url.searchParams.get('realmId') ?? undefined,
       url.searchParams.get('ratingQuestionId') ?? undefined,
     );
     return Response.json(page, { headers: { 'cache-control': personal ? 'private, no-store' : 'public, max-age=60' } });
@@ -764,7 +763,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
 
     // Default Home selects a real bounded-directory rating question and carries its exact identity
     // through public and private mixed-feed requests while retiring stale choices rows and cursors.
-    const selectSpace = async () => {
+    const selectRealm = async () => {
       const label = [...host.querySelectorAll('label')].find((node) => node.textContent === m.home_realm_label())!;
       const input = host.querySelector<HTMLInputElement>(`[id="${label.htmlFor}"]`)!;
       await act(async () => {
@@ -791,8 +790,8 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(calls).toHaveLength(beforeInvalidQuestion);
     await click(m.home_kinds_load());
     await choose(nativeKind);
-    await selectSpace();
-    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    await selectRealm();
+    expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     let count = calls.length;
     await click(m.home_questions_load());
     expect(calls).toHaveLength(count + 1);
@@ -806,7 +805,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(pointCalls()).toHaveLength(1);
     expect(feedCalls()).toHaveLength(count + 1); // One mixed load; no per-dimension requests/refill.
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
-    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().has('cursor')).toBe(false);
     expect(query().has('revision')).toBe(false);
@@ -825,7 +824,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(button(m.home_questions_next()).disabled).toBe(true); // Actual next=null.
     await click(m.library_next_page());
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
-    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().get('cursor')).toBe('illustrative-signed-frontier');
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0); // Sparse is not refilled.
@@ -835,7 +834,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(pointCalls()).toHaveLength(pointsBeforeRefresh + 1);
     expect(query().has('cursor')).toBe(false);
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
-    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     expect(host.textContent).toContain('Revision 2');
 
     // An actual point loss/refusal retains the selected identity, removes rows and offers refresh/clear.
@@ -853,7 +852,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     pointStatus = 200;
     await click(m.home_question_refresh());
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
-    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     const beforeQuestionSwitch = calls.length;
     await chooseQuestion(secondQuestion.id);
     expect(calls.slice(beforeQuestionSwitch).map((call) => [call.method, new URL(call.url).pathname])).toEqual([
@@ -861,7 +860,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
       ['GET', '/v1/feedItems'],
     ]);
     expect(query().get('ratingQuestionId')).toBe(secondQuestion.id);
-    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().has('cursor')).toBe(false);
     expect(selectValue(questionControl())).toBe(secondQuestion.id);
@@ -874,7 +873,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     ]);
     expect(selectValue(questionControl())).toBe('');
     expect(query().has('ratingQuestionId')).toBe(false);
-    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().has('cursor')).toBe(false);
 
@@ -891,7 +890,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(feedCalls()).toHaveLength(count + 2);
     expect(query().has('ratingQuestionId')).toBe(false);
     expect(query().get('kind')).toBe(nativeKind);
-    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(1);
     await act(async () => {
       releaseQuestionFeed();
@@ -909,7 +908,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     await settle();
     await click(m.home_kinds_load());
     await choose(nativeKind);
-    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     expect(host.textContent).toContain(homeStorySpace.title);
     await click(m.home_questions_load());
     await chooseQuestion(firstQuestion.id);
@@ -919,11 +918,11 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(headers['Cache-Control']).toBe('private, no-store');
     await click(m.library_next_page());
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
-    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     await click(m.home_feed_following());
     expect(query().get('stream')).toBe('following');
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
-    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().has('cursor')).toBe(false);
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0);
@@ -933,7 +932,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     feedStatus = 200;
     await click(m.home_feed_restart());
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
-    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().has('cursor')).toBe(false);
     feedStatus = 503;
@@ -944,7 +943,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     feedStatus = 200;
     await click(m.home_question_refresh()); // The question's own recovery re-reads and restarts the feed.
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
-    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     expect(query().has('cursor')).toBe(false);
     await click(m.nav_home());
     await click(m.library_next_page());
@@ -959,7 +958,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(new URL(questionCalls().at(-1)!.url).searchParams.has('cursor')).toBe(false);
     expect(feedCalls()).toHaveLength(count + 1);
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
-    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     expect(query().has('cursor')).toBe(false);
     expect(host.textContent).toContain('Revision 3');
     expect(questionControl().textContent).toContain(pointLabel);
@@ -970,7 +969,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(selectValue(questionControl())).toBe(firstQuestion.id);
     emptyQuestionPage = false;
 
-    // A kind change fences a pending exact refresh without silently clearing its selected question or Space.
+    // A kind change fences a pending exact refresh without silently clearing its selected question or Realm.
     let releasePoint!: () => void;
     pointPause = new Promise<void>((resolve) => {
       releasePoint = resolve;
@@ -988,7 +987,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(host.textContent).toContain(m.home_questions_unavailable());
     await click(m.home_question_refresh());
     expect(query().has('kind')).toBe(false);
-    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
     expect(query().has('cursor')).toBe(false);
     await choose(nativeKind);
@@ -1006,7 +1005,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     pointPause = undefined;
     expect(selectValue(questionControl())).toBe('');
     expect(query().has('ratingQuestionId')).toBe(false);
-    expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
+    expect(query().get('realmId')).toBe(homeStorySpace.realmId);
 
     // A pending directory page is retired by selection; stale options cannot replace current metadata.
     await setSession({
@@ -1235,111 +1234,143 @@ test('Home hides the previous Continue page until the original session is read a
   }
 });
 
-test.each(['same reader', 'confirmed sign-out', 'unavailable session'] as const)(
-  'Home holds the Following window through cold Back until it observes %s',
-  async (observation) => {
-    setLocale('en', { reload: false });
-    const fixture = await mountHomeFixture();
-    const { browser, host, root } = fixture;
-    const { sessionQuery } = await import('../src/session/query');
-    const client = new QueryClient();
-    const coldClient = new QueryClient();
-    const owner = { subject: 'viewer-a', csrfToken: 'csrf-a' };
-    const previousRequest = request;
-    const previousGet = env.SESSIONS.get;
-    const sessionRead = Promise.withResolvers<false | (typeof owner & { signedIn: true })>();
-    const frontier = { stream: 'following', cursor: 'older-visible-window' } satisfies FeedInput;
-    const publicPage = homeFeedStoryPage('en', false, 'mixed');
-    const followingPage = homeFeedStoryPage('en', true, 'following');
-    const discussion = followingPage.feedItems.find((item) => item.destination.kind === 'thread')!;
-    const feedCalls: { authorization: string | null; stream: string | null; cursor: string | null }[] = [];
-    const link = () =>
-      host.querySelector(`[data-feed-id="${discussion.id}"] a[data-slot="list-row-link"]`)?.getAttribute('href');
-    const historyInput = () => readHomeFeedNavigationDescriptor(browser.history.state, browser.location, 'en')?.input;
-    const mount = (queryClient: QueryClient) =>
-      act(async () => {
-        root.render(
-          <QueryClientProvider client={queryClient}>
-            <Home />
-          </QueryClientProvider>,
-        );
-      });
-
-    try {
-      request = new Request('https://rezics.example/en', {
-        headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
-      });
-      env.SESSIONS.get = () => ({ ...previousGet(), signedIn: () => sessionRead.promise });
-      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-        const call = new Request(input, init);
-        const url = new URL(call.url);
-        expect(url.pathname).toBe('/v1/feedItems');
-        const authorization = call.headers.get('authorization');
-        const stream = url.searchParams.get('stream');
-        const cursor = url.searchParams.get('cursor');
-        feedCalls.push({ authorization, stream, cursor });
-        return Response.json(
-          authorization && stream === frontier.stream && cursor === frontier.cursor
-            ? { ...followingPage, feedItems: [discussion] }
-            : publicPage,
-          { headers: { 'cache-control': 'private, no-store' } },
-        );
-      }) as typeof fetch;
-      for (const queryClient of [client, coldClient]) {
-        queryClient.setQueryData(homePageQuery('en').queryKey, {
-          feed: { state: 'ready', page: publicPage },
-          origin: browser.location.origin,
-        });
-      }
-      client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', ...owner });
-      const entry = homeFeedHistoryState(
-        { __TSR_index: 2 },
-        homeFeedNavigationDescriptor(frontier, browser.location, 'en'),
+test.each([
+  'same reader',
+  'replacement reader',
+  'missing binding',
+  'storage denied',
+  'confirmed sign-out',
+  'unavailable session',
+] as const)('Home holds the Following window through cold Back until it observes %s', async (observation) => {
+  setLocale('en', { reload: false });
+  const fixture = await mountHomeFixture();
+  const { browser, host, root } = fixture;
+  const { sessionQuery } = await import('../src/session/query');
+  const client = new QueryClient();
+  const coldClient = new QueryClient();
+  const history = createReadingHistory(browser);
+  const owner = { subject: 'viewer-a', csrfToken: 'csrf-a' };
+  const previousRequest = request;
+  const previousGet = env.SESSIONS.get;
+  const sessionRead = Promise.withResolvers<false | (typeof owner & { signedIn: true })>();
+  const frontier = { stream: 'following', cursor: 'older-visible-window' } satisfies FeedInput;
+  const publicPage = homeFeedStoryPage('en', false, 'mixed');
+  const followingPage = homeFeedStoryPage('en', true, 'following');
+  const discussion = followingPage.feedItems.find((item) => item.destination.kind === 'thread')!;
+  const feedCalls: { authorization: string | null; stream: string | null; cursor: string | null }[] = [];
+  const link = () =>
+    host.querySelector(`[data-feed-id="${discussion.id}"] a[data-slot="list-row-link"]`)?.getAttribute('href');
+  const historyInput = () => readHomeFeedNavigationDescriptor(browser.history.state, browser.location, 'en')?.input;
+  const mount = (queryClient: QueryClient) =>
+    act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <Home />
+        </QueryClientProvider>,
       );
-      browser.history.replaceState(entry, '');
-      await mount(client);
-      const destination = link();
-      expect(destination).toStartWith(`/en/threads/${discussion.key.id}/`);
+    });
 
-      // Back restores the saved entry into a fresh Home mount with an empty session cache.
-      await act(async () => root.render(null));
-      browser.history.pushState({ __TSR_index: 3 }, '', destination!);
-      browser.history.back();
-      expect(browser.history.state).toEqual(entry);
-      feedCalls.length = 0;
-      await mount(coldClient);
-      expect(coldClient.getQueryState(sessionQuery.queryKey)?.status).toBe('pending');
-      expect(browser.history.state).toEqual(entry);
-      expect(link()).toBeUndefined();
-      expect(feedCalls).toEqual([]);
-
-      const pending = coldClient.getQueryCache().find({ queryKey: sessionQuery.queryKey })?.promise;
-      await act(async () => {
-        if (observation === 'unavailable session') sessionRead.reject(new Error('Session unavailable'));
-        else sessionRead.resolve(observation === 'same reader' ? { signedIn: true, ...owner } : false);
-        await pending;
+  try {
+    request = new Request('https://rezics.example/en', {
+      headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
+    });
+    let active = owner;
+    env.SESSIONS.get = () => ({
+      ...previousGet(),
+      signedIn: () => sessionRead.promise,
+      credentialIfFresh: async () => ({ status: 'active', accessToken: 'private-token', ...active }),
+    });
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const call = new Request(input, init);
+      const url = new URL(call.url);
+      expect(url.pathname).toBe('/v1/feedItems');
+      const authorization = call.headers.get('authorization');
+      const stream = url.searchParams.get('stream');
+      const cursor = url.searchParams.get('cursor');
+      feedCalls.push({ authorization, stream, cursor });
+      return Response.json(
+        authorization && stream === frontier.stream
+          ? cursor === frontier.cursor
+            ? { ...followingPage, feedItems: [discussion], next: null }
+            : { ...followingPage, feedItems: [], next: frontier.cursor }
+          : publicPage,
+        { headers: { 'cache-control': 'private, no-store' } },
+      );
+    }) as typeof fetch;
+    for (const queryClient of [client, coldClient]) {
+      queryClient.setQueryData(homePageQuery('en').queryKey, {
+        feed: { state: 'ready', page: publicPage },
+        origin: browser.location.origin,
       });
-      if (observation === 'same reader') {
-        expect(feedCalls).toEqual([{ authorization: 'Bearer private-token', ...frontier }]);
-        expect(historyInput()).toEqual(frontier);
-        expect(link()).toBe(destination);
-      } else {
-        expect(feedCalls).toEqual([]);
-        expect(historyInput()).toEqual(observation === 'confirmed sign-out' ? { stream: 'home' } : frontier);
-        expect(browser.history.state.__TSR_index).toBe(2);
-        expect(link()).toBeUndefined();
-      }
-    } finally {
-      sessionRead.resolve(false);
-      await fixture.close();
-      client.clear();
-      coldClient.clear();
-      env.SESSIONS.get = previousGet;
-      request = previousRequest;
-      globalThis.fetch = liveFetch;
     }
-  },
-);
+    client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', ...owner });
+    await mount(client);
+    await fixture.click(m.home_feed_following());
+    await fixture.click(m.library_next_page());
+    const entry = browser.history.state;
+    expect(entry.__TSR_key).toBeTruthy();
+    expect(entry.__TSR_index).toBe(2);
+    expect(historyInput()).toEqual(frontier);
+    expect(JSON.stringify(entry)).not.toContain(owner.subject);
+    expect(JSON.stringify(entry)).not.toContain(owner.csrfToken);
+    const destination = link();
+    expect(destination).toStartWith(`/en/threads/${discussion.key.id}/`);
+
+    // Back restores the saved entry into a fresh Home mount with an empty session cache.
+    await act(async () => root.render(null));
+    browser.history.pushState({ __TSR_index: 3 }, '', destination!);
+    browser.history.back();
+    expect(browser.history.state).toEqual(entry);
+    feedCalls.length = 0;
+    if (observation === 'missing binding') browser.sessionStorage.clear();
+    if (observation === 'storage denied')
+      Object.defineProperty(browser, 'sessionStorage', {
+        configurable: true,
+        get() {
+          throw new DOMException('Storage denied', 'SecurityError');
+        },
+      });
+    await mount(coldClient);
+    expect(coldClient.getQueryState(sessionQuery.queryKey)?.status).toBe('pending');
+    expect(browser.history.state).toEqual(entry);
+    expect(link()).toBeUndefined();
+    expect(feedCalls).toEqual([]);
+
+    const pending = coldClient.getQueryCache().find({ queryKey: sessionQuery.queryKey })?.promise;
+    await act(async () => {
+      if (observation === 'unavailable session') sessionRead.reject(new Error('Session unavailable'));
+      else {
+        if (observation === 'replacement reader') active = { subject: 'viewer-b', csrfToken: 'csrf-b' };
+        sessionRead.resolve(observation === 'confirmed sign-out' ? false : { signedIn: true, ...active });
+      }
+      await pending;
+    });
+    if (observation === 'same reader') {
+      expect(feedCalls).toEqual([{ authorization: 'Bearer private-token', ...frontier }]);
+      expect(historyInput()).toEqual(frontier);
+      expect(link()).toBe(destination);
+    } else {
+      expect(feedCalls).toEqual(
+        observation !== 'unavailable session' && observation !== 'confirmed sign-out'
+          ? [{ authorization: 'Bearer private-token', stream: 'home', cursor: null }]
+          : [],
+      );
+      expect(historyInput()).toEqual(observation === 'unavailable session' ? frontier : { stream: 'home' });
+      expect(browser.history.state.__TSR_index).toBe(2);
+      expect(link()).toBeUndefined();
+    }
+  } finally {
+    sessionRead.resolve(false);
+    if (observation === 'storage denied') Reflect.deleteProperty(browser, 'sessionStorage');
+    history.destroy();
+    await fixture.close();
+    client.clear();
+    coldClient.clear();
+    env.SESSIONS.get = previousGet;
+    request = previousRequest;
+    globalThis.fetch = liveFetch;
+  }
+});
 
 test('Default Home keeps question details optional and recovers partial, refused and expired selections in place', async () => {
   setLocale('en', { reload: false });
@@ -1367,7 +1398,7 @@ test('Default Home keeps question details optional and recovers partial, refused
           signedIn
           read={read}
           readKinds={async (cursor) => ({ status: 'ready', kinds: homeKindStoryPage(cursor) })}
-          readSpace={async () => ({ status: 'unavailable' })}
+          readRealm={async () => ({ status: 'unavailable' })}
           readQuestions={async (cursor) => ({ status: 'ready', page: homeQuestionStoryPage(cursor) })}
           readQuestion={async () => questionPoint}
           origin="https://rezics.example"
@@ -1440,13 +1471,13 @@ test('Default Home keeps question details optional and recovers partial, refused
   }
 });
 
-// Authored, UNEXECUTED: Space agreement receiving/native/default acceptance remains independent.
-test('Default Home resolves one exact Space and carries its identity through public and private mixed-feed requests while independently retiring changed head carrier and viewer generations', async () => {
-  const { createHomeRealmSelection, homeSpaceGeneration } = await import('../src/features/pages/home-feed-realms');
+test('Default Home resolves one exact Realm and carries its identity through public and private mixed-feed requests while independently retiring changed head, address and viewer generations', async () => {
+  const { createHomeRealmSelection, homeRealmGeneration } = await import('../src/features/pages/home-feed-realms');
   const { readHomeRealmChoice } = await import('../src/features/pages/home-queries');
   const { homeStorySpace } = await import('../src/kernel/fake/home-feed-stories');
   const calls: Request[] = [];
-  let space = { ...homeStorySpace, realmId: homeStorySpace.realmId as string | null };
+  const realm = { ...homeStorySpace };
+  let returnedId: string | null = realm.realmId;
   let pointStatus = 200;
   let feedStatus = 200;
   let pauseFeed: Promise<void> | undefined;
@@ -1459,18 +1490,16 @@ test('Default Home resolves one exact Space and carries its identity through pub
     expect(call.cache).toBe('no-store');
     expect(call.redirect).toBe('manual');
     const url = new URL(call.url);
-    if (url.pathname.startsWith('/v1/spaceAddresses/')) return Response.json({ spaceId: space.spaceId });
-    if (url.pathname === `/v1/spaces/${space.spaceId}`) {
-      const observed = { ...space };
+    if (url.pathname.startsWith('/v1/realmAddresses/')) return Response.json({ realmId: realm.realmId });
+    if (url.pathname === `/v1/realms/${realm.realmId}`) {
+      const observed = { ...realm, realmId: returnedId };
       const status = pointStatus;
       if (pausePoint) await pausePoint;
-      return status === 200
-        ? Response.json({ space: observed, community: null })
-        : Response.json({ code: 'not_found' }, { status });
+      return status === 200 ? Response.json({ realm: observed }) : Response.json({ code: 'not_found' }, { status });
     }
     expect(url.pathname).toBe('/v1/feedItems');
     expect(url.searchParams.get('limit')).toBe('20');
-    expect(url.searchParams.has('realmId')).toBe(false);
+    expect(url.searchParams.has('spaceId')).toBe(false);
     expect(url.searchParams.has('zoneId')).toBe(false);
     const status = feedStatus;
     const personal = call.headers.has('authorization');
@@ -1495,10 +1524,10 @@ test('Default Home resolves one exact Space and carries its identity through pub
         signal,
       }),
     (selected, available) => {
-      feed.retire(available ? undefined : { state: 'unavailable', code: 'space_unavailable' });
+      feed.retire(available ? undefined : { state: 'unavailable', code: 'realm_unavailable' });
       if (!available) return;
-      const { cursor: _cursor, spaceId: _spaceId, ...rest } = feed.snapshot().input;
-      applied = feed.load({ ...rest, ...(selected ? { spaceId: selected.spaceId } : {}) });
+      const { cursor: _cursor, realmId: _realmId, ...rest } = feed.snapshot().input;
+      applied = feed.load({ ...rest, ...(selected ? { realmId: selected.realmId } : {}) });
     },
   );
   const lastFeed = () => [...calls].reverse().find((call) => new URL(call.url).pathname === '/v1/feedItems')!;
@@ -1521,12 +1550,12 @@ test('Default Home resolves one exact Space and carries its identity through pub
   let before = calls.length;
   await selection.lookup('https://rezics.example/realms/by-address/Home-Reading-Room', 'https://rezics.example');
   expect(calls.length - before).toBe(2);
-  expect(selection.snapshot().candidate?.spaceId).toBe(space.spaceId);
+  expect(selection.snapshot().candidate?.realmId).toBe(realm.realmId);
   expect(selection.snapshot().selected).toBeUndefined();
   selection.select();
   expect(feed.snapshot().result.state).toBe('loading');
   await applied;
-  expect(query().get('spaceId')).toBe(space.spaceId);
+  expect(query().get('realmId')).toBe(realm.realmId);
   expect(query().get('kind')).toBe('schema:Book');
   expect(query().get('ratingQuestionId')).toBe(question);
   expect(lastFeed().headers.has('authorization')).toBe(false);
@@ -1542,54 +1571,54 @@ test('Default Home resolves one exact Space and carries its identity through pub
   await feed.load({ ...feed.snapshot().input, stream: 'following', cursor: 'next-private' });
   expect(lastFeed().headers.get('authorization')).toBe('Bearer private-token');
   expect(headers['Cache-Control']).toBe('private, no-store');
-  expect(query().get('spaceId')).toBe(space.spaceId);
+  expect(query().get('realmId')).toBe(realm.realmId);
   expect(query().get('ratingQuestionId')).toBe(question);
   expect(query().get('kind')).toBe('schema:Book');
   feedStatus = 409;
   await feed.load(feed.snapshot().input);
   expect(feed.snapshot().result.state).toBe('cursor');
-  expect(query().get('spaceId')).toBe(space.spaceId);
+  expect(query().get('realmId')).toBe(realm.realmId);
   feedStatus = 200;
   const { cursor: _cursor, ...restart } = feed.snapshot().input;
   await feed.load(restart);
   expect(query().has('cursor')).toBe(false);
-  expect(query().get('spaceId')).toBe(space.spaceId);
+  expect(query().get('realmId')).toBe(realm.realmId);
 
-  for (const change of ['head', 'realm'] as const) {
+  for (const change of ['head', 'address'] as const) {
     await feed.load({ ...feed.snapshot().input, cursor: 'retire-me' });
-    const oldGeneration = homeSpaceGeneration(selection.snapshot().selected!);
-    if (change === 'head') space.headRevisionId = '01a1a000-0000-7000-8000-000000000822';
-    else space.realmId = '01a1a000-0000-7000-8000-000000000823';
+    const oldGeneration = homeRealmGeneration(selection.snapshot().selected!);
+    if (change === 'head') realm.headRevisionId = '01a1a000-0000-7000-8000-000000000822';
+    else realm.address = 'other-reading-room';
     before = calls.length;
     const refresh = selection.refresh();
     expect(feed.snapshot().result.state).toBe('unavailable');
     expect(feed.snapshot().input.cursor).toBeUndefined();
     await refresh;
     await applied;
-    expect(homeSpaceGeneration(selection.snapshot().selected!)).not.toBe(oldGeneration);
+    expect(homeRealmGeneration(selection.snapshot().selected!)).not.toBe(oldGeneration);
     expect(selection.snapshot().changed).toBe(true);
     const reads = calls.slice(before);
-    expect(reads.filter((call) => new URL(call.url).pathname.startsWith('/v1/spaces/'))).toHaveLength(1);
-    expect(reads.filter((call) => new URL(call.url).pathname.includes('spaceAddresses'))).toHaveLength(0);
+    expect(reads.filter((call) => new URL(call.url).pathname.startsWith('/v1/realms/'))).toHaveLength(1);
+    expect(reads.filter((call) => new URL(call.url).pathname.includes('realmAddresses'))).toHaveLength(0);
     expect(reads.filter((call) => new URL(call.url).pathname === '/v1/feedItems')).toHaveLength(1);
     expect(query().has('cursor')).toBe(false);
   }
-  // A normal address lookup can also observe the selected carrier changing, without a new head.
-  space.realmId = '01a1a000-0000-7000-8000-000000000825';
+  // A normal address lookup can also observe a changed address without a new head.
+  realm.address = homeStorySpace.address;
   await selection.lookup('home-reading-room', 'https://rezics.example');
   await applied;
-  expect(selection.snapshot().selected?.realmId).toBe(space.realmId);
+  expect(selection.snapshot().selected?.realmId).toBe(realm.realmId);
   expect(selection.snapshot().changed).toBe(true);
   expect(query().has('cursor')).toBe(false);
-  // An unreadable carrier at the same head cannot broaden the selected feed.
-  space.realmId = null;
+  // A mismatched Realm at the same head cannot broaden the selected feed.
+  returnedId = '01a1a000-0000-7000-8000-000000000825';
   before = calls.length;
   await selection.refresh();
   expect(selection.snapshot().available).toBe(false);
-  expect(selection.snapshot().selected?.spaceId).toBe(space.spaceId);
+  expect(selection.snapshot().selected?.realmId).toBe(realm.realmId);
   expect(feed.snapshot().result.state).toBe('unavailable');
   expect(calls.length - before).toBe(1);
-  space.realmId = homeStorySpace.realmId;
+  returnedId = realm.realmId;
   await selection.retry();
   await applied;
   expect(selection.snapshot().available).toBe(true);
@@ -1607,14 +1636,14 @@ test('Default Home resolves one exact Space and carries its identity through pub
   const oldPoint = selection.refresh();
   selection.clear();
   await applied;
-  expect(query().has('spaceId')).toBe(false);
+  expect(query().has('realmId')).toBe(false);
   expect(query().get('kind')).toBe('schema:Book');
   expect(query().get('ratingQuestionId')).toBe(question);
   releasePoint();
   await oldPoint;
   pausePoint = undefined;
   expect(selection.snapshot().selected).toBeUndefined();
-  expect(query().has('spaceId')).toBe(false);
+  expect(query().has('realmId')).toBe(false);
 
   await selection.lookup('home-reading-room', 'https://rezics.example');
   let releaseFeed!: () => void;
@@ -1630,9 +1659,9 @@ test('Default Home resolves one exact Space and carries its identity through pub
   await oldFeed;
   await clearedFeed;
   pauseFeed = undefined;
-  expect(feed.snapshot().input.spaceId).toBeUndefined();
+  expect(feed.snapshot().input.realmId).toBeUndefined();
 
-  // The production viewer remount's cleanup retires both in-flight private feed and Space metadata.
+  // The production viewer remount's cleanup retires both in-flight private feed and Realm metadata.
   pausePoint = new Promise<void>((resolve) => {
     releasePoint = resolve;
   });
@@ -1642,7 +1671,7 @@ test('Default Home resolves one exact Space and carries its identity through pub
   pauseFeed = new Promise<void>((resolve) => {
     releaseFeed = resolve;
   });
-  const privatePending = feed.load({ ...selectionInput, spaceId: space.spaceId });
+  const privatePending = feed.load({ ...selectionInput, realmId: realm.realmId });
   selection.retire();
   feed.clear();
   viewer = undefined;
@@ -1657,12 +1686,12 @@ test('Default Home resolves one exact Space and carries its identity through pub
   expect(feed.snapshot().result).toEqual(initial);
   expect(feed.snapshot().input).toEqual({ stream: 'home' });
   const beforeMismatch = calls.length;
-  expect(await readHomeRealmChoice({ data: { locale: 'en', viewer: 'viewer-b', spaceId: space.spaceId } })).toEqual({
+  expect(await readHomeRealmChoice({ data: { locale: 'en', viewer: 'viewer-b', realmId: realm.realmId } })).toEqual({
     status: 'auth',
   });
   expect(calls.length).toBe(beforeMismatch);
   await expect(
-    Promise.resolve().then(() => readPublicHomePage({ data: { locale: 'en', spaceId: 'invalid' } })),
+    Promise.resolve().then(() => readPublicHomePage({ data: { locale: 'en', realmId: 'invalid' } })),
   ).rejects.toThrow();
   await expect(
     Promise.resolve().then(() =>
@@ -1737,12 +1766,11 @@ test('Default Home resolves one exact Space and carries its identity through pub
     await click(m.home_realm_lookup());
     await settle();
     expect(calls.length - before).toBe(2);
-    expect(host.textContent).toContain(space.title);
+    expect(host.textContent).toContain(realm.title);
     await click(m.home_realm_select());
     await settle();
-    expect(query().get('spaceId')).toBe(space.spaceId);
-    const oldRealm = space.realmId;
-    space.realmId = '01a1a000-0000-7000-8000-000000000824';
+    expect(query().get('realmId')).toBe(realm.realmId);
+    realm.headRevisionId = '01a1a000-0000-7000-8000-000000000824';
     pauseFeed = new Promise<void>((resolve) => {
       releaseFeed = resolve;
     });
@@ -1754,18 +1782,18 @@ test('Default Home resolves one exact Space and carries its identity through pub
     await settle();
     pauseFeed = undefined;
     expect(query().has('cursor')).toBe(false);
-    space.realmId = null;
+    returnedId = null;
     await click(m.home_realm_refresh());
     await settle();
     expect(host.textContent).toContain(m.home_realm_unavailable());
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0);
-    space.realmId = oldRealm;
+    returnedId = realm.realmId;
     await click(m.home_realm_retry());
     await settle();
-    expect(query().get('spaceId')).toBe(space.spaceId);
+    expect(query().get('realmId')).toBe(realm.realmId);
     await click(m.home_realm_clear());
     await settle();
-    expect(query().has('spaceId')).toBe(false);
+    expect(query().has('realmId')).toBe(false);
     expect(client.getQueryData(homePageQuery('en').queryKey)).toEqual(loaded);
     expect(
       client
