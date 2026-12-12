@@ -1,4 +1,6 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { boardQuestionStatus } from './board-question-status';
+import { discussionQuery, discussionSort } from './discussion-filter-values';
 import { isPublicationScopeId } from './publication-scope';
 
 const origin = 'https://rezics.invalid';
@@ -13,20 +15,22 @@ export function admittedPublicationReturn(value: unknown): string | undefined {
   } catch {
     return undefined;
   }
-  if (url.origin !== origin) return undefined;
-  const [, locale = '', section, id, extra] = url.pathname.split('/');
+  if (url.origin !== origin || url.hash) return undefined;
+  const [, locale = '', section, id, child, extra] = url.pathname.split('/');
   if (!supportedLocale.test(locale) || extra !== undefined) return undefined;
-  if (section === 'realms' && isPublicationScopeId(id)) {
-    if (url.search || url.hash) return undefined;
-  } else if (section === 'discussions' && id === undefined) {
-    for (const [key, value] of url.searchParams) {
-      if (url.searchParams.getAll(key).length !== 1) return undefined;
-      if (key === 'sort' && (value === 'new' || value === 'hot')) continue;
-      if (key === 'cursor' && value.length > 0 && value.length <= 4096) continue;
-      return undefined;
-    }
-    if (url.hash) return undefined;
-  } else return undefined;
+  if (section === 'realms' && isPublicationScopeId(id) && id !== PAGE_GLOBAL_CONTEXT) {
+    if (child === undefined) return url.search ? undefined : url.pathname;
+    if (child !== 'discussions') return undefined;
+  } else if (section !== 'discussions' || id !== undefined) return undefined;
+
+  for (const [key, item] of url.searchParams) {
+    if (url.searchParams.getAll(key).length !== 1) return undefined;
+    if (key === 'sort' && discussionSort(item) === item) continue;
+    if (key === 'query' && discussionQuery(item) === item) continue;
+    if (key === 'questionStatus' && boardQuestionStatus(item)) continue;
+    if (key === 'cursor' && item.length > 0 && item.length <= 4096 && !/[\u0000-\u001f\u007f]/u.test(item)) continue;
+    return undefined;
+  }
   return `${url.pathname}${url.search}`;
 }
 
@@ -35,5 +39,6 @@ export function publicationReturnForPlace(value: unknown, placeId: string, local
   if (!href) return undefined;
   const pathname = new URL(href, origin).pathname;
   const expected = placeId === PAGE_GLOBAL_CONTEXT ? `/${locale}/discussions` : `/${locale}/realms/${placeId}`;
+  if (placeId !== PAGE_GLOBAL_CONTEXT && pathname === `${expected}/discussions`) return href;
   return pathname === expected ? href : undefined;
 }

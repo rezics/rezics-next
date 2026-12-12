@@ -1,0 +1,25 @@
+import { boardQuestionStatus, type BoardQuestionStatus } from './board-question-status';
+
+export type DiscussionFiltersValue = {
+  query?: string;
+  questionStatus?: BoardQuestionStatus;
+};
+
+// Leave room for the native cursor and encoded listing address on Thread and revision links.
+export const discussionQueryLimit = 256;
+
+export function discussionQuery(input: unknown): string | undefined {
+  if (typeof input !== 'string' || input.length > discussionQueryLimit || /[\u0000-\u001f\u007f]/u.test(input))
+    return undefined;
+  return input.trim() || undefined;
+}
+
+export function discussionFilters(input: Record<string, unknown>): DiscussionFiltersValue {
+  const query = discussionQuery(input.query);
+  const questionStatus = boardQuestionStatus(input.questionStatus);
+  return { ...(query ? { query } : {}), ...(questionStatus ? { questionStatus } : {}) };
+}
+
+export function discussionSort(input: unknown): 'new' | 'hot' | 'active' | 'oldest' {
+  return input === 'active' || input === 'oldest' || input === 'hot' ? input : 'new';
+}

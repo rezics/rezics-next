@@ -4,6 +4,11 @@ import { documentExcerpt } from '../../features/pages/document-excerpt';
 import { readPageAuthors, type PageAuthors } from '../../identity/read';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
 import { problemCode } from '../../kernel/problem-code';
+import {
+  matchesBoardQuestionStatus,
+  receiveBoardQuestions,
+  type BoardQuestion,
+} from '../../threads/board-question-status';
 import { isPublicationScopeId } from '../../threads/publication-scope';
 import { isRealmContextId } from '../realm-context';
 import { discussionCursor, realmPlace, type RealmDiscussionSearch } from './discussion-address';
@@ -18,6 +23,7 @@ export type RealmDiscussionPage =
       hasCatalogue: boolean;
       pinnedThreads: ReturnType<typeof project>[];
       threads: ReturnType<typeof project>[];
+      questions?: BoardQuestion[];
       next: PublicationThreadsResponse['next'];
       authors: PageAuthors;
       now: string;
@@ -65,7 +71,9 @@ export async function readRealmDiscussions(
       client['publication-places']({ placeId: realmId }).threads.get({
         query: {
           kind: 'discussion',
-          sort: search.sort === 'hot' ? 'hot' : 'newest',
+          sort: search.sort === 'new' ? 'newest' : search.sort,
+          ...(search.query ? { query: search.query } : {}),
+          ...(search.questionStatus ? { questionStatus: search.questionStatus } : {}),
           ...(search.cursor ? { cursor: search.cursor } : {}),
           limit,
         },
@@ -114,6 +122,12 @@ export async function readRealmDiscussions(
     }
     const pinnedThreads = rows(page.pinnedThreads);
     const threads = rows(page.threads);
+    const questions = receiveBoardQuestions(page.questions, seen);
+    if (
+      (page.questions !== undefined && questions === undefined) ||
+      !matchesBoardQuestionStatus(questions, search.questionStatus, seen.size)
+    )
+      return { state: 'unavailable' };
     const authors = await readPageAuthors(
       client,
       [...pinnedThreads, ...threads].map((row) => row.authorId),
@@ -127,6 +141,7 @@ export async function readRealmDiscussions(
       hasCatalogue: isRealmContextId(realm.contextId),
       pinnedThreads,
       threads,
+      ...(questions !== undefined ? { questions } : {}),
       next: page.next,
       authors,
       now: new Date().toISOString(),
