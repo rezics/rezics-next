@@ -132,16 +132,18 @@ export const Evidence: Story = {
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const row = await canvas.findByRole('heading', { level: 2, name: 'The Little Prince' });
-    const primary = canvas.getByRole('link', { name: 'The Little Prince' });
+    const row = (await canvas.findAllByRole('heading', { level: 2, name: 'The Little Prince' }))[0]!;
+    const primary = within(row.closest('li')!).getByRole('link', { name: 'The Little Prince' });
     await expect(row).toBeVisible();
     expect(primary.getAttribute('href')).toContain('/subjects/');
     expect(primary.contains(canvas.getAllByRole('checkbox')[0]!)).toBe(false);
     expect(canvas.getAllByRole('checkbox')[0]!.closest('a')).toBeNull();
-    const disclosure = canvas.getAllByText(`${m.context_selected_values()} · ${m.candidate_proposed()}`)[0]!;
+    const item = within(row.closest('li')!);
+    expect(item.getByRole('heading', { level: 3, name: m.context_selected_values() })).toBeVisible();
+    expect(item.getByRole('heading', { level: 3, name: m.candidate_proposed() })).toBeVisible();
+    const disclosure = item.getByText(m.prq_identifiers());
     await userEvent.click(disclosure);
-    expect(await canvas.findByRole('heading', { level: 3, name: m.context_selected_values() })).toBeVisible();
-    expect(await canvas.findByRole('heading', { level: 3, name: m.candidate_proposed() })).toBeVisible();
+    expect(disclosure.closest('details')).toHaveAttribute('open');
   },
 };
 export const Selection: Story = {

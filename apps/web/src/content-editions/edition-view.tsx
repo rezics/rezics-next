@@ -1,4 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { DocumentBody } from '../document-body';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -63,17 +64,28 @@ export function ContentEditionReader({
   );
   return (
     <article
-      className="mx-auto w-full max-w-3xl space-y-8 text-foreground [overflow-wrap:anywhere]"
+      className="mx-auto w-full max-w-[44rem] space-y-7 text-foreground [overflow-wrap:anywhere]"
       aria-busy={page.state === 'loading' || retrying}
     >
-      <header className="space-y-3">
-        <PageHeading>{subject?.label || m.content_edition_heading()}</PageHeading>
+      <header className="space-y-3 border-b pb-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm font-medium text-muted-foreground">
+          {published && returnLink('inline-flex min-h-11 items-center text-primary underline underline-offset-4')}
+          <p>{m.content_edition_fixed()}</p>
+        </div>
+        <PageHeading className="font-serif leading-tight">{subject?.label || m.content_edition_heading()}</PageHeading>
         {published ? (
-          <p className="text-sm text-muted-foreground">
-            {creator ? m.content_edition_creator({ name: creator.name }) : m.content_edition_creator_unknown()}
-          </p>
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            <p>{creator ? m.content_edition_creator({ name: creator.name }) : m.content_edition_creator_unknown()}</p>
+            {subject && (
+              <a
+                className="inline-flex min-h-10 items-center text-primary underline underline-offset-4"
+                href={subjectHref(subject, locale).href}
+              >
+                {m.content_edition_subject()}
+              </a>
+            )}
+          </div>
         ) : null}
-        <p className="text-sm font-medium text-muted-foreground">{m.content_edition_fixed()}</p>
         {published ? null : (
           <p className="text-sm text-muted-foreground">
             <span className="font-medium">{m.content_edition_identifier()}:</span>{' '}
@@ -81,16 +93,19 @@ export function ContentEditionReader({
           </p>
         )}
         {returnContext ? <p className="text-sm text-muted-foreground">{returnContext}</p> : null}
-        {subject ? (
-          <a
-            className="inline-flex items-center text-sm underline underline-offset-4"
-            href={subjectHref(subject, locale).href}
-          >
-            {m.content_edition_subject()}
-          </a>
-        ) : null}
       </header>
-      {page.state === 'loading' ? <p role="status">{m.content_edition_loading()}</p> : null}
+      {page.state === 'loading' ? (
+        <div className="space-y-4">
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.content_edition_loading()}
+          </p>
+          <div aria-hidden="true" className="space-y-3">
+            <Skeleton className="h-4 w-full motion-reduce:animate-none" />
+            <Skeleton className="h-4 w-11/12 motion-reduce:animate-none" />
+            <Skeleton className="h-4 w-2/3 motion-reduce:animate-none" />
+          </div>
+        </div>
+      ) : null}
       {page.state === 'unavailable' ? (
         <p role="status">
           {page.reason === 'not-published' ? m.content_edition_not_published() : m.content_edition_unavailable()}
@@ -134,13 +149,12 @@ export function ContentEditionReader({
           />
           <footer className="space-y-4 border-t border-border pt-6 text-sm text-muted-foreground">
             <p>{m.content_edition_attribution()}</p>
-            {returnLink('inline-flex items-center text-primary underline underline-offset-4')}
-            <dl>
+            <dl className="flex flex-wrap gap-x-3">
               <dt className="font-medium text-foreground">{m.content_edition_licence()}</dt>
               <dd>{published.metadata.licence}</dd>
             </dl>
             <details className="space-y-4">
-              <NativeDisclosureSummary className="cursor-pointer font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+              <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
                 {m.content_edition_details()}
               </NativeDisclosureSummary>
               <dl className="grid gap-4 sm:grid-cols-2">
@@ -162,6 +176,7 @@ export function ContentEditionReader({
                 </div>
               </dl>
             </details>
+            {returnLink('inline-flex min-h-11 items-center text-primary underline underline-offset-4')}
           </footer>
         </>
       ) : null}
