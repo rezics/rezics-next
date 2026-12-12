@@ -556,6 +556,18 @@ export function HostedBookVisitView({
   const origin = visit.address.kind === 'contents' ? visit.address : visit.contentsReturn;
   const subjectId = visit.subjectId;
   const viewer = visit.admission.viewer;
+  // Resolve the current publication at activation. Only the reading preference crosses releases.
+  const { language, preferred } = hostedBookSearch(visit.address);
+  const currentContentsHref = withBookCatalogueReturn(
+    hostedBookHref(visit.address.publication.id, locale, {
+      view: 'contents',
+      language,
+      preferred,
+      subject: subjectId,
+      workReturn,
+    }),
+    catalogueReturn,
+  );
   const reportVerification = visit.reportVerification;
   const downloadHref = location && offlineChapterHref({ ...location, locale });
   const action = cn(
@@ -606,6 +618,19 @@ export function HostedBookVisitView({
       <NativeHostedBookReader
         address={visit.address}
         publicationActions={publicationActions}
+        currentPublicationLink={
+          <a
+            href={currentContentsHref}
+            className={cn(linkClass, 'underline')}
+            onClick={(event) => {
+              if (!ordinaryActivation(event)) return;
+              event.preventDefault();
+              navigate(currentContentsHref);
+            }}
+          >
+            {m.knowledge_current_open({}, options)}
+          </a>
+        }
         renderReport={(page, isCurrent) =>
           reportVerification ? (
             <ChapterReport

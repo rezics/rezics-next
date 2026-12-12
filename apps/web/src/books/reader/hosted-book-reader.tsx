@@ -70,6 +70,8 @@ export type HostedBookReaderProps = {
   focusOnRead?: { focus: BookReaderFocus; owner: Element | null };
   /** Publication-level destinations supplied by the route, including the server render. */
   publicationActions?: ReactNode;
+  /** Independent route to current contents, outside the frozen reader's selection and cursor history. */
+  currentPublicationLink?: ReactNode;
   /** Native Library checkpoint controls share the admitted page lifetime. */
   renderCheckpoint?: (page: BookPage, isCurrent: () => boolean, position: ReaderPassagePosition) => ReactNode;
   /** The installed host can offer discussion navigation for the currently admitted chapter. */
@@ -207,6 +209,7 @@ type ViewProps = Pick<
   | 'hrefForAddress'
   | 'contentsReturn'
   | 'publicationActions'
+  | 'currentPublicationLink'
   | 'renderProgress'
   | 'renderCheckpoint'
   | 'renderDiscussion'
@@ -227,6 +230,7 @@ function BookReaderView({
   hrefForAddress,
   contentsReturn,
   publicationActions,
+  currentPublicationLink,
   renderProgress,
   renderCheckpoint,
   renderDiscussion,
@@ -252,10 +256,9 @@ function BookReaderView({
   const selectedRelease = page?.address.publication.releaseRevisionId;
   const earlierRelease =
     state.state === 'ready' &&
-    page?.kind === 'chapter' &&
     !offline &&
     selectedRelease &&
-    page.currentReleaseRevisionId &&
+    page?.currentReleaseRevisionId &&
     selectedRelease !== page.currentReleaseRevisionId;
   const pinCheckpoint = page?.kind === 'chapter' && pinNavigation && !!renderCheckpoint;
   const isPageCurrent = useCallback(
@@ -529,6 +532,7 @@ function BookReaderView({
         headingRef={heading}
         title={<bdi>{title}</bdi>}
         titleNote={earlierRelease ? m.book_reader_earlier_published_version({}, options) : null}
+        titleNoteAction={currentPublicationLink}
         titleLabel={
           page?.kind === 'contents' ? (
             <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
@@ -877,7 +881,9 @@ function Contents({
       {page.selected.state === 'moved' ? (
         <>
           <p className="text-sm leading-relaxed text-muted-foreground">{m.book_reader_moved({}, options)}</p>
-          {destination(page.selected.contents, m.book_reader_current_location({}, options), { movement: 'exact' })}
+          {page.currentReleaseRevisionId && page.currentReleaseRevisionId === page.address.publication.releaseRevisionId
+            ? destination(page.selected.contents, m.book_reader_current_location({}, options), { movement: 'exact' })
+            : null}
         </>
       ) : null}
     </div>
