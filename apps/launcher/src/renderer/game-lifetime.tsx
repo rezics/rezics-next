@@ -1,5 +1,8 @@
 import type { LauncherApi, Session } from '@rezics/launcher-contract';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Failure, useAction } from './actions';
+import { protectedStatus } from './protected-play';
 import { ConfirmAction } from './confirm-action';
 
 export type TrackingMode = 'direct' | NonNullable<Parameters<LauncherApi['launch']>[1]>;
@@ -45,6 +48,7 @@ export function LifetimeChoice({
 }
 
 const status = {
+  sandbox: 'Close the game and its sandbox normally.',
   job: 'Tracking this launch and its child processes. Close the game and any helpers normally.',
   manual: 'Close the starting program and game. Confirm here when both are closed.',
   confirm: 'The starting program closed. Confirm when you finish playing.',
@@ -53,19 +57,37 @@ const status = {
   interrupted: 'Launcher restarted during play. Check that the game and its helpers have closed.',
 };
 
-export function LifetimeStatus({
-  session,
-  api,
-}: {
-  session: Session;
-  api: Pick<LauncherApi, 'confirmGameClosed'>;
-}) {
+export function LifetimeStatus({ session, api }: { session: Session; api: Pick<LauncherApi, 'confirmGameClosed'> }) {
+  const action = useAction();
   if (!session.lifetime) return null;
+  if (session.protection) {
+    const windows = session.protection.platform === 'win32';
+    return (
+      <>
+        <p role={session.protection.failed ? 'alert' : 'status'} className="text-xs">
+          {protectedStatus(session)}
+        </p>
+        {!session.pid && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={action.pending}
+            onClick={() => void action.run(() => api.confirmGameClosed(session.sessionId))}
+          >
+            {session.lifetime === 'cleanup' ? 'Retry finish' : windows ? 'Sandbox is closed' : 'Finish session'}
+          </Button>
+        )}
+        <Failure error={action.error} />
+      </>
+    );
+  }
   const interrupted = session.lifetime === 'interrupted';
   const cleanup = session.lifetime === 'cleanup';
   return (
     <>
-      <p role="status" className="text-xs text-muted-foreground">{status[session.lifetime]}</p>
+      <p role="status" className="text-xs text-muted-foreground">
+        {status[session.lifetime]}
+      </p>
       {!session.pid && (
         <ConfirmAction
           label={cleanup ? 'Retry finish' : 'Game is closed'}

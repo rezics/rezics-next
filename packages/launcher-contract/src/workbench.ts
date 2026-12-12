@@ -45,7 +45,12 @@ export type ExtensionGame = Contribution & {
   evidence?: string[];
   saveDirectories?: string[];
 };
-export type ProviderSaveSelection = { instanceId: string; game: string; directory: string };
+export type ProviderSaveSelection = {
+  instanceId: string;
+  game: string;
+  directory: string;
+  evidenceRevision?: string;
+};
 export type ProviderSaveReview = ProviderSaveSelection & { current: string; proposed: string; revision: string };
 export type LoaderRoot = { directory: string; extensions: string[] };
 export type ExtensionResource = Contribution & {

@@ -89,3 +89,59 @@ test('bounded release navigation refuses changed identity, cursor loops, duplica
   fixture.fail(404);
   expect(await fixture.read()).toEqual({ ok: false, reason: 'withheld' });
 });
+
+test('typed Game actions use selected, unspoiled statements admitted on the holder, without guessing fallbacks', async () => {
+  const { gameDestinationFields, gameExternalReading } = await import('../src/features/catalogue/game-reader/external');
+  const { factGroups, stageFact } = await import('../src/features/catalogue/subject-facts');
+  const fixture = gameExample();
+  const { publicRead, release } = fixture;
+  const subject = publicRead.subject;
+  const play = 'rezics:gamePlayUrl';
+  const prototype = subject.statements['wdt:P178']![0]!;
+  const row: typeof prototype = {
+    ...prototype,
+    property: { id: play, data_type: 'url' },
+    value: { type: 'value', content: 'https://game.example/start' },
+    qualifiers: [],
+  };
+  const facts = { ok: true as const, public: publicRead, release, source: null };
+  expect(factGroups(facts).text).toContain(play);
+  expect(stageFact(facts, play, null)?.statement.property.id).toBe(play);
+  const fields = gameDestinationFields(release, subject.type);
+  const read = () => gameExternalReading(subject, fields);
+  expect(read().links).toEqual([]);
+  subject.statements[play] = [row];
+  const page = await fixture.read();
+  expect(page.ok && page.destinationFields).toEqual(fields);
+  expect(read().links.map(({ url }) => url.host)).toEqual(['game.example']);
+  expect(read().version).toBeUndefined();
+  expect(gameDestinationFields(release, 'wd:Q209163')).toEqual([]);
+  const withdrawn = structuredClone(release);
+  delete withdrawn.properties[play];
+  expect(gameExternalReading(subject, gameDestinationFields(withdrawn, subject.type)).links).toEqual([]);
+  expect(gameExternalReading({ ...subject, release: 'different' }, fields).links).toEqual([]);
+  const preferred: typeof row = { ...row, id: 'other', rank: 'preferred' };
+  subject.statements[play] = [row, preferred];
+  for (const content of [
+    'http://example.test',
+    'https://id@host.example',
+    '//other.example',
+    'https://game.example\\@shop.example',
+  ]) {
+    preferred.value = { type: 'value', content };
+    expect(read().links).toEqual([]);
+  }
+  preferred.value = { type: 'novalue' };
+  expect(read().links).toEqual([]);
+  preferred.value = row.value;
+  preferred.property = { id: 'schema:url', data_type: 'url' };
+  expect(read().links).toEqual([]);
+  preferred.property = row.property;
+  preferred.qualifiers = [
+    {
+      property: { id: 'rezics:spoilerLevel', data_type: 'quantity' },
+      value: { type: 'value', content: { amount: '+1', unit: '1' } },
+    },
+  ];
+  expect(read().links).toEqual([]);
+});

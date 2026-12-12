@@ -38,7 +38,7 @@ function GameShowcase({
   artwork = 'show',
 }: {
   state?: GameShowcaseState;
-  entry?: 'work' | 'release' | 'short';
+  entry?: 'work' | 'release' | 'visitor' | 'short';
   view?: View;
   artwork?: 'show' | 'blur';
 }) {
@@ -54,7 +54,7 @@ function GameShowcase({
           : game.id;
   const summary = gameSummary(id, locale);
   const address = subjectHref({ id, label: summary.label.value }, locale);
-  const signedIn = state !== 'sparse';
+  const signedIn = state !== 'sparse' && entry !== 'visitor';
   const configure = useMemo(
     () => () => {
       const release = prepareGameShowcase(state, signedIn ? artwork : undefined);
@@ -97,7 +97,7 @@ function GameShowcase({
   }, []);
 
   const page = (
-    <GameDemoBundlesContext.Provider value={state === 'rich' ? demo : null}>
+    <GameDemoBundlesContext.Provider value={state === 'rich' && signedIn ? demo : null}>
       <PageStory
         key={`${state}:${entry}:${view}:${locale}`}
         visitor={signedIn ? 'Signed In' : 'Signed Out'}
@@ -284,6 +284,32 @@ export const Gallery: Story = { args: { view: 'gallery' } };
 export const GalleryFailure: Story = { args: { view: 'gallery', state: 'gallery-failure' } };
 export const Requirements: Story = { args: { view: 'requirements' } };
 export const SparseReleaseRequirements: Story = { args: { entry: 'release', view: 'requirements' } };
+export const DownloadRelease: Story = {
+  name: 'Signed-out work to release downloads',
+  args: { entry: 'visitor' },
+  play: async ({ canvasElement }) => {
+    const locale = getLocale();
+    const id = gameReleases[0]!.id;
+    const address = subjectHref({ id, label: gameSummary(id, locale).label.value }, locale);
+    const card = () => canvasElement.querySelector<HTMLAnchorElement>('[data-slot="game-edition-preview"] a');
+    await waitFor(() => expect(card()).toHaveAttribute('href', address.href), { timeout: 15_000 });
+    await userEvent.click(card()!);
+    const downloads = await within(canvasElement).findAllByRole(
+      'link',
+      { name: /files\.north-quay\.example/ },
+      { timeout: 15_000 },
+    );
+    await expect(downloads).toHaveLength(2);
+    const link = downloads[0]!;
+    await expect(link).toHaveTextContent('files.north-quay.example/harbour/pc/1.0');
+    await expect(downloads[1]).toHaveTextContent('HarbourLightsStandaloneWindowsOfflineEdition.zip');
+    for (const item of downloads) await expect(item.scrollWidth).toBeLessThanOrEqual(item.clientWidth + 1);
+    await expect(link).toHaveAttribute('href', 'https://files.north-quay.example/harbour/pc/1.0');
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveTextContent(m.game_reader_external_download());
+    await expect(link.closest('[data-slot="game-external-links"]')).toHaveTextContent('1.0');
+  },
+};
 export const ExactReleaseReturn: Story = {
   args: { entry: 'release' },
   parameters: {

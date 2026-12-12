@@ -46,6 +46,8 @@ import {
   type ReleaseStream,
 } from './model';
 import { type ReleaseFidelityRead, type ReleaseRow } from './read';
+import { gameDestinationFields, gameReleaseType } from '../game-reader/external';
+import { GameExternalLinks } from '../game-reader/reading/external';
 import { ReleaseDestination, ReleasePartValue as PartValue, ReleaseValueLink } from './reading/value';
 import { ReleaseStatementEvidence } from './reading/detail';
 import { ReleaseSelectedDetail } from './reading/detail';
@@ -782,6 +784,19 @@ function ReleaseFidelityLive({
                 <p className="max-w-prose text-sm text-muted-foreground">{m.release_fidelity_intro({}, o)}</p>
               </header>
               {readable && acquisition}
+              {readable &&
+              !busy &&
+              !read.public.account &&
+              read.public.subject.type === gameReleaseType &&
+              read.public.subject.id === id &&
+              read.public.subject.context === context ? (
+                <GameExternalLinks
+                  subject={read.public.subject}
+                  fields={gameDestinationFields(read.release, read.public.subject.type)}
+                  locale={locale}
+                  current={() => lifetime.active() && slice.active()}
+                />
+              ) : null}
               <div className="grid min-w-0 gap-4 border-y border-border py-4 sm:grid-cols-2 sm:gap-x-8">
                 <ReleaseStatementGate
                   statement={selectedStatements(read.public.subject.statements['schema:exampleOfWork'])[0]}

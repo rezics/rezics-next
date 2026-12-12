@@ -71,6 +71,11 @@ export function modRequest(input: unknown, base?: string): LoaderRequest {
 }
 
 export function providerSave(input: unknown): ProviderSaveSelection {
-  const { instanceId, game, directory } = record(input);
-  return { instanceId: text(instanceId, 120), game: text(game, 150), directory: text(directory, 180) };
+  const { instanceId, game, directory, evidenceRevision } = record(input);
+  return {
+    instanceId: text(instanceId, 120),
+    game: text(game, 150),
+    directory: text(directory, 180),
+    ...(game === 'rezics.local' && { evidenceRevision: reviewRevision(evidenceRevision, 'detected saves') }),
+  };
 }

@@ -1,5 +1,4 @@
 import type { LauncherRegistryRoutes } from './launcher-registry.ts';
-import type { ApplicationDataRoutes } from './application-data.ts';
 import { treaty, type Treaty } from '@elysia/eden';
 import type { Static } from 'typebox';
 import type { CommunityPollDirectoryRoutes } from './community-poll-directory.ts';
@@ -28,7 +27,6 @@ import type { KnowledgeCollaborationRoutes, KnowledgeCollaboratorRoutes } from '
 import type { KnowledgePortabilityAccounts, KnowledgePortabilityRoutes } from './knowledge-portability.ts';
 import type { subjectRoutes } from './kernel/semantic/http/subjects.ts';
 import type { ZoneSubjectListRoutes } from './kernel/zones/subjects.ts';
-import type { PrivateFileAccounts } from './private-files.ts';
 import type { ZoneDirectoryPage } from './kernel/zones/contract.ts';
 import type {
   PublicCollectionDiscoverySummary as LibraryCollectionDiscoveryCard,
@@ -140,12 +138,22 @@ export {
   type LauncherPreferences,
 } from './kernel/application-data/contract.ts';
 export {
+  gameSaveLimits,
+  isGameSaveKey,
+  isGameSaveValue,
+  type GameSaveReceipt,
+  type GameSaveRecord,
+  type GameSaveValue,
+} from './kernel/application-data/game-saves.ts';
+export {
   ApplicationDataError,
   clearApplicationData,
   exportApplicationData,
   listApplicationData,
   readApplicationData,
+  readGameSave,
   writeApplicationData,
+  writeGameSave,
 } from './application-data.ts';
 export type {
   PersonalEntry,
@@ -387,7 +395,7 @@ type ClientApp = Elysia<
           feedItems: InstalledFeedRoutes;
           hostedCatalogues: InstalledHostedCatalogueRoutes;
           knowledge: KnowledgePortabilityRoutes<KnowledgeCollaborationRoutes>;
-          accounts: PrivateFileAccounts<ApplicationDataRoutes<KnowledgePortabilityAccounts<InstalledAccountRoutes>>>;
+          accounts: KnowledgePortabilityAccounts<InstalledAccountRoutes>;
           paymentMethods: InstalledBuyerPaymentMethodRoutes;
         }
       : KernelType['~Routes'][Prefix];

@@ -35,3 +35,10 @@ test('unavailable sections and personal-only actions supply no additional search
   expect(matchingSections(limited, m.settings_shelf_heading(), managed).has('display')).toBe(false);
   expect(matchingSections(limited, m.settings_account_heading(), managed).has('account')).toBe(true);
 });
+
+test('browser game saves lead only to an admitted personal Account panel', () => {
+  const label = m.settings_game_save_heading();
+  expect(matchingSections(full, label, personal).has('account')).toBe(false);
+  expect(matchingSections(full, label, { ...personal, gameSaves: true }).get('account')).toBe(label);
+  expect(matchingSections(full, label, { personal: false, shelf: false, gameSaves: true }).has('account')).toBe(false);
+});

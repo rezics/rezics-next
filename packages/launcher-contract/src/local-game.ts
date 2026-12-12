@@ -12,6 +12,13 @@ export const localGamePlugin = {
   observesGameSessions: false,
 } as const;
 
+export type LocalSaveSuggestion = {
+  engine: 'RPG Maker MV' | 'RPG Maker MZ' | "Ren'Py";
+  evidence: string[];
+  fileCount: number;
+  selection: { instanceId: string; game: 'rezics.local'; directory: string; evidenceRevision: string };
+};
+
 export type LocalGameSettings = {
   name: string;
   revision: string;
@@ -21,6 +28,7 @@ export type LocalGameSettings = {
   defaultWorkingDirectory: boolean;
   saveDirectory: string;
   defaultSaveDirectory: boolean;
+  saveSuggestion?: LocalSaveSuggestion;
   launchArguments: string[];
   issues: Partial<Record<'executable' | 'workingDirectory' | 'saveDirectory' | 'launchArguments', string>>;
 };

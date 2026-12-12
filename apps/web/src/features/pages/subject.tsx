@@ -7,6 +7,8 @@ import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/ind
 import { WorkNamesEntry } from '../catalogue/work-names/entry';
 import { GameProfileEntry, gameProfileEntry } from '../catalogue/game-profile-entry';
 import { GameOverview } from './work-reading-binding';
+import { gameDestinationFields, gameReleaseType } from '../catalogue/game-reader/external';
+import { GameReleaseLinks } from '../catalogue/game-reader/reading/external';
 import { gameOverviewMedia } from '../catalogue/game-reader/reading/gallery';
 import { gameOverviewInitial } from './game-overview';
 import type { GameReaderRead, GameStatement } from '../catalogue/game-reader/model';
@@ -468,6 +470,7 @@ export function gamePageInitial(
     ok: true,
     public: publicRead,
     digest,
+    destinationFields: gameDestinationFields(definitions, subject.type),
     admitted,
     grain: pickText(definitions.types[subject.type]?.labels ?? {}, locale),
     groups: grouped,
@@ -941,7 +944,7 @@ export function SubjectPage({
       ? agentPublicationReading(read.subject, releasedDefinitions, locale, publicationReader)
       : undefined;
   const gameInitial =
-    read && releasedDefinitions && page.catalogue?.digest
+    read && !read.account && !page.account && releasedDefinitions && page.catalogue?.digest
       ? gameOverviewInitial(
           page,
           gamePageInitial(
@@ -1866,6 +1869,24 @@ export function SubjectPage({
                       locale={locale}
                       link={ContextLink}
                       {...(read.documents !== undefined ? { documents: read.documents } : {})}
+                    />
+                  ) : null}
+                  {overview &&
+                  read?.subject.type === gameReleaseType &&
+                  !page.account &&
+                  !read.account &&
+                  read.subject.context === factsContext &&
+                  releasedDefinitions &&
+                  page.catalogue?.digest ? (
+                    <GameReleaseLinks
+                      source={page}
+                      reader={page.requestedReader ?? null}
+                      realm={realm}
+                      spoiler={reader && reader !== defaultReader ? reader.spoilerLevel : undefined}
+                      subject={read.subject}
+                      locale={locale}
+                      digest={page.catalogue.digest}
+                      definitions={releasedDefinitions}
                     />
                   ) : null}
                   {overview && read && !page.account && releaseReading ? (

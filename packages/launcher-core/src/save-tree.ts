@@ -1,9 +1,10 @@
 import { createHash, type Hash } from 'node:crypto';
-import { createReadStream, createWriteStream } from 'node:fs';
+import { createReadStream, createWriteStream, type Stats } from 'node:fs';
 import { mkdir, opendir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Transform, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { readLocalSaveFile, type LocalSaveGuard } from './local-cloud-save.ts';
 import { isPortableSaveName } from './saved-worlds.ts';
 import { fileInfo } from './storage.ts';
 
@@ -12,7 +13,11 @@ export const portableSaveLimits = { entries: 250_000, bytes: 64 * 1024 ** 3, dep
 type TreeCounts = { files: number; bytes: number };
 type TreeDigest = TreeCounts & { sha256: string };
 export type SnapshotRoot = TreeCounts & { id: string; sha256?: string };
-type CopyOptions = { portable?: { entries: number; bytes: number }; signal?: AbortSignal | undefined };
+type CopyOptions = {
+  portable?: { entries: number; bytes: number };
+  signal?: AbortSignal | undefined;
+  local?: LocalSaveGuard;
+};
 
 export function matchesSaveTree(expected: SnapshotRoot, copied: TreeDigest) {
   return (
@@ -25,11 +30,13 @@ export function matchesSaveTree(expected: SnapshotRoot, copied: TreeDigest) {
 async function readFileWithHash(
   from: string,
   to: string | undefined,
-  size: number,
+  file: Stats,
   mode: number,
   hash: Hash,
   signal?: AbortSignal,
+  local?: LocalSaveGuard,
 ) {
+  const { size } = file;
   let copied = 0;
   const through = new Transform({
     transform(chunk: Buffer, _encoding, callback) {
@@ -42,17 +49,20 @@ async function readFileWithHash(
   const output = to
     ? createWriteStream(to, { flags: 'wx', mode })
     : new Writable({ write: (_chunk, _encoding, callback) => callback() });
-  await pipeline(createReadStream(from), through, output, { signal });
+  const source = local?.eligible ? readLocalSaveFile(from, file, signal, !to) : createReadStream(from);
+  await pipeline(source, through, output, { signal });
   if (copied !== size) throw new Error('A backup file changed while copying.');
 }
 
-async function readSaveTree(source: string, target: string | undefined, { portable, signal }: CopyOptions = {}) {
+async function readSaveTree(source: string, target: string | undefined, { portable, signal, local }: CopyOptions = {}) {
   const hash = createHash('sha256');
   const counts: TreeCounts = { files: 0, bytes: 0 };
   async function walk(from: string, to: string | undefined, key: string, depth: number) {
     signal?.throwIfAborted();
     if (portable && depth > portableSaveLimits.depth) throw new Error('A backup folder is nested too deeply.');
-    if (!(await fileInfo(from))?.isDirectory()) throw new Error('A backup directory is unavailable or linked.');
+    const directory = await fileInfo(from);
+    if (!directory?.isDirectory()) throw new Error('A backup directory is unavailable or linked.');
+    if (!depth) local?.check(directory, depth);
     if (to) await mkdir(to);
     hash.update(JSON.stringify(['dir', key]) + '\n');
 
@@ -83,6 +93,7 @@ async function readSaveTree(source: string, target: string | undefined, { portab
       const destination = to ? join(to, name) : undefined;
       const childKey = key + '/' + normalized;
       const file = await fileInfo(child);
+      if (file) local?.check(file, depth, name);
       if (file?.isDirectory()) {
         await walk(child, destination, childKey, depth + 1);
       } else if (file?.isFile()) {
@@ -93,7 +104,15 @@ async function readSaveTree(source: string, target: string | undefined, { portab
           }
         }
         hash.update(JSON.stringify(['file', childKey, file.size]) + '\n');
-        await readFileWithHash(child, destination, file.size, portable ? 0o600 : file.mode & 0o777, hash, signal);
+        await readFileWithHash(
+          child,
+          destination,
+          file,
+          portable ? 0o600 : file.mode & 0o777,
+          hash,
+          signal,
+          local,
+        );
         counts.files++;
         counts.bytes += file.size;
       } else {
@@ -102,6 +121,7 @@ async function readSaveTree(source: string, target: string | undefined, { portab
     }
   }
   await walk(source, target, '', 0);
+  local?.finish();
   return { ...counts, sha256: hash.digest('hex') };
 }
 
@@ -109,6 +129,6 @@ export function copySaveTree(source: string, target: string, options?: CopyOptio
   return readSaveTree(source, target, options);
 }
 
-export function hashSaveTree(source: string) {
-  return readSaveTree(source, undefined);
+export function hashSaveTree(source: string, local?: LocalSaveGuard) {
+  return readSaveTree(source, undefined, { local });
 }

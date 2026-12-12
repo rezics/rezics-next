@@ -1,5 +1,11 @@
 import { expect, mock, test } from 'bun:test';
-import type { Instance, LocalGameSettings, LocalGameSettingsPatch } from '@rezics/launcher-contract';
+import type {
+  Instance,
+  LocalGameSettings,
+  LocalGameSettingsPatch,
+  LocalSaveSuggestion,
+  ProviderSaveSelection,
+} from '@rezics/launcher-contract';
 import { act } from 'react';
 import { withDesktop } from '../renderer/desktop-test';
 
@@ -16,10 +22,28 @@ const settings: LocalGameSettings = {
   revision: 'b'.repeat(64),
 };
 
+const suggestion: LocalSaveSuggestion = {
+  engine: 'RPG Maker MZ',
+  evidence: ['js/rmmz_core.js', 'data/System.json'],
+  fileCount: 2,
+  selection: { instanceId: game.id, game: 'rezics.local', directory: 'save', evidenceRevision: 'a'.repeat(64) },
+};
+
 function desktop() {
   let current = settings;
   let notify = () => {};
+  const review = {
+    ...suggestion.selection,
+    current: settings.saveDirectory,
+    proposed: '/Orbit/save',
+    revision: 'reviewed',
+  };
   const api = {
+    previewProviderSave: mock(async (_selection: ProviderSaveSelection) => review),
+    applyProviderSave: mock(async (_revision: string) => {
+      current = { ...settings, defaultSaveDirectory: false, saveDirectory: review.proposed, revision: 'd'.repeat(64) };
+      return review;
+    }),
     readLocalGameSettings: mock(async () => current),
     updateLocalGameSettings: mock(async (_id: string, patch: LocalGameSettingsPatch, _revision: string) => {
       current = {
@@ -59,7 +83,9 @@ test('Overview checks the game again, opens the saved folder by ID and leads to 
     const { localGameFrontend } = await import('./local-game');
     const Overview = localGameFrontend.panels.overview.Component;
     const props = desktop();
+    props.change({ ...settings, saveSuggestion: suggestion });
     await act(async () => root.render(<Overview {...props} />));
+    expect(text()).toContain('Review detected RPG Maker MZ saves in Settings.');
     expect(text()).toContain('Launch files available');
     expect(text()).toContain(settings.saveDirectory);
     await click('Open working folder');
@@ -167,6 +193,7 @@ test('a failed edit keeps the name and selected folders for correction and retry
     await click('Choose working folder');
     props.api.pickPath.mockResolvedValueOnce('/Moved');
     await click('Choose save folder');
+    expect(text()).toContain('Protected play requires the saves folder beside the game executable.');
     await click('Save settings');
     expect(text()).toContain('Choose a dedicated save folder.');
     expect(props.refresh).not.toHaveBeenCalled();
@@ -195,3 +222,57 @@ test('only imported games register editable local settings, and managed games re
   expect(ids(managed)).toContain('logs');
   expect(ids(managed)).not.toContain('settings');
 });
+
+test('Settings offers offline discovery, ignore, review and explicit approval through the Host', () =>
+  withDesktop(async ({ root, click, button, input, text }) => {
+    const { localGameFrontend } = await import('./local-game');
+    const Panel = localGameFrontend.panels.settings.Component;
+    const props = desktop();
+    props.change({ ...settings, saveSuggestion: suggestion });
+    await act(async () => root.render(<Panel {...props} running />));
+    expect(button('Review folder')?.disabled).toBe(true);
+    await act(async () => root.render(<Panel {...props} />));
+    expect(text()).toContain('RPG Maker MZ');
+    expect(text()).toContain('js/rmmz_core.js');
+    await click('Ignore for now');
+    expect(button('Review folder')).toBeUndefined();
+    expect(props.api.previewProviderSave).not.toHaveBeenCalled();
+    await click('Check for saves again');
+    await click('Review folder');
+    expect(props.api.previewProviderSave).toHaveBeenCalledWith(suggestion.selection);
+    expect(text()).toContain('Current · /Orbit/saves');
+    expect(text()).toContain('Suggested · /Orbit/save');
+    expect(text()).toContain('Using this folder prevents protected play');
+    expect(text()).toContain('Changing this setting does not move your progress.');
+    await input('name', 'Draft');
+    expect(button('Use save folder')).toBeUndefined();
+    await click('Discard draft');
+    expect(props.api.applyProviderSave).not.toHaveBeenCalled();
+    await click('Review folder');
+    await click('Use save folder');
+    expect(props.api.applyProviderSave).toHaveBeenCalledWith('reviewed');
+    expect(props.api.updateLocalGameSettings).not.toHaveBeenCalled();
+    expect(props.refresh).toHaveBeenCalledTimes(1);
+    expect(button('Review folder')).toBeUndefined();
+    expect(button('Clear save folder')).toBeDefined();
+    expect(text()).toContain('Protected play requires the saves folder beside the game executable.');
+    expect(text()).toContain('Changing this setting does not move your progress.');
+    expect(text()).toContain('Settings saved.');
+  }));
+
+test('a failed save review refreshes the suggestion without hiding the manual picker', () =>
+  withDesktop(async ({ root, click, button, text }) => {
+    const { localGameFrontend } = await import('./local-game');
+    const Panel = localGameFrontend.panels.settings.Component;
+    const props = desktop();
+    props.change({ ...settings, saveSuggestion: suggestion });
+    await act(async () => root.render(<Panel {...props} />));
+    await click('Review folder');
+    props.api.applyProviderSave.mockRejectedValueOnce(new Error('The detected save folder changed.'));
+    props.api.readLocalGameSettings.mockResolvedValueOnce(settings);
+    await click('Use save folder');
+    expect(text()).toContain('The detected save folder changed.');
+    expect(button('Use save folder')).toBeUndefined();
+    expect(button('Choose save folder')?.disabled).toBe(false);
+    expect(props.refresh).not.toHaveBeenCalled();
+  }));

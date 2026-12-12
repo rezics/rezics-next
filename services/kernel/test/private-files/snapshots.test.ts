@@ -232,3 +232,20 @@ test('interrupted deletion blocks download, retains quota and replays one page w
   await deletePrivateFile(client, owner, item.snapshotId);
   expect((await listPrivateFiles(client, owner)).usedBytes).toBe(0);
 }, 60_000);
+
+test('a local-game generation cannot become the parent of a VN backup under the same profile', async () => {
+  const client = native.client();
+  const owner = accounts.player;
+  const payload = Buffer.from('local game');
+  const parent: PrivateFileInput = { ...vn(payload), kind: 'local-save' };
+  await beginPrivateFile(client, owner, parent);
+  await uploadPrivateFileChunk(client, owner, parent.snapshotId, 0, payload);
+  const complete = await completePrivateFile(client, owner, parent.snapshotId);
+  expect(complete).toMatchObject({ kind: 'local-save', worldId: null });
+  const child = { ...parent, snapshotId: randomUUID(), parentId: parent.snapshotId };
+  await expect(beginPrivateFile(client, owner, { ...child, kind: 'vn-save' })).rejects.toMatchObject({ status: 409 });
+  const pending = await beginPrivateFile(client, owner, child);
+  expect((await listPrivateFiles(client, owner)).snapshots).toEqual([pending, complete]);
+  await deletePrivateFile(client, owner, child.snapshotId);
+  await deletePrivateFile(client, owner, parent.snapshotId);
+}, 60_000);

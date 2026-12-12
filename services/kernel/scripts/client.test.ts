@@ -234,6 +234,7 @@ test('the installed package ships application data, voting bounds and question s
   const closure = runtimeClosure();
   expect([...closure.keys()]).toEqual([
     'application-data/contract.ts',
+    'application-data/game-saves.ts',
     'content/contract/bounds.ts',
     'memoized.ts',
     'rating/question-management-schemas.ts',

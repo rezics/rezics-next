@@ -10,6 +10,7 @@ import { constants } from 'node:fs';
 import { access, realpath } from 'node:fs/promises';
 import { dirname, extname, isAbsolute, parse, relative, sep } from 'node:path';
 import { instanceView, pathOverlaps, type Instances, type LocalInstance, type StoredInstance } from '../instances.ts';
+import { discoverLocalSave } from '../local-save-discovery.ts';
 import { fileInfo, storagePath } from '../storage.ts';
 
 export type LocalGamePluginOptions = {
@@ -68,7 +69,7 @@ async function checkedPath(path: string, field: Location, profile: string | unde
   return actual;
 }
 
-function checkSaveLocation(folder: string, profile: string, game: LocalInstance) {
+export function checkSaveLocation(folder: string, profile: string, game: LocalInstance) {
   if (
     parse(folder).root === folder ||
     pathOverlaps(folder, profile) ||
@@ -115,6 +116,10 @@ export function createLocalGamePlugin({ instances, dataDir }: LocalGamePluginOpt
           issues.launchArguments = 'Replace or clear the invalid launch arguments in Settings.';
         }
       }
+      const saveSuggestion =
+        profile && !issues.executable && !issues.workingDirectory
+          ? await discoverLocalSave(instance, profile)
+          : undefined;
       return {
         name,
         revision: revision(instance),
@@ -124,6 +129,7 @@ export function createLocalGamePlugin({ instances, dataDir }: LocalGamePluginOpt
         defaultWorkingDirectory: workingDirectory === dirname(executable),
         saveDirectory: root.path,
         defaultSaveDirectory: !instance.saveDirectory,
+        ...(saveSuggestion && { saveSuggestion }),
         launchArguments,
         issues,
       };

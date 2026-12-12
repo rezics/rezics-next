@@ -148,15 +148,32 @@ class Recording {
     this.error = issue.summary;
   }
 
-  tracking(mode: 'manual' | 'job') {
-    this.tail = mode === 'job'
-      ? 'Tracking the Windows process tree. The launch result will follow game closure.'
-      : 'Manual tracking. Confirm game closure in Active game to finish this session.';
+  tracking(mode: 'manual' | 'job' | 'sandbox') {
+    if (mode === 'sandbox') {
+      this.tail = 'Protected play. Game output is not captured.';
+      return;
+    }
+    this.tail =
+      mode === 'job'
+        ? 'Tracking the Windows process tree. The launch result will follow game closure.'
+        : 'Manual tracking. Confirm game closure in Active game to finish this session.';
   }
 
-  handoff(code: number | null, outcome: 'drained' | 'confirm' | 'lost') {
+  handoff(code: number | null, outcome: 'drained' | 'confirm' | 'lost', sandbox?: 'linux' | 'win32') {
     this.state = code === null || code === 0 ? 'exited' : 'failed';
     this.exitCode = code;
+    if (sandbox) {
+      this.tail =
+        sandbox === 'win32'
+          ? 'Windows Sandbox closure confirmed. The exit code belongs to the Sandbox client.'
+          : 'The Linux sandbox closed. The exit code belongs to the sandbox process.';
+      if (code !== 0)
+        this.failIssue({
+          ...launchIssues.executable,
+          summary: 'Protected play failed. Check sandbox support and game compatibility.',
+        });
+      return;
+    }
     this.tail = {
       drained: 'Windows reported that the game process tree closed.',
       confirm: 'The player confirmed game closure after the starting program exited.',
@@ -398,11 +415,11 @@ class GameLogs {
           });
         }));
       },
-      tracking(mode: 'manual' | 'job') {
+      tracking(mode: 'manual' | 'job' | 'sandbox') {
         recording.tracking(mode);
       },
-      handoff(code: number | null, outcome: 'drained' | 'confirm' | 'lost') {
-        recording.handoff(code, outcome);
+      handoff(code: number | null, outcome: 'drained' | 'confirm' | 'lost', sandbox?: 'linux' | 'win32') {
+        recording.handoff(code, outcome, sandbox);
         return (completion ??= persist());
       },
       fail(error: unknown) {

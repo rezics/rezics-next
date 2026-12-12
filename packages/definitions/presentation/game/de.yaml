@@ -3,6 +3,9 @@ types:
   wd:Q20631656: 'Release'
   wd:Q209163: 'Add-on'
 properties:
+  rezics:gamePlayUrl: 'URL zum Spielen im Browser'
+  schema:downloadUrl: 'Download-URL'
+  rezics:gameStoreUrl: 'Shop-URL'
   rezics:gameMinimumSystemRequirements: "Mindestanforderungen"
   rezics:gameRecommendedSystemRequirements: "Empfohlene Systemanforderungen"
   rezics:gameRequirementOperatingSystem: "Betriebssystem"
@@ -105,6 +108,9 @@ libraryProfiles:
       digital:
         owned: 'Im Besitz'
 propertyDescriptions:
+  rezics:gamePlayUrl: 'HTTPS-Seite, auf der dieses Spiel im Browser gespielt werden kann.'
+  schema:downloadUrl: 'HTTPS-Link zum Bezug dieses Spiels oder genau dieser Ausgabe.'
+  rezics:gameStoreUrl: 'HTTPS-Angebotsseite für dieses Spiel oder genau diese Ausgabe.'
   schema:gamePlatform: 'Ein Plattformkonzept, auf dem Spiel oder Veröffentlichung läuft; ein Sprachqualifikator kann die Zuordnung von Plattform und Sprache bewahren.'
   schema:gtin: 'Die Global Trade Item Number der Veröffentlichung als 8, 12, 13 oder 14 Ziffern ohne Trennzeichen.'
   wdt:P2899: 'Mindestalter der Altersfreigabe als nichtnegative ganzzahlige Menge in Jahren (wd:Q577).'

@@ -56,7 +56,7 @@ export declare function privateFileRoutes(app: ReturnType<typeof createApp>, con
                                 snapshots: {
                                     snapshotId: string;
                                     profileId: string;
-                                    kind: "minecraft-world" | "vn-save";
+                                    kind: "local-save" | "minecraft-world" | "vn-save";
                                     worldId: string | null;
                                     parentId: string | null;
                                     bytes: number;
@@ -151,7 +151,7 @@ export declare function privateFileRoutes(app: ReturnType<typeof createApp>, con
                         body: {
                             snapshotId: string;
                             profileId: string;
-                            kind: "minecraft-world" | "vn-save";
+                            kind: "local-save" | "minecraft-world" | "vn-save";
                             worldId: string | null;
                             parentId: string | null;
                             bytes: number;
@@ -168,7 +168,7 @@ export declare function privateFileRoutes(app: ReturnType<typeof createApp>, con
                             200: {
                                 snapshotId: string;
                                 profileId: string;
-                                kind: "minecraft-world" | "vn-save";
+                                kind: "local-save" | "minecraft-world" | "vn-save";
                                 worldId: string | null;
                                 parentId: string | null;
                                 bytes: number;
@@ -560,7 +560,7 @@ export declare function privateFileRoutes(app: ReturnType<typeof createApp>, con
                                     200: {
                                         snapshotId: string;
                                         profileId: string;
-                                        kind: "minecraft-world" | "vn-save";
+                                        kind: "local-save" | "minecraft-world" | "vn-save";
                                         worldId: string | null;
                                         parentId: string | null;
                                         bytes: number;

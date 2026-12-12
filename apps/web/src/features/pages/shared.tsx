@@ -1,4 +1,5 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
+import { catalogueWebUrl } from '@rezics/definitions/contract';
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { useState, type ComponentType, type ReactNode } from 'react';
@@ -68,12 +69,7 @@ export function PlainLink({ href, lang, className, children }: LinkProps) {
 
 /** Only absolute web URLs become external links, including in references. */
 export function webUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' || url.protocol === 'http:';
-  } catch {
-    return false;
-  }
+  return !!catalogueWebUrl(value);
 }
 
 export function ExternalValue({ value }: { value: string }) {

@@ -128,7 +128,7 @@ export function parseSubjectId(value: string) {
   return id;
 }
 
-function pathContains(directory: string, path: string) {
+export function pathContains(directory: string, path: string) {
   const offset = relative(directory, path);
   return (
     offset === '' ||
@@ -191,6 +191,19 @@ export class Instances {
   async activeRecords() {
     await this.recoverLifecycle();
     return (await this.recordsAt(this.root)).sort(compareInstances);
+  }
+
+  // Include archived registrations and explicit save folders when considering a directory share.
+  async localGameLocations(signal?: AbortSignal) {
+    await this.recoverLifecycle();
+    return this.localChanges.run(
+      'installations',
+      async () => {
+        const records = [...(await this.recordsAt(this.root, signal)), ...(await this.recordsAt(this.archive, signal))];
+        return records.filter((game): game is LocalInstance => game.kind !== 'minecraft');
+      },
+      signal,
+    );
   }
 
   async list() {
@@ -472,11 +485,13 @@ export class Instances {
     });
   }
 
-  private async recordsAt(root: string) {
+  private async recordsAt(root: string, signal?: AbortSignal) {
+    signal?.throwIfAborted();
     if (!(await instanceFolder(root))) return [];
     const homes = await readdir(root, { withFileTypes: true });
     const games: StoredInstance[] = [];
     for (const entry of homes) {
+      signal?.throwIfAborted();
       if (!entry.isDirectory() || !entry.name.startsWith('game-')) continue;
       const record = await this.read(join(root, entry.name), entry.name);
       if (record) games.push(record);

@@ -69,3 +69,14 @@ replace [installed Windows checks](../../apps/launcher/README.md).
 - For an open-source publisher and player, exercise `apps/launcher/src/main/automation-open-source-release.test.ts`
   and `release-activation.test.ts`. Real reviewed publication, Web handoff and installed repair require
   a released artifact, immutable source and the admitted publisher.
+
+## External games and private saves
+
+- Game Web owns an admitted external destination and return. Withheld or changed evidence removes the
+  link. Preserve existing install review and never grant a game access from a catalogue association.
+- Launcher owns protected launch and local-game transfer. Check refusal without a supported sandbox,
+  read-only program files, isolated writes, network selection, process exit and a restored independent
+  branch on two PCs. Installed Windows and Linux evidence is separate from source acceptance.
+- Website and Kernel own game save consent and storage. Check exact requester and account, read-only
+  access, denial, disconnect, stale writes, quota, deletion and an independent second game. Keep
+  deployment admission closed until configured separately. [User journey](../launcher/player-services.md)

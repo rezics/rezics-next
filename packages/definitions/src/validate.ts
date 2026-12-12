@@ -2,6 +2,7 @@ import type { PropertyDefinition, Release } from './portable.ts';
 import { Compile } from 'typebox/schema';
 import { checkDocument, serializeDocument } from '@rezics/document';
 import spdxLicenseIds from 'spdx-license-ids';
+import { gameDestinationUrl, isGameDestinationProperty } from './game-destinations.ts';
 import { checkGameRequirement } from './game-requirements-admission.ts';
 
 export type Violation = {
@@ -411,6 +412,10 @@ export function checkSubjectRelease(
     if (!compiled.Check(content)) {
       const [, errors] = compiled.Errors(content);
       for (const error of errors) for (const field of issuePointers(error)) add(pointer + field.pointer, field.code);
+      return;
+    }
+    if (isGameDestinationProperty(id) && !gameDestinationUrl(content)) {
+      add(pointer, 'invalid_format');
       return;
     }
     if (id === 'rezics:galleryVideo' && (!sourceUrl(content, true) || String(content).length > 1500)) {

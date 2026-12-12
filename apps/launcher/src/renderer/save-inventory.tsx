@@ -1,5 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { useState } from 'react';
+import { saveKindNames } from '../shared/saves-cloud';
 import { Failure, useAction } from './actions';
 import type { CloudProps } from './cloud-props';
 import { ConfirmAction } from './confirm-action';
@@ -32,8 +33,7 @@ export function StorageInventory({ api }: Pick<CloudProps, 'api'>) {
           {inventory.snapshots.map((row) => (
             <div key={row.snapshotId} className="grid gap-2 rounded-lg border p-3 wrap-anywhere">
               <strong>
-                {row.kind === 'vn-save' ? 'Visual novel' : 'Minecraft world'} ·{' '}
-                {new Date(row.createdAt).toLocaleString()}
+                {saveKindNames[row.kind]} · {new Date(row.createdAt).toLocaleString()}
               </strong>
               <span>
                 Profile <code className="select-all">{row.profileId}</code>
