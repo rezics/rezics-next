@@ -275,8 +275,9 @@ test('Manga creation uses current parent authority, exact identity review and na
   await page.locator('#create-subject-submit').click();
   await page.getByText(m.manga_created(), { exact: true }).waitFor({ state: 'visible' });
   const volumeId = (await page.getByText(/^[0-9a-f-]{36}$/i).innerText()).trim();
-  expect(await page.getByRole('button', { name: m.correction_retry() }).isVisible()).toBe(true);
-  await page.getByRole('button', { name: m.correction_retry() }).click();
+  const retryRead = page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true });
+  expect(await retryRead.isVisible()).toBe(true);
+  await retryRead.click();
   const openVolume = page.getByRole('link', { name: m.candidate_view_public() });
   await openVolume.waitFor({ state: 'visible' });
   expect(await openVolume.getAttribute('href')).toContain(`/subjects/${volumeId}`);
