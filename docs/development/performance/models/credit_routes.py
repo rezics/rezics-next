@@ -1,4 +1,4 @@
-"""Export numerical costs from a complete three-arm reverse credit return."""
+"""Export numerical costs from matched reverse credit returns."""
 import argparse
 import csv
 import hashlib
@@ -8,9 +8,11 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from credit_walk import MEMORY, metrics, oracle, schedule, valid
+from credit_walk import HEX, MEMORY, metrics, oracle, schedule, valid
 
 ARMS = ("original", "word", "run")
+ARRAY_ARMS = ("grouped", "blocked")
+ARRAY_MANIFEST = "acc16a04a62ba8842f48c7eecb82cd024500c8ca5f743ff90b5231dad0222ef9"
 WORK = ("posts", "continuations", "rawHits", "received", "writes", "completed",
         "offeredRows", "completedRows", "siblingReads")
 # Commit to the source manifest and the prior 23 distinct input, request, order and acceptance proofs.
@@ -27,11 +29,12 @@ def need(ok):
         raise ValueError("Incomplete, changed or out-of-order credit evidence")
 
 
-def read(root):
+def read(root, arrays=False):
+    arms, version, manifest = (ARRAY_ARMS, 3, ARRAY_MANIFEST) if arrays else (ARMS, 2, MANIFEST)
     slots = []
     for old in schedule():
         if old["sequence"] == 0:
-            for i, arm in enumerate((*ARMS, *reversed(ARMS))):
+            for i, arm in enumerate((*arms, *reversed(arms))):
                 slots.append(dict(old, slot=len(slots), sequence=i, arm=arm))
     with (root / "ledger.jsonl").open("rb") as f:
         def take(event, slot=None):
@@ -42,15 +45,17 @@ def read(root):
             return r
 
         plan = take("plan")
-        need(plan["slots"] == slots and plan["version"] == 2 and plan["platform"] == "linux" and
-             plan["windowMs"] == 480000 and plan["childMs"] == 20000 and digest(plan["pins"]) == MANIFEST)
+        need(plan["slots"] == slots and plan["version"] == version and plan["platform"] == "linux" and
+             plan["windowMs"] == 480000 and plan["childMs"] == 20000 and digest(plan["pins"]) == manifest)
         proofs, children, offers = {}, [], []
-        last = 0
+        last = plan["sourceMs"] if arrays else 0
+        need(valid(last))
         for s in slots:
             k = s["slot"]
             issued, boot, ready = (take(name, k) for name in ("issued", "boot", "ready"))
             route = "buffer" if s["arm"] == "original" else "word"
-            need(boot == dict(s, event="boot", route=route))
+            mode = {"selectedArm": s["arm"]} if arrays else {"route": route}
+            need(boot == dict(s, event="boot", **mode))
             need(ready["mappings"] == 1 and len(ready["frames"]) == s["offers"])
             work = 0
             for a, frame in enumerate(ready["frames"]):
@@ -59,10 +64,11 @@ def read(root):
                 expected = oracle(*tag)
                 need(begin == dict(slot=k, event="begin", attempt=a, expected=expected["outcome"]))
                 need(row["attempt"] == a and all(row.get(n) == v for n, v in expected.items()))
-                grouped = s["arm"] == "run" and s["size"] >= 500 and s["scenario"] != "wide"
-                need(row["representation"] == ("none" if not expected["captures"] else "run" if grouped else "array"))
+                grouped = (arrays or s["arm"] == "run") and s["size"] >= 500 and s["scenario"] != "wide"
+                need(row["representation"] == ("none" if not expected["captures"] else s["arm"] if grouped else "array"))
                 need(row["received"] == frame["bytes"] > 0 and row["posts"] == frame["pages"])
                 proof = (frame["hash"], row["received"], row["requestHash"], row["orderedHash"], row["acceptedHash"])
+                need(all(HEX.fullmatch(proof[j]) for j in (0, 2, 3, 4)))
                 need(proofs.setdefault(tag, proof) == proof)
                 if a:
                     prior = proofs[(*tag[:3], 0)]
@@ -81,6 +87,11 @@ def read(root):
                 # Child lifecycle is accounted once below, including any retry.
                 price = metrics(row, None)
                 price.pop("issuerMs")
+                if arrays and row["scanMs"] is not None:
+                    price["afterCreatorScanMinusSinkMs"] = price["afterCreatorScanMs"] - row["sinkMs"]
+                    if row["firstWriteMs"] is not None:
+                        need(row["scanMs"] <= row["firstWriteMs"])
+                        price["scanToFirstWriteMs"] = row["firstWriteMs"] - row["scanMs"]
                 offers.append(dict(s, attempt=a, observed=expected, proof={"received": row["received"]}, metrics=price))
             done, close = take("done", k), take("closed", k)
             start, duration = issued["start"], close["issuerMs"]
@@ -96,12 +107,30 @@ def read(root):
         issuer = take("finished")
         need(not f.read(1) and issuer["failed"] == 0 and issuer["issuerMs"] >= last)
         need(all(valid(issuer[k]) for k in ("issuerMs", "controllerUserMs", "controllerSystemMs")))
-    need(len(children) == 126 and len(offers) == 138 and digest(sorted(proofs.items())) == PRIOR)
-    return dict(issuer=issuer, children=children, offers=offers)
+    if arrays:
+        issuer["sourceMs"] = plan["sourceMs"]
+    need(len(children) == 42 * len(arms) and len(offers) == 46 * len(arms))
+    need(len(proofs) == 23 and digest(sorted(proofs.items())) == PRIOR)
+    return dict(arms=arms, issuer=issuer, children=children, offers=offers)
+
+
+def modeled_work(offer):
+    """Appended records, then redundant grouped-path UUID decodes for this fixed schedule."""
+    n, case = offer["size"], offer["scenario"]
+    if n < 500 or case == "wide":
+        return 0, 0
+    if offer["observed"]["outcome"] == "shard":
+        return 500, 0
+    if case == "overlap":
+        # Both iterators emit their entire walk before cross-walk deduplication.
+        return 2 * n, 2 * n
+    # The failed second writer has already received the last Semantic key in that offer.
+    return n, n - int(case != "stale" and offer["attempt"] == 0)
 
 
 def ledger(report):
-    for arm in (*ARMS, "all"):
+    arms = report["arms"]
+    for arm in (*arms, "all"):
         children = [c for c in report["children"] if arm in (c["arm"], "all")]
         offers = [r for r in report["offers"] if arm in (r["arm"], "all")]
         outcomes = Counter(r["observed"]["outcome"] for r in offers)
@@ -111,6 +140,10 @@ def ledger(report):
                    forced=sum(o["scenario"] == "retained" for o in offers),
                    ok=outcomes["ok"], shard=outcomes["shard"], writer=outcomes["writer"],
                    fresh=sum(o["attempt"] for o in offers))
+        if arms == ARRAY_ARMS:
+            row["modelAppends"] = sum(modeled_work(o)[0] for o in offers)
+            for name, selected in zip(("modelExtraDecodes", "modelDecodesAvoided"), arms, strict=True):
+                row[name] = sum(modeled_work(o)[1] for o in offers if o["arm"] == selected)
         for key in WORK:
             row[key] = sum((o["proof"] if key == "received" else o["observed"])[key] for o in offers)
         for name in ("setupMs", "workerMs", "issuerMs", "childUserMs", "childSystemMs"):
@@ -122,27 +155,37 @@ def ledger(report):
             for key in ("wallMs", "cpuMs", "decodeMs", "sinkMs"):
                 row[name + "_" + key] = sum(r["metrics"][key] for r in group)
             row[name + "_maxHwmMiB"] = max(r["metrics"]["end_hwm"] for r in group) / 2**20
+        if arms == ARRAY_ARMS:
+            row["whole_sourceMs"] = report["issuer"]["sourceMs"] if arm == "all" else None
         for key in ("issuerMs", "controllerUserMs", "controllerSystemMs"):
             row["whole_" + key] = report["issuer"][key] if arm == "all" else None
         yield row
 
 
 def paired(report, live):
+    arms = report["arms"]
+    width = len(arms)
     groups = defaultdict(list)
     for r in report["offers"]:
         if (r["scenario"] == "retained") == live:
             groups[r["scenario"], r["size"], r["shape"], r["attempt"]].append(r)
     for (case, n, placement, attempt), group in groups.items():
-        for order, trio in (("forward", group[:3]), ("reverse", group[:2:-1])):
-            need(tuple(r["arm"] for r in trio) == ARMS)
+        for order, run in (("forward", group[:width]), ("reverse", group[width:][::-1])):
+            need(tuple(r["arm"] for r in run) == arms)
             row = dict(case=case, size=n, placement=placement, attempt=attempt, order=order)
-            base = trio[0]["observed"]
+            base = run[0]["observed"]
             row.update(outcome=base["outcome"], reads=base["posts"], hits=base["rawHits"],
-                       inputBytes=trio[0]["proof"]["received"], writes=base["writes"], completed=base["completed"],
+                       inputBytes=run[0]["proof"]["received"], writes=base["writes"], completed=base["completed"],
                        rows=base["offeredRows"], accepted=base["completedRows"])
+            if arms == ARRAY_ARMS:
+                row["modelAppends"], row["modelDecodesAvoided"] = modeled_work(run[0])
             if live:
                 names = [p + "_minus_setup_" + m for p in ("scan", "firstWrite")
                          for m in ("heapSize", "external", "rss", "hwm")]
+            elif arms == ARRAY_ARMS:
+                names = ("wallMs", "cpuMs", "throughCreatorScanMs", "afterCreatorScanMs",
+                         "afterCreatorScanMinusSinkMs", "throughFirstWriteMs", "scanToFirstWriteMs",
+                         "decodeMs", "sinkMs", "delta_rss", "delta_hwm", "end_hwm")
             else:
                 names = ("wallMs", "cpuMs", "throughCreatorScanMs", "throughFirstWriteMs",
                          "decodeMs", "sinkMs", "delta_rss", "delta_hwm", "end_hwm")
@@ -150,9 +193,12 @@ def paired(report, live):
                 label = name.replace("_minus_setup_", "_delta_")
                 if not name.endswith("Ms"):
                     label += "MiB"
-                for r in trio:
+                for r in run:
                     value = r["metrics"].get(name)
                     row[label + "_" + r["arm"]] = value if value is None or name.endswith("Ms") else value / 2**20
+                if arms == ARRAY_ARMS:
+                    left, right = (row[label + "_" + arm] for arm in arms)
+                    row[label + "_blockedMinusGrouped"] = None if left is None or right is None else right - left
             yield row
 
 
@@ -168,5 +214,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, help="Returned credit-routes directory")
     parser.add_argument("--table", choices=("ledger", "price", "live"), default="price")
+    parser.add_argument("--arrays", action="store_true", help="Use the paired credit-array schedule and pins")
     args = parser.parse_args()
-    export(read(args.root), args.table)
+    export(read(args.root, args.arrays), args.table)
