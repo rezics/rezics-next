@@ -66,6 +66,8 @@ export type {
   HostedTargetResolver,
 } from './hosted-contract';
 
+export { hostedBookInput, hostedBookSources } from './hosted-book-start-workspace';
+export { ManuscriptBookTools, ManuscriptCreateBook } from './manuscript-workspace';
 export { HostedInventoryVisit } from './hosted-inventory';
 
 export { HostedDraftPicker } from './hosted-draft-picker';
