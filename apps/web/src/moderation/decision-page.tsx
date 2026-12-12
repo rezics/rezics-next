@@ -19,6 +19,7 @@ import {
   prepareDecisionRead,
   sameDecision,
   sameDecisionObservation,
+  type DecisionIdentity,
   type DecisionReadState,
 } from './decision-read-model';
 import { type DecisionPage, readDecisionPage } from './decision-read';
@@ -168,10 +169,7 @@ function DecisionBoundPage(props: DecisionPageProps) {
     accepts: props.accepts,
   }).current;
   const originalDecision = useRef({
-    id: props.page.decision.id,
-    targetKind: props.page.decision.targetKind,
-    targetId: props.page.decision.targetId,
-    nativeSourceFingerprint: props.page.nativeSourceFingerprint,
+    ...decisionIdentity(props.page),
     viewerId: props.page.viewerId,
   }).current;
   const originalLocale = useRef(getLocale()).current;
@@ -198,9 +196,7 @@ function DecisionBoundPage(props: DecisionPageProps) {
     props.onRefresh !== original.onRefresh ||
     props.onAppeal !== original.onAppeal ||
     getLocale() !== originalLocale ||
-    props.page.decision.id !== originalDecision.id ||
-    props.page.decision.targetKind !== originalDecision.targetKind ||
-    props.page.decision.targetId !== originalDecision.targetId ||
+    !sameDecision(props.page.decision, originalDecision) ||
     props.page.nativeSourceFingerprint !== originalDecision.nativeSourceFingerprint ||
     props.page.viewerId !== originalDecision.viewerId
   )
@@ -280,7 +276,7 @@ function DecisionFreshRecovery({
   onAdmit,
 }: {
   state: DecisionReadState;
-  original: Pick<DecisionPage['decision'], 'id' | 'targetKind' | 'targetId'>;
+  original: DecisionIdentity;
   read: (id: string) => Promise<DecisionPage>;
   prepare: (id: string, read: (id: string) => Promise<DecisionPage>) => Promise<DecisionPage>;
   allowed: () => boolean;
@@ -305,12 +301,7 @@ function DecisionFreshRecovery({
     try {
       const next = await prepare(original.id, read);
       if (!current()) return;
-      if (
-        next.decision.id !== original.id ||
-        next.decision.targetKind !== original.targetKind ||
-        next.decision.targetId !== original.targetId
-      )
-        setState('closed');
+      if (!sameDecision(next.decision, original)) setState('closed');
       else onAdmit(next);
     } catch (error) {
       if (current()) setState(decisionReadFailure(error));
@@ -440,15 +431,19 @@ function DecisionVisit({
   }, [composition]);
   const displayed = current ?? page;
   const { decision } = displayed;
-  const targetKind =
-    decision.targetKind === 'post'
-      ? m.reporter_status_post()
-      : decision.targetKind === 'thread'
-        ? m.reporter_status_thread()
-        : m.reporter_status_board();
+  const manuscript = decision.targetKind === 'manuscript';
+  const revisionRestriction = manuscript && decision.revisionId !== undefined;
+  const targetKind = {
+    post: m.reporter_status_post,
+    thread: m.reporter_status_thread,
+    board: m.reporter_status_board,
+    manuscript: revisionRestriction ? m.decision_manuscript_revision : m.decision_manuscript,
+  }[decision.targetKind]();
+  const originalStatus = revisionRestriction ? m.decision_status_revision_restricted() : m.decision_status_taken_down();
   const locale = getLocale();
   const advice = decision.viewer?.appeal;
-  const context = decision.targetContext;
+  // A manuscript receipt can outlive the document. Discussion context never identifies it.
+  const context = manuscript ? undefined : decision.targetContext;
   const allowed = advice?.state === 'permitted' && canCommand() && !acknowledged;
   const adviceMessage =
     advice?.state === 'unsupported'
@@ -472,7 +467,7 @@ function DecisionVisit({
         ? m.decision_appeal_upheld()
         : appeal
           ? m.decision_status_pending()
-          : m.decision_status_taken_down();
+          : originalStatus;
   const feedbackText =
     feedback === 'denied'
       ? m.decision_appeal_denied()
@@ -492,7 +487,7 @@ function DecisionVisit({
         ? m.decision_appeal_upheld()
         : readbackAppeal
           ? m.decision_status_pending()
-          : m.decision_status_taken_down();
+          : originalStatus;
   useEffect(() => {
     const pending = outcomeFocus.current;
     if (!pending) return;
@@ -547,7 +542,8 @@ function DecisionVisit({
         setReadback(result.readback);
         if (
           result.readback.state === 'available' &&
-          result.readback.nativeSourceFingerprint !== page.nativeSourceFingerprint
+          (result.readback.nativeSourceFingerprint !== page.nativeSourceFingerprint ||
+            !sameDecision(result.readback.decision, page.decision))
         ) {
           setCurrent(null);
           setReadState('closed');
@@ -690,7 +686,11 @@ function DecisionVisit({
             </ContentItemHeading>
             <p className="text-xl font-semibold tracking-tight">{outcome}</p>
             <p className="max-w-prose text-sm leading-6 text-muted-foreground">
-              {appeal ? m.decision_outcome_independent() : m.decision_original_effect()}
+              {appeal
+                ? m.decision_outcome_independent()
+                : revisionRestriction
+                  ? m.decision_revision_effect()
+                  : m.decision_original_effect()}
             </p>
           </section>
           {decision.appealDeadline ? (
@@ -713,7 +713,7 @@ function DecisionVisit({
               {m.decision_original_heading()}
             </ContentItemHeading>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm leading-6 text-muted-foreground">
-              <p>{m.decision_original_action()}</p>
+              <p>{revisionRestriction ? originalStatus : m.decision_original_action()}</p>
               <p>
                 {m.decision_decided_label()} <DecisionTime instant={decision.decidedAt} now={now} locale={locale} />
               </p>
@@ -955,5 +955,12 @@ function DecisionVisit({
 }
 
 function decisionIdentity(page: DecisionPage) {
-  return [page.decision.id, page.decision.targetKind, page.decision.targetId, page.nativeSourceFingerprint];
+  const { id, targetKind, targetId, revisionId } = page.decision;
+  return {
+    id,
+    targetKind,
+    targetId,
+    ...(revisionId === undefined ? {} : { revisionId }),
+    nativeSourceFingerprint: page.nativeSourceFingerprint,
+  };
 }
