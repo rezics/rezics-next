@@ -522,10 +522,21 @@ export function checkSubjectRelease(
           );
         if (!cited) add(`${pointer}/references`, 'required');
       }
-      if (Array.isArray(statement.qualifiers))
-        statement.qualifiers.forEach((qualifier, j) =>
-          checkPart(qualifier, `${pointer}/qualifiers/${j}`, property.qualifiers),
-        );
+      if (Array.isArray(statement.qualifiers)) {
+        // A listing identifies one platform item in one market. Ambiguous links cannot be promoted to Buy.
+        const listing = id === 'rezics:distributedOn' ? new Set<string>() : undefined;
+        statement.qualifiers.forEach((qualifier, j) => {
+          const path = `${pointer}/qualifiers/${j}`;
+          checkPart(qualifier, path, property.qualifiers);
+          if (!listing) return;
+          const key = propertyId(qualifier);
+          if (!key) return;
+          if (listing.has(key)) add(`${path}/property/id`, 'out_of_range');
+          listing.add(key);
+          if (record(qualifier) && record(qualifier.value) && qualifier.value.type !== 'value')
+            add(`${path}/value`, 'required');
+        });
+      }
       if (Array.isArray(statement.references))
         statement.references.forEach((reference, k) => {
           if (record(reference) && Array.isArray(reference.parts))

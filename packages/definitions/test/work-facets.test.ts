@@ -32,7 +32,13 @@ const relatedRecordFacets: Record<string, string[]> = {
     'schema:inLanguage',
     'rezics:distributedOn',
   ],
-  'schema:MusicRecording': ['schema:byArtist', 'schema:datePublished', 'schema:duration', 'schema:inLanguage', 'rezics:distributedOn'],
+  'schema:MusicRecording': [
+    'schema:byArtist',
+    'schema:datePublished',
+    'schema:duration',
+    'schema:inLanguage',
+    'rezics:distributedOn',
+  ],
 };
 
 // A release, edition or episode points at its work with one of these properties.

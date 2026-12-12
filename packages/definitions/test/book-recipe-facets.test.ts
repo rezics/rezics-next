@@ -6,7 +6,7 @@ test('book works and editions register their browse and reverse-lookup facets', 
   expect(types['schema:Book']!.facets).toEqual(
     expect.arrayContaining(['schema:author', 'schema:genre', 'schema:keywords', 'wdt:P179', 'schema:datePublished']),
   );
-  expect(types['schema:Book']!.facets.length).toBeLessThanOrEqual(17);
+  expect(types['schema:Book']!.facets.length).toBeLessThanOrEqual(16);
   expect(types['bf:Instance']!.facets).toEqual(
     expect.arrayContaining([
       'schema:exampleOfWork',
@@ -30,5 +30,5 @@ test('recipes register their browse and reverse-lookup facets', () => {
       'schema:recipeYield',
     ]),
   );
-  expect(bundledRelease.types['schema:Recipe']!.facets.length).toBeLessThanOrEqual(17);
+  expect(bundledRelease.types['schema:Recipe']!.facets.length).toBeLessThanOrEqual(16);
 });

@@ -59,7 +59,7 @@ async function currentSearch(
     }
     await Bun.sleep(50);
   }
-  throw new Error(`Native comparative Work filter did not converge: ${JSON.stringify(last)}`);
+  throw new Error(`Native work filter did not converge: ${JSON.stringify(last)}`);
 }
 
 async function lifecycleAndPages(): Promise<void> {
@@ -227,11 +227,42 @@ async function sharedSearchFilter(): Promise<void> {
   });
   expect(suspended.status).toBe(401);
   expect(suspended.body.code).toBe('invalid_credentials');
+  await platformFilter(search);
   await search.close();
   fixture = undefined;
 }
 
-test('comparative Works use sourced adoption, inverse pages and the shared typed filter', async () => {
+// Exercise the same classified work population and native filter semantics as an authored Zone list.
+async function platformFilter(search: ReleasedDiscoveryFixture) {
+  const name = 'Tidepool Games';
+  const shop = await search.createSubject('rezics:Platform', name);
+  const namesake = await search.createSubject('rezics:Platform', name);
+  const game = await search.createSubject('schema:VideoGame', 'Kite Courier');
+  const other = await search.createSubject('schema:VideoGame', 'Drift Almanac');
+  const book = await search.createSubject('schema:Book', 'Rainfall Station');
+  const property = 'rezics:distributedOn';
+  await search.adopt(game, discoveryStatement(property, namesake.id));
+  await search.adopt(game, discoveryStatement(property, shop.id));
+  await search.adopt(other, discoveryStatement(property, namesake.id));
+  await search.adopt(book, discoveryStatement(property, shop.id));
+  await search.catchUp([shop, namesake, game, other, book]);
+  const listed = { statement: { property, in: [shop.id] } };
+  const games = { type: { in: ['schema:VideoGame'] } };
+  const books = { type: { in: ['schema:Book'] } };
+  expect(await currentSearch(search, { and: [games, listed] }, [game.id])).toEqual([game.id]);
+  expect(await currentSearch(search, { and: [books, listed] }, [book.id])).toEqual([book.id]);
+  const both = { statement: { property, in: [shop.id, namesake.id] } };
+  const expected = [game.id, other.id].sort();
+  expect(await currentSearch(search, { and: [games, both] }, expected)).toEqual(expected);
+  const links = await search.request(
+    'anonymous',
+    'GET',
+    `/v1/subjects/${shop.id}/links?property=${encodeURIComponent(property)}&limit=10`,
+  );
+  expect(status(links, 200).links).toHaveLength(2);
+}
+
+test('comparative Works and platform listings use sourced adoption, inverse pages and the shared typed filter', async () => {
   await lifecycleAndPages();
   await sharedSearchFilter();
 }, 240_000);
