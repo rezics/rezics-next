@@ -1,4 +1,5 @@
 import { expect, setDefaultTimeout } from 'bun:test';
+import { isDeepStrictEqual } from 'node:util';
 import type { FeedPage } from '@rezics/client';
 import type { Page } from 'playwright';
 import { fromPlainText } from '@rezics/document';
@@ -363,26 +364,48 @@ nativeTest(
         .getByRole('link', { name: title, exact: true });
     const privateRows = '[data-feed-source="following"], [data-feed-source="continue"]';
     const descriptor = (page: Page) => page.evaluate(() => history.state?.rezicsHomeFeed);
+    const homeKey = (page: Page) => page.evaluate(() => history.state?.__TSR_key);
+    const documentStart = (page: Page) => page.evaluate(() => performance.timeOrigin);
     const visitOlder = async (page: Page, home: URL) => {
       const link = olderLink(page);
+      await link.waitFor({ state: 'visible' });
       const destination = await link.getAttribute('href');
-      expect(destination).toStartWith(`/en/threads/${older.id}/`);
+      expect(destination?.startsWith(`/en/threads/${older.id}/`)).toBe(true);
       const href = new URL(destination!, home).href;
-      await link.click();
-      await browserExpect(page).toHaveURL(href);
-      // The production click uses the router. Reload that destination in place so physical Back
-      // crosses a real document boundary while retaining the original Home entry and its cursor.
-      const response = await page.reload({ waitUntil: 'domcontentloaded' });
-      expect(response?.status()).toBe(200);
-      await browserExpect(page).toHaveURL(href);
+      // The row click pushes a same-document route. Navigate directly from the genuine Home
+      // entry so its reader-bound history key and older cursor remain the immediate Back target.
+      const start = await documentStart(page);
+      const response = await page.goto(href, { waitUntil: 'domcontentloaded' });
+      expect({
+        status: response?.status(),
+        changedDocument: (await documentStart(page)) !== start,
+        destinationMatches: page.url() === href,
+      }).toEqual({ status: 200, changedDocument: true, destinationMatches: true });
       await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+      expect(page.url() === href).toBe(true);
+    };
+    const coldBack = async (tab: Page, home: URL) => {
+      const start = await documentStart(tab);
+      const response = await tab.goBack({ waitUntil: 'domcontentloaded' });
+      const navigation = await tab.evaluate(
+        (previous) => ({
+          changedDocument: performance.timeOrigin !== previous,
+          type: (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type,
+        }),
+        start,
+      );
+      expect({
+        status: response?.status(),
+        homeMatches: tab.url() === home.href,
+        ...navigation,
+      }).toEqual({ status: 200, homeMatches: true, changedDocument: true, type: 'back_forward' });
     };
     const openOlder = async () => {
       const page = await context.newPage();
       page.setDefaultTimeout(30_000);
       await page.goto(new URL('/en/', stack.web).href, { waitUntil: 'domcontentloaded' });
       const home = new URL(page.url());
-      expect(home.search).toBe('');
+      expect(home.search === '').toBe(true);
       const feed = page.locator('[data-home-feed-mounted="true"]');
       await feed.getByRole('button', { name: 'Following', exact: true }).click();
       await browserExpect(feed.locator('[data-feed-source="following"]')).toHaveCount(20, { timeout: 30_000 });
@@ -392,8 +415,10 @@ nativeTest(
       await olderLink(page).waitFor({ state: 'visible' });
       const reads = await followingReads(start);
       const cursor = reads[0]?.cursor;
-      expect(cursor).toBeTruthy();
-      expect(reads).toEqual([{ authenticated: true, method: 'GET', limit: '20', cursor, status: 200 }]);
+      expect(Boolean(cursor)).toBe(true);
+      expect(
+        isDeepStrictEqual(reads, [{ authenticated: true, method: 'GET', limit: '20', cursor, status: 200 }]),
+      ).toBe(true);
       const entry = {
         version: 1,
         origin: home.origin,
@@ -401,10 +426,12 @@ nativeTest(
         locale: 'en',
         input: { stream: 'following', cursor },
       };
-      expect(await descriptor(page)).toEqual(entry);
-      await browserExpect(page).toHaveURL(home.href);
+      expect(isDeepStrictEqual(await descriptor(page), entry)).toBe(true);
+      const key = await homeKey(page);
+      expect(typeof key === 'string' && key.length > 0).toBe(true);
+      expect(page.url() === home.href).toBe(true);
       await visitOlder(page, home);
-      return { page, home, entry, reads };
+      return { page, home, entry, reads, key };
     };
 
     const original = await openOlder();
@@ -418,25 +445,21 @@ nativeTest(
       await route.continue();
     });
     try {
-      const response = await page.goBack({ waitUntil: 'domcontentloaded' });
-      expect(response?.status()).toBe(200);
-      await browserExpect(page).toHaveURL(home.href);
+      await coldBack(page, home);
       await pending;
       await page.locator('[data-home-feed-mounted="true"]').waitFor();
-      expect(
-        await page.evaluate(() => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).type),
-      ).toBe('back_forward');
       await browserExpect(page.locator('[data-session-pending]')).toBeAttached();
       await browserExpect(page.locator(privateRows)).toHaveCount(0);
-      expect(await descriptor(page)).toEqual(entry);
-      expect(await followingReads(start)).toEqual([]);
+      expect((await homeKey(page)) === original.key).toBe(true);
+      expect(isDeepStrictEqual(await descriptor(page), entry)).toBe(true);
+      expect((await followingReads(start)).length).toBe(0);
     } finally {
       release.resolve();
       await page.unroute('**/_serverFn/**');
     }
     await olderLink(page).waitFor({ state: 'visible' });
-    expect(await followingReads(start)).toEqual(reads);
-    expect(await descriptor(page)).toEqual(entry);
+    expect(isDeepStrictEqual(await followingReads(start), reads)).toBe(true);
+    expect(isDeepStrictEqual(await descriptor(page), entry)).toBe(true);
 
     // Keep two older entries in separate tabs while the account changes in a third.
     await visitOlder(page, home);
@@ -452,16 +475,11 @@ nativeTest(
     if (await confirm.count()) await confirm.click();
     await account.locator('[data-shell-sign-in]').first().waitFor({ state: 'attached' });
 
-    const clearedBack = async (tab: Page, signedIn: boolean) => {
+    const clearedBack = async ({ page: tab, home }: typeof original, signedIn: boolean) => {
       const before = (await stack.sampleKernelRequests()).length;
-      const response = await tab.goBack({ waitUntil: 'domcontentloaded' });
-      expect(response?.status()).toBe(200);
-      await browserExpect(tab).toHaveURL(home.href);
-      expect(
-        await tab.evaluate(() => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).type),
-      ).toBe('back_forward');
+      await coldBack(tab, home);
       await tab.waitForFunction(() => history.state?.rezicsHomeFeed?.input?.stream === 'home');
-      expect((await descriptor(tab)).input).toEqual({ stream: 'home' });
+      expect(isDeepStrictEqual((await descriptor(tab)).input, { stream: 'home' })).toBe(true);
       if (signedIn) {
         await browserExpect(tab.getByRole('button', { name: 'Following', exact: true })).toHaveAttribute(
           'aria-pressed',
@@ -470,11 +488,11 @@ nativeTest(
         await tab.locator('[data-home-feed-mounted="true"][aria-busy="false"]').waitFor();
       } else await browserExpect(tab.locator('[data-shell-sign-in]').first()).toBeAttached();
       await browserExpect(tab.locator(privateRows)).toHaveCount(0);
-      expect(await followingReads(before)).toEqual([]);
+      expect((await followingReads(before)).length).toBe(0);
     };
-    await clearedBack(page, false);
+    await clearedBack(original, false);
     await auth.signIn('alice', { context, returnTo: '/en/' });
-    await clearedBack(replacement.page, true);
+    await clearedBack(replacement, true);
   },
   lifecycle,
 );
