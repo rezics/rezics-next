@@ -588,7 +588,26 @@ export function BookChapterLanguageAssociation({
           target: observed.target,
         }
       : null;
-  const consentSource = attachedPost ?? post?.exact;
+  const consentState = useSyncExternalStore<SourceConsentState | null>(
+    consent?.visit.subscribe ?? noConsentSubscription,
+    consent?.visit.snapshot ?? noConsentSnapshot,
+    consent?.visit.snapshot ?? noConsentSnapshot,
+  );
+  const consentBusy =
+    consentState?.kind === 'active' && (consentState.phase === 'working' || consentState.phase === 'uncertain');
+  // Returning to the editor can invalidate the proposed attachment while a permission reply is lost.
+  // Keep the original command and its outcome visible without admitting the old version for new writes.
+  const retainedPost =
+    consentState?.kind === 'active' &&
+    (consentState.operation === 'issue' || consentState.operation === 'revoke') &&
+    !post &&
+    choice &&
+    choice !== 'browse' &&
+    'postId' in choice &&
+    consent?.key === JSON.stringify(choice)
+      ? choice
+      : null;
+  const consentSource = attachedPost ?? post?.exact ?? retainedPost;
   const sourceKey = consentSource ? JSON.stringify(consentSource) : '';
   const admitted = controller.current();
   useEffect(() => {
@@ -622,13 +641,6 @@ export function BookChapterLanguageAssociation({
     };
   }, [controller, sourceKey, admitted, consentRetry]);
   const consentVisit = consent?.key === sourceKey ? consent.visit : null;
-  const consentState = useSyncExternalStore<SourceConsentState | null>(
-    consentVisit?.subscribe ?? noConsentSubscription,
-    consentVisit?.snapshot ?? noConsentSnapshot,
-    consentVisit?.snapshot ?? noConsentSnapshot,
-  );
-  const consentBusy =
-    consentState?.kind === 'active' && (consentState.phase === 'working' || consentState.phase === 'uncertain');
   const unresolved = controller.hasUnresolvedCommand();
   const pending = controller.pendingLanguageChange();
   const busy = sending || state.operation !== null;
@@ -681,17 +693,18 @@ export function BookChapterLanguageAssociation({
     [...title.trim()].length <= 256 &&
     (!(makeDefault || language === chapter?.defaultLanguage) || canonicalDefault),
   );
-  function clearCandidate() {
+  function clearCandidate(keepCustomTitle = false) {
     beforeBrowse.current = null;
     latestChoice.current = null;
     setChoice(null);
     setMakeDefault(false);
+    if (keepCustomTitle && customTitle.current) return;
     customTitle.current = false;
     setTitle('');
   }
   useEffect(() => {
-    if (choice && choice !== 'browse' && !source && latestChoice.current === choice) clearCandidate();
-  }, [choice, source]);
+    if (choice && choice !== 'browse' && !source && !retainedPost && latestChoice.current === choice) clearCandidate();
+  }, [choice, source, retainedPost]);
 
   function editLanguage(next: string, row: LanguageRow | null = null) {
     if (!allowed || changed || latestReview.current || choice === 'browse') return;
@@ -803,7 +816,7 @@ export function BookChapterLanguageAssociation({
   }
 
   if (!controller.current()) return <p role="status">{m.studio_books_ended({}, options)}</p>;
-  const permissionDisabled = !active || busy || unresolved || !!review;
+  const permissionDisabled = !active || busy || unresolved || !!review || (!!retainedPost && !consentBusy);
   const permission = reviewing || pending || !sourceKey ? null : consentFailure === sourceKey ? (
     <div className="studio-stack">
       <p role="status">{m.studio_source_consent_unavailable({}, options)}</p>
@@ -817,12 +830,35 @@ export function BookChapterLanguageAssociation({
       </Button>
     </div>
   ) : consentVisit ? (
-    <HostedSourceConsentView
-      visit={consentVisit}
-      bookTitle={controller.input.title}
-      locale={locale}
-      disabled={permissionDisabled}
-    />
+    <>
+      <HostedSourceConsentView
+        visit={consentVisit}
+        bookTitle={controller.input.title}
+        locale={locale}
+        disabled={permissionDisabled}
+      />
+      {consentState?.kind === 'active' && consentState.phase === 'uncertain' ? (
+        <div className="studio-stack">
+          <p id={`${id}-discard-retry`} className="studio-help">
+            {m.container_lifecycle_leave_pending({}, options)}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            aria-describedby={`${id}-discard-retry`}
+            disabled={permissionDisabled}
+            onClick={() => {
+              if (!controller.current() || consentVisit.snapshot() !== consentState) return;
+              // End local recovery only. A fresh visit starts unknown and sends no permission action.
+              setConsent(null);
+              setConsentRetry((value) => value + 1);
+            }}
+          >
+            {m.reaction_discard({}, options)}
+          </Button>
+        </div>
+      ) : null}
+    </>
   ) : null;
   return (
     <form
@@ -933,10 +969,27 @@ export function BookChapterLanguageAssociation({
           ) : null}
           <ExactVersionDetails exact={source.exact} />
         </section>
+      ) : retainedPost ? (
+        <section className="studio-stack wrap-anywhere">
+          <p>{m.studio_book_history_version_value({ revision: retainedPost.revisionId }, options)}</p>
+          <ExactVersionDetails exact={retainedPost} />
+        </section>
       ) : !choice && !availablePost && !attachedPost ? (
         <p role="status">{m.studio_book_language_choose({}, options)}</p>
       ) : null}
       {!attachedPost ? permission : null}
+      {!reviewing && !pending && (source || retainedPost) ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!allowed || changed || !!review}
+          onClick={() => {
+            if (allowed && !changed && !latestReview.current && latestChoice.current === choice) clearCandidate(true);
+          }}
+        >
+          {m.collection_workbench_clear_selection({}, options)}
+        </Button>
+      ) : null}
       {!reviewing && !pending ? (
         <>
           <Field>
