@@ -1,3 +1,4 @@
+import { AdmittedImportSources } from '../../library/personal-list-import/admitted-sources';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { hasKernelOrigin, kernelClient, preparePrivatePage } from '../../kernel/client';
@@ -38,5 +39,9 @@ function MalImportRoute() {
       </main>
     );
   }
-  return <PersonalMalImportPage />;
+  return (
+    <AdmittedImportSources current="mal">
+      <PersonalMalImportPage />
+    </AdmittedImportSources>
+  );
 }
