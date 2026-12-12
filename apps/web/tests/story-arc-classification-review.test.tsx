@@ -1,3 +1,4 @@
+import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
@@ -64,7 +65,6 @@ async function mounted(
     host: HTMLElement;
     render: (node: ReactNode) => Promise<void>;
     enter: (input: HTMLInputElement, value: string) => Promise<void>;
-    choose: (select: HTMLSelectElement, value: string) => Promise<void>;
     keyClick: (node: HTMLButtonElement) => Promise<void>;
   }) => Promise<void>,
 ) {
@@ -99,12 +99,6 @@ async function mounted(
           input.dispatchEvent(new window.Event('input', { bubbles: true }));
         });
       },
-      choose: async (select, value) => {
-        await act(async () => {
-          select.value = value;
-          select.dispatchEvent(new window.Event('change', { bubbles: true }));
-        });
-      },
       keyClick: async (node) => {
         await act(async () => {
           node.focus();
@@ -135,7 +129,7 @@ function field(root: ParentNode, property: string) {
 }
 
 test('StoryArc classifications review, copy, repair by keyboard, and return independent native outcomes', async () => {
-  await mounted(async ({ host, render, enter, choose, keyClick }) => {
+  await mounted(async ({ host, render, enter, keyClick }) => {
     const { StoryArcClassificationReview } =
       await import('../src/features/catalogue/story-arc-classification-review-view');
     const { CatalogueCurrentReading } = await import('../src/features/catalogue/editor-lifetime');
@@ -185,10 +179,9 @@ test('StoryArc classifications review, copy, repair by keyboard, and return inde
     expect(host.textContent).toContain(m.story_arc_classification());
     expect(host.textContent).toContain(concept);
     expect(host.textContent).not.toContain(fixture.work.publicRead.subject.id);
-    await choose(
-      field(host, genre).querySelector<HTMLSelectElement>('select')!,
-      read.public.subject.statements[genre]![0]!.id,
-    );
+    const value = selectTrigger(field(host, genre));
+    await chooseSelect(value, m.facts_selected_value({ number: 1 }));
+    expect(selectValue(value)).toBe(read.public.subject.statements[genre]![0]!.id);
     await keyClick(button(field(host, genre), m.facts_edit_field()));
     await enter(field(host, genre).querySelector<HTMLInputElement>('input[type="url"]')!, `${evidence}/edited`);
     await keyClick(button(field(host, keywords), m.facts_edit_field()));

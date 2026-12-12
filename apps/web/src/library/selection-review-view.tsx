@@ -24,7 +24,9 @@ export function SelectionReviewList({
       {items.map((item) => (
         <li key={item.subjectId} data-selection-review-entry={item.subjectId} className="min-w-0 space-y-1">
           <p className="break-words font-medium">{item.title}</p>
-          <code className="block break-all text-xs text-muted-foreground">{item.subjectId}</code>
+          {item.title !== item.subjectId ? (
+            <code className="block break-all text-xs text-muted-foreground">{item.subjectId}</code>
+          ) : null}
           {item.stateLabel ? <p className="text-sm text-muted-foreground">{item.stateLabel}</p> : null}
         </li>
       ))}
@@ -97,9 +99,8 @@ export function SelectionReviewView({
   const summary = (
     <>
       <p role="status" className="text-sm">
-        {m.library_selection_count({ count: items.length })}
+        {actionMeaning ?? m.library_selection_count({ count: items.length })}
       </p>
-      {actionMeaning ? <p>{actionMeaning}</p> : null}
       <SelectionReviewList items={items} labelledBy={m.library_selection_heading()} />
       <section aria-label={m.library_menu_status()} className="space-y-2">
         <Field className="grid gap-2 text-sm">

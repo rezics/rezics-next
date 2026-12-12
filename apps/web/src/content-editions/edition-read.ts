@@ -12,7 +12,7 @@ import type { SessionEnv } from '../session/client';
 import { recordPageReadCacheControl } from '../security/page-cache';
 import { createNativeEditionApi } from './edition-api';
 import { loadContentEdition, type ContentEditionState, type EditionContext } from './edition-model';
-import { loadDocumentMedia } from './edition-media';
+import { loadDocumentMedia } from '../threads/document-media';
 
 export const readContentEdition = createServerFn({ method: 'GET' })
   .validator((input: unknown) => {

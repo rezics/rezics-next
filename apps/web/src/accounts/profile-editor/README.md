@@ -7,6 +7,7 @@ options. Membership and Auth actions supply no Profile grant. The editor has one
 uses that same return. Keep verification, credentials and the account directory out of the editor.
 
 On desktop and phone show the current name, managed status and inspectable immutable ID above the form.
+With no display name use the admitted handle as the name, including during confirmation.
 The native editable read alone supplies the public handle. A canonical handle opens the published page
 separately so editing can resume in place. Only the signed-in subject can open the existing signed-out
 visitor preview. All admitted targets, including handleless accounts, can preview local changes independently.

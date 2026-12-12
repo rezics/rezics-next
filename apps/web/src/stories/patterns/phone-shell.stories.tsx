@@ -1,10 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { AppShell } from '../../shell/shell';
-import { useRegisterPhoneCreationActions, type PhoneCreationAction } from '../../shell/phone-navigation';
-import { useOperation } from '../../kernel/exposure';
 import { HeaderSearch } from '../../search/header-search/header-search';
 import { rememberRecent, type RecentHistory } from '../../search/recent-history';
 import type { SearchRealmDiscoveryLoader } from '../../search/realm-discovery-section';
@@ -16,7 +14,7 @@ import type { UnreadCount } from '../../inbox/inbox-read';
 import { useInboxAmbient } from '../../inbox/adapters/ambient-view.tsx';
 import { unreadCountQueryFor } from '../../inbox/inbox-query';
 import { currentInboxViewer } from '../../inbox/inbox-viewer';
-import { sessionQuery, useSession } from '../../session/query';
+import { sessionQuery } from '../../session/query';
 import type { SessionState } from '../../session/state';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -45,50 +43,11 @@ type State =
   | 'typing'
   | 'filters'
   | 'creation'
-  | 'creation-owners'
   | 'creation-session'
   | 'settings';
 
-function CreationOwner({ actions }: { actions: readonly PhoneCreationAction[] }) {
-  useRegisterPhoneCreationActions(actions);
-  return null;
-}
-function CreationOwners({ transitions }: { transitions: boolean }) {
+function SessionControls() {
   const client = useQueryClient();
-  const { state } = useSession();
-  const collection = useOperation('collection.create');
-  const offered = state === 'signed-in' && collection;
-  const locale = getLocale();
-  const [first, setFirst] = useState(true);
-  const [second, setSecond] = useState(true);
-  const [updated, setUpdated] = useState(false);
-  // Interface-only owners reuse the offered Collection route; fragments distinguish their local destinations.
-  const firstActions = useMemo(
-    () =>
-      offered
-        ? [
-            {
-              id: 'first',
-              label: updated ? 'Updated first creation' : 'First creation',
-              href: `/${locale}/collections/new#first${updated ? '-updated' : ''}`,
-            },
-            { id: 'shared', label: 'First shared creation', href: `/${locale}/collections/new#shared` },
-          ]
-        : [],
-    [offered, locale, updated],
-  );
-  const secondActions = useMemo(
-    () =>
-      offered
-        ? [
-            { id: 'second', label: 'Unsafe creation', href: '//example.invalid/new' },
-            { id: 'second', label: 'Second creation', href: `/${locale}/collections/new#second` },
-            { id: 'shared', label: 'Second shared creation', href: `/${locale}/collections/new#shared` },
-            { id: 'collection', label: 'Duplicate Collection', href: `/${locale}/collections/new` },
-          ]
-        : [],
-    [offered, locale],
-  );
   function session(state: SessionState) {
     client.setQueryData(sessionQuery.queryKey, {
       state,
@@ -98,30 +57,15 @@ function CreationOwners({ transitions }: { transitions: boolean }) {
   }
   return (
     <div className="flex flex-wrap gap-3 py-4">
-      {first ? <CreationOwner actions={firstActions} /> : null}
-      {second ? <CreationOwner actions={secondActions} /> : null}
-      <Button type="button" variant="outline" size="sm" onClick={() => setUpdated(true)}>
-        Update first owner
+      <Button type="button" variant="outline" size="sm" onClick={() => session('signed-out')}>
+        Sign out
       </Button>
-      <Button type="button" variant="outline" size="sm" onClick={() => setFirst((value) => !value)}>
-        {first ? 'Unmount first owner' : 'Mount first owner'}
+      <Button type="button" variant="outline" size="sm" onClick={() => session('unavailable')}>
+        Session unavailable
       </Button>
-      <Button type="button" variant="outline" size="sm" onClick={() => setSecond((value) => !value)}>
-        {second ? 'Unmount second owner' : 'Mount second owner'}
+      <Button type="button" variant="outline" size="sm" onClick={() => session('signed-in')}>
+        Sign in
       </Button>
-      {transitions ? (
-        <>
-          <Button type="button" variant="outline" size="sm" onClick={() => session('signed-out')}>
-            Sign out
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => session('unavailable')}>
-            Session unavailable
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => session('signed-in')}>
-            Sign in
-          </Button>
-        </>
-      ) : null}
     </div>
   );
 }
@@ -205,9 +149,7 @@ function Connected({ state, loadRealms = emptyRealms }: { state: State; loadReal
       }
     >
       <PageHeading>{m.nav_home()}</PageHeading>
-      {state === 'creation-owners' || state === 'creation-session' ? (
-        <CreationOwners transitions={state === 'creation-session'} />
-      ) : null}
+      {state === 'creation-session' && <SessionControls />}
       {state === 'filters' ? (
         <Suspense fallback={null}>
           <Filters />
@@ -520,36 +462,6 @@ async function creationSheet({ canvasElement }: { canvasElement: HTMLElement }) 
   await userEvent.click(creationTrigger(canvasElement));
   return within(await within(document.body).findByRole('dialog', { name: m.shell_create() }));
 }
-async function creationOrder(sheet: ReturnType<typeof within>, fragments: string[]) {
-  await waitFor(() =>
-    expect(sheet.queryAllByRole('link').map((link: HTMLElement) => link.getAttribute('href'))).toEqual(
-      ['', ...fragments].map((fragment) => `/${getLocale()}/collections/new${fragment}`),
-    ),
-  );
-}
-export const CreationOwnersLifecycle: Story = {
-  tags: ['!dev'],
-  render: () => <Example state="creation-owners" />,
-  play: async (context) => {
-    await pageReady(context);
-    if (!phone()) return;
-    const canvas = within(context.canvasElement);
-    await creationOrder(await creationSheet(context), ['#first', '#shared', '#second']);
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(creationTrigger(context.canvasElement)).toHaveFocus());
-    await userEvent.click(canvas.getByRole('button', { name: 'Update first owner' }));
-    await creationOrder(await creationSheet(context), ['#first-updated', '#shared', '#second']);
-    await userEvent.keyboard('{Escape}');
-    await userEvent.click(canvas.getByRole('button', { name: 'Unmount second owner' }));
-    await creationOrder(await creationSheet(context), ['#first-updated', '#shared']);
-    await userEvent.keyboard('{Escape}');
-    await userEvent.click(canvas.getByRole('button', { name: 'Mount second owner' }));
-    await userEvent.click(canvas.getByRole('button', { name: 'Unmount first owner' }));
-    const sheet = await creationSheet(context);
-    await creationOrder(sheet, ['#second', '#shared']);
-    await expect(sheet.getByRole('link', { name: 'Second shared creation' })).toBeVisible();
-  },
-};
 export const CreationSessionTransition: Story = {
   tags: ['!dev'],
   render: () => <Example state="creation-session" />,
@@ -557,7 +469,14 @@ export const CreationSessionTransition: Story = {
     await pageReady(context);
     if (!phone()) return;
     const canvas = within(context.canvasElement);
-    await creationOrder(await creationSheet(context), ['#first', '#shared', '#second']);
+    const expectCollection = async () => {
+      const sheet = await creationSheet(context);
+      await expect(await sheet.findByRole('link', { name: m.library_collection_new() })).toHaveAttribute(
+        'href',
+        `/${getLocale()}/collections/new`,
+      );
+    };
+    await expectCollection();
     await userEvent.keyboard('{Escape}');
     for (const state of ['Sign out', 'Session unavailable']) {
       await userEvent.click(canvas.getByRole('button', { name: state }));
@@ -568,10 +487,8 @@ export const CreationSessionTransition: Story = {
       if (state === 'Session unavailable') await expect(sheet.getByText(m.shell_account_unavailable())).toBeVisible();
       await userEvent.keyboard('{Escape}');
     }
-    await userEvent.click(canvas.getByRole('button', { name: 'Update first owner' }));
-    await userEvent.click(canvas.getByRole('button', { name: 'Unmount second owner' }));
-    await userEvent.click(canvas.getByRole('button', { name: 'Sign in' }));
-    await creationOrder(await creationSheet(context), ['#first-updated', '#shared']);
+    await userEvent.click(canvas.getByRole('button', { name: 'Sign in', exact: true }));
+    await expectCollection();
   },
 };
 export const YouSettings: Story = {

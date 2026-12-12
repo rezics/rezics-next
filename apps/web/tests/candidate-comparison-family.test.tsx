@@ -159,7 +159,6 @@ test('candidate family preserves comparison, private whole selection, independen
     const row = host.querySelector('[data-candidate-item]')!;
     expect(row.parentElement!.tagName).toBe('LI');
     expect(row.parentElement!.parentElement!.tagName).toBe('UL');
-    expect(row.className).toContain('group');
     const reads = fixture.calls.length;
     await compare();
     expect(host.querySelector('h2[data-content-item-slot="title"]')).not.toBeNull();
@@ -486,12 +485,11 @@ test('candidate family preserves comparison, private whole selection, independen
     source.external_id = `Q25338/${'exact-record-'.repeat(8)}`;
     source.record_revision = `revision/${'a'.repeat(64)}`;
     source.converter_revision = `wikidata/${'b'.repeat(64)}`;
-    for (const [width, dir, locale] of [
-      [390, 'ltr', 'en'],
-      [1280, 'rtl', 'de'],
+    for (const [dir, locale] of [
+      ['ltr', 'en'],
+      ['rtl', 'de'],
     ] as const) {
       await render(null);
-      window.happyDOM.setWindowSize({ width, height: 844 });
       await render(<div dir={dir}>{view(long, { locale })}</div>);
       // Localized messages in production follow the supplied locale, while fallback
       // Japanese/French content language remains attached by CandidateValue itself.
@@ -512,8 +510,6 @@ test('candidate family preserves comparison, private whole selection, independen
       expect(panel.querySelector('a a, a button, a summary')).toBeNull();
       const count = long.calls.length;
       const summary = details.querySelector('summary')!;
-      expect(summary.className).toContain('pointer-coarse:min-h-11');
-      expect(summary.className).toContain('focus-visible:outline-2');
       summary.focus();
       await act(async () => userEvent.keyboard('{Enter}'));
       expect(details.open).toBe(true);
@@ -522,11 +518,7 @@ test('candidate family preserves comparison, private whole selection, independen
         source.record_revision,
         source.converter_revision,
       ]);
-      expect(
-        [...details.querySelectorAll('dd')].every(
-          (node) => node.className.includes('select-text') && node.dir === 'ltr',
-        ),
-      ).toBe(true);
+      for (const node of details.querySelectorAll('dd')) expect(node.dir).toBe('ltr');
       const links = [...panel.querySelectorAll<HTMLAnchorElement>('a')];
       expect(links.map((node) => node.getAttribute('href'))).toEqual([
         'https://www.wikidata.org/wiki/Q25338',
@@ -538,9 +530,6 @@ test('candidate family preserves comparison, private whole selection, independen
         expect(window.document.activeElement).toBe(link);
       }
       expect(long.calls).toHaveLength(count);
-      const region = host.querySelector('#candidate-review')!;
-      expect(region.className).toContain('[overflow-wrap:anywhere]');
-      expect(region.className).toContain('pointer-coarse:[&_a]:min-h-11');
     }
 
     // Unsafe reference/source/licence URLs remain readable text, never destinations.

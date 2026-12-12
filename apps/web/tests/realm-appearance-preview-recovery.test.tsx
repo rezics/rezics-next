@@ -42,6 +42,7 @@ const credited = {
     rightsHolder: 'A. Maker',
     via: { name: 'Openverse', url: 'https://images.example/photo' },
     license: 'CC BY 4.0',
+    obligations: [],
   },
 };
 const replacement = {
@@ -137,7 +138,8 @@ test('retry keeps the draft and fences replaced, cleared, revoked, and retired i
   await emit(current, 'load');
   expect(host.textContent).not.toContain('A. Maker');
   await emit(retried, 'load');
-  expect(host.textContent).toContain('A. Maker · CC BY 4.0');
+  expect(host.textContent).toContain('A. Maker');
+  expect(host.textContent).toContain('CC BY 4.0');
   expect(host.querySelector<HTMLAnchorElement>('a[href="https://images.example/replacement"]')?.textContent).toBe(
     'Archive source',
   );

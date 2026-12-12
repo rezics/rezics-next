@@ -1,14 +1,14 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { BOARD_ROW_LIMIT, COVER_ROW_LIMIT, loadRealmShelfPage, loadRealmPage } from '../src/community/realm-page-model';
+import { loadRealmShelfPageWithOrigin } from '../src/community/realm-page-model';
+import { interfaceRealmHome } from '../src/kernel/fake/realm-home-interface';
 import { changePublication, type PublicationChange } from '../src/community/publication-controls';
-import { loadSubjectPage } from '../src/features/pages/subject';
+import { loadSubjectPage } from '../src/features/pages/subject-page-load';
 import { validatePageRealm } from '../src/features/pages/view-cursor';
 
 const id = (value: number) => `01a1a000-0000-7000-8000-${String(value).padStart(12, '0')}`;
 const realmId = id(2);
 const subjectId = id(40);
-const request = () => new Request('https://site.example/en/realms/by-address/atlas');
 function clientFor(handle: (request: Request) => Promise<Response> | Response) {
   return createKernelClient('https://kernel.example', {
     fetch: Object.assign(async (input: RequestInfo | URL, init?: RequestInit) => handle(new Request(input, init)), {
@@ -31,94 +31,69 @@ function problem(status: number, code: string) {
   );
 }
 
-test('later boards and publications keep separate bounded native continuations, including empty windows and current read failures', async () => {
-  const calls: URL[] = [];
-  let failure = 0;
+test('a Realm shelf keeps the reader and opaque cursor through sparse, populated and failed windows', async () => {
+  const home = interfaceRealmHome(false, ['ja']);
+  const { realmId } = home.realm;
+  const item = home.publications.items[0]!;
+  const cursor = 'works:/+?=&版';
+  const calls: Request[] = [];
+  let status = 200;
   const client = clientFor((request) => {
-    const url = new URL(request.url);
-    calls.push(url);
-    expect(request.headers.has('authorization')).toBe(false);
-    if (url.pathname === '/v1/spaceAddresses/atlas') return Response.json({ spaceId: id(1) });
-    if (url.pathname === `/v1/spaces/${id(1)}`)
-      return Response.json({ space: { spaceId: id(1), realmId, title: 'Atlas', summary: '' } });
-    if (url.pathname === `/v1/realms/${realmId}`)
-      return Response.json({ realm: { realmId, visibility: 'public', title: 'Atlas' } });
-    if (url.pathname === `/v1/subjects/${subjectId}`)
-      return Response.json({
-        subject: { id: subjectId, type: 'schema:Book', labels: { en: 'Later book' } },
-        summary: { types: ['schema:Book'], label: { value: 'Later book', language: 'en' }, cover: null },
-      });
-    const boards = url.pathname.endsWith('/audiences');
-    expect(url.searchParams.get('limit')).toBe(String(boards ? BOARD_ROW_LIMIT : COVER_ROW_LIMIT));
-    const cursor = url.searchParams.get('cursor');
-    if (failure) return problem(failure, failure === 409 ? 'stale_cursor' : 'not_found');
-    if (!cursor) return Response.json({ items: [], next: boards ? 'board-window' : 'publication-window' });
-    expect(cursor).toBe(boards ? 'board-window' : 'publication-window');
-    return Response.json({
-      items: boards
-        ? [
-            {
-              id: id(30),
-              title: 'Later board',
-              purpose: 'discussion',
-              visibility: 'published',
-              availability: 'available',
-            },
-          ]
-        : [{ subjectId, publicationId: id(50), verdict: 'adopt' }],
+    calls.push(request);
+    if (status === 409) return problem(status, 'stale_cursor');
+    if (status === 404) return problem(status, 'not_found');
+    if (status === 503) return problem(status, 'dependency_unavailable');
+    if (new URL(request.url).searchParams.has('cursor')) return Response.json({ items: [item], next: null });
+    return Response.json({ items: [], next: cursor });
+  });
+  const read = (after?: string) =>
+    loadRealmShelfPageWithOrigin(
+      client,
+      new Request(`https://site.example/ja/realms/${realmId}?view=publications`, {
+        headers: { authorization: 'Bearer unrelated-reader' },
+      }),
+      {},
+      { realmId, credentialMode: 'anonymous', languages: ['ja'], ...(after ? { cursor: after } : {}) },
+    );
+
+  const readerOrigin = { kind: 'anonymous' };
+  expect(await read()).toEqual({ readerOrigin, value: { kind: 'page', items: [], next: cursor, unavailable: 0 } });
+  expect(calls).toHaveLength(1);
+  expect(await read(cursor)).toMatchObject({
+    readerOrigin,
+    value: {
+      kind: 'page',
+      items: [{ id: item.summary.id, publicationId: item.publication.publicationId, cover: item.summary.cover }],
       next: null,
-    });
+    },
   });
-  const home = await loadRealmPage(client, request(), {}, { address: 'atlas' }, 'anonymous');
-  expect(home.realm?.boardNext).toBe('board-window');
-  expect(home.realm?.publicationNext).toBe('publication-window');
-  expect(home.realm?.credentialMode).toBe('anonymous');
-  const read = { realmId, credentialMode: 'anonymous' as const };
-  const boards = await loadRealmShelfPage(
-    client,
-    request(),
-    {},
-    { ...read, list: 'boards', cursor: home.realm?.boardNext ?? undefined },
-  );
-  const publications = await loadRealmShelfPage(
-    client,
-    request(),
-    {},
-    { ...read, list: 'publications', cursor: home.realm?.publicationNext ?? undefined },
-  );
-  expect(boards).toMatchObject({ kind: 'page', items: [{ title: 'Later board' }], next: null });
-  expect(publications).toMatchObject({
-    kind: 'page',
-    items: [{ id: subjectId, publicationId: id(50), label: 'Later book' }],
-    next: null,
-  });
-  // No head lookup, Context override or additional per-card request is introduced.
-  expect(calls.filter((url) => url.pathname.startsWith('/v1/subjects/'))).toHaveLength(1);
-  expect(calls.some((url) => url.searchParams.has('context') || url.searchParams.has('realm'))).toBe(false);
-  for (const [status, kind] of [
+  for (const [code, kind] of [
     [404, 'denied'],
     [503, 'unavailable'],
     [409, 'stale'],
   ] as const) {
-    failure = status;
-    expect(
-      await loadRealmShelfPage(client, request(), {}, { ...read, list: 'publications', cursor: 'publication-window' }),
-    ).toEqual({ kind });
+    status = code;
+    expect(await read(cursor)).toEqual({ readerOrigin, value: { kind } });
+  }
+  expect(calls).toHaveLength(5);
+  for (const [index, request] of calls.entries()) {
+    const url = new URL(request.url);
+    expect(url.pathname).toBe(`/v1/realms/${realmId}/publicationShelf`);
+    expect(url.searchParams.getAll('cursor')).toEqual(index ? [cursor] : []);
+    expect(url.searchParams.getAll('languages')).toEqual(['ja']);
+    expect(request.headers.has('authorization')).toBe(false);
   }
 });
 
-test('publishing, withdrawing and rejecting address the same subject shelf with CAS, stable retries and current authority failures', async () => {
+test('publication commands preserve their target, revision and retry identity under current authority', async () => {
   const writes: { path: string; head: string | null; key: string | null; body: string }[] = [];
-  let currentHead = id(50);
+  let head = 50;
   let status = 201;
   let lostReply = false;
   const client = clientFor(async (request) => {
     const url = new URL(request.url);
     expect(request.headers.get('authorization')).toBe('Bearer curator');
-    if (request.method === 'GET') {
-      expect(url.pathname).toBe(`/v1/realms/${realmId}/publications/${subjectId}`);
-      return Response.json({ publication: { subjectId, publicationId: currentHead, verdict: 'adopt' } });
-    }
+    expect(request.method).toBe('POST');
     writes.push({
       path: url.pathname,
       head: request.headers.get('if-match'),
@@ -127,11 +102,10 @@ test('publishing, withdrawing and rejecting address the same subject shelf with 
     });
     if (lostReply) {
       lostReply = false;
-      throw new Error('Reply lost after commit');
+      throw new Error('No response to the publication request');
     }
     if (status >= 400) return problem(status, status === 412 ? 'precondition_failed' : 'forbidden');
-    currentHead = id(Number(currentHead.slice(-12)) + 1);
-    return Response.json({ publication: { subjectId, publicationId: currentHead } }, { status });
+    return Response.json({ publication: { subjectId, publicationId: id(++head) } }, { status });
   });
   const publish: PublicationChange = { realmId, subjectId, action: 'publish', idempotencyKey: id(60) };
   expect(await changePublication(client, 'Bearer curator', publish)).toEqual({ kind: 'saved', head: id(51) });
@@ -149,7 +123,7 @@ test('publishing, withdrawing and rejecting address the same subject shelf with 
     head: JSON.stringify(id(51)),
   });
   status = 412;
-  expect(await changePublication(client, 'Bearer curator', withdraw)).toEqual({
+  expect(await changePublication(client, 'Bearer curator', { ...withdraw, idempotencyKey: id(63) })).toEqual({
     kind: 'conflict',
     currentHead: null,
   });
@@ -162,9 +136,15 @@ test('publishing, withdrawing and rejecting address the same subject shelf with 
       idempotencyKey: id(62),
     }),
   ).toEqual({ kind: 'saved', head: id(53) });
+  expect(writes.at(-1)).toMatchObject({
+    path: `/v1/realms/${realmId}/publications/${subjectId}:reject`,
+    head: JSON.stringify(id(52)),
+    key: JSON.stringify(id(62)),
+  });
+  const republish = { ...publish, expectedHead: id(53), idempotencyKey: id(64) };
   lostReply = true;
-  expect(await changePublication(client, 'Bearer curator', withdraw)).toEqual({ kind: 'unavailable' });
-  await changePublication(client, 'Bearer curator', withdraw);
+  expect(await changePublication(client, 'Bearer curator', republish)).toEqual({ kind: 'unavailable' });
+  expect(await changePublication(client, 'Bearer curator', republish)).toEqual({ kind: 'saved', head: id(54) });
   expect(writes.at(-1)).toEqual(writes.at(-2));
   // A previously successful request remains subject to the command's current denial, even on replay.
   for (const denied of [401, 403, 404]) {
@@ -177,10 +157,9 @@ test('publishing, withdrawing and rejecting address the same subject shelf with 
     kind: 'invalid',
   });
   expect(writes.length).toBe(before);
-  expect(writes.every((write) => write.path.startsWith(`/v1/realms/${realmId}/publications`))).toBe(true);
 });
 
-test('the existing subject reader carries Realm selection and current authorization into native denial without a Global rescue or body', async () => {
+test('a denied Realm Subject read keeps its reader and never retries in Global', async () => {
   const calls: { path: string; authorization: string | null; body: unknown }[] = [];
   const kernel = clientFor(async (request) => {
     calls.push({

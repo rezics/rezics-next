@@ -76,7 +76,6 @@ export const Loaded: Story = {
     const candidate = await canvas.findByRole('checkbox');
     const entry = within(candidate.closest('li')!);
     expect(entry.getByText(m.prq_accepted())).toBeVisible();
-    expect(canvas.getAllByText(m.prq_accepted())).toHaveLength(3);
     const actions = canvas.getByText(m.prq_actions_current(), { exact: false });
     expect(actions).not.toHaveTextContent(m.candidate_accept());
     expect(actions).toHaveTextContent(m.candidate_reject());

@@ -31,6 +31,7 @@ import { useIncarnationState } from './media-image-sources.ts';
 export { coverRatio, defaultCoverRatio, parseCoverRatio, placeholderColors, sharedRatio } from './cover-model.ts';
 export { coverIncarnation, resolveCoverVariants, usableCoverVariants } from './cover-model.ts';
 export { useIncarnationState } from './media-image-sources.ts';
+export { CoverCreditLine, ImageCreditText } from './cover-credit.tsx';
 export type { CoverRatio, CoverSize, CoverSubject, CoverSummary } from './cover-model.ts';
 export {
   fallbackListFactProperties,
@@ -57,17 +58,6 @@ export function coverImagePreload(
 
 /** A caller's current reading response owns explicit disclosure without remounting public navigation. */
 export const ReadingDisclosureScope = createContext('public');
-
-/** Compact previews only surface notices attached to an explicit image obligation. */
-export function needsImageCredit(credit: unknown): boolean {
-  return (
-    !!credit &&
-    typeof credit === 'object' &&
-    'obligations' in credit &&
-    Array.isArray(credit.obligations) &&
-    credit.obligations.length > 0
-  );
-}
 
 export const coverLabels = {
   withheld: 'Sensitive cover',

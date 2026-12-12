@@ -1,5 +1,6 @@
+import { chooseSelect } from './support/select';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
+import { mountDiscovery } from './support/discovery-dom';
 import { act, useState, type ComponentProps } from 'react';
 import type { FilterDocument } from '@rezics/filter';
 import type { CollectionFacetRequest } from '../src/library/collection-facet-values';
@@ -8,32 +9,6 @@ import type { FacetState, RequestedFacet } from '../src/search/refinement/reques
 import { refinementProperties } from '../src/search/refinement/model';
 import { m } from '../src/paraglide/messages.js';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
-const window = new Window({ url: 'https://rezics.test/en/search' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  scrollTo: window.scrollTo.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-
-const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
 const { Refinement } = await import('../src/search/refinement/refinement');
 const { collectionFacetRequest } = await import('../src/library/collection-facet-values');
@@ -135,9 +110,7 @@ test('Collection readers keep exact facet scope, page count-free values, retain 
     refresh = () => setVersion((version) => version + 1);
     return <Refinement {...props} />;
   }
-  const host = document.createElement('main');
-  document.body.append(host);
-  const root = createRoot(host);
+  const { host, root, close } = await mountDiscovery('/en/search');
   try {
     setLocale('en', { reload: false });
     const route = createRootRoute({ component: Screen });
@@ -149,20 +122,15 @@ test('Collection readers keep exact facet scope, page count-free values, retain 
       [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((input) => input.value),
     ).toContain(kept[0]);
 
-    const choose = async (property: string) => {
-      const select = host.querySelector<HTMLSelectElement>('select')!;
-      await act(async () => {
-        select.value = property;
-        select.dispatchEvent(new window.Event('change', { bubbles: true }));
-      });
-    };
-    await choose(properties[9]!.property);
+    const choose = (index: number) =>
+      chooseSelect(host.querySelector('button[id$="-property"]'), properties[index]!.labels.en!);
+    await choose(9);
     expect(reads[0]).toEqual({ ...contexts[0], facets: [{ property: properties[9]!.property, size: 10 }] });
     reader = 1;
     props = { ...props, data: { ...props.data, key: 'builtin:owner:release-7' } };
     await act(async () => refresh());
-    await choose(properties[8]!.property);
-    expect(await host.querySelector('input[value="value-1"]')).not.toBeNull();
+    await choose(8);
+    expect(host.querySelector('input[value="value-1"]')).not.toBeNull();
     expect(host.querySelector<HTMLInputElement>(`input[type="checkbox"][value="${kept[0]}"]`)?.checked).toBe(true);
     expect(host.querySelector<HTMLInputElement>(`input[type="checkbox"][value="${offPage}"]`)?.checked).toBe(true);
     expect(
@@ -172,7 +140,7 @@ test('Collection readers keep exact facet scope, page count-free values, retain 
       (button) => button.textContent === 'More values',
     )!;
     await act(async () => more.click());
-    expect(await host.querySelector('input[value="value-20"]')).not.toBeNull();
+    expect(host.querySelector('input[value="value-20"]')).not.toBeNull();
     expect(host.querySelector<HTMLInputElement>(`input[type="checkbox"][value="${offPage}"]`)?.checked).toBe(true);
     expect(
       host.querySelector<HTMLInputElement>(`input[name="f.${properties[9]!.property}"][value="${offWindow}"]`),
@@ -187,24 +155,24 @@ test('Collection readers keep exact facet scope, page count-free values, retain 
     outcome = 'refused';
     props = { ...props, data: { ...props.data, key: 'builtin:owner:denied' } };
     await act(async () => refresh());
-    await choose(properties[7]!.property);
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain('not available for refinement');
+    await choose(7);
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.refinement_refused());
     expect(host.textContent).not.toContain(m.refinement_no_values());
     outcome = 'preparing';
     props = { ...props, data: { ...props.data, key: 'builtin:owner:preparing' } };
     await act(async () => refresh());
-    await choose(properties[6]!.property);
+    await choose(6);
     expect(host.textContent).toContain(m.search_reader_facets_not_ready());
     expect(host.textContent).not.toContain(m.refinement_no_values());
     outcome = 'empty';
     props = { ...props, data: { ...props.data, key: 'builtin:owner:empty' } };
     await act(async () => refresh());
-    await choose(properties[5]!.property);
+    await choose(5);
     expect(host.textContent).toContain(m.refinement_no_values());
     outcome = 'unavailable';
     props = { ...props, data: { ...props.data, key: 'builtin:owner:unavailable' } };
     await act(async () => refresh());
-    await choose(properties[6]!.property);
+    await choose(6);
     const retry = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
       (button) => button.textContent === 'Try again',
     )!;
@@ -212,12 +180,6 @@ test('Collection readers keep exact facet scope, page count-free values, retain 
     expect(reads.slice(-2).every((request) => request.resource.id === 'builtin-owner')).toBe(true);
     expect(reads.every((request) => request.resource.kind === 'collection')).toBe(true);
   } finally {
-    await act(async () => root.unmount());
-    host.remove();
-    window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    await close();
   }
 });

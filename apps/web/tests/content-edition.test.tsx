@@ -53,16 +53,14 @@ test('published, refused, withdrawn, mismatched and unavailable editions keep th
     const markup = render(page, { kind: 'entitlement', href });
     expect(markup).toContain(`href="${href.replaceAll('&', '&amp;')}"`);
     expect(markup).toContain(m.content_edition_return_entitlement());
-    expect(markup).toContain(m.content_edition_from_entitlement());
-    expect(markup).toContain(editionId);
     if (page.state === 'published') {
-      expect(markup).not.toContain(m.content_edition_identifier());
+      expect(markup).toContain(editionId);
       expect(markup).toContain(m.content_edition_details());
       const destination = `href="${href.replaceAll('&', '&amp;')}"`;
       expect(markup.split(destination)).toHaveLength(3);
       expect(markup.indexOf(destination)).toBeLessThan(markup.indexOf('</header>'));
       expect(markup.lastIndexOf(destination)).toBeGreaterThan(markup.indexOf('<footer'));
-    } else expect(markup).toContain(m.content_edition_identifier());
+    } else expect(markup).not.toContain(editionId);
   }
   expect(render(published, { kind: 'order', href: '/en/orders/order-0123' })).toContain(
     m.content_edition_return_order(),

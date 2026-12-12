@@ -142,8 +142,6 @@ export const Active: Story = {
     await userEvent.tab();
     expect(row.getByRole('link', { name: m.zones_owner_open() })).toHaveFocus();
     await userEvent.tab();
-    expect(row.getByRole('link', { name: m.zones_owner_configure() })).toHaveFocus();
-    await userEvent.tab();
     expect(row.getByRole('button', { name: m.zones_owner_trash_action() })).toHaveFocus();
   },
 };

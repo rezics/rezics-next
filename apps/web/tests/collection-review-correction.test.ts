@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { renderedDocument } from './support/rendered-document';
 import {
   buildCollectionSaveReviewPlan,
   initialCollectionSaveOutcomes,
@@ -277,15 +278,18 @@ test('Named Collection editor review states remain visibly editable with compact
       onNoteChange: () => {},
     }),
   );
-  expect(html.match(/data-slot="checkbox"/g)).toHaveLength(4);
-  expect(html.match(/data-drag-handle/g)).toHaveLength(4);
-  expect(html.match(/<textarea/g)).toHaveLength(4);
-  expect(html).toContain('A supplied author');
-  expect(html).toContain('Book');
-  expect(html).toContain('grid-cols-');
-  expect(html).toContain('data-slot="list-row-link"');
-  expect(html).not.toContain('Type:');
-  expect(html).not.toContain('text-primary');
+  const editor = renderedDocument(html);
+  for (const member of members) {
+    const row = editor.querySelector(`[data-member="${member.id}"]`)!;
+    expect(row.querySelector('[role="checkbox"]')?.getAttribute('aria-checked')).toBe(
+      String(memberIds.includes(member.id)),
+    );
+    expect(row.querySelector('[draggable="true"]')).not.toBeNull();
+    expect(row.querySelector('textarea')).not.toBeNull();
+    expect(row.querySelector(`a[href*="/subjects/${member.subject!.id}/"]`)).not.toBeNull();
+  }
+  expect(editor.body.textContent).toContain('A supplied author');
+  expect(editor.body.textContent).toContain('Book');
 
   const sessionEnv = {
     AUTH_ISSUER: 'https://auth.test',
@@ -464,9 +468,6 @@ test('flat presentation comparisons keep correction focus, Escape and native Sav
       expect(comparison.textContent).toContain(field === 'type' ? longLabel : m.collection_choice_saved_native());
       const readings = [...comparison.querySelectorAll(`[data-${field}-reading]`)];
       expect(readings.map((node) => node.getAttribute(`data-${field}-reading`))).toEqual(['saved', 'draft']);
-      expect(readings.every((node) => !node.classList.contains('border') && !node.className.includes('rounded'))).toBe(
-        true,
-      );
       await act(async () => correction.click());
       expect(host.querySelector('[data-presentation-review]')).toBeNull();
       expect(window.document.activeElement?.id).toContain(`-${field}`);

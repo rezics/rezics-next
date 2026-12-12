@@ -138,6 +138,7 @@ export function KnowledgeTransferEntry({
       </p>
     );
   if (snapshot.retired || (!canExport && !canCopy && !signInHref)) return null;
+  const showSource = source.representation === 'authoring' || scopePage || publicPreview?.provenance || canExport;
   return (
     <section
       aria-labelledby={heading}
@@ -146,76 +147,81 @@ export function KnowledgeTransferEntry({
       <h2 id={heading} className="text-lg font-semibold">
         {m.knowledge_transfer_heading({}, options)}
       </h2>
-      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.2fr)]">
-        <section className="min-w-0 space-y-4">
-          <div className="min-w-0 space-y-2">
-            <p className="text-sm font-medium">
-              {source.representation === 'public'
-                ? m.knowledge_transfer_public({}, options)
-                : m.knowledge_transfer_authoring({}, options)}
-            </p>
-            <h3 className="break-words text-base font-semibold">{title}</h3>
-            <dl className="space-y-2 text-sm">
-              <div>
-                <dt className="font-medium">{m.knowledge_private_revision({}, options)}</dt>
-                <dd>
-                  <bdi dir="ltr">{source.revisionId}</bdi>
-                </dd>
+      <div
+        className={
+          showSource && (signInHref || canCopy)
+            ? 'grid min-w-0 gap-5 lg:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.2fr)]'
+            : 'min-w-0 space-y-4'
+        }
+      >
+        {showSource && (
+          <section className="min-w-0 space-y-4">
+            {source.representation === 'authoring' || scopePage ? (
+              <div className="min-w-0 space-y-2">
+                <h3 className="break-words text-base font-semibold">{title}</h3>
+                <dl className="space-y-2 text-sm">
+                  <div>
+                    <dt className="font-medium">{m.knowledge_private_revision({}, options)}</dt>
+                    <dd>
+                      <bdi dir="ltr">{source.revisionId}</bdi>
+                    </dd>
+                  </div>
+                  {source.representation === 'authoring' ? (
+                    <div>
+                      <dt className="font-medium">{m.knowledge_private_document_id({}, options)}</dt>
+                      <dd>
+                        <bdi dir="ltr">{source.documentId}</bdi>
+                      </dd>
+                    </div>
+                  ) : null}
+                  {publicPreview ? (
+                    <div>
+                      <dt className="font-medium">{m.knowledge_licence({}, options)}</dt>
+                      <dd>{publicPreview.licence}</dd>
+                    </div>
+                  ) : null}
+                </dl>
               </div>
-              {source.representation === 'authoring' ? (
-                <div>
-                  <dt className="font-medium">{m.knowledge_private_document_id({}, options)}</dt>
-                  <dd>
-                    <bdi dir="ltr">{source.documentId}</bdi>
-                  </dd>
-                </div>
-              ) : null}
-              {publicPreview ? (
-                <div>
-                  <dt className="font-medium">{m.knowledge_licence({}, options)}</dt>
-                  <dd>{publicPreview.licence}</dd>
-                </div>
-              ) : null}
-            </dl>
-          </div>
-          {publicPreview?.provenance ? (
-            <KnowledgeReuseProvenance provenance={publicPreview.provenance} locale={locale} />
-          ) : null}
-          {canExport ? (
-            <div id={`${heading}-export`} className="max-w-prose space-y-2 text-sm leading-relaxed">
-              <bdi dir="ltr" className="block font-mono text-xs">{knowledgeExportFilename(source)}</bdi>
-              <p>{m.knowledge_transfer_export_scope({}, options)}</p>
-              <p>
-                {source.representation === 'public'
-                  ? m.knowledge_transfer_export_public({}, options)
-                  : m.knowledge_transfer_export_authoring({}, options)}
-              </p>
+            ) : null}
+            {publicPreview?.provenance ? (
+              <KnowledgeReuseProvenance provenance={publicPreview.provenance} locale={locale} />
+            ) : null}
+            {canExport ? (
+              <div id={`${heading}-export`} className="max-w-prose space-y-2 text-sm leading-relaxed">
+                <bdi dir="ltr" className="block font-mono text-xs">{knowledgeExportFilename(source)}</bdi>
+                <p>{m.knowledge_transfer_export_scope({}, options)}</p>
+                <p>
+                  {source.representation === 'public'
+                    ? m.knowledge_transfer_export_public({}, options)
+                    : m.knowledge_transfer_export_authoring({}, options)}
+                </p>
+              </div>
+            ) : null}
+            {canExport ? (
+              <Button
+                aria-describedby={`${heading}-export`}
+                type="button"
+                variant="outline"
+                className={control}
+                disabled={exporting || command || awaitingReadback}
+                onClick={() => void visit.exportFresh()}
+              >
+                {m.knowledge_transfer_export({}, options)}
+              </Button>
+            ) : null}
+            {snapshot.exportState === 'saved' || snapshot.exportState === 'save-failed' ? (
+              <Button type="button" variant="outline" className={control} onClick={() => visit.saveAgain()}>
+                {m.knowledge_transfer_save_again({}, options)}
+              </Button>
+            ) : null}
+            <div role="status" aria-live="polite" className="text-sm text-muted-foreground">
+              {snapshot.exportState === 'preparing' ? m.knowledge_preparing({}, options) : null}
+              {snapshot.exportState === 'saved' ? m.knowledge_transfer_download_requested({}, options) : null}
+              {snapshot.exportState === 'save-failed' ? m.knowledge_transfer_save_failed({}, options) : null}
+              {snapshot.exportState === 'unavailable' ? m.knowledge_unavailable({}, options) : null}
             </div>
-          ) : null}
-          {canExport ? (
-            <Button
-              aria-describedby={`${heading}-export`}
-              type="button"
-              variant="outline"
-              className={control}
-              disabled={exporting || command || awaitingReadback}
-              onClick={() => void visit.exportFresh()}
-            >
-              {m.knowledge_transfer_export({}, options)}
-            </Button>
-          ) : null}
-          {snapshot.exportState === 'saved' || snapshot.exportState === 'save-failed' ? (
-            <Button type="button" variant="outline" className={control} onClick={() => visit.saveAgain()}>
-              {m.knowledge_transfer_save_again({}, options)}
-            </Button>
-          ) : null}
-          <div role="status" aria-live="polite" className="text-sm text-muted-foreground">
-            {snapshot.exportState === 'preparing' ? m.knowledge_preparing({}, options) : null}
-            {snapshot.exportState === 'saved' ? m.knowledge_transfer_download_requested({}, options) : null}
-            {snapshot.exportState === 'save-failed' ? m.knowledge_transfer_save_failed({}, options) : null}
-            {snapshot.exportState === 'unavailable' ? m.knowledge_unavailable({}, options) : null}
-          </div>
-        </section>
+          </section>
+        )}
         {signInHref ? (
           <div>
             <a href={signInHref} className={buttonVariants({ variant: 'outline', className: control })}>

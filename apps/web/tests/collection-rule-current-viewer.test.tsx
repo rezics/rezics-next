@@ -1,4 +1,5 @@
-import { selectTrigger, selectValue, chooseSelect } from './support/select';
+import { selectValue, chooseSelect } from './support/select';
+import { within } from '@testing-library/dom';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
 import { afterAll, describe, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -149,11 +150,8 @@ async function mount(initial: Partial<Props> = {}) {
       return input;
     },
     async changeLabel() {
-      const select = [...host.querySelectorAll('[data-slot="select-trigger"]')].find(
-        (node) => selectValue(node) === 'alice-label',
-      )!;
-      expect(select).toBeDefined();
-      await chooseSelect(select, 'changed');
+      const select = within(host).getByRole('combobox', { name: m.library_rule_label() });
+      await chooseSelect(select, 'Changed label');
     },
     async unmount() {
       if (!unmounted) await act(async () => root.unmount());
@@ -295,7 +293,7 @@ describe('Private rule editor data and asynchronous work stay with the originati
       await ui.submit(true);
       expect(calls).toHaveLength(1); // Synchronous lock, before the pending render.
       await ui.render({ viewerId: 'bob', csrfToken: 'csrf-bob' });
-      expect(ui.host.querySelector('form, select, a')).toBeNull();
+      expect(ui.host.querySelector('form, [role="combobox"], a')).toBeNull();
       expect(ui.host.textContent).not.toContain('alice');
       await ui.render({ page: ready('bob') });
       await ui.submit();
@@ -310,7 +308,7 @@ describe('Private rule editor data and asynchronous work stay with the originati
       expect(navigation).toEqual(['bob-saved']);
       expect(ui.host.querySelector('a[href$="/bob-saved"]')).not.toBeNull();
       await ui.render({ viewerId: 'alice', csrfToken: 'csrf-alice', page: alice });
-      expect(ui.host.querySelector('form, select, a')).toBeNull();
+      expect(ui.host.querySelector('form, [role="combobox"], a')).toBeNull();
     } finally {
       await ui.close();
     }
@@ -398,7 +396,7 @@ describe('Private rule editor data and asynchronous work stay with the originati
       try {
         await ui.submit();
         await ui.render(loss);
-        expect(ui.host.querySelector('form, input, select, a')).toBeNull();
+        expect(ui.host.querySelector('form, input, [role="combobox"], a')).toBeNull();
         expect(ui.host.textContent).not.toContain('alice');
         expect(ui.button(m.library_follow_retry()).disabled).toBe(true);
         await ui.render({ csrfToken: 'rotated-csrf', viewerId: 'alice', admitted });
@@ -569,7 +567,7 @@ test('rule label lookup normalizes a copy, corrects invalid prefixes, and retain
       expect(error.getAttribute('role')).toBe('alert');
       await ui.click(m.search_apply());
       expect(reads).toHaveLength(3);
-      expect(selectValue(selectTrigger(ui.host))).toBe('changed');
+      expect(selectValue(within(ui.host).getByRole('combobox', { name: m.library_rule_label() }))).toBe('changed');
     }
     await ui.render({ csrfToken: 'csrf-alice' });
     await ui.submit();

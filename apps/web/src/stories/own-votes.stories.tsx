@@ -282,6 +282,7 @@ export const SelectionStayAndDiscard: StoryType = {
     await expect(canvas.getByRole('spinbutton')).toHaveFocus();
     await userEvent.click(canvas.getAllByRole('button', { name: m.library_my_ratings_inspect() })[0]!);
     await expect(canvas.getByRole('spinbutton')).toHaveValue(2);
+    await expect(canvas.getByRole('spinbutton')).toHaveFocus();
     await expect(dialog.queryByRole('alertdialog')).toBeNull();
     await userEvent.click(canvas.getAllByRole('button', { name: m.library_my_ratings_inspect() })[1]!);
     await userEvent.click(dialog.getByRole('button', { name: m.library_my_ratings_leave() }));

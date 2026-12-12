@@ -7,7 +7,7 @@ import { selectDocumentImageInspectionVariant } from '../threads/document-image-
 import { ThreadPostReadingBody } from '../threads/post-reading-body';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
-import { preparedPostReading } from './post-reading-fixtures';
+import { preparedPostReading, readingAlt } from './post-reading-fixtures';
 import { PatternStory } from './page';
 
 function preparedVisit(failure: boolean) {
@@ -46,10 +46,6 @@ function InspectionReader({ failure = false }: { failure?: boolean }) {
     <PatternStory visitor="Signed Out" path="/en/threads/prepared-image-inspection">
       <main className="mx-auto w-full max-w-4xl min-w-0 space-y-4 px-4 py-8 text-foreground">
         <h1 className="text-2xl font-semibold">Field notes / 観測記録</h1>
-        <p className="max-w-prose text-muted-foreground">
-          Inspect the illustration and return to the same prepared post. The reader retains its existing retry control
-          if the admitted derivative is unavailable.
-        </p>
         <ThreadPostReadingBody post={visit.post} documentMedia={visit.documentMedia} mentions={{}} locale={locale} />
       </main>
     </PatternStory>
@@ -72,11 +68,14 @@ async function inspectAndReturn({ canvasElement }: { canvasElement: HTMLElement 
   const canvas = within(canvasElement);
   const { image } = preparedVisit(false);
   const trigger = await canvas.findByRole('button', {
-    name: m.document_image_inspect(),
+    name: `${m.document_image_inspect()} — ${readingAlt}`,
   });
+  const sources = canvas.getByRole('region', { name: m.subject_sources() });
+  await expect(sources).toHaveTextContent(image.credit!.rightsHolder);
   await userEvent.click(trigger);
   const dialog = within(canvasElement.ownerDocument.body).getByRole('dialog');
   await expect(dialog.querySelector('[data-slot="document-image-inspection-stage"] img')).not.toBeNull();
+  await expect(dialog).toHaveTextContent(image.credit!.rightsHolder);
   const delivered = selectDocumentImageInspectionVariant(image)!;
   await expect(dialog).toHaveTextContent(
     m.document_image_inspection_size({
@@ -110,7 +109,7 @@ async function recoverFailedInspection({ canvasElement }: { canvasElement: HTMLE
   const { image } = preparedVisit(false);
   const figure = canvasElement.querySelector<HTMLElement>('[data-slot="document-image"]')!;
   const trigger = await canvas.findByRole('button', {
-    name: m.document_image_inspect(),
+    name: `${m.document_image_inspect()} — ${readingAlt}`,
   });
   await userEvent.click(trigger);
   const dialog = body.getByRole('dialog');
@@ -118,18 +117,18 @@ async function recoverFailedInspection({ canvasElement }: { canvasElement: HTMLE
   selected.dispatchEvent(new Event('error'));
 
   await expect(body.queryByRole('dialog')).toBeNull();
-  await expect(canvas.queryByRole('button', { name: m.document_image_inspect() })).toBeNull();
+  await expect(canvas.queryByRole('button', { name: `${m.document_image_inspect()} — ${readingAlt}` })).toBeNull();
   await expect(canvas.queryByText(image.credit!.rightsHolder)).toBeNull();
   await expect(figure).toHaveFocus();
   await userEvent.tab();
-  const retry = canvas.getByRole('button', { name: m.document_image_retry() });
+  const retry = canvas.getByRole('button', { name: `${m.document_image_retry()} — ${readingAlt}` });
   await expect(retry).toHaveFocus();
   await userEvent.keyboard('{Enter}');
   await expect(figure).toHaveFocus();
 
   figure.querySelector<HTMLImageElement>('picture img')!.dispatchEvent(new Event('load'));
   const recoveredTrigger = await within(figure).findByRole('button', {
-    name: m.document_image_inspect(),
+    name: `${m.document_image_inspect()} — ${readingAlt}`,
   });
   await expect(figure).toHaveFocus();
   await expect(canvas.getByText(image.credit!.rightsHolder)).toBeVisible();
@@ -147,7 +146,7 @@ async function keepReaderFocusDuringRetry({ canvasElement }: { canvasElement: HT
   const body = within(canvasElement.ownerDocument.body);
   const figure = canvasElement.querySelector<HTMLElement>('[data-slot="document-image"]')!;
   const trigger = await canvas.findByRole('button', {
-    name: m.document_image_inspect(),
+    name: `${m.document_image_inspect()} — ${readingAlt}`,
   });
   await userEvent.click(trigger);
   const dialog = body.getByRole('dialog');
@@ -163,15 +162,15 @@ async function keepReaderFocusDuringRetry({ canvasElement }: { canvasElement: HT
   readingLink.focus();
   await expect(readingLink).toHaveFocus();
   figure.querySelector<HTMLImageElement>('picture img')!.dispatchEvent(new Event('load'));
-  await expect(canvas.getByRole('button', { name: m.document_image_inspect() })).toBeVisible();
+  await expect(canvas.getByRole('button', { name: `${m.document_image_inspect()} — ${readingAlt}` })).toBeVisible();
   await expect(readingLink).toHaveFocus();
 }
 
 async function unavailableImage({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
   const { image } = preparedVisit(true);
-  await expect(canvas.getByRole('button', { name: m.document_image_retry() })).toBeVisible();
-  await expect(canvas.queryByRole('button', { name: m.document_image_inspect() })).toBeNull();
+  await expect(await canvas.findByRole('button', { name: `${m.document_image_retry()} — ${readingAlt}` })).toBeVisible();
+  await expect(canvas.queryByRole('button', { name: `${m.document_image_inspect()} — ${readingAlt}` })).toBeNull();
   await expect(canvas.queryByText(image.credit!.rightsHolder)).toBeNull();
 }
 

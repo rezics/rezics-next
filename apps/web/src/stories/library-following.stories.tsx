@@ -89,16 +89,16 @@ export const SignedIn: Story = {
     const canvas = within(context.canvasElement);
     const covered = await followRow(context.canvasElement, 'The Little Prince');
     await expect(covered.querySelector('[data-content-item-slot="visual"]')).not.toBeNull();
-    await expect(canvas.getByRole('link', { name: m.following_reading_open({ title: 'Kokoro' }) })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Kokoro' })).toBeVisible();
     await expect(
       canvas.getByRole('link', {
-        name: m.following_reading_open({ title: followsRecording.follows[0]!.target.label }),
+        name: followsRecording.follows[0]!.target.label,
       }),
     ).toHaveAttribute('href', `/${getLocale()}/realms/by-address/quiet-novel-club`);
     const title = 'Kokoro';
     const row = within(await followRow(context.canvasElement, title));
     const inspect = row.getByRole('button', { name: m.following_reading_inspect_target({ title }) });
-    const entry = row.getByRole('link', { name: m.following_reading_open({ title }) }).getAttribute('href');
+    const entry = row.getByRole('link', { name: title }).getAttribute('href');
     inspect.focus();
     await userEvent.keyboard('{Enter}');
     const dialog = await canvas.findByRole('dialog', { name: title });
@@ -123,7 +123,7 @@ export const AccountAndSubject: Story = {
     const view = within(row);
     const id = followsRecording.follows[2]!.targetId;
     await expect(view.getByText(m.home_card_kind_account())).toBeVisible();
-    await expect(view.getByRole('link', { name: m.following_reading_open({ title: name }) })).toHaveAttribute(
+    await expect(view.getByRole('link', { name })).toHaveAttribute(
       'href',
       expect.stringContaining(`/${getLocale()}/subjects/${id}/`),
     );
@@ -169,10 +169,6 @@ export const RealmCategories: Story = {
       const row = canvasElement.querySelector<HTMLElement>(`[data-follow-target="${targetId}"]`)!;
       await expect(within(row).getByText(names[category])).toBeVisible();
       await expect(canvas.getByRole('link', { name: title })).toHaveAttribute('href', href);
-      await expect(canvas.getByRole('link', { name: m.following_reading_open({ title }) })).toHaveAttribute(
-        'href',
-        href,
-      );
       await expect(canvas.getByRole('button', { name: m.library_follow_more_actions({ title }) })).toBeVisible();
       const inspect = canvas.getByRole('button', { name: m.following_reading_inspect_target({ title }) });
       await userEvent.click(inspect);
@@ -199,7 +195,7 @@ export const NativeZoneInspection: Story = {
     await waitFor(() => expect(libraryFollowingStoryReads().at(-1)?.targetType).toBe('zone'));
     row = await followRow(canvasElement, followingStoryZoneTitle);
     await expect(
-      within(row).getByRole('link', { name: m.following_reading_open({ title: followingStoryZoneTitle }) }),
+      within(row).getByRole('link', { name: followingStoryZoneTitle }),
     ).toHaveAttribute('href', `/${getLocale()}/zones/${followingStoryZoneId}`);
     await userEvent.click(
       within(row).getByRole('button', {
@@ -525,7 +521,7 @@ export const ReturnReadmission: Story = {
     await expect(within(canvasElement).getByText(m.following_reading_return_preparing())).toBeVisible();
     setLibraryFollowingStoryAdmission('denied');
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-    await expect(await within(canvasElement).findByText(m.library_my_ratings_denied())).toBeVisible();
+    await expect(await within(canvasElement).findByText(m.public_account_denied())).toBeVisible();
     await expect(canvasElement.querySelector('[data-follow-target]')).toBeNull();
     const beforeReadmission = libraryFollowingStoryReads().length;
     setLibraryFollowingStoryAdmission('ready');
@@ -533,7 +529,7 @@ export const ReturnReadmission: Story = {
     const currentRow = await followRow(canvasElement, 'A quiet space, open again');
     await expect(
       within(currentRow).getByRole('link', {
-        name: m.following_reading_open({ title: 'A quiet space, open again' }),
+        name: 'A quiet space, open again',
       }),
     ).toHaveAttribute('href', `/${getLocale()}/realms/by-address/quiet-novel-club`);
     await expect(within(canvasElement).queryByRole('dialog')).toBeNull();

@@ -1,8 +1,10 @@
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { expect } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { Page } from 'playwright';
 import { expect as ui } from 'playwright/test';
 import { catalogueEntries } from '../../src/features/catalogue/catalogue-entry.ts';
+import { m } from '../../src/paraglide/messages.js';
 import { parseDiscoveryPage } from '../../src/search/discovery.ts';
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import { problemCode } from './book-catalogue-browser.ts';
@@ -57,17 +59,6 @@ async function hydrate(page: Page) {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
 }
 
-const worksHeadings: Record<NativeSiteLocale, string> = {
-  en: 'Works carrying this Concept',
-  'zh-Hans': '带有此概念的作品',
-  'zh-Hant': '帶有此概念的作品',
-  ja: 'この概念が付いた作品',
-  ko: '이 Concept가 붙은 작품',
-  de: 'Werke mit diesem Konzept',
-  fr: 'Œuvres portant ce concept',
-  es: 'Obras que tienen este concepto',
-};
-
 nativeTest(
   'mounted Concept Works keeps its identity and localized heading in every launch locale',
   300_000,
@@ -82,7 +73,6 @@ nativeTest(
     try {
       const page = await anonymous.newPage();
       await page.setViewportSize({ width: 1280, height: 900 });
-      const works = page.locator('section[aria-labelledby="concept-tagged-works-heading"]');
 
       async function expectLocalizedWorks(locale: NativeSiteLocale) {
         await ui(page).toHaveURL(
@@ -90,7 +80,10 @@ nativeTest(
         );
         await hydrate(page);
         await ui(page.locator('html')).toHaveAttribute('lang', locale);
-        await ui(works.getByRole('heading', { name: worksHeadings[locale], exact: true })).toBeVisible();
+        await ui(page.getByRole('heading', { level: 1, name: label, exact: true })).toBeVisible();
+        for (const name of [m.concept_tagged_works_title({}, { locale }), m.rw_works_search({}, { locale })]) {
+          await ui(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
+        }
       }
 
       async function openConcept(locale: NativeSiteLocale) {
@@ -187,8 +180,12 @@ async function walkHierarchy() {
   const opened = await page.goto(new URL(address, fixture.stack.web).href, { waitUntil: 'domcontentloaded' });
   expect(opened?.status()).toBe(200);
   await hydrate(page);
-  await ui(page.getByText(source, { exact: false })).toBeVisible();
-  await ui(page.getByText('A historical source pin was requested', { exact: false })).toBeVisible();
+  await ui(page.getByRole('status').filter({ hasText: m.concept_explore_pin_unsupported() })).toBeVisible();
+  const identity = page.getByLabel(m.concept_explore_identity(), { exact: true });
+  await ui(identity).toBeHidden();
+  await page.getByText(m.concept_visit_identity(), { exact: true }).click();
+  await ui(identity).toBeVisible();
+  await ui(identity).toHaveValue(source);
   await ui(page.getByRole('link', { name: 'Correct this fact', exact: true })).toBeVisible();
   const broader = page.locator('section[aria-labelledby="concept-broader-heading"]');
   await broader.getByText('Citations', { exact: true }).click();
@@ -227,8 +224,8 @@ async function walkHierarchy() {
   const failedCursor = linkRequests().at(-1);
   expect(failedCursor).toBeTruthy();
   await hierarchy.getByRole('button', { name: 'Retry this page', exact: true }).click();
-  expect(linkRequests().at(-1)).toBe(failedCursor);
   await ui(hierarchy.getByRole('button', { name: 'Previous page', exact: true })).toBeEnabled();
+  expect(linkRequests().at(-1)).toBe(failedCursor);
   await page.getByRole('link', { name: 'Return to the selected fact', exact: true }).click();
   expect(new URL(page.url()).pathname).toBe(new URL(origin, fixture.stack.web).pathname);
   await page.close();
@@ -345,8 +342,7 @@ async function walkTaggedWorks() {
       elements.map((element) => new URL((element as HTMLAnchorElement).href).pathname.split('/')[3]),
     );
   const selectBook = async (page: Page) => {
-    await page.locator('#concept-work-type').click();
-    await page.getByRole('option', { name: /^Book(?: \(|$)/ }).click();
+    await chooseBrowserSelect(page.locator('#concept-work-type'), /^book(?: \(|$)/i);
     await page.waitForURL((url) => url.searchParams.get('type') === 'schema:Book');
   };
 

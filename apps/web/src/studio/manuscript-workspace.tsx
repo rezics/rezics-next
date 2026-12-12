@@ -165,7 +165,6 @@ function ManuscriptTools({ owner, point, ...props }: WorkspaceProps) {
       ) : owner ? (
         <>
           <h2>{copy.manuscript}</h2>
-          <p className="studio-help">{copy.saveHelp}</p>
           <div className="studio-action-row">
             <Button
               type="button"

@@ -19,6 +19,9 @@ action that creates a new attempt from the current head. Ordinary rerenders pres
 selection, while Strict Mode effect replay reconnects the same visit with a new connection ticket so old promises do
 not become current again.
 
+Keep the Realm and field together in the selection legend. Show the validated image source as a link beside
+its preview and mark draft fields. Keep current and draft labels together in conflict review.
+
 An available rules preview links to the exact localized post revision. Its optional address disclosure contains
 the same path for copying. Opening the link in the current tab goes through the appearance departure guard.
 Browser Back returns to the saved settings and never restores a discarded selection or grants edit access.

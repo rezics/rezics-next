@@ -1,4 +1,6 @@
-import { join, resolve } from 'node:path';
+import { statSync } from 'node:fs';
+import { isAbsolute, join, resolve } from 'node:path';
+import { isBrowserTest, isWebHostTestFile, mapWebTestSelector, explicitBunTestFiles } from './selection.ts';
 import { startDevServer, type DevServerOptions } from '../tests/support/dev-server.ts';
 import {
   sharedDevServerEnvName,
@@ -53,55 +55,43 @@ export function walkViteChildEnvironment(
   return child;
 }
 
-const testFileArgument = /\.test\.[cm]?[jt]sx?$/u;
-const serverIndependentTests = [
+// These fixtures launch their own services or exercise launchers without borrowing Web.
+const serverIndependentTests = new Set([
   'scripts/check-placement.test.ts',
-  'scripts/check-placement-custody.test.ts',
   'scripts/focused.test.ts',
   'scripts/messages-ready.test.ts',
   'scripts/storybook-dev.test.ts',
-  'tests/accounts-goal-journeys.test.ts',
   'tests/check-lanes.test.ts',
   'tests/client-startup-config.test.ts',
   'tests/local-web-startup.test.ts',
-  'tests/first-public-journeys-walk.test.ts',
   'tests/focused-runner.test.ts',
-  // These mounted editor consumers own their DOM and transports; none uses the shared Web server.
-  'tests/editor-preferences.test.ts',
-  'tests/studio-native-drafts.test.tsx',
-  'tests/studio-workspace-continuity.test.tsx',
-  'tests/studio-workspace-language.test.tsx',
-  'tests/knowledge-private.test.tsx',
-  'tests/authored-field-family.test.tsx',
-  'tests/composer-lifetime.test.tsx',
-  'tests/zone-candidate-intros.test.ts',
-  // These journeys own servers with private issuer/client bindings.
   'tests/home-continue.test.ts',
-  'tests/post-editing.test.ts',
   'tests/shell-navigation.test.ts',
-  'tests/root-application-shell.test.tsx',
   'tests/server-custody.test.ts',
   'tests/with-dev-server.test.ts',
-  // The mounted Search fixture owns its production Worker and both backend services.
   'tests/native/search-stack.host.test.ts',
-];
+]);
 
 export function isSharedBrowserCommand(command: string[]): boolean {
   return command[0] === 'bun' && command[1] === 'scripts/check.ts' && command[2] === '--shared-browser';
 }
 
-/** These explicit selections own their fixtures; other page or mixed selections still start Vite. */
-export function commandNeedsSharedDevServer(command: string[]): boolean {
+/**
+ * A resolved unit file needs no Vite process. Keep the conservative default for
+ * directory, unresolved and host selections whose fixtures may supply a browser.
+ */
+export function commandNeedsSharedDevServer(command: string[], appDirectory = app): boolean {
   if (isSharedBrowserCommand(command)) return true;
   if (command[0] !== 'bun' || command[1] !== 'test') return false;
-  const files = command.filter((argument) => testFileArgument.test(argument));
-  return (
-    files.length === 0 ||
-    files.some((file) => {
-      const normalized = file.replaceAll('\\', '/');
-      return !serverIndependentTests.some((unit) => normalized === unit || normalized.endsWith(`/${unit}`));
-    })
-  );
+  const files = explicitBunTestFiles(command);
+  if (!files.length) return true;
+  return files.some((file) => {
+    const path = mapWebTestSelector(file.replaceAll('\\', '/'), appDirectory);
+    if (serverIndependentTests.has(path)) return false;
+    if (isAbsolute(path) || path.split('/').includes('..') || isWebHostTestFile(path)) return true;
+    const target = resolve(appDirectory, path);
+    return !statSync(target, { throwIfNoEntry: false })?.isFile() || isBrowserTest(path, appDirectory);
+  });
 }
 
 export function privateNetworkCommand(command: string[], keepCheckHostUid = false): string[] {

@@ -247,7 +247,7 @@ test('one leave review follows the selected row’s Leave control and independen
   );
   const review = markup.split('data-slot="my-realms-leave-review"')[1]!.split('</section>')[0]!;
   expect(review).toContain(`<h3`);
-  expect(review).toContain(selected.name);
+  expect(review).toContain(m.my_realms_leave_confirm({ realm: selected.name }, messages));
   expect(review).not.toContain(admitted.name);
   expect(review).toContain(m.my_realms_leave_confirm_button({}, messages));
   expect(review).toContain(m.action_cancel({}, messages));
@@ -261,7 +261,7 @@ test('one leave review follows the selected row’s Leave control and independen
   expect(rows[1]).toContain(m.my_realms_action_prohibited({ action: m.my_realms_open({}, messages) }, messages));
 
   for (const [phase, status] of [
-    ['submitting', m.realm_membership_checking({}, messages)],
+    ['submitting', m.realm_leave_recovery_label({}, messages)],
     ['pending', m.realm_membership_checking({}, messages)],
     ['uncertain', m.realm_leave_uncertain({}, messages)],
     ['refused', m.realm_leave_owner_required({}, messages)],
@@ -273,7 +273,8 @@ test('one leave review follows the selected row’s Leave control and independen
     });
     expect(state.match(/data-slot="my-realms-leave-review"/gu)).toHaveLength(1);
     expect(state).toContain(`data-phase="${phase}"`);
-    expect(state).toContain(m.my_realms_leave_confirm({ realm: selected.name }, messages));
+    expect(state).not.toContain(m.my_realms_leave_confirm({ realm: selected.name }, messages));
+    if (phase === 'submitting') expect(state).not.toContain(m.realm_membership_checking({}, messages));
     expect(state).toContain(status);
     expect(state).not.toContain(m.my_realms_leave_confirm_button({}, messages));
   }

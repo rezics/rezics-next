@@ -1,32 +1,29 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import { routeOf } from '../../../../services/kernel/src/route/route.ts';
+import { trustAccount } from './publish-attachment-reply-fixture.ts';
 import type { NativeWebStack } from './stack.ts';
 
-const globalContext = '00000000-0000-8000-8000-000000000000';
-
 export type NativeRealmFixture = {
-  spaceId: string;
   address: string;
-  spaceTitle: string;
   realmId: string;
   realmTitle: string;
-  boardId?: string;
-  boardTitle?: string;
-  threadId?: string;
-  threadTitle?: string;
-  subjectId?: string;
-  subjectTitle?: string;
+};
+
+type PublishedRealm = NativeRealmFixture & {
+  threadId: string;
+  threadTitle: string;
+  subjectId: string;
+  subjectTitle: string;
 };
 
 export type NativeRealmsSpacesFixture = {
-  ownerId: string;
   aliceId: string;
-  bobId: string;
-  publicRealm: NativeRealmFixture;
-  protectedRealm: NativeRealmFixture;
+  publicRealm: PublishedRealm;
+  protectedRealm: PublishedRealm;
   emptyRealm: NativeRealmFixture;
-  addUnrelatedSubjects(count: number): Promise<unknown>;
+  addUnrelatedSubjects(count: number): Promise<void>;
 };
 
 type JsonResponse = { response: Response; body: Record<string, any> };
@@ -98,148 +95,80 @@ async function requireStatus(
   return result;
 }
 
-async function createCommunity(
+async function createRealm(
   stack: NativeWebStack,
   owner: string,
-  options: {
-    address: string;
-    spaceTitle: string;
-    realmTitle: string;
-    visibility: 'public' | 'protected';
-    board?: boolean;
-  },
+  realmTitle: string,
+  visibility: 'public' | 'protected',
 ): Promise<NativeRealmFixture> {
-  const createdSpace = await requireStatus(
-    stack,
-    owner,
-    'POST',
-    '/v1/spaces',
-    { title: options.spaceTitle, summary: `Native Space for ${options.realmTitle}` },
-    201,
-  );
-  const space = createdSpace.body.space as { spaceId: string; title: string; headRevisionId: string };
-  if (!space?.spaceId || !createdSpace.response.headers.get('etag'))
-    throw new Error('Native Space creation did not return its native identity and ETag');
-
-  const claimedAddress = await call(
-    stack,
-    owner,
-    'PUT',
-    `/v1/spaces/${space.spaceId}/address`,
-    {
-      address: options.address,
-    },
-    { 'if-match': createdSpace.response.headers.get('etag')! },
-  );
-  if (![200, 202].includes(claimedAddress.response.status))
-    throw new Error(
-      `Native fixture PUT /v1/spaces/${space.spaceId}/address expected 200 or 202, received ${claimedAddress.response.status}: ${JSON.stringify(claimedAddress.body)}`,
-    );
-  await waitForAddress(stack, options.address, space.spaceId);
-
-  const realmCreated = await requireStatus(
+  const created = await requireStatus(
     stack,
     owner,
     'POST',
     '/v1/realms',
-    {
-      spaceId: space.spaceId,
-      title: options.realmTitle,
-      summary: `Native Realm for ${options.spaceTitle}`,
-      visibility: options.visibility,
-      contextId: globalContext,
-    },
+    { title: realmTitle, visibility, contextId: PAGE_GLOBAL_CONTEXT },
     201,
   );
-  const realm = realmCreated.body.realm as { realmId: string; headRevisionId: string };
-  if (!realm?.realmId) throw new Error('Native Realm creation did not return its native identity');
+  const realmId = created.body.realm?.realmId as string | undefined;
+  const etag = created.response.headers.get('etag');
+  if (!realmId || !etag) throw new Error('Native Realm creation did not return its identity and ETag');
 
-  const fixture: NativeRealmFixture = {
-    address: options.address,
-
-    realmId: realm.realmId,
-    realmTitle: options.realmTitle,
-  };
-  if (!options.board) return fixture;
-  const boardContext = options.realmTitle.slice(0, 160);
-
-  const schemeRead = await requireStatus(
-    stack,
-    owner,
-    'POST',
-    '/v1/subjects',
-    { type: 'skos:ConceptScheme', labels: { en: `${boardContext} board scheme` } },
-    201,
-  );
-  const schemeId = schemeRead.body.subject?.id as string | undefined;
-  if (!schemeId) throw new Error('Native board scheme creation did not return its native subject ID');
-
-  const schemeUpdate = await requireStatus(
+  const address = `native-${crypto.randomUUID().slice(0, 12)}`;
+  const claimed = await requireStatus(
     stack,
     owner,
     'PUT',
-    `/v1/realms/${realm.realmId}/boardScheme`,
-    { schemeId },
+    `/v1/realms/${realmId}/address`,
+    { address },
     200,
-    { 'if-match': JSON.stringify(realm.headRevisionId) },
+    { 'if-match': etag },
   );
-  const boardRealm = schemeUpdate.body.realm as { headRevisionId?: string };
-  if (!boardRealm?.headRevisionId) throw new Error('Native board scheme update did not return the current Realm head');
+  if (claimed.body.realm?.realmId !== realmId || claimed.body.realm.address !== address)
+    throw new Error('The Realm address claim did not identify the requested Realm');
+  // The owner can resolve both public and protected addresses once the claim is active.
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const resolved = await call(stack, owner, 'GET', `/v1/realmAddresses/${address}`);
+    if (resolved.response.status === 200 && resolved.body.realmId === realmId)
+      return { address, realmId, realmTitle };
+    if (resolved.response.status !== 404)
+      throw new Error(`Unexpected Realm address result for ${address}: ${resolved.response.status}`);
+    await Bun.sleep(100);
+  }
+  throw new Error(`Realm address ${address} was not activated`);
+}
 
-  const conceptRead = await requireStatus(
-    stack,
-    owner,
-    'POST',
-    '/v1/subjects',
-    {
-      type: 'skos:Concept',
-      labels: { en: `${boardContext} board concept` },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: schemeId } }],
-      },
-    },
-    201,
-  );
-  const conceptId = conceptRead.body.subject?.id as string | undefined;
-  if (!conceptId) throw new Error('Native board concept creation did not return its native subject ID');
-
-  const boardTitle = `${boardContext} discussion board`;
-  const boardRead = await requireStatus(
-    stack,
-    owner,
-    'POST',
-    `/v1/realms/${realm.realmId}/audiences`,
-    { conceptId, title: boardTitle, visibility: 'published' },
-    201,
-  );
-  const boardId = boardRead.body.board?.id as string | undefined;
-  if (!boardId) throw new Error('Native board creation did not return its native ID');
-
-  const subjectTitle = `${boardContext} published guide`;
+async function publishInRealm(
+  stack: NativeWebStack,
+  owner: string,
+  realm: NativeRealmFixture,
+): Promise<PublishedRealm> {
+  const label = realm.realmTitle.slice(0, 160).trimEnd();
+  const subjectTitle = `${label} published guide`;
   const subjectRead = await requireStatus(
     stack,
     owner,
     'POST',
     '/v1/subjects',
-    { type: 'schema:Book', labels: { en: subjectTitle, 'zh-Hans': `${boardContext} 已发布指南` } },
+    { type: 'schema:Book', labels: { en: subjectTitle } },
     201,
   );
   const subjectId = subjectRead.body.subject?.id as string | undefined;
   if (!subjectId) throw new Error('Native subject creation did not return its native ID');
   await requireStatus(stack, owner, 'POST', `/v1/realms/${realm.realmId}/publications`, { subjectId }, 201);
 
-  const threadTitle = `${boardContext} welcome thread`;
+  const threadTitle = `${label} welcome thread`;
   const threadRead = await requireStatus(
     stack,
     owner,
     'POST',
     '/v1/threads',
     {
-      boardId,
+      placeId: realm.realmId,
+      kind: 'discussion',
       title: threadTitle,
       body: fromPlainText('A native thread for the Realm page navigation receipt.'),
       licence: 'MIT',
-      subjectIds: [],
       visibility: 'published',
     },
     201,
@@ -247,7 +176,7 @@ async function createCommunity(
   const threadId = threadRead.body.thread?.id as string | undefined;
   if (!threadId) throw new Error('Native thread creation did not return its native ID');
 
-  return { ...fixture, boardId, boardTitle, subjectId, subjectTitle, threadId, threadTitle };
+  return { ...realm, subjectId, subjectTitle, threadId, threadTitle };
 }
 
 export async function createNativeRealmsSpacesFixture(stack: NativeWebStack): Promise<NativeRealmsSpacesFixture> {
@@ -257,58 +186,47 @@ export async function createNativeRealmsSpacesFixture(stack: NativeWebStack): Pr
       `Native stack must serve the activated bundled definition ${bundledDigest}; received ${active.response.status} ${String(active.body.digest)}`,
     );
 
+  const persona = 'native-community-owner';
   const [owner, alice, bob] = await Promise.all([
-    stack.authPersona('native-community-owner'),
+    stack.authPersona(persona),
     stack.authPersona('alice'),
     stack.authPersona('bob'),
   ]);
+  if (new Set([owner.accountId, alice.accountId, bob.accountId]).size !== 3)
+    throw new Error('The Realm owner, invited member and outsider need distinct accounts');
   const creationGrant = {
-    resource: { route: 0, id: globalContext },
+    resource: { route: 0, id: PAGE_GLOBAL_CONTEXT },
     subject: { kind: 'account', id: owner.accountId },
-    actions: ['space:create', 'realm:create', 'subject:create'],
+    actions: ['realm:create', 'subject:create'],
     valid: '(,)',
   };
   await requireStatus(stack, 'governor', 'POST', '/v1/grants', creationGrant, 201);
 
   const longSegment = 'A long community name for patient readers, careful notes, and shared discoveries';
-  const longSpaceTitle = Array.from({ length: 4 }, () => longSegment).join(' · ');
   const longRealmTitle = Array.from({ length: 3 }, () => longSegment).join(' · ');
-  const publicRealm = await createCommunity(stack, 'native-community-owner', {
-    address: `native-open-${crypto.randomUUID().slice(0, 8)}`,
-
-    realmTitle: longRealmTitle,
-    visibility: 'public',
-    board: true,
-  });
-  const protectedRealm = await createCommunity(stack, 'native-community-owner', {
-    address: `native-protected-${crypto.randomUUID().slice(0, 8)}`,
-
-    realmTitle: 'Invitation-only Realm',
-    visibility: 'protected',
-    board: true,
-  });
-  const emptyRealm = await createCommunity(stack, 'native-community-owner', {
-    address: `native-empty-${crypto.randomUUID().slice(0, 8)}`,
-
-    realmTitle: 'Quiet Realm',
-    visibility: 'public',
-    board: false,
-  });
+  await trustAccount(stack, owner.accountId);
+  const publicRealm = await publishInRealm(
+    stack,
+    persona,
+    await createRealm(stack, persona, longRealmTitle, 'public'),
+  );
+  const protectedRealm = await publishInRealm(
+    stack,
+    persona,
+    await createRealm(stack, persona, 'Invitation-only Realm', 'protected'),
+  );
+  const emptyRealm = await createRealm(stack, persona, 'Quiet Realm', 'public');
 
   return {
-    ownerId: owner.accountId,
     aliceId: alice.accountId,
-    bobId: bob.accountId,
     publicRealm,
     protectedRealm,
     emptyRealm,
     async addUnrelatedSubjects(count) {
       if (!Number.isInteger(count) || count < 0 || count > 63)
         throw new RangeError('Unrelated subject count must be between 0 and 63');
-      if (count === 0) return [];
-      const created = [];
       for (let index = 0; index < count; index++) {
-        const result = await call(stack, 'native-community-owner', 'POST', '/v1/subjects', {
+        const result = await call(stack, persona, 'POST', '/v1/subjects', {
           type: 'schema:Book',
           labels: { en: `Unrelated catalogue entry ${index + 1}` },
         });
@@ -316,23 +234,9 @@ export async function createNativeRealmsSpacesFixture(stack: NativeWebStack): Pr
           throw new Error(
             `Native fixture POST /v1/subjects expected 201, received ${result.response.status}: ${JSON.stringify(result.body)}`,
           );
-        created.push(result.body.subject);
       }
-      return created;
     },
   };
-}
-
-async function waitForAddress(stack: NativeWebStack, address: string, spaceId: string): Promise<void> {
-  const deadline = Date.now() + 30_000;
-  let lastStatus = 0;
-  while (Date.now() < deadline) {
-    const result = await call(stack, 'anonymous', 'GET', `/v1/spaceAddresses/${address}`);
-    lastStatus = result.response.status;
-    if (lastStatus === 200 && result.body.spaceId === spaceId) return;
-    await Bun.sleep(100);
-  }
-  throw new Error(`Native Space address ${address} did not become active within 30000ms (last status ${lastStatus})`);
 }
 
 export async function requestNativeCommunity(

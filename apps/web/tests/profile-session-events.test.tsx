@@ -616,13 +616,14 @@ test('committed equal session results revoke the connected owner synchronously w
     invalidName.focus = () => {
       retiredFocus++;
     };
-    const invalidSubmit = handler(invalidForm, 'onSubmit');
+    const invalidSubmit = () =>
+      invalidForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     const validationRead = reads.length;
     const validationSends = writes.length;
     await act(async () => {
-      invalidSubmit({ preventDefault() {} });
+      invalidSubmit();
       client.setQueryData(sessionQuery.queryKey, session());
-      invalidSubmit({ preventDefault() {} });
+      invalidSubmit();
     });
     editor = await ready(validationRead);
     expect(retiredFocus).toBe(0);
@@ -805,7 +806,6 @@ test('committed equal session results revoke the connected owner synchronously w
         await until(() => successor.snapshot().readAuthority === 'allowed', 'the successor matching response');
         expect(successor.snapshot().draft).toEqual(profile());
         const successorKey = privateQueries()[0]!.queryKey;
-        const successorSubmit = handler(host.querySelector('form')!, 'onSubmit');
         // Start fresh pending work before an old finally settles. It must remain exclusively owned by the successor.
         let successorPending: Promise<void> | undefined;
         let successorWrite: number | undefined;
@@ -840,8 +840,10 @@ test('committed equal session results revoke the connected owner synchronously w
           expect(successor.snapshot().phase).toBe('saving');
           expect(successor.snapshot().attempt).toMatchObject(writes[successorWrite]!.attempt);
           // A duplicate current submit must still be refused after the retired finally has run.
-          successorSubmit({ preventDefault() {} });
-          await successor.submit('profile');
+          await act(async () => {
+            host.querySelector('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+            await successor.submit('profile');
+          });
           expect(writes).toHaveLength(sendsAfterSuccessor);
           await act(async () => {
             writes[successorWrite]!.result.resolve({ ok: false, status: 409, message: '', failure: { status: 409 } });

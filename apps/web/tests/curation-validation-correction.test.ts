@@ -1,3 +1,4 @@
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -51,6 +52,7 @@ test('default presentation editor takes a native invalid publication to its actu
     reader: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10',
     profile,
     head: 7,
+    advice: { viewer: 'account', publish: 'allowed', activate: 'allowed' } as const,
     digest: profileDigest(profile),
   };
   const attempts: PublishInput[] = [];
@@ -91,15 +93,9 @@ test('default presentation editor takes a native invalid publication to its actu
       (section) => section.getAttribute('aria-label') === m.curation_templates(),
     );
     return ([...(region?.querySelectorAll('label') ?? [])].find((label) => label.textContent === name)?.control ??
-      null) as InstanceType<typeof window.HTMLSelectElement> | null;
+      null) as HTMLButtonElement | null;
   };
-  const select = async (name: string, value: string) => {
-    await act(async () => {
-      const control = templateControl(name)! as InstanceType<typeof window.HTMLSelectElement>;
-      control.value = value;
-      control.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
-  };
+  const select = (name: string, label: string) => chooseSelect(templateControl(name), label);
   const textField = (name: string) => [...host.querySelectorAll('textarea')].find((field) => field.name === name);
   const edit = async (name: string, value: string) => {
     await act(async () => {
@@ -147,12 +143,11 @@ test('default presentation editor takes a native invalid publication to its actu
     await act(async () => {
       root.render(createElement(RouterProvider, { router }));
     });
-    expect((templateControl(m.curation_view()) as InstanceType<typeof window.HTMLSelectElement>).value).toBe(
-      'overview',
-    );
-    expect((templateControl(m.curation_template()) as InstanceType<typeof window.HTMLSelectElement>).value).toBe(
-      JSON.stringify({ scope: 'generic', key: null }),
-    );
+    expect(templateControl(m.curation_view())?.textContent).toBe(m.subject_overview());
+    expect(templateControl(m.curation_template())?.textContent).toBe(m.curation_generic());
+    await click(m.rw_editions_edit_view());
+    await heading('overview');
+    await edit('text.en', 'Original overview edit');
     await click(m.curation_publish());
     expect(attempts).toHaveLength(1);
     expect(host.textContent).toContain(m.curation_invalid_retained());
@@ -161,33 +156,29 @@ test('default presentation editor takes a native invalid publication to its actu
     );
 
     // Later edits belong to the current editor, even though the error describes the retained intent.
-    await select(m.curation_view(), 'overview');
-    await heading('overview');
     await edit('text.en', 'Later overview edit');
     await edit('text.fr', 'Brouillon');
     await edit('text.fr', '');
-    await select(m.curation_template(), JSON.stringify({ scope: 'type', key: 'schema:Book' }));
-    await select(m.curation_view(), 'details');
+    await select(m.curation_template(), `${m.curation_type()}: schema:Book`);
+    await select(m.curation_view(), m.subject_details());
     await heading('details');
     await edit('text.ja', '後からの編集');
     await edit('text.fr', 'Détails');
     await edit('text.fr', '');
-    await select(m.curation_view(), 'overview');
-    await select(m.curation_template(), JSON.stringify({ scope: 'generic', key: null }));
+    await select(m.curation_view(), m.subject_overview());
+    await select(m.curation_template(), m.curation_generic());
 
     await click(m.curation_correct());
     await settle(() => window.document.activeElement === textField('text.en') && !!textField('text.en'));
-    expect((templateControl(m.curation_template()) as InstanceType<typeof window.HTMLSelectElement>).value).toBe(
-      JSON.stringify({ scope: 'type', key: 'schema:Book' }),
-    );
-    expect((templateControl(m.curation_view()) as InstanceType<typeof window.HTMLSelectElement>).value).toBe('details');
+    expect(templateControl(m.curation_template())?.textContent).toBe(`${m.curation_type()}: schema:Book`);
+    expect(templateControl(m.curation_view())?.textContent).toBe(m.subject_details());
     expect(textField('text.ja')!.value).toBe('後からの編集');
     expect(textField('text.fr')!.value).toBe('');
     expect(host.textContent).toContain(m.curation_correction_later());
     expect(attempts).toHaveLength(1);
     await edit('text.en', 'Corrected heading');
     await click(m.curation_publish());
-    await settle(() => attempts.length === 2 && !!host.textContent?.includes(m.curation_published({ head: 8 })));
+    await settle(() => attempts.length === 2 && !!host.textContent?.includes(m.presentation_editor_published()));
     expect(attempts[1]!.keys.publish).not.toBe(attempts[0]!.keys.publish);
     expect(attempts[1]!.keys.activate).not.toBe(attempts[0]!.keys.activate);
     expect(attempts[1]!.expectedHead).toBe(7);
@@ -203,11 +194,11 @@ test('default presentation editor takes a native invalid publication to its actu
       text: { en: 'Corrected heading', ja: '後からの編集' },
     });
     expect(host.textContent).toContain(m.curation_saved());
-    await select(m.curation_view(), 'details');
+    await select(m.curation_view(), m.subject_details());
     await heading('details');
     expect(textField('text.fr')!.value).toBe('');
-    await select(m.curation_template(), JSON.stringify({ scope: 'generic', key: null }));
-    await select(m.curation_view(), 'overview');
+    await select(m.curation_template(), m.curation_generic());
+    await select(m.curation_view(), m.subject_overview());
     await heading('overview');
     expect(textField('text.en')!.value).toBe('Later overview edit');
     expect(textField('text.fr')!.value).toBe('');
@@ -222,7 +213,6 @@ test('default presentation editor takes a native invalid publication to its actu
   }
 }, 15000);
 
-// Authored against the actual recovery composition; intentionally UNRUN in this delivery.
 test('recovery controls preserve exact original retries, deliberate review choices, valid replacements and mounted visit ownership', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -293,10 +283,6 @@ test('recovery controls preserve exact original retries, deliberate review choic
   const click = async (label: string) => {
     await act(async () => button(label).click());
   };
-  const handler = (node: Element) => {
-    const key = Object.keys(node).find((name) => name.startsWith('__reactProps$'))!;
-    return (node as unknown as Record<string, { onClick(): void }>)[key]!.onClick;
-  };
   async function render(
     publication: InstanceType<typeof CurationPublication>,
     visit: import('../src/features/pages/curation-publish').CurationPublicationVisit,
@@ -338,7 +324,7 @@ test('recovery controls preserve exact original retries, deliberate review choic
     await visit.start(original, 7);
     const retained = publication.getSnapshot().intent!;
     await render(publication, visit);
-    expect(host.textContent).toContain(m.curation_review_no_active());
+    expect(host.textContent).not.toContain(m.curation_compare());
     expect(reviews).toEqual([]);
     expect(confirmations).toEqual([]);
     await click(m.curation_reload_head());
@@ -349,18 +335,17 @@ test('recovery controls preserve exact original retries, deliberate review choic
     );
     expect([...host.querySelectorAll('button')].some((node) => node.textContent === m.curation_discard())).toBe(false);
     expect(publication.getSnapshot().intent).toBe(retained);
-    const retry = handler(button(m.curation_retry_original()) as unknown as Element);
     await click(m.curation_retry_original());
     expect(host.textContent).toContain(m.curation_review_working());
     expect([...host.querySelectorAll('button')].every((node) => node.disabled)).toBe(true);
-    await act(async () => retry());
+    await click(m.curation_retry_original());
     expect(inputs).toHaveLength(2);
     expect(inputs[1]!.profile).toBe(retained.profile);
     expect(inputs[1]!.keys).toBe(retained.keys);
     expect(inputs[1]!.expectedHead).toBe(7);
     await act(async () => finish({ ok: true, head: 8, digest: profileDigest(original) }));
     expect(confirmations).toHaveLength(1);
-    expect(host.textContent).toContain(m.presentation_editor_published());
+    expect(host.querySelector('[role="status"]')!.textContent).toBe(m.curation_published({ head: 8 }));
     expect(host.querySelector('details')!.open).toBe(false);
     expect(later.routes[0]!.route).toBe('/later');
 
@@ -430,21 +415,21 @@ test('recovery controls preserve exact original retries, deliberate review choic
     expect(revisedInputs[1]!.keys.publish).not.toBe(revisedInputs[0]!.keys.publish);
     expect(revisedInputs[1]!.keys.activate).not.toBe(revisedInputs[0]!.keys.activate);
 
-    const retired = new CurationPublication(active.reader, transport);
-    const retiredVisit = retired.activate(transport);
-    // A definite refused publication is still retained and may be retried only by the current visit.
+    let refusedCalls = 0;
     const refusedTransport = {
       ...transport,
-      publish: async () => ({ ok: false as const, reason: 'forbidden' as const }),
+      publish: async () => {
+        refusedCalls++;
+        return { ok: false as const, reason: 'forbidden' as const };
+      },
     };
-    retired.setTransport(refusedTransport);
+    const retired = new CurationPublication(active.reader, refusedTransport);
+    const retiredVisit = retired.activate(refusedTransport);
     await retiredVisit.start(original, 7);
-    await render(retired, retiredVisit);
-    const obsolete = handler(button(m.curation_retry_original()) as unknown as Element);
-    await act(async () => retired.retire(retiredVisit));
-    const count = inputs.length;
-    await act(async () => obsolete());
-    expect(inputs).toHaveLength(count);
+    retired.retire(retiredVisit);
+    retired.activate(refusedTransport);
+    expect(await retiredVisit.retry()).toBeNull();
+    expect(refusedCalls).toBe(1);
     expect(retired.getSnapshot().intent!.profile).toEqual(original);
 
     let finalCalls = 0;

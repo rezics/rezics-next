@@ -82,12 +82,11 @@ async function verifyWebSearchOverlay(stack: NativeWebStack, query: string, ids:
     expect(redirected?.status()).toBe(307);
     expect(new URL(page.url()).hash).toBe(`#search?${search}`);
     const results = page.locator('[data-search-overlay-results]');
-    await Promise.all(
-      ['A', 'B'].map((name) => results.getByText(`${name} ${query}`, { exact: true }).first().waitFor()),
-    );
+    for (const [index, name] of ['A', 'B'].entries()) {
+      const title = results.getByRole('link', { name: `${name} ${query}`, exact: true });
+      expect(await title.getAttribute('href')).toStartWith(`/en/subjects/${ids[index]}/`);
+    }
     expect(await results.locator('[data-search-recovery]').count()).toBe(0);
-    const rendered = await results.innerHTML();
-    for (const id of ids) expect(rendered).toContain(id);
     const requests = (await stack.sampleKernelRequests()).filter(({ fixtureRequest }) => !fixtureRequest);
     expect(requests.filter(({ url }) => url === '/v1/subjects:search')).toEqual([
       expect.objectContaining({ responseStatus: 200, authorization: null }),

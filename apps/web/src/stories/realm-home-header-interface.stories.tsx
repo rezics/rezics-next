@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useQuery } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
 import { expect, userEvent, within } from 'storybook/test';
-import { RealmHomeHeader } from '../community/realm-home-header';
+import { RealmHomeHeader, RealmImageSources } from '../community/realm-home-header';
 import { loadRealmPage } from '../community/realm-page-model';
 import type { RealmAppearanceSnapshot } from '../community/realm-presentation';
 import {
@@ -37,8 +37,8 @@ async function loadExample() {
         credit: {
           rightsHolder: avatarHolder,
           via: { name: 'Avatar original source', url: 'https://example.org/avatar' },
-          license: 'CC-BY-4.0',
-          obligations: ['cc:Attribution'],
+          license: 'CC0-1.0',
+          obligations: [],
         },
       },
     },
@@ -104,6 +104,7 @@ function HeaderExamples() {
             </details>
           }
         />
+        <RealmImageSources realm={realm} />
       </div>
       <div data-header-case="second" dir="rtl" className="min-w-0 max-w-[390px]">
         <RealmHomeHeader
@@ -117,6 +118,7 @@ function HeaderExamples() {
             </details>
           }
         />
+        <RealmImageSources realm={realm} />
       </div>
       <RealmHomeHeader
         realm={{
@@ -140,7 +142,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Two views of the same Realm preserve their own disclosure state, even with long names, rules and required image credits.',
+          'Two views of one Realm keep independent controls with long names, rules and image sources.',
       },
     },
     viewport: {
@@ -174,8 +176,10 @@ export const IndependentHeaders: Story = {
         'href',
         `/${getLocale()}/posts/${available.presentation.rules!.postId}/revisions/${available.presentation.rules!.revisionId}`,
       );
+      await expect(within(header).getByText(m.realm_appearance_icon())).toBeVisible();
+      await expect(within(header).getByText(m.realm_appearance_banner())).toBeVisible();
       for (const [name, url, holder, license] of [
-        ['Avatar original source', 'https://example.org/avatar', avatarHolder, 'CC-BY-4.0'],
+        ['Avatar original source', 'https://example.org/avatar', avatarHolder, 'CC0-1.0'],
         ['Banner original source', 'https://example.org/banner', bannerHolder, 'CC-BY-SA-4.0'],
       ] as const) {
         await expect(within(header).getByRole('link', { name })).toHaveAttribute('href', url);

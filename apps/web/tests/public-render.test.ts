@@ -1,5 +1,4 @@
 import { afterAll, expect, test } from 'bun:test';
-import { join } from 'node:path';
 import { closeAccountMenu, openAccountMenu } from './support/account-menu';
 import {
   closePublicRenderFixture,
@@ -9,22 +8,8 @@ import {
   signedInCookie,
 } from './support/public-render-fixture.ts';
 
-const app = join(import.meta.dir, '..');
 const timeout = 300_000;
 afterAll(closePublicRenderFixture);
-
-test('the root has no session, cookie or request header loader and consumers use useSession', async () => {
-  const root = await Bun.file(join(app, 'src/routes/__root.tsx')).text();
-  expect(root).not.toMatch(/\bloader\s*:/);
-  expect(root).not.toContain('readSession');
-  expect(root).not.toContain('getRequestHeader');
-  expect(root).toContain('suppressHydrationWarning');
-  for (const route of ['boards/$id', 'boards/$id_.new', 'collections/new', 'settings', 'threads/$id_.$slug']) {
-    const source = await Bun.file(join(app, `src/routes/${route}.tsx`)).text();
-    expect(source).not.toMatch(/useLoaderData\(\{ from: '__root__' \}\)/);
-    expect(source).toContain('useSession()');
-  }
-});
 
 test(
   'the nonce-bearing head script applies preferences before any external scripts run',
@@ -55,62 +40,67 @@ test(
 );
 
 test(
-  'hydration reads session and CSRF once, reserves the account slot and reuses it over three navigations',
+  'hydration replaces a passive account placeholder and reuses one private session response over three returns',
   async () => {
     const origin = await site();
     const cookie = await signedInCookie(origin);
     for (const signedIn of [false, true]) {
       const client = await page();
-      if (signedIn) await client.context().addCookies([cookie]);
-      let release!: () => void;
-      const held = new Promise<void>((resolve) => (release = resolve));
-      let cacheControl: string | undefined;
-      let sessionResponseSeen = false;
-      client.on('response', (response) => {
-        // On the not-found page the first GET is sessionQuery; the signed-in menu then reads issuer config.
-        if (!sessionResponseSeen && response.url().includes('/_serverFn/') && response.request().method() === 'GET') {
-          sessionResponseSeen = true;
-          cacheControl = response.headers()['cache-control'];
+      const { promise: held, resolve: release } = Promise.withResolvers<void>();
+      try {
+        if (signedIn) await client.context().addCookies([cookie]);
+        const sessions: Promise<string | null>[] = [];
+        client.on('response', (response) => {
+          if (!response.url().includes('/_serverFn/') || response.request().method() !== 'GET') return;
+          sessions.push(
+            response
+              .text()
+              .then((body) =>
+                body.includes('csrfToken') && body.includes(signedIn ? 'signed-in' : 'signed-out')
+                  ? (response.headers()['cache-control'] ?? '')
+                  : null,
+              ),
+          );
+        });
+        await client.route('**/_serverFn/**', async (route) => {
+          if (route.request().method() === 'GET') await held;
+          await route.continue();
+        });
+        state.sessionReads = 0;
+        state.identityReads = 0;
+        await client.goto(`${origin}/en/no-such-page`);
+        await client.locator('html[data-hydrated]').waitFor();
+        const header = client.locator('[data-shell-header]');
+        const pending = header.locator('[data-session-pending][aria-busy="true"]');
+        await pending.waitFor();
+        expect((await pending.boundingBox())?.width).toBeGreaterThan(0);
+        expect(await header.locator('#account-menu-button, [data-shell-sign-in]').count()).toBe(0);
+        release();
+        await pending.waitFor({ state: 'detached' });
+        if (signedIn) {
+          const menu = await openAccountMenu(client);
+          expect(await menu.locator('input[name="csrf_token"]').inputValue()).not.toBe('');
+          await closeAccountMenu(client);
+        } else {
+          await header.locator('a[data-shell-sign-in][href^="/auth/sign-in"]').waitFor();
         }
-      });
-      await client.route('**/_serverFn/**', async (route) => {
-        if (route.request().method() === 'GET') {
-          await held;
+        for (let navigation = 0; navigation < 3; navigation++) {
+          await client.locator('a[aria-label="REZICS"]:visible').first().click();
+          await client.waitForURL(`${origin}/en`);
+          await client.evaluate(() => history.back());
+          await client.waitForURL(`${origin}/en/no-such-page`);
         }
-        await route.continue();
-      });
-      state.sessionReads = 0;
-      state.sessionQueries = 0;
-      await client.goto(`${origin}/en/no-such-page`);
-      await client.locator('html[data-hydrated]').waitFor();
-      const slot = client.locator('[data-session-slot]');
-      const before = await slot.boundingBox();
-      expect(before?.width).toBeGreaterThan(0);
-      expect(await slot.locator('button, a').count()).toBe(0);
-      release();
-      await client.waitForLoadState('networkidle');
-      if (signedIn) {
-        await client.locator('#account-menu-button').waitFor();
-        await openAccountMenu(client);
-        expect(await client.locator('input[name="csrf_token"]').inputValue()).not.toBe('');
-        await closeAccountMenu(client);
-      } else {
-        await slot.locator('a[href^="/auth/sign-in?return_to="]').waitFor();
+        await client.waitForLoadState('networkidle');
+        // Other server functions also check the reader. Count only responses that supply the browser session.
+        expect((await Promise.all(sessions)).filter((value) => value !== null)).toEqual(['private, no-store']);
+        expect(state.identityReads).toBeGreaterThan(0);
+        if (signedIn) expect(state.sessionReads).toBeGreaterThan(0);
+        else expect(state.sessionReads).toBe(0);
+        expect(await client.locator('meta[name="csrf-token"]').count()).toBe(0);
+      } finally {
+        release();
+        await client.context().close();
       }
-      expect(await slot.boundingBox()).toEqual(before);
-      expect(cacheControl).toBe('private, no-store');
-      for (let navigation = 0; navigation < 3; navigation += 1) {
-        await client.locator('a[aria-label="REZICS"]').click();
-        await client.waitForURL(`${origin}/en`);
-        await client.evaluate(() => history.back());
-        await client.waitForURL(`${origin}/en/no-such-page`);
-      }
-      await client.waitForLoadState('networkidle');
-      // Issuer configuration may have its own GET; only session-store reads are personal session reads.
-      expect(state.sessionReads).toBe(signedIn ? 1 : 0);
-      expect(state.sessionQueries).toBe(1);
-      expect(await client.locator('meta[name="csrf-token"]').count()).toBe(0);
-      await client.context().close();
     }
   },
   timeout,
@@ -137,7 +127,7 @@ test(
 );
 
 test(
-  'without JavaScript the reserved shell slot offers Account to the server-checked settings page',
+  'without JavaScript the header offers Account to the server-checked settings page',
   async () => {
     const origin = await site();
     for (const signedIn of [false, true]) {

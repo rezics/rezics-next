@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h } from 'react';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -24,6 +24,9 @@ test('classification admits only current draft callbacks before private values o
   const { createRoot } = await import('react-dom/client');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { CatalogueCurrentReading, catalogueEditor } = await import('../src/features/catalogue/editor-lifetime');
+  // Keep the mounted editors and retain their public callbacks across draft retirement.
+  const pickerSpy = spyOn(await import('@rezics/ui/entity-picker'), 'EntityPicker');
+  const fieldsSpy = spyOn(await import('../src/features/catalogue/statement-editor-view'), 'StatementFields');
   const { CharacterClassification } = await import('../src/features/catalogue/character-profile-classification');
   const { characterProfileFixture, characterProfileId } =
     await import('../src/kernel/fake/catalogue-character-profile');
@@ -87,38 +90,31 @@ test('classification admits only current draft callbacks before private values o
       button!.click();
     });
   const input = () => host.querySelector<HTMLInputElement>('input[type="url"]')!;
+  const enter = (value: string) => {
+    const control = input();
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(control, value);
+    control.dispatchEvent(new window.Event('input', { bubbles: true }));
+  };
   const nested = () => {
-    const node = input();
-    const key = Object.keys(node).find((name) => name.startsWith('__reactProps'))!;
-    const callback = Reflect.get(node, key).onChange;
-    return (value: string) => callback({ target: { value } });
+    const { draft, change } = fieldsSpy.mock.calls.at(-1)![0];
+    return (value: string) => {
+      const next = structuredClone(draft);
+      next.references[0]!.parts[0]!.value = { type: 'value', content: value };
+      change(next);
+    };
   };
-  const picker = (): ((items: EntityPickerSubject[]) => void) => {
-    const node = host.querySelector('[role="combobox"]')!;
-    const key = Object.keys(node).find((name) => name.startsWith('__reactFiber'))!;
-    let root = Reflect.get(node, key);
-    while (root.return) root = root.return;
-    const pending = [root.stateNode.current];
-    while (pending.length) {
-      const fiber = pending.pop();
-      const props = fiber.memoizedProps;
-      if (typeof props?.search === 'function' && typeof props?.onValueChange === 'function') return props.onValueChange;
-      if (fiber.child) pending.push(fiber.child);
-      if (fiber.sibling) pending.push(fiber.sibling);
-    }
-    throw new Error('Missing mounted EntityPicker callback');
-  };
+  const picker = () => pickerSpy.mock.calls.at(-1)![0].onValueChange!;
   const item = (id: string, title: string): EntityPickerSubject[] => [
     { id, title, types: ['skos:Concept'], typeLabel: '', cover: null },
   ];
-  const display = () => host.querySelector<HTMLInputElement>('[role="combobox"]')!.value;
+  const display = () => host.querySelector<HTMLInputElement>('input[role="combobox"]')!.value;
   const edit = (callback: () => void) => act(async () => callback());
   try {
     await render();
     await click(m.facts_edit_field());
     const discardedPicker = picker();
     const discardedNested = nested();
-    await edit(() => nested()('https://example.test/discarded'));
+    await edit(() => enter('https://example.test/discarded'));
     await click(m.curation_view_discard());
     await click(m.curation_view_discard());
     await edit(() => {
@@ -137,7 +133,7 @@ test('classification admits only current draft callbacks before private values o
     const beforeSiblingPicker = picker();
     const beforeSiblingNested = nested();
     await edit(() => {
-      nested()('https://example.test/current');
+      enter('https://example.test/current');
       beforeSiblingNested('https://example.test/batched-stale');
     });
     await edit(() => {
@@ -186,6 +182,8 @@ test('classification admits only current draft callbacks before private values o
     expect(statementInput(source)).toEqual(original);
   } finally {
     await act(async () => root.unmount());
+    fieldsSpy.mockRestore();
+    pickerSpy.mockRestore();
     await window.happyDOM.abort();
     for (const [name, descriptor] of saved) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);

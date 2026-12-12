@@ -1,385 +1,135 @@
-import { startDevServer } from './support/dev-server.ts';
-import { afterAll, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import type { KernelClient } from '@rezics/client';
-import { exportJWK, generateKeyPair } from 'jose';
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium } from 'playwright';
+import { readExampleWorkerVars } from '../scripts/dev-vars.ts';
+import { startDevServer } from './support/dev-server.ts';
 import { loadAgentPage } from '../src/features/pages/agent.tsx';
 import { loadRoutePage } from '../src/features/pages/route.tsx';
-import { loadSubjectPage } from '../src/features/pages/subject.tsx';
-import homePage from '../src/kernel/recorded/home-page.json' with { type: 'json' };
-import subjectPage from '../src/kernel/recorded/subject-page.json' with { type: 'json' };
-import agentPage from '../src/kernel/recorded/agent-page.json' with { type: 'json' };
+import { loadSubjectPage } from '../src/features/pages/subject-page-load';
+import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
+import { chosenLabels, languageList } from '../src/kernel/fake/languages';
+import { searchFacetStoryPaths } from '../src/kernel/fake/search-facets';
+import { bookSearchDiscoveryExample } from '../src/kernel/fake/search-discovery';
+import subjectPage from '../src/kernel/recorded/subject-page.json';
+import typedSearch from '../src/kernel/recorded/search-typed.json';
+import { m } from '../src/paraglide/messages.js';
 
-const timeout = 300_000;
-const clientId = 'rezics-website';
-const resource = 'https://api.rezics.test';
-const scopes = [
-  'library_entry:list',
-  'library_entry:read',
-  'library_entry:update',
-  'library_entry:delete',
-  'progress_session:list',
-];
-const clientKeys = await generateKeyPair('ES256', { extractable: true });
-const clientJwk = { ...(await exportJWK(clientKeys.privateKey)), alg: 'ES256', kid: 'website-1' };
-const japaneseId = '01a1773a-f700-7071-b5ef-2b02f7d0e8c6';
-const recordedSubjectId = String((subjectPage as { subject: string }).subject);
-const digest = 'request-languages-release';
-const published = 'schema:datePublished';
 const locales = ['zh-Hans', 'en'] as const;
 const expectedLanguages = (locale: (typeof locales)[number]) =>
   locale === 'en' ? ['en'] : ['zh-Hans', 'zh', 'zh-Hant'];
-const calls: {
-  method: string;
-  path: string;
-  search: URLSearchParams;
-  body: Record<string, unknown> | null;
-  acceptLanguage: string | null;
-}[] = [];
+const recordedSubjectId = subjectPage.subject;
 
-const release = {
-  types: {
-    'schema:Book': { labels: { en: 'book', 'zh-Hans': '书籍' }, bases: [], facets: [published] },
-    'schema:Recipe': { labels: { en: 'recipe', 'zh-Hans': '食谱' }, bases: [], facets: [published] },
-    'bf:Instance': { labels: { en: 'edition', 'zh-Hans': '版本' }, bases: [], facets: [published] },
-    'wd:Q20631656': { labels: { en: 'release', 'zh-Hans': '版本' }, bases: [], facets: [published] },
-  },
-  properties: { [published]: { labels: { en: 'publication date', 'zh-Hans': '出版日期' }, datatype: 'time' } },
+// Deliberately omit Chinese so the original Japanese title has priority over English.
+const cat = {
+  id: '01a1773a-f700-7071-b5ef-2b02f7d0e8c6',
+  type: 'schema:Book',
+  labels: { en: 'I Am a Cat', ja: '吾輩は猫である' },
 };
-const facetTypes = [
-  { value: 'schema:Book', count: 1, labels: { en: 'book', 'zh-Hans': '书籍' } },
-  { value: 'schema:Recipe', count: 7, labels: { en: 'recipe', 'zh-Hans': '菜谱' } },
-  { value: 'bf:Instance', count: 3, labels: { en: 'edition', 'zh-Hans': '版本' } },
-  { value: 'wd:Q20631656', count: 3, labels: { en: 'release', 'zh-Hans': '版本' } },
-];
+const summary = {
+  id: cat.id,
+  type: cat.type,
+  types: [cat.type, 'schema:CreativeWork', 'schema:Thing'],
+  label: { value: cat.labels.ja, language: 'ja' },
+  creativeWork: true,
+  cover: null,
+};
 
-let matchCount = 1;
-let browser: Browser | undefined;
-
-function json(body: unknown, status = 200): Response {
-  return Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
-}
-
-function languageFor(labels: Record<string, string>, languages: unknown, original = 'ja'): string | undefined {
-  if (!Array.isArray(languages)) return undefined;
-  for (const language of languages) if (typeof language === 'string' && labels[language]) return language;
-  if (labels[original]) return original;
-  if (labels.en) return 'en';
-  return Object.keys(labels).sort()[0];
-}
-
-function chosenLabels(labels: Record<string, string>, languages: unknown, original = 'ja') {
-  const language = languageFor(labels, languages, original);
-  return language ? { [language]: labels[language]! } : labels;
-}
-
-function bodyFromRecording(recording: Record<string, unknown>, languages: unknown, expand = false) {
-  const body = structuredClone(recording) as Record<string, unknown>;
-  delete body.status;
-  const reads = body.reads;
-  if (reads && typeof reads === 'object' && !Array.isArray(reads)) {
-    for (const read of Object.values(reads as Record<string, unknown>)) {
-      if (!read || typeof read !== 'object' || Array.isArray(read)) continue;
-      const result = (read as { body?: unknown }).body;
-      if (!result || typeof result !== 'object' || Array.isArray(result)) continue;
-      const value = result as { subjects?: unknown; total?: { value?: number } };
-      if (!Array.isArray(value.subjects)) continue;
-      const source = value.subjects as Record<string, unknown>[];
-      const japaneseHomeSubject = {
-        ...source[0],
-        id: japaneseId,
-        labels: { en: 'I Am a Cat', ja: '吾輩は猫である' },
-        summary: {
-          ...((source[0]?.summary as Record<string, unknown> | undefined) ?? {}),
-          id: japaneseId,
-          label: { value: '吾輩は猫である', language: 'ja' },
-        },
-      };
-      const addJapaneseBook = source[0]?.type === 'schema:Book';
-      const subjects = expand
-        ? Array.from({ length: matchCount }, (_, index) => ({
-            ...(addJapaneseBook && index === 0 ? japaneseHomeSubject : source[index % source.length]),
-            id:
-              addJapaneseBook && index === 0
-                ? japaneseId
-                : `01f00000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
-          }))
-        : source;
-      value.subjects = subjects.map((subject) => {
-        const labels = subject.labels;
-        if (!labels || typeof labels !== 'object' || Array.isArray(labels)) return subject;
-        return {
-          ...subject,
-          labels: chosenLabels(labels as Record<string, string>, languages),
-        };
-      });
-      if (expand && value.total) value.total.value = matchCount;
-    }
-  }
-  return body;
-}
-
-function matchingHits(text: unknown, languages: unknown) {
-  const count = typeof text === 'string' && /^matches-(\d+)$/.test(text) ? Number(text.slice('matches-'.length)) : 1;
-  return Array.from({ length: Math.min(Math.max(count, 1), 100) }, (_, index) => {
-    const labels = { en: 'I Am a Cat', ja: '吾輩は猫である' };
-    const selected = chosenLabels(labels, languages);
-    const language = Object.keys(selected)[0] ?? 'en';
-    return {
-      id: index === 0 ? japaneseId : `01f00000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
-      type: 'schema:Book',
-      labels: selected,
-      summary: {
-        id: index === 0 ? japaneseId : `01f00000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
-        type: 'schema:Book',
-        types: ['schema:Book', 'schema:CreativeWork', 'schema:Thing'],
-        creativeWork: true,
-        label: { value: labels[language] ?? 'I Am a Cat', language },
-        cover: null,
-      },
-      facts: { [published]: [{ kind: 'time', year: 1905 }] },
-    };
-  });
-}
-
-const fake = Bun.serve({
-  hostname: '127.0.0.1',
-  port: 0,
-  async fetch(request) {
-    const url = new URL(request.url);
-    let body: Record<string, unknown> | null = null;
-    if (request.method === 'POST')
-      body = (await request
-        .clone()
-        .json()
-        .catch(() => null)) as Record<string, unknown> | null;
-    calls.push({
-      method: request.method,
-      path: url.pathname,
-      search: url.searchParams,
-      body,
-      acceptLanguage: request.headers.get('accept-language'),
-    });
-
-    if (url.pathname === '/v1/definitions/active') return json({ digest });
-    if (url.pathname === `/v1/definitions/releases/${digest}`) return json({ digest, release });
-    if (url.pathname === '/v1/pages:read' && body) {
-      const target = body.target as Record<string, unknown> | undefined;
-      const languages = body.languages;
-      if (target?.route === '/') return json(bodyFromRecording(homePage as Record<string, unknown>, languages, true));
-      if (typeof target?.subject === 'string')
-        return json(bodyFromRecording(subjectPage as Record<string, unknown>, languages));
-      if (target?.account === 'haruka') return json(bodyFromRecording(agentPage as Record<string, unknown>, languages));
-      return json({ type: 'about:blank', status: 404, code: 'not_found' }, 404);
-    }
-    if (url.pathname === '/v1/subjects:search' && body) {
-      const text = body.text;
-      const subjects = matchingHits(text, body.languages);
-      return json({
-        subjects,
-        total: { value: subjects.length, relation: 'exact' },
-        next: null,
-        as_of: '2026-10-27T00:00:00Z',
-      });
-    }
-    if (url.pathname === '/v1/subjects:suggest' && request.method === 'GET') {
-      const subjects = matchingHits(url.searchParams.get('q'), url.searchParams.getAll('languages')).slice(0, 8);
-      return json({ subjects, as_of: '2026-10-27T00:00:00Z' });
-    }
-    if (url.pathname === '/v1/subjects:facets' && body) {
-      const facets = body.facets as { property: string }[] | undefined;
-      if (facets?.some((facet) => facet.property === 'type'))
-        return json({
-          facets: [{ property: 'type', relation: 'exact', values: facetTypes }],
-          total: { value: 14, relation: 'exact' },
-          as_of: '2026-10-27T00:00:00Z',
-        });
-      return json({
-        facets: (facets ?? []).map((facet) => ({ property: facet.property, relation: 'exact', values: [] })),
-        total: { value: 1, relation: 'exact' },
-        as_of: '2026-10-27T00:00:00Z',
-      });
-    }
-    return json({ type: 'about:blank', status: 404, code: 'not_found' }, 404);
-  },
-});
-
-let server: Awaited<ReturnType<typeof startDevServer>> | undefined;
-let started: Promise<string> | undefined;
-
-function site(): Promise<string> {
-  started ??= startDevServer({
-    env: {
-      PUBLIC_ORIGIN: process.env.PUBLIC_ORIGIN ?? 'http://127.0.0.1:3000',
-      KERNEL_ORIGIN: fake.url.origin,
-      AUTH_ISSUER: `${fake.url.origin}/auth`,
-      WEBSITE_CLIENT_ID: clientId,
-      WEBSITE_CLIENT_KEY: JSON.stringify(clientJwk),
-      API_RESOURCE: resource,
-      WEBSITE_SCOPES: scopes.join(' '),
-    },
-    warmUpPaths: [],
-  }).then((running) => {
-    server = running;
-    return running.origin;
-  });
-  return started;
-}
-
-async function openLive(path: string): Promise<Page> {
-  const origin = await site();
-  browser ??= await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' });
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
-  try {
-    await page.goto(`${origin}${path}`, { waitUntil: 'networkidle' });
-  } catch (error) {
-    const details = await page
-      .locator('body')
-      .innerText()
-      .catch(() => 'unavailable');
-    throw new Error(
-      `${String(error)}; page errors: ${errors.join(' | ')}; body: ${details.slice(0, 2000)}; calls: ${JSON.stringify(calls.slice(-12))}; server: ${server?.diagnostics() ?? ''}`,
-    );
-  }
-  try {
-    await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-  } catch (error) {
-    const details = await page
-      .locator('body')
-      .innerText()
-      .catch(() => 'unavailable');
-    throw new Error(
-      `${String(error)}; page errors: ${errors.join(' | ')}; body: ${details.slice(0, 2000)}; server: ${server?.diagnostics() ?? ''}`,
-    );
-  }
-  return page;
-}
-
-const calledPaths = (path: string) => calls.filter((call) => call.path === path);
-const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
-const expectedAcceptLanguage = (locale: (typeof locales)[number]) =>
-  locale === 'en' ? 'en' : 'zh-Hans, zh;q=0.9, zh-Hant;q=0.8';
-
-afterAll(async () => {
-  await browser?.close();
-  fake.stop(true);
-  await server?.stop();
-});
-
-test(
-  'requests carry the reader languages, Japanese titles and counted type facets',
-  async () => {
-    for (const locale of locales) {
-      calls.length = 0;
-      const home = await openLive(`/${locale}`);
-      try {
-        if (locale === 'zh-Hans') {
-          const title = home.locator('[data-slot="type-list"] [lang="ja"]').filter({ hasText: '吾輩は猫である' });
-          expect(await title.count()).toBe(1);
-        }
-        const pageRead = calledPaths('/v1/pages:read').at(-1)!;
-        expect(pageRead.body?.languages).toEqual(expectedLanguages(locale));
-        expect(pageRead.acceptLanguage).toBe(expectedAcceptLanguage(locale));
-      } finally {
-        await home.context().close();
+test('the Home header carries the reader language chain through suggestions, results and selected facets', async () => {
+  const recorded = createStoryRecordedKernelFetch();
+  const calls: {
+    path: string;
+    search: URLSearchParams;
+    body: Record<string, unknown> | undefined;
+    acceptLanguage: string | null;
+  }[] = [];
+  const called = (path: string) => calls.filter((call) => call.path === path);
+  const kernel = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(request) {
+      const { pathname: path, searchParams: search } = new URL(request.url);
+      if (path !== '/v1/feedItems' && path !== '/v1/pages:read' && !path.startsWith('/v1/subjects:'))
+        return recorded(request);
+      const body = request.method === 'POST' ? ((await request.clone().json()) as Record<string, unknown>) : undefined;
+      calls.push({ path, search, body, acceptLanguage: request.headers.get('accept-language') });
+      // An unavailable discovery feed makes Home read its public catalogue plan.
+      if (path === '/v1/feedItems') return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
+      if (path === '/v1/subjects:suggest' && search.get('q') === 'cat') {
+        const labels = chosenLabels(cat.labels, search.getAll('languages'), 'ja');
+        return Response.json({ subjects: [{ ...cat, labels, summary: null }], as_of: typedSearch.as_of });
       }
-
-      const suggestionsPage = await openLive(`/${locale}/library`);
-      try {
-        const input = suggestionsPage.getByRole('combobox').and(suggestionsPage.locator('input'));
-        await input.fill('cat');
-        const option = suggestionsPage.getByRole('option').first();
-        try {
-          await option.waitFor({ timeout: 10_000 });
-        } catch (error) {
-          throw new Error(
-            `${String(error)}; suggestion calls: ${JSON.stringify(calls.filter((call) => call.path.includes('suggest')))}; body: ${(await suggestionsPage.locator('body').innerText()).slice(0, 1500)}; server: ${server?.diagnostics() ?? ''}`,
-          );
-        }
-        if (locale === 'zh-Hans') {
-          expect(await option.locator('[lang="ja"]').innerText()).toBe('吾輩は猫である');
-        } else {
-          expect(squash(await option.innerText())).toContain('I Am a Cat');
-          expect(await option.locator('[lang="ja"]').count()).toBe(0);
-        }
-        const suggestion = calledPaths('/v1/subjects:suggest').at(-1)!;
-        expect(suggestion.search.getAll('languages')).toEqual(expectedLanguages(locale));
-      } finally {
-        await suggestionsPage.context().close();
-      }
-
-      calls.length = 0;
-      const page = await openLive(`/${locale}/search?q=cat`);
-      try {
-        const row = page.getByRole('main').locator('[data-slot="item"]').first();
-        const title = row.getByRole('link', { name: locale === 'en' ? 'I Am a Cat' : '吾輩は猫である', exact: true });
-        expect(await title.count()).toBe(1);
-        if (locale === 'zh-Hans') expect(await title.getAttribute('lang')).toBe('ja');
-
-        const search = calledPaths('/v1/subjects:search').at(-1)!;
-        expect(search.body?.languages).toEqual(expectedLanguages(locale));
-        const typeFacet = calledPaths('/v1/subjects:facets').find((call) =>
-          ((call.body?.facets as { property: string }[] | undefined) ?? []).some((facet) => facet.property === 'type'),
-        );
-        expect(typeFacet?.body?.languages).toEqual(expectedLanguages(locale));
-
-        if (locale === 'zh-Hans') {
-          const entries = page
-            .getByRole('main')
-            .locator('section')
-            .filter({ has: page.getByRole('heading', { name: '类型' }) })
-            .locator('li');
-          expect((await entries.allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim())).toEqual([
-            '菜谱 (7)',
-            '版本 (3)',
-            '版本 (3)',
-            '书籍 (1)',
-          ]);
-          const types = await entries
-            .locator('a')
-            .evaluateAll((nodes) =>
-              nodes.map((node) => new URL(node.getAttribute('href')!, 'http://x').searchParams.get('type')),
-            );
-          expect(types).toEqual(['schema:Recipe', 'bf:Instance', 'wd:Q20631656', 'schema:Book']);
-        }
-
-        const propertyPage = await fetch(`${await site()}/${locale}/search?q=cat&type=schema%3ABook`);
-        expect(propertyPage.status).toBe(200);
-        const propertyFacet = calledPaths('/v1/subjects:facets').find((call) =>
-          ((call.body?.facets as { property: string }[] | undefined) ?? []).some(
-            (facet) => facet.property === published,
+      if (path === '/v1/subjects:search' && body?.text === 'cat') {
+        return Response.json(
+          bookSearchDiscoveryExample(
+            { subjects: [{ ...cat, summary }], next: null, as_of: typedSearch.as_of },
+            languageList(body.languages),
           ),
         );
-        expect(propertyFacet?.body?.languages).toEqual(expectedLanguages(locale));
+      }
+      return recorded(request);
+    },
+  });
+  let server: Awaited<ReturnType<typeof startDevServer>> | undefined;
+  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+  try {
+    server = await startDevServer({
+      env: { ...readExampleWorkerVars(), KERNEL_ORIGIN: kernel.url.origin },
+      warmUpPaths: [],
+    });
+    browser = await chromium.launch();
+    for (const locale of locales) {
+      calls.length = 0;
+      const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' });
+      try {
+        const languages = expectedLanguages(locale);
+        const accept = locale === 'en' ? 'en' : 'zh-Hans, zh;q=0.9, zh-Hant;q=0.8';
+        const titleLanguage = locale === 'en' ? 'en' : 'ja';
+        const title = cat.labels[titleLanguage];
+        const host = `${server.origin}/${locale}`;
+        await page.goto(host, { waitUntil: 'domcontentloaded' });
+        await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+        const catalogue = called('/v1/pages:read').find(
+          (call) => (call.body?.target as { route?: string })?.route === '/',
+        );
+        expect(catalogue?.body?.languages).toEqual(languages);
+        expect(catalogue?.acceptLanguage).toBe(accept);
+
+        const input = page.getByRole('combobox', { name: m.search_label({}, { locale }), exact: true });
+        await input.fill('cat');
+        const suggestion = page.getByRole('option').getByText(title, { exact: true });
+        expect(await suggestion.getAttribute('lang')).toBe(titleLanguage);
+        const suggest = called('/v1/subjects:suggest').find((call) => call.search.get('q') === 'cat')!;
+        expect(suggest.search.getAll('languages')).toEqual(languages);
+        expect(suggest.acceptLanguage).toBe(accept);
+        await input.press('Enter');
+        const results = page.locator('[data-search-overlay-results] [data-search-results]');
+        const hit = results.getByRole('link', { name: title, exact: true });
+        expect(await hit.getAttribute('lang')).toBe(titleLanguage);
+        expect(await hit.getAttribute('href')).toStartWith(`/${locale}/subjects/${cat.id}/`);
+        const search = called('/v1/subjects:search').find((call) => call.body?.text === 'cat')!;
+        expect(search.body).toMatchObject({ representation: 'discovery-v1', languages });
+        expect(search.acceptLanguage).toBe(accept);
+
+        // The mixed query has no type-count request. A selected Book property does need its current label.
+        expect(called('/v1/subjects:facets')).toHaveLength(0);
+        await page.goto(host + searchFacetStoryPaths.active, { waitUntil: 'domcontentloaded' });
+        const genre = typedSearch.subjects[0]!.facts['schema:genre'][0]!;
+        await page.locator('[data-search-constraints]').getByText(genre.labels[locale], { exact: false }).waitFor();
+        const facets = called('/v1/subjects:facets');
+        expect(facets).toHaveLength(1);
+        expect(facets[0]!.acceptLanguage).toBe(accept);
+        expect(facets[0]!.body?.languages).toEqual(languages);
+        expect(facets[0]!.body?.facets).toContainEqual(expect.objectContaining({ property: 'schema:genre' }));
       } finally {
-        await page.context().close();
+        await page.close();
       }
     }
-
-    const searchCounts: number[] = [];
-    const homeCounts: number[] = [];
-    for (const count of [1, 10, 100]) {
-      matchCount = count;
-      calls.length = 0;
-      const search = await fetch(`${await site()}/zh-Hans/search?q=matches-${count}`);
-      expect(search.status).toBe(200);
-      searchCounts.push(calls.filter((call) => call.path.startsWith('/v1/subjects:')).length);
-
-      calls.length = 0;
-      const home = await fetch(`${await site()}/zh-Hans`);
-      expect(home.status).toBe(200);
-      homeCounts.push(calls.filter((call) => call.path.startsWith('/v1/')).length);
-    }
-    expect(searchCounts).toEqual([searchCounts[0], searchCounts[0], searchCounts[0]]);
-    expect(homeCounts).toEqual([homeCounts[0], homeCounts[0], homeCounts[0]]);
-  },
-  timeout,
-);
+  } finally {
+    await browser?.close();
+    await server?.stop();
+    kernel.stop(true);
+  }
+}, 300_000);
 
 test('subject, agent and route page reads carry the requested languages', async () => {
   const calls: Record<string, unknown>[] = [];

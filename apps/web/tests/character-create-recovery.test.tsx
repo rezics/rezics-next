@@ -1,3 +1,5 @@
+import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act } from 'react';
@@ -8,30 +10,11 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
+const { window, contributor } = installCatalogueCreationDom();
+
 test('required Character metadata recovery fences retained term callbacks and preserves exact retry', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test/en/catalogue/character' });
-  const globals = {
-    ...Object.fromEntries(
-      [
-        'document',
-        'navigator',
-        'HTMLElement',
-        'Element',
-        'Node',
-        'Document',
-        'DocumentFragment',
-        'MutationObserver',
-      ].map((key) => [key, Reflect.get(window, key)]),
-    ),
-    window,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  window.history.replaceState(null, '', '/en/catalogue/character');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { CharacterProfileCreate } = await import('../src/features/catalogue/character-profile-create');
@@ -44,13 +27,12 @@ test('required Character metadata recovery fences retained term callbacks and pr
   setLocale('en', { reload: false });
   const testing = createRequire(require.resolve('storybook/test'));
   const { within } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const canvas = within(host);
-  const user = userEvent.setup({ document: window.document, delay: null });
+  const { user } = contributor();
   const fixture = characterProfileFixture();
   const current = structuredClone(fixture.release);
   delete current.properties['schema:url'];
@@ -79,7 +61,7 @@ test('required Character metadata recovery fences retained term callbacks and pr
   const confirmCreate = () => click(m.character_create());
   const openReview = () => click(m.character_create_review());
   const submit = async () => {
-    if (canvas.queryByRole('button', { name: m.correction_retry() })) return click(m.correction_retry());
+    if (canvas.queryByRole('button', { name: m.catalogue_create_retry() })) return click(m.catalogue_create_retry());
     if (canvas.queryByRole('button', { name: m.character_create() })) return click(m.character_create());
     await openReview();
     if (canvas.queryByRole('button', { name: m.character_create() })) await confirmCreate();
@@ -127,8 +109,9 @@ test('required Character metadata recovery fences retained term callbacks and pr
     for (const kind of ['language', 'fact'] as const) {
       for (const mode of ['keyboard', 'pointer', 'moved', 'retired'] as const) {
         if (kind === 'fact')
-          await act(async () =>
-            user.selectOptions(canvas.getByRole('combobox', { name: m.character_initial_fact() }), 'schema:url'),
+          await chooseSelect(
+            canvas.getByRole('combobox', { name: m.character_initial_fact() }),
+            fixture.release.properties['schema:url']!.labels.en!,
           );
         const add = canvas.getByRole('button', {
           name: kind === 'language' ? m.catalogue_create_add_language() : m.character_add_fact(),
@@ -182,10 +165,11 @@ test('required Character metadata recovery fences retained term callbacks and pr
     expect(window.document.activeElement).toBe(
       canvas.getByRole('button', { name: m.catalogue_create_remove_language() }),
     );
-    await act(async () => {
-      await user.selectOptions(canvas.getByRole('combobox', { name: m.character_initial_fact() }), 'schema:url');
-      await user.click(canvas.getByRole('button', { name: m.character_add_fact() }));
-    });
+    await chooseSelect(
+      canvas.getByRole('combobox', { name: m.character_initial_fact() }),
+      fixture.release.properties['schema:url']!.labels.en!,
+    );
+    await click(m.character_add_fact());
     await replace(input(m.correction_url()), 'https://example.org/private');
     await submit();
     expect(refreshes).toBe(1);
@@ -234,7 +218,7 @@ test('required Character metadata recovery fences retained term callbacks and pr
     await act(async () => lockedTermChange({ target: { value: 'Uncertain mutation' } }));
     expect(input(m.catalogue_create_label(), 1).value).toBe('新しい旅人');
     expect(host.querySelector('[data-slot="character-create-recovery"]')!.textContent).toBe(uncertainFeedback);
-    await click(m.correction_retry());
+    await click(m.catalogue_create_retry());
     expect(commands).toHaveLength(3);
     expect(commands[2]).toBe(commands[1]);
     expect(commands[2]).toEqual(sealed);
@@ -254,11 +238,6 @@ test('required Character metadata recovery fences retained term callbacks and pr
   } finally {
     await act(async () => root.unmount());
     client.clear();
-    await window.happyDOM.close();
     setLocale(oldLocale, { reload: false });
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
   }
 });

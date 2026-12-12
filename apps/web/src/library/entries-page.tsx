@@ -12,6 +12,7 @@ import type { LibraryRestoreReceipt, LibraryRestoreResult, PersonalLibraryView }
 import { Exposure } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
+import { LibrarySignInLink } from './page-status';
 import {
   explicitShelfDisplay,
   shelfHref,
@@ -252,7 +253,8 @@ export function PersonalLibraryPage({
   if (!page.signedIn)
     return (
       <div className="container mx-auto max-w-7xl px-4 py-8">
-        <p>{m.library_sign_in()}</p>
+        <PageHeading>{m.library_heading()}</PageHeading>
+        <LibrarySignInLink pathname={`/${locale}/library`} />
       </div>
     );
   const sort = page.sort ?? shelfSort(page);
@@ -448,7 +450,7 @@ export function PersonalLibraryPage({
                 />
                 <EntriesFirstPage locale={locale} view={firstPage} />
               </div>
-            ) : page.readState ? (
+            ) : (
               <div className="flex flex-col items-start gap-3">
                 <p role={page.readState === 'preparing' ? 'status' : 'alert'}>
                   {page.readState === 'closed'
@@ -461,7 +463,7 @@ export function PersonalLibraryPage({
                 </p>
                 <EntriesFirstPage locale={locale} view={firstPage} />
               </div>
-            ) : null}
+            )}
             {windowRetry}
           </div>
         ) : (
@@ -506,11 +508,7 @@ export function PersonalLibraryPage({
                           ? m.library_empty_title()
                           : m.library_entries_page_empty()
                   }
-                  {...(unfilteredStart
-                    ? { description: m.library_empty_description() }
-                    : page.state && !page.type
-                      ? { description: m.library_filter_empty_description() }
-                      : {})}
+                  {...(unfilteredStart && !firstUse ? { description: m.library_empty_description() } : {})}
                   actions={
                     offerDiscovery ? (
                       <ShelfSummaryFirstUseLinks locale={locale} showGuidance={firstUse} />
@@ -681,58 +679,50 @@ export function LabelShelfPage({
   if (page.state === 'signed-out')
     return (
       <div className="max-w-6xl space-y-6 text-foreground">
-        <PageHeading>{m.account_sign_in()}</PageHeading>
+        <PageHeading>{m.library_heading()}</PageHeading>
+        <LibrarySignInLink pathname={`/${locale}/library`} />
       </div>
     );
   const { label: _label, cursor: _cursor, ...libraryView } = view(page.label.id);
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl space-y-5 text-foreground" data-personal-label-shelf>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-        <div className="min-w-0">
-          <PageHeading data-label-shelf-heading tabIndex={-1}>
-            {page.label.name}
-          </PageHeading>
-          <p className="mt-1 text-sm text-muted-foreground">{m.library_shelf_label_scope()}</p>
-        </div>
-        <a href={shelfHref(locale, libraryView)} className={buttonVariants({ variant: 'outline' })}>
-          {m.library_heading()}
-        </a>
-      </header>
-      <SubjectLabelNotice {...(page.labelResult !== undefined ? { result: page.labelResult } : {})} />
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3" data-shelf-filters>
+        <PageHeading data-label-shelf-heading tabIndex={-1}>
+          {page.label.name}
+        </PageHeading>
         <nav aria-label={m.library_shelf_filters()} className="flex min-w-0 flex-wrap items-center gap-2">
-          <span
-            className="max-w-full break-words rounded-md border bg-background px-3 py-2 text-sm font-medium"
-            data-shelf-selected-label
-          >
-            {page.label.name}
-          </span>
           <Exposure operation="library_label.list">
             <a href={`/${locale}/library/labels`} className={buttonVariants({ variant: 'ghost' })}>
               {m.library_nav_labels()}
             </a>
           </Exposure>
+          <a href={shelfHref(locale, libraryView)} className={buttonVariants({ variant: 'outline' })}>
+            {m.library_heading()}
+          </a>
         </nav>
-        <DisplayControls
-          compact
-          locale={locale}
-          display={display}
-          label={page.label.id}
-          {...(presentation ? { presentation } : {})}
-          {...(isCurrent ? { isCurrent } : {})}
-        />
-      </div>
+      </header>
+      <SubjectLabelNotice {...(page.labelResult !== undefined ? { result: page.labelResult } : {})} />
       {page.entries.length ? (
-        <LabelShelfEntries
-          entries={page.entries}
-          label={page.label}
-          locale={locale}
-          {...display}
-          {...(canUnassign ? { isCurrent: canUnassign } : {})}
-          {...(isCurrent ? { readIsCurrent: isCurrent } : {})}
-          readObservation={page}
-          csrfToken={page.csrfToken ?? null}
-        />
+        <>
+          <DisplayControls
+            compact
+            locale={locale}
+            display={display}
+            label={page.label.id}
+            {...(presentation ? { presentation } : {})}
+            {...(isCurrent ? { isCurrent } : {})}
+          />
+          <LabelShelfEntries
+            entries={page.entries}
+            label={page.label}
+            locale={locale}
+            {...display}
+            {...(canUnassign ? { isCurrent: canUnassign } : {})}
+            {...(isCurrent ? { readIsCurrent: isCurrent } : {})}
+            readObservation={page}
+            csrfToken={page.csrfToken ?? null}
+          />
+        </>
       ) : currentCursor || page.next ? (
         <ResultEmptyState locale={locale} headingLevel={2} title={m.library_entries_page_empty()} />
       ) : (

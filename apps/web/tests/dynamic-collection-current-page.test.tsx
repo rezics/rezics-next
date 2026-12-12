@@ -8,6 +8,7 @@ import type { RuleWrite } from '../src/library/collection-rule-actions';
 import type { CollectionWriteResult } from '../src/library/collection-records';
 import type { DynamicMembersResult } from '../src/library/collection-load';
 import type { FilterDocument } from '@rezics/filter';
+import subjectRecording from '../src/kernel/recorded/subject.json';
 import { m } from '../src/paraglide/messages.js';
 
 // UNRUN: mounted default-page regressions for integration, using Puck's installed DOM.
@@ -302,14 +303,22 @@ test('An old preparing member read cannot merge into a replacement dynamic Colle
 test('Same-ID loader replacement renders immediately and retires clipboard feedback', async () => {
   const h = await mount();
   try {
-    const original = page('same', { ...ready('Old member'), title: 'Old title' });
+    const original = page('same', {
+      ...ready('Old member'),
+      title: 'Old title',
+      coverSource: 'member',
+      cover: { ...subjectRecording.summary.cover, variants: [{ format: 'webp', width: 320 }] },
+    });
     await h.render(original);
+    const artist = subjectRecording.summary.cover.credit.rightsHolder;
+    expect(h.host.querySelector('article')!.lastElementChild!.textContent).toContain(artist);
     await h.click(m.library_collection_share());
-    const replacement = { ...original, ...ready('Current member'), title: 'Current title' };
+    const replacement = page('same', { ...ready('Current member'), title: 'Current title', coverSource: 'none' });
     await h.render(replacement);
     expect(h.commits.at(-1)).toContain('Current member');
     expect(h.commits.at(-1)).not.toContain('Old member');
     expect(h.commits.at(-1)).not.toContain('Old title');
+    expect(h.commits.at(-1)).not.toContain(artist);
     await settle(() => h.copies[0]!.reject(new Error('old clipboard failure')));
     expect(h.host.textContent).not.toContain(m.error_message());
     await h.click(m.library_collection_share());

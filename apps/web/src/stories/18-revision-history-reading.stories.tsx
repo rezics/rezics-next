@@ -43,7 +43,6 @@ function PreparedHistory({
 }) {
   const [loaded, setLoaded] = useState(count);
   const [failed, setFailed] = useState(partialFailure);
-  const [added, setAdded] = useState(false);
   const entries = useMemo(() => suppliedEntries(loaded, long, removed), [loaded, long, removed]);
   const authors: HistoryPage['authors'] = {
     [selected.authorId]: {
@@ -55,13 +54,9 @@ function PreparedHistory({
       kind: 'actor',
     },
   };
-  const hasMore = !added && (continuation || partialFailure);
+  const hasMore = loaded === count && (continuation || partialFailure);
   return (
     <main className="mx-auto w-full min-w-0 max-w-3xl space-y-5 p-4 text-foreground sm:p-8">
-      <p role="note" className="text-sm text-muted-foreground">
-        Prepared revision-history presentation with supplied DTOs. Page continuation and retry are prepared; this story
-        does not establish native authorization or transport behaviour.
-      </p>
       <h1 className="text-2xl font-semibold">{m.thread_history_heading()}</h1>
       <section
         aria-label={m.thread_history_heading()}
@@ -89,15 +84,15 @@ function PreparedHistory({
             onClick={() => {
               setLoaded(loaded + 10);
               setFailed(false);
-              setAdded(true);
             }}
           >
             {failed ? m.exact_revision_retry() : m.thread_history_more()}
           </Button>
         ) : (
-          <p className="text-sm text-muted-foreground">{m.thread_history_complete()}</p>
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.thread_history_complete()}
+          </p>
         )}
-        {added ? <p role="status">{m.revision_history_added({ count: '10' })}</p> : null}
       </section>
     </main>
   );
@@ -126,6 +121,7 @@ async function readingVisit({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
   await expect(canvasElement.querySelectorAll('[data-history-summary]')).toHaveLength(10);
   await expect(canvasElement.querySelector('[data-history-inspector]')).toBeNull();
+  await userEvent.click(canvas.getByText(m.revision_history_about()));
   await expect(canvas.getByText(m.revision_history_loaded_help())).toBeVisible();
   const choose = canvas.getByLabelText(m.revision_history_choose());
   await selectSharedOption(choose, m.thread_history_version({ number: '8' }));
@@ -184,7 +180,7 @@ export const PartialPageRetry: Story = {
       'true',
     );
     await expect(canvasElement.querySelectorAll('[data-history-inspector]')).toHaveLength(1);
-    await expect(canvas.getByText(m.revision_history_added({ count: '10' }))).toBeVisible();
+    await expect(canvas.getByText(m.thread_history_complete())).toBeVisible();
   },
 };
 

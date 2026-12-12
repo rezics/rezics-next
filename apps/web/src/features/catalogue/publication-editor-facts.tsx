@@ -1,3 +1,4 @@
+import { firstStatementControl } from './statement-focus';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import type { Release } from '@rezics/definitions';
@@ -267,10 +268,7 @@ export function PublicationFacts({
     pendingFocus.current = undefined;
     if (!intent.trigger.isConnected || document.activeElement !== intent.trigger) return;
     const section = document.getElementById(publicationFactId(id, intent.row.key));
-    const target = section?.querySelector<HTMLElement>(
-      'input:not([type="hidden"]), textarea, select, [role="combobox"]',
-    );
-    target?.focus();
+    if (section) firstStatementControl(section)?.focus();
   });
   const admit = (property: string, type: string) => publicationTarget(release, type, property);
   const itemControl = (sectionId: string, statement: StatementInput, change: (next: StatementInput) => void) =>

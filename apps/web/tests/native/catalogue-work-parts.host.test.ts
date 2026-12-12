@@ -4,6 +4,7 @@ import { expect as playExpect } from 'playwright/test';
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { candidateContext } from '../../src/subject/candidates.ts';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import {
   createNativeCatalogueWorkPartsFixture,
   type NativeCatalogueWorkPartsFixture,
@@ -75,7 +76,7 @@ describe('native catalogue work-parts correction', () => {
     try {
       await openWorkParts(page, fixture.series);
       const relation = page.getByLabel('Relation', { exact: true });
-      await relation.selectOption({ label: 'Members' });
+      await chooseBrowserSelect(relation, 'Members');
       await playExpect(page.getByRole('button', { name: m.work_parts_more(), exact: true })).toBeVisible();
       await playExpect(page.getByRole('status').filter({ hasText: '21' }).first()).toBeVisible();
       await playExpect(page.getByText(m.work_parts_slice(), { exact: false })).toBeVisible();
@@ -201,7 +202,7 @@ describe('native catalogue work-parts correction', () => {
     page.setDefaultTimeout(60_000);
     try {
       await openWorkParts(page, fixture.series);
-      await page.getByLabel('Relation', { exact: true }).selectOption({ label: 'Story arcs' });
+      await chooseBrowserSelect(page.getByLabel('Relation', { exact: true }), 'Story arcs');
       await playExpect(page.getByRole('heading', { name: fixture.firstArc.label, exact: true })).toBeVisible();
       await page.getByRole('button', { name: m.work_parts_correct(), exact: true }).click();
       const position = page.getByLabel('position', { exact: true });

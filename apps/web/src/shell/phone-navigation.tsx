@@ -1,13 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { House, Inbox, Library, LogIn, Plus } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Menu } from '@rezics/ui/menu';
@@ -22,42 +13,6 @@ import { ShellPathLink } from './path-link';
 import { useShellStyleNonce } from './csp-rendering/style-nonce';
 
 type Session = SessionState | 'unknown';
-/** A vertical supplies only actions it can currently offer, with its native route rechecking authority. */
-export type PhoneCreationAction = { id: string; label: string; href: string };
-type CreationRegistration = { owner: object; actions: readonly PhoneCreationAction[] };
-const CreationContext = createContext<readonly PhoneCreationAction[]>([]);
-const CreationRegistrationContext = createContext<((registration: CreationRegistration) => () => void) | null>(null);
-export function PhoneCreationProvider({ children }: { children: ReactNode }) {
-  const [owners, setOwners] = useState(() => new Map<object, CreationRegistration & { order: number }>());
-  const [register] = useState(() => {
-    // Effect cleanup precedes an action update. Keep that owner's original position across both steps.
-    const order = new WeakMap<object, number>();
-    let nextOrder = 0;
-    return (registration: CreationRegistration) => {
-      if (!order.has(registration.owner)) order.set(registration.owner, nextOrder++);
-      const current = { ...registration, order: order.get(registration.owner)! };
-      setOwners((previous) => new Map(previous).set(current.owner, current));
-      return () =>
-        setOwners((previous) => {
-          if (previous.get(current.owner) !== current) return previous;
-          const remaining = new Map(previous);
-          remaining.delete(current.owner);
-          return remaining;
-        });
-    };
-  });
-  const actions = [...owners.values()].sort((a, b) => a.order - b.order).flatMap((owner) => owner.actions);
-  return (
-    <CreationRegistrationContext value={register}>
-      <CreationContext value={actions}>{children}</CreationContext>
-    </CreationRegistrationContext>
-  );
-}
-export function useRegisterPhoneCreationActions(actions: readonly PhoneCreationAction[]) {
-  const register = useContext(CreationRegistrationContext);
-  const owner = useRef({});
-  useEffect(() => register?.({ owner: owner.current, actions }), [register, actions]);
-}
 function usePhoneUnread(session: Session) {
   const query = useInboxUnreadCount();
   return { ...query, data: session === 'signed-in' ? query.data : undefined };
@@ -79,7 +34,6 @@ export const phoneTabClass =
 const creationLinkClass =
   'flex min-h-7 min-w-0 items-center gap-1 rounded-md px-2 text-xs wrap-anywhere whitespace-normal outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 [&_svg]:size-3.5 [&_svg]:shrink-0';
 type CreationMenuState = {
-  actions: readonly PhoneCreationAction[];
   pathname: string;
   session: Session;
   /** Router-admitted public URL, including its query, without the fragment. */
@@ -92,7 +46,7 @@ export function ShellCreationMenu({ trigger, ...state }: CreationMenuState & { t
     <Menu title={m.shell_create()} closeOnNavigation trigger={trigger} content={<PhoneCreationLinks {...state} />} />
   );
 }
-export function PhoneCreationLinks({ actions, pathname, session, returnTo }: CreationMenuState) {
+export function PhoneCreationLinks({ pathname, session, returnTo }: CreationMenuState) {
   if (session === 'unknown')
     return (
       <p role="status" aria-busy="true" className="p-3 text-sm text-muted-foreground">
@@ -115,14 +69,8 @@ export function PhoneCreationLinks({ actions, pathname, session, returnTo }: Cre
     );
   return (
     <div className="grid min-w-0 gap-2">
-      {actions.map((action) => (
-        <a key={action.id} className={creationLinkClass} href={action.href}>
-          <span className="min-w-0">{action.label}</span>
-        </a>
-      ))}
       <NavigationEntries context={{ locale: getLocale(), pathname }} session={session} kind="creation">
         {(entry) => {
-          if (actions.some((action) => action.href === entry.href)) return null;
           const Icon = entry.icon;
           if (entry.unavailable)
             return (
@@ -183,7 +131,6 @@ export function PhoneNavigationView({
   returnTo,
   unread,
   failed,
-  actions,
   account,
 }: {
   pathname: string;
@@ -192,7 +139,6 @@ export function PhoneNavigationView({
   returnTo?: string;
   unread?: UnreadCount | undefined;
   failed?: boolean;
-  actions: readonly PhoneCreationAction[];
   account: ReactNode;
 }) {
   const locale = getLocale();
@@ -250,7 +196,6 @@ export function PhoneNavigationView({
         </span>
       )}
       <ShellCreationMenu
-        actions={actions}
         pathname={pathname}
         session={session}
         {...(returnTo ? { returnTo } : {})}
@@ -310,28 +255,6 @@ export function PhoneNavigationView({
     </nav>
   );
 }
-export function useShellCreationActions(session: Session) {
-  const collection = useOperation('collection.create');
-  const contextualActions = useContext(CreationContext);
-  const actions: PhoneCreationAction[] = [];
-  if (session === 'signed-in') {
-    const ids = new Set<string>();
-    const destinations = new Set<string>();
-    for (const action of [
-      ...(collection
-        ? [{ id: 'collection', label: m.library_collection_new(), href: `/${getLocale()}/collections/new` }]
-        : []),
-      ...contextualActions,
-    ]) {
-      if (!action.href.startsWith('/') || action.href.startsWith('//') || /[\\\r\n]/.test(action.href)) continue;
-      if (ids.has(action.id) || destinations.has(action.href)) continue;
-      ids.add(action.id);
-      destinations.add(action.href);
-      actions.push(action);
-    }
-  }
-  return actions;
-}
 export function PhoneNavigation({
   session,
   pathname,
@@ -340,12 +263,10 @@ export function PhoneNavigation({
 }: {
   session: Session;
   pathname: string;
-  csrfToken: string | null;
   returnTo: string;
   account: ReactNode;
 }) {
   const library = useOperation('library_entry.list');
-  const actions = useShellCreationActions(session);
   const unread = usePhoneUnread(session);
   return (
     <PhoneNavigationView
@@ -355,7 +276,6 @@ export function PhoneNavigation({
       returnTo={returnTo}
       unread={unread.data}
       failed={unread.isError}
-      actions={actions}
       account={account}
     />
   );

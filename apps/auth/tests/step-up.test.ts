@@ -6,6 +6,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
+import en from '../messages/en.json';
 
 const app = join(import.meta.dir, '..');
 const timeout = 300_000;
@@ -253,12 +254,12 @@ async function confirm(page: Page) {
   expect(await address.getAttribute('autocomplete')).toBe('username');
   expect(await secret.getAttribute('type')).toBe('password');
   expect(await secret.getAttribute('autocomplete')).toBe('current-password');
-  expect(await page.locator('main').innerText()).toMatch(/not recent enough/i);
+  await page.getByText(en.auth_step_up_explanation, { exact: true }).waitFor();
   await address.fill(email);
   await secret.fill(password);
   await Promise.all([
     page.waitForResponse((response) => new URL(response.url()).pathname === '/signin'),
-    page.getByRole('button', { name: 'Verify your identity', exact: true }).click(),
+    page.getByRole('button', { name: en.auth_step_up_heading, exact: true }).click(),
   ]);
   return { address, secret };
 }
@@ -342,7 +343,7 @@ test(
         const here = page.url();
         const { address, secret } = await confirm(page);
         const alert = page.getByRole('alert');
-        await alert.waitFor({ state: 'visible' });
+        await alert.and(page.locator(':focus')).waitFor();
         const message = (await alert.innerText()).trim();
         expect(page.url(), 'a refusal stays on step-up').toBe(here);
         expect(new URL(page.url()).pathname).toBe('/step-up');
@@ -352,19 +353,11 @@ test(
         postedSignIn(signIns()[0], origin);
         expect(authorizations()).toEqual([]);
         if (status === 401 || status === 403) {
-          expect(message).toMatch(/email\s+or\s+password/i);
-          expect(message).toMatch(/incorrect|wrong|invalid/i);
-          expect(message).not.toMatch(
-            /^(?:the |your )?(?:email|password)\s+(?:is\s+)?(?:incorrect|wrong|invalid|unknown|not found)/i,
-          );
-          expect(message).not.toMatch(/not registered|does not exist|unknown (?:email|account)/i);
+          expect(message).toContain(en.auth_login_invalid_credentials);
         } else if (status === 429) {
-          expect(message).toMatch(/wait|try again|too many/i);
-          expect(message).toContain(String(retryAfter));
-          expect(message).toMatch(/seconds?/i);
+          expect(message).toContain(en.auth_failure_retry_after.replace('{seconds}', String(retryAfter)));
         } else {
-          expect(message).toMatch(/unavailable|not available/i);
-          expect(message).toMatch(/try again|later/i);
+          expect(message).toContain(en.auth_failure_unavailable);
         }
         const html = await page.locator('html').evaluate((element) => element.outerHTML);
         expect(html).not.toContain(password);

@@ -1,3 +1,4 @@
+import { chooseSelect, selectOptions } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -91,13 +92,17 @@ test('Album creation composes complete terms and initial facts while preserving 
       await user.clear(control);
       if (value) await user.type(control, value);
     });
-  const select = (scope: HTMLElement, name: string, value: string) =>
-    act(async () => user.selectOptions(within(scope).getByRole('combobox', { name }), value));
+  const select = (scope: HTMLElement, name: string, label: string) =>
+    chooseSelect(within(scope).getByRole('combobox', { name }), label.trim());
   type Fixture = ReturnType<typeof albumFixture>;
   const name = (fixture: Fixture, id: string) => pickText(fixture.release.properties[id]?.labels ?? {}, 'en').text;
   const writes = (fixture: Fixture) => fixture.calls.filter((call) => call.method === 'POST');
-  const add = async (scope: HTMLElement, property: string) => {
-    await select(scope, m.character_add_fact(), property);
+  const addQualifier = async (scope: HTMLElement, label: string) => {
+    await select(scope, m.relation_qualifier(), label);
+    await click(scope, m.relation_add_qualifier());
+  };
+  const add = async (scope: HTMLElement, label: string) => {
+    await select(scope, m.character_add_fact(), label);
     within(scope).getByRole('button', { name: m.correction_add() }).focus();
     await act(async () => user.keyboard('{Enter}'));
     const row = [...scope.querySelectorAll<HTMLElement>('fieldset[id^="album-row-"]')].at(-1)!;
@@ -143,9 +148,9 @@ test('Album creation composes complete terms and initial facts while preserving 
     await replace(textbox(scope, m.catalogue_create_description()), description);
     await replace(textbox(scope, m.catalogue_create_aliases()), `${alias}\n港の別名`);
   };
-  const date = async (scope: HTMLElement) => {
-    const row = await add(scope, 'schema:datePublished');
-    await select(row, m.correction_precision(), '9');
+  const date = async (scope: HTMLElement, fixture: Fixture) => {
+    const row = await add(scope, name(fixture, 'schema:datePublished'));
+    await select(row, m.correction_precision(), m.correction_year());
     await replace(textbox(row, m.correction_year()), '2024');
     await replace(textbox(row, m.relation_citation()), citation);
     return row;
@@ -162,13 +167,10 @@ test('Album creation composes complete terms and initial facts while preserving 
     await act(async () => user.keyboard('{ArrowDown}{Enter}'));
   };
   const frame = (scope: HTMLElement, level: number) => {
-    const heading = scope.querySelector(`h${level}`)!;
-    expect(heading.getAttribute('data-content-item-slot')).toBe('title');
-    expect(heading.parentElement!.classList.contains('isolate')).toBe(true);
+    const heading = within(scope).getAllByRole('heading', { level })[0]!;
     expect(heading.parentElement!.querySelector('[data-content-item-slot="preview"]')).not.toBeNull();
     expect(scope.querySelector('[data-slot="list-row-link"]')).toBeNull();
     expect(scope.querySelector('a button, a input, a select, button a')).toBeNull();
-    expect(heading.className).not.toMatch(/truncate|line-clamp/);
   };
   const associations = (scope: HTMLElement) => {
     for (const label of scope.querySelectorAll<HTMLLabelElement>('label[for]')) {
@@ -239,14 +241,15 @@ test('Album creation composes complete terms and initial facts while preserving 
     await replace(textbox(retained, m.catalogue_create_aliases()), '港の別名\n演奏別名');
     expect(fixture.calls).toEqual(beforeEdit);
 
-    const release = await date(scope);
+    const release = await date(scope, fixture);
     frame(release, 3);
-    const external = await add(scope, 'schema:sameAs');
+    const external = await add(scope, name(fixture, 'schema:sameAs'));
     await replace(textbox(external, m.correction_url()), citation);
     expect(within(external).getByText(citation, { selector: 'p' }).textContent).toBe(citation);
-    const field = within(scope).getByRole('combobox', { name: m.character_add_fact() }) as HTMLSelectElement;
-    expect([...field.options].some((option) => option.value === 'schema:datePublished')).toBe(false);
-    const credit = await add(scope, 'schema:contributor');
+    const field = within(scope).getByRole('combobox', { name: m.character_add_fact() });
+    const choices = async () => (await selectOptions(field)).map((item) => item.textContent?.trim());
+    expect(await choices()).not.toContain(name(fixture, 'schema:datePublished'));
+    const credit = await add(scope, name(fixture, 'schema:contributor'));
     frame(credit, 3);
     const creditHeading = within(credit).getByRole('heading', {
       level: 3,
@@ -254,33 +257,34 @@ test('Album creation composes complete terms and initial facts while preserving 
     });
     expect(creditHeading.textContent).toBe(longLabel);
     await chooseTarget(credit, longLabel, 'Harbour', /The Harbour Ensemble/);
-    await select(credit, m.relation_qualifier(), 'wdt:P1932');
+    await addQualifier(credit, name(fixture, 'wdt:P1932'));
     const creditedAs = textbox(credit, name(fixture, 'wdt:P1932'));
     const creditedId = creditedAs.id;
     await replace(creditedAs, alias);
-    await select(credit, m.relation_qualifier(), 'wdt:P3831');
+    await addQualifier(credit, name(fixture, 'wdt:P3831'));
     await chooseTarget(credit, name(fixture, 'wdt:P3831'), 'Performer', /Performer/);
-    await select(credit, m.relation_qualifier(), 'schema:position');
+    await addQualifier(credit, name(fixture, 'schema:position'));
     await replace(textbox(credit, name(fixture, 'schema:position')), '1');
-    await select(credit, m.relation_qualifier(), 'wdt:P518');
+    await addQualifier(credit, name(fixture, 'wdt:P518'));
     await chooseTarget(credit, name(fixture, 'wdt:P518'), 'story arc', /Harbour story arc/);
     expect(textbox(credit, name(fixture, 'wdt:P1932')).id).toBe(creditedId);
-    expect(credit.querySelector('input[id^="relation-qualifier-"]')).not.toBeNull();
     await replace(textbox(credit, m.relation_citation()), citation);
     expect(within(credit).getByText(citation, { selector: 'p' }).textContent).toBe(citation);
-    const qualifierSelect = within(credit).getByRole('combobox', { name: m.relation_qualifier() }) as HTMLSelectElement;
-    expect([...qualifierSelect.options].filter((option) => option.value)).toHaveLength(0);
+    const qualifierSelect = within(credit).getByRole('combobox', { name: m.relation_qualifier() });
+    expect((await selectOptions(qualifierSelect)).map((item) => item.textContent)).toEqual([
+      m.relation_add_qualifier(),
+    ]);
     // Remove and explicitly re-add a qualifier without losing the statement target or citation.
     await click(credit, `${m.relation_remove()}: ${name(fixture, 'schema:position')}`);
     await click(credit, `${m.relation_remove()}: ${name(fixture, 'schema:position')}`);
-    await select(credit, m.relation_qualifier(), 'schema:position');
+    await addQualifier(credit, name(fixture, 'schema:position'));
     await replace(textbox(credit, name(fixture, 'schema:position')), '1');
-    const relation = await add(scope, 'wdt:P179');
+    const relation = await add(scope, name(fixture, 'wdt:P179'));
     await chooseTarget(relation, name(fixture, 'wdt:P179'), 'Harbour', /Harbour concerts/);
-    const classification = await add(scope, 'schema:genre');
+    const classification = await add(scope, name(fixture, 'schema:genre'));
     await chooseTarget(classification, name(fixture, 'schema:genre'), 'Performer', /Performer/);
-    expect([...field.options].some((option) => option.value === 'schema:genre')).toBe(true);
-    const extra = await add(scope, 'schema:contributor');
+    expect(await choices()).toContain(name(fixture, 'schema:genre'));
+    const extra = await add(scope, name(fixture, 'schema:contributor'));
     await click(extra, m.recipe_remove_field());
     expect(extra.isConnected).toBe(false);
     expect(credit.isConnected).toBe(true);
@@ -394,19 +398,19 @@ test('Album creation composes complete terms and initial facts while preserving 
       },
     });
     await fillTerms(removalPanel);
-    const empty = await add(removalPanel, 'schema:contributor');
+    const empty = await add(removalPanel, name(removal, 'schema:contributor'));
     await click(empty, m.recipe_remove_field());
     expect(empty.isConnected).toBe(false);
     expect(window.document.activeElement?.id).toBe('album-field');
-    const complete = await add(removalPanel, 'schema:contributor');
+    const complete = await add(removalPanel, name(removal, 'schema:contributor'));
     await chooseTarget(complete, name(removal, 'schema:contributor'), 'Harbour', /Harbour Ensemble/);
-    await select(complete, m.relation_qualifier(), 'wdt:P1932');
+    await addQualifier(complete, name(removal, 'wdt:P1932'));
     await replace(textbox(complete, name(removal, 'wdt:P1932')), 'Credited name');
     await replace(textbox(complete, m.relation_citation()), citation);
-    const cited = await add(removalPanel, 'schema:contributor');
+    const cited = await add(removalPanel, name(removal, 'schema:contributor'));
     await replace(textbox(cited, m.relation_citation()), citation);
-    const qualified = await add(removalPanel, 'schema:contributor');
-    await select(qualified, m.relation_qualifier(), 'wdt:P1932');
+    const qualified = await add(removalPanel, name(removal, 'schema:contributor'));
+    await addQualifier(qualified, name(removal, 'wdt:P1932'));
     await replace(textbox(qualified, name(removal, 'wdt:P1932')), 'Qualifier only');
     await confirmAlbum(removalPanel);
     const correctionLinks = () =>
@@ -440,7 +444,7 @@ test('Album creation composes complete terms and initial facts while preserving 
       expect(row.isConnected).toBe(false);
     }
     expect(window.document.activeElement?.id).toBe('album-field');
-    const sealed = await add(removalPanel, 'schema:contributor');
+    const sealed = await add(removalPanel, name(removal, 'schema:contributor'));
     await chooseTarget(sealed, name(removal, 'schema:contributor'), 'Harbour', /Harbour Ensemble/);
     await click(sealed, m.recipe_remove_field());
     await confirmAlbum(removalPanel);
@@ -458,7 +462,7 @@ test('Album creation composes complete terms and initial facts while preserving 
       const failed = albumFixture(scenario);
       const panel = await ready(failed);
       await fillTerms(panel);
-      const dateRow = await date(panel);
+      const dateRow = await date(panel, failed);
       await confirmAlbum(panel);
       const message =
         scenario === 'denied'
@@ -562,11 +566,11 @@ test('Album creation composes complete terms and initial facts while preserving 
       .closest('fieldset')!;
     await replace(textbox(secondTerms, m.catalogue_create_language()), 'ja');
     await replace(textbox(secondTerms, m.catalogue_create_label()), 'Second name');
-    const firstCreator = await add(exactPanel, 'schema:contributor');
-    const secondCreator = await add(exactPanel, 'schema:contributor');
+    const firstCreator = await add(exactPanel, name(exact, 'schema:contributor'));
+    const secondCreator = await add(exactPanel, name(exact, 'schema:contributor'));
     for (const creator of [firstCreator, secondCreator])
       await chooseTarget(creator, name(exact, 'schema:contributor'), 'Harbour', /Harbour/);
-    await select(secondCreator, m.relation_qualifier(), 'wdt:P1932');
+    await addQualifier(secondCreator, name(exact, 'wdt:P1932'));
     await replace(textbox(secondCreator, name(exact, 'wdt:P1932')), 'Credit');
     await replace(textbox(secondCreator, m.relation_citation()), 'https://example.com/credit');
     await confirmAlbum(exactPanel);
@@ -607,7 +611,7 @@ test('Album creation composes complete terms and initial facts while preserving 
     });
     expect(exactCommands[1]!.key).not.toBe(exactCommands[0]!.key);
     exact.setScenario('ready');
-    await click(exactPanel, m.catalogue_create_retry());
+    await click(exactPanel, m.catalogue_retry_loading_result());
     await until(() => within(exactPanel).queryByRole('link', { name: m.catalogue_create_open() }) !== null);
     expect(exactCommands).toHaveLength(2);
 
@@ -626,7 +630,7 @@ test('Album creation composes complete terms and initial facts while preserving 
     };
     const locked = await ready(metadata, { transport });
     await fillTerms(locked);
-    await date(locked);
+    await date(locked, metadata);
     await confirmAlbum(locked);
     await until(() => locked.textContent!.includes(m.album_missing()));
     await click(locked, m.catalogue_create_review_new());
@@ -652,7 +656,7 @@ test('Album creation composes complete terms and initial facts while preserving 
     };
     const missingScope = await ready(missing, { transport: missingTransport });
     await fillTerms(missingScope);
-    const missingRow = await date(missingScope);
+    const missingRow = await date(missingScope, missing);
     refresh = true;
     await confirmAlbum(missingScope);
     await until(() => missingRow.textContent!.includes(m.correction_stale()));
@@ -673,12 +677,12 @@ test('Album creation composes complete terms and initial facts while preserving 
     await settle();
     expect(readCount()).toBe(1);
     recovery.setScenario('concealed');
-    await click(saved, m.catalogue_create_retry());
+    await click(saved, m.catalogue_retry_loading_result());
     await until(() => saved.textContent!.includes(m.catalogue_create_concealed()));
     expect(readCount()).toBe(2);
     expect(within(saved).queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
     recovery.setScenario('ready');
-    await click(saved, m.catalogue_create_retry());
+    await click(saved, m.catalogue_retry_loading_result());
     await until(() => within(saved).queryByRole('link', { name: m.catalogue_create_open() }) !== null);
     expect(readCount()).toBe(3);
     expect(writes(recovery)).toHaveLength(1);
@@ -704,7 +708,7 @@ test('Album creation composes complete terms and initial facts while preserving 
       for (let index = 0; index < count; index++) {
         const property = index % 2 ? 'schema:sameAs' : 'schema:inLanguage';
         const value = index % 2 ? `https://artist.example/identity/${index}` : `en-${String(index).padStart(3, '0')}`;
-        const row = await add(growing, property);
+        const row = await add(growing, name(growth, property));
         await replace(textbox(row, index % 2 ? m.correction_url() : m.correction_value()), value);
         expect(textbox(row, index % 2 ? m.correction_url() : m.correction_value()).value).toBe(value);
         if (index % 2) expect(within(row).getByText(value, { selector: 'p' }).textContent).toBe(value);
@@ -906,9 +910,9 @@ test('Album creation composes complete terms and initial facts while preserving 
       () => !!host.querySelector('form') && host.textContent!.includes(m.identity_intake_authority_allowed()),
     );
     await fillTerms(host);
-    const contributor = await add(host, 'schema:contributor');
+    const contributor = await add(host, name(admission, 'schema:contributor'));
     await chooseTarget(contributor, name(admission, 'schema:contributor'), 'Harbour', /The Harbour Ensemble/);
-    await select(contributor, m.relation_qualifier(), 'wdt:P1932');
+    await addQualifier(contributor, name(admission, 'wdt:P1932'));
     await click(contributor, m.relation_add_qualifier());
     await replace(textbox(contributor, name(admission, 'wdt:P1932')), 'Earlier credit');
     await click(host, m.album_create_review());

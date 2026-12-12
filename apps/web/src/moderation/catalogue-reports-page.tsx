@@ -33,7 +33,7 @@ import { indexCatalogueReports, RelatedCatalogueReports } from './catalogue-rela
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from './reports-bulk-controls';
 import { workbenchQueueHref, workbenchSearch, type WorkbenchSearch } from './workbench-queue/scope';
-import { ReportTime, submittedReason } from './report-submission';
+import { ReportTime, submittedReason } from '../report/submission';
 import { ModerationDisclosure, ModerationReadNotice, moderationLink } from './presentation';
 
 const loading: CatalogueReportsPageState = { state: 'loading', reports: [], next: null };
@@ -438,12 +438,14 @@ function CatalogueReview({
                     ) : null}
                   </div>
                 </header>
-                <section className="space-y-2">
-                  <h3 className="text-sm font-semibold">{m.moderation_submitted_evidence_label()}</h3>
-                  <blockquote className="max-w-prose border-s-2 ps-4 leading-7 whitespace-pre-wrap wrap-anywhere">
-                    {selected.evidence || m.moderation_workbench_triage_evidence_absent()}
-                  </blockquote>
-                </section>
+                {selected.evidence ? (
+                  <section className="space-y-2">
+                    <h3 className="text-sm font-semibold">{m.moderation_submitted_evidence_label()}</h3>
+                    <blockquote className="max-w-prose border-s-2 ps-4 leading-7 whitespace-pre-wrap wrap-anywhere">
+                      {selected.evidence}
+                    </blockquote>
+                  </section>
+                ) : null}
                 {selectedGroup ? (
                   <RelatedCatalogueReports
                     key={selected.id}

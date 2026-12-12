@@ -1,3 +1,4 @@
+import { chooseSelect, selectOptions, selectTrigger, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h, useState, type ReactNode } from 'react';
@@ -11,8 +12,8 @@ async function mounted(
   run: (page: {
     host: HTMLElement;
     render: (node: ReactNode, remount?: boolean) => Promise<void>;
-    choose: (select: HTMLSelectElement, value: string) => Promise<void>;
     enter: (input: HTMLInputElement, value: string) => Promise<void>;
+    pick: (region: HTMLElement, title: string) => Promise<void>;
   }) => Promise<void>,
 ) {
   const require = createRequire(import.meta.url);
@@ -26,7 +27,13 @@ async function mounted(
     'HTMLButtonElement',
     'HTMLFormElement',
     'HTMLInputElement',
-    'HTMLSelectElement',
+    'NodeFilter',
+    'CSS',
+    'Event',
+    'KeyboardEvent',
+    'MouseEvent',
+    'PointerEvent',
+    'FocusEvent',
     'Element',
     'Node',
     'DocumentFragment',
@@ -53,6 +60,11 @@ async function mounted(
   const host = window.document.createElement('main') as HTMLElement;
   window.document.body.append(host);
   const root = createRoot(host);
+  const enter = (input: HTMLInputElement, value: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+      input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
   let generation = 0;
   try {
     await run({
@@ -61,17 +73,18 @@ async function mounted(
         if (remount) generation++;
         await act(async () => root.render(h('div', { key: generation }, node)));
       },
-      choose: async (select, value) => {
-        await act(async () => {
-          select.value = value;
-          select.dispatchEvent(new window.Event('change', { bubbles: true }));
-        });
-      },
-      enter: async (input, value) => {
-        await act(async () => {
-          Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
-          input.dispatchEvent(new window.Event('input', { bubbles: true }));
-        });
+      enter,
+      pick: async (region, title) => {
+        const input = region.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+        await act(async () => input.focus());
+        await enter(input, title);
+        const choice = () =>
+          [...host.ownerDocument.querySelectorAll<HTMLElement>('[role="option"]')].find((option) =>
+            option.textContent?.includes(title),
+          );
+        for (let attempt = 0; attempt < 100 && !choice(); attempt++)
+          await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+        await act(async () => choice()!.click());
       },
     });
   } finally {
@@ -96,7 +109,7 @@ const replacement = '00000000-0000-4000-8000-00000000d102';
 const evidence = 'https://archive.example/character/' + 'original-source-'.repeat(12) + '?record=A%2Fb#evidence';
 
 test('shared Character and StoryArc classification keyboard openings focus only the requested admitted draft', async () => {
-  await mounted(async ({ host, render, choose, enter }) => {
+  await mounted(async ({ host, render, enter }) => {
     const { CharacterClassifications } = await import('../src/features/catalogue/character-profile-classification');
     const { CatalogueCurrentReading } = await import('../src/features/catalogue/editor-lifetime');
     const { m } = await import('../src/paraglide/messages.js');
@@ -112,13 +125,13 @@ test('shared Character and StoryArc classification keyboard openings focus only 
     const [first, sibling] = [...host.querySelectorAll('section')];
     const document = host.ownerDocument;
     expect(document.activeElement).toBe(document.body);
-    await choose(sibling!.querySelector('select')!, setup.read.public.subject.statements[property]![0]!.id);
+    await chooseSelect(selectTrigger(sibling!), m.facts_selected_value({ number: 1 }));
     await act(async () => button(sibling!, m.facts_edit_field()).click());
     const siblingUrl = sibling!.querySelector<HTMLInputElement>('input[type="url"]')!;
     await enter(siblingUrl, evidence + 'private');
     const activate = async (name: string, detail = 0, move = false) => {
       if (name === m.facts_edit_field())
-        await choose(first!.querySelector('select')!, setup.read.public.subject.statements[property]![1]!.id);
+        await chooseSelect(selectTrigger(first!), m.facts_selected_value({ number: 2 }));
       await act(async () => {
         const opener = button(first!, name);
         opener.focus();
@@ -126,7 +139,7 @@ test('shared Character and StoryArc classification keyboard openings focus only 
         if (move) siblingUrl.focus();
       });
     };
-    const picker = () => first!.querySelector<HTMLInputElement>('[role="combobox"]')!;
+    const picker = () => first!.querySelector<HTMLInputElement>('input[role="combobox"]')!;
     await activate(m.facts_edit_field());
     expect(document.activeElement).toBe(picker());
     await act(async () => button(first!, m.curation_view_discard()).click());
@@ -137,7 +150,7 @@ test('shared Character and StoryArc classification keyboard openings focus only 
     await activate(m.facts_edit_field(), 1);
     expect(document.activeElement).not.toBe(picker());
     await act(async () => button(first!, m.curation_view_discard()).click());
-    await choose(first!.querySelector('select')!, setup.read.public.subject.statements[property]![1]!.id);
+    await chooseSelect(selectTrigger(first!), m.facts_selected_value({ number: 2 }));
     const opener = button(first!, m.facts_edit_field());
     const stale = Reflect.get(
       opener,
@@ -158,7 +171,7 @@ test('shared Character and StoryArc classification keyboard openings focus only 
 });
 
 test('discard changes locally, choose another source, and keep its pending or uncertain command for exact retry', async () => {
-  await mounted(async ({ host, render, choose, enter }) => {
+  await mounted(async ({ host, render, enter }) => {
     const { CharacterClassification } = await import('../src/features/catalogue/character-profile-classification');
     const { m } = await import('../src/paraglide/messages.js');
     const setup = await supplied(2, 'uncertain');
@@ -175,19 +188,19 @@ test('discard changes locally, choose another source, and keep its pending or un
     };
     await render(<CharacterClassification {...setup} property={property} locale="en" search={async () => []} />);
     const input = () => host.querySelector<HTMLInputElement>('fieldset input[type="url"]')!;
-    await choose(host.querySelector('select')!, sources[0]!.id);
+    await chooseSelect(selectTrigger(host), m.facts_selected_value({ number: 1 }));
     await act(async () => button(host, m.facts_edit_field()).click());
     await enter(input(), evidence + 'draft');
     await act(async () => button(host, m.curation_view_discard()).click());
     expect(host.ownerDocument.activeElement).toBe(button(host, m.candidate_cancel()));
     expect(input().value).toBe(evidence + 'draft');
     await act(async () => button(host, m.curation_view_discard()).click());
-    expect(host.ownerDocument.activeElement).toBe(host.querySelector('select'));
-    expect(host.querySelector<HTMLSelectElement>('select')!.value).toBe('');
+    expect(host.ownerDocument.activeElement).toBe(selectTrigger(host));
+    expect(selectValue(selectTrigger(host))).toBe('');
     expect(setup.fixture.calls).toEqual([]);
-    await choose(host.querySelector('select')!, sources[1]!.id);
+    await chooseSelect(selectTrigger(host), m.facts_selected_value({ number: 2 }));
     await act(async () => button(host, m.facts_edit_field()).click());
-    expect(host.querySelector<HTMLInputElement>('[role="combobox"]')!.value).toBe(
+    expect(host.querySelector<HTMLInputElement>('input[role="combobox"]')!.value).toBe(
       setup.read.public.related[replacement]!.labels.en!,
     );
     expect(button(host, m.correction_submit()).disabled).toBe(true);
@@ -264,6 +277,12 @@ async function supplied(count = 1, scenario: 'ready' | 'uncertain' | 'denied' = 
   return { fixture, read, transport, review, reviews, reads, commands };
 }
 
+function conceptSearch(read: FactsCurrent, field: string, id: string) {
+  const title = read.public.related[id]!.labels.en!;
+  const target = read.release.properties[field]!.targets![0]!;
+  return async () => [{ id, title, types: [target], typeLabel: target, cover: null }];
+}
+
 test('Character profile disclosure requires a settled successful read for its exact address', async () => {
   const { currentCharacterRead } = await import('../src/features/catalogue/character-profile');
   const read = { ok: true, character: { subject: { id: 'character' } }, work: { subject: { id: 'work' } } } as never;
@@ -278,7 +297,7 @@ test('Character profile disclosure requires a settled successful read for its ex
 });
 
 test('empty, one and multiple current choices keep exact names, source baselines, labels and independent DOM addresses', async () => {
-  await mounted(async ({ host, render, choose }) => {
+  await mounted(async ({ host, render }) => {
     const { CharacterClassification } = await import('../src/features/catalogue/character-profile-classification');
     const { m } = await import('../src/paraglide/messages.js');
     for (const count of [0, 1, 2]) {
@@ -290,48 +309,48 @@ test('empty, one and multiple current choices keep exact names, source baselines
           <CharacterClassification {...props} />
         </>,
       );
-      const fields = [...host.querySelectorAll<HTMLElement>('main > div > section, div > section')].filter((section) =>
-        section.querySelector('h3'),
-      );
+      const fields = [...host.querySelectorAll<HTMLElement>('[data-classification-property]')];
       expect(fields).toHaveLength(2);
-      const selects = fields.map((field) => field.querySelector<HTMLSelectElement>('select'));
       if (count) {
-        expect(selects[0]!.id).not.toBe(selects[1]!.id);
-        for (const [index, field] of fields.entries()) {
+        const first = selectTrigger(fields[0]!);
+        const second = selectTrigger(fields[1]!);
+        expect(first.id).not.toBe(second.id);
+        for (const field of fields) {
+          const trigger = selectTrigger(field);
           const label = field.querySelector<HTMLLabelElement>('label')!;
-          expect(label.htmlFor).toBe(selects[index]!.id);
-          expect(host.ownerDocument.getElementById(label.htmlFor)).toBe(selects[index]);
-          expect(selects[index]!.getAttribute('aria-label')).toBe(m.facts_choose_value());
-          expect([...selects[index]!.options].map((option) => [option.value, option.textContent])).toEqual([
-            ['', m.correction_choose()],
-            ...setup.read.public.subject.statements[property]!.map((statement, index) => [
-              statement.id,
-              m.facts_selected_value({ number: index + 1 }),
-            ]),
+          expect(host.ownerDocument.getElementById(label.htmlFor)).toBe(trigger);
+          expect(trigger.getAttribute('aria-label')).toBe(m.facts_choose_value());
+          expect((await selectOptions(trigger)).map((option) => option.textContent)).toEqual([
+            m.correction_choose(),
+            ...Array.from({ length: count }, (_, i) => m.facts_selected_value({ number: i + 1 })),
           ]);
           expect(button(field, m.facts_edit_field()).disabled).toBe(count > 1);
         }
-        await choose(selects[1]!, setup.read.public.subject.statements[property]![count - 1]!.id);
-        expect(selects[0]!.value).toBe(count === 1 ? setup.read.public.subject.statements[property]![0]!.id : '');
-      } else expect(selects).toEqual([null, null]);
+        await chooseSelect(second, m.facts_selected_value({ number: count }));
+        const statements = setup.read.public.subject.statements[property]!;
+        expect(selectValue(first)).toBe(count === 1 ? statements[0]!.id : '');
+        expect(selectValue(second)).toBe(statements[count - 1]!.id);
+      } else expect(host.querySelector('[role="combobox"]')).toBeNull();
       await act(async () => button(fields[1]!, m.facts_edit_field()).click());
       expect(fields[0]!.querySelector('fieldset')).toBeNull();
-      expect(fields[1]!.textContent).toContain(m.facts_private());
-      expect(fields[1]!.querySelector('h3[data-content-item-slot="title"]')).not.toBeNull();
-      expect(fields[1]!.querySelector('h4[data-content-item-slot="title"]')).not.toBeNull();
+      const title = fields[1]!.querySelector('h3')!;
+      const holder = fields[1]!.querySelector('h4')!;
+      expect(holder.textContent).toBe(m.facts_private());
+      expect(holder.getAttribute('aria-describedby')).toBe(title.id);
       expect(button(fields[1]!, m.correction_submit()).disabled).toBe(count > 0);
-      expect(fields[1]!.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_value()}"]`)!.value).toBe(
-        count ? (count === 2 ? replacement : concept) : '',
+      const selected = count === 2 ? setup.read.public.related[replacement] : setup.read.public.related[concept];
+      expect(fields[1]!.querySelector<HTMLInputElement>('input[role="combobox"]')!.value).toBe(
+        count ? (selected!.labels.en ?? selected!.labels.ja!) : '',
       );
       expect(setup.fixture.calls).toEqual([]);
       expect(setup.reads).toEqual([]);
-      expect(host.querySelector('[data-slot="list-row-link"], a button, a input')).toBeNull();
+      expect(host.querySelector('a button, a input')).toBeNull();
     }
   });
 });
 
 test('classification choices follow exact reread IDs while staged private and uncertain intent stays fixed', async () => {
-  await mounted(async ({ host, render, choose, enter }) => {
+  await mounted(async ({ host, render, enter }) => {
     const { CharacterClassification } = await import('../src/features/catalogue/character-profile-classification');
     const { statementInput } = await import('../src/features/catalogue/statement-editor');
     const { m } = await import('../src/paraglide/messages.js');
@@ -359,32 +378,31 @@ test('classification choices follow exact reread IDs while staged private and un
     }
     await render(<CurrentRead />);
     const fields = () => [...host.querySelectorAll('h3')].map((heading) => heading.closest<HTMLElement>('section')!);
-    const select = (index: number) => fields()[index]!.querySelector<HTMLSelectElement>('select')!;
-    const value = (index: number) =>
-      fields()[index]!.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_value()}"]`)!;
+    const select = (index: number) => selectTrigger(fields()[index]!);
+    const picker = (index: number) => fields()[index]!.querySelector<HTMLInputElement>('input[role="combobox"]')!;
 
-    await choose(select(0), sourceA.id);
-    await choose(select(1), sourceA.id);
+    await chooseSelect(select(0), m.facts_selected_value({ number: 1 }));
+    await chooseSelect(select(1), m.facts_selected_value({ number: 1 }));
     await act(async () => updateRead([sourceB.id, sourceA.id]));
-    expect([select(0).value, select(1).value]).toEqual([sourceA.id, sourceA.id]);
+    expect([selectValue(select(0)), selectValue(select(1))]).toEqual([sourceA.id, sourceA.id]);
     await act(async () => button(fields()[0]!, m.facts_edit_field()).click());
-    expect(value(0).value).toBe(concept);
+    expect(picker(0).value).toBe(setup.read.public.related[concept]!.labels.ja!);
     expect(fields()[0]!.querySelector<HTMLInputElement>('input[type="url"]')!.value).toBe(
       'https://archive.example/source-a',
     );
 
     await act(async () => updateRead([sourceB.id]));
-    expect(select(1).value).toBe('');
+    expect(selectValue(select(1))).toBe('');
     expect(button(fields()[1]!, m.facts_edit_field()).disabled).toBe(true);
     expect(button(fields()[1]!, m.facts_add_value()).disabled).toBe(false);
     expect(fields()[0]!.textContent).toContain(m.facts_private());
-    expect(value(0).value).toBe(concept);
+    expect(picker(0).value).toBe(setup.read.public.related[concept]!.labels.ja!);
     expect(fields()[0]!.querySelector<HTMLInputElement>('input[type="url"]')!.value).toBe(
       'https://archive.example/source-a',
     );
-    await choose(select(1), sourceB.id);
+    await chooseSelect(select(1), m.facts_selected_value({ number: 1 }));
     await act(async () => button(fields()[1]!, m.facts_edit_field()).click());
-    expect(value(1).value).toBe(replacement);
+    expect(picker(1).value).toBe(setup.read.public.related[replacement]!.labels.en!);
     await act(async () => button(fields()[1]!, m.curation_view_discard()).click());
 
     const edited = 'https://archive.example/source-a-edited';
@@ -399,14 +417,13 @@ test('classification choices follow exact reread IDs while staged private and un
 
     await act(async () => updateRead([]));
     expect(setup.commands[0]).toBe(command);
-    expect(command.key).toBe(setup.commands[0]!.key);
     expect(command.statement).toEqual(body);
-    expect(value(0).value).toBe(concept);
+    expect(picker(0).value).toBe(setup.read.public.related[concept]!.labels.ja!);
     expect(fields()[0]!.querySelector<HTMLInputElement>('input[type="url"]')!.value).toBe(edited);
-    expect(fields()[1]!.querySelector('select')).toBeNull();
+    expect(fields()[1]!.querySelector('[role="combobox"]')).toBeNull();
     expect(button(fields()[1]!, m.facts_edit_field()).disabled).toBe(false);
     await act(async () => button(fields()[1]!, m.facts_edit_field()).click());
-    expect(value(1).value).toBe('');
+    expect(picker(1).value).toBe('');
     await act(async () => button(fields()[0]!, m.correction_retry()).click());
     expect(setup.commands[1]).toBe(command);
     expect(setup.commands[1]!.statement).toEqual(body);
@@ -430,15 +447,12 @@ test('multivalued Add stages a blank private value; current Edit preserves full 
     expect(host.querySelector('h3')!.getAttribute('dir')).toBe('auto');
     expect(host.querySelector('h3')!.textContent).toBe(setup.read.release.properties[property]!.labels.ja!);
     await act(async () => button(host, m.facts_add_value()).click());
-    expect(host.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_value()}"]`)!.value).toBe('');
-    expect(host.querySelector<HTMLInputElement>('[role="combobox"]')!.value).toBe('');
-    await render(<CharacterClassification {...props} />);
-    await act(async () => button(host, m.facts_add_value()).click());
+    expect(host.querySelector<HTMLInputElement>('input[role="combobox"]')!.value).toBe('');
     // A single selected source is auto-chosen; its picker uses only supplied public related metadata.
     const single = await supplied();
     await render(<CharacterClassification {...props} read={single.read} />);
     await act(async () => button(host, m.facts_edit_field()).click());
-    expect(host.querySelector<HTMLInputElement>('[role="combobox"]')!.value).toBe(
+    expect(host.querySelector<HTMLInputElement>('input[role="combobox"]')!.value).toBe(
       single.read.public.related[concept]!.labels.ja!,
     );
     expect([...host.querySelectorAll<HTMLInputElement>('input')].some((input) => input.value === evidence)).toBe(true);
@@ -446,21 +460,28 @@ test('multivalued Add stages a blank private value; current Edit preserves full 
     delete single.read.public.related[concept];
     await render(<CharacterClassification {...props} read={single.read} />);
     await act(async () => button(host, m.facts_edit_field()).click());
-    expect(host.querySelector<HTMLInputElement>('[role="combobox"]')!.value).toBe(m.subject_value_unlabelled());
+    expect(host.querySelector<HTMLInputElement>('input[role="combobox"]')!.value).toBe(m.subject_value_unlabelled());
     expect(setup.read.public).toEqual(before);
     expect(setup.fixture.calls).toEqual([]);
   });
 });
 
 test('uncertain retry reuses the identical sealed command and key; only deliberate Review reads its exact candidate/session', async () => {
-  await mounted(async ({ host, render, enter }) => {
+  await mounted(async ({ host, render, pick }) => {
     const { CharacterClassification } = await import('../src/features/catalogue/character-profile-classification');
     const { m } = await import('../src/paraglide/messages.js');
     const setup = await supplied(1, 'uncertain');
     const before = structuredClone(setup.read.public);
-    await render(<CharacterClassification {...setup} property={property} locale="en" search={async () => []} />);
+    await render(
+      <CharacterClassification
+        {...setup}
+        property={property}
+        locale="en"
+        search={conceptSearch(setup.read, property, replacement)}
+      />,
+    );
     await act(async () => button(host, m.facts_edit_field()).click());
-    await enter(host.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_value()}"]`)!, replacement);
+    await pick(host, setup.read.public.related[replacement]!.labels.en!);
     await act(async () => button(host, m.correction_submit()).click());
     expect(setup.commands).toHaveLength(1);
     const original = structuredClone(setup.commands[0]!);
@@ -481,6 +502,7 @@ test('uncertain retry reuses the identical sealed command and key; only delibera
       body: { statement: original.statement },
       key: original.key,
     });
+    expect(original.statement.value).toEqual({ type: 'value', content: replacement });
     expect(original.statement.references[0]!.parts[0]!.value).toEqual({ type: 'value', content: evidence });
     expect(host.textContent).toContain(m.correction_proposed());
     expect(setup.fixture.candidates).toHaveLength(1);
@@ -542,7 +564,7 @@ test('actual picker admits exact and released base types, excludes unknown/ineli
       );
       const sections = [...host.querySelectorAll<HTMLElement>('section')];
       for (const section of sections) await act(async () => button(section, m.facts_edit_field()).click());
-      const inputs = sections.map((section) => section.querySelector<HTMLInputElement>('[role="combobox"]')!);
+      const inputs = sections.map((section) => section.querySelector<HTMLInputElement>('input[role="combobox"]')!);
       await act(async () => inputs[1]!.focus());
       await enter(inputs[1]!, 'supplied');
       // Wait for the real picker's existing debounce, not a substitute search implementation.
@@ -559,9 +581,6 @@ test('actual picker admits exact and released base types, excludes unknown/ineli
       await act(async () => shown.find((option) => option.textContent?.includes('A valid supplied Concept'))!.click());
       expect(inputs[0]!.value).toBe('');
       expect(inputs[1]!.value).toBe('A valid supplied Concept');
-      expect(sections[1]!.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_value()}"]`)!.value).toBe(
-        replacement,
-      );
       expect(requests).toHaveLength(1);
       expect(requests[0]!.text).toBe('supplied');
       expect(setup.fixture.calls).toEqual([]);
@@ -642,7 +661,7 @@ test('unchanged connected CharacterProfile parent retires a pending classificati
 });
 
 test('independent property proposal results and denied/stale/unavailable distinctions do not publish or open review', async () => {
-  await mounted(async ({ host, render, enter }) => {
+  await mounted(async ({ host, render, enter, pick }) => {
     const { CharacterClassification } = await import('../src/features/catalogue/character-profile-classification');
     const { m } = await import('../src/paraglide/messages.js');
     for (const fields of [
@@ -659,22 +678,30 @@ test('independent property proposal results and denied/stale/unavailable distinc
       await render(
         <>
           {fields.map((field, index) => (
-            <CharacterClassification key={index} {...setup} property={field} locale="en" search={async () => []} />
+            <CharacterClassification
+              key={index}
+              {...setup}
+              property={field}
+              locale="en"
+              search={conceptSearch(setup.read, field, index === 0 ? firstReplacement : replacement)}
+            />
           ))}
         </>,
       );
       const regions = [...host.querySelectorAll<HTMLElement>('section')];
       for (const [index, region] of regions.entries()) {
         await act(async () => button(region, m.facts_edit_field()).click());
-        await enter(
-          region.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_value()}"]`)!,
-          index === 0 ? firstReplacement : replacement,
-        );
+        const id = index === 0 ? firstReplacement : replacement;
+        await pick(region, setup.read.public.related[id]!.labels.en!);
       }
       await act(async () => button(regions[1]!, m.correction_submit()).click());
       expect(regions[0]!.textContent).not.toContain(m.correction_proposed());
       await act(async () => button(regions[0]!, m.correction_submit()).click());
       expect(setup.commands.map((command) => command.statement.property.id)).toEqual([fields[1]!, fields[0]!]);
+      expect(setup.commands.map((command) => command.statement.value)).toEqual([
+        { type: 'value', content: replacement },
+        { type: 'value', content: firstReplacement },
+      ]);
       expect(new Set(setup.commands.map((command) => command.key)).size).toBe(2);
       expect(setup.fixture.candidates.map((candidate) => candidate.statement.property.id)).toEqual([
         fields[1]!,
@@ -713,7 +740,7 @@ test('independent property proposal results and denied/stale/unavailable distinc
         />,
       );
       await act(async () => button(host, m.facts_edit_field()).click());
-      await enter(host.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_value()}"]`)!, replacement);
+      await enter(host.querySelector<HTMLInputElement>('input[type="url"]')!, evidence + 'edit');
       await act(async () => button(host, m.correction_submit()).click());
       expect(host.querySelector('[role="alert"]')!.textContent).toBe(
         reason === 'denied'

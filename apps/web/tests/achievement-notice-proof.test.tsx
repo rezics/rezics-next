@@ -118,7 +118,7 @@ test('the Inbox link opens the exact earned proof and a replaced account never r
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  const link = () => findByRole(host, 'link', { name: `View achievement proof for ${notice.title}` });
+  const link = () => findByRole(host, 'link', { name: `${notice.title} · Achievement proof` });
   const click = (element: HTMLElement) =>
     act(async () => {
       fireEvent.click(element);
@@ -136,12 +136,15 @@ test('the Inbox link opens the exact earned proof and a replaced account never r
     });
     const target = { key: notice.key, version: String(notice.version), proofId: notice.proofId };
     const firstLink = await link();
+    expect(queryByText(host, notice.description)).toBeNull();
+    expect(queryByText(host, evidence.reference)).toBeNull();
     const href = new URL(firstLink.getAttribute('href')!, window.location.origin);
     expect(href.pathname).toBe('/achievements');
     expect(Object.fromEntries(href.searchParams)).toEqual(target);
     expect(href.href).not.toContain(evidence.reference);
     await click(firstLink);
     await findByRole(host, 'heading', { name: notice.title });
+    expect(queryByText(host, notice.description)).not.toBeNull();
     const contributions = await findByRole(host, 'region', { name: 'Qualifying contributions' });
     const days = within(contributions).getAllByRole('list', { name: /UTC/ });
     expect(days).toHaveLength(2);

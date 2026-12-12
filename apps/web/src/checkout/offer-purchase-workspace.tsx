@@ -5,6 +5,7 @@ import { m } from '../paraglide/messages.js';
 type OfferPurchaseWorkspaceProps = {
   idempotencyKey: string;
   back: ReactNode;
+  sources: ReactNode;
   productIdentity: ReactNode;
   priceDecision: ReactNode;
   revision: string;
@@ -18,6 +19,7 @@ type OfferPurchaseWorkspaceProps = {
 export function OfferPurchaseWorkspace({
   idempotencyKey,
   back,
+  sources,
   productIdentity,
   priceDecision,
   revision,
@@ -120,6 +122,7 @@ export function OfferPurchaseWorkspace({
           </div>
         </dialog>
       )}
+      {sources}
     </article>
   );
 }

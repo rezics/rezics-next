@@ -178,7 +178,9 @@ current disclosure boundary as visible content.
 
 A Collection `ItemList` may describe the complete current anonymously disclosed first page only when that page
 proves the whole exportable list, with no continuation or active filter. A preview must not claim a full list or
-an undisclosed total. Ordered entries have explicit positions. Collection SSR owns its public read mode, filtered
+an undisclosed total. Publish a single list as the CollectionPage's `mainEntity` in the breadcrumb graph.
+Keep disclosed titles, links and public curator notes at the original occurrence positions. Omit hidden
+occurrences and their notes, private reader state and occurrence IDs. Collection SSR owns its public read mode, filtered
 and unlisted head policy, and post-hydration curator state under
 [Collection presentation](collection-presentation.md) and [library and Collections](library-and-collections.md).
 

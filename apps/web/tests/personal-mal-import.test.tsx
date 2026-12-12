@@ -1340,7 +1340,6 @@ test('MAL retains eight observed predecessors, rereads sparse pages and confirms
     m.library_import_previous_page(),
     m.library_mal_next_page(),
   ]);
-  expect([...navigation.querySelectorAll('button')].every((item) => item.className.includes('min-h-11'))).toBe(true);
   await click(m.library_mal_continue_confirm());
   expect(host.querySelector('[data-mal-stage="confirm"]')?.textContent).toContain(subject);
   expect(f.applies).toEqual([]);

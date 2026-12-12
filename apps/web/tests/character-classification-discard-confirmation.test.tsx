@@ -1,3 +1,4 @@
+import { selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h } from 'react';
@@ -119,11 +120,12 @@ test('Character classification confirms only its edited draft and preserves it a
       input.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
   const chooseReplacement = async (region: HTMLElement) => {
-    const picker = region.querySelector<HTMLInputElement>('[role="combobox"]')!;
+    const picker = region.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    await act(async () => picker.focus());
     await enter(picker, 'Replacement');
-    for (let attempt = 0; attempt < 100 && !host.querySelector('[role="option"]'); attempt++)
+    for (let attempt = 0; attempt < 100 && !host.ownerDocument.querySelector('[role="option"]'); attempt++)
       await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
-    await click(host.querySelector<HTMLElement>('[role="option"]')!);
+    await click(host.ownerDocument.querySelector<HTMLElement>('[role="option"]')!);
     return picker;
   };
   const clickProps = (node: HTMLElement) => {
@@ -139,22 +141,17 @@ test('Character classification confirms only its edited draft and preserves it a
     await enter(firstUrl, 'https://archive.example/source-edited');
     const picker = await chooseReplacement(first!);
     expect(picker.value).toBe('Selected search summary');
-    const fields = [...first!.querySelectorAll<HTMLInputElement>('input')];
-    const addresses = fields.map(({ id }) => id);
-    const values = fields.map(({ value }) => value);
+    const fields = [...first!.querySelectorAll<HTMLInputElement>('input:not([aria-hidden="true"])')];
+    const before = fields.map(({ id, value }) => [id, value]);
     expect(fields).toContain(firstUrl);
     await click(button(first!, m.curation_view_discard()));
     const cancel = button(first!, m.candidate_cancel());
     expect(window.document.activeElement).toBe(cancel);
-    expect([...first!.querySelectorAll('input')]).toEqual(fields);
-    expect(fields.map(({ id, value }) => [id, value])).toEqual(
-      fields.map((field, index) => [addresses[index], values[index]]),
-    );
+    expect([...first!.querySelectorAll('input:not([aria-hidden="true"])')]).toEqual(fields);
+    expect(fields.map(({ id, value }) => [id, value])).toEqual(before);
     expect(picker.value).toBe('Selected search summary');
     await act(async () =>
-      first!
-        .querySelector('[role="group"]')!
-        .dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+      cancel.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })),
     );
     expect(window.document.activeElement).toBe(button(first!, m.curation_view_discard()));
     expect(first!.querySelector('fieldset')).not.toBeNull();
@@ -170,12 +167,11 @@ test('Character classification confirms only its edited draft and preserves it a
     expect(sent).toEqual([]);
     await render();
     expect(first!.querySelector('fieldset')).not.toBeNull();
-    expect(first!.querySelectorAll('button').length).toBeGreaterThan(0);
     await click(button(first!, m.curation_view_discard()));
-    expect(first!.querySelector('[role="group"]')).not.toBeNull();
+    expect(window.document.activeElement).toBe(button(first!, m.candidate_cancel()));
     await click(button(first!, m.curation_view_discard()));
     expect(first!.querySelector('fieldset')).toBeNull();
-    expect(window.document.activeElement).toBe(first!.querySelector('select'));
+    expect(window.document.activeElement).toBe(selectTrigger(first!));
     expect(second!.querySelector('fieldset')).not.toBeNull();
     expect(sent).toEqual([]);
 

@@ -7,6 +7,14 @@ export type SelectionReviewIdentity = Readonly<{
   state?: string | null;
 }>;
 
+export function hasOutstandingTargets(
+  targets: readonly { subjectId: string }[],
+  outcomes: readonly { subjectId: string }[],
+): boolean {
+  const reported = new Set(outcomes.map((outcome) => outcome.subjectId));
+  return targets.some((target) => !reported.has(target.subjectId));
+}
+
 export function selectionReviewSignature(entries: readonly SelectionReviewIdentity[]): string {
   return JSON.stringify(
     entries.map(({ subjectId, revision, incarnationId, changeKey, removeKey, state }) => [
@@ -18,16 +26,6 @@ export function selectionReviewSignature(entries: readonly SelectionReviewIdenti
       state ?? null,
     ]),
   );
-}
-
-export function appendSelectionWithinLimit(
-  selected: readonly string[],
-  subjectId: string,
-  limit: number,
-): Readonly<{ selected: readonly string[]; overflow: boolean }> {
-  if (selected.includes(subjectId)) return { selected, overflow: false };
-  if (selected.length >= limit) return { selected, overflow: true };
-  return { selected: [...selected, subjectId], overflow: false };
 }
 
 export type SelectionResultState =
@@ -46,7 +44,7 @@ export type SelectionResultItem = Readonly<{
   title: string;
   state: SelectionResultState;
   detail?: string;
-  source?: 'bulk-status' | 'bulk-removal' | 'entry-state' | 'label';
+  source?: 'bulk-status' | 'bulk-removal';
   sourceState?: string;
 }>;
 
@@ -62,15 +60,7 @@ export const selectionResultStates: readonly SelectionResultState[] = [
 ];
 
 export function selectionResultState(value: string): SelectionResultState {
-  if (value === 'applied' || value === 'changed' || value === 'assigned' || value === 'removed') return 'applied';
-  if (value === 'no_effect' || value === 'unchanged') return 'no_effect';
-  if (value === 'conflict' || value === 'conflicted') return 'conflict';
-  if (value === 'denied') return 'denied';
-  if (value === 'cancelled' || value === 'not-attempted') return 'cancelled';
-  if (value === 'failed') return 'failed';
-  if (value === 'pending') return 'pending';
-  if (value === 'reconciling' || value === 'unknown') return 'uncertain';
-  return 'uncertain';
+  return selectionResultStates.find((state) => state === value) ?? 'uncertain';
 }
 
 export function groupSelectionResults(

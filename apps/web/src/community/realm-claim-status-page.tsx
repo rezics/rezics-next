@@ -239,7 +239,6 @@ export function RealmClaimStatusView({
                 <ManagementReference>{receipt.realmId}</ManagementReference>
               </ManagementField>
             </ManagementReferences>
-            <p className="text-sm leading-6 text-muted-foreground">{m.realm_claim_status_authority()}</p>
           </div>
         ) : null}
       </section>

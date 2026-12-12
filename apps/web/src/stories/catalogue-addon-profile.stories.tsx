@@ -1,3 +1,4 @@
+import { chooseAddonBase, confirmAddonCreation } from './addon-creation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
@@ -108,14 +109,14 @@ export const CurrentProfile: Story = { args: { existing: true } };
 async function create(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.type(await canvas.findByRole('textbox', { name: m.catalogue_create_label() }), 'Northern lights');
-  await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+  await confirmAddonCreation(canvasElement);
   return canvas;
 }
 export const Created: Story = {
   args: { work: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.addon_use_base() }));
+    await chooseAddonBase(canvasElement);
     await create(canvasElement);
     const correction = await canvas.findByRole('link', { name: m.addon_correct() });
     expect(correction.getAttribute('href')).toContain(`/subjects/${addonCreatedId}/northern-lights/addon`);
@@ -145,6 +146,7 @@ export const Proposed: Story = {
     const value = field.getByRole('textbox', { name: m.correction_value() });
     await userEvent.clear(value);
     await userEvent.type(value, 'ko');
+    await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
     await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
     await expect(field.findByText(m.correction_proposed())).resolves.toBeVisible();
     expect(field.getByRole('link', { name: m.correction_review() }).getAttribute('href')).toContain('candidate=');
@@ -166,10 +168,11 @@ export const Partial: Story = {
         }),
       );
       await userEvent.click(field.getByRole('button', { name: m.facts_edit_field() }));
-      const input = field.getByRole('textbox', { name: m.correction_value() });
+      const input = field.getByRole('textbox', { name: property === 'schema:url' ? m.correction_url() : m.correction_value() });
       await userEvent.clear(input);
       await userEvent.type(input, value);
     }
+    await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
     await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
     await expect(canvas.findByText(m.correction_denied())).resolves.toBeVisible();
     await expect(canvas.findByText(m.correction_proposed())).resolves.toBeVisible();

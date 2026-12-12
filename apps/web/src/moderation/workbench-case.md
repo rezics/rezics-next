@@ -2,12 +2,10 @@
 
 ## Case reference and return navigation
 
-Decision: selected board reports open `/moderation/cases/{reportId}`; selected board appeals stay on the workbench
-appeals queue with `case`. Both return to `/moderation/workbench` with the captured board, queue, filter, order and
-cursor. Subject reports stay on the catalogue surface.
-
-Decision: moderator case reads use an additive inspection envelope on `GET /v1/reports/{reportId}`. The route
-selects by `reportId` alone; the captured queue scope and cursor are used only for the return link.
+Selected publication and Realm reports open `/moderation/cases/{reportId}`. The route requests only the exact
+`GET /v1/reports/{reportId}`. The private read identity includes the selected publication place or Realm.
+Web checks an available content destination against the selected place and a Realm target against the selected
+Realm. Filters and the cursor restore the return address and never select evidence.
 
 A board, thread or post case reference is `/moderation/cases/{reportId}` with the source queue's `boardId`, `queue`
 (`reports` or `resolved`), `status`, `targetKind`, `order`, and optional `realm`, `thread`, `post` and `cursor`.
@@ -27,10 +25,13 @@ resolved appeals. Missing inspection is unavailable and never triggers scanning 
 The route makes one exact report-resource read. The moderator response composes the retained report, its exact
 reported post revision, current target state and destination, and current dismiss/takedown advice. Parent moderation
 authorization precedes report detail, reporter disclosure and evidence. The reported revision remains separate from
-current target availability; a concealed or unavailable current target never supplies a body or actions. Existing
-native target readers bound disclosure, and existing report and moderation commands remain the only writers. Unknown
-and concealed IDs share the unavailable response. The reader does not scan queue pages, substitute a target ID or
-hydrate documents per row.
+current target availability. A concealed or unavailable current target supplies no body, destination or takedown.
+The moderator can still dismiss the report when the response independently permits dismissal.
+
+The reported revision must match the native revision ID and the reported Post or the Thread of its opening
+Post. The exact revision link uses that Post ID and opens in a new tab. A disclosed current Post links to its
+anchor in the Thread. Current Thread links start at the opening. The document readers check access again.
+The queue and case never fetch additional target documents or media presentations per row.
 
 The browser visit is bound to the prepared private reader, QueryClient, current session and route navigation. Scope or
 session retirement hides the case and retires its decision controller. The mounted form clears on retirement; pending
@@ -39,9 +40,9 @@ native settlement cannot update a successor visit.
 ## Decisions and recovery
 
 The existing `ReportReviewCard` is the single-case decision control. Dismissal sends `POST /v1/reports/{reportId}:dismiss`
-with the original idempotency key. A target takedown sends `POST /v1/{boards|threads|posts}/{targetId}:takeDown` with
-the native `targetKind`, `targetId`, a required 1–1024 character reason and the same command's idempotency key. These
-commands use the current session credential; native authorization and conflict results remain authoritative.
+with the original idempotency key. A takedown sends `POST /v1/{threads|posts}/{targetId}:takeDown` with the
+reviewed current revision as `expectedRevisionId`, a required 1–1024 character reason and the command's
+idempotency key. Both commands use current credentials and repeat native authorization.
 
 The form shows its confirmed or uncertain result before the reviewer follows the scoped queue return link. An uncertain
 result permits only the existing exact retry, retaining the original sender, credentials, key and operands. Conflict,

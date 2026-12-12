@@ -2,9 +2,14 @@ import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { queryOptions } from '@tanstack/react-query';
-import { act } from 'react';
+import { act, Suspense } from 'react';
+import { selectValue } from './support/select';
+import { parseSearch, stringifySearch } from '../src/router-search';
+import { searchOverlayAt, searchOverlayHref } from '../src/search/search-overlay-address';
 import * as start from '../.storybook/react-start';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
+import release from '../src/kernel/recorded/definitions-release.json';
+import { conditionMetadata } from '../src/search/condition-editor-model';
 import type { SearchPageData } from '../src/search/search';
 import type { SearchLoaderDeps } from '../src/search/search-params';
 import { searchSessionLifetime } from '../src/search/scoped-search-lifetime';
@@ -15,7 +20,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 
-const reads: { resolve: (value: SearchPageData) => void }[] = [];
+const reads: { params: SearchLoaderDeps; reader?: string | undefined; resolve: (value: SearchPageData) => void }[] = [];
 mock.module('../src/search/search-query-options', () => ({
   validateSearchInput: (input: unknown) => input,
   searchApplication: {
@@ -28,12 +33,17 @@ mock.module('../src/search/search-query-options', () => ({
       searchPageForRecovery(searchUnavailablePage(params), { status: 'loading' }),
     unavailablePage: (params: SearchLoaderDeps) => searchUnavailablePage(params),
   },
-  searchQueryOptions: (locale: string, params: SearchLoaderDeps, reader?: string) =>
+  searchQueryOptions: (
+    _locale: string,
+    params: SearchLoaderDeps,
+    reader: string | undefined,
+    queryKey: readonly unknown[],
+  ) =>
     queryOptions({
-      queryKey: ['search', 'discovery-v1', searchSessionLifetime(locale, params, reader)],
+      queryKey,
       queryFn: () =>
         new Promise<SearchPageData>((resolve) => {
-          reads.push({ resolve });
+          reads.push({ params, reader, resolve });
         }),
       staleTime: 0,
       retry: false,
@@ -46,7 +56,7 @@ mock.module('../src/search/search-query-options', () => ({
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://search.test/search?q=Mira' });
+const window = new Window({ url: 'https://search.test/en#search?q=Mira' });
 window.scrollTo = () => undefined;
 const globals = {
   window,
@@ -54,6 +64,19 @@ const globals = {
   Element: window.Element,
   HTMLElement: window.HTMLElement,
   Node: window.Node,
+  HTMLInputElement: window.HTMLInputElement,
+  HTMLFormElement: window.HTMLFormElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  Document: window.Document,
+  NodeFilter: window.NodeFilter,
+  ShadowRoot: window.ShadowRoot,
+  DocumentFragment: window.DocumentFragment,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  HTMLTextAreaElement: window.HTMLTextAreaElement,
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   scrollTo: window.scrollTo,
   IS_REACT_ACT_ENVIRONMENT: true,
 };
@@ -63,9 +86,10 @@ for (const [key, value] of Object.entries(globals))
 
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
-const { createMemoryHistory, createRootRouteWithContext, createRouter, Outlet, RouterProvider } =
+const { createMemoryHistory, createRootRouteWithContext, createRouter, RouterProvider, useLocation } =
   await import('@tanstack/react-router');
-const { Route } = await import('../src/routes/search');
+const { SearchOverlay } = await import('../src/search/search-overlay');
+type TestRouter = ReturnType<typeof createRouter>;
 const { sessionQuery } = await import('../src/session/query');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
@@ -91,7 +115,8 @@ const viewer = (subject = 'one', csrfToken: string | null = 'csrf'): BrowserSess
   csrfToken,
 });
 
-const host = document.createElement('main');
+const host = document.createElement('div');
+host.setAttribute('data-search-overlay-results', '');
 document.body.append(host);
 let root: ReturnType<typeof createRoot>;
 
@@ -105,31 +130,29 @@ async function settle(page: SearchPageData) {
   });
 }
 
-async function show(session: BrowserSession, path = '/search?q=Mira', initialPage = unavailable) {
+async function mount(path: string, session: BrowserSession = viewer()) {
   reads.length = 0;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, session);
-  const parent = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Outlet });
-  Route.update({
-    id: '/search',
-    path: '/search',
-    getParentRoute: () => parent,
-    head: () => ({}),
-  } as never);
+  const home = createRootRouteWithContext<{ queryClient: InstanceType<typeof QueryClient> }>()({
+    component: () => {
+      const address = searchOverlayAt(useLocation().publicHref);
+      return address ? (
+        <Suspense fallback={null}>
+          <SearchOverlay address={address} />
+        </Suspense>
+      ) : null;
+    },
+  });
   const router = createRouter({
-    routeTree: parent.addChildren([Route]),
+    routeTree: home,
     context: { queryClient: client },
     history: createMemoryHistory({ initialEntries: [path] }),
-    defaultPendingMs: 0,
-    defaultPendingMinMs: 0,
+    parseSearch,
+    stringifySearch,
   });
-  const loading = router.load();
-  await act(async () => {
-    await Promise.resolve();
-  });
-  if (reads.length) await settle(initialPage);
-  await loading;
-  root ??= createRoot(host);
+  await router.load();
+  root = createRoot(host);
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
@@ -140,6 +163,13 @@ async function show(session: BrowserSession, path = '/search?q=Mira', initialPag
   await act(async () => {
     await Promise.resolve();
   });
+  return { client, router };
+}
+
+async function show(session: BrowserSession, path = '/#search?q=Mira', initialPage = unavailable) {
+  const { client } = await mount(path, session);
+  expect(reads).toHaveLength(1);
+  await settle(initialPage);
   return client;
 }
 
@@ -166,7 +196,7 @@ afterAll(() => {
   }
 });
 
-test('the Search route retires pending Retry focus when the observed session changes', async () => {
+test('the Search overlay retires pending Retry focus when the observed session changes', async () => {
   setLocale('en', { reload: false });
   const client = await show(viewer());
   await retryCurrent();
@@ -183,7 +213,7 @@ test('the exact public Book link survives signed-in reader enrollment', async ()
   const id = '5a522c45-d94f-4d36-8b2a-3ac80d988cff';
   const client = await show(
     { state: 'signed-out', subject: null, csrfToken: null },
-    '/search?q=Mira&type=schema%3ABook',
+    '/#search?q=Mira&type=schema%3ABook',
     {
       ...unavailable,
       type,
@@ -196,7 +226,7 @@ test('the exact public Book link survives signed-in reader enrollment', async ()
       },
     },
   );
-  const selector = `#search-results a[href="/en/subjects/${id}/mira"]`;
+  const selector = `[data-search-results] a[href^="/en/subjects/${id}/mira"]`;
   const link = host.querySelector<HTMLAnchorElement>(selector);
   expect(link?.textContent).toBe('Mira');
   link!.focus();
@@ -209,7 +239,7 @@ test('the exact public Book link survives signed-in reader enrollment', async ()
   expect(reads).toHaveLength(readsBefore);
 });
 
-test('stable session observation recovers focus on the current Refresh action', async () => {
+test('a stable session restores keyboard focus to results after retry', async () => {
   setLocale('en', { reload: false });
   const client = await show(viewer());
   await retryCurrent();
@@ -217,30 +247,29 @@ test('stable session observation recovers focus on the current Refresh action', 
     client.setQueryData(sessionQuery.queryKey, viewer('one', 'rotated'));
   });
   await settle(ready);
-  expect(document.activeElement?.textContent).toBe(m.search_context_refresh());
-
-  await act(async () => root.unmount());
-  root = undefined!;
-  host.replaceChildren();
-  await show(viewer());
-  await retryCurrent();
-  await settle(ready);
-  expect(document.activeElement?.textContent).toBe(m.search_context_refresh());
+  expect(focusedResults()).toBe(true);
 });
 
 test('sign-out retires a retained scoped request and quarantines its late response', async () => {
   setLocale('en', { reload: false });
   const filter = JSON.stringify({ realm: { id: '5a522c45-d94f-4d36-8b2a-3af80d988cff' } });
-  const client = await show(viewer(), `/search?q=Mira&filter=${encodeURIComponent(JSON.stringify(filter))}`);
+  const { client } = await mount(searchOverlayHref('/', new URLSearchParams({ q: 'Mira', filter })));
   expect(reads).toHaveLength(1);
+  const original = reads[0]!;
+  expect(original.params.resourceScope).toEqual({ kind: 'realm', id: '5a522c45-d94f-4d36-8b2a-3af80d988cff' });
 
   await act(async () => {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
   });
-  expect(host.querySelector('[data-search-recovery="session"]')).not.toBeNull();
+  expect(reads).toHaveLength(2);
+  expect(original.reader).toBe(JSON.stringify(['signed-in', 'one']));
+  expect(reads[1]!.reader).toBe(JSON.stringify(['signed-out']));
+  expect(reads[1]!.params).toEqual(original.params);
+  await settle(searchPageForRecovery(searchUnavailablePage(original.params), { status: 'session' }));
 
   const late: SearchPageData = {
     ...ready,
+    queryState: original.params,
     discovery: {
       status: 'ready',
       page: {
@@ -251,8 +280,9 @@ test('sign-out retires a retained scoped request and quarantines its late respon
       },
     },
   };
-  await settle(late);
+  await act(async () => original.resolve(late));
   expect(host.textContent).not.toContain('Mira Reading Room');
+  expect(reads).toHaveLength(2);
   expect(host.querySelector('[data-search-recovery="session"]')).not.toBeNull();
 });
 
@@ -282,5 +312,289 @@ test('mounted Search refresh retires its page and restores focus after a sparse 
   expect(host.querySelector('[data-search-recovery="loading"]')).not.toBeNull();
   await settle(ready);
   expect(host.querySelector('[data-search-coverage]')?.textContent).toContain(m.search_context_unavailable());
-  expect(document.activeElement?.textContent).toBe(m.search_context_refresh());
+  expect(focusedResults()).toBe(true);
+});
+
+function nextRouteResolution(router: TestRouter): Promise<void> {
+  return new Promise((resolve) => {
+    let unsubscribe: () => void = () => {};
+    unsubscribe = router.subscribe('onResolved', () => {
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+
+async function replaceValue(router: TestRouter, article: Element, value: string) {
+  const input = article.querySelector<HTMLTextAreaElement>('textarea')!;
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!;
+  await act(async () => {
+    setter.call(input, value);
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
+  const apply = [...article.querySelectorAll('button')].find(
+    (button) => button.textContent === m.search_input_recovery_apply(),
+  )!;
+  const resolved = nextRouteResolution(router);
+  await act(async () => user.click(apply));
+  await act(async () => resolved);
+  await act(async () => {
+    await Promise.resolve();
+  });
+  await act(async () => {
+    await window.happyDOM.waitUntilComplete();
+  });
+}
+
+async function removeIssue(router: TestRouter, key: string) {
+  const article = host.querySelector(`[data-search-input-key="${key}"]`)!;
+  const button = [...article.querySelectorAll('button')].find(
+    (candidate) => candidate.textContent === m.search_input_restart_first_window(),
+  )!;
+  const resolved = nextRouteResolution(router);
+  await act(async () => user.click(button));
+  await act(async () => resolved);
+  await act(async () => {
+    await Promise.resolve();
+  });
+}
+
+test('the Search overlay retains multiple errors and a protected filter through correction, Back and reload', async () => {
+  setLocale('en', { reload: false });
+  const params = new URLSearchParams();
+  params.append('language', 'ja');
+  params.append('language', 'bad_tag');
+  params.append('language', 'zh-Hant');
+  params.append('kinds', 'schema:Book');
+  params.append('kinds', 'catalogue:Atlas');
+  params.append('f.schema:genre', 'mystery');
+  params.append('f.schema:genre', 'mystery');
+  params.set('sort', 'popular');
+  params.set('cursor', 'opaque'.repeat(900));
+  params.set('condition', '{bad json');
+  params.set(
+    'filter',
+    JSON.stringify({
+      and: [
+        { realm: { id: '018f0000-0000-7000-8000-00a000000001' } },
+        { statement: { property: 'schema:genre', in: ['fantasy'] } },
+      ],
+    }),
+  );
+  const { router } = await mount(searchOverlayHref('/?cursor=host', params));
+  const current = () => parseSearch(searchOverlayAt(router.state.location.publicHref)!.search);
+  expect(reads).toHaveLength(0);
+  for (const key of ['language', 'sort', 'condition', 'cursor'])
+    expect(host.querySelector(`[data-search-input-key="${key}"]`)).not.toBeNull();
+  expect(host.querySelector('[data-search-input-key="filter"]')).toBeNull();
+  expect(current().filter).toBe(params.get('filter'));
+  expect(host.contains(document.activeElement)).toBe(false);
+
+  const languageIssue = host.querySelector('[data-search-input-key="language"][data-search-input-occurrence="1"]')!;
+  await replaceValue(router, languageIssue, 'fr');
+  expect(reads).toHaveLength(0);
+  expect(current().language).toEqual(['ja', 'fr', 'zh-Hant']);
+  expect(current().kinds).toEqual(['schema:Book', 'catalogue:Atlas']);
+  expect(current()['f.schema:genre']).toEqual(['mystery', 'mystery']);
+  expect(current().filter).toBe(params.get('filter'));
+  const firstRemainingInput = host.querySelector('[data-search-input-first] button');
+  expect(firstRemainingInput).not.toBeNull();
+  expect(document.activeElement === firstRemainingInput).toBe(true);
+  expect(current().cursor).toBeUndefined();
+  expect(router.state.location.search.cursor).toBe('host');
+
+  router.history.back();
+  await act(async () => {
+    await router.load();
+    await Promise.resolve();
+  });
+  const returnedLanguage = host.querySelector<HTMLTextAreaElement>(
+    '[data-search-input-key="language"][data-search-input-occurrence="1"] textarea',
+  )!;
+  expect(returnedLanguage.value).toBe('bad_tag');
+  expect(document.activeElement !== returnedLanguage).toBe(true);
+  expect(reads).toHaveLength(0);
+
+  await removeIssue(router, 'cursor');
+  const languageAgain = host.querySelector('[data-search-input-key="language"][data-search-input-occurrence="1"]')!;
+  await replaceValue(router, languageAgain, 'zh-CN');
+  const orderIssue = host.querySelector('[data-search-input-key="sort"]')!;
+  await replaceValue(router, orderIssue, 'rating');
+  const conditionIssue = host.querySelector('[data-search-input-key="condition"]')!;
+  await replaceValue(
+    router,
+    conditionIssue,
+    JSON.stringify({ statement: { property: 'schema:genre', in: ['mystery'] } }),
+  );
+  expect(
+    Array.from(
+      host.querySelectorAll<HTMLElement>('[data-search-input-key]'),
+      (element) => element.dataset.searchInputKey,
+    ),
+  ).toEqual([]);
+  expect(reads).toHaveLength(1);
+  expect(reads[0]?.params.languages).toEqual(['ja', 'zh-CN', 'zh-Hant']);
+  expect(reads[0]?.params.kinds).toEqual(['schema:Book', 'catalogue:Atlas']);
+  expect(reads[0]?.params.facets['schema:genre']).toEqual(['mystery', 'mystery']);
+  expect(reads[0]?.params.resourceScope).toEqual({ kind: 'realm', id: '018f0000-0000-7000-8000-00a000000001' });
+
+  const repairedAddress = router.state.location.publicHref;
+  await act(async () => root!.unmount());
+  root = undefined!;
+  host.replaceChildren();
+  await mount(repairedAddress);
+  expect(reads).toHaveLength(1);
+  expect(host.querySelector('[data-search-input-recovery]')).toBeNull();
+});
+
+test('over-budget visits hide the submitted payload and offer only an explicit request restart', async () => {
+  setLocale('en', { reload: false });
+  const payload = 'payload-secret-'.repeat(9000);
+  const { router } = await mount(searchOverlayHref('/', new URLSearchParams({ q: payload })));
+  expect(reads).toHaveLength(0);
+  expect(host.textContent).toContain(m.search_input_recovery_over_budget());
+  expect(host.textContent).not.toContain('payload-secret');
+  const restart = host.querySelector<HTMLButtonElement>('[data-search-input-restart]')!;
+  const resolved = nextRouteResolution(router);
+  await act(async () => user.click(restart));
+  await act(async () => resolved);
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(reads).toHaveLength(1);
+  expect(host.querySelector('[data-search-input-recovery]')).toBeNull();
+});
+
+async function showKinds() {
+  const request = reads.at(-1)!.params;
+  await settle({
+    ...searchUnavailablePage(request, conditionMetadata(release.release)),
+    recovery: { status: 'ready' },
+    discovery: {
+      status: 'ready',
+      page: {
+        ...discoveryExample,
+        applicability: { type: 'partial', statement: 'partial' },
+        next: 'signed-next+/=',
+        kinds: { ...discoveryExample.kinds, next: 'signed-kind-page+/=' },
+      },
+    },
+  });
+}
+
+function kindLink(label: string) {
+  return [...host.querySelectorAll<HTMLAnchorElement>('nav[aria-labelledby] a')].find(
+    (link) => link.textContent === label,
+  )!;
+}
+
+test('an exact kind replaces a mixed selection without losing repeated inputs or moving the host cursor', async () => {
+  setLocale('en', { reload: false });
+  const params = new URLSearchParams({
+    q: '  Mira | 星 + / =  ',
+    type: 'schema:CreativeWork',
+    filter: JSON.stringify({ not: { type: { in: ['schema:Movie'] } } }),
+    condition: JSON.stringify({ type: { in: ['schema:Book'] } }),
+    'r.schema:datePublished': JSON.stringify({ gte: 1900 }),
+    cursor: 'signed-result+/=',
+    sort: 'rating',
+  });
+  for (const tag of ['ja', 'en']) params.append('language', tag);
+  for (const genre of ['fiction', 'science + / =']) params.append('f.schema:genre', genre);
+  for (const kind of ['schema:Book', 'catalogue:Atlas']) params.append('kinds', kind);
+  const path = searchOverlayHref('/?cursor=host', params);
+  const { router } = await mount(path);
+  expect(reads).toHaveLength(1);
+  await showKinds();
+  const original = reads[0]!.params;
+  const all = kindLink(m.search_kind_navigation_all());
+  const nav = all.closest('nav')!;
+  expect(nav.querySelector('[aria-current]')).toBeNull();
+  expect(kindLink('catalogue:Atlas').closest('details')).toBeNull();
+  const descriptions = nav
+    .getAttribute('aria-describedby')!
+    .split(' ')
+    .map((id) => document.getElementById(id)!.textContent);
+  expect(descriptions).toContain(m.search_kind_navigation_selected({ kinds: 'Book, catalogue:Atlas' }));
+  expect(descriptions).toContain(m.search_kind_navigation_more());
+
+  const account = kindLink('Account');
+  const target = new URL(account.href);
+  expect(target.searchParams.get('cursor')).toBe('host');
+  const destination = new URLSearchParams(searchOverlayAt(target.href)!.search);
+  expect(destination.has('cursor')).toBe(false);
+  expect(destination.getAll('kinds')).toEqual(['account']);
+  for (const key of new Set(params.keys())) {
+    if (key !== 'cursor' && key !== 'kinds') expect(destination.getAll(key)).toEqual(params.getAll(key));
+  }
+
+  // Prevent native navigation only after the router has had a chance to intercept the modified click.
+  let intercepted: boolean | undefined;
+  document.addEventListener(
+    'click',
+    (event) => {
+      intercepted = event.defaultPrevented;
+      event.preventDefault();
+    },
+    { once: true },
+  );
+  await act(async () => {
+    account.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+  });
+  expect(intercepted).toBe(false);
+  expect(reads).toHaveLength(1);
+  const resolved = nextRouteResolution(router);
+  account.focus();
+  await act(async () => user.keyboard('{Enter}'));
+  await act(async () => resolved);
+  expect(reads).toHaveLength(2);
+  expect(reads[1]!.params).toEqual({ ...original, cursor: undefined, kinds: ['account'] });
+  await showKinds();
+  expect(kindLink('Account').getAttribute('aria-current')).toBe('page');
+  expect(kindLink(m.search_kind_navigation_all()).hasAttribute('aria-current')).toBe(false);
+
+  router.history.back();
+  await act(async () => {
+    await router.load();
+  });
+  expect(parseSearch(searchOverlayAt(router.state.location.publicHref)!.search)).toEqual(parseSearch('?' + params));
+  expect(router.state.location.search.cursor).toBe('host');
+});
+
+test('result kinds stay in the filter draft until Apply and retain the independent Book type through continuation', async () => {
+  setLocale('en', { reload: false });
+  const params = new URLSearchParams({ q: 'reading', type: 'schema:Book', language: 'ja', cursor: 'signed+/=' });
+  const { router } = await mount(searchOverlayHref('/', params, true));
+  await showKinds();
+  const panel = host.querySelector<HTMLElement>('[role="region"][aria-label="Filters"]')!;
+  const typeLabel = [...panel.querySelectorAll('label')].find((label) => label.textContent === m.search_subject_type())!;
+  const subjectType = document.getElementById(typeLabel.htmlFor);
+  expect(selectValue(subjectType)).toBe('schema:Book');
+  const disclosure = [...panel.querySelectorAll('summary')].find(
+    (node) => node.textContent === m.search_choose_kinds(),
+  )!;
+  await act(async () => user.click(disclosure));
+  const account = panel.querySelector<HTMLInputElement>('input[name="kinds"][value="account"]')!;
+  expect(account.getAttribute('aria-label')).toBe(m.search_kind_choice({ value: 'Account' }));
+  await act(async () => user.click(account));
+  expect(account.checked).toBe(true);
+  expect(selectValue(subjectType)).toBe('schema:Book');
+  expect(reads).toHaveLength(1);
+  const resolved = nextRouteResolution(router);
+  await act(async () => user.click(panel.querySelector<HTMLButtonElement>('button[type="submit"]')!));
+  await act(async () => resolved);
+  expect(reads).toHaveLength(2);
+  expect(reads[1]!.params).toMatchObject({
+    query: 'reading',
+    languages: ['ja'],
+    kinds: ['account'],
+    type: 'schema:Book',
+  });
+  expect(reads[1]!.params.cursor).toBeUndefined();
+  await showKinds();
+  const next = host.querySelector<HTMLAnchorElement>('[data-window-action="next"]')!;
+  const continuation = new URLSearchParams(searchOverlayAt(next.href)!.search);
+  expect(continuation.getAll('kinds')).toEqual(['account']);
+  expect(continuation.get('type')).toBe('schema:Book');
+  expect(continuation.get('cursor')).toBe('signed-next+/=');
 });

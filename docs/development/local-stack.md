@@ -342,9 +342,9 @@ bun services/auth/scripts/dev-stack.ts walk -- <command...>
    exits, so a native host registration timeout or worker database blip does not tear down the stack. Teardown SIGKILLs
    a stack process that ignores SIGTERM, then docker-kills and `docker rm -f -v` this task's containers with a bounded
    wait. Its output goes to `.temp/walk/<task>/stack.log` with the owner process identity.
-4. Runs `<command>` in the caller's directory with the stack's names, ports and origins. Inside that command, run
-   `bun services/auth/scripts/dev-stack.ts persona`, load its private `seed.env`, then run
-   `bun scripts/datasets/cross-media-seed.ts --dev`, as described in [Seeded journey walks](#seeded-journey-walks).
+4. Runs `<command>` in the caller's directory with the stack's names, ports and origins. For a seeded walk
+   the host has already provisioned the developer and reset the seed journals for the new database.
+   [Seeded journey walks](#seeded-journey-walks) use the host's private `seed.env`.
    Ratings/reviews journeys run from `apps/web` so root Bun preloads cannot redirect them.
 5. Stops the processes, removes the stack's containers and volumes, and releases the slot when the command ends or the
    attempt receives SIGHUP, SIGINT or SIGTERM. A stack left by a killed attempt is removed when the same task next
@@ -477,14 +477,17 @@ controller-owned stack, browser and persona handles, then record the source revi
 actual native identities. Missing credentials, private exports or required seeded roles are setup inputs for the
 controller. Keep actual doctor volumes and live process and browser sessions. Use `127.0.0.1` throughout.
 
-Inside `<command>`, wait until identity-epoch topology remaining is zero, provision with
-`bun services/auth/scripts/dev-stack.ts persona` and seed with
-`bun scripts/datasets/cross-media-seed.ts --dev` after loading the private `seed.env` that persona wrote. Seed
-import writes racing unfinished 4096-home bootstrap answered `503 semantic_not_ready` on
-`POST /v1/subjects:batchWrite`. Do not run
-`task seed:dev` or `task dev:persona` inside a walk: those depend on `dev:infra` and would start the default-port
-stack beside the admitted slot. Ordinary member personas use actual signup; privileged roles come from native
-admission. Browser launch sets `TMPDIR` to a short root such as `/tmp/rw` when the inherited root is missing, so
+For Home, Search, Content, ratings, VN and Commerce visits that need search publication, use full-effect mode
+(`REZICS_WALK_DEFER_FRONTENDS=0`). The host brings up Auth pages and Kernel before the work begins.
+Wait until identity-epoch topology remaining reaches zero before `bun scripts/datasets/cross-media-seed.ts --dev`.
+[Web walk setup](../../apps/web/scripts/walk-showcase.ts) reads the host's private `seed.env` and uses the
+registered issuer. Repeating the persona command prints development credentials. The standalone development
+tasks also start their own default-port infrastructure. Use the account and services already in the admitted slot.
+
+Use [served account pages](../../apps/web/scripts/walk-website-browser.ts) for reader visits. For independent
+API observations the [local Website client](../../apps/web/scripts/walk-website.ts) obtains the registered grant
+and checks the account against the sign-in proof. Keep credentials, cookies and callback URLs out of evidence.
+Ordinary accounts use signup. Native admission determines privileged roles. Browser launch sets `TMPDIR` to a short root such as `/tmp/rw` when the inherited root is missing, so
 Chromium Unix socket paths fit; the controller supplies a healthy connector if that root is unavailable.
 
 Execute real pages through the production BFF, API and native commands for every served persona. Trace and repair

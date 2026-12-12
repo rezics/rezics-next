@@ -1,3 +1,4 @@
+import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -57,7 +58,7 @@ test('additional Recipe rows orient keyboard additions by identity and reject wi
   const keptField = 'schema:recipeIngredient';
   const withdrawn = initial.fields.find((field) => field !== keptField)!;
   const replacement = initial.fields.find((field) => field !== keptField && field !== withdrawn)!;
-  const name = (field: string) => initial.release.properties[field]!.labels.en;
+  const name = (field: string) => initial.release.properties[field]!.labels.en!;
   const show = (node: ReactNode, ready = true) =>
     act(async () =>
       root.render(
@@ -75,9 +76,9 @@ test('additional Recipe rows orient keyboard additions by identity and reject wi
     for (let attempt = 0; attempt < 100 && !predicate(); attempt++) await settle();
     expect(predicate()).toBe(true);
   };
-  const chooser = () => within(host).getByRole('combobox', { name: m.character_add_fact() }) as HTMLSelectElement;
+  const chooser = () => within(host).getByRole('combobox', { name: m.character_add_fact() });
   const click = async (name: string) => act(async () => user.click(within(host).getByRole('button', { name })));
-  const select = async (field: string) => act(async () => user.selectOptions(chooser(), field));
+  const select = (field: string) => chooseSelect(chooser(), name(field));
   const add = () => within(host).getByRole('button', { name: m.correction_add() }) as HTMLButtonElement;
   const ingredientRows = () =>
     within(host)
@@ -123,14 +124,13 @@ test('additional Recipe rows orient keyboard additions by identity and reject wi
       expect(rows[count - 1]!.contains(window.document.activeElement)).toBe(true);
       expect(window.document.activeElement?.matches('input,select,textarea,button')).toBe(true);
       expect(first.contains(window.document.activeElement)).toBe(false);
-      expect(chooser().value).toBe('');
+      expect(selectValue(chooser())).toBe('');
     }
     expect(within(first).getByRole('textbox', { name: m.correction_value() })).toHaveValue('200 g lentils');
     await select(keptField);
-    const moved = queuedAdd();
     add().focus();
     await act(async () => {
-      moved();
+      add().click();
       outside.focus();
       add().focus();
     });
@@ -138,6 +138,7 @@ test('additional Recipe rows orient keyboard additions by identity and reject wi
     expect(window.document.activeElement).toBe(add());
     expect(fixture.calls).toHaveLength(callsBeforeAdd);
     await select(withdrawn);
+    const withdrawnAdd = queuedAdd();
 
     fixture.release.types['schema:Recipe']!.properties = fixture.release.types['schema:Recipe']!.properties.filter(
       (field) => field !== withdrawn,
@@ -147,8 +148,8 @@ test('additional Recipe rows orient keyboard additions by identity and reject wi
     await until(() => host.textContent!.includes(m.correction_stale()));
     expect(window.document.activeElement).toBe(chooser());
 
-    expect(chooser().value).toBe('');
-    expect([...chooser().options].some((option) => option.value === withdrawn)).toBe(false);
+    expect(selectValue(chooser())).toBe('');
+    expect((await selectOptions(chooser())).map((item) => item.textContent)).not.toContain(name(withdrawn));
     const addButton = within(host).getByRole('button', { name: m.correction_add() }) as HTMLButtonElement;
     expect(addButton.disabled).toBe(true);
     expect(ingredientRows()).toHaveLength(4);
@@ -157,16 +158,14 @@ test('additional Recipe rows orient keyboard additions by identity and reject wi
     expect(within(first).getByRole('textbox', { name: m.correction_language() })).toHaveValue('en');
     expect(within(terms).getAllByRole('group', { name: m.catalogue_create_language() })).toHaveLength(2);
     expect(within(japanese).getByRole('textbox', { name: m.catalogue_create_label() })).toHaveValue('レンズ豆のスープ');
-    const reactKey = Object.keys(addButton).find((key) => key.startsWith('__reactProps$'))!;
-    const onClick = (Reflect.get(addButton, reactKey) as { onClick: () => void }).onClick;
-    await act(async () => onClick());
+    await act(async () => withdrawnAdd());
     expect(within(host).queryByRole('heading', { name: name(withdrawn), level: 2 })).toBeNull();
     expect(window.document.activeElement).toBe(chooser());
 
     await select(replacement);
     await click(m.correction_add());
     expect(within(host).getAllByRole('heading', { name: name(replacement), level: 2 })).toHaveLength(1);
-    expect(chooser().value).toBe('');
+    expect(selectValue(chooser())).toBe('');
     await select(keptField);
     add().focus();
     const retired = queuedAdd();

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { CollectionTypeOption } from '../collection-presentation';
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { ReleasedTypeChoices } from '../collection-presentation-review/type-options';
 
 import { EvidenceDetails } from '../archive-progress-recovery/review';
@@ -28,28 +29,30 @@ function sourceText(source: RecoveryStatus['presentation']['source']): string {
 }
 
 /** Show sealed identity directly. Current release labels cannot rename an earlier review or effect. */
-export function RecoveryPresentationSummary({
+function RecoveryPresentationSummary({
   choice,
 }: {
   choice: Pick<RecoveryStatus['presentation'], 'kind' | 'source' | 'releaseDigest'>;
 }) {
   return (
-    <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2" data-recovery-presentation-choice>
-      <div className="grid min-w-0 gap-1">
-        <dt className="font-medium">{m.library_archive_recovery_presentation_kind()}</dt>
-        <dd className="h-auto [overflow-wrap:anywhere]">{choice.kind ?? m.library_collection_mixed_label()}</dd>
-      </div>
-      <div className="grid min-w-0 gap-1">
-        <dt className="font-medium">{m.library_archive_recovery_presentation_source()}</dt>
-        <dd>{sourceText(choice.source)}</dd>
-      </div>
-      <div className="grid min-w-0 gap-1 sm:col-span-2">
-        <dt className="font-medium">{m.library_archive_recovery_presentation_release()}</dt>
-        <dd className="h-auto [overflow-wrap:anywhere]">
-          {choice.releaseDigest ?? m.library_archive_recovery_presentation_no_release()}
-        </dd>
-      </div>
-    </dl>
+    <div className="min-w-0 text-sm" data-recovery-presentation-choice>
+      <dl className="grid gap-3 sm:grid-cols-2">
+        <div className="min-w-0 space-y-1">
+          <dt className="font-medium">{m.library_archive_recovery_presentation_kind()}</dt>
+          <dd className="[overflow-wrap:anywhere]">{choice.kind ?? m.library_collection_mixed_label()}</dd>
+        </div>
+        <div className="min-w-0 space-y-1">
+          <dt className="font-medium">{m.library_archive_recovery_presentation_source()}</dt>
+          <dd>{sourceText(choice.source)}</dd>
+        </div>
+      </dl>
+      {choice.releaseDigest ? (
+        <details>
+          <LibraryDisclosureSummary>{m.library_archive_recovery_presentation_release()}</LibraryDisclosureSummary>
+          <code className="break-all">{choice.releaseDigest}</code>
+        </details>
+      ) : null}
+    </div>
   );
 }
 
@@ -177,7 +180,7 @@ export function RecoveryPresentationOutcome({ presentation }: { presentation: Re
         {m.library_archive_recovery_presentation_result()}
       </h3>
       <p role="status">{outcomeText(presentation.state)}</p>
-      <RecoveryPresentationSummary choice={presentation} />
+      {presentation.source !== null ? <RecoveryPresentationSummary choice={presentation} /> : null}
       {presentation.state === 'unsupported_or_stale' ? (
         <p className="text-sm">{m.library_archive_recovery_presentation_stale_help()}</p>
       ) : null}

@@ -40,10 +40,6 @@ import type { LibraryScoreQuestion, LibraryViewerFacts } from './score';
 export type LibraryEntryStateRead = string;
 export const PERSONAL_SHELF_PAGE_LIMIT = 20;
 
-export function libraryEntryStateLabel(state: LibraryEntryStateRead, locale?: string): string {
-  return locale === undefined ? m.library_other() : m.library_other({}, { locale: locale as Locale });
-}
-
 export type PersonalLibraryEntry = {
   facts?: ShelfFacts;
   workContext?: ShelfWorkContext | null;
@@ -304,7 +300,7 @@ export function presentLibraryStateLabels(
   locale: string,
 ): PersonalLibraryView {
   if (!view.signedIn) return view;
-  const other = libraryEntryStateLabel('', locale);
+  const other = m.library_other({}, { locale: locale as Locale });
   return {
     ...view,
     ...(view.state

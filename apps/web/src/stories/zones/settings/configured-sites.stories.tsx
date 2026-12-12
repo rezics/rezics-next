@@ -80,6 +80,10 @@ export const UnsavedPathReturn = {
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     const canvas = within(canvasElement);
     const pages = within(await canvas.findByRole('region', { name: m.zone_editor_pages() }));
+    expect(pages.queryByRole('textbox', { name: m.zone_editor_route() })).toBeNull();
+    expect(pages.getByRole('textbox', { name: m.zone_editor_new_route() })).toHaveAccessibleDescription(
+      m.zone_editor_route_help(),
+    );
     await userEvent.click(pages.getByRole('combobox', { name: m.zone_editor_page() }));
     await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'guide' }));
     const path = pages.getByRole('textbox', { name: m.zone_editor_route() });

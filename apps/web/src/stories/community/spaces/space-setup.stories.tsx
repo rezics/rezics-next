@@ -24,7 +24,9 @@ export const NewCommunity: Story = {
     const view = within(main);
     await view.findByRole('heading', { level: 1, name: m.realm_setup_create_realm() });
     await expect(await view.findByRole('button', { name: m.realm_setup_create_realm() })).toBeDisabled();
-    await expect(view.getByText(m.realm_setup_title_hint())).toBeVisible();
+    await expect(view.getByRole('radio', { name: m.realm_setup_protected() })).toHaveAccessibleDescription(
+      m.realm_setup_protected_hint(),
+    );
     await expect(view.getByRole('link', { name: m.realms_heading() })).toHaveAttribute(
       'href',
       `/${getLocale()}/realms`,
@@ -226,7 +228,7 @@ export const AddressOnly: Story = {
     await expect(view.queryByRole('searchbox')).toBeNull();
     await expect(view.queryByRole('button', { name: m.realm_setup_save_settings() })).toBeNull();
     await expect(view.queryByRole('button', { name: m.realm_setup_create_realm() })).toBeNull();
-    await expect(view.getByText(m.realm_setup_realm_hint())).not.toBeVisible();
+    await expect(view.queryByText(m.realm_setup_protected_hint())).toBeNull();
   },
 };
 

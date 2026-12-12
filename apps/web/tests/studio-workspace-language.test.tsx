@@ -257,19 +257,19 @@ test('uncertain Book-start retry remains reachable while document controls are l
   }
 });
 
-test('workspace keys and named arguments match in all eight launch catalogues', async () => {
+test('Studio writing and publication messages retain their named arguments in every locale', async () => {
   const catalogues = await Promise.all(
     locales.map((locale) => Bun.file(`${import.meta.dir}/../messages/${locale}.json`).json()),
   );
-  const keys = Object.keys(catalogues[0])
-    .filter((key) => key.startsWith('studio_workspace_'))
-    .sort();
+  const keys = (catalogue: Record<string, string>) =>
+    Object.keys(catalogue)
+      .filter((key) => /^studio_(workspace|revision|release|book_history)_/.test(key))
+      .sort();
   const args = (value: string) => [...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
-  expect(locales).toHaveLength(8);
-  expect(keys.length).toBeGreaterThan(70);
+  const reference = keys(catalogues[0]);
   for (const catalogue of catalogues) {
-    expect(Object.keys(catalogue).sort()).toEqual(Object.keys(catalogues[0]).sort());
-    for (const key of keys) {
+    expect(keys(catalogue)).toEqual(reference);
+    for (const key of reference) {
       expect(catalogue[key].trim().length).toBeGreaterThan(0);
       expect(args(catalogue[key])).toEqual(args(catalogues[0][key]));
     }

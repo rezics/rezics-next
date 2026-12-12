@@ -26,9 +26,11 @@ export function ArchiveIntake({
               ? m.library_archive_recovery_restart_original()
               : m.library_archive_use_completed_export()}
           </Button>
-          <p className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">
-            {tooLarge ? m.library_archive_progress_oversize() : m.library_archive_completed_export_help()}
-          </p>
+          {source === 'completed' ? (
+            <p className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">
+              {tooLarge ? m.library_archive_progress_oversize() : m.library_archive_completed_export_help()}
+            </p>
+          ) : null}
         </div>
       ) : null}
       {children}

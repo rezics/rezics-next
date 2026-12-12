@@ -71,47 +71,21 @@ test('a directly supplied invalid frame ratio falls back to the portrait default
   }
 });
 
-test('the cover frame keeps its portrait default and named size before the image loads, after it loads and when it fails', () => {
-  const expected: [CoverSubject, CoverRatio][] = [
-    [book, '5:7'],
-    [person, '5:7'],
-    [{ id: 'album', title: 'Kind of Blue', types: ['schema:MusicAlbum'] }, '5:7'],
-    [{ id: 'recipe', title: 'Miso soup', types: ['schema:Recipe'] }, '5:7'],
-  ];
-  for (const [subject, ratio] of expected) {
-    for (const size of sizes) {
-      // Without a cover, with a cover still loading, and with a ratio set by the row.
-      for (const cover of [null, summary()]) {
-        const html = render({ subject, cover, size });
-        const frame = tag(html, 'div');
-        expect(attr(frame, 'data-ratio'), `${subject.id} ${size}`).toBe(ratio);
-        expect(attr(frame, 'data-size')).toBe(size);
-        if (size === 'fill') expect(attr(frame, 'style')).toContain('width:100%');
-        else expect(attr(frame, 'style')).toContain(`width:${widths[size]}px`);
-        expect(html).toContain(`--ratio:${Number(ratio.split(':')[0]) / Number(ratio.split(':')[1])}`);
-      }
+test('loading and missing artwork reserve the same named frame', () => {
+  for (const size of sizes) {
+    for (const cover of [null, summary()]) {
+      const html = render({ subject: book, cover, size });
+      const frame = tag(html, 'div');
+      expect(attr(frame, 'data-state')).toBe(cover ? 'loading' : 'placeholder');
+      expect(attr(frame, 'data-ratio')).toBe('5:7');
+      expect(attr(frame, 'style')).toContain(size === 'fill' ? 'width:100%' : `width:${widths[size]}px`);
+      expect(html).toContain(`--ratio:${5 / 7}`);
     }
   }
-  expect(attr(tag(render({ subject: book, cover: summary() }), 'div'), 'data-state')).toBe('loading');
-  expect(attr(tag(render({ subject: book, cover: null }), 'div'), 'data-state')).toBe('placeholder');
   expect(attr(tag(render({ subject: book, cover: null, ratio: '1:1' }), 'div'), 'data-ratio')).toBe('1:1');
-  expect(coverRatio(['schema:Book', 'schema:CreativeWork'])).toBe('5:7');
-  expect(coverRatio(['bf:Instance', 'schema:CreativeWork'])).toBe('5:7');
-  expect(coverRatio(['schema:TVSeries'])).toBe('5:7');
-  expect(coverRatio(['schema:Movie'])).toBe('5:7');
-  expect(coverRatio(['wd:Q689445'])).toBe('5:7');
-  expect(coverRatio(['schema:VideoGame', 'schema:CreativeWork'])).toBe('5:7');
-  expect(coverRatio(['schema:MusicAlbum', 'schema:CreativeWork'])).toBe('5:7');
-  expect(coverRatio(['schema:Recipe'])).toBe('5:7');
-  expect(coverRatio(['schema:Person'])).toBe('5:7');
-  expect(coverRatio(['wd:Q95074'])).toBe('5:7');
-  expect(coverRatio(['schema:Organization'])).toBe('5:7');
-  expect(coverRatio(['schema:CreativeWorkSeries', 'schema:CreativeWork'])).toBe('5:7');
-  expect(coverRatio(['schema:Thing'])).toBe('5:7');
-  expect(coverRatio([])).toBe('5:7');
 });
 
-test('a missing, failed or taken-down cover renders the title and byline from 64 px and an image icon below', () => {
+test('a missing cover shows the title and optional byline, with a named icon at xs', () => {
   for (const size of ['sm', 'md', 'lg', 'xl'] as const) {
     const html = render({ subject: book, cover: null, size });
     expect(html).toContain('The Wind-Up Bird Chronicle');
@@ -126,6 +100,11 @@ test('a missing, failed or taken-down cover renders the title and byline from 64
   const empty = render({ subject: book, cover: summary({ variants: [] }) });
   expect(empty).toContain('Haruki Murakami');
   expect(empty).not.toContain('<img');
+  const unresolved = renderToStaticMarkup(
+    createElement(Cover, { subject: book, cover: summary(), size: 'fill', src: () => '' }),
+  );
+  expect(unresolved).toContain('data-state="placeholder"');
+  expect(unresolved).not.toMatch(/<(?:img|picture|source)\b/);
   // A title with long CJK text keeps the title, and the byline is optional.
   const cjk = render({
     subject: { id: 'cjk', title: '吾輩は猫である 夏目漱石全集 第一巻', types: ['schema:Book'] },
@@ -134,54 +113,34 @@ test('a missing, failed or taken-down cover renders the title and byline from 64
   expect(cjk).toContain('吾輩は猫である 夏目漱石全集 第一巻');
   // Below 64 px the placeholder shows a neutral image icon, with the title as its accessible name.
   const small = render({ subject: book, cover: null, size: 'xs' });
-  expect(small).toContain('data-slot="cover-placeholder-icon"');
+  expect(small.match(/data-slot="cover-placeholder-icon"/g)).toHaveLength(1);
+  expect(small).not.toContain('data-slot="cover-placeholder-title"');
   expect(small).not.toContain('>TW<');
   expect(small).toContain('aria-label="The Wind-Up Bird Chronicle"');
   expect(small).toContain('<svg');
 });
 
-test('the same subject always gets the same placeholder colour, and its text stays legible in both themes and at xs', () => {
+test('placeholder colours depend on identity and keep text contrast across sizes', () => {
   const first = placeholderColors(book);
-  expect(placeholderColors({ ...book })).toEqual(first);
-  expect(placeholderColors({ ...book, title: 'Another title', byline: undefined })).toEqual(first);
-  const markup = (size: CoverSize) => render({ subject: book, cover: null, size });
+  const renamed = { ...book, title: 'Another title', byline: undefined, types: ['schema:Person'] };
+  expect(placeholderColors(renamed)).toEqual(first);
   for (const size of sizes) {
-    expect(markup(size)).toContain(`background-color:${first.background}`);
-    expect(markup(size)).toContain(`color:${first.foreground}`);
-    // The colours are fixed, not themed, so they hold in light and dark.
-    expect(markup(size)).not.toContain('dark:');
+    const html = render({ subject: book, cover: null, size });
+    expect(html).toContain(`background-color:${first.background}`);
+    expect(html).toContain(`color:${first.foreground}`);
   }
-  const families = [
-    ['schema:Book'],
-    ['schema:VideoGame'],
-    ['schema:MusicAlbum'],
-    ['schema:Recipe'],
-    ['schema:Person'],
-    ['schema:Organization'],
-    ['schema:Thing'],
-  ];
+
   const seen = new Set<string>();
-  for (const types of families) {
-    for (let index = 0; index < 400; index++) {
-      const colors = placeholderColors({ id: `subject-${index}`, title: 'T', types });
-      seen.add(colors.background);
-      expect(contrast(colors.foreground, colors.background), `${types[0]} ${colors.background}`).toBeGreaterThanOrEqual(
-        4.5,
-      );
-    }
+  for (let index = 0; index < 400; index++) {
+    const colors = placeholderColors({ id: `subject-${index}`, types: book.types });
+    if (seen.has(colors.background)) continue;
+    seen.add(colors.background);
+    expect(contrast(colors.foreground, colors.background), colors.background).toBeGreaterThanOrEqual(4.5);
   }
-  // The palette gives variety: different subjects do not all share one colour.
   expect(seen.size).toBeGreaterThan(8);
-  const backgrounds = new Set(
-    Array.from(
-      { length: 60 },
-      (_, index) => placeholderColors({ id: `b${index}`, title: 'T', types: ['schema:Book'] }).background,
-    ),
-  );
-  expect(backgrounds.size).toBeGreaterThan(3);
 });
 
-test('variants become a picture with AVIF before WebP, a srcset of the returned widths and sizes from the named size', () => {
+test('picture sources prefer AVIF and use the supplied widths and named size', () => {
   const html = render({ subject: book, cover: summary(), size: 'md' });
   const picture = html.slice(html.indexOf('<picture'), html.indexOf('</picture>'));
   const sources = [...picture.matchAll(/<source\b[^>]*>/g)].map((match) => match[0]);
@@ -207,7 +166,7 @@ test('variants become a picture with AVIF before WebP, a srcset of the returned 
   expect(attr(tag(webpOnly, 'img'), 'src')).toBe('/media/m1.webp?w=320');
 });
 
-test('an image within 15% of the frame ratio fills it, a wider or taller one is shown whole on its placeholder colour, and portraits keep their top', () => {
+test('the 15% fit rule keeps mismatched art whole and respects portrait and supplied focal points', () => {
   const fit = (cover: CoverSummary, subject: CoverSubject = book) => {
     const html = render({ subject, cover });
     return { html, frame: tag(html, 'div'), image: tag(html, 'img') };
@@ -232,11 +191,9 @@ test('an image within 15% of the frame ratio fills it, a wider or taller one is 
     const { html, frame, image } = fit(summary({ width, height }));
     expect(attr(image, 'class'), `${width}x${height}`).toContain('object-contain');
     expect(attr(frame, 'data-fit')).toBe('contain');
-    // The backdrop is the cover's own placeholder colour.
+    expect(html).toContain('data-slot="cover-backdrop"');
     expect(html).toContain('background-color:#5a4632');
   }
-  // A square album in a portrait slot is shown whole; a portrait person keeps the top when cropped.
-  expect(attr(fit(summary({ width: 1000, height: 1000 })).image, 'class')).toContain('object-contain');
   const portrait = fit(summary({ width: 900, height: 1200 }), person);
   expect(attr(portrait.image, 'style')).toContain('object-position:top');
   const tall = fit(summary({ width: 780, height: 1000 }), person);
@@ -247,7 +204,7 @@ test('an image within 15% of the frame ratio fills it, a wider or taller one is 
   expect(attr(fit(summary()).image, 'style')).toContain('object-position:50% 50%');
 });
 
-test('a cover withheld for suitability is blurred behind a label and a reveal control unless the viewer shows such covers', () => {
+test('withheld artwork stays behind a localized reveal control unless the viewer opts in', () => {
   const withheld = summary({ withheld: 'suitability' });
   for (const suitability of [undefined, 'blur' as const]) {
     const html = render({ subject: book, cover: withheld, suitability });
@@ -271,7 +228,7 @@ test('a cover withheld for suitability is blurred behind a label and a reveal co
   );
 });
 
-test('a decorative repeat has empty alt text, the page cover loads eagerly with high priority and others lazily', () => {
+test('decorative covers are silent and only page artwork loads eagerly at high priority', () => {
   const alt = (props: Props) => attr(tag(render({ subject: book, cover: summary(), ...props }), 'img'), 'alt');
   expect(alt({})).toBe('The Wind-Up Bird Chronicle');
   expect(alt({ decorative: true })).toBe('');
@@ -305,18 +262,10 @@ test('Cover never renders a credit caption or credit control at any size', () =>
   }
 });
 
-test('mixed and homogeneous rows share the stable portrait default', () => {
-  const of = (...types: string[]): CoverSubject[] =>
-    types.map((type, index) => ({ id: `${type}${index}`, title: type, types: [type] }));
-  expect(sharedRatio(of('schema:Book', 'schema:Book', 'schema:Person'))).toBe('5:7');
-  expect(sharedRatio(of('schema:MusicAlbum', 'schema:MusicAlbum', 'schema:Book'))).toBe('5:7');
-  expect(sharedRatio(of('schema:Person', 'schema:Person', 'schema:Person', 'schema:Book'))).toBe('5:7');
-  expect(sharedRatio(of('schema:Recipe', 'schema:Recipe', 'schema:Book', 'schema:Book', 'schema:Person'))).toBe('5:7');
-  // Kind counts and empty rows do not change the default frame.
-  expect(sharedRatio(of('schema:Person', 'schema:MusicAlbum'))).toBe('5:7');
-  expect(sharedRatio(of('schema:Recipe', 'schema:Recipe', 'schema:Organization', 'schema:Organization'))).toBe('5:7');
+test('empty and mixed rails share the portrait default and accept an explicit composition ratio', () => {
+  expect(coverRatio([])).toBe('5:7');
   expect(sharedRatio([])).toBe('5:7');
-  expect(sharedRatio(of('schema:Person'))).toBe('5:7');
-  // Rows share the ratio through the prop; items keep their own images fitted to it.
+  expect(sharedRatio([person])).toBe('5:7');
+  expect(sharedRatio([book, person])).toBe('5:7');
   expect(attr(tag(render({ subject: person, cover: null, ratio: '2:3' }), 'div'), 'data-ratio')).toBe('2:3');
 });

@@ -196,9 +196,11 @@ function AchievementRow({
             {row.hidden && <Badge variant="outline">{m.rwearned_hidden()}</Badge>}
           </div>
         </div>
-        <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted-foreground wrap-anywhere">
-          {row.description}
-        </p>
+        {row.description && row.description !== row.title ? (
+          <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted-foreground wrap-anywhere">
+            {row.description}
+          </p>
+        ) : null}
         {row.activeWindow && <AchievementWindow {...row.activeWindow} />}
         {row.state === 'in-progress' ? (
           <div className="mt-3 max-w-md">
@@ -211,7 +213,6 @@ function AchievementRow({
                 {row.state === 'revoked' && `${m.rwearned_earned()} `}
                 <AchievementDate value={row.earnedAt} />
               </span>
-              <span>{m.rwearned_version({ version: row.version })}</span>
               {row.state === 'earned' && (
                 <span>{m.rwearned_current({ audience: audience(row, row) })}</span>
               )}
@@ -238,9 +239,10 @@ function AchievementRow({
                 )}
               </NativeDisclosureSummary>
               <div className="grid gap-4 pb-1 text-sm">
+                <p className="text-muted-foreground">{m.rwearned_version({ version: row.version })}</p>
                 {row.corrections.length > 0 && (
                   <div>
-                    <h3 className="mb-1 font-medium">{m.rwearned_corrections()}</h3>
+                    <h3 className="sr-only">{m.rwearned_corrections()}</h3>
                     <ol className="grid gap-2">
                       {row.corrections.map(({ status, reason, occurredAt }, index) => (
                         <li key={`${occurredAt}:${index}`}>

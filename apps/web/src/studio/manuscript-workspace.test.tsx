@@ -103,7 +103,11 @@ test('recover an unplaced chapter on a sparse page, inspect an older version, an
       field.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
     });
     await act(async () => button('Version history').click());
-    await act(async () => button('Inspect version').click());
+    const inspect = button('Inspect version');
+    const version = screen.host.ownerDocument.getElementById(inspect.getAttribute('aria-describedby')!);
+    expect(version?.textContent).toContain(prior.title);
+    expect(version?.textContent).toContain(prior.revisionId);
+    await act(async () => inspect.click());
     await waitFor(() => expect(screen.host.textContent).toContain('A cloud over the valley.'));
     expect(field.value).toBe('Thunder');
     expect(read.mock.calls.map(([data]) => data.revisionId)).toEqual([undefined, prior.revisionId]);

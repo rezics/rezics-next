@@ -2,6 +2,18 @@ import type { ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
+import { sessionRecoverySignInHref } from '../session/unavailable';
+
+export function LibrarySignInLink({ pathname }: { pathname: string }) {
+  return (
+    <a
+      href={sessionRecoverySignInHref(pathname)}
+      className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4"
+    >
+      {m.library_sign_in()}
+    </a>
+  );
+}
 
 export function LibraryPageStatus({
   title,

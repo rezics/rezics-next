@@ -371,18 +371,20 @@ afterEach(async () => {
   host.remove();
 });
 
-test('navigation, coverage language, interpolation and 44px actions exist before capture', async () => {
-  expect(libraryNavigation.some((entry) => entry.id === 'library.export')).toBe(true);
-  expect(m.library_export_progress({ records: 3, pages: 2 })).toContain('3');
-  expect(m.library_export_progress({ records: 3, pages: 2 })).toContain('2');
-  const { port } = recordingPort(pagesFor(16, 1));
+test('coverage and reimport limits are available before the reader starts an export', async () => {
+  expect(libraryNavigation.find((entry) => entry.id === 'library.export')).toMatchObject({
+    href: '/library/export',
+    signedIn: true,
+    operation: 'library_export.create',
+  });
+  const { port, creates, pageCursors } = recordingPort(pagesFor(16, 1));
   await mount(port);
   expect(host.textContent).toContain(m.library_export_full_false());
   expect(host.textContent).toContain(m.library_export_no_reimport());
   expect(host.textContent).toContain(m.library_export_coverage());
-  const capture = button(m.library_export_capture());
-  expect(capture?.className).toContain('min-h-11');
-  expect(capture?.className).toContain('min-w-11');
+  expect(button(m.library_export_capture())?.disabled).toBe(false);
+  expect(creates).toHaveLength(0);
+  expect(pageCursors).toHaveLength(0);
 });
 
 test('empty continuation reaches a final manifest; missing manifest yields no file', async () => {
@@ -1235,7 +1237,7 @@ test('cancellation distinguishes native refusal and expiry; pending create canno
   expect(fixture.creates).toEqual([key, key]);
 });
 
-test('review and ready put the primary action before inspection and restore while keeping all omissions visible', async () => {
+test('review and download keep all omission summaries visible with exact evidence available on inspection', async () => {
   const fixture = recordingPort(pagesFor(1));
   const files: ExportArtifact[] = [];
   await mount(fixture.port, visit(), {
@@ -1269,10 +1271,22 @@ test('review and ready put the primary action before inspection and restore whil
   expect(download.compareDocumentPosition(inspection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(inspection.compareDocumentPosition(restore) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(inspection.querySelectorAll('section li')).toHaveLength(22);
-  const omissionDetails = host.querySelector('dl')!;
-  expect(omissionDetails.closest('details')).toBeNull();
-  expect(omissionDetails.querySelectorAll('dd')).toHaveLength(6);
-  for (const value of Object.values(omissions)) expect(omissionDetails.textContent).toContain(value);
+  const summaries = [...host.querySelectorAll('li')].filter((item) => !item.closest('details'));
+  expect(summaries.map((item) => item.textContent)).toEqual(
+    expect.arrayContaining([
+      m.library_export_omission_trash(),
+      m.library_export_omission_identifiers(),
+      m.library_export_omission_imports(),
+      m.library_export_omission_commerce(),
+      m.library_export_omission_publication(),
+      m.library_export_omission_reimport(),
+    ]),
+  );
+  const omissionDetails = inspection.querySelector('dl')!;
+  for (const [key, value] of Object.entries(omissions)) {
+    const label = [...omissionDetails.querySelectorAll('dt')].find((item) => item.textContent === key);
+    expect(label?.nextElementSibling?.textContent).toBe(value);
+  }
   expect(host.textContent).toContain(m.library_export_restore_separate());
   await act(() => {
     rowPreview.open = true;

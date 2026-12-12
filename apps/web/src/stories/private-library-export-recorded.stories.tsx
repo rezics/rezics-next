@@ -78,6 +78,11 @@ export const RetryToCompletion: Story = {
       'href',
       expect.stringContaining('/library/recover-archive'),
     );
+    await expect(canvas.getByText(m.library_export_omission_identifiers())).toBeVisible();
+    const evidence = canvas.getByText(exportRecording().status.omissions.providerIdentifiers);
+    await expect(evidence).not.toBeVisible();
+    await userEvent.click(canvas.getByText(m.library_export_inspect_manifest()));
+    await expect(evidence).toBeVisible();
     await userEvent.click(download);
     await expect(await canvas.findByRole('heading', { name: m.library_export_save_heading() })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.library_export_retry_save() }));

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { Related, Subject } from '../src/subject/types';
-import { readWorkTags } from '../src/features/pages/showcase-work/tags';
+import { projectWorkTags } from '../src/features/catalogue/work-tag-reading/model';
 import { subjectCatalogueTagDefinitions } from '../src/features/pages/subject-catalogue-metadata/index';
 
 const subject = {
@@ -26,7 +26,9 @@ test.each(['schema:VideoGame', 'wd:Q689445', 'schema:TVSeries'])(
     };
     const definitions = subjectCatalogueTagDefinitions(current, catalogue);
     expect(definitions).toBeDefined();
-    expect(readWorkTags(current, {} as Related, definitions, 'en', 0)).toMatchObject({ state: 'ready', tags: [] });
+    expect(
+      projectWorkTags({ subject: current, related: {} as Related, definitions, locale: 'en', spoilerThreshold: 0 }),
+    ).toMatchObject({ state: 'empty', rows: [] });
   },
 );
 
@@ -41,5 +43,7 @@ test('missing, stale or mismatched page metadata does not open work-tag definiti
   expect(subjectCatalogueTagDefinitions(subject, { ...catalogue, digest: 'stale-release' })).toBeUndefined();
   expect(subjectCatalogueTagDefinitions(subject, { ...catalogue, type: 'schema:Book' })).toBeUndefined();
   const unavailable = subjectCatalogueTagDefinitions(subject, { ...catalogue, definitions: undefined });
-  expect(readWorkTags(subject, {} as Related, unavailable, 'en', 0)).toEqual({ state: 'unavailable' });
+  expect(
+    projectWorkTags({ subject, related: {} as Related, definitions: unavailable, locale: 'en', spoilerThreshold: 0 }),
+  ).toMatchObject({ state: 'unavailable' });
 });

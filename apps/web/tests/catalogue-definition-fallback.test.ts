@@ -1,3 +1,4 @@
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 
@@ -12,6 +13,13 @@ test('A contributor recognizes the language of exceptional definition guidance w
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
+    HTMLInputElement: window.HTMLInputElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    DocumentFragment: window.DocumentFragment,
+    MutationObserver: window.MutationObserver,
+    ResizeObserver: window.ResizeObserver,
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    getComputedStyle: window.getComputedStyle.bind(window),
     Element: window.Element,
     Node: window.Node,
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
@@ -33,7 +41,7 @@ test('A contributor recognizes the language of exceptional definition guidance w
   const { GameProfile } = await import('../src/features/catalogue/game-profile-view');
   const { gameDefinitions } = await import('../src/features/catalogue/game-profile');
   const { gameProfileFixture } = await import('../src/kernel/fake/catalogue-game-profile');
-  const { CreateSubjectForm } = await import('../src/features/catalogue/create-subject-form');
+  const { DefinitionMeaning } = await import('../src/features/catalogue/definition-meaning');
   const { catalogueCreateFixture } = await import('../src/kernel/fake/catalogue-create');
   const { m } = await import('../src/paraglide/messages.js');
   const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -92,7 +100,7 @@ test('A contributor recognizes the language of exceptional definition guidance w
       // This opens CharacterProfile -> SubjectFacts -> the default StatementFields controls.
       guidance(fieldMeanings[language], language, language === 'de');
       expect(field.querySelector('input')?.value).toBe('+170');
-      expect(field.querySelector('select[aria-label="' + m.correction_unit({}, o) + '"]')?.value).toBe(
+      expect(selectValue(field.querySelector(`[role="combobox"][aria-label="${m.correction_unit({}, o)}"]`))).toBe(
         'http://www.wikidata.org/entity/Q174728',
       );
       expect(field.querySelector('a[target="_blank"]')?.getAttribute('href')).toContain(
@@ -133,10 +141,8 @@ test('A contributor recognizes the language of exceptional definition guidance w
       const gameRead = await game.transport.load();
       if (!gameRead.ok) throw new Error('Expected the canonical game creation transport');
       client.setQueryData(['game-profile', 'new', 'en'], gameRead);
-      client.setQueryData(['catalogue-create', 'definitions', 'en', 'game'], {
-        ok: true,
-        types: gameDefinitions(gameRead.release, 'en'),
-      });
+      const types = gameDefinitions(gameRead.release, 'en');
+      client.setQueryData(['catalogue-create', 'definitions', 'en', 'game'], { ok: true, types });
       await render(
         h(GameProfile, {
           locale: 'en',
@@ -146,11 +152,7 @@ test('A contributor recognizes the language of exceptional definition guidance w
           onNavigate: () => {},
         }),
       );
-      const typeChoice = host.querySelector('#create-type')!;
-      await act(async () => {
-        typeChoice.value = gameType;
-        typeChoice.dispatchEvent(new window.Event('change', { bubbles: true }));
-      });
+      await chooseSelect(host.querySelector('#create-type'), types.find((item) => item.id === gameType)!.label);
       // The real profile callback supplies the language to the shared creation form.
       const help = host.querySelector('#create-type-help')!;
       expect(help.textContent).toContain(gameMeanings[language]!);
@@ -160,23 +162,13 @@ test('A contributor recognizes the language of exceptional definition guidance w
 
     // Generic emitted CreateType has text, but no language metadata. Do not infer German from that text.
     const generic = catalogueCreateFixture();
-    const definitions = await generic.transport.definitions();
+    const definitions = await generic.transport.definitions!();
     if (!definitions.ok) throw new Error('Expected the canonical generic creation transport');
-    client.setQueryData(['catalogue-create', 'definitions', 'en'], definitions);
-    await render(
-      h(CreateSubjectForm, { locale: 'en', session: 'signed-in', transport: generic.transport, onNavigate: () => {} }),
-    );
-    const select = host.querySelector('#create-type')!;
-    await act(async () => {
-      select.value = characterType;
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
-    const help = host.querySelector('#create-type-help')!;
-    const genericDescription = definitions.types.find((type) => type.id === characterType)!.description;
-    expect(genericDescription).not.toBe('');
-    expect(help.textContent).toBe(genericDescription);
-    expect(help.querySelector('[lang]')).toBeNull();
-    expect(help.textContent).not.toContain(fallback);
+    const type = definitions.types.find((candidate) => candidate.id === characterType)!;
+    expect(type.description).not.toBe('');
+    await render(h(DefinitionMeaning, { locale: 'en', text: type.description, language: type.descriptionLanguage }));
+    expect(host.textContent).toBe(type.description);
+    expect(host.querySelector('[lang]')).toBeNull();
 
     const guide = definitionGuideFixture();
     const guideRead = await guide.transport.exact('en', characterType);

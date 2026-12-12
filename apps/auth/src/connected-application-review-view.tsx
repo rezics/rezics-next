@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, type Ref } from 'react';
-import { Badge } from '@rezics/ui/shadcn/badge';
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@rezics/ui/shadcn/item';
 import { AuthButton as Button } from './button';
 import { ErrorAlert } from './alert';
@@ -125,7 +124,7 @@ export function ConnectedApplicationReviewView({
         className="flex min-w-0 flex-col gap-3 wrap-anywhere"
         aria-busy={reducing}
       >
-        <legend className="max-w-full font-semibold wrap-anywhere">
+        <legend className="sr-only">
           {m.auth_inventory_review_named({ name: row.display_name?.trim() || m.auth_inventory_unnamed() })}
         </legend>
         {selection.confirming ? (
@@ -167,28 +166,20 @@ export function ConnectedApplicationReviewView({
             <ul className="flex min-w-0 flex-col gap-3" aria-label={m.auth_inventory_removed()}>
               {removed.map((scope) => (
                 <li key={scope} className="grid min-w-0 gap-1">
-                  {selection.confirming ? (
-                    <Permission scope={scope} />
-                  ) : (
-                    <>
-                      <Permission scope={scope} />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="justify-self-start text-start wrap-anywhere"
-                        aria-label={m.auth_inventory_restore_permission_exact({
-                          permission: permissionDescription(scope).label,
-                          scope,
-                        })}
-                        onClick={() => onRestorePermission(scope)}
-                      >
-                        {m.auth_inventory_restore_permission_exact({
-                          permission: permissionDescription(scope).label,
-                          scope,
-                        })}
-                      </Button>
-                    </>
-                  )}
+                  <Permission scope={scope} />
+                  {!selection.confirming ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="justify-self-start text-start wrap-anywhere"
+                      onClick={() => onRestorePermission(scope)}
+                    >
+                      {m.auth_inventory_restore_permission_exact({
+                        permission: permissionDescription(scope).label,
+                        scope,
+                      })}
+                    </Button>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -226,8 +217,12 @@ export function ConnectedApplicationReviewView({
       <h2 id="inventory-consents-heading" ref={headingRef} tabIndex={-1} className="font-semibold">
         {m.auth_inventory_consents_heading()}
       </h2>
-      <p className="text-muted-foreground">{m.auth_inventory_consents_description()}</p>
-      <PermissionLimits />
+      {page?.kind === 'ready' && page.rows.length > 0 ? (
+        <>
+          <p className="text-muted-foreground">{m.auth_inventory_consents_description()}</p>
+          <PermissionLimits />
+        </>
+      ) : null}
       {error ? <ErrorAlert>{error}</ErrorAlert> : null}
       {pending ? <p role="status">{m.auth_inventory_loading()}</p> : null}
       {page && page.kind !== 'ready' ? (
@@ -276,7 +271,9 @@ export function ConnectedApplicationReviewView({
       ) : null}
       {page?.kind === 'ready' ? (
         <>
-          <p role="status">{m.auth_connected_page_count({ count: page.rows.length })}</p>
+          <p role="status" className="sr-only">
+            {m.auth_connected_page_count({ count: page.rows.length })}
+          </p>
           {!page.rows.length ? (
             <p>{m.auth_inventory_consents_empty()}</p>
           ) : (
@@ -296,30 +293,24 @@ export function ConnectedApplicationReviewView({
                             ? m.auth_inventory_consent_inactive()
                             : m.auth_inventory_consent_current()}
                     </ItemDescription>
-                    {row.granted.length > 0 ? (
-                      <>
-                        <Badge variant="secondary">
-                          {row.granted.length === 1
+                    {selection?.consent.client_id !== row.client_id && row.granted.length > 0 ? (
+                      <ul
+                        className="grid min-w-0 gap-4"
+                        aria-label={
+                          row.granted.length === 1
                             ? m.auth_inventory_permission({ count: 1 })
-                            : m.auth_inventory_permissions({ count: row.granted.length })}
-                        </Badge>
-                        <ul
-                          className="grid min-w-0 gap-4"
-                          aria-label={
-                            row.granted.length === 1
-                              ? m.auth_inventory_permission({ count: 1 })
-                              : m.auth_inventory_permissions({ count: row.granted.length })
-                          }
-                        >
-                          {row.granted.map((scope) => (
-                            <li key={scope} className="grid min-w-0 gap-1">
-                              <Permission scope={scope} />
-                            </li>
-                          ))}
-                        </ul>
-                      </>
+                            : m.auth_inventory_permissions({ count: row.granted.length })
+                        }
+                      >
+                        {row.granted.map((scope) => (
+                          <li key={scope} className="grid min-w-0 gap-1">
+                            <Permission scope={scope} />
+                          </li>
+                        ))}
+                      </ul>
                     ) : null}
-                    {row.reducible &&
+                    {selection?.consent.client_id !== row.client_id &&
+                    row.reducible &&
                     row.status === 'current' &&
                     !row.pending_reduction &&
                     row.granted.length > 0 &&

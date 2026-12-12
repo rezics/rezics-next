@@ -1,296 +1,525 @@
-import { expect, test } from 'bun:test';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { chromium } from 'playwright';
-import { m } from '../src/paraglide/messages.js';
-import collection from '../src/kernel/recorded/library-collection.json';
+import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
+import { act, createElement as h, type ComponentType } from 'react';
+import { env } from '../.storybook/cloudflare-workers';
+import { storyKernelOrigin } from '../.storybook/kernel-origin';
+import * as start from '../.storybook/react-start';
+import definitions from '../src/kernel/recorded/definitions-release.json';
+import recording from '../src/kernel/recorded/library-collection.json';
+import recorded from '../src/kernel/recorded/library-collection-members.json';
+import { mountDiscovery } from './support/discovery-dom';
 
-const app = join(import.meta.dir, '..');
-const root = join(app, '../..');
-const id = collection.collection.id;
-type Call = {
+const { id, curatorAccountId: owner } = recording.collection;
+const path = '/en/collections/' + id;
+const collection = '/v1/collections/' + id;
+const list = collection + '/members';
+const original = { ...recorded.members[0]!, note: 'Original occurrence note' };
+const duplicate = { ...original, id: '01a17a3b-6e78-73b5-9efd-f4cc070cc9e1', note: 'Duplicate occurrence note' };
+const { window, root, host, client, close } = await mountDiscovery(path);
+const globals = [
+  'location',
+  'HTMLAnchorElement',
+  'HTMLFormElement',
+  'HTMLTextAreaElement',
+  'FocusEvent',
+  'KeyboardEvent',
+  'MouseEvent',
+  'PointerEvent',
+];
+const previous = new Map(
+  [...globals, 'Request', '__rezicsStoryContext'].map(
+    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
+  ),
+);
+for (const key of globals)
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: window[key] });
+document.head.innerHTML = '<link rel="canonical" href="' + window.location.href + '">';
+const release = start.prepareStoryServerRequests();
+mock.module('cloudflare:workers', () => ({ env }));
+const previousOrigin = process.env.REZICS_STORYBOOK_KERNEL_ORIGIN;
+process.env.REZICS_STORYBOOK_KERNEL_ORIGIN = storyKernelOrigin;
+mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start/server', () => start);
+
+const { createRouter, createRootRoute, createMemoryHistory, RouterContextProvider } =
+  await import('@tanstack/react-router');
+const { default: userEvent } = await import('@testing-library/user-event');
+const { LibraryQueryProvider } = await import('./helpers/library-query');
+const { Route } = await import('../src/routes/collections/$id');
+const { sessionQuery } = await import('../src/session/query');
+const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { setLocale, getLocale } = await import('../src/paraglide/runtime.js');
+const { m } = await import('../src/paraglide/messages.js');
+const locale = getLocale();
+setLocale('en', { reload: false });
+let cursor: string | undefined;
+spyOn(Route, 'useParams').mockImplementation(() => ({ id }) as never);
+spyOn(Route, 'useSearch').mockImplementation(() => ({ cursor }) as never);
+spyOn(Route, 'useLoaderData').mockImplementation(() => undefined as never);
+const Screen = Route.options.component as ComponentType;
+
+afterAll(async () => {
+  setLocale(locale, { reload: false });
+  if (previousOrigin === undefined) delete process.env.REZICS_STORYBOOK_KERNEL_ORIGIN;
+  else process.env.REZICS_STORYBOOK_KERNEL_ORIGIN = previousOrigin;
+  release();
+  mock.restore();
+  await close();
+  for (const [key, descriptor] of previous) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else Reflect.deleteProperty(globalThis, key);
+  }
+});
+
+async function settle(action?: () => void) {
+  await act(async () => {
+    action?.();
+    await Bun.sleep(10);
+  });
+}
+async function until(ready: () => boolean) {
+  for (let i = 0; i < 100 && !ready(); i++) await settle();
+  expect(ready()).toBe(true);
+}
+const button = (name: string) => [...host.querySelectorAll('button')].find((node) => node.textContent?.trim() === name);
+const menuItem = (name: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="menuitem"], button')].find(
+    (node) => node.textContent?.trim() === name,
+  );
+const click = (target: HTMLElement) => settle(() => target.click());
+function fill(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  return settle(() => {
+    const prototype = field instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
+    Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(field, value);
+    field.dispatchEvent(new window.InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }));
+  });
+}
+const occurrence = (memberId: string) =>
+  host.querySelector<HTMLElement>('[data-collection-member-id="' + memberId + '"]');
+const editor = () => host.querySelector<HTMLFormElement>('#collection-edit-form');
+const row = (memberId: string) => host.querySelector<HTMLElement>('[data-member="' + memberId + '"]')!;
+async function edit() {
+  await click(host.querySelector<HTMLButtonElement>('button[aria-label="' + m.library_collection_actions() + '"]')!);
+  await until(() => !!menuItem(m.library_collection_edit()));
+  await click(menuItem(m.library_collection_edit())!);
+  await until(() => !!editor());
+}
+async function note(memberId: string) {
+  const details = row(memberId).querySelector<HTMLDetailsElement>('[data-collection-note-editor]')!;
+  if (!details.open) await click(details.querySelector('summary')!);
+  const field = details.querySelector('textarea')!;
+  expect(field.getAttribute('aria-label')).toBe(m.library_member_note() + ': ' + original.subject.label.value);
+  return field;
+}
+async function save() {
+  const submit = host.querySelector<HTMLButtonElement>('#collection-primary-save')!;
+  expect(submit.disabled).toBe(false);
+  expect(submit.getAttribute('form')).toBe(editor()!.id);
+  await settle(() => editor()!.requestSubmit());
+}
+
+type Member = Omit<(typeof recorded.members)[number], 'note'> & { note: string | null };
+type Write = {
   path: string;
   method: string;
-  body: Record<string, unknown> | null;
+  body: Record<string, unknown>;
+  key: string | null;
   authorization: string | null;
-  idempotencyKey: string | null;
-};
-type JourneyWindow = Window & {
-  calls: Call[];
-  failNextNote: boolean;
-  changeElsewhere(): void;
-  collectionRevision(): number;
-  retire(): void;
 };
 
-// Deferred browser outcome: only requests and native responses are controlled. This mounts the delivered page,
-// Query composition, subject picker/search and default server/API adapters. No server or database is started.
-test('Curator can add and edit Collection members without an always-open form wall', async () => {
-  const directory = join(root, '.temp/collection-member-editor-journey');
-  await mkdir(directory, { recursive: true });
-  const entry = join(directory, 'entry.tsx');
-  const boundary = join(directory, 'request-boundary.ts');
-  const runtime = join(app, '.storybook/react-start.ts');
-  await writeFile(
-    boundary,
-    `
-    export { createIsomorphicFn, createServerOnlyFn } from ${JSON.stringify(runtime)};
-    let current;
-    export function makeRequest(method = 'GET', supplied = {}) {
-      const headers = new Headers(supplied);
-      headers.set('origin', 'https://site.test');
-      const get = headers.get.bind(headers);
-      Object.defineProperty(headers, 'get', { value: name => name.toLowerCase() === 'cookie'
-        ? '__Host-rezics_session=${'a'.repeat(43)}' : get(name) });
-      const request = new Request('https://site.test/en/collections/${id}', { method });
-      Object.defineProperty(request, 'headers', { value: headers });
-      return request;
+// The mounted route reads owner management data and submits the revision-bound plan
+// through the Website session. A lost receipt hides a successful mutation until exact retry.
+function native(members: Member[]) {
+  const parent = {
+    ...recording.collection,
+    membershipKind: 'curated',
+    visibility: 'private',
+    memberCount: members.length,
+  };
+  const reads: boolean[] = [];
+  const pages: URLSearchParams[] = [];
+  const writes: Write[] = [];
+  const actions: unknown[] = [];
+  const unexpected: string[] = [];
+  const receipts = new Map<string, Member>();
+  const faults = { loseNextReceipt: false, failNextRead: false, staleCursor: false };
+  const unavailable = () => Response.json({ code: 'temporarily_unavailable' }, { status: 503 });
+  const transport = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = new Request(input instanceof Request ? input : new URL(String(input), window.location.href), init);
+    const { pathname: path, searchParams } = new URL(request.url);
+    const { method, headers } = request;
+    const authorization = headers.get('authorization');
+    const body = request.body ? ((await request.json()) as Record<string, unknown>) : {};
+    if (path === '/api/search/suggestions') {
+      const { subject } = original;
+      return Response.json({
+        subjects: [
+          { id: subject.id, type: subject.type, labels: { en: subject.label.value }, summary: null, facts: {} },
+        ],
+        types: { [subject.type]: { en: 'Book' } },
+      });
     }
-    export function createServerFn({ method = 'GET' } = {}) {
-      let validate = value => value;
-      const chain = {
-        validator(next) { validate = next; return chain; },
-        handler(run) { return (input = {}) => {
-          current = makeRequest(method, input.headers);
-          return Promise.resolve(run({ ...input, data: validate(input.data) }));
-        } }
-      };
-      return chain;
+    if (path === '/v1/definitions/active') return Response.json({ digest: definitions.digest });
+    if (path.startsWith('/v1/definitions/releases/')) return Response.json(definitions);
+    if (path === '/v1/platform/exposure') return Response.json({ admitted: ['collections'] });
+    if (authorization !== 'Bearer recorded-story-token') {
+      unexpected.push('Missing owner credential on ' + path);
+      return Response.json({}, { status: 403 });
     }
-    export const getRequest = () => current ?? makeRequest();
-    export const setResponseHeader = () => {};
-    export const setResponseStatus = () => {};
-    export const env = {
-      KERNEL_ORIGIN: 'https://kernel.test', PUBLIC_ORIGIN: 'https://site.test', COLLECTION_FILTERS: 'false',
-      AUTH_ISSUER: 'https://auth.test', API_RESOURCE: 'https://kernel.test', WEBSITE_SCOPES: 'openid',
-      WEBSITE_CLIENT_ID: 'collection-journey', WEBSITE_CLIENT_KEY: '{}',
-      SESSIONS: { idFromName: id => id, get: () => ({
-        signedIn: async () => ({ signedIn: true, subject: ${JSON.stringify(collection.collection.curatorAccountId)}, csrfToken: 'test' }),
-        credentialIfFresh: async () => ({ status: 'active', subject: ${JSON.stringify(collection.collection.curatorAccountId)}, accessToken: 'owner', csrfToken: 'test' }),
-        credential: async () => ({ status: 'active', subject: ${JSON.stringify(collection.collection.curatorAccountId)}, accessToken: 'owner', csrfToken: 'test' })
-      }) }
-    };
-  `,
-  );
-  await writeFile(
-    entry,
-    `
-    import React, { Suspense } from ${JSON.stringify(Bun.resolveSync('react', app))};
-    import { createRoot } from ${JSON.stringify(Bun.resolveSync('react-dom/client', app))};
-    import { QueryClient, QueryClientProvider, useSuspenseQuery } from ${JSON.stringify(Bun.resolveSync('@tanstack/react-query', app))};
-    import { createRootRoute, createRouter, createMemoryHistory, RouterProvider } from ${JSON.stringify(Bun.resolveSync('@tanstack/react-router', app))};
-    import { CollectionPage } from ${JSON.stringify(join(app, 'src/library/collection-page.tsx'))};
-    import { personalCollectionPageQuery, readCollectionPage } from ${JSON.stringify(join(app, 'src/library/collection-queries.ts'))};
-    import { sessionQuery } from ${JSON.stringify(join(app, 'src/session/query.ts'))};
-    import { setLocale } from ${JSON.stringify(join(app, 'src/paraglide/runtime.js'))};
-    import recording from ${JSON.stringify(join(app, 'src/kernel/recorded/library-collection.json'))};
-    import membersRecording from ${JSON.stringify(join(app, 'src/kernel/recorded/library-collection-members.json'))};
-    import definitions from ${JSON.stringify(join(app, 'src/kernel/recorded/definitions-release.json'))};
-    const parent = { ...recording.collection, visibility: 'private', memberCount: 0, membershipKind: 'curated' };
-    const members = [];
-    const subject = membersRecording.members[0].subject;
-    window.calls = [];
-    window.failNextNote = false;
-    const noteReceipts = new Map();
-    window.changeElsewhere = () => parent.revision++;
-    window.collectionRevision = () => parent.revision;
-    globalThis.fetch = async (input, init) => {
-      const url = new URL(input instanceof Request ? input.url : String(input), location.href);
-      const request = input instanceof Request ? new Request(input, init) : new Request(url, init);
-      const path = url.pathname;
-      const body = request.body ? await request.clone().json() : null;
-      window.calls.push({ path, method: request.method, body, authorization: request.headers.get('authorization'),
-        idempotencyKey: request.headers.get('idempotency-key') });
-      if (path === '/api/search/suggestions') return Response.json({ subjects: [{ id: subject.id,
-        type: subject.type, labels: { en: subject.label.value }, summary: null }], types: {} });
-      if (path === '/v1/definitions/active') return Response.json({ digest: 'journey-release' });
-      if (path.startsWith('/v1/definitions/releases/')) return Response.json({ ...definitions, digest: 'journey-release' });
-      if (path === '/v1/platform/exposure') return Response.json({ admitted: ['collections'] });
-      if (path === '/openapi.json') return Response.json({ paths: {} });
-      if (path === '/v1/collections') return Response.json({ collections: [], next: null });
-      if (path === '/v1/viewerActions') return Response.json({ resources: [{ type: 'library.collection', id: parent.id,
-        viewerActions: [{ action: 'collection:update', operations: ['collection.update', 'collection_member.create'] }] }] });
-      if (path === '/v1/collections/' + parent.id) {
-        if (request.method === 'PATCH') {
-          if (body.revision !== parent.revision) return Response.json({ code: 'conflict' }, { status: 409 });
-          Object.assign(parent, body, { revision: parent.revision + 1 });
-        }
-        return Response.json({ collection: parent });
+    if (path === '/v1/collections' && method === 'GET') return Response.json({ collections: [], next: null });
+    if (path === '/v1/viewerActions' && method === 'POST') {
+      actions.push(body);
+      return Response.json({
+        resources: [
+          {
+            type: 'library.collection',
+            id,
+            viewerActions: [
+              {
+                action: 'collection:update',
+                operations: [
+                  'collection.update',
+                  'collection_member.update',
+                  'collection_member.create',
+                  'collection_member.move',
+                ],
+              },
+            ],
+          },
+        ],
+      });
+    }
+    if (path === collection && method === 'GET') {
+      reads.push(searchParams.get('ownerManagement') === 'true');
+      if (faults.failNextRead) {
+        faults.failNextRead = false;
+        return unavailable();
       }
-      if (path === '/v1/collections/' + parent.id + '/members') {
-        if (request.method === 'POST') {
-          const member = { ...membersRecording.members[0], id: crypto.randomUUID(), subjectId: body.subjectId, note: body.note ?? null };
-          members.push(member); parent.memberCount++; parent.revision++;
-          return Response.json({ member }, { status: 201 });
-        }
-        return Response.json({ members, next: null });
-      }
-      if (request.method === 'PATCH' && path.startsWith('/v1/collections/' + parent.id + '/members/')) {
-        const key = request.headers.get('idempotency-key');
-        if (key && noteReceipts.has(key)) return Response.json(noteReceipts.get(key));
-        const member = members.find(item => path.endsWith('/' + item.id));
-        member.note = body.note; parent.revision++;
-        const receipt = { member };
-        if (key) noteReceipts.set(key, receipt);
-        if (window.failNextNote) {
-          window.failNextNote = false;
-          return Response.json({ code: 'temporarily_unavailable' }, { status: 503 });
-        }
-        return Response.json(receipt);
-      }
-      return Response.json({ code: 'not_found' }, { status: 404 });
-    };
-    setLocale('en', { reload: false });
-    const query = personalCollectionPageQuery(parent.id);
-    async function read(editor = false) {
-      const page = await readCollectionPage({ data: { id: parent.id, credentialMode: 'session', ...(editor ? { editor: true } : {}) } });
-      if ('preparing' in page) throw new Error('Expected curated Collection');
-      return page;
+      return Response.json({ collection: parent });
     }
-    function Screen() {
-      const [current, setCurrent] = React.useState(true);
-      window.retire = () => setCurrent(false);
-      const { data } = useSuspenseQuery(query);
-      return <CollectionPage page={data} queryKey={query.queryKey} cursor={undefined}
-        refreshPage={() => read()} readEditorPage={() => read(true)} isCurrent={() => current} />;
+    if (path === list && method === 'GET') {
+      pages.push(searchParams);
+      if (faults.staleCursor && searchParams.has('cursor')) {
+        faults.staleCursor = false;
+        return Response.json({ code: 'stale_cursor' }, { status: 409 });
+      }
+      const offset = searchParams.get('cursor') === 'later-page' ? 1 : 0;
+      return Response.json({
+        members: members.slice(offset, offset + 3),
+        next: members.length > offset + 3 ? 'unloaded-page' : null,
+      });
     }
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    await client.fetchQuery(sessionQuery);
-    const route = createRootRoute({ component: Screen });
-    const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/'] }) });
-    await router.load();
-    createRoot(document.getElementById('app')).render(<QueryClientProvider client={client}>
-      <Suspense fallback={null}><RouterProvider router={router} /></Suspense>
-    </QueryClientProvider>);
-  `,
-  );
-  const built = await Bun.build({
-    entrypoints: [entry],
-    target: 'browser',
-    format: 'esm',
-    plugins: [
-      {
-        name: 'collection-request-environment',
-        setup(build) {
-          build.onResolve({ filter: /^@tanstack\/react-start(?:\/server)?$|^cloudflare:workers$/ }, () => ({
-            path: boundary,
-          }));
-          build.onResolve({ filter: /^react\/jsx-(?:dev-)?runtime$/ }, ({ path }) => ({
-            path: Bun.resolveSync(path, app),
-          }));
-        },
-      },
-    ],
+    const key = headers.get('idempotency-key');
+    writes.push({ path, method, body, key, authorization });
+    if (path === collection && method === 'PATCH') {
+      if (body.revision !== parent.revision) return Response.json({ code: 'conflict' }, { status: 409 });
+      Object.assign(parent, body, { revision: parent.revision + 1 });
+      return Response.json({ collection: parent });
+    }
+    if (path === list && method === 'POST') {
+      const member = { ...original, note: body.note as string };
+      members.push(member);
+      parent.memberCount++;
+      parent.revision++;
+      return Response.json({ member }, { status: 201 });
+    }
+    if (key && receipts.has(key)) return Response.json({ member: receipts.get(key) });
+    const move = method === 'POST' && path.endsWith(':move');
+    const index = members.findIndex((member) => path === list + '/' + member.id + (move ? ':move' : ''));
+    if (key && index >= 0 && (method === 'PATCH' || move)) {
+      const member = members[index]!;
+      if (move) {
+        members.splice(index, 1);
+        if (body.after === null) members.unshift(member);
+        else members.push(member);
+      } else member.note = body.note as string;
+      parent.revision++;
+      receipts.set(key, { ...member });
+      if (faults.loseNextReceipt) {
+        faults.loseNextReceipt = false;
+        return unavailable();
+      }
+      return Response.json({ member });
+    }
+    unexpected.push(method + ' ' + path);
+    return Response.json({}, { status: 404 });
   });
-  expect(built.success, built.logs.map(String).join('\n')).toBe(true);
-  const browser = await chromium.launch();
-  const page = await browser.newPage();
-  const pageErrors: string[] = [];
-  page.on('pageerror', (error) => pageErrors.push(error.stack ?? error.message));
-  try {
-    await page.route('https://site.test/**', (route) =>
-      route.fulfill({
-        contentType: 'text/html',
-        body: '<link rel="canonical" href="https://site.test/en/collections/' + id + '"><main id="app"></main>',
-      }),
-    );
-    await page.goto(`https://site.test/en/collections/${id}`);
-    await page.addScriptTag({ type: 'module', content: await built.outputs[0]!.text() });
-    try {
-      await page
-        .getByRole('button', { name: m.library_collection_add_items(), exact: true })
-        .click({ timeout: 10_000 });
-    } catch (error) {
-      throw new Error(
-        `${String(error)}\nPage errors: ${pageErrors.join('\n')}\nBody: ${await page.locator('body').innerText()}`,
-      );
-    }
-    const search = page.getByRole('combobox', { name: m.library_collection_find_subject() });
-    await search.fill('Snow');
-    await page.getByRole('option', { name: /Snow Country/ }).click();
-    const addForm = page.getByRole('form', { name: m.library_collection_add_items() });
-    await addForm.locator('summary').click();
-    await addForm.getByRole('textbox', { name: m.library_member_note() }).fill('Initial note');
-    await addForm.getByRole('button', { name: m.library_collection_add_selected() }).click();
-    await addForm.waitFor({ state: 'detached' });
-    await page.getByText('Initial note', { exact: true }).waitFor();
-    const calls = () => page.evaluate(() => (window as unknown as JourneyWindow).calls);
-    const added = (await calls()).filter((call) => call.method === 'POST' && call.path.endsWith('/members'));
-    expect(added).toHaveLength(1);
-    expect(added[0]!.body).toMatchObject({ note: 'Initial note' });
-    expect(added[0]!.authorization).toBe('Bearer owner');
-    expect((await calls()).find((call) => call.path === '/api/search/suggestions')).toBeDefined();
+  return { parent, reads, pages, writes, actions, members, faults, unexpected, transport };
+}
 
-    async function editNote(value: string) {
-      await page.getByRole('button', { name: m.library_collection_actions(), exact: true }).click();
-      await page.getByText(m.library_collection_edit(), { exact: true }).click();
-      await page.locator('[data-collection-note-editor]').waitFor();
-      expect(await page.locator('[data-collection-details]').getAttribute('open')).toBeNull();
-      expect(await page.locator('[data-collection-selection]').count()).toBe(0);
-      expect(await page.locator('[data-collection-note-editor]').getAttribute('open')).toBeNull();
-      await page.locator('[data-collection-note-editor] summary').click();
-      await page.getByRole('textbox', { name: `${m.library_member_note()}: Snow Country`, exact: true }).fill(value);
-    }
-    await editNote('Keep my unsaved note');
-    await page.evaluate(() => (window as unknown as JourneyWindow).changeElsewhere());
-    await page.getByRole('button', { name: m.library_collection_save(), exact: true }).click();
-    await page.getByRole('alert').filter({ hasText: m.library_collection_conflict() }).waitFor();
-    expect(
-      await page.getByRole('textbox', { name: `${m.library_member_note()}: Snow Country`, exact: true }).inputValue(),
-    ).toBe('Keep my unsaved note');
-    expect((await calls()).filter((call) => call.method === 'PATCH' && call.path.includes('/members/'))).toHaveLength(
-      0,
-    );
-    await page.locator('[data-conflict-basis]').waitFor();
-    await page.locator('[data-collection-basis="3"]').waitFor();
-    await page.getByRole('button', { name: m.collection_save_review_current(), exact: true }).click();
-    expect(
-      await page.getByRole('textbox', { name: `${m.library_member_note()}: Snow Country`, exact: true }).inputValue(),
-    ).toBe('Keep my unsaved note');
-    expect(await page.locator('[data-conflict-basis]').count()).toBe(0);
-    await page
-      .getByRole('textbox', { name: `${m.library_member_note()}: Snow Country`, exact: true })
-      .fill('Saved note');
-    await page.getByRole('button', { name: m.library_collection_save(), exact: true }).click();
-    await page.locator('[data-collection-save]').waitFor({ state: 'detached' });
-    await page.getByText('Saved note', { exact: true }).waitFor();
-    await editNote('Retry note');
-    await page.evaluate(() => ((window as unknown as JourneyWindow).failNextNote = true));
-    await page.getByRole('button', { name: m.library_collection_save(), exact: true }).click();
-    await page.locator('[data-save-outcome="confirmed"][data-save-step="metadata"]').waitFor();
-    await page.locator('[data-save-outcome="unknown"]').waitFor();
-    const revisionAtUnknown = await page.evaluate(() => (window as unknown as JourneyWindow).collectionRevision());
-    const writesAtUnknown = (await calls()).filter((call) => call.method === 'PATCH');
-    expect(writesAtUnknown.map((call) => call.path)).toEqual([
-      `/v1/collections/${id}`,
-      `/v1/collections/${id}`,
-      expect.stringContaining('/members/'),
-      `/v1/collections/${id}`,
-      expect.stringContaining('/members/'),
-    ]);
-    await page.getByRole('button', { name: m.collection_save_retry_original(), exact: true }).click();
-    await page.locator('[data-collection-save]').waitFor({ state: 'detached' });
-    expect(await page.evaluate(() => (window as unknown as JourneyWindow).collectionRevision())).toBe(
-      revisionAtUnknown,
-    );
-    await page.locator('[data-collection-edit-review]').waitFor();
-    expect(await page.locator('[data-collection-save-outcomes] [data-save-outcome="confirmed"]').count()).toBe(2);
-    await page.evaluate(() => (window as unknown as JourneyWindow).retire());
-    await page.locator('[data-collection-edit-review]').waitFor({ state: 'detached' });
-    const writes = (await calls()).filter((call) => call.method === 'PATCH');
-    expect(writes.map((call) => call.path)).toEqual([
-      `/v1/collections/${id}`,
-      `/v1/collections/${id}`,
-      expect.stringContaining('/members/'),
-    ]);
-    expect(writes[0]!.body!.revision).toBe(2);
-    expect(writes[1]!.body!.revision).toBe(3);
-    expect(writes[2]!.body).toEqual({ note: 'Saved note' });
-    expect(writes[4]!.body).toEqual({ note: 'Retry note' });
-    expect(writes[5]!.body).toEqual({ note: 'Retry note' });
-    expect(writes[4]!.idempotencyKey).toBe(writes[5]!.idempotencyKey);
-  } finally {
-    await page.close();
-    await browser.close();
+let dispose: (() => void) | undefined;
+afterEach(async () => {
+  await act(async () => root.render(null));
+  dispose?.();
+  client.clear();
+});
+
+async function visit(members: Member[], initialAdmission: boolean) {
+  cursor = members.length ? 'later-page' : undefined;
+  const address = path + (cursor ? '?cursor=' + cursor : '');
+  window.history.replaceState(null, '', address);
+  start.setStoryRequestContext({ visitor: 'Signed In', accountId: owner, url: window.location.href });
+  const fixture = native(members);
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: [address] }),
+  });
+  const invalidate = spyOn(router, 'invalidate').mockResolvedValue(undefined);
+  const exposure = viewerExposureLifetime(client);
+  const stop = exposure.subscribe(() => {});
+  dispose = () => {
+    stop();
+    invalidate.mockRestore();
+    fixture.transport.mockRestore();
+    expect(fixture.unexpected).toEqual([]);
+  };
+  await router.load();
+  client.setQueryData(sessionQuery.queryKey, {
+    state: 'signed-in',
+    subject: owner,
+    csrfToken: start.storySessionCsrfToken(),
+  });
+  const reader = exposure.getSnapshot();
+  if (reader.state !== 'signed-in') throw new Error('Missing curator observation');
+  const exposureKey = viewerExposureQuery(reader.observation).queryKey;
+  function admit(enabled: boolean) {
+    client.setQueryData(exposureKey, {
+      state: 'ready',
+      subject: owner,
+      admitted: enabled ? ['collections'] : [],
+    });
   }
-}, 60_000);
+  admit(initialAdmission);
+  await settle(() => root.render(h(LibraryQueryProvider, { client }, h(RouterContextProvider, { router }, h(Screen)))));
+  if (!initialAdmission) {
+    expect(fixture.reads).toEqual([]);
+    expect(fixture.actions).toEqual([]);
+    expect(fixture.pages).toEqual([]);
+    expect(host.textContent).not.toContain(recording.collection.title);
+    await settle(() => admit(true));
+  }
+  await until(() => button(m.library_collection_add_items())?.disabled === false);
+  expect(fixture.reads).toEqual([false]);
+  expect(fixture.pages.map((page) => page.get('cursor'))).toEqual([cursor ?? null]);
+  expect(fixture.actions).toEqual([{ resources: [{ type: 'library.collection', id }] }]);
+  return fixture;
+}
+
+test('An admitted curator can add a book, preserve a conflicted note and recover each save step without repeating confirmed writes', async () => {
+  window.happyDOM.setWindowSize({ width: 390, height: 844 });
+  const { writes, reads, parent, faults } = await visit([], false);
+  const add = button(m.library_collection_add_items())!;
+  await click(add);
+  const form = host.querySelector<HTMLFormElement>('form[aria-label="' + m.library_collection_add_items() + '"]')!;
+  const picker = form.querySelector<HTMLInputElement>('[role="combobox"]')!;
+  expect(document.activeElement).toBe(picker);
+  await fill(picker, 'Snow');
+  await until(() => !!document.querySelector('[role="option"]')?.textContent?.includes(original.subject.label.value));
+  await click(document.querySelector<HTMLElement>('[role="option"]')!);
+  await click(form.querySelector('summary')!);
+  await fill(form.querySelector('textarea')!, 'Initial note');
+  await click(button(m.library_collection_add_selected())!);
+  await until(() => !form.isConnected && !!host.textContent?.includes('Initial note'));
+  expect(document.activeElement).toBe(button(m.library_collection_add_items())!);
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({
+    path: list,
+    method: 'POST',
+    body: { subjectId: original.subjectId, note: 'Initial note' },
+    authorization: 'Bearer recorded-story-token',
+  });
+
+  await edit();
+  expect(reads.at(-1)).toBe(true);
+  expect(editor()!.querySelector('details')!.open).toBe(false);
+  expect(row(original.id).querySelector<HTMLDetailsElement>('[data-collection-note-editor]')!.open).toBe(false);
+  await fill(await note(original.id), 'Keep my unsaved note');
+  const draftRevision = parent.revision;
+  parent.revision++;
+  await save();
+  await until(
+    () => !!host.querySelector('[data-conflict-basis] [data-collection-basis="' + (draftRevision + 1) + '"]'),
+  );
+  expect(host.querySelector('[data-save-outcome="conflict"][role="alert"]')).not.toBeNull();
+  expect((await note(original.id)).value).toBe('Keep my unsaved note');
+  expect(writes).toHaveLength(2);
+  expect(writes[1]).toMatchObject({ path: collection, method: 'PATCH', body: { revision: draftRevision } });
+  await click(button(m.collection_save_review_current())!);
+  expect(host.querySelector('[data-conflict-basis]')).toBeNull();
+  const draft = await note(original.id);
+  expect(draft.value).toBe('Keep my unsaved note');
+  await fill(draft, 'Saved note');
+  const beforeSave = reads.length;
+  faults.loseNextReceipt = true;
+  await save();
+  await until(() => !!button(m.collection_save_retry_original()));
+  expect(host.querySelector('[data-save-outcome="confirmed"][data-save-step="metadata"]')).not.toBeNull();
+  expect(host.querySelector('[data-save-outcome="unknown"]')).not.toBeNull();
+  expect(writes).toHaveLength(4);
+  expect(writes[2]).toMatchObject({ path: collection, method: 'PATCH', body: { revision: draftRevision + 1 } });
+  expect(writes[3]).toMatchObject({
+    path: list + '/' + original.id,
+    method: 'PATCH',
+    key: expect.stringMatching(/^"[0-9a-f-]{36}"$/),
+  });
+  expect(writes[3]!.body).toEqual({ note: 'Saved note' });
+  expect(reads).toHaveLength(beforeSave);
+
+  const revision = parent.revision;
+  faults.failNextRead = true;
+  await click(button(m.collection_save_retry_original())!);
+  await until(
+    () =>
+      !!host.textContent?.includes(m.collection_save_basis_unavailable()) && !!button(m.library_collection_reload()),
+  );
+  expect(writes[4]).toEqual(writes[3]);
+  expect(reads).toHaveLength(beforeSave + 1);
+  expect(writes).toHaveLength(5);
+  expect(button(m.collection_save_retry_original())).toBeUndefined();
+  await click(button(m.library_collection_reload())!);
+  await until(
+    () =>
+      !editor() &&
+      !!occurrence(original.id)?.textContent?.includes('Saved note') &&
+      !host.textContent?.includes(m.collection_save_basis_unavailable()),
+  );
+  expect(reads).toHaveLength(beforeSave + 2);
+  expect(writes).toHaveLength(5);
+  expect(parent.revision).toBe(revision);
+  const summary = host.querySelector<HTMLElement>('[data-collection-edit-review] summary')!;
+  const results = summary.closest('details')!;
+  expect(results.open).toBe(false);
+  expect(summary.textContent).toContain(m.collection_save_outcomes_heading());
+  await click(summary);
+  expect(results.open).toBe(true);
+  expect(results.querySelectorAll('[data-collection-save-outcomes] [data-save-outcome="confirmed"]')).toHaveLength(2);
+
+  start.setStoryRequestContext({ visitor: 'Signed Out', url: window.location.href });
+  await settle(() =>
+    client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null }),
+  );
+  await until(() => !host.querySelector('[data-collection-edit-review]'));
+  expect(writes).toHaveLength(5);
+  expect(host.textContent).not.toContain('Saved note');
+  expect(host.textContent).not.toContain(parent.title);
+});
+
+test('A later-page move addresses one occurrence, retries the same command, then reads only the requested page or one stale-cursor restart', async () => {
+  window.happyDOM.setWindowSize({ width: 1024, height: 844 });
+  const others = recorded.members.slice(1);
+  const { writes, reads, members, pages, faults, parent } = await visit(
+    [others[0]!, { ...original }, { ...duplicate }, ...others.slice(1)],
+    true,
+  );
+  const user = userEvent.setup({ document });
+  const startMove = m.library_collection_boundary_start();
+  const endMove = m.library_collection_boundary_end();
+  async function menu(memberId: string) {
+    const trigger = row(memberId).querySelector<HTMLButtonElement>(
+      'button[aria-label^="' + m.library_collection_actions() + ':"]',
+    )!;
+    await act(async () => {
+      trigger.focus();
+      await user.keyboard('{Enter}');
+    });
+    await until(() => !!menuItem(endMove));
+    return trigger.getAttribute('aria-label');
+  }
+  await edit();
+  await fill(await note(duplicate.id), 'Unsent occurrence note');
+  await click(editor()!.querySelector('summary')!);
+  const title = host.querySelector<HTMLInputElement>('#collection-edit-title')!;
+  await fill(title, 'Unsent title');
+  const opener = await menu(duplicate.id);
+  expect(opener).toContain(m.library_member_occurrence({ title: original.subject.label.value, position: 2 }));
+  for (const name of [startMove, endMove]) expect(menuItem(name)!.getAttribute('aria-disabled')).toBe('true');
+  await act(async () => {
+    await user.keyboard('{Escape}');
+  });
+  await until(() => !menuItem(endMove) && document.activeElement?.getAttribute('aria-label') === opener);
+  expect(title.value).toBe('Unsent title');
+  expect((await note(duplicate.id)).value).toBe('Unsent occurrence note');
+  expect(host.textContent).toContain(m.library_collection_move_save_first());
+  await click(button(m.library_collection_cancel())!);
+  await until(() => !editor());
+  expect(writes).toEqual([]);
+
+  await edit();
+  const draft = await note(duplicate.id);
+  expect(draft.value).toBe(duplicate.note);
+  await fill(draft, 'Saved occurrence note');
+  await save();
+  await until(() => !editor() && !!occurrence(duplicate.id)?.textContent?.includes('Saved occurrence note'));
+  expect(host.querySelector('[data-collection-edit-review]')?.textContent).toContain(
+    m.collection_save_outcomes_heading(),
+  );
+  expect(writes.map((w) => w.path)).toEqual([collection, list + '/' + duplicate.id]);
+  expect(writes[1]!.body).toEqual({ note: 'Saved occurrence note' });
+  await edit();
+  const beforeRevision = parent.revision;
+  const beforeMove = reads.length;
+  const beforePages = pages.length;
+  await menu(duplicate.id);
+  faults.loseNextReceipt = true;
+  await click(menuItem(endMove)!);
+  await until(() => !!button(m.library_collection_boundary_retry()));
+  expect(writes).toHaveLength(3);
+  const move = writes[2]!;
+  expect(move).toEqual({
+    path: list + '/' + duplicate.id + ':move',
+    method: 'POST',
+    body: {},
+    key: expect.stringMatching(/^"[0-9a-f-]{36}"$/),
+    authorization: 'Bearer recorded-story-token',
+  });
+  expect(reads).toHaveLength(beforeMove);
+  expect(pages).toHaveLength(beforePages);
+  expect(button(m.library_collection_cancel())!.disabled).toBe(true);
+  const selection = row(duplicate.id).querySelector('[role="checkbox"]')!;
+  expect(selection.matches(':disabled, [aria-disabled="true"]')).toBe(true);
+  const locked = await note(duplicate.id);
+  expect(locked.disabled).toBe(true);
+  expect(locked.value).toBe('Saved occurrence note');
+  faults.failNextRead = true;
+  await click(button(m.library_collection_boundary_retry())!);
+  await until(() => !!host.textContent?.includes(m.library_collection_boundary_refresh_failed()));
+  expect(writes[3]).toEqual(move);
+  expect(button(m.library_collection_boundary_retry())).toBeUndefined();
+  expect(button(m.library_collection_cancel())!.disabled).toBe(true);
+  expect(reads).toHaveLength(beforeMove + 1);
+  await click(button(m.library_collection_boundary_refresh())!);
+  await until(() => !editor() && !occurrence(duplicate.id) && !!occurrence(original.id));
+  expect(parent.revision).toBe(beforeRevision + 1);
+  expect(reads).toHaveLength(beforeMove + 2);
+  expect(pages).toHaveLength(beforePages + 1);
+  expect(writes).toHaveLength(4);
+  expect(members.at(-1)).toMatchObject({ id: duplicate.id, note: 'Saved occurrence note' });
+  expect(occurrence(original.id)!.textContent).toContain(original.note);
+
+  await edit();
+  const beforeStart = pages.length;
+  await menu(original.id);
+  faults.staleCursor = true;
+  await click(menuItem(startMove)!);
+  await until(() => !editor() && !!occurrence(others[0]!.id));
+  expect(writes).toHaveLength(5);
+  expect(writes[4]).toMatchObject({
+    path: list + '/' + original.id + ':move',
+    method: 'POST',
+    key: expect.stringMatching(/^"[0-9a-f-]{36}"$/),
+  });
+  expect(writes[4]!.body).toEqual({ after: null });
+  expect(writes[4]!.key).not.toBe(move.key);
+  expect(pages.slice(beforeStart).map((page) => page.get('cursor'))).toEqual(['later-page', null]);
+  expect(host.querySelector('[data-collection-member-id]')?.getAttribute('data-collection-member-id')).toBe(
+    original.id,
+  );
+  expect(parent.revision).toBe(beforeRevision + 2);
+  expect(members.map((member) => member.id)).toEqual([original.id, ...others.map((member) => member.id), duplicate.id]);
+  expect(members[0]).toEqual(original);
+  expect(members.at(-1)).toMatchObject({ id: duplicate.id, note: 'Saved occurrence note' });
+  for (const page of pages) {
+    expect([null, 'later-page']).toContain(page.get('cursor'));
+    expect(Number(page.get('limit'))).toBeGreaterThan(0);
+    expect(Number(page.get('limit'))).toBeLessThanOrEqual(100);
+  }
+});

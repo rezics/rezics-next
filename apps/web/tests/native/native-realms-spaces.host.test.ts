@@ -2,6 +2,8 @@ import { afterAll, expect, setDefaultTimeout } from 'bun:test';
 import type { Locator, Page } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { newId } from '../../../../services/kernel/src/route/route.ts';
+import { threadLocation } from '../../src/threads/thread-href';
 import type { MyRealmsNativeItem } from '../../src/community/my-realms-native';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
@@ -17,7 +19,7 @@ import {
 
 setDefaultTimeout(600_000);
 
-const lifecycle = new NativeTestLifecycle('native Realm and Space journey');
+const lifecycle = new NativeTestLifecycle('native Realm addresses and membership');
 
 const reactStart = Bun.resolveSync('@tanstack/react-start/client-rpc', import.meta.dir);
 const startClientCore = Bun.resolveSync('@tanstack/start-client-core', dirname(reactStart));
@@ -119,15 +121,27 @@ async function waitForKernelRequest(
 }
 
 async function changeMembershipFromPage(page: Page, button: 'Join' | 'Leave', realmId: string): Promise<void> {
+  const membership = page.getByRole('region', { name: 'Membership', exact: true });
+  if (button === 'Leave') await membership.getByRole('button', { name: 'Joined', exact: true }).click();
+  const action =
+    button === 'Leave'
+      ? page.getByRole('menuitem', { name: 'Leave', exact: true })
+      : membership.getByRole('button', { name: 'Join', exact: true });
+  await stack.refreshKernelRequests();
   const requestStart = stack.kernelRequests().length;
   const origin = new URL(page.url()).origin;
   const [response] = await Promise.all([
     page.waitForResponse((response) => {
       const request = response.request();
       const url = new URL(request.url());
-      return request.method() === 'POST' && url.origin === origin && url.pathname.startsWith('/_serverFn/');
+      return (
+        request.method() === 'POST' &&
+        url.origin === origin &&
+        url.pathname.startsWith('/_serverFn/') &&
+        request.postData()?.includes(realmId) === true
+      );
     }),
-    page.getByRole('button', { name: button, exact: true }).click(),
+    action.click(),
   ]);
   const request = response.request();
   const body = await response.text();
@@ -148,6 +162,7 @@ async function changeMembershipFromPage(page: Page, button: 'Join' | 'Leave', re
     hasSessionCookie: Boolean(requestHeaders.cookie?.includes('__Host-rezics_session=')),
     hasCsrfToken: Boolean(requestHeaders['x-csrf-token']),
   };
+  expect(requestEvidence).toMatchObject({ origin, hasSessionCookie: true, hasCsrfToken: true });
   expect(
     fromCrossJSON(JSON.parse(body), {}),
     `Membership result; server request: ${JSON.stringify(requestEvidence)}; native requests: ${JSON.stringify(nativeEvidence)}`,
@@ -247,6 +262,7 @@ async function screenshot(page: Page, name: string): Promise<void> {
 async function readOwnRealms(actor: string): Promise<MyRealmsNativeItem[]> {
   const result = await communityRequest(actor, 'GET', '/v1/me/realms');
   expect(result.response.status, JSON.stringify(result.data)).toBe(200);
+  expect(result.response.headers.get('cache-control')).toBe('private, no-store');
   return result.data.items;
 }
 
@@ -261,7 +277,6 @@ async function expectOwnRealmEntry(
     role: 'member',
     current: {
       destination: { kind: 'realm', realmId: realm.realmId },
-      spaceId: realm.spaceId,
       viewer: { readability: 'allowed', membership: { state: 'member' } },
       actions: {
         state: 'current',
@@ -284,34 +299,34 @@ async function expectOwnRealmEntry(
   return entry;
 }
 
-async function expectConcealedRealmOnSpace(page: Page, realm: NativeRealmFixture, after: number): Promise<void> {
+async function expectConcealedRealm(page: Page, realm: NativeRealmsSpacesFixture['protectedRealm'], after: number) {
   await waitForKernelRequest(
     after,
     ({ method, url, authorization, fixtureRequest, responseStatus }) =>
       method === 'GET' &&
-      url === `/v1/spaces/${realm.spaceId}` &&
+      url === `/v1/realmAddresses/${realm.address}` &&
       authorization !== null &&
       fixtureRequest === false &&
-      responseStatus === 200,
+      responseStatus === 404,
   );
-  await expectVisible(page.getByRole('heading', { level: 1, name: realm.spaceTitle, exact: true }));
-  await expectCount(page.getByRole('heading', { name: realm.realmTitle, exact: true }), 0);
-  expect(await page.locator('body').innerText()).not.toContain(realm.boardTitle);
+  await expectVisible(page.getByRole('heading', { level: 1, name: 'Page not found' }));
+  const body = await page.locator('body').innerText();
+  for (const title of [realm.realmTitle, realm.subjectTitle, realm.threadTitle]) expect(body).not.toContain(title);
   await stack.refreshKernelRequests();
   const realmPath = `/v1/realms/${realm.realmId}`;
-  const realmReads = stack
+  const reads = stack
     .kernelRequests()
     .slice(after)
-    .filter(({ url }) => url === realmPath || url.startsWith(`${realmPath}/`));
-  expect(realmReads.map(({ method, url }) => ({ method, url }))).toEqual([]);
+    .filter(({ url, fixtureRequest }) => !fixtureRequest && (url === realmPath || url.startsWith(`${realmPath}/`)));
+  expect(reads.map(({ method, url }) => ({ method, url }))).toEqual([]);
 }
 
-async function protectedSpaceRequestCount(page: Page, realm: NativeRealmFixture, scale: number): Promise<number> {
+async function protectedRealmRequestCount(page: Page, realm: NativeRealmFixture, scale: number): Promise<number> {
   await stack.refreshKernelRequests();
   const first = stack.kernelRequests().length;
-  expect(await open(page, `/realms/by-address/${realm.address}`)).toBe(200);
-  await page.getByRole('heading', { level: 1, name: realm.spaceTitle, exact: true }).waitFor({ state: 'visible' });
-  await page.getByRole('heading', { name: realm.realmTitle, exact: true }).waitFor({ state: 'visible' });
+  // Anonymous SSR conceals this address. Only the admitted browser session can load the home.
+  await open(page, `/realms/by-address/${realm.address}`);
+  await expectVisible(page.getByRole('heading', { level: 1, name: realm.realmTitle, exact: true }));
   await expectAttribute(page.getByRole('region', { name: 'Membership' }), 'data-member-state', 'member');
   // The membership can be visible while the page's lifecycle and shell requests are still running.
   await page.waitForLoadState('networkidle');
@@ -321,8 +336,16 @@ async function protectedSpaceRequestCount(page: Page, realm: NativeRealmFixture,
     .slice(first)
     .filter(
       ({ url, fixtureRequest }) =>
-        !fixtureRequest && /^\/v1\/(spaceAddresses|spaces|realms|subjects)(?:\/|:|\?|$)/.test(url),
+        !fixtureRequest && /^\/v1\/(realmAddresses|realms|publication-places|subjects)(?:\/|:|\?|$)/.test(url),
     );
+  expect(
+    pageRequests.filter(
+      ({ authorization, url, responseStatus }) =>
+        authorization &&
+        new URL(url, stack.web).pathname === `/v1/realms/${realm.realmId}/home` &&
+        responseStatus === 200,
+    ),
+  ).toHaveLength(1);
   console.info(`native-realms-spaces-growth: unrelated-subjects=${scale} page-kernel-requests=${pageRequests.length}`);
   return pageRequests.length;
 }
@@ -340,74 +363,66 @@ async function runNativeRealmsSpacesJourney() {
   const browserEvidence = observeBrowserErrors(anonymous);
   await anonymous.setViewportSize({ width: 390, height: 844 });
 
-  const anonymousSpace = await open(anonymous, `/realms/by-address/${fixture.publicRealm.address}`, browserEvidence);
-  expect(anonymousSpace).toBe(200);
-  await requireVisibleHeading(anonymous, fixture.publicRealm.spaceTitle, browserEvidence);
-  await anonymous.getByRole('heading', { name: fixture.publicRealm.realmTitle, exact: true }).waitFor();
-  expect(await nativePageResponse('anonymous', `/v1/spaces/${fixture.publicRealm.spaceId}`, 200)).toMatchObject({
-    space: { realmId: fixture.publicRealm.realmId },
+  const publicAddress = `/realms/by-address/${fixture.publicRealm.address}`;
+  expect(await open(anonymous, publicAddress, browserEvidence)).toBe(200);
+  await requireVisibleHeading(anonymous, fixture.publicRealm.realmTitle, browserEvidence);
+  expect(await nativePageResponse('anonymous', `/v1/realmAddresses/${fixture.publicRealm.address}`, 200)).toEqual({
+    realmId: fixture.publicRealm.realmId,
   });
-  expect(await nativePageResponse('anonymous', `/v1/realms/${fixture.publicRealm.realmId}`, 200)).toMatchObject({
+  const publicHome = await communityRequest('anonymous', 'GET', `/v1/realms/${fixture.publicRealm.realmId}/home`);
+  expect(publicHome.response.status).toBe(200);
+  expect(publicHome.response.headers.get('cache-control')).toBe('private, no-store');
+  expect(publicHome.data).toMatchObject({
     realm: { realmId: fixture.publicRealm.realmId, title: fixture.publicRealm.realmTitle },
+    discussions: { state: 'current', threads: [{ thread: { id: fixture.publicRealm.threadId } }] },
+    publications: { items: [{ publication: { subjectId: fixture.publicRealm.subjectId } }] },
+    viewer: { state: 'anonymous' },
   });
 
-  const boardLink = anonymous.getByRole('link', { name: fixture.publicRealm.boardTitle!, exact: true });
-  expect(await boardLink.getAttribute('href')).toBe(`/en/audiences/${fixture.publicRealm.boardId}`);
-  await boardLink.click();
-  await anonymous.waitForURL((url) => url.pathname === `/en/audiences/${fixture.publicRealm.boardId}`);
-  await anonymous
-    .getByRole('heading', { level: 1, name: fixture.publicRealm.boardTitle, exact: true })
-    .waitFor({ state: 'visible' });
-  expect(await anonymous.getByRole('heading', { level: 1 }).innerText()).toBe(fixture.publicRealm.boardTitle);
-  await nativePageResponse('anonymous', `/v1/audiences/${fixture.publicRealm.boardId}`, 200);
+  const thread = { id: fixture.publicRealm.threadId, title: fixture.publicRealm.threadTitle };
+  const threadLink = anonymous.getByRole('link', { name: thread.title, exact: true });
+  const threadPath = threadLocation('en', thread);
+  expect(new URL((await threadLink.getAttribute('href'))!, stack.web).pathname).toBe(threadPath);
+  await threadLink.click();
+  await anonymous.waitForURL((url) => url.pathname === threadPath);
+  await expectVisible(anonymous.getByText('A native thread for the Realm page navigation receipt.', { exact: true }));
 
-  await open(anonymous, `/realms/by-address/${fixture.publicRealm.address}`);
-  const subjectLink = anonymous.getByRole('link', { name: fixture.publicRealm.subjectTitle!, exact: true });
+  await open(anonymous, publicAddress);
+  const subjectLink = anonymous.getByRole('link', { name: fixture.publicRealm.subjectTitle, exact: true });
   const subjectHref = await subjectLink.getAttribute('href');
   expect(subjectHref).toStartWith('/en/subjects/');
-  expect(new URL(subjectHref!, stack.web).pathname.split('/')[3]).toBe(fixture.publicRealm.subjectId);
+  const subjectTarget = new URL(subjectHref!, stack.web);
+  expect(subjectTarget.pathname.split('/')[3]).toBe(fixture.publicRealm.subjectId);
+  expect(subjectTarget.searchParams.get('realm')).toBe(fixture.publicRealm.realmId);
   await subjectLink.click();
   await anonymous.waitForURL((url) => url.pathname.startsWith(`/en/subjects/${fixture.publicRealm.subjectId}/`));
-  expect((await anonymous.getByRole('heading', { level: 1 }).innerText()).length).toBeGreaterThan(0);
+  await expectVisible(anonymous.getByRole('heading', { level: 1, name: fixture.publicRealm.subjectTitle }));
   await nativePageResponse('anonymous', `/v1/subjects/${fixture.publicRealm.subjectId}`, 200);
 
-  await open(anonymous, `/realms/by-address/${fixture.publicRealm.address}`);
-  const realmLink = anonymous.getByRole('link', { name: fixture.publicRealm.realmTitle, exact: true });
-  expect(await realmLink.getAttribute('href')).toBe(`/en/realms/${fixture.publicRealm.realmId}`);
-  await realmLink.click();
-  await anonymous.waitForURL((url) => url.pathname === `/en/realms/by-address/${fixture.publicRealm.address}`);
+  await open(anonymous, `/realms/${fixture.publicRealm.realmId}`);
+  expect(new URL(anonymous.url()).pathname).toBe(`/en${publicAddress}`);
+  await expectVisible(anonymous.getByRole('heading', { level: 1, name: fixture.publicRealm.realmTitle, exact: true }));
   await anonymous.close();
 
   anonymous = await anonymousContext.newPage();
-  await anonymous.setViewportSize({ width: 390, height: 844 });
-  const emptySpaceResponse = await open(anonymous, `/realms/by-address/${fixture.emptyRealm.address}`);
-  expect(emptySpaceResponse).toBe(200);
-  await anonymous.getByText('No boards yet.').waitFor();
-  await anonymous.getByText('Nothing has been published here yet.').waitFor();
-  await expectVisible(anonymous.getByRole('heading', { level: 2, name: 'Boards' }));
-  await screenshot(anonymous, 'empty-boards-390');
-  await anonymous.setViewportSize({ width: 1280, height: 900 });
-  await anonymous.reload({ waitUntil: 'domcontentloaded' });
-  await hydrated(anonymous);
-  await expectVisible(anonymous.getByText('No boards yet.'));
-  const emptyDesktop = await anonymous.evaluate(() => ({
-    width: window.innerWidth,
-    documentWidth: document.documentElement.scrollWidth,
-  }));
-  expect(emptyDesktop).toEqual({ width: 1280, documentWidth: 1280 });
-  await screenshot(anonymous, 'empty-boards-1280');
-  const emptyBoards = await nativePageResponse(
-    'anonymous',
-    `/v1/realms/${fixture.emptyRealm.realmId}/audiences?limit=20`,
-    200,
-  );
-  expect(emptyBoards.items).toEqual([]);
-  const emptyPublications = await nativePageResponse(
-    'anonymous',
-    `/v1/realms/${fixture.emptyRealm.realmId}/publications?limit=12`,
-    200,
-  );
-  expect(emptyPublications.items).toEqual([]);
+  const emptyAddress = `/realms/by-address/${fixture.emptyRealm.address}`;
+  const emptyHome = await nativePageResponse('anonymous', `/v1/realms/${fixture.emptyRealm.realmId}/home`, 200);
+  expect(emptyHome.discussions).toMatchObject({ state: 'current', threads: [], complete: true });
+  expect(emptyHome.publications).toEqual({ items: [], next: null });
+  for (const [width, height] of [
+    [390, 844],
+    [1280, 900],
+  ] as const) {
+    await anonymous.setViewportSize({ width, height });
+    expect(await open(anonymous, emptyAddress)).toBe(200);
+    await expectVisible(anonymous.getByText('No recent discussions.', { exact: true }));
+    expect(await anonymous.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await screenshot(anonymous, `empty-discussions-${width}`);
+    await anonymous.getByRole('link', { name: 'Publications', exact: true }).click();
+    await anonymous.waitForURL((url) => url.searchParams.get('view') === 'publications');
+    await expectVisible(anonymous.getByText('Nothing has been published here yet.', { exact: true }));
+    expect(await anonymous.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
   await anonymous.close();
 
   const aliceJourney = await auth.signIn('alice', { returnTo: `/en/realms/by-address/${fixture.publicRealm.address}` });
@@ -472,11 +487,12 @@ async function runNativeRealmsSpacesJourney() {
   const publicRealmMemberLink = await expectOwnRealmEntry(alice, ownRealmsAfterJoin, fixture.publicRealm);
   await publicRealmMemberLink.click();
   await alice.waitForURL((url) => url.pathname === `/en/realms/by-address/${fixture.publicRealm.address}`);
-  await expectVisible(alice.getByRole('heading', { level: 1, name: fixture.publicRealm.spaceTitle, exact: true }));
+  await expectVisible(alice.getByRole('heading', { level: 1, name: fixture.publicRealm.realmTitle, exact: true }));
 
-  const unknownRealm = '00000000-0000-4000-8000-000000000000';
-  const hiddenPublicSpace = await nativePageResponse('alice', `/v1/spaces/${fixture.protectedRealm.spaceId}`, 200);
-  expect(hiddenPublicSpace.space.realmId).toBeNull();
+  const unknownRealm = newId(nativeRouteOf(fixture.protectedRealm.realmId));
+  const protectedAddress = `/realms/by-address/${fixture.protectedRealm.address}`;
+  const protectedThread = `/v1/threads/${fixture.protectedRealm.threadId}`;
+  const missingThread = `/v1/threads/${newId(nativeRouteOf(fixture.protectedRealm.threadId))}`;
   const protectedBeforeAdmission = await communityRequest(
     'alice',
     'GET',
@@ -490,18 +506,15 @@ async function runNativeRealmsSpacesJourney() {
     return rest;
   };
   expect(withoutRequestId(protectedBeforeAdmission.data)).toEqual(withoutRequestId(missingTarget.data));
-  const anonymousProtectedBoard = await communityRequest(
+  const anonymousHidden = await communityRequest(
     'anonymous',
     'GET',
-    `/v1/audiences/${fixture.protectedRealm.boardId}`,
+    `/v1/realmAddresses/${fixture.protectedRealm.address}`,
   );
-  const missingBoardBeforeAdmission = await communityRequest(
-    'anonymous',
-    'GET',
-    '/v1/audiences/00000000-0000-4000-8000-000000000000',
-  );
-  expect(anonymousProtectedBoard.response.status).toBe(404);
-  expect(withoutRequestId(anonymousProtectedBoard.data)).toEqual(withoutRequestId(missingBoardBeforeAdmission.data));
+  const anonymousMissing = await communityRequest('anonymous', 'GET', '/v1/realmAddresses/native-missing');
+  expect(anonymousHidden.response.status).toBe(404);
+  expect(anonymousMissing.response.status).toBe(404);
+  expect(withoutRequestId(anonymousHidden.data)).toEqual(withoutRequestId(anonymousMissing.data));
   const anonymousJoin = await communityRequest(
     'anonymous',
     'POST',
@@ -515,8 +528,8 @@ async function runNativeRealmsSpacesJourney() {
   expect(withoutRequestId(hiddenJoin.data)).toEqual(withoutRequestId(missingJoin.data));
 
   const protectedPageReadStart = stack.kernelRequests().length;
-  expect(await open(alice, `/realms/by-address/${fixture.protectedRealm.address}`)).toBe(200);
-  await expectConcealedRealmOnSpace(alice, fixture.protectedRealm, protectedPageReadStart);
+  expect(await open(alice, protectedAddress)).toBe(404);
+  await expectConcealedRealm(alice, fixture.protectedRealm, protectedPageReadStart);
   const invite = await requestNativeCommunity(
     stack,
     'native-community-owner',
@@ -536,7 +549,7 @@ async function runNativeRealmsSpacesJourney() {
     alice = await aliceJourney.context.newPage();
     alice.setDefaultTimeout(15_000);
     await alice.setViewportSize({ width: 390, height: 844 });
-    costs.push(await protectedSpaceRequestCount(alice, fixture.protectedRealm, scale));
+    costs.push(await protectedRealmRequestCount(alice, fixture.protectedRealm, scale));
     previousScale = scale;
   }
   expect(costs[1]).toBe(costs[0]);
@@ -544,40 +557,37 @@ async function runNativeRealmsSpacesJourney() {
   await alice.setViewportSize({ width: 1280, height: 900 });
   await alice.reload({ waitUntil: 'domcontentloaded' });
   await hydrated(alice);
-  await expectVisible(alice.getByRole('heading', { level: 1, name: fixture.protectedRealm.spaceTitle, exact: true }));
-  await expectVisible(alice.getByRole('heading', { name: fixture.protectedRealm.realmTitle, exact: true }));
+  await expectVisible(alice.getByRole('heading', { level: 1, name: fixture.protectedRealm.realmTitle, exact: true }));
+  await expectVisible(alice.getByRole('link', { name: fixture.protectedRealm.threadTitle, exact: true }));
+  await expectVisible(alice.getByRole('link', { name: fixture.protectedRealm.subjectTitle, exact: true }));
   await screenshot(alice, 'protected-realm-member-1280');
 
   const protectedOwn = await readOwnRealms('alice');
   expect(protectedOwn.map(({ realmId }) => realmId)).toContain(fixture.protectedRealm.realmId);
-  const boardUnavailableBeforeAdmission = await communityRequest(
-    'bob',
-    'GET',
-    `/v1/audiences/${fixture.protectedRealm.boardId}`,
-  );
-  expect(boardUnavailableBeforeAdmission.response.status).toBe(404);
+  await nativePageResponse('alice', protectedThread, 200);
+  await nativePageResponse('bob', protectedThread, 404);
+  expect(await readOwnRealms('bob')).toEqual([]);
   bob = await bobJourney.context.newPage();
   bob.setDefaultTimeout(15_000);
   await bob.setViewportSize({ width: 1280, height: 900 });
-  await open(bob, `/realms/by-address/${fixture.protectedRealm.address}`);
-  await expectCount(bob.getByRole('heading', { name: fixture.protectedRealm.realmTitle }), 0);
-  expect(await open(bob, `/audiences/${fixture.protectedRealm.boardId}`)).toBe(404);
+  const bobReadStart = stack.kernelRequests().length;
+  expect(await open(bob, protectedAddress)).toBe(404);
+  await expectConcealedRealm(bob, fixture.protectedRealm, bobReadStart);
+  expect(await open(bob, `/threads/${fixture.protectedRealm.threadId}`)).toBe(404);
   await expectVisible(bob.getByRole('heading', { level: 1, name: 'Page not found' }));
-  expect(await bob.locator('body').innerText()).not.toContain(fixture.protectedRealm.boardTitle);
+  expect(await bob.locator('body').innerText()).not.toContain(fixture.protectedRealm.threadTitle);
   await bob.close();
 
   await changeMembershipFromPage(alice, 'Leave', fixture.protectedRealm.realmId);
   await waitForRealmMembership(stack, fixture.protectedRealm.realmId, 'alice', 'none');
-  const nextProtectedRead = await communityRequest('alice', 'GET', `/v1/audiences/${fixture.protectedRealm.boardId}`);
-  const missingBoard = await communityRequest('alice', 'GET', '/v1/audiences/00000000-0000-4000-8000-000000000000');
-  expect(nextProtectedRead.response.status).toBe(404);
-  expect(withoutRequestId(nextProtectedRead.data)).toEqual(withoutRequestId(missingBoard.data));
+  const nextProtectedRead = await nativePageResponse('alice', protectedThread, 404);
+  const concealed = await nativePageResponse('alice', missingThread, 404);
+  expect(withoutRequestId(nextProtectedRead)).toEqual(withoutRequestId(concealed));
   const ownAfterLeave = await readOwnRealms('alice');
   expect(ownAfterLeave.map(({ realmId }) => realmId)).not.toContain(fixture.protectedRealm.realmId);
   const deniedReloadStart = stack.kernelRequests().length;
-  await alice.reload({ waitUntil: 'domcontentloaded' });
-  await hydrated(alice);
-  await expectConcealedRealmOnSpace(alice, fixture.protectedRealm, deniedReloadStart);
+  expect(await open(alice, protectedAddress)).toBe(404);
+  await expectConcealedRealm(alice, fixture.protectedRealm, deniedReloadStart);
   await alice.getByRole('button', { name: 'Account', exact: true }).focus();
   await alice.keyboard.press('Enter');
   await alice.getByRole('link', { name: 'Your Realms', exact: true }).focus();
@@ -603,10 +613,7 @@ async function runNativeRealmsSpacesJourney() {
   );
   expect(ownerAddedAgain.status).toBe(202);
   await waitForRealmMembership(stack, fixture.protectedRealm.realmId, 'alice', 'member');
-  expect(
-    (await communityRequest('alice', 'GET', `/v1/audiences/${fixture.protectedRealm.boardId}`)).response.status,
-  ).toBe(200);
-
+  await nativePageResponse('alice', protectedThread, 200);
   const banPath = `/v1/realms/${fixture.protectedRealm.realmId}/bans/${fixture.aliceId}`;
   const ban = await requestNativeCommunity(stack, 'native-community-owner', 'PUT', banPath, {
     reason: 'Native web ban boundary',
@@ -616,12 +623,8 @@ async function runNativeRealmsSpacesJourney() {
   const hiddenRealm = await communityRequest('alice', 'GET', `/v1/realms/${unknownRealm}`);
   expect(bannedRealm.response.status).toBe(404);
   expect(withoutRequestId(bannedRealm.data)).toEqual(withoutRequestId(hiddenRealm.data));
-  expect(
-    (await communityRequest('alice', 'GET', `/v1/audiences/${fixture.protectedRealm.boardId}`)).response.status,
-  ).toBe(404);
-  expect(
-    (await communityRequest('alice', 'GET', `/v1/spaces/${fixture.protectedRealm.spaceId}`)).data.space.realmId,
-  ).toBe(null);
+  await nativePageResponse('alice', protectedThread, 404);
+  await nativePageResponse('alice', `/v1/realmAddresses/${fixture.protectedRealm.address}`, 404);
   const bannedProtectedJoin = await communityRequest(
     'alice',
     'POST',
@@ -654,6 +657,9 @@ async function runNativeRealmsSpacesJourney() {
   });
   await open(alice, `/realms/by-address/${fixture.publicRealm.address}`);
   const bannedMembership = alice.getByRole('region', { name: 'Membership', exact: true });
+  await expectVisible(
+    bannedMembership.getByText('Your current access does not allow Realm participation or membership.'),
+  );
   await expectAttribute(bannedMembership, 'data-native-advice', 'denied');
   await expectAttribute(bannedMembership, 'data-member-state', 'none');
   await expectCount(alice.getByRole('button', { name: 'Join', exact: true }), 0);
@@ -681,7 +687,6 @@ async function runNativeRealmsSpacesJourney() {
   await hydrated(alice);
   await expectAttribute(alice.getByRole('region', { name: 'Membership' }), 'data-member-state', 'member');
 
-  await alice.setViewportSize({ width: 390, height: 844 });
   await alice.close();
   anonymous = await anonymousContext.newPage();
   await anonymous.setViewportSize({ width: 390, height: 844 });
@@ -694,7 +699,7 @@ async function runNativeRealmsSpacesJourney() {
   expect(viewport.width).toBe(390);
   expect(viewport.documentWidth).toBeLessThanOrEqual(viewport.width + 1);
   expect(viewport.heading).toBeLessThanOrEqual(viewport.width + 1);
-  await screenshot(anonymous, 'long-space-390');
+  await screenshot(anonymous, 'long-realm-390');
   await anonymous.setViewportSize({ width: 1280, height: 900 });
   await anonymous.reload({ waitUntil: 'domcontentloaded' });
   await hydrated(anonymous);
@@ -704,7 +709,7 @@ async function runNativeRealmsSpacesJourney() {
   }));
   expect(desktop.width).toBe(1280);
   expect(desktop.documentWidth).toBeLessThanOrEqual(desktop.width + 1);
-  await screenshot(anonymous, 'long-space-1280');
+  await screenshot(anonymous, 'long-realm-1280');
 
   const missingSubjectPath = '/subjects/00000000-0000-4000-8000-000000000000';
   const missingSubjectUrl = `${stack.web}/en${missingSubjectPath}`;

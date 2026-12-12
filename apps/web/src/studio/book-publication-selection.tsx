@@ -31,7 +31,6 @@ export function BookPublicationSelection({ controller, state }: { controller: St
       role="group"
       aria-label={m.studio_book_release_all({}, options)}
     >
-      <p className="studio-help">{m.studio_book_release_help({}, options)}</p>
       <ReleaseChoice
         label={m.studio_book_release_all({}, options)}
         selection={selections.get(null)!}

@@ -40,7 +40,7 @@ const management = {
     history: `/v1/rating-questions/${questionId}/labels`,
     actions: {
       caption: { method: 'PUT', href: `/v1/rating-questions/${questionId}/label`, expectedLabelRevision: 2 },
-      lifecycle: { method: 'POST', href: `/v1/rating-questions/${questionId}/$restore`, expectedLifecycleRevision: 2 },
+      lifecycle: { method: 'POST', href: `/v1/rating-questions/${questionId}:restore`, expectedLifecycleRevision: 2 },
     },
   },
 };

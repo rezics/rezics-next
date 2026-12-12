@@ -50,7 +50,7 @@ export const Selected: Story = {
     if (!href) throw new Error('Expected the current value’s Sources address');
     expect(href).toMatch(/\/sources#field-evidence=schema:isbn~[a-f0-9]{64}$/);
     expect(href).not.toContain('00000000-0000-8000-8000-000000000025');
-    await expect(canvas.getByRole('link', { name: m.subject_sources() })).toHaveAttribute('href', href);
+    await expect(canvas.queryByRole('link', { name: m.subject_sources() })).toBeNull();
     evidence.focus();
     expect(evidence).toHaveFocus();
     await expect(canvas.getByText(m.value_change_unavailable())).toBeVisible();
@@ -88,6 +88,8 @@ export const ContinueReview: Story = {
     more.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(canvas.getByRole('button', { name: m.value_more() })).toBeEnabled());
+    await expect(canvas.getByText(m.value_not_returned())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.value_restart() })).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: m.value_more() }));
     await expect(await canvas.findByText(m.value_accepted())).toBeVisible();
     await expect(canvas.getByText('9780156012195')).toBeVisible();
@@ -104,36 +106,6 @@ export const Concealed: Story = { args: { scenario: 'concealed' } };
 export const ReadError: Story = { args: { scenario: 'error' } };
 export const Loading: Story = { args: { scenario: 'loading' } };
 export const DocumentUnavailable: Story = { args: { scenario: 'document' } };
-
-export const DecisionNotIncluded: Story = {
-  args: { scenario: 'paged' },
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'UNRUN: the real paged consumer fixture omits the selected candidate, then returns an empty page with another Next. No native or visual acceptance is claimed.',
-      },
-    },
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText(m.value_page_bound())).toBeVisible();
-    await expect(canvas.getByText('9780156012195')).toBeVisible();
-    expect(canvas.queryByText(m.candidate_rejected_state())).toBeNull();
-    const next = await canvas.findByRole('button', { name: m.value_more() });
-    await userEvent.click(next);
-    await expect(await canvas.findByText(m.value_page_bound())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.value_more() })).toBeEnabled();
-    await expect(canvas.getByRole('button', { name: m.value_restart() })).toBeEnabled();
-    await userEvent.click(canvas.getByRole('button', { name: m.value_more() }));
-    await expect(await canvas.findByText(m.value_accepted())).toBeVisible();
-    expect(canvas.queryByText(m.value_page_bound())).toBeNull();
-    expect(canvas.queryByRole('button', { name: m.value_more() })).toBeNull();
-    const technical = canvas.getByText(m.catalogue_technical_details()).closest('details')!;
-    expect(technical.open).toBe(false);
-    expect(within(technical).getByText(m.value_basis())).toBeTruthy();
-  },
-};
 
 const longEvidenceTitle = '旅人の物語 — 読み継がれる長い名前と記録 '.repeat(6);
 const longEvidenceValue = '選ばれた値 Édition originale العربية 한국어 '.repeat(8) + 'LongUnbrokenValue'.repeat(24);
@@ -271,13 +243,13 @@ export const IndependentEvidence: Story = {
     expect(articles[1]!.querySelector<HTMLDetailsElement>('details')!.open).toBe(false);
     await userEvent.click(first.getByRole('button', { name: m.value_more() }));
     await waitFor(() => expect(first.getByRole('button', { name: m.value_more() })).toBeEnabled());
-    await expect(second.getByText(m.value_page_bound())).toBeVisible();
+    await expect(second.getByText(m.value_not_returned())).toBeVisible();
     await userEvent.click(first.getByRole('button', { name: m.value_more() }));
     await expect(await first.findByText(m.value_accepted())).toBeVisible();
     expect(first.queryByRole('button', { name: m.value_more() })).toBeNull();
     await expect(second.getByRole('button', { name: m.value_more() })).toBeEnabled();
     await userEvent.click(second.getByRole('button', { name: m.candidate_reload() }));
-    await expect(await second.findByText(m.value_page_bound())).toBeVisible();
+    await expect(await second.findByText(m.value_not_returned())).toBeVisible();
     await expect(first.getByText(m.value_accepted())).toBeVisible();
     for (const bytes of ['UNSELECTED PRIVATE ALTERNATIVE', 'PRIVATE SOURCE', 'PRIVATE RECORD']) {
       expect(canvasElement.innerHTML).not.toContain(bytes);

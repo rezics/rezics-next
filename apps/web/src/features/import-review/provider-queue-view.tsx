@@ -163,7 +163,6 @@ export function ProviderQueue({
             {m.person_review_title({}, { locale })}
           </a>
         )}
-        <p className="basis-full text-sm text-muted-foreground">{m.prq_help()}</p>
       </header>
       <form
         className="border-y py-4"
@@ -319,9 +318,9 @@ export function ProviderQueue({
             }
           }}
         />
-      ) : (
-        <p role="status">{choiceDenied ? m.provider_scope_denied() : m.prq_start()}</p>
-      )}
+      ) : choiceDenied ? (
+        <p role="status">{m.provider_scope_denied()}</p>
+      ) : null}
     </section>
   );
 }
@@ -739,9 +738,11 @@ function ProviderQueueResults({
                 {m.prq_retry_page()}
               </Button>
             )}
-            <Button type="button" variant="ghost" disabled={busy || custodyLocked || actionHeld} onClick={startOver}>
-              {page.page.candidates.length ? m.prq_start_over() : m.prq_refresh()}
-            </Button>
+            {(!page.page.candidates.length || providerQueueCursor(history) !== undefined || returnCandidate) && (
+              <Button type="button" variant="ghost" disabled={busy || custodyLocked || actionHeld} onClick={startOver}>
+                {page.page.candidates.length ? m.prq_start_over() : m.prq_refresh()}
+              </Button>
+            )}
             {history.index > 0 && (
               <Button
                 type="button"
@@ -773,7 +774,7 @@ function ProviderQueueResults({
           {!page.page.candidates.length && <EmptyState density="compact" role="status" title={m.prq_empty()} />}
         </>
       )}
-      {page.state === 'ready' && !operations && (
+      {page.state === 'ready' && entries.length > 0 && !operations && (
         <p role="status" className="text-sm text-muted-foreground">
           {m.prq_actions_unavailable()}
         </p>
@@ -841,11 +842,9 @@ function ProviderQueueResults({
               tabIndex={-1}
               className="mt-2 flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm"
             >
-              <span className="me-auto min-w-0 wrap-anywhere">
-                <strong className="font-medium text-foreground">{suggestionStatus(row)}</strong>
-                {' · '}
-                {providerSourceLabel(scope.source)} · {choice.label}
-              </span>
+              <strong className="me-auto min-w-0 font-medium wrap-anywhere text-foreground">
+                {suggestionStatus(row)}
+              </strong>
               {!locked && browsing && (
                 <Link
                   className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
@@ -943,10 +942,7 @@ export function ProviderQueueView({
   }
   return (
     <article className="mx-auto w-full max-w-5xl flex flex-col gap-6 p-4 sm:p-8">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold sm:text-3xl">{m.provider_title({}, o)}</h1>
-        <p className="text-muted-foreground">{m.provider_intro({}, o)}</p>
-      </header>
+      <h1 className="text-2xl font-semibold sm:text-3xl">{m.provider_title({}, o)}</h1>
       {current.ok ? (
         <>
           <p>

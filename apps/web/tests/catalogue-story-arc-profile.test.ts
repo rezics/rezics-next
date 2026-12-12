@@ -473,7 +473,7 @@ test('fresh Story Arc create rechecks eligibility; viewer replacement drops a la
     expect(page.commands[1]!.item).toEqual(page.commands[0]!.item);
     expect(page.host.textContent).toContain(page.m.catalogue_create_reader_unavailable());
     await page.act(async () =>
-      page.user.click(page.canvas().getByRole('button', { name: page.m.catalogue_create_retry() })),
+      page.user.click(page.canvas().getByRole('button', { name: page.m.catalogue_retry_loading_result() })),
     );
     await page.waitFor(() =>
       expect(page.canvas().getByRole('link', { name: page.m.catalogue_create_open() }).getAttribute('href')).toBe(

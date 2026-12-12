@@ -2,36 +2,11 @@ import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { act } from 'react';
-import {
-  lifecycleControlsPresentation,
-  type ContainerLifecycleAdapter,
-  type LifecycleState,
-} from '../src/community/container-lifecycle';
+import type { ContainerLifecycleAdapter } from '../src/community/container-lifecycle';
 
 const target = { kind: 'realm', id: '01a1a000-0000-7000-8000-000000000002' } as const;
-const unresolvedRemoval = {
-  read: { kind: 'ready', snapshot: { target, head: 'head-one', contextId: null, state: 'removed', actions: [] } },
-  reason: 'Repeated disruption',
-  intent: {
-    target,
-    action: 'remove',
-    expectedHead: 'head-one',
-    idempotencyKey: 'operation-one',
-    reason: 'Repeated disruption',
-    contextId: null,
-  },
-  outcome: 'uncertain',
-  problem: null,
-  destination: null,
-  busy: false,
-  reviewed: true,
-} satisfies LifecycleState;
 
-test('an uncertain lifecycle operation stays available when the latest read offers no action', () => {
-  expect(lifecycleControlsPresentation(unresolvedRemoval)).toEqual({ visible: true, readOnly: false, canRetry: true });
-});
-
-test('keyboard lifecycle confirmation keeps focus on cancel and the current result', async () => {
+test('keyboard lifecycle confirmation and exact recovery when refreshed removal has no actions', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
@@ -79,7 +54,7 @@ test('keyboard lifecycle confirmation keeps focus on cancel and the current resu
         snapshot: {
           target,
           head: 'head-one',
-          version: String(changes.length),
+          version: state === 'removed' ? '1' : changes.length ? '2' : '0',
           contextId: null,
           state,
           actions: state === 'active' ? ['remove'] : allowRestore ? ['restore'] : [],
@@ -90,6 +65,7 @@ test('keyboard lifecycle confirmation keeps focus on cancel and the current resu
       changes.push(intent);
       if (intent.action === 'remove') {
         snapshotState = 'removed';
+        if (changes.length === 1) return Promise.resolve({ kind: 'unavailable' });
         return Promise.resolve({
           kind: 'confirmed',
           target,
@@ -144,6 +120,19 @@ test('keyboard lifecycle confirmation keeps focus on cancel and the current resu
       await user.keyboard('{Enter}');
     });
     await flush();
+    expect(host.textContent).toContain(m.container_lifecycle_uncertain());
+    await act(async () => user.click(button(m.container_lifecycle_refresh())));
+    await flush();
+    expect(host.textContent).toContain(m.container_lifecycle_removed_state());
+    expect(button(m.container_lifecycle_restore())).toBeUndefined();
+    expect(button(m.container_lifecycle_remove())).toBeUndefined();
+    expect(changes).toHaveLength(1);
+    await act(async () => {
+      button(m.container_lifecycle_retry()).focus();
+      await user.keyboard('{Enter}');
+    });
+    await flush();
+    expect(changes[1]).toEqual(changes[0]);
     const result = [...host.querySelectorAll<HTMLElement>('[role="status"]')].find((node) =>
       node.textContent?.includes(m.container_lifecycle_removed()),
     );
@@ -166,19 +155,19 @@ test('keyboard lifecycle confirmation keeps focus on cancel and the current resu
     });
     expect(document.activeElement).toBe(button(m.container_lifecycle_cancel()));
     expect(result?.isConnected).toBe(true);
-    expect(changes).toHaveLength(1);
+    expect(changes).toHaveLength(2);
     await act(async () => user.keyboard('{Enter}'));
     expect(document.activeElement).toBe(button(m.container_lifecycle_restore()));
-    expect(changes).toHaveLength(1);
+    expect(changes).toHaveLength(2);
     await act(async () => user.keyboard('{Enter}'));
     await act(async () => {
       button(m.container_lifecycle_confirm()).focus();
       await user.keyboard('{Enter}');
     });
     await restoreRequest;
-    expect(changes).toHaveLength(2);
-    expect(changes[1]).toMatchObject({ action: 'restore', target, expectedHead: 'head-one', expectedVersion: '1' });
-    expect(changes[1]?.idempotencyKey).not.toBe(changes[0]?.idempotencyKey);
+    expect(changes).toHaveLength(3);
+    expect(changes[2]).toMatchObject({ action: 'restore', target, expectedHead: 'head-one', expectedVersion: '1' });
+    expect(changes[2]?.idempotencyKey).not.toBe(changes[0]?.idempotencyKey);
     const elsewhere = document.createElement('div');
     elsewhere.textContent = 'Elsewhere';
     host.append(elsewhere);

@@ -281,7 +281,6 @@ const publicBook = (await import('../../../specs/fixtures/imports/bangumi/public
 const releasedTags = (await import('../src/kernel/recorded/definitions-release.json')).default
   .release as unknown as Release;
 const { SubjectConceptTags } = await import('../src/features/pages/subject-slots');
-const { readWorkTags, workTagWeight } = await import('../src/features/pages/showcase-work/tags');
 const tagQualifier = (property: string, content: unknown, datatype = 'quantity') => ({
   property: { id: property, data_type: datatype },
   value: { type: 'value', content },
@@ -328,11 +327,6 @@ test('tag assertions preserve exact provider meaning, duplicate rows, original i
   const source = tagReading(2);
   source.related[id(701)] = { ...source.related[id(701)]!, redirect: id(799) } as never;
   source.subject.statements['schema:genre']![0]!.rank = 'preferred';
-  const tags = readWorkTags(source.subject, source.related, releasedTags, 'en', 1);
-  expect(tags.state).toBe('ready');
-  if (tags.state !== 'ready') throw new Error('Expected admitted tags');
-  expect(tags.tags.map((tag) => tag.statement.id)).toEqual([id(800), id(801)]);
-  expect(tags.tags[0]?.weight).toEqual({ state: 'source', amount: '+2.59999990463257', metric: 'vndbTagsRating' });
   const html = tagMarkup(source);
   expect(html.match(/data-tag-index=/g)).toHaveLength(2);
   expect(html).toContain('VNDB aggregate rating: 2.59999990463257 / 3');
@@ -353,8 +347,6 @@ test('tag assertions preserve exact provider meaning, duplicate rows, original i
     } else expect(markup.match(/data-tag-index=/g)).toHaveLength(1);
   }
   const statementWithWeight = source.subject.statements['schema:genre']![0]!;
-  const absent = { ...statementWithWeight, qualifiers: [] };
-  expect(workTagWeight(absent, releasedTags)).toEqual({ state: 'absent' });
   for (const [amount, unit] of [
     ['+0', '1'],
     ['+3.00000000000000000001', '1'],
@@ -362,17 +354,10 @@ test('tag assertions preserve exact provider meaning, duplicate rows, original i
   ]) {
     const unsupported = structuredClone(statementWithWeight);
     unsupported.qualifiers[0]!.value.content = { amount, unit } as never;
-    expect(workTagWeight(unsupported, releasedTags)).toEqual({ state: 'unavailable' });
     expect(
       tagMarkup({ ...source, subject: { ...source.subject, statements: { 'schema:genre': [unsupported] } } }),
-    ).not.toContain('data-state="available"');
+    ).toContain('data-state="unavailable"');
   }
-  const unsupported = structuredClone(statementWithWeight);
-  unsupported.qualifiers[1]!.value.content = 'importConfidence';
-  expect(workTagWeight(unsupported, releasedTags)).toEqual({ state: 'unsupported' });
-  expect(tagMarkup({ ...source, subject: { ...source.subject, statements: { 'schema:genre': [absent] } } })).toContain(
-    'No source weight recorded',
-  );
   const unknown = structuredClone(statementWithWeight);
   unknown.qualifiers = [
     { property: { id: 'rezics:spoilerLevel', data_type: 'quantity' }, value: { type: 'somevalue' } },
@@ -396,7 +381,7 @@ test('the installed tag window pages disclosed assertions without borrowing nati
   expect(html).not.toContain('role=wdt%3AP179');
   expect(html).not.toMatch(/(?<!\d)999999(?!\d)/);
   const empty = tagMarkup(source, 0);
-  expect(empty).toContain('No work tags are disclosed in this reading.');
+  expect(empty).toContain('No tags to show.');
   expect(empty).not.toContain('More tags');
   expect(empty).not.toMatch(/(?<!\d)999999(?!\d)/);
   const unavailable = renderToStaticMarkup(
@@ -407,8 +392,8 @@ test('the installed tag window pages disclosed assertions without borrowing nati
       spoilerThreshold: 0,
     }),
   );
-  expect(unavailable).toContain('Tags are unavailable for this released reading.');
-  expect(unavailable).not.toContain('No work tags are disclosed in this reading.');
+  expect(unavailable).toContain('Tags are unavailable.');
+  expect(unavailable).not.toContain('No tags to show.');
 });
 
 test('return restores the exact assertion beyond the first tag window without replaying focus after replacement', async () => {
@@ -437,7 +422,7 @@ test('return restores the exact assertion beyond the first tag window without re
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
   const source = tagReading(27);
-  const returnHref = `/en/subjects/${id(700)}/book#work-tags?statement=${id(825)}&property=schema%3Agenre&spoiler=1&focus=browse`;
+  const returnHref = `/en/subjects/${id(700)}/book#work-tags?statement=${id(825)}&property=schema%3Agenre&spoiler=1`;
   const draw = (read: SubjectRead, threshold: number, currentHref = returnHref) =>
     act(async () => {
       root.render(
@@ -452,18 +437,14 @@ test('return restores the exact assertion beyond the first tag window without re
       );
     });
   const browse = () => host.querySelector<HTMLAnchorElement>('[data-tag-action="browse"]')!;
-  const evidence = () => host.querySelector<HTMLAnchorElement>('[data-tag-action="evidence"]')!;
   const more = () => [...host.querySelectorAll('button')].find((button) => button.textContent === 'More tags')!;
   try {
     await draw(source, 1);
     expect(window.document.activeElement === host.querySelector('[data-tag-index="25"] a')).toBe(true);
     expect(host.querySelectorAll('[data-tag-index]')).toHaveLength(3);
     expect(more().disabled).toBe(true);
-    expect(browse().tagName).toBe('A');
-    expect(evidence().tagName).toBe('A');
-    const exactReturn = new URL(evidence().href).searchParams.get('returnTo')!;
+    const exactReturn = new URL(browse().href).searchParams.get('returnTo')!;
     expect(exactReturn).toContain(`statement=${id(824)}`);
-    expect(exactReturn).toContain('focus=evidence');
     const previous = () =>
       [...host.querySelectorAll('button')].find((button) => button.textContent === 'Previous tags')!;
     await act(async () => previous().click());
@@ -481,10 +462,8 @@ test('return restores the exact assertion beyond the first tag window without re
     expect(host.textContent).not.toContain('2.59999990463257');
     await draw(source, 1);
     expect(window.document.activeElement === browse()).toBe(false);
-    await draw(source, 1, returnHref.replace('focus=browse', 'focus=evidence'));
-    expect(
-      window.document.activeElement === host.querySelector('[data-tag-index="25"] [data-tag-action="evidence"]'),
-    ).toBe(true);
+    await draw(source, 1, returnHref.replace(id(825), id(826)));
+    expect(window.document.activeElement === host.querySelector('[data-tag-index="26"] a')).toBe(true);
     await draw(source, 0, returnHref.replace(id(825), id(999)));
     expect(window.document.activeElement === host.querySelector('h2')).toBe(true);
   } finally {

@@ -1,4 +1,4 @@
-import type { CoverSubject, CoverSummary } from '@rezics/ui/cover';
+import { usableCoverVariants, type CoverSubject, type CoverSummary } from '@rezics/ui/cover';
 
 /** The subject summary the kernel embeds in a read; a summary the reader cannot see, or none yet, is null. */
 export type SubjectSummary = {
@@ -26,4 +26,11 @@ export function coverSubject(
 /** The cover summary of a read that returned one, or null so `Cover` draws its placeholder. */
 export function coverOf(summary: SubjectSummary | undefined): CoverSummary | null {
   return summary?.cover ?? null;
+}
+
+/** A public bibliography describes the published image, independent of a temporary download failure. */
+export function coverSource<
+  T extends Pick<CoverSummary, 'credit' | 'withheld'> & { variants: readonly CoverSummary['variants'][number][] },
+>(cover: T | null | undefined): T['credit'] | null {
+  return cover?.credit && !cover.withheld && usableCoverVariants(cover.variants).length ? cover.credit : null;
 }

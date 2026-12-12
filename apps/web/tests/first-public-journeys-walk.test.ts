@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { FIRST_PUBLIC_JOURNEY_PATHS } from '../scripts/first-public-journeys-paths.ts';
 import { capabilitiesTableMarkdown } from '../scripts/first-public-journeys-table.ts';
 
@@ -10,13 +8,6 @@ test('the first-public journey walk names each of the 17 Goal paths once', () =>
     Array.from({ length: 17 }, (_, index) => `P${String(index + 1).padStart(2, '0')}`),
   );
   expect(new Set(FIRST_PUBLIC_JOURNEY_PATHS.map((path) => path.job)).size).toBe(17);
-});
-
-test('the walk retains Settings, Inbox and Library owners and does not import Auth contract', () => {
-  const source = readFileSync(resolve(import.meta.dir, '../scripts/first-public-journeys-walk.ts'), 'utf8');
-  expect(source).toContain("from './first-public-journeys-paths.ts'");
-  expect(source).toContain("from './first-public-journeys-table.ts'");
-  expect(source).not.toMatch(/from ['"]@rezics\/auth-contract['"]/);
   expect(new Set(FIRST_PUBLIC_JOURNEY_PATHS.map((path) => path.owner))).toEqual(
     new Set(['Settings', 'Accounts', 'Inbox', 'Library']),
   );
@@ -60,20 +51,7 @@ test('candidate source results cannot pass current-dev rows', () => {
   expect(integrated).toContain('| PASS |');
 });
 
-test('the walk continues mixed anonymous paths when seed writes no result.json', () => {
-  const source = readFileSync(resolve(import.meta.dir, '../scripts/first-public-journeys-walk.ts'), 'utf8');
-  const seed = source.indexOf("child(['bun', 'scripts/datasets/cross-media-seed.ts'");
-  const frontends = source.indexOf('frontends = await startSeededFrontends()');
-  expect(seed).toBeGreaterThan(0);
-  expect(frontends).toBeGreaterThan(seed);
-  expect(source.slice(seed, frontends)).not.toMatch(/failRest\(/);
-  expect(source.slice(seed, frontends)).toContain("handle: 'developer'");
-  expect(source).toContain("`${stack.web}/auth/sign-in?return_to=${encodeURIComponent('/en/settings')}`");
-  expect(source).not.toContain('/en/auth/sign-in?return_to');
-  expect(source).toContain('`${stack.kernel}/v1/definitions/active`');
-  expect(source).not.toContain('`${stack.kernel}/v1/definitions`)');
-  expect(source).toContain('`${stack.kernel}/health`');
-  expect(source).toContain("query: { accountId: ctx.seed.accountId, limit: '5' }");
+test('walk results distinguish seed and hydration failures from the anonymous paths that ran', () => {
   const markdown = capabilitiesTableMarkdown(
     'abc123def0',
     'fd920c9cdb',

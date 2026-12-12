@@ -324,7 +324,7 @@ test('standalone Screen creation reviews evidence, copies references, and retrie
     await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_reader_unavailable()));
     expect(unread.creation.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
     unread.creation.setScenario('ready');
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_retry_loading_result() })));
     await waitFor(() => expect(canvas().getByRole('link', { name: m.catalogue_create_open() })).toBeDefined());
     expect(unread.creation.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
     expect(unread.creation.calls.filter((call) => call.method === 'GET').map((call) => call.path)).toEqual([
@@ -656,7 +656,7 @@ test('fresh Screen create rechecks eligibility; uncertain retry keeps the exact 
     expect(page.commands[0]!.item.type).toBe('schema:Movie');
     expect(page.host.textContent).toContain(page.m.catalogue_create_reader_unavailable());
     await page.act(async () =>
-      page.user.click(page.canvas().getByRole('button', { name: page.m.catalogue_create_retry() })),
+      page.user.click(page.canvas().getByRole('button', { name: page.m.catalogue_retry_loading_result() })),
     );
     await page.waitFor(() =>
       expect(page.canvas().getByRole('link', { name: page.m.catalogue_create_open() }).getAttribute('href')).toBe(

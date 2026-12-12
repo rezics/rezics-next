@@ -1,3 +1,4 @@
+import { chooseSelect, selectOptions, selectTrigger } from './support/select';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -134,13 +135,6 @@ test('a curator adds, edits, publishes and confirms reset of one companion view'
     );
   }
 
-  const select = async (index: number, value: string) =>
-    act(async () => {
-      const fields = output.querySelectorAll('select');
-      const field = fields[index]!;
-      field.value = value;
-      field.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
   const click = async (button: HTMLButtonElement) => act(async () => button.click());
   const button = (name: string, parent: ParentNode = output) => {
     const matches = [...parent.querySelectorAll('button')].filter((item) => item.textContent?.trim() === name);
@@ -160,11 +154,12 @@ test('a curator adds, edits, publishes and confirms reset of one companion view'
         'relations',
       ),
     ).toBeUndefined();
-    await select(0, 'relations');
+    await chooseSelect(selectTrigger(companion), viewNames.relations);
     expect(add.disabled).toBe(true);
-    await select(1, 'overview');
+    const source = selectTrigger(companion, 1);
+    expect((await selectOptions(source)).map((item) => item.textContent)).toContain(m.curation_companion_source_empty());
+    await chooseSelect(source, m.curation_companion_source_overview());
     expect(add.disabled).toBe(false);
-    expect([...companion.querySelectorAll('select')][1]!.querySelector('option[value="empty"]')).not.toBeNull();
     await click(add);
 
     let profile = JSON.parse(output.querySelector('[data-profile]')!.textContent!) as PresentationProfile;

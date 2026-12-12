@@ -455,7 +455,7 @@ function ConceptCreateSessionLive({
               disabled={pending}
               onClick={() => void refreshMetadata()}
             >
-              {m.catalogue_create_retry({}, o)}
+              {m.correction_reload({}, o)}
             </Button>
           </div>
         )}
@@ -529,17 +529,6 @@ function ConceptCreateSessionLive({
           </dl>
         </section>
       )}
-      {currentHandoff &&
-        disclosedIdentity &&
-        currentHandoff.phase === 'ready' &&
-        currentHandoff.createdId === disclosedIdentity.id &&
-        currentHandoff.identity?.id === disclosedIdentity.id && (
-          <div className="mx-auto max-w-3xl px-4">
-            <Button type="button" variant="outline" disabled={returnPending} onClick={() => void returnWithIdentity()}>
-              {m.classification_create_return_to_draft({}, o)}
-            </Button>
-          </div>
-        )}
       {currentHandoff && returnReadFailure && (
         <div role="alert" className="mx-auto max-w-3xl space-y-3 px-4">
           <p>
@@ -551,11 +540,20 @@ function ConceptCreateSessionLive({
                   ? m.catalogue_create_reader_denied({}, o)
                   : m.catalogue_create_reader_unavailable({}, o)}
           </p>
-          <Button type="button" variant="outline" disabled={returnPending} onClick={() => void returnWithIdentity()}>
-            {m.catalogue_create_retry({}, o)}
-          </Button>
         </div>
       )}
+      {currentHandoff &&
+        (returnReadFailure ||
+          (disclosedIdentity &&
+            currentHandoff.phase === 'ready' &&
+            currentHandoff.createdId === disclosedIdentity.id &&
+            currentHandoff.identity?.id === disclosedIdentity.id)) && (
+          <div className="mx-auto max-w-3xl px-4">
+            <Button type="button" variant="outline" disabled={returnPending} onClick={() => void returnWithIdentity()}>
+              {m.classification_create_return_to_draft({}, o)}
+            </Button>
+          </div>
+        )}
       {returnPending && (
         <p role="status" className="mx-auto max-w-3xl px-4">
           {m.catalogue_create_loading({}, o)}

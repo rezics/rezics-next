@@ -171,7 +171,9 @@ function TypeListMapVisit({ locale, rows, reader, onDenied, clusterScope }: Type
           if (mark) window.location.assign(mark.href);
         }}
       />
-      {clusters && <p className="text-sm text-muted-foreground">{m.geography_cluster_scope({}, options)}</p>}
+      {clusters?.length ? (
+        <p className="text-sm text-muted-foreground">{m.geography_cluster_scope({}, options)}</p>
+      ) : null}
       {result.style === null && (
         <p role="status" className="text-sm text-muted-foreground">
           {m.geography_basemap_unavailable({}, options)}

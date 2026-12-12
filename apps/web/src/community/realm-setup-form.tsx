@@ -339,19 +339,31 @@ function RealmSetupFormVisit({
               disabled={locked}
             />
           </Field>
-          <fieldset className="space-y-2" disabled={locked}>
+          <fieldset disabled={locked}>
             <legend className="mb-2 font-medium">{m.realm_setup_visibility()}</legend>
-            {(['public', 'protected'] as const).map((value) => (
-              <label key={value} className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name={`${controlsId}-visibility`}
-                  checked={visibility === value}
-                  onChange={() => setVisibility(value)}
-                />
-                {value === 'public' ? m.realm_setup_public() : m.realm_setup_protected()}
-              </label>
-            ))}
+            <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+              {(['public', 'protected'] as const).map((value) => (
+                <label key={value} className="flex min-h-11 cursor-pointer items-start gap-2">
+                  <input
+                    type="radio"
+                    className="mt-1 size-4 shrink-0"
+                    name={`${controlsId}-visibility`}
+                    aria-labelledby={`${controlsId}-${value}`}
+                    aria-describedby={`${controlsId}-${value}-hint`}
+                    checked={visibility === value}
+                    onChange={() => setVisibility(value)}
+                  />
+                  <span>
+                    <span id={`${controlsId}-${value}`}>
+                      {value === 'public' ? m.realm_setup_public() : m.realm_setup_protected()}
+                    </span>
+                    <span id={`${controlsId}-${value}-hint`} className="block text-sm text-muted-foreground">
+                      {value === 'public' ? m.realm_setup_public_hint() : m.realm_setup_protected_hint()}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
           </fieldset>
           <div className="min-w-0 space-y-2 border-y">
             <NativeDisclosure

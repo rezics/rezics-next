@@ -165,7 +165,13 @@ export const SignedOut: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    await canvas.findByRole('heading', { name: bookSummary(book.id, getLocale()).label.value });
+    const work = bookSummary(book.id, getLocale());
+    const title = await canvas.findByRole('heading', { name: work.label.value });
+    const row = title.closest('li')!;
+    const credit = work.cover?.credit;
+    if (!credit?.via) throw new Error('Expected a credited cover in the shared book fixture');
+    await expect(row).not.toHaveTextContent(credit.rightsHolder);
+    await expect(within(row).queryByRole('link', { name: credit.via.name })).toBeNull();
     await expect(canvas.queryByRole('link', { name: m.collection_viewer_heading() })).toBeNull();
     await expect(within(context.canvasElement).queryByRole('button', { name: m.home_feed_following() })).toBeNull();
   },

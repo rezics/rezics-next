@@ -112,9 +112,11 @@ export function PublicViewsCard({
             </div>
           ) : null}
           <div className="space-y-4 border-t bg-muted/20 p-4 sm:p-5">
-            <p className="break-words text-sm leading-6 text-muted-foreground">
-              {m.settings_public_activity_save_help()}
-            </p>
+            {profile && !closed && !changed && !state.attempt && !busy ? (
+              <p className="break-words text-sm leading-6 text-muted-foreground">
+                {m.settings_public_activity_save_help()}
+              </p>
+            ) : null}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div role="status" aria-live="polite" aria-atomic="true" className="text-sm font-medium">
                 {changed && !closed && !busy && !state.attempt && state.phase !== 'uncertain'
@@ -125,7 +127,7 @@ export function PublicViewsCard({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto w-full max-w-sm justify-start whitespace-normal break-words text-left sm:w-auto min-h-7"
+                  className="h-auto min-h-11 w-full max-w-sm justify-start whitespace-normal break-words text-left sm:w-auto"
                   disabled={closed || !!state.attempt || commandWaiting || !canSubmitPatch}
                   onClick={() => void editor.submit('views')}
                 >

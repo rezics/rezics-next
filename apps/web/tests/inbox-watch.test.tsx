@@ -5,7 +5,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { settingsPreferencePage } from '../src/kernel/fake/settings-notifications';
 import { NotificationEditor } from '../src/settings/notification-recovery';
 import type { NotificationChange, NotificationWriteResult } from '../src/settings/preferences';
-import { WatchNotificationGuide } from '../src/settings/watch-notification-guide';
 import { getLocale, locales, overwriteGetLocale, setLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
 import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient';
@@ -216,6 +215,8 @@ test('all locales explain watch categories and mandatory outcomes, link preferen
             page: {
               items: [
                 { ...item, id: 'watch', watch: 'thread' },
+                { ...item, id: 'board', kind: 'publication_activity' },
+                { ...item, id: 'mandatory', kind: 'moderation_decision' },
                 { ...item, id: 'unknown', kind: 'new-owner-kind' },
               ],
               next: null,
@@ -226,9 +227,8 @@ test('all locales explain watch categories and mandatory outcomes, link preferen
       expect(html).toContain(m.inbox_kind_thread_activity());
       expect(html).toContain(m.inbox_kind_unknown());
       expect(html).not.toContain(m.inbox_kind_reply());
-      const guide = renderToStaticMarkup(performanceAmbientTree(createElement(WatchNotificationGuide)));
-      expect(guide).toContain(m.settings_notifications_watches_destination());
-      expect(guide).toContain(m.inbox_publication_activity_text());
+      expect(html).toContain(m.inbox_publication_activity_text());
+      expect(html).toContain(m.settings_notification_moderation_always_on());
       expect(renderToStaticMarkup(performanceAmbientTree(createElement(InboxPreferencesLink)))).toContain(
         `/${locale}/settings#notifications`,
       );

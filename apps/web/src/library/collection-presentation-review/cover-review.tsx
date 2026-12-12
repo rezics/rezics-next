@@ -2,6 +2,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Cover, ReadingDisclosureScope, type CoverSummary } from '@rezics/ui/cover';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { CoverCredit } from '../../shell/cover-credit';
 import { coverSrc } from '../../media/cover-src';
 import { pageText } from '../../features/pages/shared';
 import { libraryTitleValue } from '../title';
@@ -30,17 +31,20 @@ function CollectionCoverFrame({
 }) {
   const presentation = kind ? listPresentations?.[kind] : undefined;
   return (
-    <div className="w-24 shrink-0 self-start sm:w-32">
-      <Cover
-        subject={{ id: 'collection-presentation-review', title: m.subject_cover(), types: kind ? [kind] : [] }}
-        cover={cover}
-        size="fill"
-        src={coverSrc}
-        ratio={collectionMemberRatio(kind ? { type: kind } : null, undefined, listPresentations)}
-        {...(presentation ? { listPresentation: presentation } : {})}
-        labels={coverLabels()}
-        decorative
-      />
+    <div className="min-w-0 space-y-2">
+      <div className="w-24 sm:w-32">
+        <Cover
+          subject={{ id: 'collection-presentation-review', title: m.subject_cover(), types: kind ? [kind] : [] }}
+          cover={cover}
+          size="fill"
+          src={coverSrc}
+          ratio={collectionMemberRatio(kind ? { type: kind } : null, undefined, listPresentations)}
+          {...(presentation ? { listPresentation: presentation } : {})}
+          labels={coverLabels()}
+          decorative
+        />
+      </div>
+      <CoverCredit cover={cover} locale={getLocale()} full />
     </div>
   );
 }
@@ -102,18 +106,17 @@ export function CoverComparison({
           <p className="text-sm">
             {savedCoverMediaId === null ? m.collection_choice_cover_automatic() : m.collection_choice_cover_explicit()}
           </p>
-          <p className="text-sm text-muted-foreground">
-            {savedCover
-              ? m.collection_choice_native_cover_help()
-              : savedSource === 'pending'
-                ? m.library_collection_kind_pending()
-                : m.collection_choice_saved_cover_missing()}
-          </p>
+          {!savedCover ? (
+            <p className="text-sm text-muted-foreground">
+              {savedSource === 'pending' ? m.library_collection_kind_pending() : m.collection_choice_saved_cover_missing()}
+            </p>
+          ) : null}
         </section>
         <section
           className="grid min-w-0 gap-y-3 border-t border-border pt-4 sm:row-span-4 sm:grid-rows-subgrid sm:border-t-0 sm:border-s sm:pt-0 sm:ps-6"
           aria-labelledby={`${scope}-draft-cover`}
           data-cover-reading="draft"
+          data-cover-preview-state={preview.kind}
         >
           <h5 id={`${scope}-draft-cover`} className="font-medium text-muted-foreground">
             {m.collection_choice_local_draft()}
@@ -126,22 +129,19 @@ export function CoverComparison({
               ? m.collection_choice_cover_automatic()
               : m.collection_choice_cover_explicit()}
           </p>
-          <p className="text-sm text-muted-foreground" data-cover-preview-state={preview.kind}>
-            {preview.kind === 'automatic'
-              ? preview.nativeCover
-                ? m.collection_choice_automatic_native_cover()
-                : m.collection_choice_automatic_cover_help()
-              : preview.kind === 'loaded'
-                ? preview.state === 'retained'
-                  ? m.collection_choice_retained_cover_loaded()
-                  : m.collection_choice_replacement_cover_help()
+          {preview.kind !== 'loaded' ? (
+            <p className="text-sm text-muted-foreground">
+              {preview.kind === 'automatic'
+                ? preview.nativeCover
+                  ? m.collection_choice_automatic_native_cover()
+                  : m.collection_choice_automatic_cover_help()
                 : preview.state === 'retained'
                   ? m.collection_choice_saved_cover_outside_page()
                   : m.collection_choice_draft_cover_outside_page()}
-          </p>
+            </p>
+          ) : null}
         </section>
       </div>
-      <p className="text-sm text-muted-foreground">{m.collection_choice_cover_native_authority()}</p>
     </section>
   );
 }
@@ -169,7 +169,6 @@ export function LoadedCoverGallery({
   return (
     <fieldset className="min-w-0 space-y-3" disabled={disabled} data-loaded-cover-gallery>
       <legend className="font-semibold">{m.collection_choice_cover_options()}</legend>
-      <p className="text-sm text-muted-foreground">{m.library_collection_cover_existing()}</p>
       <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 has-[:checked]:border-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/30">
         <input
           type="radio"
@@ -179,16 +178,8 @@ export function LoadedCoverGallery({
           onChange={() => onChange(null)}
           className="mt-1 size-4 shrink-0 accent-primary"
         />
-        <span className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
-          <span className="block font-medium">{m.library_collection_auto()}</span>
-          <span className="block text-sm text-muted-foreground">{m.collection_choice_automatic_cover_help()}</span>
-        </span>
+        <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{m.library_collection_auto()}</span>
       </label>
-      {selected !== null && !options.some((option) => option.mediaId === selected) ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.collection_choice_selected_cover_unavailable()}
-        </p>
-      ) : null}
       {options.length ? (
         <ReadingDisclosureScope value={`${scope}:gallery`}>
           <ul className="grid min-w-0 gap-3 sm:grid-cols-2" data-cover-options>
@@ -227,13 +218,10 @@ export function LoadedCoverGallery({
                         <span className="block font-medium" lang={title.lang}>
                           {title.text}
                         </span>
-                        <span className="block text-sm text-muted-foreground">
-                          {option.occurrences.length > 1
-                            ? m.collection_choice_shared_cover({ count: option.occurrences.length })
-                            : m.collection_choice_cover_from_member()}
-                        </span>
-                        {selected === option.mediaId ? (
-                          <span className="block text-sm">{m.collection_choice_selected_cover()}</span>
+                        {option.occurrences.length > 1 ? (
+                          <span className="block text-sm text-muted-foreground">
+                            {m.collection_choice_shared_cover({ count: option.occurrences.length })}
+                          </span>
                         ) : null}
                       </span>
                     </label>
@@ -246,7 +234,6 @@ export function LoadedCoverGallery({
       ) : (
         <p className="text-sm text-muted-foreground">{m.collection_choice_no_cover_options()}</p>
       )}
-      <p className="text-sm text-muted-foreground">{m.collection_choice_cover_options_scope()}</p>
       <CoverAvailability members={members} />
     </fieldset>
   );

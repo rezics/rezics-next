@@ -137,7 +137,10 @@ export const UnknownFinancialMetadata: Story = {
   play: async (context) => {
     await ready(m.statement_line_page_reader_page_empty)(context);
     const view = within(context.canvasElement);
-    await expect(view.getAllByText(m.statements_amount_unavailable())).toHaveLength(9);
+    const amount = String(statement.creatorShareMinor);
+    const currency = statement.currency.toUpperCase();
+    await expect(view.getByText(m.money_raw_minor_unknown_unit({ amount, currency }))).toBeVisible();
+    await expect(view.queryByText(m.rwstatement_units(), { selector: 'summary' })).toBeNull();
     await expect(view.getAllByText(m.statements_unknown(), { exact: true })).toHaveLength(2);
     await expect(view.getByText(m.statements_funds_unknown())).toBeVisible();
   },

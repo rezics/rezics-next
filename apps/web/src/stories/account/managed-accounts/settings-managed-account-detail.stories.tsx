@@ -163,8 +163,8 @@ export const OperatedAccount: Story = {
     await pageReady(context);
     const target = within(await within(context.canvasElement).findByRole('region', { name: m.managed_target_title() }));
     await expect(target.getByText(automation.displayName)).toBeVisible();
-    await expect(target.getByText(organization.displayName)).toBeVisible();
-    await expect(target.getByText(m.managed_operator_title())).toBeVisible();
+    const operator = within(context.canvasElement).getByRole('region', { name: m.managed_operator_title() });
+    await expect(within(operator).getByText(organization.displayName)).toBeVisible();
   },
 };
 

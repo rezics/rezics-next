@@ -240,9 +240,7 @@ function ScreenProfileLive({
   const [membershipDraft, setMembershipDraft] = useState<MembershipDraft>();
   const [episodeJourney, setEpisodeJourney] = useState<Exclude<EpisodeJourney, { stage: 'edit' }>>();
   const membershipRef = useRef(membershipDraft);
-  const journeyRef = useRef(episodeJourney);
   membershipRef.current = membershipDraft;
-  journeyRef.current = episodeJourney;
   const query = useQuery({
     queryKey,
     queryFn: transport.load,
@@ -523,7 +521,7 @@ function ScreenProfileLive({
             disabled={creationPending}
             onClick={(event) => void retryCreation(event)}
           >
-            {m.correction_retry({}, o)}
+            {m.catalogue_create_retry({}, o)}
           </Button>
         )}
       </article>
@@ -548,12 +546,11 @@ function ScreenProfileLive({
             onNavigate(href);
           }}
           onCreated={(result) => {
-            const admitted = { ...result, reader: admitReader(result.id, result.reader) };
             if (!read.seriesId) return;
             const draft = membershipRef.current;
             setEpisodeJourney(
               episodeJourneyFromCreate(
-                admitted,
+                result,
                 draft,
                 !!membershipCreateStatement(read.release, read.series?.subject.type, draft),
               ),
@@ -575,21 +572,7 @@ function ScreenProfileLive({
               if (!result.ok) return result;
               return { ...result, reader: admitReader(result.id, result.reader) };
             },
-            read: async (createdId) => {
-              const reader = admitReader(createdId, await transport.read(createdId));
-              const current = journeyRef.current;
-              const draft = membershipRef.current;
-              if (lifetime.active() && current && current.id === createdId) {
-                setEpisodeJourney(
-                  episodeJourneyFromCreate(
-                    { ok: true, id: createdId, reader },
-                    draft,
-                    !!membershipCreateStatement(read.release, read.series?.subject.type, draft),
-                  ),
-                );
-              }
-              return reader;
-            },
+            read: async (createdId) => admitReader(createdId, await transport.read(createdId)),
           }}
           profile={{
             title: read.seriesId ? m.screen_episode_from_series({}, o) : m.screen_title({}, o),
@@ -741,21 +724,6 @@ function ScreenProfileLive({
             search={search}
             relations={transport.createdRelations}
             onLinked={setEpisodeJourney}
-            onRetryRead={() => {
-              const current = journeyRef.current;
-              if (!current || current.stage !== 'unread') return;
-              void transport.read(current.id).then((reader) => {
-                if (!lifetime.active()) return;
-                const draft = membershipRef.current;
-                setEpisodeJourney(
-                  episodeJourneyFromCreate(
-                    { ok: true, id: current.id, reader },
-                    draft,
-                    !!membershipCreateStatement(read.release, read.series?.subject.type, draft),
-                  ),
-                );
-              });
-            }}
           />
         )}
       </div>
@@ -918,7 +886,7 @@ function ScreenCorrection({
           {(pending || fetching) && <p role="status">{m.candidate_loading({}, o)}</p>}
           {!current && !pending && (
             <Button type="button" className={screenActionClassName} disabled={fetching} onClick={reload}>
-              {m.correction_retry({}, o)}
+              {m.candidate_reload({}, o)}
             </Button>
           )}
         </div>

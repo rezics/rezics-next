@@ -551,7 +551,6 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
           />
         ) : showCredentials && pageData ? (
           <AuthTaskSection>
-            <h2>{m.auth_login_heading()}</h2>
             <form className="grid min-w-0 gap-4" method="post" action="/signin" noValidate onSubmit={submit}>
               {message ? (
                 <ErrorAlert tabIndex={-1} ref={alert}>
@@ -586,7 +585,6 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
               />
               <div className="grid min-w-0 items-start gap-4 border-t border-border pt-4 sm:grid-cols-2">
                 <section aria-label={m.auth_login_password()} className="grid min-w-0 content-start gap-3">
-                  <h3 className="text-base font-medium">{m.auth_login_password()}</h3>
                   <AuthActions>
                     <Button type="submit" size="lg" disabled={pending} aria-busy={pending && !passkeyPending}>
                       {m.auth_login_heading()}
@@ -598,7 +596,6 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
                   aria-busy={passkeySupport === 'checking' || (pending && passkeyPending)}
                   className="grid min-w-0 content-start gap-3"
                 >
-                  <h3 className="text-base font-medium">{m.auth_login_passkey()}</h3>
                   {pageData.methods.passkey && ['prompt', 'autofill'].includes(passkeySupport) ? (
                     <AuthActions>
                       <Button

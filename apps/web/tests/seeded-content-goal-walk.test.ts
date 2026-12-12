@@ -1,10 +1,9 @@
+import { withIssuerSeedProxy } from '../scripts/walk-showcase.ts';
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   firstScopeRows,
   grantReceiptKey,
-  jwtAccountId,
   mentionBody,
   publicFields,
   publicStackLog,
@@ -12,7 +11,6 @@ import {
   summarizeWalk,
   waitForNotices,
   walkWorkingDirectory,
-  withIssuerSeedProxy,
 } from '../scripts/seeded-content-goal-walk.ts';
 
 test('the Content Goal walk names every first-scope row and summarises passing, total and slowest failure', () => {
@@ -48,28 +46,7 @@ test('the Content Goal walk names every first-scope row and summarises passing, 
     total: 3,
     slowestFailure: { row: 'notices', durationMs: 4800, defect: 'inbox unbound' },
   });
-  expect(jwtAccountId('header.eyJzdWIiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEifQ.sig')).toBe(
-    '00000000-0000-4000-8000-000000000001',
-  );
   expect(publicFields({ token: 'secret', threadId: 'shown' })).toEqual({ threadId: 'shown' });
-  const source = readFileSync(resolve(import.meta.dir, '../scripts/seeded-content-goal-walk.ts'), 'utf8');
-  expect(source).toContain('retireStaleSeedJournals');
-  expect(source).toContain('startSeededFrontends');
-  expect(source).toContain('waitUntilWalkReady');
-  expect(source).toContain('waitUntilIdentityBootstrapRemainingZero');
-  expect(source).toContain('identityEpochBootstrapRemaining');
-  expect(source).toContain('published-post');
-  expect(source).toContain('moderation-decisions');
-  expect(source).toContain('notifications:markSeen');
-  expect(source).toContain('mention');
-  expect(source).toContain('independent');
-  expect(source).toContain('realms/${realmId}/removal');
-  expect(source).toContain('html[data-hydrated]');
-  expect(source).toContain("getByRole('button', { name: 'Sign in', exact: true })");
-  expect(source).toContain('withIssuerSeedProxy');
-  expect(source).toContain('walkIssuerForward');
-  expect(source).toContain('AUTH_ORIGIN: process.env.REZICS_LOCAL_STACK_ISSUER_ORIGIN');
-  expect(source).not.toMatch(/AUTH_JWKS_URL\s*=/);
 });
 
 test('the deferred issuer origin forwards seed credential POSTs to native Auth', async () => {

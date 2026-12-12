@@ -1,4 +1,5 @@
 import { selectValue, chooseSelect } from './support/select';
+import { within } from '@testing-library/dom';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -150,12 +151,7 @@ test('new and saved rule drafts protect navigation, preserve originals and retir
     });
     await settle(() => !!alert());
   };
-  const selectLabel = async (id: string) => {
-    const select = [...host.querySelectorAll('[data-slot="select-trigger"]')].find(
-      (node) => selectValue(node) === 'a' || selectValue(node) === 'b',
-    )!;
-    await chooseSelect(select, id);
-  };
+  const labelChoice = () => within(host).getByRole('combobox', { name: m.library_rule_label() });
   try {
     await act(async () => {
       await router.load();
@@ -230,27 +226,25 @@ test('new and saved rule drafts protect navigation, preserve originals and retir
     };
     await act(async () => rerender());
     expect(unload()).toBe(false);
-    await selectLabel('b');
+    await chooseSelect(labelChoice(), 'Second');
     await depart();
     await click(m.library_rule_draft_navigation_stay());
-    expect([...host.querySelectorAll('[data-slot="select-trigger"]')].some((node) => selectValue(node) === 'b')).toBe(
-      true,
-    );
+    expect(selectValue(labelChoice())).toBe('b');
     await submit();
     await act(async () => finish({ ok: false, reason: 'conflict' }));
     expect(unload()).toBe(true);
     await click(m.library_rule_review_current_read());
     expect(unload()).toBe(true);
-    await selectLabel('a');
+    await chooseSelect(labelChoice(), 'First');
     expect(unload()).toBe(false);
-    await selectLabel('b');
+    await chooseSelect(labelChoice(), 'Second');
     await depart();
     await click(m.library_rule_draft_navigation_leave());
     await settle(() => router.state.location.pathname === '/away');
     await act(async () => {
       await router.navigate({ href: '/rule' });
     });
-    await selectLabel('b');
+    await chooseSelect(labelChoice(), 'Second');
     await depart();
     current = false;
     await act(async () => rerender());

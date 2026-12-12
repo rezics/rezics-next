@@ -389,9 +389,6 @@ function CharacterProfileLive({
                     locale={locale}
                     {...(work ? { work } : {})}
                   />
-                  <p className="max-w-prose text-sm leading-6 text-muted-foreground">
-                    {m.character_relationships_profile_intro({}, o)}
-                  </p>
                   {canCorrect && (
                     <nav
                       className={identityActionsClass + ' border-t border-border pt-3'}
@@ -466,7 +463,7 @@ function CharacterProfileLive({
                         }
                       }}
                     >
-                      {m.correction_retry({}, o)}
+                      {m.catalogue_retry_loading_result({}, o)}
                     </Button>
                   </>
                 )}

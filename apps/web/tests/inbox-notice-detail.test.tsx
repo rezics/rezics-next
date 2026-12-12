@@ -197,7 +197,7 @@ test('conceals withheld actor and target data and offers no destination', async 
   try {
     expect(view.host.textContent).toContain(m.inbox_actor_unknown());
     expect(view.host.textContent).toContain(m.inbox_notice_target_unavailable());
-    expect(view.host.textContent).toContain(m.inbox_notice_destination_unavailable());
+    expect(view.host.textContent).not.toContain(m.inbox_notice_destination_unavailable());
     expect(view.host.textContent).not.toContain('Former or unavailable account');
     expect(view.host.textContent).not.toContain('actor-1');
     expect(view.host.textContent).not.toContain('thread-1');
@@ -306,7 +306,7 @@ test('the mounted exact route retries only its notice and reuses the original ac
     expect(host.querySelector('a[href*="#post-"]')).toBeNull();
     expect(button(m.inbox_notice_seen_retry())).toBeUndefined();
     expect(host.querySelector('a')?.textContent).toBe(m.inbox_notice_back());
-    expect(host.querySelector('a')?.className).toContain('min-h-11');
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('/en/inbox?selection=all');
   } finally {
     await act(async () => root.unmount());
     cache.clear();

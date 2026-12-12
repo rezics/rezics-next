@@ -24,12 +24,16 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
   const profilePairSelectId = useId();
   const additionalMeasureSelectId = useId();
   const source = snap.selected!;
-  const [subject, setSubject] = useState('');
+  const [subjectDraft, setSubject] = useState<string | null>(null);
+  const subject = subjectDraft ?? snap.mappedSubject ?? '';
   const [pair, setPair] = useState('');
   const [additional, setAdditional] = useState<Record<string, string>>({});
   const [ids, setIds] = useState<string[]>([]);
   const locked = snap.busy || snap.pending;
-  const pairs = snap.choices?.flatMap((choice) => choice.units.map((unit) => ({ mode: choice.mode, ...unit }))) ?? [];
+  const mapped = subject !== '' && subject === snap.mappedSubject;
+  const pairs = mapped
+    ? (snap.choices?.flatMap((choice) => choice.units.map((unit) => ({ mode: choice.mode, ...unit }))) ?? [])
+    : [];
   const choice = pairs.find((item) => `${item.mode}:${item.id}` === pair);
   const body: ReviewInput | null =
     choice && snap.mappedSubject
@@ -51,21 +55,21 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
   const visit = preparingVisit(null);
   visit.kind = 'ready';
   visit.membership = 'admitted';
-  visit.rows = episodeUnits.map(({ evidence }) => {
+  visit.rows = episodeUnits.map(({ ordinal, evidence }) => {
     const admission = snap.unitSupport.find((unit) => unit.unitId === evidence.unit_id)?.admission;
     return {
       episodeSubjectId: evidence.unit_id,
       completed: false,
       membership: admission ?? 'unavailable',
       ordinal: null,
-      label: m.library_archive_present_title_unavailable(),
+      label: m.library_archive_present_item({ number: ordinal + 1 }),
       source: 'inspect',
     };
   });
   visit.selection = { add: ids, remove: [] };
   const changed = () => journey.invalidateReview();
   const measures = [
-    { unit: source.unit, amount: source.amount, total: source.total },
+    ...(source.mode === 'scalar_amount' ? [{ unit: source.unit, amount: source.amount, total: source.total }] : []),
     ...(source.additional_measures ?? []),
   ];
   const profilePairOptions = [
@@ -84,17 +88,19 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
         </LibraryDisclosureSummary>
         <Evidence value={source} />
       </details>
-      <IndependentMeasuresReadout
-        revision={source.revision}
-        measures={measures.map((item, index) => ({
-          ...item,
-          primary: index === 0,
-          label: m.library_progress_unit_unspecified(),
-          kind: measureValueKind(item.amount),
-          meaning: 'unknown',
-          recording: 'historical',
-        }))}
-      />
+      {measures.length ? (
+        <IndependentMeasuresReadout
+          revision={source.revision}
+          measures={measures.map((item, index) => ({
+            ...item,
+            primary: index === 0 && source.mode === 'scalar_amount',
+            label: item.unit || m.library_progress_unit_unspecified(),
+            kind: measureValueKind(item.amount),
+            meaning: 'unknown',
+            recording: 'historical',
+          }))}
+        />
+      ) : null}
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -123,9 +129,8 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
           {m.library_archive_progress_profile()}
         </Button>
       </form>
-      {snap.mappedSubject ? (
+      {mapped ? (
         <>
-          <EvidenceDetails value={{ subjectId: snap.mappedSubject }} />
           {!pairs.length ? (
             <p>{m.library_archive_progress_unsupported()}</p>
           ) : (
@@ -186,13 +191,9 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
                   id={`${additionalMeasureSelectId}-${measure.unit}-label`}
                   htmlFor={`${additionalMeasureSelectId}-${measure.unit}`}
                 >
-                  {
-                    <>
-                      {m.library_archive_present_item({ number: index + 1 })} · {m.library_progress_unit_unspecified()}{' '}
-                      · {measure.amount ?? m.library_progress_measure_absent()} /{' '}
-                      {measure.total ?? m.library_progress_measure_absent()}
-                    </>
-                  }
+                  {m.library_archive_present_item({ number: index + 1 })} · {measure.unit} ·{' '}
+                  {measure.amount ?? m.library_progress_measure_absent()} /{' '}
+                  {measure.total ?? m.library_progress_measure_absent()}
                 </FieldLabel>
                 <Select<string, false>
                   items={additionalMeasureOptions}
@@ -229,15 +230,20 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
         <p>
           {m.library_archive_progress_local_count()}: {source.completed_unit_count}
         </p>
-        <p>
-          {m.library_archive_progress_episode_count()}:{' '}
-          {source.episode_completed_count === undefined
-            ? m.library_archive_progress_count_unknown()
-            : source.episode_completed_count}
-        </p>
-        <EvidenceDetails value={snap.units} />
+        {choice?.mode !== 'completed_units' || source.episode_completed_count === undefined ? (
+          <p>
+            {m.library_archive_progress_episode_count()}:{' '}
+            {source.episode_completed_count ?? m.library_archive_progress_count_unknown()}
+          </p>
+        ) : null}
+        {snap.units ? <EvidenceDetails value={snap.units} /> : null}
         {choice?.mode === 'completed_units' && body ? (
           <>
+            {source.episode_completed_count === undefined ? (
+              <p>{m.library_progress_units_meaning()}</p>
+            ) : (
+              <p>{m.library_archive_progress_unit_help({ count: source.episode_completed_count })}</p>
+            )}
             <Button
               variant="outline"
               className={action}

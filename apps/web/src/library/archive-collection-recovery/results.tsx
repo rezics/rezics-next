@@ -9,6 +9,7 @@ import type { RecoveryOutcomesPage, RecoveryStatus } from './contract';
 import type { ReceivingCollectionReadback } from './readback';
 import { ArchiveReceivingCollection, type ReceivingCollectionActions } from './receiving';
 import type { ReceivingReadWindow } from './receiving-window';
+import { RecoveryPresentationOutcome } from './presentation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 
 function stateText(state: string): string {
@@ -169,39 +170,6 @@ export function ArchiveRecoveryConflict({
   );
 }
 
-function presentationOutcomeText(presentation: RecoveryStatus['presentation']): string {
-  switch (presentation.state) {
-    case 'mixed':
-      return m.library_archive_recovery_presentation_mixed();
-    case 'adopted':
-      return m.library_archive_recovery_presentation_adopted();
-    case 'unsupported_or_stale':
-      return m.library_archive_recovery_presentation_stale();
-    case 'unattempted':
-      return m.library_archive_recovery_presentation_unattempted();
-  }
-}
-
-function PresentationOutcome({ presentation }: { presentation: RecoveryStatus['presentation'] }) {
-  return (
-    <section
-      className="grid min-w-0 gap-3"
-      aria-labelledby="recovery-presentation-result-title"
-      data-recovery-presentation={presentation.state}
-    >
-      <h3 id="recovery-presentation-result-title" className="font-semibold">
-        {m.library_archive_recovery_presentation_result()}
-      </h3>
-      <p role="status">{presentationOutcomeText(presentation)}</p>
-      {presentation.state === 'unsupported_or_stale' ? (
-        <p className="text-sm">{m.library_archive_recovery_presentation_stale_help()}</p>
-      ) : null}
-      <p className="text-sm text-muted-foreground">{m.library_archive_recovery_presentation_partial_scope()}</p>
-      <EvidenceDetails value={presentation} title={m.library_archive_progress_exact()} />
-    </section>
-  );
-}
-
 export function ArchiveRecoveryResults({
   status,
   page,
@@ -269,7 +237,7 @@ export function ArchiveRecoveryResults({
                     ? m.library_archive_recovery_applying_help()
                     : m.library_archive_recovery_result_help()}
         </p>
-        <PresentationOutcome presentation={status.presentation} />
+        <RecoveryPresentationOutcome presentation={status.presentation} />
         {collectionId ? (
           <a
             className={buttonVariants({ variant: 'link', className: 'w-fit' })}

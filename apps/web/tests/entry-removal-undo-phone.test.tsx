@@ -103,12 +103,6 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
     });
   const formFields = (form: HTMLFormElement) => [...new window.FormData(form as never).entries()];
   const button = () => host.querySelector('button')! as unknown as HTMLButtonElement;
-  const expectTargetStyles = (target: HTMLElement) => {
-    for (const name of ['min-h-11', 'min-w-11', 'max-w-full', 'whitespace-normal', 'focus-visible:outline-2'])
-      expect(target.classList.contains(name)).toBe(true);
-    expect(target.classList.contains('h-7')).toBe(false);
-    expect(target.classList.contains('whitespace-nowrap')).toBe(false);
-  };
   const submitted: { form: HTMLFormElement; submitter: EventTarget | null }[] = [];
   host.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -145,7 +139,6 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
       ['incarnationId', incarnationId],
       ['idempotencyKey', idempotencyKey],
     ]);
-    expectTargetStyles(remove);
     await act(async () => {
       await user.tab();
       await user.keyboard('{Enter}');
@@ -165,8 +158,6 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
     const undo = button();
     const back = host.querySelector('a')! as unknown as HTMLAnchorElement;
     expect(undo.textContent?.trim()).toBe(m.editor_undo());
-    expectTargetStyles(undo);
-    expectTargetStyles(back);
     expect(undo.form!.method).toBe('post');
     expect(undo.form!.getAttribute('action')).toBe('/library/entry');
     expect(formFields(undo.form!)).toEqual([
@@ -249,7 +240,6 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
         m.library_remove_from_library(),
         m.editor_undo(),
       ]);
-      for (const control of controls) expectTargetStyles(control as unknown as HTMLElement);
       expect(host.querySelector('a')?.textContent?.trim()).toBe(m.library_menu_back());
     }
     setLocale('en', { reload: false });

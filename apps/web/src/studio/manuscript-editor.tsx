@@ -214,8 +214,12 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
       </div>
       {selection.kind === 'chapter' && owner?.item.threadId === null ? (
         <dl className="grid min-w-0 gap-1 wrap-anywhere text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3">
-          <dt>{copy.title}</dt>
-          <dd>{owner.item.title}</dd>
+          {owner.item.title?.trim() ? (
+            <>
+              <dt>{copy.title}</dt>
+              <dd>{owner.item.title}</dd>
+            </>
+          ) : null}
           {placement ? (
             <>
               <dt>{m.studio_book_history_occurrence({}, options)}</dt>
@@ -379,7 +383,9 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
       ) : null}
       {saved && !done && !review && phase !== 'failed-read' ? (
         <>
-          <p className="studio-help">{m.studio_book_history_version_value({ revision: saved.revisionId }, options)}</p>
+          {!published && !alreadyPinned ? (
+            <p className="studio-help">{m.studio_book_history_version_value({ revision: saved.revisionId }, options)}</p>
+          ) : null}
           {placement ? (
             <div className="studio-stack">
               <p>{m.studio_book_pinned_version({ revision: placement.target.revisionId }, options)}</p>

@@ -1,3 +1,4 @@
+import { downloadLocalBlob } from '../../shell/local-download';
 import {
   EXPORT_PAGE_RECORD_BYTES,
   EXPORT_PAGE_ROWS,
@@ -195,18 +196,8 @@ export function deliverLocalFile(file: ExportArtifact): boolean {
   const copy = new Uint8Array(file.bytes.byteLength);
   copy.set(file.bytes);
   const blob = new Blob([copy.buffer as ArrayBuffer], { type: file.mediaType });
-  const url = URL.createObjectURL(blob);
-  try {
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = file.filename;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    return true;
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  downloadLocalBlob(blob, file.filename);
+  return true;
 }
 
 export function parseAssembledArtifact(

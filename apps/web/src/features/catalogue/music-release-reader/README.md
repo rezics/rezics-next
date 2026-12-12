@@ -19,8 +19,10 @@ All selected album relationships remain separate. Format, region, date, status a
 Admitted fields with no statement differ from fields absent from configuration. Date values retain exact/partial
 precision, explicit TBA (`somevalue`), explicit no-value, absence and unsupported precision. No unknown or malformed
 value becomes TBA. All qualifiers, reference groups, source provenance, native rank and pinned accepting digest remain
-available. Earlier accepting meaning is marked separately from current configuration. Generic facts and correction
-retain their existing authority and draft recovery; this reader performs no writes or playback operations.
+available. Catalogue details group empty optional fields separately from unconfigured fields. Earlier accepting
+meaning is marked beside the occurrence. Technical details carry the accepting digest and a different current
+digest when applicable. Generic facts and correction retain their existing authority and draft recovery.
+This reader performs no writes or playback operations.
 
 One selected stream follows native direction and order. Forward item relations must admit this release and target a
 released music identity; inverse relations must target this release and be admitted on a released music identity.

@@ -63,7 +63,6 @@ export function ContextLabelRows({
   const names = new Intl.DisplayNames([locale], { type: 'language' });
   const languageText = languageLabel ?? m.ctxw_language({}, o);
   const nameText = nameLabel ?? m.ctxw_label({}, o);
-  const helpText = nameHelp ?? m.ctxw_label_help({}, o);
   return (
     <div className="space-y-4" data-context-labels>
       {rows.map((row, index) => {
@@ -126,7 +125,7 @@ export function ContextLabelRows({
                   maxLength={250}
                   disabled={disabled}
                   aria-invalid={invalidId === textId || issue === 'text' || undefined}
-                  aria-describedby={`${textId}-help`}
+                  aria-describedby={nameHelp ? `${textId}-help` : undefined}
                   onChange={(event) =>
                     onChange(
                       rows.map((entry) => (entry.id === row.id ? { ...entry, text: event.target.value } : entry)),
@@ -135,7 +134,7 @@ export function ContextLabelRows({
                 />
               </Field>
             </div>
-            <FieldDescription id={`${textId}-help`}>{helpText}</FieldDescription>
+            {nameHelp && <FieldDescription id={`${textId}-help`}>{nameHelp}</FieldDescription>}
             {rows.length > 1 ? (
               <Button
                 type="button"
@@ -394,7 +393,6 @@ export function SettingsReview({
       data-context-settings-review
     >
       <h2 className="text-lg font-semibold">{m.ctxw_review_creation({}, o)}</h2>
-      <p className="text-sm text-muted-foreground">{m.ctxw_review_help({}, o)}</p>
       {changed ? <p role="status">{m.ctxw_policy_changed({}, o)}</p> : null}
       <div className="space-y-2">
         <h3 className="font-semibold">{m.ctxw_review_labels({}, o)}</h3>
@@ -412,7 +410,7 @@ export function SettingsReview({
         {preview.settings ? (
           <>
             <p {...(policyLabel?.lang ? { lang: policyLabel.lang } : {})}>{policyLabel?.text || preview.settings}</p>
-            <p className="font-mono text-sm [overflow-wrap:anywhere]">{preview.settings}</p>
+            {policyLabel?.text && <p className="font-mono text-sm [overflow-wrap:anywhere]">{preview.settings}</p>}
             <p className="text-sm text-muted-foreground">
               {m.ctxw_review_release({}, o)}:{' '}
               <span className="font-mono [overflow-wrap:anywhere]">{preview.release}</span>
@@ -458,8 +456,9 @@ export function CapturedSettings({
       {mismatch && preview ? <p role="status">{m.ctxw_captured_mismatch({}, o)}</p> : null}
       {captured.settings ? (
         <div className="space-y-2">
-          <p className="font-medium">{m.ctx_reader_settings_selected({}, o)}</p>
-          {title?.text ? <p {...(title.lang ? { lang: title.lang } : {})}>{title.text}</p> : null}
+          <p className="font-medium" lang={title?.lang || undefined}>
+            {title?.text || m.ctx_reader_settings_selected({}, o)}
+          </p>
           {labelsState === 'loading' ? <p role="status">{m.ctxw_policy_loading({}, o)}</p> : null}
           {labelsState === 'denied' ? <p role="status">{m.ctxw_policy_denied({}, o)}</p> : null}
           {labelsState === 'unavailable' ? <p role="status">{m.ctxw_captured_unavailable({}, o)}</p> : null}

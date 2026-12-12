@@ -363,6 +363,10 @@ test('a selection after backward navigation rechecks and submits the accepted ro
     },
   )!;
   await flush(() => removeOfflineAccess.click());
+  expect([...consentSection()!.querySelectorAll('code')].map((token) => token.textContent)).toEqual([
+    'subject:read',
+    'offline_access',
+  ]);
   await flush(() => click(m.auth_inventory_review_removal()));
 
   fetchHandler = async (path, method) => {
@@ -379,9 +383,7 @@ test('a selection after backward navigation rechecks and submits the accepted ro
       });
     if (path === '/consent' && method === 'POST')
       return Response.json({
-        account_id: accountId,
         client_id: 'backward-client',
-        requested: [],
         scope: ['subject:read'],
       });
     return Response.json({ error: 'unavailable' }, { status: 503 });

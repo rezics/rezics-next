@@ -22,8 +22,10 @@ The current public row shapes are intentionally small:
 The adapter uses the admitted key and owner summary for each destination. It makes no reads or
 changes to ranking. Reviews show the target, author and permitted excerpt. Respect spoiler controls
 and never recover a withheld target from an older summary. Put an available historical score and its
-scale warning together in revision details. An absent citation adds no caption. Show required artwork
-credits with their source. Incidental metadata belongs in the corresponding media view.
+scale warning together in revision details. An absent citation adds no caption. Preserve authors,
+curators and credited-name matches. Keep image credits and badges off result rows and directory
+cards, including images with licence obligations. Readers can find sources on the corresponding
+detail page or alongside an opened image.
 
 ## Work discriminators
 
@@ -129,8 +131,8 @@ it when the private page lifetime is unavailable; public cards never receive vie
 acceptance remains deferred to integration.
 Realm rows consume the current public summary and reader-bound `realmEntries` from the aggregate. Public links use
 the supplied Realm identity and optional address. Avatar state controls the existing display fallback. Realm entry,
-membership advice and following retain their native source and current-reader checks. Leave admission
-and rules for the Realm action where a decision is made.
+membership advice and following retain their native source and current-reader checks. The title opens Home.
+The admitted entry action opens the rules in About. Membership decisions stay with the Realm.
 
 Allowed commands call the existing Library Realm follow writer with a final
 expected-reader/credential fence. They never join a Realm. The mounted Search lifetime shares the

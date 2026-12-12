@@ -83,7 +83,6 @@ export function HomeFeed({
   busy = false,
   input,
   onSelect,
-  activeFilters = [],
   filterSelections = [],
   onClearFilters,
   kindControl,
@@ -106,7 +105,6 @@ export function HomeFeed({
   /** Current native request: a replacement selection or refresh cancels pagination focus. */
   input?: FeedInput;
   onSelect?: (stream: FeedStream) => void;
-  activeFilters?: ReactNode[];
   filterSelections?: readonly HomeFeedFilterSummary[];
   onClearFilters?: (() => void) | undefined;
   kindControl?: ReactNode;
@@ -192,7 +190,7 @@ export function HomeFeed({
         : { state: result.state, code: result.code };
   const emptyContext: FeedEmptyContext = input?.cursor
     ? 'continuation'
-    : filterSelections.length || activeFilters.length || input?.kind || input?.realmId || input?.ratingQuestionId
+    : filterSelections.length || input?.kind || input?.realmId || input?.ratingQuestionId
       ? 'filtered'
       : stream === 'following'
         ? 'following'
@@ -239,7 +237,6 @@ export function HomeFeed({
           panelRef={filterPanel}
           selections={filterSelections}
           onClear={onClearFilters}
-          legacySummary={activeFilters}
         >
           {kindControl}
           {realmControl}

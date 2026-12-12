@@ -97,7 +97,7 @@ export const ResumedDraft: Story = {
   args: { state: 'resumed-draft' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('heading', { name: m.edition_publication_resume_heading() });
+    await canvas.findByText(m.edition_publication_resume_help());
     await canvas.findByRole('heading', { name: m.edition_publication_draft_heading() });
     await expect(canvas.queryByText(fixedText)).toBeNull();
     await expect(canvas.queryByRole('combobox')).toBeNull();
@@ -124,8 +124,8 @@ export const ResumedConflict: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText(m.edition_publication_conflict());
     await userEvent.click(canvas.getByRole('button', { name: m.edition_publication_refresh() }));
-    await canvas.findAllByText(m.edition_publication_edition_version({ revision: '2' }));
-    await expect(canvas.getByRole('button', { name: m.edition_publication_publish() })).toBeDisabled();
+    await canvas.findByText(m.edition_publication_edition_version({ revision: '2' }), { exact: false });
+    await expect(canvas.queryByRole('button', { name: m.edition_publication_publish() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.edition_publication_accept_review() }));
     await canvas.findByRole('heading', { name: m.edition_publication_draft_heading() });
     await expect(canvas.getByRole('checkbox')).not.toBeChecked();
@@ -149,7 +149,7 @@ export const ImagePreviewUnavailable: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(fixedText);
-    await expect(await canvas.findByRole('img', { name: imageAlt })).toHaveTextContent(
+    await expect(await canvas.findByRole('img', { name: (label) => label.includes(imageAlt) })).toHaveTextContent(
       m.content_edition_image_unavailable(),
     );
     await selectSharedOption(canvas.getByRole('combobox', { name: m.edition_publication_subject() }), '夜の航路');

@@ -148,16 +148,14 @@ export const IndependentUnfollow: Story = {
   render: () => (
     <>
       <Journey />
-      <section aria-label={m.realm_follow_label()}>
-        <FollowControl
-          targetId="realm-fixture"
-          initial={{ state: 'ready', following: true }}
-          ready
-          canFollow
-          canRemove
-          write={async (input) => ({ ok: true, following: input.following })}
-        />
-      </section>
+      <FollowControl
+        targetId="realm-fixture"
+        initial={{ state: 'ready', following: true }}
+        ready
+        canFollow
+        canRemove
+        write={async (input) => ({ ok: true, following: input.following })}
+      />
     </>
   ),
   play: async ({ canvasElement }) => {

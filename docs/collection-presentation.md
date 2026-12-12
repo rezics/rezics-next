@@ -116,10 +116,10 @@ receiving pass. Source typing and illustrative fixtures are separate from native
   the continuation address after sorting, a jump to the original number, filter removal with other criteria
   intact, and draft position changes with duplicate titles. Verify the phone workspace closes on selection,
   review and Save remain reachable, and return restores focus to the reader.
-- Use the original `pages-library-collection-comparison--desktop1280` and
-  `pages-library-collection-comparison--phone390` IDs at desktop1280 and phone390, in light/dark and all launch
-  locales. Recover the bounded page, switch list/grid, open each identical-title occurrence, read its full note
-  and metadata, and open/copy both same-label references. Check distinct IDs, exact destinations and return fragments.
+- Open `pages-library-collection-comparison--recovered-comparison` at both `desktop1280` and `phone390`
+  using the toolbar. Review light and dark themes in each supported locale. Recover the bounded page and switch between
+  list and grid. Open each identical-title occurrence, read its full note and metadata, and open and copy both
+  same-label references. Check distinct IDs, exact destinations and return fragments.
 - In the existing `pages-library-collection--signed-in`, `--grid-layout` and `--long-notes-sparse-continuation`
   PageStory/provider compositions, retain filters, cursor and return URL while switching layout. Disable scripts
   and follow both layout links, checking that the same address operands survive. Return from a reference to the
@@ -308,6 +308,11 @@ Decision: Collection title/description/occurrence-note inputs explain native lim
 Decision: Collection description and occurrence-note readers retain a focused collapsed disclosure through resize until deliberate blur remeasures its need; expanded text keeps its collapse action, and occurrence expansion remains parent-authoritative when controlled.
 
 Decision: ordinary curated drafts guard page departure against the loaded edit baseline; unresolved commands offer only Stay, confirmed saves clear loss guidance even if refresh fails, and explicit editor Cancel/reload keep their existing behavior.
+
+A confirmed save closes the editor. The result belongs to that visit and the matching refreshed
+Collection. A refresh failure leaves the confirmed outcomes visible and offers a read-only retry.
+The retry cannot resubmit an accepted operation. Opening another edit, changing readers or receiving
+a different page retires the previous review.
 
 Decision: a definitive CAS conflict keeps the remaining draft and reads a current owner basis separately; an explicit re-review applies only unconfirmed intent to that accepted basis, shows a fresh plan before Save, and never reissues confirmed effects. Unknown commands settle only through replay of their original captured request.
 

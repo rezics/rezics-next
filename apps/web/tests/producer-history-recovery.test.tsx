@@ -1,9 +1,11 @@
+import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { producerRecoveryExample } from '../src/features/pages/producer-history-reading/examples';
-import type { ProducerHistoryRead } from '../src/features/catalogue/producer-history';
+import { meaningLabel } from '../src/features/pages/producer-history-reading/presentation';
+import type { ProducerHistoryRead, ProducerHistoryStream } from '../src/features/catalogue/producer-history';
 import type { ProducerHistoryTransport } from '../src/features/pages/producer-history';
 import type { RelationProposal, RelationProposalResult } from '../src/subject/relation-candidates';
 
@@ -84,12 +86,10 @@ async function mounted() {
     return found;
   };
   const click = async (name: string, region: ParentNode = host) => act(async () => button(name, region).click());
-  const change = async (value: string) =>
-    act(async () => {
-      const select = host.querySelector('select')!;
-      select.value = value;
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+  const change = (stream: ProducerHistoryStream) => {
+    const purpose = meaningLabel(stream.meaning, 'en');
+    return chooseSelect(selectTrigger(host), stream.label.text ? `${purpose} · ${stream.label.text}` : purpose);
+  };
   return {
     host,
     window,
@@ -194,7 +194,7 @@ test('failed continuation retries the exact page and session; reload keeps the p
     await ui.click(ui.m.producer_history_more());
     expect(ui.host.textContent).toContain(ui.m.producer_history_unavailable());
     expect(ui.host.querySelector('ul')).toBeNull();
-    expect(ui.host.querySelector('select')).toBeNull();
+    expect(ui.host.querySelector('[role="combobox"]')).toBeNull();
     expect(ui.window.document.activeElement?.getAttribute('role')).not.toBe('alert');
     ui.button(ui.m.producer_history_retry()).focus();
     await ui.click(ui.m.producer_history_retry());
@@ -238,9 +238,9 @@ test('A/B/A and equal-page replacement reject late slices; locale/account retire
       return request.promise;
     },
   };
-  const result = (key: string, label: string): ProducerHistoryRead => ({
+  const result = (stream: ProducerHistoryStream, label: string): ProducerHistoryRead => ({
     ...example.first,
-    stream: example.first.streams.find((s) => s.key === key)!,
+    stream,
     rows: [
       {
         ...example.first.rows[0]!,
@@ -250,8 +250,8 @@ test('A/B/A and equal-page replacement reject late slices; locale/account retire
   });
   try {
     await ui.show(transport, example.first);
-    const a = example.first.stream!.key;
-    const b = example.first.streams[1]!.key;
+    const a = example.first.stream!;
+    const b = example.first.streams.find((stream) => stream.key !== a.key)!;
     await ui.change(b);
     await ui.change(a);
     expect(ui.host.querySelector('ul')).toBeNull();
@@ -420,7 +420,7 @@ test('empty continuations keep native freshness, eight predecessors, branch repl
     expect(reads.at(-1)?.slice(1)).toEqual([undefined, undefined]);
     expect(previous()).toBe(false);
     await ui.click(ui.m.producer_history_more());
-    await ui.change(example.first.streams[1]!.key);
+    await ui.change(example.first.streams.find((stream) => stream.key !== example.first.stream!.key)!);
     expect(previous()).toBe(false);
     await ui.click(ui.m.producer_history_more());
     await ui.show(transport, { ...example.first, next: '1', session: 'session-0' }, 'en', 'replacement-reader');

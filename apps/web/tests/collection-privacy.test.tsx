@@ -1,11 +1,12 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { QueryClient } from '@tanstack/react-query';
-import { act, createElement, type ChangeEvent, type ReactNode } from 'react';
+import { act, createElement, type ReactNode } from 'react';
 import type { OwnedCollection } from '../src/settings/preferences';
 import { CollectionPrivacyEditor } from '../src/settings/collection-privacy-recovery';
 import { m } from '../src/paraglide/messages.js';
 import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient';
+import { chooseSelect, selectOptions, selectTrigger } from './support/select';
 import { performanceAmbientTree } from './performance-ambient';
 
 const settingsAmbient = createBrowserSettingsAmbient();
@@ -50,36 +51,10 @@ mock.module('../src/session/query', () => ({
   sessionCsrfToken: () => 'test-token',
   useSession: () => ({ state: 'signed-in', csrfToken: 'test-token' }),
 }));
-const selectModule = { ...(await import('@rezics/ui/shadcn/select')) };
-mock.module('@rezics/ui/shadcn/select', () => ({
-  ...selectModule,
-  // Exercise the row's option labels, admission and edit callback without a positioned popup.
-  Select: ({
-    items,
-    disabled,
-    value,
-    onValueChange,
-  }: {
-    items: { value: string; label: string }[];
-    disabled: boolean;
-    value: string;
-    onValueChange: (value: string) => void;
-  }) =>
-    createElement(
-      'select',
-      {
-        disabled,
-        value,
-        onChange: (event: ChangeEvent<HTMLSelectElement>) => onValueChange(event.currentTarget.value),
-      },
-      items.map((item) => createElement('option', { key: item.value, value: item.value }, item.label)),
-    ),
-}));
 const { CollectionRow, CollectionPrivacyView } = await import('../src/settings/collection-privacy');
 const { SettingsSessionOwner } = await import('../src/settings/settings-session-owner');
 
 afterAll(async () => {
-  mock.module('@rezics/ui/shadcn/select', () => selectModule);
   await window.happyDOM.close();
   for (const [key, descriptor] of previous) {
     if (descriptor) Object.defineProperty(globalThis, key, descriptor);
@@ -128,17 +103,30 @@ const io = {
   read: async () => ({ ok: false as const, reason: 'unavailable' as const }),
 };
 
-test('visibility options follow native advice and logical built-ins remain read-only', async () => {
-  await mounted(createElement(CollectionRow, { collection: privateCurated, io }), async (host) => {
-    const select = host.querySelector('select')!;
-    expect(select.value).toBe('private');
-    expect([...select.options].map((option) => option.value)).toEqual(['private', 'unlisted']);
+test('a Collection link remains independent of admitted visibility choices and read-only rows', async () => {
+  const transport = { save: mock(io.save), read: mock(io.read) };
+  await mounted(<CollectionRow collection={privateCurated} io={transport} />, async (host) => {
+    const link = host.querySelector('a')!;
+    expect(link.getAttribute('href')).toBe('/en/collections/private-curated');
+    expect(link.textContent).toContain(privateCurated.title);
+    const trigger = selectTrigger(host);
+    expect(link.contains(trigger)).toBe(false);
+    expect(trigger.textContent).toBe(m.settings_privacy_private());
+    expect(trigger.getAttribute('aria-describedby')?.split(' ')).toContain(link.id);
+    const choices = await selectOptions(trigger);
+    expect(choices.map((choice) => choice.getAttribute('aria-label'))).toEqual([
+      m.settings_privacy_private(),
+      m.settings_privacy_unlisted(),
+    ]);
+    expect(choices[1]!.textContent).toContain(m.settings_privacy_unlisted_text());
   });
-  await mounted(createElement(CollectionRow, { collection: builtin, io }), (host) => {
-    const select = host.querySelector('select')!;
-    expect(select.disabled).toBe(true);
-    expect(select.value).toBe('private');
+  await mounted(<CollectionRow collection={builtin} io={transport} />, (host) => {
+    expect(host.querySelector('[role=combobox]')).toBeNull();
+    expect(host.textContent).toContain(m.settings_privacy_current({ visibility: m.settings_privacy_private() }));
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('/en/collections/builtin-everything');
   });
+  expect(transport.read).not.toHaveBeenCalled();
+  expect(transport.save).not.toHaveBeenCalled();
 });
 
 test('current owner advice remains usable when the retry target already matches', () => {
@@ -185,25 +173,18 @@ test('review keeps a retained unsupported visibility labelled and offers Use cur
       },
     }),
     async (host) => {
-      await act(async () => {
-        const select = host.querySelector('select')!;
-        select.value = 'unlisted';
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      });
+      await chooseSelect(selectTrigger(host), m.settings_privacy_unlisted());
       await act(async () => {
         [...host.querySelectorAll('button')]
           .find((button) => button.textContent?.trim() === m.settings_privacy_reload_row())!
           .click();
-        for (let index = 0; index < 8; index++) await Promise.resolve();
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
       expect(host.textContent).toContain(m.settings_privacy_review_title());
       const draft = m.rwcollectionprivacy_draft({ visibility: m.settings_privacy_unlisted() });
       expect(host.textContent).toContain(draft);
       expect(host.textContent).toContain(m.settings_privacy_current({ visibility: m.settings_privacy_public() }));
-      const select = host.querySelector('select')!;
-      expect(select.value).toBe('unlisted');
-      expect(select.selectedOptions[0]?.textContent).toBe(
+      expect(selectTrigger(host).textContent).toBe(
         m.settings_privacy_unsupported_choice({ visibility: m.settings_privacy_unlisted() }),
       );
       const save = [...host.querySelectorAll('button')].find(
@@ -216,7 +197,7 @@ test('review keeps a retained unsupported visibility labelled and offers Use cur
       );
       expect(discard?.disabled).toBe(false);
       await act(async () => discard!.click());
-      expect(select.value).toBe('public');
+      expect(selectTrigger(host).textContent).toBe(m.settings_privacy_public());
       expect(host.textContent).not.toContain(draft);
       expect(host.textContent).not.toContain(m.settings_saved());
     },

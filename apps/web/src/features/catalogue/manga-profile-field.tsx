@@ -1,3 +1,4 @@
+import { firstStatementControl } from './statement-focus';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { hasDocumentContent } from '@rezics/document';
@@ -139,9 +140,7 @@ export function MangaInitialField({
       if (!allowed) return;
       const group = document!.getElementById(`${feedback.id}-qualifier-${id}`);
       if (!group || !scope!.contains(group) || group.closest('[hidden], [inert]')) return;
-      const control = [
-        ...group.querySelectorAll<HTMLElement>('input:not([type="hidden"]), textarea, select, [role="combobox"]'),
-      ].find((item) => !item.matches(':disabled, [aria-disabled="true"]') && !item.closest('[hidden], [inert]'));
+      const control = firstStatementControl(group);
       (control ?? group).focus();
     });
   }

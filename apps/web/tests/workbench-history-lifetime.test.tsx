@@ -32,7 +32,7 @@ const { workbenchSearch } = await import('../src/moderation/workbench-queue/scop
 const { privateReaderFingerprint } = await import('../src/moderation/private-reader-origin');
 const { m } = await import('../src/paraglide/messages.js');
 const search = workbenchSearch({
-  board: 'board-one',
+  place: '01900000-0000-7000-8000-000000000001',
   history: true,
   cursor: 'queue-original',
   historyDecision: 'decision',
@@ -53,7 +53,11 @@ const native = createKernelClient('https://kernel.invalid', {
     const request = new Request(input, init);
     expect(init?.cache).toBe('no-store');
     expect(request.headers.get('authorization')).toBe('Bearer prepared');
-    const path = new URL(request.url).pathname;
+    const { pathname: path, searchParams } = new URL(request.url);
+    if (path === `/v1/publication-places/${search.place}/moderation-history`) {
+      expect(searchParams.get('kind')).toBe('discussion');
+      expect(searchParams.has('cursor')).toBe(false);
+    } else expect(path).toBe('/v1/moderation-decisions/decision');
     const data =
       path === '/v1/moderation-decisions/decision'
         ? {
@@ -68,7 +72,6 @@ const native = createKernelClient('https://kernel.invalid', {
             targetContext: { state: 'concealed' },
           }
         : { viewer: { kind: 'board-moderator' }, entries: [entry], nextCursor: null };
-    expect(['/v1/audiences/board-one/moderation-history', '/v1/moderation-decisions/decision']).toContain(path);
     return Response.json(data, { headers: { [SESSION_HEADER]: 'native-source' } });
   }) as typeof fetch,
 });

@@ -3,7 +3,7 @@ import { CollectionApplicationFilter, SubjectApplicationsEditor } from './collec
 import { cn } from '@rezics/ui/utils';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { CollectionReadingToolbar } from './collection-reading-toolbar';
-import { CollectionEditReview } from './showcase-collection/edit-review';
+import { CollectionSaveReview } from './collection-save-review/review';
 import { CollectionFilteredActions } from './collection-filtered-actions';
 import { collectionTextIssue } from './collection-text-input';
 import {
@@ -66,6 +66,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { CoverSources } from '../shell/cover-credit';
 import { useSession } from '../session';
 import {
   useCollectionCurrentAdmission,
@@ -128,7 +129,6 @@ import { CollectionMetadataHistory } from './collection-metadata-history-view';
 import { collectionPublicOrigin } from './collection-page-head';
 import { VisibilityField } from './collection-visibility-field';
 
-export { collectionPageHead } from './collection-page-head';
 export { VisibilityField } from './collection-visibility-field';
 
 export { fieldClass } from './collection-editor';
@@ -212,9 +212,24 @@ type CollectionSaveRunView = {
   initial: readonly CollectionMember[];
   desired: readonly CollectionMember[];
   outcomes: readonly CollectionSaveStepOutcome[];
-  complete: boolean;
-  recoverCurrent: boolean;
+  receipt?: { snapshot: string; needsRead: boolean };
 };
+
+function collectionSnapshot(page: EditableCollectionPage) {
+  return JSON.stringify([
+    page.id,
+    page.revision,
+    page.title,
+    page.description ?? '',
+    page.following,
+    page.presentationKind,
+    page.presentationKindSource,
+    page.coverMediaId,
+    page.visibility,
+    page.memberState,
+    page.members.map((member) => [member.id, member.note, member.subject?.id ?? null]),
+  ]);
+}
 
 export function CollectionPage(props: CollectionPageProps) {
   useSession();
@@ -337,7 +352,6 @@ function CollectionPageLifetime({
     if (previousTask.current.adding && !adding && isCurrent('collection_member.create')) addTrigger.current?.focus();
     previousTask.current = { editing, adding };
   }, [editing, adding, ownerCurrent]);
-  const [saveConfirmed, setSaveConfirmed] = useState(false);
   const [readingMembers, setReadingMembers] = useState(false);
   useLoadingFeedback(readingMembers);
   const membersReadActive = useRef(false);
@@ -557,25 +571,15 @@ function CollectionPageLifetime({
     // Physical progress settles even when permission is temporarily unavailable.
     if (admission.retained()) setPending(false);
   }
-  const pending = writing || (boundary !== null && boundary.phase !== 'done');
+  const snapshot = collectionSnapshot(page);
+  const confirmedSave = saveRunView?.receipt?.snapshot === snapshot ? saveRunView : null;
+  const needsRead = confirmedSave?.receipt?.needsRead === true;
+  const pending = writing || needsRead || (boundary !== null && boundary.phase !== 'done');
   const [deletion, setDeletion] = useState<{ collectionId: string; revision: number; idempotencyKey: string } | null>(
     null,
   );
   const [deleting, setDeleting] = useState(false);
   const [deleteFailure, setDeleteFailure] = useState('');
-  const snapshot = [
-    page.id,
-    page.revision,
-    page.title,
-    page.description ?? '',
-    page.following,
-    page.presentationKind,
-    page.presentationKindSource,
-    page.coverMediaId,
-    page.visibility,
-    page.memberState,
-    JSON.stringify(page.members.map((member) => [member.id, member.note, member.subject?.id ?? null])),
-  ].join('\n');
   // Capture the actual page and actor, not a row index that another read can reuse.
   const boundaryContext = JSON.stringify([
     snapshot,
@@ -609,15 +613,17 @@ function CollectionPageLifetime({
       setConflict(true);
       return;
     }
-    resetEditor(page);
+    // The accepted read may reach the query observer after the editor has closed.
+    if (!confirmedSave) resetEditor(page);
   }, [snapshot]);
 
-  async function reloadCollection(requireReady = false) {
+  async function reloadCollection(purpose: 'read' | 'editor' | 'saved' = 'read') {
     if (!isCurrent()) return;
     const refreshed = await refreshPage();
     if (!isCurrent()) return;
-    if (refreshed.id !== page.id || (requireReady && (refreshed.memberState ?? 'ready') !== 'ready'))
+    if (refreshed.id !== page.id || (purpose !== 'read' && (refreshed.memberState ?? 'ready') !== 'ready'))
       throw new Error('Collection page is not ready');
+    if (purpose === 'saved') resetEditor(refreshed, 'current');
     queryClient.setQueryData(queryKey, refreshed);
     if (!isCurrent()) return;
     await router.invalidate();
@@ -653,10 +659,10 @@ function CollectionPageLifetime({
     setFailure('');
     try {
       // Do not discard notes, metadata or uncertain operation identities until the read succeeds.
-      const refreshed = await reloadCollection(true);
-      if (refreshed) resetEditor(refreshed);
+      const refreshed = await reloadCollection(needsRead ? 'saved' : 'editor');
+      if (refreshed && !needsRead) resetEditor(refreshed);
     } catch {
-      if (isCurrent()) setFailure(m.error_message());
+      if (isCurrent() && !needsRead) setFailure(m.error_message());
     } finally {
       finishRequest(request);
     }
@@ -816,7 +822,6 @@ function CollectionPageLifetime({
       setTransferState(null);
       setMoveChoice(null);
       setBulkUnavailable(false);
-      setSaveConfirmed(false);
       setSaveRunView(null);
       setConflictBasis(null);
       setConflictBasisState('idle');
@@ -830,7 +835,7 @@ function CollectionPageLifetime({
     }
   }
 
-  function resetEditor(source: EditableCollectionPage, preserveSaveResult = false) {
+  function resetEditor(source: EditableCollectionPage, receipt?: 'current' | 'waiting') {
     editorPage.current = null;
     saveIntent.current = null;
     writeKeys.current.clear();
@@ -851,12 +856,14 @@ function CollectionPageLifetime({
     setConflict(false);
     setFailure('');
     setEditing(false);
-    if (!preserveSaveResult) {
-      setSaveRunView(null);
-      setConflictBasis(null);
-      setConflictBasisState('idle');
-      setRebaseIssue(null);
-    }
+    setSaveRunView((view) =>
+      receipt && view
+        ? { ...view, receipt: { snapshot: collectionSnapshot(source), needsRead: receipt === 'waiting' } }
+        : null,
+    );
+    setConflictBasis(null);
+    setConflictBasisState('idle');
+    setRebaseIssue(null);
   }
 
   function cancelEditing() {
@@ -869,14 +876,12 @@ function CollectionPageLifetime({
     collectionTextIssue('description', description) ||
     members.some((member) => collectionTextIssue('note', member.note));
 
-  function publishSaveRun(run: NonNullable<typeof saveIntent.current>, complete = false) {
+  function publishSaveRun(run: NonNullable<typeof saveIntent.current>) {
     setSaveRunView({
       plan: run.plan,
       initial: run.editorMembers ?? run.page.members,
       desired: run.members,
-      outcomes: run.outcomes.map((outcome) => ({ ...outcome, ...(outcome.undo ? { undo: [...outcome.undo] } : {}) })),
-      complete,
-      recoverCurrent: run.transfer === null,
+      outcomes: [...run.outcomes],
     });
   }
 
@@ -947,7 +952,6 @@ function CollectionPageLifetime({
     setConflictBasisState('idle');
     setRebaseIssue(null);
     setConflict(false);
-    setSaveConfirmed(false);
     setFailure('');
   }
 
@@ -1120,13 +1124,8 @@ function CollectionPageLifetime({
     if (!result.ok) {
       const status = collectionSaveOutcomeStatus(result.reason);
       setConflict(status !== 'unknown');
-      setFailure(
-        status === 'unknown'
-          ? m.collection_save_unknown_help()
-          : status === 'conflict'
-            ? m.library_collection_conflict()
-            : writeMessage(result),
-      );
+      // The review carries the uncertain step and the editor owns the conflict notice.
+      setFailure(status === 'unknown' || status === 'conflict' ? '' : writeMessage(result));
       if (result.reason === 'closed' || result.reason === 'unavailable') setBulkUnavailable(true);
       if (step.kind === 'transfer') setTransferState(status === 'unknown' ? 'unknown' : 'refused');
       if (status !== 'unknown' && !run.transfer) {
@@ -1178,6 +1177,7 @@ function CollectionPageLifetime({
   async function save(event?: FormEvent<HTMLFormElement>, confirmed = false, confirmedTransfer = false) {
     event?.preventDefault();
     if (!isCurrent('collection.update') || !hydrated || pending || conflict || !editing || !owner) return;
+    if (event && saveIntent.current !== null) return;
     if (transfer && !confirmedTransfer && saveIntent.current === null) return;
     if (saveIntent.current === null) {
       setTextSubmitted(true);
@@ -1205,13 +1205,9 @@ function CollectionPageLifetime({
         () => publishSaveRun(run),
       );
       if (!progression.complete || !isCurrent()) return;
-      publishSaveRun(run, true);
-      saveIntent.current = null;
-      setSaveConfirmed(true);
-      setConflict(false);
-      setFailure('');
-      setConflictBasis(null);
-      setConflictBasisState('idle');
+      // Close the command before reading again. A failed read may only repeat the read.
+      publishSaveRun(run);
+      resetEditor(page, run.transferRevisions ? 'current' : 'waiting');
       if (run.transfer && run.transferRevisions) {
         const capturedTransfer = run.transfer;
         const receipt = collectionTransferReceipt(
@@ -1223,12 +1219,9 @@ function CollectionPageLifetime({
         await reconcileTransferReceipt(receipt, true);
         return;
       }
-      const refreshed = await reloadCollection(true);
-      if (!isCurrent()) return;
-      resetEditor(refreshed ?? run.page, true);
+      await reloadCollection('saved');
     } catch {
-      if (!isCurrent()) return;
-      setFailure(m.error_message());
+      if (isCurrent() && saveIntent.current === run) setFailure(m.error_message());
     } finally {
       finishRequest(request);
     }
@@ -1284,11 +1277,9 @@ function CollectionPageLifetime({
 
     if (sourceReady) {
       queryClient.setQueryData(queryKey, sourceReady);
-      if (closeEditor || editing) resetEditor(sourceReady, closeEditor);
+      if (closeEditor || editing) resetEditor(sourceReady, closeEditor ? 'current' : undefined);
       // Route refresh has independent failure handling. The transfer receipt has already settled from native reads.
       await router.invalidate().catch(() => {});
-    } else if (closeEditor) {
-      resetEditor(page, true);
     }
   }
 
@@ -1525,13 +1516,13 @@ function CollectionPageLifetime({
   const activePlan = activeSave?.plan ?? savePlan;
   const activeInitial = activeSave?.editorMembers ?? activeSave?.page.members ?? saveInitialMembers;
   const activeDesired = activeSave?.members ?? saveDesiredMembers;
+  // A lost grant can leave an unknown step without publishing the retired response.
   const activeOutcomes = activeSave?.outcomes ?? [];
   const draftNavigation = useCollectionDraftNavigation({
     confirmDeparture,
-    dirty: draftChanged && !saveConfirmed,
+    dirty: draftChanged,
     locked:
       editing &&
-      !saveConfirmed &&
       (writing || draftFrozen || (boundary !== null && ['pending', 'unknown', 'confirmed'].includes(boundary.phase))),
     isCurrent: () => owner && isCurrent(),
   });
@@ -1857,14 +1848,14 @@ function CollectionPageLifetime({
             ) : null}
           </div>
         ) : null}
-        {conflict && ownerCurrent ? (
+        {(conflict || (needsRead && !writing)) && ownerCurrent ? (
           <p role="alert">
-            {m.library_collection_conflict()}{' '}
+            {needsRead ? m.collection_save_basis_unavailable() : m.library_collection_conflict()}{' '}
             <Button
               variant="link"
               className="h-auto min-h-7 px-0 whitespace-normal"
               type="button"
-              disabled={pending}
+              disabled={writing || (!needsRead && pending)}
               onClick={() => void reloadEditor()}
             >
               {m.library_collection_reload()}
@@ -2414,7 +2405,6 @@ function CollectionPageLifetime({
                         typeRatios={draftPage.typeRatios}
                         comparisonDefinitions={draftPage.comparisonDefinitions}
                         firstPage={draftPage.firstPage}
-                        saveConfirmed={saveConfirmed}
                         kind={kind}
                         onKindChange={(value) => {
                           if (
@@ -2469,7 +2459,7 @@ function CollectionPageLifetime({
           }
           review={
             editing && ownerCurrent && (draftChanged || transfer || activeSave) ? (
-              <CollectionEditReview
+              <CollectionSaveReview
                 plan={activePlan}
                 initial={activeInitial}
                 desired={activeDesired}
@@ -2479,7 +2469,9 @@ function CollectionPageLifetime({
                 currentBasis={conflictBasis}
                 rebaseIssue={rebaseIssue}
                 recoverCurrent={!activeSave?.transfer}
-                {...(activeSave ? { onRetry: () => void save(undefined, true, Boolean(activeSave.transfer)) } : {})}
+                {...(activeSave && transferState !== 'unknown'
+                  ? { onRetry: () => void save(undefined, true, Boolean(activeSave.transfer)) }
+                  : {})}
                 {...(activeSave && !activeSave.transfer
                   ? {
                       onReadCurrent: () => void readCurrentConflictBasis(),
@@ -2508,7 +2500,7 @@ function CollectionPageLifetime({
                   className="h-auto min-h-7 max-w-full min-w-0 flex-1 scroll-mt-4 whitespace-normal sm:flex-none"
                   type="submit"
                   form="collection-edit-form"
-                  disabled={!hydrated || pending || conflict || transfer !== null}
+                  disabled={!hydrated || pending || conflict || draftFrozen || transfer !== null}
                 >
                   {writing ? m.library_collection_save_pending() : m.library_collection_save()}
                 </Button>
@@ -2525,13 +2517,13 @@ function CollectionPageLifetime({
             ) : undefined
           }
         />
-        {!editing && ownerCurrent && saveRunView?.complete ? (
-          <CollectionEditReview
-            plan={saveRunView.plan}
-            initial={saveRunView.initial}
-            desired={saveRunView.desired}
+        {!editing && ownerCurrent && confirmedSave ? (
+          <CollectionSaveReview
+            plan={confirmedSave.plan}
+            initial={confirmedSave.initial}
+            desired={confirmedSave.desired}
             types={page.presentationTypes}
-            outcomes={saveRunView.outcomes}
+            outcomes={confirmedSave.outcomes}
             complete
             recoverCurrent={false}
           />
@@ -2542,20 +2534,13 @@ function CollectionPageLifetime({
             id={pageLinksId}
             tabIndex={showPageJump ? -1 : undefined}
             aria-label={m.library_collection_members()}
-            aria-describedby={readMembers.length > 1 ? `${pageLinksId}-context` : undefined}
+            aria-description={
+              readMembers.length > 1
+                ? `${page.title} · ${collectionPositionScopeMessage(readPositionScope)}`
+                : undefined
+            }
             className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border pt-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {readMembers.length > 1 ? (
-              <div
-                id={`${pageLinksId}-context`}
-                className="min-w-0 basis-full text-sm wrap-anywhere md:flex-[1_1_14rem]"
-              >
-                <bdi className="line-clamp-2 font-medium">{page.title}</bdi>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {collectionPositionScopeMessage(readPositionScope)}
-                </p>
-              </div>
-            ) : null}
             {laterMembersPage ? (
               <a onClick={openPage} href={readingAddress(layout, undefined)} className={pageLinkClass}>
                 <ChevronsLeftIcon aria-hidden="true" />
@@ -2636,6 +2621,7 @@ function CollectionPageLifetime({
             laterPage={cursor !== undefined}
           />
         ) : null}
+        {!editing ? <CoverSources cover={page.cover} locale={getLocale()} /> : null}
       </article>
     </div>
   );

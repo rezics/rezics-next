@@ -706,7 +706,6 @@ test('ready zero and lower-bound summaries stay distinct from the selected page,
   const empty = await mount(async () => readyInboxPage([notice('visible')], null, 'alice'));
   try {
     expect(empty.host.textContent).toContain(m.inbox_unread_none());
-    expect(empty.host.textContent).toContain(m.inbox_unread_none_not_empty());
     expect(empty.host.textContent).not.toContain(m.inbox_empty());
     expect(empty.host.textContent).toContain('Private reply visible');
   } finally {
@@ -1080,6 +1079,8 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
     const groupLabel = () => group()?.querySelector('summary')?.textContent;
     expect(groupLabel()).toContain(m.inbox_unread_count({ count: '2' }));
     expect(groupLabel()).toContain('New reading list');
+    expect(group()?.textContent?.split('Shared title')).toHaveLength(2);
+    expect(row('chosen')?.querySelector('a[href]')?.getAttribute('aria-label')).toContain('Shared title');
     expect(groupLabel()).not.toContain('Updated reading order');
     expect(
       [...group()!.querySelectorAll<HTMLElement>('[data-notice-id]')].map((element) => element.dataset.noticeId),

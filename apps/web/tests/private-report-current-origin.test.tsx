@@ -1,4 +1,4 @@
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
@@ -99,6 +99,7 @@ const { createRootRoute, createRoute, createRouter, createMemoryHistory, Outlet,
   await import('@tanstack/react-router');
 const { createRoot } = await import('react-dom/client');
 const { renderToStaticMarkup } = await import('react-dom/server');
+const shelf = spyOn(await import('../src/library/entries-page'), 'LabelShelfPage');
 const { CurrentLabelShelf } = await import('../src/library/label-shelf-current');
 const { loadCurrentLabelShelfPage } = await import('../src/library/label-shelf-read');
 const { PrivateFollowCountsPage } = await import('../src/library/private-follow-counts-page');
@@ -116,13 +117,9 @@ async function until(predicate: () => boolean) {
     });
   expect(predicate()).toBe(true);
 }
-function handler(node: Element, name: string): (event: Event) => void {
-  const key = Object.keys(node).find((key) => key.startsWith('__reactProps$'))!;
-  const props = (node as unknown as Record<string, Record<string, (event: Event) => void>>)[key]!;
-  expect(typeof props[name]).toBe('function');
-  return props[name]!;
-}
-const event = () => new window.Event('submit', { cancelable: true }) as unknown as Event;
+const submit = (form: HTMLFormElement) =>
+  form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+const primaryClick = () => new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
 const session = (subject = actor, token: string | null = csrf) => ({ state: 'signed-in', subject, csrfToken: token });
 const labelSearch = {
   label: labelId,
@@ -239,16 +236,13 @@ async function mount(kind: 'shelf' | 'counts') {
     [...host.querySelectorAll('[data-follow-count]')].map((node) => node.getAttribute('data-follow-count'));
   const visible = (subject: string) =>
     kind === 'shelf' ? host.textContent!.includes(`${subject} private shelf`) : scalars().length === 2;
-  const retained = () =>
-    kind === 'shelf'
-      ? [...host.querySelectorAll('form')].map((form) => handler(form, 'onSubmit'))
-      : [handler(host.querySelector('button')!, 'onClick')];
-  const refuse = (callbacks: ReturnType<typeof retained>) => {
+  const retained = () => (kind === 'shelf' ? [...host.querySelectorAll('form')] : [host.querySelector('button')!]);
+  const refuse = (controls: ReturnType<typeof retained>) => {
     const before = calls.length;
-    for (const callback of callbacks) {
-      const submitted = event();
-      callback(submitted);
-      if (kind === 'shelf') expect(submitted.defaultPrevented).toBe(true);
+    for (const control of controls) {
+      expect(control.isConnected).toBe(true);
+      if (control instanceof HTMLButtonElement) control.click();
+      else expect(submit(control)).toBe(false);
     }
     expect(calls.length).toBe(before);
   };
@@ -445,7 +439,7 @@ test('independent scoped admission, payload replacement, healthy rotation and na
     expect(page.fields()).toEqual(fields);
     expect(page.calls).toHaveLength(1);
     const readAdmission = page.retained();
-    const oldNext = handler(page.host.querySelector('a[href*="cursor=next-"]')!, 'onClick');
+    const oldNext = page.host.querySelector('a[href*="cursor=next-"]')!;
     await act(async () => {
       const key = page.scopedKey();
       page.client
@@ -454,9 +448,7 @@ test('independent scoped admission, payload replacement, healthy rotation and na
         .setState({ status: 'error', error: new Error('exposure unavailable') });
       page.client.setQueryData(key, { subject: 'A', admitted: allGroups });
       page.refuse(readAdmission);
-      const click = event();
-      oldNext(click);
-      expect(click.defaultPrevented).toBe(true);
+      expect(oldNext.dispatchEvent(primaryClick())).toBe(false);
     });
     expect(page.fields()).toEqual(fields);
     expect(page.calls).toHaveLength(1);
@@ -479,13 +471,12 @@ test('independent scoped admission, payload replacement, healthy rotation and na
     await until(() => page.fields().length === 2);
     expect(page.fields()).toEqual(fields);
     expect(page.calls).toHaveLength(1);
-    const equivalent = page.retained();
+    const admitted = shelf.mock.calls.at(-1)![0].canUnassign!;
     await act(async () => page.client.setQueryData(page.scopedKey(), { subject: 'A', admitted: [...allGroups] }));
-    for (const callback of equivalent) {
-      const submit = event();
-      callback(submit);
-      expect(submit.defaultPrevented).toBe(false);
-    }
+    expect(admitted()).toBe(true);
+    const forms = page.host.querySelectorAll('form');
+    expect(forms).toHaveLength(2);
+    for (const form of forms) expect(submit(form)).toBe(true);
     const query = page.client
       .getQueryCache()
       .findAll({ queryKey: ['library', 'label-shelf'] })
@@ -501,13 +492,15 @@ test('independent scoped admission, payload replacement, healthy rotation and na
       page.refuse(payloadCallbacks);
     });
     expect(page.fields()).toEqual(fields);
-    const next = handler(page.host.querySelector('a[href*="cursor=next-"]')!, 'onClick');
+    // Navigate away, then exercise the retired action even though its link is no longer mounted.
+    const next = shelf.mock.calls.at(-1)![0].windowLinks!.next!.onClick!;
     await act(async () => {
       await page.router.navigate({ to: '/library', search: { ...labelSearch, cursor: 'second' } });
     });
-    const click = event();
+    const click = primaryClick();
     next(click);
     expect(click.defaultPrevented).toBe(true);
+    expect(page.router.state.location.search).toMatchObject({ cursor: 'second' });
     await until(() => page.calls.length === 2);
     expect(page.visible('A')).toBe(false);
     await act(async () => {

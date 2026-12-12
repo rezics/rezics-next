@@ -17,7 +17,13 @@ export type BulkSnapshot = {
 /** One rendered native page, with no discovery, persistence or batch transport. */
 export function createReportsBulkAction(reports: readonly Report[], originalIsCurrent: () => boolean = () => true) {
   const loaded = reports.slice(0, 20);
-  const eligible = new Set(loaded.filter((report) => !report.outcome).map((report) => report.id));
+  const eligible = new Set<string>();
+  const seen = new Set<string>();
+  for (const report of loaded) {
+    if (seen.has(report.id)) eligible.delete(report.id);
+    else if (report.id && report.outcome === null) eligible.add(report.id);
+    seen.add(report.id);
+  }
   const bulkOwned = new Set<string>();
   const individual = new Set<string>();
   const intents = new Map<string, ReturnType<typeof createReportReviewAction>>();
@@ -118,7 +124,8 @@ export function createReportsBulkAction(reports: readonly Report[], originalIsCu
       if (canSelect()) update({ selected: [], items: [] });
     },
     review() {
-      if (canSelect() && snapshot.selected.length) update({ phase: 'review' });
+      if (canSelect() && snapshot.selected.length)
+        update({ phase: 'review', selected: [...eligible].filter((id) => snapshot.selected.includes(id)) });
     },
     cancel() {
       if (current() && active && snapshot.phase === 'review') update({ phase: 'selecting' });

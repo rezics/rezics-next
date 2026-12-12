@@ -2,49 +2,21 @@ import { formatJournalDate, type ProgressSessionJournalDate } from '@rezics/prog
 import { m } from '../../paraglide/messages.js';
 import { EvidenceDetails, progressStateLabel } from '../archive-progress-recovery/review';
 import type { ArchiveReviewItem, ArchiveRow } from './native';
+import { EXPORT_SECTIONS } from '../private-export/contract';
+import { exportSectionLabel } from '../private-export/meaning';
 
 export function sectionLabel(section: string): string {
   switch (section) {
-    case 'entries':
-      return m.library_export_section_entries();
-    case 'labels':
-      return m.library_export_section_labels();
-    case 'assignments':
-      return m.library_export_section_assignments();
     case 'annotations':
       return m.library_archive_present_annotations();
     case 'journals':
       return m.library_archive_present_journals();
     case 'provenance':
       return m.library_archive_present_observations();
-    case 'sessions':
-      return m.library_export_section_sessions();
-    case 'units':
-      return m.library_export_section_units();
-    case 'history':
-      return m.library_export_section_history();
-    case 'holdings':
-      return m.library_export_section_holdings();
-    case 'collections':
-      return m.library_export_section_collections();
-    case 'collectionPins':
-      return m.library_export_section_pins();
-    case 'occurrences':
-      return m.library_export_section_occurrences();
-    case 'bangumiUploads':
-    case 'bangumiEvidence':
-      return m.library_export_section_bangumi();
-    case 'malImports':
-    case 'malEvidence':
-      return m.library_export_section_mal();
-    case 'vndbUploads':
-    case 'vndbEvidence':
-      return m.library_export_section_vndb();
-    case 'anilistUploads':
-    case 'anilistEvidence':
-      return m.library_export_section_anilist();
     default:
-      return m.library_archive_present_other_section();
+      return EXPORT_SECTIONS.some((key) => key === section)
+        ? exportSectionLabel(section)
+        : m.library_archive_present_other_section();
   }
 }
 export function statusLabel(status: string): string {
@@ -89,7 +61,7 @@ export function statusLabel(status: string): string {
 }
 export function recordTitle(row: ArchiveRow): string {
   const title = row.evidence.title ?? row.evidence.name ?? row.evidence.normalized_name;
-  return typeof title === 'string' && title.length ? title : m.library_archive_present_title_unavailable();
+  return typeof title === 'string' && title.trim() ? title : m.library_archive_present_item({ number: row.ordinal });
 }
 function fieldLabel(field: string): string {
   switch (field) {
@@ -189,9 +161,6 @@ export function ArchiveRecordSummary({ row }: { row: ArchiveRow }) {
   return (
     <div className="space-y-3">
       {Object.keys(facts).length ? <FieldFacts fields={facts} /> : null}
-      {!['entries', 'labels', 'assignments', 'annotations', 'journals', 'provenance'].includes(row.section) ? (
-        <p>{m.library_archive_entry_retained()}</p>
-      ) : null}
       <EvidenceDetails value={{ ordinal: row.ordinal, section: row.section, evidence: row.evidence }} />
     </div>
   );
@@ -199,7 +168,9 @@ export function ArchiveRecordSummary({ row }: { row: ArchiveRow }) {
 export function ArchiveChoiceSummary({ choice, row }: { choice: ArchiveReviewItem; row?: ArchiveRow }) {
   return (
     <div className="space-y-3">
-      <p className="font-medium">{row ? recordTitle(row) : m.library_archive_present_title_unavailable()}</p>
+      <p className="font-medium">
+        {row ? recordTitle(row) : m.library_archive_present_item({ number: choice.ordinal })}
+      </p>
       {row ? <ArchiveRecordSummary row={row} /> : null}
       {choice.kind === 'entry' ? (
         <>

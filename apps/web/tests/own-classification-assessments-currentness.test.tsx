@@ -14,6 +14,7 @@ import {
   classificationsPage,
   frontier,
   subjectId,
+  targetId,
 } from './own-classification-assessments-fixture';
 
 const { Window } = await import(
@@ -170,17 +171,14 @@ test('inspection retires on source replacement and old selection callbacks canno
     await act(async () => render());
     const old = host.querySelector('button')!;
     await act(async () => old.click());
-    expect(host.querySelector('section')?.textContent).toContain(
-      m.subject_classification_assessment_provenance({}, { locale: 'en' }),
-    );
-    expect(host.querySelector('section')?.textContent).not.toContain(
-      m.own_classifications_original({}, { locale: 'en' }),
-    );
-    expect(
-      [...host.querySelectorAll('a')].every(
-        (link) => link.href.includes('/en/subjects/') && !link.href.includes('/v1/'),
-      ),
-    ).toBe(true);
+    const references = host.querySelector<HTMLDetailsElement>('section details')!;
+    expect(references.open).toBe(false);
+    expect(references.textContent).toContain(subjectId);
+    expect(references.textContent).toContain(associationId);
+    const destinations = [...host.querySelectorAll('a')].map((link) => link.getAttribute('href'));
+    expect(destinations).toHaveLength(2);
+    expect(destinations[0]).toStartWith(`/en/subjects/${subjectId}/`);
+    expect(destinations[1]).toStartWith(`/en/subjects/${targetId}/`);
     await act(async () => render(classificationsPage([classificationRow()])));
     expect(host.querySelector('section')).toBeNull();
     await act(async () => old.click());

@@ -136,7 +136,6 @@ export const Home: Story = {
       .filter((item) => item.querySelector('[data-slot="menu-entry-label"]'));
     await waitFor(() => expect(actions.find((item) => item.textContent?.trim() === m.report_copy())).toBeVisible());
     await expect(actions.at(-1)).toHaveTextContent(m.report_realm_title());
-    await expect(items.queryByText(m.report_space_title(), { exact: true })).toBeNull();
     await expect(actions.at(-1)?.querySelector('[data-slot="menu-entry-icon"]')).toBeVisible();
     await dismissMenu(menu, more);
     const feed = within(view.getByRole('region', { name: m.realm_board_recent() }));
@@ -162,14 +161,13 @@ export const Home: Story = {
     await expect(feed.getByText('Which translation would you read again?')).toBeVisible();
     const about = view.getByRole('complementary', { name: m.realm_view_about() });
     await expect(about).toBeVisible();
+    await expect(within(about).queryByText(m.board_community_rules_none())).toBeNull();
     await expect(within(about).getByRole('link', { name: m.shell_privacy_contact() })).toHaveAttribute(
       'href',
       '/auth/privacy-contact',
     );
     await expect(view.queryByRole('link', { name: m.nav_home() })).toBeNull();
     await expect(view.queryByRole('link', { name: m.realm_view_settings() })).toBeNull();
-    await expect(view.queryByText(m.realm_follow_label(), { exact: true })).toBeNull();
-    await expect(view.queryByText(m.realm_sign_in_to_join(), { exact: true })).toBeNull();
     await expect(view.queryByRole('button', { name: m.library_follow() })).toBeNull();
     const join = await view.findByRole('button', { name: m.realm_join() });
     await userEvent.click(join);
@@ -487,7 +485,8 @@ export const About: Story = {
     await expect(
       about.getByText('Read slowly, compare translations, and make room for another interpretation.'),
     ).toBeVisible();
-    await expect(about.getByRole('heading', { name: m.board_community_rules() })).toBeVisible();
+    await expect(about.getByRole('heading', { name: m.board_community_rules() })).toHaveAttribute('id', 'realm-rules');
+    await expect(about.getByText(m.board_community_rules_none())).toBeVisible();
   },
 };
 

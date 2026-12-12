@@ -1,5 +1,5 @@
 import { pickText } from '@rezics/composition';
-import { chooseSelectOptionByName, chooseSelectValue, expectSelectValue } from '../../select-option';
+import { chooseSelectOptionByName, expectSelectValue } from '../../select-option';
 import { anime } from '../../../kernel/fixtures/anime-showcase';
 import { selectAnimeShowcase } from '../../../kernel/fake/anime-showcase';
 import { unitSymbols } from '../../../subject/quantity-presentation';
@@ -397,13 +397,13 @@ async function proposeDate({ canvasElement }: { canvasElement: HTMLElement }, pa
     const languageHeading = canvas.getByRole('heading', { name: field('schema:inLanguage') });
     const languageRow = within(languageHeading.closest('section')!);
     const choices = languageRow.getByRole('combobox', { name: m.facts_choose_value() });
-    const selected = within(choices).getAllByRole('option')[1]!.getAttribute('value')!;
-    await chooseSelectValue(choices, selected);
+    await chooseSelectOptionByName(choices, m.facts_selected_value({ number: 1 }));
     await userEvent.click(languageRow.getByRole('button', { name: m.facts_edit_field() }));
     const value = languageRow.getByRole('textbox', { name: m.correction_value() });
     await userEvent.clear(value);
     await userEvent.type(value, 'ja');
   }
+  await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
   await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
   return canvas;
 }

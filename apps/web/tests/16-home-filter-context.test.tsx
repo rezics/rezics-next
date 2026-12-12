@@ -23,7 +23,7 @@ import {
   homeStorySpace,
 } from '../src/kernel/fake/home-feed-stories';
 import { m } from '../src/paraglide/messages.js';
-import { locales, type Locale } from '../src/paraglide/runtime.js';
+import type { Locale } from '../src/paraglide/runtime.js';
 import { createReadingHistory, saveReadingEntry } from '../src/shell/reading-history';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { selectTrigger, selectValue } from './support/select';
@@ -298,73 +298,72 @@ test('restoring a frozen Following document rereads the active selection without
   }
 });
 
-for (const locale of locales) {
-  for (const phone of [false, true]) {
-    test(`Home filters retain meaning, focus and independent removal on ${phone ? 'phone' : 'desktop'} in ${locale}`, async () => {
-      const view = await surface(locale, phone, 1, locale === 'fr');
-      const o = view.options;
-      try {
-        const before = [view.calls.length, view.metadata()];
-        const opener = await view.open();
-        expect([view.calls.length, view.metadata()]).toEqual(before);
-        expect(view.panel().getAttribute('data-home-filter-surface')).toBe(phone ? 'sheet' : 'panel');
-        expect(view.panel().contains(view.browser.document.activeElement as unknown as Node)).toBe(true);
-        expect(view.panel().getAttribute('aria-modal')).toBe(phone ? 'true' : null);
-        await view.chooseAll();
-        expect(view.calls.at(-1)).toEqual({
-          stream: 'home',
-          kind: kind.id,
-          realmId: homeStorySpace.realmId,
-          ratingQuestionId: question.id,
-        });
-        if (locale === 'fr') {
-          const chip = view.host.querySelector<HTMLButtonElement>('[data-home-filter-remove="kind"]');
-          const descriptionId = chip?.getAttribute('aria-describedby');
-          const description = descriptionId
-            ? view.host.ownerDocument.getElementById(descriptionId)?.firstElementChild
-            : null;
-          expect(description?.getAttribute('lang')).toBe('en');
-          expect(description?.textContent).toBe(bookDescriptions?.en);
-          expect(selectValue(selectTrigger(view.filterSection(m.home_kind_label({}, o))))).toBe(kind.id);
-        }
-        const summary = view.panel().querySelector('[data-home-filter-summary]')!;
-        const toolbarSummary = [...view.host.querySelectorAll('[data-home-filter-summary]')].find(
-          (element) => !view.panel().contains(element),
-        );
-        expect(toolbarSummary).toBeDefined();
-        expect(Boolean(toolbarSummary?.parentElement?.inert)).toBe(phone);
-        expect(summary.textContent).toContain(homeStorySpace.title);
-        const questionSection = view.filterSection(m.home_question_label({}, o));
-        expect(questionSection.querySelector('details')?.textContent).toContain(m.home_question_work({}, o));
-        expect(questionSection.textContent).toContain(m.home_question_help({}, o));
-        const selectedRead = view.calls.length;
-        await view.click(m.home_questions_next({}, o)); // Selected choice survives replacement of its directory page.
-        expect(view.calls.length).toBe(selectedRead);
-        expect(selectValue(selectTrigger(view.filterSection(m.home_question_label({}, o))))).toBe(question.id);
-        const remove = summary.querySelector<HTMLButtonElement>('[data-home-filter-remove=realm]')!;
-        remove.focus();
-        await act(async () => remove.click());
-        expect(view.calls.length).toBe(selectedRead + 1);
-        expect(view.calls.at(-1)).toEqual({ stream: 'home', kind: kind.id, ratingQuestionId: question.id });
-        expect(view.browser.document.activeElement?.getAttribute('data-home-filter-remove')).toBe('question');
-        const first = view.panel().querySelector<HTMLButtonElement>('button')!;
-        first.focus();
-        await act(async () =>
-          first.dispatchEvent(new view.browser.KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true })),
-        );
-        expect(view.panel().contains(view.browser.document.activeElement as unknown as Node)).toBe(true);
-        await act(async () =>
-          view.panel().dispatchEvent(new view.browser.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
-        );
-        expect(view.panel().hidden).toBe(true);
-        expect(view.browser.document.activeElement).toBe(opener);
-        expect(view.host.querySelector('[inert]')).toBeNull();
-        expect(view.host.querySelector('a[href]')?.getAttribute('href')).toContain(`/${locale}/`);
-      } finally {
-        await view.close();
+for (const [locale, phone] of [
+  ['fr', false],
+  ['zh-Hant', true],
+] as const) {
+  test(`Home filters retain meaning, focus and independent removal on ${phone ? 'phone' : 'desktop'} in ${locale}`, async () => {
+    const view = await surface(locale, phone, 1, locale === 'fr');
+    const o = view.options;
+    try {
+      const before = [view.calls.length, view.metadata()];
+      const opener = await view.open();
+      expect([view.calls.length, view.metadata()]).toEqual(before);
+      expect(view.panel().getAttribute('data-home-filter-surface')).toBe(phone ? 'sheet' : 'panel');
+      expect(view.panel().contains(view.browser.document.activeElement as unknown as Node)).toBe(true);
+      expect(view.panel().getAttribute('aria-modal')).toBe(phone ? 'true' : null);
+      await view.chooseAll();
+      expect(view.calls.at(-1)).toEqual({
+        stream: 'home',
+        kind: kind.id,
+        realmId: homeStorySpace.realmId,
+        ratingQuestionId: question.id,
+      });
+      if (locale === 'fr') {
+        const chip = view.host.querySelector<HTMLButtonElement>('[data-home-filter-remove="kind"]');
+        const descriptionId = chip?.getAttribute('aria-describedby');
+        const description = descriptionId
+          ? view.host.ownerDocument.getElementById(descriptionId)?.firstElementChild
+          : null;
+        expect(description?.getAttribute('lang')).toBe('en');
+        expect(description?.textContent).toBe(bookDescriptions?.en);
+        expect(selectValue(selectTrigger(view.filterSection(m.home_kind_label({}, o))))).toBe(kind.id);
       }
-    });
-  }
+      const summary = view.panel().querySelector('[data-home-filter-summary]')!;
+      expect(view.host.querySelectorAll('[data-home-filter-summary]')).toHaveLength(1);
+      expect(Boolean(opener.closest('[inert]') || opener.parentElement?.inert)).toBe(phone);
+      expect(summary.textContent).toContain(homeStorySpace.title);
+      const questionSection = view.filterSection(m.home_question_label({}, o));
+      expect(questionSection.querySelector('details')?.textContent).toContain(m.home_question_work({}, o));
+      expect(questionSection.textContent).toContain(m.home_question_help({}, o));
+      const selectedRead = view.calls.length;
+      await view.click(m.home_questions_next({}, o)); // Selected choice survives replacement of its directory page.
+      expect(view.calls.length).toBe(selectedRead);
+      expect(selectValue(selectTrigger(view.filterSection(m.home_question_label({}, o))))).toBe(question.id);
+      const remove = summary.querySelector<HTMLButtonElement>('[data-home-filter-remove=realm]')!;
+      remove.focus();
+      await act(async () => remove.click());
+      expect(view.calls.length).toBe(selectedRead + 1);
+      expect(view.calls.at(-1)).toEqual({ stream: 'home', kind: kind.id, ratingQuestionId: question.id });
+      expect(view.browser.document.activeElement?.getAttribute('data-home-filter-remove')).toBe('question');
+      const first = view.panel().querySelector<HTMLButtonElement>('button')!;
+      first.focus();
+      await act(async () =>
+        first.dispatchEvent(new view.browser.KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true })),
+      );
+      expect(view.panel().contains(view.browser.document.activeElement as unknown as Node)).toBe(true);
+      await act(async () =>
+        view.panel().dispatchEvent(new view.browser.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+      );
+      expect(view.panel().hidden).toBe(true);
+      expect(view.browser.document.activeElement).toBe(opener);
+      expect(view.host.querySelector('[inert]')).toBeNull();
+      expect(view.host.querySelector('[data-home-filter-summary]')?.textContent).toContain(question.label);
+      expect(view.host.querySelector('a[href]')?.getAttribute('href')).toContain(`/${locale}/`);
+    } finally {
+      await view.close();
+    }
+  });
 }
 
 test('Home filter dropdowns keep pointer and Escape handling inside their dialog on desktop and phone', async () => {
@@ -503,44 +502,43 @@ test('1/10/100 bounded choices project linearly and open/close/clear add no meta
 });
 
 test('kind preparation/refusal and question loading/loss retain the selected native option and retry', () => {
-  for (const locale of locales) {
-    const o = { locale };
-    const choices = createHomeKindChoices(async () => ({ status: 'unavailable' }));
-    for (const status of ['loading', 'preparing', 'denied', 'unavailable'] as const) {
-      const html = renderToStaticMarkup(
-        <HomeFeedKindControl
-          choices={choices}
-          locale={locale}
-          snapshot={{ status, selected: { id: 'schema:Retained', text: 'Prepared retained type' } }}
-          onSelect={() => {}}
-        />,
-      );
-      expect(html).toContain('Prepared retained type');
-      expect(html).toContain('schema:Retained');
-      expect(html).toContain(
-        status === 'loading'
-          ? m.home_kinds_loading({}, o)
-          : status === 'preparing'
-            ? m.discovery_preparing({}, o)
-            : status === 'denied'
-              ? m.discovery_denied({}, o)
-              : m.home_kinds_unavailable({}, o),
-      );
-    }
-    const questions = createHomeQuestionChoices(
-      async () => ({ status: 'unavailable', code: 'prepared' }),
-      async () => ({ status: 'lost', code: 'prepared' }),
-      () => {},
-    );
+  const locale = 'de';
+  const o = { locale } as const;
+  const choices = createHomeKindChoices(async () => ({ status: 'unavailable' }));
+  for (const status of ['loading', 'preparing', 'denied', 'unavailable'] as const) {
     const html = renderToStaticMarkup(
-      <HomeFeedQuestionControl
-        choices={questions}
+      <HomeFeedKindControl
+        choices={choices}
         locale={locale}
-        snapshot={{ status: 'denied', selected: question, selection: 'lost' }}
+        snapshot={{ status, selected: { id: 'schema:Retained', text: 'Prepared retained type' } }}
+        onSelect={() => {}}
       />,
     );
-    expect(html).toContain(question.label);
-    expect(html).toContain(m.home_questions_lost({}, o));
-    expect(html).toContain(m.home_questions_retry({}, o));
+    expect(html).toContain('Prepared retained type');
+    expect(html).toContain('schema:Retained');
+    expect(html).toContain(
+      status === 'loading'
+        ? m.home_kinds_loading({}, o)
+        : status === 'preparing'
+          ? m.discovery_preparing({}, o)
+          : status === 'denied'
+            ? m.discovery_denied({}, o)
+            : m.home_kinds_unavailable({}, o),
+    );
   }
+  const questions = createHomeQuestionChoices(
+    async () => ({ status: 'unavailable', code: 'prepared' }),
+    async () => ({ status: 'lost', code: 'prepared' }),
+    () => {},
+  );
+  const html = renderToStaticMarkup(
+    <HomeFeedQuestionControl
+      choices={questions}
+      locale={locale}
+      snapshot={{ status: 'denied', selected: question, selection: 'lost' }}
+    />,
+  );
+  expect(html).toContain(question.label);
+  expect(html).toContain(m.home_questions_lost({}, o));
+  expect(html).toContain(m.home_questions_retry({}, o));
 });

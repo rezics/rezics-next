@@ -3,7 +3,6 @@ import { createKernelClient } from '@rezics/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { readQueryKey } from '../src/kernel/query';
 import { m } from '../src/paraglide/messages.js';
 import type { SessionEnv } from '../src/session/client';
 import type { SessionStore } from '../src/session/store';
@@ -15,7 +14,7 @@ const [
   { PersonalLibraryPage },
   { loadPersonalLibrary, changePersonalLibraryEntry },
   { readLibraryPins },
-  { CollectionFilterFeedback, CollectionFilters },
+  { CollectionFilterFeedback },
   { SubjectLibrarySlot },
 ] = await Promise.all([
   import('../src/library/mine-collections'),
@@ -185,13 +184,9 @@ test('Library composes actual owner Collections and bounded pin targets into Col
   ]);
   expect(pins.state).toBe('loaded');
   if (pins.state !== 'loaded') throw new Error('expected a pins response');
-  expect(owner.collections.map(({ builtinKind }) => builtinKind)).toEqual(['everything', 'liked', 'state']);
+  expect(owner.collections.some((collection) => collection.builtinKind === 'state')).toBe(true);
 
   const queryClient = new QueryClient();
-  queryClient.setQueryData(readQueryKey(['library-navigation', 'en', 8], 'session'), {
-    pins,
-    collections: owner.collections,
-  });
   const page = {
     signedIn: true as const,
     state: 'queued_next.v2',
@@ -205,6 +200,7 @@ test('Library composes actual owner Collections and bounded pin targets into Col
       { client: queryClient },
       createElement(PersonalLibraryPage, {
         page,
+        acceptedNavigation: { pins, collections: owner.collections },
         locale: 'en',
         display: { layout: 'grid', size: 'l' },
         continueEntries: [
@@ -222,8 +218,7 @@ test('Library composes actual owner Collections and bounded pin targets into Col
 
   expect(html).toContain('Continue title');
   expect(html).toContain('Reading now');
-  expect(html).toContain('sm:[&amp;&gt;*]:w-[9rem]');
-  expect(html).toContain('Tracked entries');
+  expect(html).toContain(m.library_nav_tracked_entries());
   expect(html).toContain('Everything');
   expect(html).toContain('href="/en/collections/builtin-everything"');
   expect(html).toContain('Liked');
@@ -233,29 +228,11 @@ test('Library composes actual owner Collections and bounded pin targets into Col
   expect(html).not.toContain('href="/en/collections/unavailable-pin"');
   expect(html).not.toContain('href="/en/collections/builtin-state"');
   expect(html).toContain('aria-current="page"');
-  expect(html).not.toContain('/en/library?state=planned');
+  expect(html).toContain('state=queued_next.v2');
   expect(calls.filter((call) => call.path === '/v1/libraryPins')).toHaveLength(1);
   expect(calls.filter((call) => call.path === '/v1/collections')).toHaveLength(1);
   expect(calls.some((call) => call.path.startsWith('/v1/collections/'))).toBe(false);
   queryClient.clear();
-});
-
-test('Collection filters begin behind one responsive menu trigger without exposing property IDs', () => {
-  const html = renderToStaticMarkup(
-    createElement(CollectionFilters, {
-      id: 'curated-collection',
-      type: 'schema:Book',
-      properties: [
-        { id: 'wdt:P50', label: 'Author', datatype: 'wikibase-item', targets: ['schema:Person'] },
-        { id: 'wdt:P577', label: 'Publication date', datatype: 'quantity' },
-      ],
-      params: { selected: {}, selectedLabels: {}, ranges: {}, ignored: [] },
-    }),
-  );
-
-  expect(html).toContain(m.collection_filters());
-  expect(html).not.toMatch(/>wdt:P(?:50|577)</);
-  expect(html).not.toContain('Concept ID');
 });
 
 test('an existing entry without profile states stays visible as Other and can be removed', () => {

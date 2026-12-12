@@ -316,18 +316,17 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
   );
 }
 
-export function ReplyButton({ disabled, onReply }: { disabled: boolean; onReply: () => void }) {
+export function OpeningPostReply({ disabled, onReply }: { disabled: boolean; onReply: () => void }) {
   return (
     <Button
       type="button"
       variant="ghost"
-      size="sm"
-      className="h-auto min-h-11 sm:min-h-8 max-w-full shrink text-left leading-snug whitespace-normal [overflow-wrap:anywhere]"
+      size="icon-sm"
+      aria-label={m.thread_reply_to_post()}
       disabled={disabled}
       onClick={onReply}
     >
-      <ReplyIcon aria-hidden="true" />
-      <span className="min-w-0">{m.thread_reply_to_post()}</span>
+      <ReplyIcon aria-hidden className="size-4" />
     </Button>
   );
 }

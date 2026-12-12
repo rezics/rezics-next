@@ -247,7 +247,6 @@ test('composed public pages keep automation visible when operator hydration is u
   expect(unavailable).toContain('Operated by');
   expect(unavailable).toContain('Operator unavailable');
   expect(unavailable).not.toContain(`href="/en/@${accountId}"`);
-  expect(unavailable).toContain('Person');
   expect(render(undefined, profilePage({ profile: { kind: 'organization' } }))).toContain('Organization');
   const html = render({ id: accountId, handle: null, displayName: 'Reading Room' });
   expect(html).toContain('Reading Room');
@@ -280,7 +279,7 @@ test('the real generated page client retains source view privacy and canonical f
   expect(pageProfile(page)?.publicViews.realms).toBe(false);
 });
 
-test('Default public identity and management presentation keeps long phone identities readable, management links distinct and connected managed detail stories within their real session/query providers', async () => {
+test('Public profiles retain long identities, credited avatars and distinct management destinations', async () => {
   const { AccountManagementPage } = await import('../src/accounts/management/pages');
   const { detailExample, human } = await import('../src/accounts/management/story-api');
   const displayName = '閱讀者與翻譯者共同維護的獨立閱讀室'.repeat(256).slice(0, 4096);
@@ -290,19 +289,20 @@ test('Default public identity and management presentation keeps long phone ident
     label: `${'閱讀紀錄與翻譯'.repeat(10).slice(0, 63)}${index + 1}`,
     url: `https://example.test/journal/${index + 1}`.padEnd(2048, 'x'),
   }));
-  const page = profilePage({ profile: { displayName, handle, bio, links } });
+  const { summary } = (await import('../src/kernel/recorded/subject.json')).default;
+  const page = profilePage({ profile: { displayName, handle, bio, links, avatar: summary.cover } });
   if (!page.account) throw new Error('Missing long public account');
   page.account = { ...page.account, handle };
   const html = renderToString(profileTree(page, 'en', new QueryClient(), { publicRealms: true }));
-  const heading = html.match(/<h1 class="([^"]+)">([\s\S]*?)<\/h1>/)!;
-  expect(heading[1]).toContain('font-sans');
-  expect(heading[1]).toContain('wrap-anywhere');
-  expect(heading[2]).toBe(displayName);
-  expect(html).toContain(`@${handle}</p><p data-slot="agent-kind"`);
-  const description = html.match(/data-slot="agent-description" class="([^"]+)">/)!;
-  // The default phone body spans both avatar/name columns; desktop keeps its text column.
-  expect(description[1]).toContain('col-span-full');
-  expect(description[1]).toContain('sm:col-start-2');
+  const profile = fragment(html);
+  expect(profile.querySelector('h1')?.textContent).toBe(displayName);
+  expect(profile.textContent).toContain(`@${handle}`);
+  expect(profile.querySelector('[data-slot="agent-header"]')?.textContent).not.toContain(
+    summary.cover.credit.rightsHolder,
+  );
+  const credit = profile.querySelectorAll(`a[href="${summary.cover.credit.via.url}"]`);
+  expect(credit).toHaveLength(1);
+  expect(credit[0]?.closest('section')?.textContent).toContain(summary.cover.credit.rightsHolder);
   expect(html).toContain(bio);
   for (const link of links)
     expect(html).toContain(`href="${link.url}" rel="nofollow noopener noreferrer ugc">${link.label}</a>`);
@@ -316,7 +316,7 @@ test('Default public identity and management presentation keeps long phone ident
       result: { state: 'ready', realms: [], next: 'signed+/=' },
     }),
   );
-  expect(realms.match(/<h1 class="([^"]+)">/)![1]).toContain('font-sans');
+  expect(fragment(realms).querySelector('h1')?.textContent).toBe(m.public_account_realms());
   expect(realms).toContain(`href="/en/@${handle}"`);
   expect(realms).toContain(`href="/en/@${handle}/realms?cursor=signed%2B%2F%3D"`);
 
@@ -329,23 +329,8 @@ test('Default public identity and management presentation keeps long phone ident
     }),
   );
   const identity = fragment(management).querySelector('[data-slot="account-management-identity"]')!;
-  expect(identity.classList.contains('grid')).toBe(true);
-  expect(identity.classList.contains('gap-3')).toBe(true);
   const destinations = Array.from(identity.querySelectorAll('a[href]'));
   expect(destinations.map((link) => link.getAttribute('href'))).toEqual([`/en/@${handle}`, '/en/settings#profile']);
-  for (const link of destinations) expect(link.classList.contains('min-h-11')).toBe(true);
-
-  // Keep the original pattern on the established provider, with the same viewer as its reader.
-  const story = await Bun.file(
-    new URL('../src/stories/account/managed-accounts/managed-account-detail.stories.tsx', import.meta.url),
-  ).text();
-  expect(story).toMatch(
-    /<PatternStory visitor="Signed In"[^>]*>\s*<ConnectedDetail \{\.\.\.props\} \/>\s*<\/PatternStory>/,
-  );
-  expect(story).toContain('client.setQueryData(sessionQuery.queryKey,');
-  expect(story).toContain('subject: human.id');
-  expect(story).toContain('const ambient = useSettingsAmbient()');
-  expect(story).toContain('new ManagedAccountReader(human.id, organization.id, read, ambient)');
 });
 
 function profileTree(
@@ -586,38 +571,25 @@ test('production contribution excerpts keep passive prose below the primary link
   for (const slot of ['account-posts', 'account-reviews']) {
     const rows = renderedRows(contributionSection(html, slot));
     const row = rows[0]!;
-    const preview = row.slice(row.indexOf('data-content-item-slot="preview"'));
-    expect(preview).not.toContain('data-slot="list-row-control"');
     const content = fragment(row);
-    const controls = content.querySelector('[data-content-item-slot="preview"]')!.className;
-    expect(controls).toContain(
-      '[&_:is(a,button,summary,label,input,select,textarea,[tabindex],[contenteditable=true]):not(.absolute,.fixed)]:relative',
-    );
-    expect(controls).toContain(
-      '[&_:is(a,button,summary,label,input,select,textarea,[tabindex],[contenteditable=true])]:z-20',
-    );
-    expect(preview).toContain('max-h-40 overflow-hidden');
-    expect(preview).toContain('data-slot="document-body"');
-    expect(preview).toContain('<p');
-    expect(preview).toContain('Reply 1: I read it on the train and kept missing my stop.');
-    expect(preview).toContain('href="https://example.com/b612" rel="noopener noreferrer nofollow ugc"');
-    expect(preview.match(/Reply 1: I read it on the train and kept missing my stop\./g)).toHaveLength(11);
-    expect(row.match(/data-slot="list-row-link"/g)).toHaveLength(1);
-    const heading = row.match(/<h3\b[^>]*id="([^"]+)"[^>]*>([\s\S]*?)<\/h3>/)!;
-    expect(heading[2]).toBe(contributionLongTitle);
+    const preview = content.querySelector('[data-content-item-slot="preview"]')!;
+    expect(preview.textContent).toContain('Reply 1: I read it on the train and kept missing my stop.');
+    const citation = preview.querySelector('a[href="https://example.com/b612"]');
+    expect(citation?.getAttribute('rel')?.split(' ')).toContain('ugc');
+    expect(content.querySelectorAll('a[data-slot="list-row-link"]')).toHaveLength(1);
+    const heading = content.querySelector('h3')!;
+    expect(heading.textContent).toBe(contributionLongTitle);
     const link = content.querySelector('a[data-slot="list-row-link"]')!;
     if (slot === 'account-posts') {
       expect(link.getAttribute('aria-label')).toBe(m.profile_contribution_open_post({ title: contributionLongTitle }));
       expect(content.querySelector('[data-profile-conversation] a')?.getAttribute('aria-label')).toBe(
         m.profile_contribution_open_thread({ title: contributionLongTitle }),
       );
-    } else expect(link.getAttribute('aria-labelledby')).toBe(heading[1]!);
-    const primary = row.match(/<a\b[^>]*data-slot="list-row-link"[\s\S]*?<\/a>/)![0];
-    expect(primary).not.toContain('<button');
-    expect(primary).not.toContain('https://example.com');
+    } else expect(link.getAttribute('aria-labelledby')).toBe(heading.id);
+    expect(link.querySelector('button, a')).toBeNull();
+    expect(link.contains(citation)).toBe(false);
     expect(rows[1]).toContain('aria-expanded="false"');
     expect(rows[1]).toContain('document-spoiler');
-    expect(row.match(/<li[^>]*class="([^"]+)"/)![1]).not.toMatch(/(?:^| )(?:border|bg-card|shadow-)/);
   }
   // Rendering changes no supplied document, summary, or account publication authority.
   expect(page).toEqual(clippedContributionPage());

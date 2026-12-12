@@ -52,9 +52,9 @@ unconfirmed command available for exact retry. A delayed response cannot write i
 
 ## Interface hierarchy
 
-Decision: use a scope and current queue-admission header, evidence-led case rows, distinct reported/current evidence,
-and one deliberate action region. Queue admission describes the current read only; it never implies command or Global
-authority. Human supplied reasons, names and context lead; exact report, appeal, decision and target references stay
+Name the selected scope once. A current read admits the queue and its navigation. Each action still needs
+its own authority. Show the submitted reason once and compare the reported revision with the independently
+available current content before the review action. Exact report, appeal, decision and target references stay
 selectable in disclosure controls. Dangerous action operands remain visible beside the editable reason before sending.
 Unavailable target context does not conceal the retained receipt or its independent appeal status. Queue and History
 return frontiers, focus recovery, original uncertain retries and feature gates keep their existing owners.
@@ -73,9 +73,13 @@ My Reports, exact reporter and Board Decision History receipts share the native 
 Each reader supplies the fields its view may display. Exact reporter receipts continue to own clipboard settlement.
 Board review and a retained Catalogue command share a disclosure for admitted submission evidence. An exact case
 places the submission, reported revision and independently admitted current context before review. Enable only
-advised actions. Takedown identifies the current revision beside the editable reason. Withheld content supplies
-only its state. The recipient sees the decision outcome and appeal deadline first, followed by the reason, current
-target and their own appeal or advised action. Missing context never grants an appeal.
+advised actions. Both Board and exact case review identify the current revision beside the editable reason.
+Keep the reported revision ID with the submission references. Withheld content supplies only its state.
+When supplied with image presentations, reported and current documents keep separate sources below their
+respective bodies. The exact case uses the inspection response alone. It links disclosed revisions and current
+content to their independent readers for full media and source details. The recipient sees the decision outcome
+and appeal deadline first, followed by the reason, current target and their own appeal or advised action.
+Missing context never grants an appeal.
 
 ### Catalogue review and queue return
 
@@ -111,18 +115,17 @@ confirmed or failed action uses the control on its own receipt. Recovery never r
 
 ## Workbench queue and scope
 
-An authorized signed-in moderator enters `/moderation/workbench`. The workbench reads one selected Board,
-Realm or catalogue queue at a time. Each deep link repeats its exact native authorization. The Realm
-management entries use current native advice and open reports about the selected container. Exact advice is
-bounded by a read deadline. Returning to a scope or reader prepares a fresh observation before its link reappears.
-A Realm directory filter still lists its admitted Board scopes. A Board may have no Realm parent. A Board grant confers no Global
-catalogue access. Appeals remain within their existing owner scope.
+A signed-in moderator enters `/moderation/workbench` and opens one publication place, Realm or catalogue queue.
+A Realm filter lists its admitted publication places. Reports about the Realm itself use a separate queue.
+Realm management checks `realm.reports` for that queue and `publication_place.reports` for discussions. Exact
+advice is bounded by a read deadline. Returning to a scope or reader prepares a fresh observation.
 
-Discovery keeps manual Board-ID entry and a separate catalogue entry. Directory rows with denied or unavailable
-advice explain the state and offer no queue choices. A selected Board links back to its Realm or Global discussions.
-Return to queues rechecks the captured directory page. Only Board queues offer appeals, history and automated
-signals. Reports about a Realm and catalogue reports each keep their own submitted and resolved queues.
-The catalogue alone links to account reports. Every destination checks access again.
+An admitted directory row links its label to the public scope or catalogue and offers the available queues.
+Denied or unavailable rows keep their status without links. A moderator can also enter a publication place ID,
+choose the queue and open it directly, or open the catalogue. Each destination checks access again.
+Return to queues rechecks the captured directory page. Only publication places offer appeals, history and
+automated signals. Reports about a Realm and catalogue reports each keep their own submitted and resolved
+queues. The catalogue alone links to account reports.
 
 `/moderation/workbench?place={id}` opens submitted reports. Insights and Board links with `tab=appeals` open pending
 appeals for that place. An explicit `queue` takes precedence. Task links mark the current page, retain the publication
@@ -139,14 +142,11 @@ only. It does not hydrate target documents or reported revisions. Private eviden
 when that list returned them. Denied, unavailable and retired reads render no cases. Viewer or session replacement
 retires the mounted private owner. Installed list failures use the numeric top-level HTTP status: 400/409 cursor
 failures remain stale, 401/403/404 deny Reports or close Appeals, and 503 keeps Reports retryable and Appeals
-unavailable. The Board actions menu displays the localized Reports link after `viewerActions` admits `board.reports`
-for the selected Board and reader. The destination rechecks current queue access. A ready empty Appeals page retains
-Refresh without rows or resolution actions.
+unavailable. A ready empty Appeals page retains Refresh without rows or resolution actions.
 
 The local public directory contract in `workbench-queue/directory.ts` is backed by the installed
 `nativeModerationDirectory` adapter and generated `GET /v1/me/moderation-directory` call. Unselected discovery reads
-that native page and admits its supplied scope labels and queue advice; it does not fall back to
-`GET /v1/me/realms` or `GET /v1/realms/{id}/audiences` for moderator-scope coverage. A sparse page with continuation
+that native page and admits only the supplied scope labels and queue advice. A sparse page with continuation
 does not establish complete coverage. See
 [Installed producer bindings and remaining limits](#installed-producer-bindings-and-remaining-limits) for the current
 binding and acceptance boundaries.
@@ -211,9 +211,9 @@ or the owner retired. Pending or uncertain resolution blocks refresh until settl
 Connected list and case reads are `publication-places/{placeId}.reports`, `publication-places/{placeId}.appeals`,
 `realms/{id}.reports`, catalogue reports (with status and order forwarded through the existing catalogue client
 seam), and exact moderator report inspection at
-`GET /v1/reports/{reportId}`. Exact case inspection takes the report ID independently of queue pagination; the
-captured queue state restores only the return context. Workbench rows preserve their report or appeal ID when opening
-the corresponding case, catalogue or appeal destination.
+`GET /v1/reports/{reportId}`. Exact case inspection takes the report ID independently of queue pagination.
+The reader checks any disclosed destination against the selected scope. Workbench rows preserve their report
+or appeal ID when opening the corresponding case, catalogue or appeal destination.
 
 Scope discovery uses the installed `nativeModerationDirectory` adapter and generated
 `me.moderation-directory` call. Board and thread appeal reads forward the selected native appeal ID as `inspect` and
@@ -252,8 +252,8 @@ grant. The served route uses one replacement page, exact selected-report confirm
 return carrying its opaque cursor and selected report ID. Session, credential, exposure, locale, source and
 navigation replacement retire the visit.
 
-Decision: each supplied history row uses ContentItem with one outcome and adjacent selection/status actions; status
-is disabled until selection admits the exact report. The selected row's real anchor carries its report ID and current
+Each history row uses ContentItem with one outcome and a selection control. Only the selected row offers
+a status link after the exact report is admitted. Its anchor carries the report ID and current
 cursor. Selection still starts its own first window. Status return rereads the captured page with that report selected.
 
 ### Reporter reading hierarchy
@@ -268,9 +268,9 @@ invented context.
 The single outcome describes the supplied history observation. One instruction above the list describes the selection
 gate for every row and distinguishes it from a fresh exact status read. Only the selected row links to status so
 the return preserves its coordinates and keyboard orientation. The status page leads with its
-own observed outcome and explanation, then presents timeline, submitted reason/evidence, target availability and
-inspectable references as plain sections. Times use UTC. A missing review time on a resolved receipt is explicitly
-unavailable. The receipt retains the submitted target reference even when that exact response marks the target
+own observed outcome. The timeline contains only observed events. Show the submitted reason, any supplied
+evidence, current target availability and inspectable references. Times use UTC. A missing review time on a
+resolved receipt is explicitly unavailable. The receipt retains the submitted target reference even when that exact response marks the target
 unavailable. History offers a separate target action only for a supplied public destination.
 
 History maps disclosed Thread, Subject and Realm resources to their localized Web readers. A Post opens

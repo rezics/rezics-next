@@ -142,6 +142,10 @@ test('Collection browser shares item anatomy with honest preview states exact de
     expect(unreadable.querySelector('[data-content-item-slot="trailing"]')?.textContent).toBe(m.account_sign_in());
     expect(unreadable.querySelector('[data-collection-member-count], [data-collection-visibility]')).toBeNull();
 
+    await show(<CollectionBrowseList collections={[collection]} layout="previews" readable={false} />);
+    expect(host.querySelector('[data-slot="cover-card"], [data-collection-member-count]')).toBeNull();
+    expect(host.querySelector('a')?.getAttribute('href')).toContain('/auth/sign-in?return_to=');
+
     await show(<CollectionBrowseList collections={[collection]} layout="previews" menuFor={menuFor} />);
     const preview = host.querySelector<HTMLElement>('[data-collection-preview]')!;
     expect(preview.parentElement?.tagName).toBe('UL');
@@ -181,7 +185,7 @@ test('Collection browser shares item anatomy with honest preview states exact de
         layout="previews"
       />,
     );
-    expect(host.textContent).toContain(m.library_collection_empty());
+    expect(host.querySelector('[data-collection-member-count="0"]')?.textContent).toBe(m.library_collection_empty());
     expect(host.querySelector('[role="status"]')).toBeNull();
     await show(
       <CollectionBrowseList

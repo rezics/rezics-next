@@ -76,7 +76,7 @@ export const History: Story = {
       'href',
       `/${getLocale()}/creator/offers/new`,
     );
-    const historyActions = within(delistedRow).getByRole('group', { name: delistedCreatorOfferFixture.title });
+    const historyActions = within(delistedRow).getByRole('group', { name: creatorOfferFixture.title });
     await expect(within(historyActions).getAllByRole('button')).toHaveLength(1);
     const inspect = within(historyActions).getByRole('button', {
       name: m.creator_inspect_trigger_label({
@@ -115,24 +115,14 @@ export const History: Story = {
     await expect(within(actions).getByRole('textbox', { name: m.creator_amount() })).toBeVisible();
     await userEvent.keyboard('{Enter}');
     await expect(manage).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.tab();
-    await expect(within(activeRow).getByText(m.commerce_full_title(), { exact: true })).toHaveFocus();
-    await userEvent.tab();
-    const activeDetails = within(activeRow).getByText(m.creator_offers_technical_details(), { exact: true });
-    await expect(activeDetails).toHaveFocus();
-    await userEvent.click(activeDetails);
-    await expect(manage.getBoundingClientRect().bottom).toBeLessThanOrEqual(activeDetails.getBoundingClientRect().top);
-    await expect(review.getBoundingClientRect().bottom).toBeLessThanOrEqual(activeDetails.getBoundingClientRect().top);
-    await expect(within(activeRow).getByText(creatorOfferFixture.id)).toBeVisible();
-    await expect(within(activeRow).getByText(String(creatorOfferFixture.revision))).toBeVisible();
+    await userEvent.click(review);
+    const activeInspection = document.getElementById(review.getAttribute('aria-controls')!)!;
+    const references = within(activeInspection).getByText(m.creator_inspect_references_heading());
+    await userEvent.click(references);
     const resource = creatorOfferFixture.contentEdition!.benefit.resource;
-    await expect(within(activeRow).getByText(`${resource.route}/${resource.id}`)).toBeVisible();
-    await expect(activeRow.querySelector('details')).not.toHaveAttribute('open');
-    const delistedDetails = within(delistedRow).getByText(m.creator_offers_technical_details(), { exact: true });
-    await userEvent.click(delistedDetails);
-    await expect(within(delistedRow).getByText(delistedCreatorOfferFixture.id)).toBeVisible();
-    await expect(within(delistedRow).getByText(String(delistedCreatorOfferFixture.revision))).toBeVisible();
-    await expect(within(delistedRow).queryByText(m.creator_offers_edition_locator(), { exact: true })).toBeNull();
+    await expect(within(activeInspection).getByText(`${resource.route}/${resource.id}`)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(review).toHaveFocus();
     await expect(view.getByText(m.creator_offers_unknown())).toBeVisible();
     await expect(view.getByRole('link', { name: m.creator_offers_next() })).toHaveAttribute(
       'href',
@@ -219,7 +209,13 @@ export const LongTitle: Story = {
     const row = link.closest('li')!;
     await expect(within(row).getByRole('heading', { name: offer.title })).toBeVisible();
     await expect(row).toHaveTextContent(
-      formatMinorAmount(getLocale(), offer.currency, offer.unitAmountMinor, recordedMoneyUnit(offer))!,
+      formatMinorAmount(
+        getLocale(),
+        offer.currency,
+        offer.unitAmountMinor,
+        recordedMoneyUnit(offer),
+        'summary-with-code',
+      )!.replace(/\s+/g, ' '),
     );
     await expect(within(row).getByText(m.creator_offers_active(), { exact: true })).toBeVisible();
     const summary = within(row).getByText(m.commerce_full_title(), { exact: true });

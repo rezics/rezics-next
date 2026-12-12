@@ -31,13 +31,31 @@ type Story = StoryObj<typeof meta>;
 
 const path = '/realms/directory';
 const cursor = 'realm-directory-story-next';
-const { realm } = interfaceRealmHome(false);
+const { realm, presentation } = interfaceRealmHome(false);
+const icon = {
+  ...presentation.avatar.value!,
+  credit: {
+    rightsHolder: 'Reading Circle',
+    via: { name: 'Icon archive', url: 'https://example.org/icon' },
+    license: 'CC-BY-4.0',
+    obligations: ['cc:Attribution'],
+  },
+};
+const banner = {
+  ...presentation.banner.value!,
+  credit: {
+    rightsHolder: 'Harbour Studio',
+    via: { name: 'Banner archive', url: 'https://example.org/banner' },
+    license: 'CC0-1.0',
+    obligations: [],
+  },
+};
 const quietRealm = {
   realmId: realm.realmId,
   address: realm.address,
   name: realm.title,
   description: realm.summary,
-  avatar: null,
+  avatar: icon,
 };
 const activeRealm = {
   realmId: littlePrinceRealm.realmId,
@@ -155,6 +173,8 @@ function prepareQuietRealm() {
         realmId: quietRealm.realmId,
         name: quietRealm.name,
         description: quietRealm.description,
+        avatar: { state: 'available', value: icon },
+        banner: { state: 'available', value: banner },
       },
       discussions: { state: 'current', complete: true, pinRevision: '0', threads: [] },
     });
@@ -281,11 +301,31 @@ async function enterQuietRealm(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
   const canvas = within(context.canvasElement);
   const directory = within(canvas.getByRole('main'));
-  await userEvent.click(await directory.findByRole('link', { name: quietRealm.name }));
+  const link = await directory.findByRole('link', { name: quietRealm.name });
+  await expect(context.canvasElement).not.toHaveTextContent(icon.credit.rightsHolder);
+  await userEvent.click(link);
   const feed = within(await canvas.findByRole('region', { name: m.realm_board_recent() }));
   await expect(feed.getByText(m.realm_board_recent_empty())).toBeVisible();
   return { canvas, feed };
 }
+
+export const QuietRealmAbout: Story = {
+  name: 'Quiet Realm · find the image sources',
+  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareQuietRealmHome} />,
+  play: async (context) => {
+    const { canvas } = await enterQuietRealm(context);
+    await expect(context.canvasElement).not.toHaveTextContent(icon.credit.rightsHolder);
+    await expect(context.canvasElement).not.toHaveTextContent(banner.credit.rightsHolder);
+    const about = canvas.getByRole('link', { name: m.realm_view_about() });
+    about.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('region', { name: m.realm_view_about() })).toBeVisible();
+    for (const { credit } of [icon, banner]) {
+      await expect(canvas.getByRole('link', { name: credit.via.name })).toHaveAttribute('href', credit.via.url);
+      await expect(canvas.getByText(credit.rightsHolder)).toBeVisible();
+    }
+  },
+};
 
 export const QuietRealmCategories: Story = {
   name: 'Quiet Realm · browse categories',

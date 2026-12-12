@@ -4,6 +4,7 @@
  * Uses the admitted catalogue editor and authors the fixture through the native API.
  * The full walk retains native writes, independent readback and mounted pages.
  */
+import { walkStackOrigins, type WalkStackOrigins as Stack } from './walk-origins.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -23,7 +24,6 @@ import {
   walkReadinessUrls,
   nativeWalkAccessToken,
   type KernelCall,
-  type WalkStackOrigins,
 } from './semantic-first-public-native.ts';
 
 import {
@@ -49,27 +49,8 @@ const evidenceDir = join(root, '.temp/semantic-first-public-walk');
 const editorEmail = 'developer@rezics.test';
 const token = randomUUID().slice(0, 8);
 
-type Stack = WalkStackOrigins;
-
 const roundResults: SemanticFirstPublicResult[] = [];
 let roundRevision = '';
-
-function loopback(variable: string): string {
-  const value = process.env[variable];
-  if (value === undefined) throw new Error(`${variable} is required inside dev-stack walk`);
-  const url = new URL(value);
-  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1') throw new Error(`${variable} must be loopback HTTP`);
-  return url.origin;
-}
-
-function stackOrigins(): Stack {
-  return {
-    web: loopback('REZICS_LOCAL_STACK_WEB_ORIGIN'),
-    issuer: loopback('REZICS_LOCAL_STACK_ISSUER_ORIGIN'),
-    native: loopback('REZICS_LOCAL_STACK_NATIVE_ORIGIN'),
-    kernel: loopback('REZICS_LOCAL_STACK_KERNEL_ORIGIN'),
-  };
-}
 
 type TypedProbe = { url: string; status: number; error?: string; code?: string; digest?: string; phase: string };
 
@@ -218,7 +199,7 @@ async function main(scope: WalkScope) {
   )
     throw new Error('Use dev-stack.ts walk --first-public-web with native and browser acceptance');
 
-  const stack = stackOrigins();
+  const stack = walkStackOrigins();
   const stackLog = walkStackLogPath(root, walkId);
   const revision = (roundRevision = (await Bun.$`git -C ${root} rev-parse HEAD`.text()).trim());
   if (scope === 'mounted-subject' || scope === 'statement-consent') {

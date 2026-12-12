@@ -96,14 +96,13 @@ async function settingsReady(context: { canvasElement: HTMLElement }, expectVeri
     else await expect(control).not.toBeChecked();
     await expect(notificationSwitches[index]).toHaveAccessibleName(label());
   }
-  const guide = within(notificationView.getByRole('complementary', { name: m.settings_watch_notifications_heading() }));
-  await expect(guide.getByRole('link', { name: m.settings_notifications_watches_destination() })).toHaveAttribute(
-    'href',
-    '#watches',
+  await expect(
+    notificationView.getByRole('link', { name: m.settings_notifications_watches_destination() }),
+  ).toHaveAttribute('href', '#watches');
+  const mandatory = within(
+    notificationView.getByRole('complementary', { name: m.settings_notifications_policy_heading() }),
   );
-  await expect(guide.getByText(m.settings_watch_notifications_support())).toBeVisible();
-  await expect(notificationView.getByText(m.settings_notification_moderation_decision())).toBeVisible();
-  await notificationView.findByText(m.settings_notifications_mandatory());
+  await expect(mandatory.getByText(m.settings_notification_moderation_decision())).toBeVisible();
   const account = await selectSettingsCategory(context.canvasElement, m.settings_account_heading());
   await account.findByRole('button', { name: m.account_sign_out() });
   const privacy = await selectSettingsCategory(context.canvasElement, m.settings_privacy_heading());
@@ -478,7 +477,11 @@ export const StaleVisibility: Story = {
     await view.findByText(m.settings_privacy_conflict_text());
     await view.findByRole('button', { name: m.settings_privacy_reload_row() });
     await expect(select).toHaveAccessibleDescription(
-      m.settings_privacy_current({ visibility: m.settings_privacy_public() }),
+      [
+        link.textContent,
+        m.settings_privacy_current({ visibility: m.settings_privacy_public() }),
+        m.rwcollectionprivacy_draft({ visibility: m.settings_privacy_private() }),
+      ].join(' '),
     );
     await expect(select).toHaveTextContent(m.settings_privacy_private());
   },

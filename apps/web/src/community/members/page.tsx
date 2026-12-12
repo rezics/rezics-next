@@ -438,8 +438,6 @@ export function RealmMembersPage({
             <p className="text-sm text-muted-foreground" role="status">
               {m.realm_members_loading()}
             </p>
-          ) : visit.canFirst() || read.page.next !== null ? (
-            <p className="text-sm text-muted-foreground">{m.realm_management_bounded_help()}</p>
           ) : null}
           {read.page.rows.length ? (
             <ul role="list" className="min-w-0">

@@ -55,13 +55,14 @@ const host = window.document.createElement('main');
 window.document.body.append(host);
 const root = createRoot(host as unknown as HTMLElement);
 const form = () => host.querySelector('form')!;
+const address = () => form().querySelector('input[required]') as HTMLInputElement;
 const render = (locale: string, read: typeof readA) =>
   act(async () => root.render(<PresentationPreviewPanel locale={locale} read={read} />));
 const submit = () =>
   act(async () => form().dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
 const setAddress = (value: string) =>
   act(async () => {
-    const input = host.querySelector('input') as HTMLInputElement;
+    const input = address();
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
     input.dispatchEvent(new window.Event('input', { bubbles: true }));
   });
@@ -74,7 +75,7 @@ test('retires preview results and pending reads when locale or adapter changes',
     await render('fr', readA);
     expect(calls[0]!.signal.aborted).toBe(true);
     expect(form().getAttribute('aria-busy')).toBe('false');
-    expect((host.querySelector('input') as HTMLInputElement).value).toBe('first-subject');
+    expect(address().value).toBe('first-subject');
     await act(async () => {
       calls[0]!.resolve(published);
       await Promise.resolve();
@@ -92,7 +93,7 @@ test('retires preview results and pending reads when locale or adapter changes',
     await submit();
     await render('fr', readB);
     expect(calls[2]!.signal.aborted).toBe(true);
-    expect((host.querySelector('input') as HTMLInputElement).value).toBe('second-subject');
+    expect(address().value).toBe('second-subject');
     await submit();
     expect(calls[3]!.adapter).toBe('B');
     expect(calls[3]!.input.locale).toBe('fr');

@@ -74,9 +74,6 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     onSelect?: (stream: 'home' | 'following') => void;
   }) {
     const snapshot = useSyncExternalStore(choices.subscribe, choices.snapshot, choices.snapshot);
-    const activeFilters = snapshot.selected
-      ? [`${m.home_kind_label()}: ${snapshot.selected.text || m.home_kind_unnamed()}`]
-      : [];
     return (
       <HomeFeed
         result={result}
@@ -84,7 +81,18 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
         signedIn
         stream={stream}
         onSelect={onSelect}
-        activeFilters={activeFilters}
+        filterSelections={
+          snapshot.selected
+            ? [
+                {
+                  key: 'kind',
+                  label: m.home_kind_label(),
+                  value: snapshot.selected.text || m.home_kind_unnamed(),
+                  onRemove: () => choices.select(undefined),
+                },
+              ]
+            : []
+        }
         kindControl={
           <HomeFeedKindControl
             choices={choices}
@@ -179,7 +187,9 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     await act(async () => user.click(filterButton));
     expect(filterButton.getAttribute('aria-expanded')).toBe('false');
     expect(disclosure.hidden).toBe(true);
-    expect(selectedFilters.hidden).toBe(false);
+    const active = host.querySelector('[data-home-filter-summary]');
+    expect(active?.textContent).toContain(kind.text);
+    expect(disclosure.contains(active)).toBe(false);
     filterButton.focus();
     await act(async () => user.keyboard('{Enter}'));
     expect(filterButton.getAttribute('aria-expanded')).toBe('true');
@@ -201,7 +211,7 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     const preparing: HomeFeedResult = { state: 'ready', page: homeFeedStoryPage('en', true, 'preparing') };
     await act(async () => root.render(<ComposedHome result={preparing} />));
     expect(host.querySelector('[data-feed-empty-state="partial"]')?.textContent).toContain(
-      m.home_empty_partial_title(),
+      m.home_feed_source_preparing({ source: m.home_feed_following() }),
     );
     expect(host.querySelector('[data-home-outline]')).toBeNull();
     expect(host.textContent).not.toContain(m.home_feed_empty());

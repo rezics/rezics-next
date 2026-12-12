@@ -239,6 +239,7 @@ function GameWindow({
     },
   });
   const { page, failure, busy } = window;
+  const sources = page ? profileSourceRecords(page.public.subject) : [];
   const request = (operation: () => Promise<boolean>) => (event: MouseEvent<HTMLButtonElement>) => {
     void focus.request(event, operation);
   };
@@ -396,9 +397,6 @@ function GameWindow({
           className="min-w-0 space-y-4 border-t border-border py-4"
           data-slot="game-editions"
         >
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {m.game_reader_editions_scope({}, o)}
-          </p>
           {busy ? (
             <p role="status">{m.candidate_loading({}, o)}</p>
           ) : failure ? (
@@ -533,15 +531,11 @@ function GameWindow({
                   );
                 })}
               </ul>
-              <p className="text-sm text-muted-foreground">{m.game_reader_total_unknown({}, o)}</p>
-              <p className="text-sm text-muted-foreground">
-                {page.next
-                  ? m.game_reader_more_available({}, o)
-                  : page.caughtUp
-                    ? m.game_reader_window_complete({}, o)
-                    : m.work_parts_pending({}, o)}
-              </p>
-              {!page.caughtUp && page.next ? <p role="status">{m.work_parts_pending({}, o)}</p> : null}
+              {!page.caughtUp ? (
+                <p role="status">{m.work_parts_pending({}, o)}</p>
+              ) : !page.next ? (
+                <p className="text-sm text-muted-foreground">{m.game_reader_window_complete({}, o)}</p>
+              ) : null}
               {page.next ? (
                 <button
                   type="button"
@@ -728,19 +722,6 @@ function GameWindow({
               </section>
             </>
           )}
-          <details className="min-w-0 border-t border-border pt-3">
-            <NativeDisclosureSummary className="py-2 text-sm font-medium text-primary">
-              {m.subject_sources({}, o)}
-            </NativeDisclosureSummary>
-            <section className="space-y-2">
-              <h3 className="font-semibold">{m.music_reader_source_evidence({}, o)}</h3>
-              <p>{m.music_reader_source_editorial({}, o)}</p>
-              <SourceRecordList
-                sources={profileSourceRecords(page.public.subject)}
-                empty={m.music_reader_source_unavailable({}, o)}
-              />
-            </section>
-          </details>
           <nav className="flex flex-wrap gap-x-4" aria-label={m.game_reader_fallback({}, o)}>
             <Link className={linkClass} href={subjectUrlForView(base, 'details')}>
               {m.game_reader_fallback({}, o)}
@@ -774,34 +755,37 @@ function GameWindow({
               <p className="text-sm">
                 <code>{window.requested.cursor ?? m.game_reader_first_window({}, o)}</code>
               </p>
-              <nav className="flex flex-wrap gap-3" aria-label={m.subject_editions({}, o)}>
-                <button
-                  type="button"
-                  className={cn(buttonVariants({ variant: 'outline' }), action)}
-                  disabled={busy || !window.previous}
-                  onClick={request(window.back)}
-                >
-                  {m.game_reader_previous({}, o)}
-                </button>
-                <button
-                  type="button"
-                  className={cn(buttonVariants({ variant: 'outline' }), action)}
-                  disabled={busy}
-                  onClick={request(window.start)}
-                >
-                  {m.game_reader_start({}, o)}
-                </button>
-              </nav>
             </div>
           </details>
-          <button
-            type="button"
-            className={cn(buttonVariants({ variant: 'outline' }), action)}
-            disabled={busy}
-            onClick={request(window.start)}
-          >
-            {m.game_reader_refresh({}, o)}
-          </button>
+          <nav className="flex flex-wrap gap-3" aria-label={m.subject_editions({}, o)}>
+            <button
+              type="button"
+              className={cn(buttonVariants({ variant: 'outline' }), action)}
+              hidden={!window.previous}
+              disabled={busy || !window.previous}
+              onClick={request(window.back)}
+            >
+              {m.game_reader_previous({}, o)}
+            </button>
+            {failure?.reason !== 'restart' && (
+              <button
+                type="button"
+                className={cn(buttonVariants({ variant: 'outline' }), action)}
+                disabled={busy}
+                onClick={request(window.start)}
+              >
+                {window.requested.cursor ? m.game_reader_start({}, o) : m.game_reader_refresh({}, o)}
+              </button>
+            )}
+          </nav>
+          {sources.length > 0 && (
+            <details className="min-w-0 space-y-2 border-t border-border pt-3 text-sm">
+              <NativeDisclosureSummary className="py-2 font-medium text-primary">
+                {m.subject_sources({}, o)}
+              </NativeDisclosureSummary>
+              <SourceRecordList sources={sources} empty={m.music_reader_source_unavailable({}, o)} />
+            </details>
+          )}
         </div>
       ) : null}
     </div>

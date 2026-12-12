@@ -2,14 +2,16 @@ import { expect } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 import type { Locator, Page } from 'playwright';
+import { expect as browserExpect } from 'playwright/test';
 import { newId, routeOf } from '../../../../services/kernel/src/route/route.ts';
 import { threadLocation } from '../../src/threads/thread-href';
 import { prepareNativeAuthMessages, startAuthStack } from './auth-stack.ts';
 import { nativeTest } from './lifecycle.ts';
 import { createNativeDiscussionFixture } from './native-discussion-fixture.ts';
-import { createPublishAttachmentWorkPlace } from './publish-attachment-reply-fixture.ts';
+import { waitForRealmMembership } from './native-realms-spaces-fixture.ts';
 import { startNativeWebStack, type NativeKernelRequest, type NativeWebStack } from './stack.ts';
 
 const timeout = 900_000;
@@ -29,6 +31,17 @@ function accountReadCount(requests: readonly NativeKernelRequest[]): number {
   return requests.filter((request) => new URL(request.url, 'http://kernel.test').pathname === '/v1/accounts').length;
 }
 
+// Thread detail includes authors in the reading page, with at most one read per credential mode.
+function expectReadingPage(requests: readonly NativeKernelRequest[], id: string, signedIn: boolean) {
+  const reads = requests.filter(
+    (request) => new URL(request.url, 'http://kernel.test').pathname === `/v1/threads/${id}/reading-page`,
+  );
+  expect(reads.filter((request) => Boolean(request.authorization) === signedIn)).toHaveLength(1);
+  expect(reads.length).toBeLessThanOrEqual(signedIn ? 2 : 1);
+  expect(reads.every((request) => request.responseStatus === 200)).toBe(true);
+  expect(accountReadCount(requests)).toBe(0);
+}
+
 async function requestsNow(): Promise<readonly NativeKernelRequest[]> {
   await stack!.syncKernelRequests();
   return stack!.kernelRequests();
@@ -36,7 +49,8 @@ async function requestsNow(): Promise<readonly NativeKernelRequest[]> {
 
 function threadIdsOnPage(page: Page): Promise<string[]> {
   return page
-    .locator('a[href*="/threads/"]')
+    .getByRole('region', { name: 'All discussions', exact: true })
+    .locator('a[data-content-item-link][href*="/threads/"]')
     .evaluateAll((links) =>
       links
         .map((link) => new URL((link as HTMLAnchorElement).href).pathname.match(/\/threads\/([0-9a-f-]{36})/i)?.[1])
@@ -57,7 +71,7 @@ async function fillEditor(scope: Page | Locator, value: string): Promise<void> {
 async function submitWithKeyboard(page: Page, name = 'Send'): Promise<void> {
   const button = page.getByRole('button', { name, exact: true }).last();
   await button.waitFor({ state: 'visible' });
-  await expect(button).toBeEnabled();
+  await browserExpect(button).toBeEnabled();
   await button.focus();
   await page.keyboard.press('Enter');
 }
@@ -105,7 +119,6 @@ nativeTest('a second signed-in browser resumes and clears the exact private disc
   await prepareNativeAuthMessages();
   const positionStack = await startNativeWebStack();
   const positionAuth = await startAuthStack(positionStack, { preparedMessages: true, useHeadlessShell: true });
-  const { placeId } = await createPublishAttachmentWorkPlace(positionStack);
   const replyText = 'A reply to continue reading on another device';
   const send = (path: string, value: object) =>
     positionStack.kernel(
@@ -122,7 +135,7 @@ nativeTest('a second signed-in browser resumes and clears the exact private disc
     );
   const { thread } = await responseJson<{ thread: { id: string; title: string } }>(
     await send('/v1/threads', {
-      placeId,
+      placeId: PAGE_GLOBAL_CONTEXT,
       title: 'Resume a discussion',
       body: fromPlainText('Opening a discussion'),
       visibility: 'published',
@@ -204,52 +217,62 @@ nativeTest(
     const anonymousPage = await anonymousContext.newPage();
 
     // The served New sort follows each native cursor in its emitted order.
-    const nativeBoardIds: string[] = [];
+    const nativeThreadIds: string[] = [];
     let cursor: string | undefined;
     do {
-      const query = new URLSearchParams({ limit: '20' });
+      const query = new URLSearchParams({ kind: 'discussion', sort: 'newest', limit: '20' });
       if (cursor) query.set('cursor', cursor);
       const page = await responseJson<{ threads: { id: string }[]; next: string | null }>(
-        await stack.kernel(`/v1/audiences/${fixture.publicBoard.id}/threads?${query}`),
+        await stack.kernel(`/v1/publication-places/${fixture.publicRealmId}/threads?${query}`),
       );
-      nativeBoardIds.push(...page.threads.map(({ id }) => id));
+      nativeThreadIds.push(...page.threads.map(({ id }) => id));
       cursor = page.next ?? undefined;
     } while (cursor);
-    expect(nativeBoardIds).toEqual(fixture.publicThreads.map(({ id }) => id).reverse());
+    expect(nativeThreadIds).toEqual(fixture.publicThreads.map(({ id }) => id).reverse());
 
-    let boardRequests = (await requestsNow()).length;
-    await anonymousPage.goto(`${stack.web}/en/audiences/${fixture.publicBoard.id}?sort=new`, {
+    let pageRequests = (await requestsNow()).length;
+    await anonymousPage.goto(`${stack.web}/en/realms/${fixture.publicRealmId}/discussions`, {
       waitUntil: 'domcontentloaded',
     });
     await hydrate(anonymousPage);
-    await anonymousPage.getByRole('heading', { name: fixture.publicBoard.title, exact: true }).waitFor();
+    await anonymousPage.getByRole('heading', { name: 'All discussions', exact: true }).waitFor();
+    await anonymousPage.getByRole('link', { name: fixture.publicThreads.at(-1)!.title, exact: true }).waitFor();
     const firstRenderedIds = await threadIdsOnPage(anonymousPage);
-    expect(firstRenderedIds).toEqual(nativeBoardIds.slice(0, 20));
-    expect(accountReadCount((await requestsNow()).slice(boardRequests))).toBe(1);
+    expect(firstRenderedIds).toEqual(nativeThreadIds.slice(0, 20));
+    expect(accountReadCount((await requestsNow()).slice(pageRequests))).toBe(1);
     await mkdir(join(import.meta.dir, '../../../../.temp'), { recursive: true });
     await anonymousPage.screenshot({
-      path: join(import.meta.dir, '../../../../.temp/native-discussion-public-board.png'),
+      path: join(import.meta.dir, '../../../../.temp/native-discussion-public-realm.png'),
     });
-    const startBoundary = anonymousPage.getByRole('link', { name: 'Sign in to start a thread', exact: true });
-    await startBoundary.focus();
-    expect(new URL(await startBoundary.getAttribute('href')!, stack.web).pathname).toBe('/auth/sign-in');
+    const startBoundary = anonymousPage.getByRole('button', { name: 'Start a new thread', exact: true });
+    await startBoundary.press('Enter');
+    const dialog = anonymousPage.getByRole('dialog', { name: 'Join REZICS' });
+    const signIn = dialog.getByRole('link', { name: 'Sign in', exact: true });
+    const signInUrl = new URL((await signIn.getAttribute('href'))!, stack.web);
+    expect(signInUrl.pathname).toBe('/auth/sign-in');
+    const resume = new URL(signInUrl.searchParams.get('return_to')!, stack.web);
+    expect(resume.pathname).toBe(`/en/discussions/new/${fixture.publicRealmId}`);
+    expect(resume.searchParams.get('returnTo')).toBe(`/en/realms/${fixture.publicRealmId}/discussions`);
+    await anonymousPage.keyboard.press('Escape');
+    await browserExpect(startBoundary).toBeFocused();
 
-    boardRequests = (await requestsNow()).length;
+    pageRequests = (await requestsNow()).length;
     await anonymousPage.getByRole('link', { name: 'Next page', exact: true }).click();
     await anonymousPage.waitForURL((url) => url.searchParams.has('cursor'));
-    await anonymousPage.getByRole('link', { name: 'Native board thread 01', exact: true }).waitFor();
-    expect(await threadIdsOnPage(anonymousPage)).toEqual(nativeBoardIds.slice(20));
-    expect(accountReadCount((await requestsNow()).slice(boardRequests))).toBe(1);
+    await anonymousPage.getByRole('link', { name: fixture.publicThreads[0]!.title, exact: true }).waitFor();
+    expect(await threadIdsOnPage(anonymousPage)).toEqual(nativeThreadIds.slice(20));
+    expect(accountReadCount((await requestsNow()).slice(pageRequests))).toBe(1);
     expect(await anonymousPage.getByRole('link', { name: 'Next page', exact: true }).count()).toBe(0);
 
-    // Public posts retain their authors, with one accounts batch for the page.
+    // The reading page supplies both authors together.
     const publicThread = fixture.publicThreads[0]!;
     const publicThreadStart = (await requestsNow()).length;
-    await anonymousPage.goto(`${stack.web}/en/threads/${publicThread.id}`, { waitUntil: 'domcontentloaded' });
+    await anonymousPage.getByRole('link', { name: publicThread.title, exact: true }).click();
+    await anonymousPage.waitForURL((url) => url.pathname === threadLocation('en', publicThread));
     await hydrate(anonymousPage);
     await anonymousPage.getByText('Opening post 01', { exact: true }).waitFor();
     await anonymousPage.getByText('Attributed reply by Bob', { exact: true }).waitFor();
-    expect(accountReadCount((await requestsNow()).slice(publicThreadStart))).toBe(1);
+    expectReadingPage((await requestsNow()).slice(publicThreadStart), publicThread.id, false);
     expect(await anonymousPage.getByRole('link', { name: 'Sign in to reply', exact: true }).count()).toBe(1);
     const publicPosts = await waitFor(
       async () =>
@@ -276,68 +299,48 @@ nativeTest(
       expect(slotText).toContain(account.displayName || `@${account.handle}`);
     }
 
-    // A protected board is indistinguishable from an unknown board until an owner adds Bob.
-    const unknownBoard = newId(routeOf(fixture.banBoard.id)!);
-    const protectedApi = await stack.kernel(`/v1/audiences/${fixture.banBoard.id}/threads?sort=newest&limit=20`);
-    const unknownApi = await stack.kernel(`/v1/audiences/${unknownBoard}/threads?sort=newest&limit=20`);
-    expect(protectedApi.status).toBe(404);
-    expect(unknownApi.status).toBe(404);
-    expect(withoutRequestId(await protectedApi.json())).toEqual(withoutRequestId(await unknownApi.json()));
-    const protectedPageResponse = await anonymousPage.goto(`${stack.web}/en/audiences/${fixture.banBoard.id}`);
-    const protectedBody = await anonymousPage.locator('body').innerText();
-    const unknownPageResponse = await anonymousPage.goto(`${stack.web}/en/audiences/${unknownBoard}`);
-    expect(protectedPageResponse?.status()).toBe(404);
-    expect(unknownPageResponse?.status()).toBe(404);
-    expect(await anonymousPage.locator('body').innerText()).toBe(protectedBody);
-    const protectedBobApi = await stack.kernel(
-      `/v1/audiences/${fixture.banBoard.id}/threads?sort=newest&limit=20`,
-      undefined,
-      'bob',
-    );
-    const unknownBobApi = await stack.kernel(
-      `/v1/audiences/${unknownBoard}/threads?sort=newest&limit=20`,
-      undefined,
-      'bob',
-    );
-    expect(protectedBobApi.status).toBe(404);
-    expect(unknownBobApi.status).toBe(404);
-    expect(withoutRequestId(await protectedBobApi.json())).toEqual(withoutRequestId(await unknownBobApi.json()));
-    const protectedBobPageResponse = await bobPage.goto(`${stack.web}/en/audiences/${fixture.banBoard.id}`);
-    const protectedBobBody = await bobPage.locator('body').innerText();
-    const unknownBobPageResponse = await bobPage.goto(`${stack.web}/en/audiences/${unknownBoard}`);
-    expect(protectedBobPageResponse?.status()).toBe(404);
-    expect(unknownBobPageResponse?.status()).toBe(404);
-    expect(await bobPage.locator('body').innerText()).toBe(protectedBobBody);
+    // The discussion list loads after hydration. Both concealed and missing places have the same refusal.
+    const unknownRealm = newId(routeOf(fixture.banRealmId)!);
+    const discussionPath = (id: string) => `/v1/publication-places/${id}/threads`;
+    const discussionUrl = (id: string) => `${stack!.web}/en/realms/${id}/discussions`;
+    for (const [page, persona] of [
+      [anonymousPage, undefined],
+      [bobPage, 'bob'],
+    ] as const) {
+      const denied = async (id: string) => {
+        const response = await stack!.kernel(
+          `${discussionPath(id)}?kind=discussion&sort=newest&limit=20`,
+          undefined,
+          persona,
+        );
+        expect(response.status).toBe(404);
+        const main = page.getByRole('main');
+        await page.goto(discussionUrl(id));
+        await main.getByRole('status').filter({ hasText: 'This page is unavailable.' }).waitFor();
+        expect(await main.innerText()).not.toContain(fixture.banThread.title);
+        expect(await main.locator('a[href*="/threads/"]').count()).toBe(0);
+        expect(await main.getByText('Start a new thread', { exact: true }).count()).toBe(0);
+        return { problem: withoutRequestId(await response.json()), body: await main.innerText() };
+      };
+      expect(await denied(fixture.banRealmId)).toEqual(await denied(unknownRealm));
+    }
     await fixture.addMember(fixture.banRealmId, fixture.bobId);
-    await waitFor(
-      async () => {
-        const response = await stack.kernel(`/v1/realms/${fixture.banRealmId}/members/me`, undefined, 'bob');
-        if (!response.ok)
-          return `HTTP ${response.status}: ${JSON.stringify(
-            await response
-              .clone()
-              .json()
-              .catch(() => null),
-          )}`;
-        return ((await response.json()) as { state: string }).state;
-      },
-      (state) => state === 'member',
-      'Bob protected Realm membership grant',
-      90_000,
-    );
+    await waitForRealmMembership(stack, fixture.banRealmId, 'bob', 'member', 90_000);
     const memberPageRequestStart = (await requestsNow()).length;
-    await bobPage.goto(`${stack.web}/en/audiences/${fixture.banBoard.id}`, { waitUntil: 'domcontentloaded' });
+    await bobPage.goto(discussionUrl(fixture.banRealmId), { waitUntil: 'domcontentloaded' });
     await hydrate(bobPage);
-    await bobPage.getByRole('heading', { name: fixture.banBoard.title, exact: true }).waitFor();
+    await bobPage.getByRole('link', { name: fixture.banThread.title, exact: true }).waitFor();
     const memberPageRequests = (await requestsNow()).slice(memberPageRequestStart);
-    for (const path of [`/v1/audiences/${fixture.banBoard.id}`, `/v1/audiences/${fixture.banBoard.id}/threads`]) {
+    for (const path of [`/v1/realms/${fixture.banRealmId}`, discussionPath(fixture.banRealmId)]) {
       expect(
         memberPageRequests.find((request) => new URL(request.url, 'http://kernel.test').pathname === path),
       ).toMatchObject({ authorization: expect.any(String) });
     }
 
     // Alice creates, replies, and revises through the served controls; native reads prove the stored revision.
-    await alicePage.goto(`${stack.web}/en/audiences/${fixture.publicBoard.id}/new`, { waitUntil: 'domcontentloaded' });
+    await alicePage.goto(discussionUrl(fixture.publicRealmId));
+    await alicePage.getByRole('link', { name: 'Start a new thread', exact: true }).click();
+    await alicePage.waitForURL((url) => url.pathname === `/en/discussions/new/${fixture.publicRealmId}`);
     await hydrate(alicePage);
     await alicePage.getByLabel('Title', { exact: true }).fill('Alice native thread');
     await fillEditor(alicePage, 'Alice opening body');
@@ -349,10 +352,15 @@ nativeTest(
       thread: {
         id: string;
         authorId: string;
+        placeId: string;
         firstPost: { id: string; authorId: string; revisionId: string; body: unknown };
       };
     }>(await stack.kernel(`/v1/threads/${createdThreadId}`));
-    expect(createdThread.thread).toMatchObject({ id: createdThreadId, authorId: fixture.aliceId });
+    expect(createdThread.thread).toMatchObject({
+      id: createdThreadId,
+      authorId: fixture.aliceId,
+      placeId: fixture.publicRealmId,
+    });
     expect(createdThread.thread.firstPost.authorId).toBe(fixture.aliceId);
     expect(documentText(createdThread.thread.firstPost.body)).toBe('Alice opening body');
     await fillEditor(alicePage, 'Alice native reply');
@@ -381,12 +389,14 @@ nativeTest(
     await alicePage.reload({ waitUntil: 'domcontentloaded' });
     await hydrate(alicePage);
     await alicePage.getByText('Alice revised native reply', { exact: true }).waitFor();
+    // The anonymous rendering can show the revision before Alice's personal reading has arrived.
+    await alicePage.locator('#reply').waitFor({ state: 'visible' });
     const reloadedPostSlot = alicePage.locator(`#post-${aliceReply!.id}`);
-    expect(await reloadedPostSlot.getByRole('button', { name: 'More actions' }).count()).toBe(1);
+    await browserExpect(reloadedPostSlot.getByRole('button', { name: 'More actions' })).toBeVisible();
     const aliceAccount = bylineIdentities.get(fixture.aliceId)!;
     expect(await reloadedPostSlot.innerText()).toContain(aliceAccount.displayName || `@${aliceAccount.handle}`);
     const aliceReloadRequests = (await requestsNow()).slice(aliceReloadStart);
-    expect(accountReadCount(aliceReloadRequests)).toBe(1);
+    expectReadingPage(aliceReloadRequests, createdThreadId!, true);
     const revisedAfterReload = await responseJson<{
       post: { id: string; authorId: string; revisionId: string; body: unknown };
     }>(await stack.kernel(`/v1/posts/${aliceReply!.id}`));
@@ -399,8 +409,10 @@ nativeTest(
 
     await bobPage.goto(`${stack.web}/en/threads/${createdThreadId}`, { waitUntil: 'domcontentloaded' });
     await hydrate(bobPage);
+    await bobPage.locator('#reply').waitFor({ state: 'visible' });
     const bobReplySlot = bobPage.locator(`#post-${aliceReply!.id}`);
     await bobReplySlot.getByRole('button', { name: 'More actions' }).click();
+    await browserExpect(bobPage.getByRole('menuitem', { name: 'Copy link', exact: true })).toBeVisible();
     expect(await bobPage.getByRole('menuitem', { name: 'Edit', exact: true }).count()).toBe(0);
     const bobRevision = await stack.kernel(
       `/v1/posts/${aliceReply!.id}/revisions`,
@@ -417,11 +429,9 @@ nativeTest(
     );
     expect(bobRevision.status).toBe(403);
 
-    // Review conflict uses only the producer's optional exact author-owned id, at fixed page size.
-    await alicePage.goto(
-      `${stack.web}/en/audiences/${fixture.reviewBoard.id}/new?subject=${fixture.reviewSubjectId}&subjectTitle=Native%20review%20subject`,
-      { waitUntil: 'domcontentloaded' },
-    );
+    // The Subject editor admits one place and a single review target before submission.
+    const reviewUrl = `${stack.web}/en/subjects/${fixture.reviewSubjectId}/publish/${fixture.publicRealmId}/review`;
+    await alicePage.goto(reviewUrl, { waitUntil: 'domcontentloaded' });
     await hydrate(alicePage);
     await alicePage.getByLabel('Title', { exact: true }).fill('Alice native review');
     await fillEditor(alicePage, 'Alice review body');
@@ -429,45 +439,54 @@ nativeTest(
     await alicePage.waitForURL((url) => /\/en\/threads\/[0-9a-f-]{36}/i.test(url.pathname));
     const reviewId = new URL(alicePage.url()).pathname.match(/\/threads\/([0-9a-f-]{36})/i)?.[1];
     expect(reviewId).toBeTruthy();
-    const priorReviewId = reviewId;
+    const review = await responseJson<{
+      thread: { id: string; authorId: string; placeId: string; kind: string; subjectIds: string[] };
+    }>(await stack.kernel(`/v1/threads/${reviewId}`));
+    expect(review.thread).toMatchObject({
+      id: reviewId,
+      authorId: fixture.aliceId,
+      kind: 'review',
+      placeId: fixture.publicRealmId,
+      subjectIds: [fixture.reviewSubjectId],
+    });
     let unrelated = 0;
     let reviewOperationRequestCount: number | undefined;
     for (const target of [1, 8, 64]) {
       await fixture.createUnrelatedSubjects(target - unrelated);
       unrelated = target;
       const requestsBefore = (await requestsNow()).length;
-      await alicePage.goto(
-        `${stack.web}/en/audiences/${fixture.reviewBoard.id}/new?subject=${fixture.reviewSubjectId}&subjectTitle=Native%20review%20subject`,
-        { waitUntil: 'domcontentloaded' },
-      );
+      await alicePage.goto(reviewUrl, { waitUntil: 'domcontentloaded' });
       await hydrate(alicePage);
       await alicePage.getByLabel('Title', { exact: true }).fill(`Duplicate native review ${target}`);
       await fillEditor(alicePage, `Duplicate body with ${target} unrelated subjects`);
+      const beforeSubmit = (await requestsNow()).length;
       await submitWithKeyboard(alicePage);
       const conflictAlert = alicePage.getByRole('alert');
       await conflictAlert.waitFor({ state: 'visible' });
       const existingReview = conflictAlert.getByRole('link', { name: 'Open your existing review', exact: true });
       await existingReview.waitFor({ state: 'visible' });
-      expect(await existingReview.getAttribute('href')).toBe(`/en/threads/${priorReviewId}`);
+      expect(await existingReview.getAttribute('href')).toBe(`/en/threads/${reviewId}`);
       const operationRequests = (await requestsNow()).slice(requestsBefore);
       const createRequests = operationRequests.filter(
         (request) => request.method === 'POST' && new URL(request.url, 'http://kernel.test').pathname === '/v1/threads',
       );
       expect(createRequests).toHaveLength(1);
-      expect(
-        operationRequests.filter((request) =>
-          new URL(request.url, 'http://kernel.test').pathname.startsWith(
-            `/v1/subjects/${fixture.reviewSubjectId}/threads`,
-          ),
-        ),
-      ).toHaveLength(0);
+      const subjectReads = operationRequests.flatMap(({ url }, index) => {
+        const target = new URL(url, 'http://kernel.test');
+        return target.pathname === `/v1/subjects/${fixture.reviewSubjectId}/threads`
+          ? [{ query: Object.fromEntries(target.searchParams), beforeSubmit: index + requestsBefore < beforeSubmit }]
+          : [];
+      });
+      expect(subjectReads).toEqual([
+        { query: { place: fixture.publicRealmId, kind: 'review', limit: '1' }, beforeSubmit: true },
+      ]);
       expect(createRequests[0]!.failure?.status).toBe(409);
       const conflict = JSON.parse(createRequests[0]!.failure!.body) as { existingThreadId?: string };
-      expect(conflict.existingThreadId).toBe(priorReviewId);
+      expect(conflict.existingThreadId).toBe(reviewId);
       reviewOperationRequestCount ??= operationRequests.length;
       expect(operationRequests).toHaveLength(reviewOperationRequestCount);
       console.info(
-        `native-discussion-review-growth: unrelated-subjects=${target} kernel-requests=${operationRequests.length} POST-/v1/threads=1 index-scans=0`,
+        `native-discussion-review-growth: unrelated-subjects=${target} kernel-requests=${operationRequests.length} POST-/v1/threads=1 admission-reads=1 conflict-scans=0`,
       );
     }
 
@@ -487,10 +506,7 @@ nativeTest(
         detail: 'Injected conflict without the optional existingThreadId extension.',
       }),
     });
-    await alicePage.goto(
-      `${stack.web}/en/audiences/${fixture.reviewBoard.id}/new?subject=${fixture.reviewSubjectId}&subjectTitle=Native%20review%20subject`,
-      { waitUntil: 'domcontentloaded' },
-    );
+    await alicePage.goto(reviewUrl, { waitUntil: 'domcontentloaded' });
     await hydrate(alicePage);
     await alicePage.getByLabel('Title', { exact: true }).fill('Review conflict without extension');
     await fillEditor(alicePage, 'No extension must not invent an id');
@@ -530,21 +546,13 @@ nativeTest(
       },
       'alice',
     );
-    expect(banResponse.status).toBeLessThan(300);
+    expect(banResponse.status).toBe(200);
     await waitFor(
       async () => (await stack.kernel(`/v1/threads/${fixture.banThread.id}`, undefined, 'bob')).status,
       (status) => status === 404,
       'banned Bob to lose protected thread read access',
     );
-    await waitFor(
-      async () => {
-        const response = await stack.kernel(`/v1/realms/${fixture.banRealmId}/members/me`, undefined, 'bob');
-        if (!response.ok) return 'unavailable';
-        return ((await response.json()) as { state: string }).state;
-      },
-      (state) => state === 'none',
-      'protected Realm ban to remove Bob membership',
-    );
+    await waitForRealmMembership(stack, fixture.banRealmId, 'bob', 'none');
     const afterBanRequestStart = (await requestsNow()).length;
     await fillEditor(bobPage, 'Rejected Bob reply after ban');
     await submitWithKeyboard(bobPage);
@@ -567,15 +575,7 @@ nativeTest(
 
     // Membership departure has the same immediate effect while a direct post grant remains.
     await fixture.addMember(fixture.removalRealmId, fixture.bobId);
-    await waitFor(
-      async () => {
-        const response = await stack.kernel(`/v1/realms/${fixture.removalRealmId}/members/me`, undefined, 'bob');
-        if (!response.ok) return 'unavailable';
-        return ((await response.json()) as { state: string }).state;
-      },
-      (state) => state === 'member',
-      'Bob membership grant before leaving',
-    );
+    await waitForRealmMembership(stack, fixture.removalRealmId, 'bob', 'member');
     await fixture.grant(fixture.removalThread.id, fixture.bobId, ['post:create'], 'governor');
     await bobPage.goto(`${stack.web}/en/threads/${fixture.removalThread.id}`, { waitUntil: 'domcontentloaded' });
     await hydrate(bobPage);
@@ -592,15 +592,7 @@ nativeTest(
       'bob',
     );
     expect(leave.status).toBe(202);
-    await waitFor(
-      async () => {
-        const response = await stack.kernel(`/v1/realms/${fixture.removalRealmId}/members/me`, undefined, 'bob');
-        if (!response.ok) return 'unavailable';
-        return ((await response.json()) as { state: string }).state;
-      },
-      (state) => state === 'none',
-      'Bob membership removal',
-    );
+    await waitForRealmMembership(stack, fixture.removalRealmId, 'bob', 'none');
     await waitFor(
       async () => (await stack.kernel(`/v1/threads/${fixture.removalThread.id}`, undefined, 'bob')).status,
       (status) => status === 404,
@@ -631,7 +623,9 @@ nativeTest(
     const newcomerSession = await newcomer.context.request.get(`${auth.origin}/session`);
     const { account_id: newcomerId } = (await newcomerSession.json()) as { account_id: string };
     const newcomerPage = newcomer.context.pages().at(-1)!;
-    await newcomerPage.goto(`${stack.web}/en/audiences/${fixture.publicBoard.id}/new`, { waitUntil: 'domcontentloaded' });
+    await newcomerPage.goto(`${stack.web}/en/discussions/new/${fixture.publicRealmId}`, {
+      waitUntil: 'domcontentloaded',
+    });
     await hydrate(newcomerPage);
     await newcomerPage.getByLabel('Title', { exact: true }).fill('Retained contribution after deletion');
     await fillEditor(newcomerPage, 'The account should disappear from this byline');
@@ -670,7 +664,7 @@ nativeTest(
     await anonymousPage.getByText('The account should disappear from this byline', { exact: true }).waitFor();
     await anonymousPage.getByText('Deleted account', { exact: true }).waitFor();
     expect(await anonymousPage.locator('a[href*="/@"]').count()).toBe(0);
-    expect(accountReadCount((await requestsNow()).slice(deletedPageStart))).toBe(1);
+    expectReadingPage((await requestsNow()).slice(deletedPageStart), retainedThreadId!, false);
 
     const finalRequests = await requestsNow();
     const personResponses = finalRequests.filter((request) => request.failure);

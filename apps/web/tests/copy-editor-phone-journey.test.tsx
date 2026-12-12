@@ -1,3 +1,5 @@
+import { chooseSelect, selectValue } from './support/select';
+import { within } from '@testing-library/dom';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
@@ -131,6 +133,7 @@ const submit = () =>
   act(async () => {
     form().dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   });
+const choice = (name: string) => within(form()).getByRole('combobox', { name, exact: true });
 const field = (label: string) => {
   const node = [...form().querySelectorAll('label')].find((node) => node.textContent === label)!;
   return window.document.getElementById(node.htmlFor)! as unknown as HTMLInputElement;
@@ -148,11 +151,7 @@ for (const editing of [false, true]) {
     await render(editing, true);
     await click(m.library_copy_more());
     if (!editing) {
-      const kind = form().querySelector<HTMLSelectElement>('select[name="kind"]')!;
-      await act(async () => {
-        kind.value = 'digital';
-        kind.dispatchEvent(new window.Event('change', { bubbles: true }));
-      });
+      await chooseSelect(choice(m.library_copy_kind()), 'Digital');
     }
     await change(m.library_copy_location(), '📚'.repeat(201));
     await change(m.library_copy_source(), '📚'.repeat(201));
@@ -185,8 +184,8 @@ for (const editing of [false, true]) {
     expect(field(m.library_copy_acquired()).value).toBe('2024-02-29');
     expect(field(m.library_copy_disposed()).value).toBe('2024-03-01');
     if (!editing) {
-      expect(form().querySelector<HTMLSelectElement>('select[name="kind"]')!.value).toBe('digital');
-      expect(form().querySelector<HTMLSelectElement>('select[name="status"]')!.value).toBe('kept');
+      expect(selectValue(choice(m.library_copy_kind()))).toBe('digital');
+      expect(selectValue(choice(m.library_copy_status()))).toBe('kept');
     }
     await click(m.library_copy_cancel());
     const prompt = window.document.body.querySelector<HTMLElement>('[role="alertdialog"]')!;
@@ -321,11 +320,7 @@ test('create sends the selected kind and dates once; closing retires its late su
       }),
   );
   await render(false, true);
-  const kind = form().querySelector('select[name="kind"]')!;
-  await act(async () => {
-    kind.value = 'digital';
-    kind.dispatchEvent(new window.Event('change', { bubbles: true }));
-  });
+  await chooseSelect(choice(m.library_copy_kind()), 'Digital');
   await click(m.library_copy_more());
   await change(m.library_copy_acquired(), '2024-02-29');
   await submit();

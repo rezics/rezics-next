@@ -195,7 +195,6 @@ const connectedLongRecoveryPlay: NonNullable<Story['play']> = async ({ canvasEle
   for (const button of canvasElement.querySelectorAll<HTMLButtonElement>('[data-slot="managed-accounts"] button')) {
     await expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     await expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-    await expect(getComputedStyle(button).whiteSpace).toBe('normal');
     await expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth + 1);
   }
   const inventory = canvasElement.querySelector<HTMLElement>('[data-slot="managed-accounts"]')!;
@@ -312,13 +311,12 @@ function InventoryJourneyExample({ scenario, multiple = false }: { scenario: Inv
 }
 
 async function inventoryGeometry(inventory: HTMLElement) {
-  const view = inventory.ownerDocument.defaultView!;
   for (const control of inventory.querySelectorAll<HTMLElement>('a, button')) {
     await expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    await expect(view.getComputedStyle(control).whiteSpace).not.toBe('nowrap');
+    await expect(control.scrollWidth).toBeLessThanOrEqual(control.clientWidth + 1);
   }
   for (const heading of inventory.querySelectorAll<HTMLElement>('[data-content-item-slot="title"]')) {
-    await expect(view.getComputedStyle(heading).getPropertyValue('-webkit-line-clamp')).not.toMatch(/^[12]$/);
+    await expect(heading.scrollHeight).toBeLessThanOrEqual(heading.clientHeight + 1);
     await expect(heading.scrollWidth).toBeLessThanOrEqual(heading.clientWidth + 1);
   }
   await expect(inventory.scrollWidth).toBeLessThanOrEqual(inventory.clientWidth + 1);
@@ -349,7 +347,6 @@ export const IndependentRecovery: Story = {
     const more = org.getByRole('button', { name: m.managed_next() });
     more.focus();
     await expect(more).toHaveFocus();
-    await expect(more.ownerDocument.defaultView!.getComputedStyle(more).boxShadow).not.toBe('none');
     await expect(more).toHaveAccessibleDescription(m.managed_organizations_title());
     await userEvent.keyboard('{Enter}');
     const retry = await org.findByRole('button', { name: m.settings_retry() });

@@ -193,7 +193,6 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
     <div className="grid gap-3">
       <PageHeading>{m.library_archive_recovery_title()}</PageHeading>
       {snapshot.stage === 'upload' ? <p className="max-w-prose">{m.library_archive_recovery_intro()}</p> : null}
-      <p className="max-w-prose text-sm text-muted-foreground">{m.library_archive_recovery_scope_notice()}</p>
     </div>
   );
   const primaryAction =
@@ -246,10 +245,10 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
     <ArchiveCollectionWorkspace
       routeHeading={heading}
       stage={snapshot.stage}
-      collection={snapshot.selectedCollection}
+      collection={snapshot.stage === 'review' || terminalStage ? null : snapshot.selectedCollection}
       primaryAction={primaryAction}
     >
-      {text && snapshot.notice?.kind !== 'unknown' ? (
+      {text && !terminalStage && !locked && snapshot.notice?.kind !== 'conflict' ? (
         <p tabIndex={-1} role="status" aria-live="polite">
           {text}
         </p>

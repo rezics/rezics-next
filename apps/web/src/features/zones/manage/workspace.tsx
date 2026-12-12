@@ -309,10 +309,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
     >
       <div className="space-y-4">
         <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 basis-44 space-y-1.5">
-            <PageHeading>{m.zones_owner_title({}, options)}</PageHeading>
-            <p className="text-sm leading-relaxed text-muted-foreground">{m.zones_owner_intro({}, options)}</p>
-          </div>
+          <PageHeading className="min-w-0 flex-1 basis-44">{m.zones_owner_title({}, options)}</PageHeading>
           <ShellPathLink
             path="/my/zones/new"
             className={cn(buttonVariants({ size: 'lg' }), ownerControlClassName)}
@@ -441,7 +438,9 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
             const name = pickZoneName(zone, locale);
             const title = name.text || m.zones_owner_unnamed({}, options);
             const zoneLinks = zonePaths(locale, zone.id);
-            const expired = !zone.restoreUntil || Date.parse(zone.restoreUntil) <= now;
+            const deadline = zone.restoreUntil ? Date.parse(zone.restoreUntil) : NaN;
+            const hasDeadline = Number.isFinite(deadline);
+            const expired = hasDeadline && deadline <= now;
             const VisibilityIcon = { private: LockKeyhole, unlisted: Link2, public: Globe2 }[zone.visibility];
             const visibility = {
               private: m.zones_owner_private,
@@ -475,7 +474,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                         {m.rw_curation_visible_pages({ count: number.format(zone.navigation.length) }, options)}
                       </span>
                     ) : null}
-                    {input.deleted && zone.restoreUntil ? (
+                    {input.deleted && hasDeadline && zone.restoreUntil ? (
                       <span className="[overflow-wrap:anywhere]">
                         {m.zones_owner_deadline({}, options)}{' '}
                         <time className="whitespace-normal" dateTime={zone.restoreUntil}>
@@ -483,7 +482,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                             dateStyle: 'medium',
                             timeStyle: 'long',
                             timeZone: 'UTC',
-                          }).format(new Date(zone.restoreUntil))}
+                          }).format(deadline)}
                         </time>
                       </span>
                     ) : null}
@@ -495,7 +494,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                       <Button
                         className={ownerControlClassName}
                         variant="outline"
-                        disabled={blocked || expired}
+                        disabled={blocked || !hasDeadline || expired}
                         onClick={(event) =>
                           void submit(
                             {
@@ -513,7 +512,11 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                           ? m.zones_owner_working({}, options)
                           : m.zones_owner_restore({}, options)}
                       </Button>
-                      {expired ? <span role="status">{m.zones_owner_expired({}, options)}</span> : null}
+                      {!hasDeadline || expired ? (
+                        <span role="status">
+                          {expired ? m.zones_owner_expired({}, options) : m.zone_editor_option_unavailable({}, options)}
+                        </span>
+                      ) : null}
                     </div>
                   ) : (
                     <>
@@ -522,9 +525,6 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                         href={zoneLinks.reader}
                       >
                         {m.zones_owner_open({}, options)}
-                      </a>
-                      <a className={cn(buttonVariants({ size: 'sm' }), ownerControlClassName)} href={zoneLinks.edit}>
-                        {m.zones_owner_configure({}, options)}
                       </a>
                       {duplicateLayout && !zone.deletedAt ? (
                         <Button

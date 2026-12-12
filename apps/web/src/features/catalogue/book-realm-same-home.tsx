@@ -67,14 +67,13 @@ export function BookRealmSameHome({
 
   return (
     <section aria-labelledby={titleId} className="min-w-0 space-y-2 border-t border-border pt-3">
-      <h3 id={titleId} className="font-medium">
+      <h3 id={titleId} className="sr-only">
         {m.realm_publication_same_home_heading()}
       </h3>
-      <p className="text-sm text-muted-foreground">{m.realm_publication_same_home_notice()}</p>
       <Button
         type="button"
         variant="outline"
-        className="min-h-11"
+        className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
         disabled={locked || result === 'reading'}
         focusableWhenDisabled={!locked}
         onClick={() => void refresh()}

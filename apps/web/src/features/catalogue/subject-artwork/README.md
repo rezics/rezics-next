@@ -32,6 +32,9 @@ changes the exact media read operands, selected statement, supplied text or nati
 [read.ts](read.ts) owns the bounded native read and response validation. [session.tsx](session.tsx) and
 [actions.ts](actions.ts) own native session and authorization admission. The existing
 [NativeDocumentImage](../../../threads/document-media-image.tsx) owns image display, credit and inspector behavior.
+The selected image in a game or software overview places its credit with the page Sources.
+Changing the selection, hiding the image or losing access retires that entry. The open inspector
+and explicitly opened standalone artwork keep the credit alongside the image.
 These contracts remain with those sources.
 
 Cost: one selected inspection, O(1) caller lifetime state and one existing native read per explicit inspection or

@@ -339,6 +339,6 @@ export const sharedVersionRecovery: Story = {
     });
     await expect(fixture.commands.at(-1)!.key).not.toBe(uncertain.key);
     for (const command of fixture.commands) await expect(command.token).toBe('story-csrf-token');
-    await notices.findByText(m.settings_notifications_mandatory());
+    await notices.findByText(m.settings_notification_moderation_decision());
   },
 };

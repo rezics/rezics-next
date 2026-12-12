@@ -41,70 +41,58 @@ export function HomeFeedFilterSummary({
   }, [selections, fallback]);
   return (
     <div ref={container} className="flex min-w-0 flex-wrap items-center gap-2" data-home-filter-summary>
-      {selections.length ? (
-        <>
-          <ul aria-label={m.refinement_selected({}, options)} className="flex min-w-0 flex-wrap gap-2">
-            {selections.map((selection, index) => (
-              <li
-                key={selection.key}
-                className="relative min-h-8 max-w-full min-w-0 rounded-lg bg-muted hover:bg-accent"
-              >
-                <div className="min-w-0 px-3 py-1.5 pe-9 text-sm font-medium [overflow-wrap:anywhere]">
-                  <span className="text-muted-foreground">{selection.label}: </span>
-                  <bdi lang={selection.lang}>{selection.value}</bdi>
-                  {selection.description || selection.state ? (
-                    <div
-                      id={`${summaryId}-${selection.key}`}
-                      className="space-y-1 text-xs font-normal text-muted-foreground"
-                    >
-                      {selection.description ? (
-                        <p className="sr-only" lang={selection.descriptionLang}>
-                          {selection.description}
-                        </p>
-                      ) : null}
-                      {selection.state ? <p>{selection.state}</p> : null}
-                    </div>
-                  ) : null}
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="absolute inset-0 h-full w-full items-center justify-end rounded-lg px-2 hover:bg-transparent"
-                  aria-label={m.refinement_remove({ value: selection.value }, options)}
-                  aria-describedby={
-                    selection.description || selection.state ? `${summaryId}-${selection.key}` : undefined
-                  }
-                  data-home-filter-remove={selection.key}
-                  onClick={() => {
-                    if (
-                      container.current?.ownerDocument.activeElement ===
-                      container.current?.querySelectorAll('[data-home-filter-remove]')[index]
-                    ) {
-                      if (selections.length === 1) fallback.current?.focus();
-                      else removing.current = index;
-                    }
-                    selection.onRemove();
-                  }}
+      <ul aria-label={m.refinement_selected({}, options)} className="flex min-w-0 flex-wrap gap-2">
+        {selections.map((selection, index) => (
+          <li key={selection.key} className="relative min-h-8 max-w-full min-w-0 rounded-lg bg-muted hover:bg-accent">
+            <div className="min-w-0 px-3 py-1.5 pe-9 text-sm font-medium [overflow-wrap:anywhere]">
+              <span className="text-muted-foreground">{selection.label}: </span>
+              <bdi lang={selection.lang}>{selection.value}</bdi>
+              {selection.description || selection.state ? (
+                <div
+                  id={`${summaryId}-${selection.key}`}
+                  className="space-y-1 text-xs font-normal text-muted-foreground"
                 >
-                  <X aria-hidden className="size-4 shrink-0" />
-                </Button>
-              </li>
-            ))}
-          </ul>
-          {onClear ? (
+                  {selection.description ? (
+                    <p className="sr-only" lang={selection.descriptionLang}>
+                      {selection.description}
+                    </p>
+                  ) : null}
+                  {selection.state ? <p>{selection.state}</p> : null}
+                </div>
+              ) : null}
+            </div>
             <Button
               type="button"
               variant="ghost"
-              className="h-auto min-h-8 max-w-full whitespace-normal"
-              onClick={() => {
-                fallback.current?.focus();
-                onClear();
+              className="absolute inset-0 h-full w-full items-center justify-end rounded-lg px-2 hover:bg-transparent"
+              aria-label={m.refinement_remove({ value: selection.value }, options)}
+              aria-describedby={selection.description || selection.state ? `${summaryId}-${selection.key}` : undefined}
+              data-home-filter-remove={selection.key}
+              onClick={(event) => {
+                if (event.currentTarget.ownerDocument.activeElement === event.currentTarget) {
+                  if (selections.length === 1) fallback.current?.focus();
+                  else removing.current = index;
+                }
+                selection.onRemove();
               }}
             >
-              {m.refinement_clear({}, options)}
+              <X aria-hidden className="size-4 shrink-0" />
             </Button>
-          ) : null}
-        </>
+          </li>
+        ))}
+      </ul>
+      {onClear ? (
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-auto min-h-8 max-w-full whitespace-normal"
+          onClick={() => {
+            fallback.current?.focus();
+            onClear();
+          }}
+        >
+          {m.refinement_clear({}, options)}
+        </Button>
       ) : null}
     </div>
   );

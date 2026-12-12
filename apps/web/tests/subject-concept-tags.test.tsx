@@ -147,30 +147,25 @@ test('mounted work tags paginate, retain source assertions, exclude hidden membe
     expect(host.textContent).toContain('Themes');
     expect(host.textContent).toContain('Shared concept');
     expect(host.innerHTML).toContain('data-state="available"');
-    expect(host.innerHTML).toContain('data-state="absent"');
     expect(host.innerHTML).toContain('https://api.vndb.org/kana#post-vn');
     expect(host.innerHTML).toContain('https://vndb.org/v1');
     expect(host.innerHTML).not.toContain(conceptIds[14]!);
     expect(host.innerHTML).not.toContain('Secret plot tag fourteen');
 
-    const firstWhy = [...host.querySelectorAll<HTMLAnchorElement>('a')].find(
-      (link) => link.textContent?.trim() === 'Why this tag applies',
+    const firstConcept = [...host.querySelectorAll<HTMLAnchorElement>('a')].find(
+      (link) => link.textContent?.trim() === 'Shared concept',
     )!;
-    const firstEvidence = new URL(firstWhy.href);
+    const firstEvidence = new URL(firstConcept.href);
+    expect(firstEvidence.pathname).toContain(conceptIds[0]!);
+    expect(firstEvidence.pathname).not.toContain(uuid(999));
     expect(firstEvidence.searchParams.get('role')).toBe(property);
     expect(firstEvidence.searchParams.get('returnTo')).toBe(
       `${subjectHref({ id: firstSubject.id, label: 'Work A' }, 'en').href}#work-tags?${new URLSearchParams({
         property,
         statement: uuid(1000),
         spoiler: '0',
-        focus: 'evidence',
       })}`,
     );
-    const firstConcept = [...host.querySelectorAll<HTMLAnchorElement>('a')].find(
-      (link) => link.textContent?.trim() === 'Shared concept',
-    )!;
-    expect(new URL(firstConcept.href).pathname).toContain(conceptIds[0]!);
-    expect(new URL(firstConcept.href).pathname).not.toContain(uuid(999));
 
     const more = () =>
       [...host.querySelectorAll<HTMLButtonElement>('button')].find(
@@ -179,9 +174,6 @@ test('mounted work tags paginate, retain source assertions, exclude hidden membe
     await act(async () => more()!.click());
     expect(host.textContent).toContain(longLabel);
     expect(host.innerHTML).toContain('lang="ja"');
-    expect([...host.querySelectorAll('a')].some((link) => link.textContent?.trim() === 'Why this tag applies')).toBe(
-      true,
-    );
     expect(host.innerHTML).not.toContain('Secret plot tag fourteen');
     expect(host.innerHTML).not.toContain('https://vndb.org/v15');
     expect(host.innerHTML).not.toContain(conceptIds[14]!);
@@ -197,13 +189,13 @@ test('mounted work tags paginate, retain source assertions, exclude hidden membe
     expect(host.textContent).toContain('Secret plot tag fourteen');
     expect(host.textContent).toContain('Secret plot tag eighteen');
     expect(host.innerHTML).toContain('https://vndb.org/v15');
-    const spoilerWhy = [...host.querySelectorAll<HTMLAnchorElement>('a')].find(
-      (link) => link.textContent?.trim() === 'Why this tag applies' && link.href.includes(conceptIds[14]!),
+    const spoilerLink = [...host.querySelectorAll<HTMLAnchorElement>('a')].find(
+      (link) => link.textContent?.trim() === 'Secret plot tag fourteen',
     )!;
-    expect(new URL(spoilerWhy.href).searchParams.get('tagQualifiers')).toBe(
+    expect(new URL(spoilerLink.href).searchParams.get('tagQualifiers')).toBe(
       JSON.stringify([{ property: 'rezics:spoilerLevel', in: ['2'] }]),
     );
-    expect(new URL(spoilerWhy.href).searchParams.get('spoiler')).toBe('2');
+    expect(new URL(spoilerLink.href).searchParams.get('spoiler')).toBe('2');
 
     const nextId = uuid(200);
     const nextSubject = work(uuid(2), 'release-b', [statement(31, nextId)]);

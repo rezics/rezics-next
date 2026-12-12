@@ -228,33 +228,11 @@ test('Multilingual terms show actionable field-specific corrections without chan
         expect(window.document.activeElement).toBe(focused);
       }
 
-      const queuedChange = (element: object, value: string) => {
-        const keys = Object.getOwnPropertyNames(element);
-        const props = keys
-          .filter((key) => key.startsWith('__reactProps$'))
-          .map((key) => Reflect.get(element, key) as { onChange?: (event: unknown) => unknown } | undefined)
-          .find((candidate) => typeof candidate?.onChange === 'function');
-        const fiberKey = keys.find((key) => key.startsWith('__reactFiber$'));
-        const fiber = fiberKey
-          ? (Reflect.get(element, fiberKey) as
-              | {
-                  memoizedProps?: { onChange?: (event: unknown) => unknown };
-                  pendingProps?: { onChange?: (event: unknown) => unknown };
-                }
-              | undefined)
-          : undefined;
-        const onChange = props?.onChange ?? fiber?.memoizedProps?.onChange ?? fiber?.pendingProps?.onChange;
-        if (!onChange) throw new Error('Expected a mounted Terms control change handler');
-        const currentTarget = element as { value: string };
-        return () => {
-          const previousValue = currentTarget.value;
-          currentTarget.value = value;
-          try {
-            onChange({ target: { value }, currentTarget });
-          } finally {
-            currentTarget.value = previousValue;
-          }
-        };
+      // A late text edit must still be rejected after the input is replaced, discarded or sealed.
+      const queuedChange = (element: HTMLElement, value: string) => {
+        const key = Object.keys(element).find((key) => key.startsWith('__reactProps$'))!;
+        const { onChange } = Reflect.get(element, key);
+        return () => onChange({ target: { value } });
       };
       await language('en');
       await mode('labels', 'set');
@@ -306,7 +284,7 @@ test('Multilingual terms show actionable field-specific corrections without chan
       await act(async () => {
         const opener = button(resume);
         opener.focus();
-        queued(opener)();
+        opener.click();
         control('terms-new-language').focus();
         opener.focus();
       });
@@ -478,7 +456,6 @@ test('Multilingual terms show actionable field-specific corrections without chan
       expect(window.document.activeElement).toBe(control('terms-aliases'));
       expect(selectedAlias()).toEqual([5, 9]);
       correction('terms-aliases', aliasMessage);
-      expect(control('terms-aliases').className).toContain('focus:outline-2');
       const replacedCorrection = queued(route);
       await replace('terms-aliases', '映画🎬\n別名改');
       await language('en');

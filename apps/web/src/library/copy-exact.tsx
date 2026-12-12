@@ -6,6 +6,7 @@ import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { SessionRecoveryPage } from '../session';
 import { PageHeading } from '../shell/page-heading';
+import { LibrarySignInLink } from './page-status';
 import { useSession } from './application';
 import { readCopyDetailCurrent, undoCopy } from './copies-actions';
 import { CopyLoanPanel } from './copy-loan-panel';
@@ -69,13 +70,11 @@ export function ExactCopyCurrent({
           subject={subject}
           origin={origin}
         />
+      ) : hydrated && session.state === 'signed-out' ? (
+        <LibrarySignInLink pathname={`/${locale}/library/copies/${copyId}`} />
       ) : (
         <p role="status">
-          {!hydrated || session.state === 'unknown'
-            ? m.library_copy_detail_loading()
-            : session.state === 'signed-out'
-              ? m.library_sign_in()
-              : m.library_copy_detail_forbidden()}
+          {!hydrated || session.state === 'unknown' ? m.library_copy_detail_loading() : m.library_copy_detail_forbidden()}
         </p>
       )}
     </section>

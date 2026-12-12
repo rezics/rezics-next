@@ -40,8 +40,10 @@ export function SelectionResultView({ results }: { results: readonly SelectionRe
                   {...(item.source === 'bulk-status' ? { 'data-bulk-status-outcome': item.sourceState } : {})}
                   {...(item.source === 'bulk-removal' ? { 'data-bulk-library-removal-outcome': item.sourceState } : {})}
                 >
-                  <span className="font-medium">{item.title}</span>{' '}
-                  <code className="break-all text-xs text-muted-foreground">{item.subjectId}</code>
+                  <span className="break-words font-medium">{item.title}</span>
+                  {item.title !== item.subjectId ? (
+                    <code className="ms-2 break-all text-xs text-muted-foreground">{item.subjectId}</code>
+                  ) : null}
                   {item.detail ? <span>: {item.detail}</span> : null}
                 </li>
               ))}

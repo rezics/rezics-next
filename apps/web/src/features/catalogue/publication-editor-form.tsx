@@ -619,7 +619,7 @@ function PublicationEditorLive({
                   : m.catalogue_create_reader_unavailable({}, o)}
               </p>
               <Button className={actionClassName} variant="outline" disabled={busy} onClick={() => void openCreated()}>
-                {m.catalogue_create_retry({}, o)}
+                {m.catalogue_retry_loading_result({}, o)}
               </Button>
             </>
           )}
@@ -681,7 +681,7 @@ function PublicationEditorLive({
                   disabled={busy || query.isFetching}
                   onClick={(event) => void refreshDefinitions(event)}
                 >
-                  {m.catalogue_create_retry({}, o)}
+                  {reviewDefinitions ? m.publication_refresh({}, o) : m.catalogue_create_retry({}, o)}
                 </Button>
               )}
             </ContentItemFrame>
@@ -756,15 +756,17 @@ function PublicationEditorLive({
                       ))}
                     </ul>
                   )}
-                  <Button
-                    className={actionClassName}
-                    type="button"
-                    variant="outline"
-                    disabled={busy || query.isFetching}
-                    onClick={(event) => void refreshDefinitions(event)}
-                  >
-                    {m.publication_refresh({}, o)}
-                  </Button>
+                  {!refreshRequired && (
+                    <Button
+                      className={actionClassName}
+                      type="button"
+                      variant="outline"
+                      disabled={busy || query.isFetching}
+                      onClick={(event) => void refreshDefinitions(event)}
+                    >
+                      {m.publication_refresh({}, o)}
+                    </Button>
+                  )}
                   <Button
                     className={actionClassName}
                     type="button"

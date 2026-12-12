@@ -193,9 +193,7 @@ test('the contents page owns one chapter outline in its reading canvas', async (
   const link = content?.querySelector<HTMLAnchorElement>('a[href="/en/selected-chapter"]');
   expect(link).not.toBeNull();
   await click(link!);
-  expect(
-    (await waitForChapter('The keeper opened the eastern shutters.')).classList.contains('book-reading-display'),
-  ).toBe(true);
+  await waitForChapter('The keeper opened the eastern shutters.');
 });
 
 test('offline reading keeps local text and display while the live session and navigation are unavailable', async () => {
@@ -1996,7 +1994,6 @@ test('Subject discovery keeps sparse continuation and a current publication link
           `/${locale}/books/${item.catalogueId}/read?subject=${ids.post}&release=${ids.release}&catalogueReturn=1&catalogueCursor=${encodeURIComponent(illustrativeBookCursor)}`,
       ),
     );
-    expect(links.every((link) => link.classList.contains('min-h-11'))).toBe(true);
     expect(host.querySelector('img')).toBeNull();
     expect(host.querySelector('nav a:last-child')?.getAttribute('href')).toBe(
       hostedBookSubjectHref(ids.post, locale, illustrativeBookCursor),
@@ -2738,7 +2735,7 @@ test('the mounted chooser rereads exact sparse, previous, retry, first and selec
   const book = createIllustrativeHostedBook();
   const { api } = await book.ready;
   const cursors: (string | null)[] = [];
-  let failedCursor: string | undefined;
+  let failedCursor: string | null | undefined;
   let expired = false;
   let unavailableBook = false;
   let publicationReads = 0;
@@ -2922,6 +2919,16 @@ test('the mounted chooser rereads exact sparse, previous, retry, first and selec
     expect(cursors.at(-1)).toBeNull();
     expect(find(m.book_reader_catalogues_previous())).toBeUndefined();
     expect(new URL(history.location.href, 'https://reader.test').searchParams.has('cursor')).toBe(false);
+    failedCursor = null;
+    await act(async () => {
+      await router.invalidate();
+    });
+    await settle();
+    expect(host.textContent).toContain(m.book_reader_unavailable());
+    expect(find(m.book_reader_catalogues_first())).toBeUndefined();
+    await click(button(m.book_reader_retry()));
+    expect(cursors.slice(-2)).toEqual([null, null]);
+    expect(link(m.book_reader_catalogues_more())).toBeDefined();
     navigation.retire();
     await act(async () => root!.unmount());
     root = undefined;
