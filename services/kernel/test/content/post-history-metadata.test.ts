@@ -1,13 +1,18 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import { documentText } from '@rezics/document';
-import { Client } from 'pg';
-import * as revisionPages from '../../src/content/revision-pages.ts';
 import readChain from '../../src/content/read-chain.sql';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { decodeCursor, encodeCursor } from '../../src/tokens/cursor.ts';
 import { createContentDisclosureDriver } from './disclosure-driver.ts';
+import {
+  emptyContinuation,
+  expectSelection,
+  expectWithheldDuringSelection,
+  recordedKeys,
+} from './support/history-selection.ts';
 import * as nativeSystem from './support/native-system.ts';
+import { observeSql } from './support/sql-observer.ts';
 
 setDefaultTimeout(180_000);
 let driver: Awaited<ReturnType<typeof createContentDisclosureDriver>>;
@@ -55,32 +60,22 @@ test('author lists 20/21 exact headers with no body probes and fetches the old b
   for (let i = 1; i <= 20; i++)
     revisions.push(await driver.edit({ ...post, revision: revisions.at(-1)! }, `Later manuscript ${i}`));
   const before = await driver.inspectCommandCopies(post);
-  const sql = spyOn(Client.prototype, 'query');
-  const selected = spyOn(revisionPages, 'pageRevisionCandidates');
+  const sql = observeSql(system.database.pool);
   let first;
   try {
     first = await page(path);
-    expect(selected).toHaveBeenCalledTimes(1);
-    expect(selected.mock.calls[0]![1]).toMatchObject({ postId: post.id, after: null, limit: 20 });
-    const probes = sql.mock.calls.filter(([text]) => text === readChain.sql);
+    expectSelection(sql.records, { postId: post.id, after: null, limit: 20 });
+    const probes = sql.records.filter((record) => record.statement === readChain.sql);
     expect(probes.length).toBeGreaterThan(0);
-    for (const probe of probes) {
-      expect(Array.isArray(probe[1])).toBe(true);
-      expect((probe[1] as unknown[])[readChain.params.indexOf('include_body')]).toBe(false);
-    }
+    for (const probe of probes) expect(probe.parameters[readChain.params.indexOf('include_body')]).toBe(false);
   } finally {
-    sql.mockRestore();
-    selected.mockRestore();
+    await sql.close();
   }
   expect(Object.keys(first).sort()).toEqual(['next', 'revisions']);
   expect(first.revisions.map((row: { revisionId: string }) => row.revisionId)).toEqual(
     revisions.slice(0, 20).map((revision) => revision.id),
   );
-  const recorded = await system.database.pool.query<{ revision_id: string; at: string }>(
-    `SELECT revision_id, to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at
-     FROM content.revision WHERE route=$1 AND post_id=$2 ORDER BY recorded_at, revision_id`,
-    [routeOf(post.id), post.id],
-  );
+  const recorded = await recordedKeys(system.database.pool, post.id);
   for (const [index, row] of first.revisions.entries()) {
     expect(Object.keys(row).sort()).toEqual([
       'authorId',
@@ -99,7 +94,7 @@ test('author lists 20/21 exact headers with no body probes and fetches the old b
       threadId: thread.id,
       revisionId: revisions[index]!.id,
       sha256: revisions[index]!.hash,
-      recordedAt: recorded.rows[index]!.at,
+      recordedAt: recorded[index]!.at,
       authorId: system.actors.author.actor.accountId,
       kind: 'discussion',
       documentKind: 'reply',
@@ -155,13 +150,13 @@ test('erased history consumes its raw slot and cursors isolate projection, viewe
      WHERE route=$1 AND revision_id=$2`,
     [routeOf(post.id), post.revision.id],
   );
-  const selection = spyOn(revisionPages, 'pageRevisionCandidates');
+  const sql = observeSql(system.database.pool);
   let first;
   try {
     first = await page(`${path}?limit=1`);
-    expect(selection).toHaveBeenCalledTimes(1);
+    expectSelection(sql.records, { postId: post.id, after: null, limit: 1 });
   } finally {
-    selection.mockRestore();
+    await sql.close();
   }
   expect(first.revisions).toEqual([]);
   expect(first.next).toBeTruthy();
@@ -190,38 +185,51 @@ test('erased history consumes its raw slot and cursors isolate projection, viewe
 
 test('head, Realm, authority and epoch changes withhold the complete page and session, including empty selection', async () => {
   for (const change of ['head', 'place', 'authority', 'epoch'] as const) {
-    const { place, post, path } = await fixture();
+    const target = await fixture();
+    const { place, post } = target;
     if (change === 'authority') await driver.protect(post);
-    const original = await system.database.pool.query<{ epoch: number }>(
-      'SELECT epoch FROM core.partition WHERE partition_no=$1',
-      [post.partition],
+    const end =
+      change === 'place' || change === 'epoch' ? await emptyContinuation(system, target, 'revision-headers') : null;
+    const path = end?.path ?? target.path;
+    const control = await page(path);
+    expect(control.revisions.map((row: { revisionId: string }) => row.revisionId)).toEqual(
+      end ? [] : [post.revision.id],
     );
-    const select = revisionPages.pageRevisionCandidates;
-    const observation = spyOn(revisionPages, 'pageRevisionCandidates').mockImplementationOnce(async (...args) => {
-      const selected = await select(...args);
-      if (change === 'head') await driver.edit(post, 'Changed after initial observation');
-      if (change === 'place') await driver.protectPlace(place);
-      if (change === 'authority') await driver.revokeCreatorReadAuthority(post);
-      if (change === 'epoch')
-        await system.database.pool.query('UPDATE core.partition SET epoch=epoch+1 WHERE partition_no=$1', [
-          post.partition,
-        ]);
-      return change === 'place' || change === 'epoch' ? { candidates: [], nextKey: null } : selected;
-    });
+    expect(control.next).toBeNull();
+    const { pool } = system.database;
+    let advanced = false;
     try {
-      const response = await read(path);
-      expect(response.status).toBe(404);
-      expect(response.headers.get(SESSION_HEADER)).toBeNull();
-      const body = await response.text();
-      expect(body).not.toContain('revisions');
+      const body = await expectWithheldDuringSelection(
+        pool,
+        { postId: post.id, after: end?.after ?? null, limit: 20 },
+        () => read(path),
+        async () => {
+          if (change === 'head') {
+            const revised = await driver.edit(post, 'Changed after initial observation');
+            expect(revised.id).not.toBe(post.revision.id);
+          } else if (change === 'place') {
+            await driver.protectPlace(place);
+          } else if (change === 'authority') {
+            await driver.revokeCreatorReadAuthority(post);
+          } else {
+            const result = await pool.query(
+              'UPDATE core.partition SET epoch=epoch+1 WHERE partition_no=$1 AND epoch=$2 RETURNING epoch',
+              [post.partition, end!.epoch],
+            );
+            advanced = result.rowCount === 1;
+            expect(result.rows).toEqual([{ epoch: end!.epoch + 1 }]);
+          }
+        },
+      );
       expect(body).not.toContain(post.revision.id);
     } finally {
-      observation.mockRestore();
-      if (change === 'epoch')
-        await system.database.pool.query('UPDATE core.partition SET epoch=$2 WHERE partition_no=$1', [
-          post.partition,
-          original.rows[0]!.epoch,
-        ]);
+      if (advanced) {
+        const restored = await pool.query(
+          'UPDATE core.partition SET epoch=$2 WHERE partition_no=$1 AND epoch=$3 RETURNING epoch',
+          [post.partition, end!.epoch, end!.epoch + 1],
+        );
+        expect(restored.rows).toEqual([{ epoch: end!.epoch }]);
+      }
     }
   }
 });
