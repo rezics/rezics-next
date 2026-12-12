@@ -1,3 +1,5 @@
+import { readPublicationPolicy } from '../../../src/content/publication-policy.ts';
+import { createEditionSource } from './edition-source.ts';
 import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
@@ -102,68 +104,16 @@ export async function editionMetadataFixture() {
       await checked(governor, '/v1/grants', 'POST', input, 201);
       return input;
     }
-    const scheme = await checked<{ subject: { id: string } }>(
-      creator,
-      '/v1/subjects',
-      'POST',
-      {
-        type: 'skos:ConceptScheme',
-        labels: { en: 'Edition topics' },
-      },
-      201,
+    const { subjectId, placeId } = await createEditionSource(
+      (path, body) => checked(creator, path, 'POST', body, 201),
+      'Edition label 0000',
     );
-    const concept = await checked<{ subject: { id: string } }>(
-      creator,
-      '/v1/subjects',
-      'POST',
-      {
-        type: 'skos:Concept',
-        labels: { en: 'Edition label 0000' },
-        statements: {
-          'skos:inScheme': [
-            {
-              property: { id: 'skos:inScheme' },
-              value: { type: 'value', content: scheme.subject.id },
-            },
-          ],
-        },
-      },
-      201,
+    const boardId = await readPublicationPolicy(
+      native.database.pool,
+      { placeId, kind: 'discussion' },
+      Date.now() + 10_000,
     );
-    const subjectId = concept.subject.id;
-    const { realm } = await checked<{ realm: { realmId: string; headRevisionId: string } }>(
-      creator,
-      '/v1/realms',
-      'POST',
-      {
-
-        title: 'Edition realm',
-        visibility: 'public',
-        contextId: GLOBAL_CONTEXT,
-      },
-      201,
-    );
-    await checked(
-      creator,
-      `/v1/realms/${realm.realmId}/boardScheme`,
-      'PUT',
-      {
-        schemeId: scheme.subject.id,
-      },
-      200,
-      realm.headRevisionId,
-    );
-    const { board } = await checked<{ board: { id: string } }>(
-      creator,
-      `/v1/realms/${realm.realmId}/audiences`,
-      'POST',
-      {
-        conceptId: subjectId,
-        title: 'Edition board',
-        visibility: 'published',
-      },
-      201,
-    );
+    if (!boardId) throw new Error('Missing edition source policy');
     const body = fromPlainText('Pinned edition body');
     const { thread } = await checked<{ thread: { id: string; firstPost: Source } }>(
       creator,
@@ -174,7 +124,7 @@ export async function editionMetadataFixture() {
         body,
         licence: 'CC0-1.0',
         subjectIds: [subjectId],
-        boardId: board.id,
+        placeId,
         visibility: 'protected',
       },
       201,
@@ -231,17 +181,11 @@ export async function editionMetadataFixture() {
     let label = 'Edition label 0000';
     async function realmHead() {
       return (
-        await checked<{ realm: { headRevisionId: string } }>(
-          creator,
-          `/v1/realms/${realm.realmId}`,
-          'GET',
-          undefined,
-          200,
-        )
+        await checked<{ realm: { headRevisionId: string } }>(creator, `/v1/realms/${placeId}`, 'GET', undefined, 200)
       ).realm.headRevisionId;
     }
     async function editRealm(summary: string) {
-      await checked(creator, `/v1/realms/${realm.realmId}`, 'PATCH', { summary }, 200, await realmHead());
+      await checked(creator, `/v1/realms/${placeId}`, 'PATCH', { summary }, 200, await realmHead());
     }
     async function count(sql: string, values: unknown[]) {
       return Number((await database.admin.query(sql, values)).rows[0]!.count);
@@ -254,8 +198,8 @@ export async function editionMetadataFixture() {
         subjectId,
       ]),
       realms: await count('SELECT count(*) FROM community.realm_revision WHERE route=$1 AND realm_id=$2', [
-        routeOf(realm.realmId),
-        realm.realmId,
+        routeOf(placeId),
+        placeId,
       ]),
       grants: await count(
         `SELECT count(*) FROM access.resource_grant WHERE route=$1 AND resource_id=$2
@@ -323,8 +267,8 @@ export async function editionMetadataFixture() {
           subjectId,
         ]),
         realms: await count('SELECT count(*) FROM community.realm_revision WHERE route=$1 AND realm_id=$2', [
-          routeOf(realm.realmId),
-          realm.realmId,
+          routeOf(placeId),
+          placeId,
         ]),
         grants: await count(
           `SELECT count(*) FROM access.resource_grant WHERE route=$1 AND resource_id=$2
@@ -392,8 +336,8 @@ export async function editionMetadataFixture() {
       post,
       threadId: thread.id,
       subjectId,
-      boardId: board.id,
-      realmId: realm.realmId,
+      boardId,
+      realmId: placeId,
       draft,
       published,
       withdrawn,

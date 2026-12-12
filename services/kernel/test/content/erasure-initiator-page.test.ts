@@ -7,9 +7,10 @@ import {
   erasePostLogicalPageAsInitiator,
   type ErasureInitiator,
 } from '../../src/content/erase-post.ts';
-import { readErasureInitiator } from '../../src/content/erasure-initiator.ts';
+import { readErasureInitiatorSnapshot } from './support/erasure-initiator-reader.ts';
 import { beginAuthorErasure } from '../../src/content/operations.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
+import { insertDeletionThread } from './support/post-deletion.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 
 let fixture: Awaited<ReturnType<typeof standingFixture>>;
@@ -32,19 +33,12 @@ afterAll(async () => {
 async function scope(posts: number) {
   const actor = (await fixture.context()).actor;
   const threadId = newId(route);
-  const boardId = newId(route);
   const ids = Array.from({ length: posts }, () => newId(route)).sort();
   const body = Buffer.from(serializeDocument(fromPlainText('Private historical text')));
   const tx = await fixture.reader.connect();
   try {
     await tx.query('BEGIN');
-    await tx.query(
-      `INSERT INTO content.thread
-     (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-     VALUES ($1,$2,$3,$4,'Erasure fixture','published',1,$2,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [route, threadId, actor.accountId, boardId],
-    );
+    const boardId = await insertDeletionThread(tx, route, actor.accountId, threadId, ids[0]!);
     for (const postId of ids) {
       const head = newId(route);
       await tx.query(
@@ -102,17 +96,7 @@ async function scope(posts: number) {
     restorer: createInitiatorRestorer({
       ...dependencies(),
       readConsent: fixture.readConsent,
-      async readOperation(client, operation, time) {
-        await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-        try {
-          const record = await readErasureInitiator(client, operation, time);
-          await client.query('COMMIT');
-          return record;
-        } catch (error) {
-          await client.query('ROLLBACK');
-          throw error;
-        }
-      },
+      readOperation: readErasureInitiatorSnapshot,
     }),
   };
   return { ids, initiator, threadId };
