@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createKernelClient } from '../../../../packages/client/src/index.ts';
-import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { createAccess } from '../../src/access/index.ts';
+import { accountToken, admittedAccess } from '../support/admitted-access.ts';
+import { seedDiscussionPlace } from './support/discussion-place-seed.ts';
+import { seedMediaAncestors, seedMediaPost, seedMediaThread, setMediaRealmState } from './support/media-thread.ts';
+import type { NativeDiscussionPlace } from './support/native-board-host.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { isProblemSchema } from '../../src/http/openapi.ts';
@@ -11,13 +13,15 @@ import { type Access, type AccountActor } from '../../src/request/access.ts';
 import { withRequestDeadline } from '../../src/request/deadline.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { decideDownload } from '../../src/content/media.ts';
-import { capture, checkGrowth, openGrowthDatabase, seed } from '../support/growth.ts';
+import { capture, checkGrowth, costOf, openGrowthDatabase, seed } from '../support/growth.ts';
 import { assertGrowthPointPlans } from './support/media-fixtures.ts';
 
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
 let app: ReturnType<typeof createKernel>;
 const route = 0x4312;
-const board = newId(0x9876);
+const routeKey = new Uint8Array(32).fill(7);
+const realmRoute = 0x9876;
+let place: NativeDiscussionPlace;
 const thread = newId(route);
 const hash = 'a'.repeat(64);
 const derivativeHash = 'b'.repeat(64);
@@ -28,7 +32,8 @@ const scopes = [
   'media:read',
   'thread:read',
   'post:read',
-  'board:read',
+  'realm:read',
+  'realm:participate',
 ];
 const owner: AccountActor = {
   kind: 'account',
@@ -43,28 +48,11 @@ const identities = new Map<string, AccountActor>([
   ['other', { ...owner, accountId: newId(0x2345) }],
   ['ordinary', { ...owner, scopes: scopes.filter((s) => s !== 'media:complete') }],
   ['other-client', { ...owner, clientId: 'other-client' }],
+  ['cover-reader', { ...owner, scopes: ['media:read', 'subject:read'] }],
   ['zero', { ...owner, accountId: newId(0x3456), scopes: [] }],
 ]);
 let access: Access;
-let signingKey: CryptoKey;
-const issuer = 'https://media-auth.example.test';
-async function bearer(name: string) {
-  const actor = identities.get(name)!;
-  return new SignJWT({
-    client_id: actor.clientId,
-    scope: actor.scopes.join(' '),
-    authn_epoch: actor.authnEpoch,
-    auth_time: Math.floor(Date.now() / 1000),
-    amr: ['pwd'],
-  })
-    .setProtectedHeader({ alg: 'ES256', typ: 'at+jwt', kid: 'media-http' })
-    .setIssuer(issuer)
-    .setAudience('https://kernel.test')
-    .setSubject(actor.accountId)
-    .setIssuedAt()
-    .setExpirationTime('5m')
-    .sign(signingKey);
-}
+const bearer = (name: string) => accountToken(identities.get(name)!);
 async function grant(subject: string, action: string, id = thread) {
   await db.admin.query(
     `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
@@ -80,49 +68,15 @@ beforeAll(async () => {
       "INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES ($1,$2,'actor','active',$2)",
       [routeOf(id), id],
     );
-  await db.admin.query(
-    `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-    VALUES ($1,$2,$3,'Images','published',1,$3)`,
-    [routeOf(board), board, owner.accountId],
-  );
-  await db.admin.query(
-    `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-    VALUES ($1,$2,$3,$4,'Images','published',1,$3,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-    [route, thread, owner.accountId, board],
-  );
-  await grant(owner.accountId, 'media:create');
-  const pair = await generateKeyPair('ES256');
-  signingKey = pair.privateKey;
-  const publicKey = {
-    ...(await exportJWK(pair.publicKey)),
-    kid: 'media-http',
-    alg: 'ES256',
-    use: 'sig',
-  };
-  // Exercise native JWT verification, account anchoring, Access and rate identity.
-  // The website code/PKCE/private_key_jwt issuance port is absent from current Auth exports.
-  access = createAccess({
-    actions: new Map(
-      [...scopes, 'media:erase'].map((action) => [
-        action,
-        {
-          anonymous: action.endsWith(':read'),
-          ...(action === 'media:create' ? { 'x-resource-types': ['content.media'] } : {}),
-        },
-      ]),
-    ),
-    auth: {
-      issuer,
-      audience: 'https://kernel.test',
-      jwksUrl: `${issuer}/.well-known/jwks.json`,
-      fetch: async () => Response.json({ keys: [publicKey] }),
-    },
-  });
+  place = await seedDiscussionPlace(db.admin, realmRoute, owner.accountId);
+  await seedMediaThread(db.admin, thread, owner.accountId, [owner.accountId], place);
   app = createKernel({
     pool: db.pool,
-    routeKey: new Uint8Array(32).fill(7),
-    access,
+    routeKey,
+    access: admittedAccess,
+    onAccessReady(native) {
+      access = native;
+    },
     writeRate: createWriteRateLimiter({
       secret: 'media-http-test-only-secret-at-least-32-bytes',
       overrides: JSON.stringify({
@@ -326,17 +280,15 @@ test('uploader reservation preflight and BFF completion use verified subject and
   const key = Bun.randomUUIDv7();
   const first = await call('POST', `/v1/media/${media.id}:complete`, 'owner', completion(media), key);
   expect(first.status).toBe(200);
-  expect((await call('POST', `/v1/media/${media.id}:complete`, 'owner', completion(media), key)).body).toEqual(
-    first.body,
-  );
-  const previous = identities.get('owner')!;
-  identities.set('owner', identities.get('ordinary')!);
-  try {
-    expect((await call('POST', `/v1/media/${media.id}:complete`, 'owner', completion(media), key)).status).toBe(403);
-  } finally {
-    identities.set('owner', previous);
-  }
+  const replay = await call('POST', `/v1/media/${media.id}:complete`, 'owner', completion(media), key);
+  expect(replay.status).toBe(200);
+  expect(replay.body).toEqual(first.body);
+  expect((await call('POST', `/v1/media/${media.id}:complete`, 'ordinary', completion(media), key)).status).toBe(403);
   absent(await call('POST', `/v1/media/${media.id}/$complete`, 'owner', completion(media)), 'not_applied');
+  const original = await download(media.id, 'original', 'owner');
+  expect(original.status).toBe(200);
+  expect(original.body).toMatchObject({ publicCache: false, cacheControl: 'private, no-store', sha256: hash });
+  absent(await download(media.id, 'original', 'other'));
 });
 
 test('reservation requires an existing parent grant and creates owner roles atomically', async () => {
@@ -400,13 +352,23 @@ test('original privacy, real variants and private cache decisions', async () => 
   for (const variant of ['webp-640', 'webp-2560', 'webp-319', 'webp-0320', 'raw', 'original'])
     absent(await download(media.id, variant));
   absent(await call('GET', `/v1/media/${media.id}/$authorizeDownload?variant=webp-320`, null));
+  const conditional = { 'if-none-match': `"${derivativeHash}"` };
   expect((await download(media.id, 'webp-320', 'zero')).status).toBe(200);
+  const visible = await download(media.id, 'webp-320', 'zero', conditional);
+  expect(visible.status).toBe(200);
+  expect(visible.body).toMatchObject({
+    key: `m/${media.id}/webp-320`,
+    sha256: derivativeHash,
+    publicCache: false,
+    cacheControl: 'private, no-cache',
+  });
   await db.admin.query(
     `INSERT INTO access.resource_denial(route,resource_id,subject_id,action,reason,valid,transaction_id)
     VALUES ($1,$2,$3,'media:read','resource','(,)',$3)`,
     [route, media.id, identities.get('zero')!.accountId],
   );
   absent(await download(media.id, 'webp-320', 'zero'));
+  absent(await download(media.id, 'webp-320', 'zero', conditional));
   for (const flag of ['taken_down', 'collection_pending', 'erased']) {
     const target = await upload();
     await db.admin.query(
@@ -451,18 +413,19 @@ test('per-request download decisions check full current container chain and exac
       [route, thread],
     );
   }
-  await db.admin.query(
-    "UPDATE content.board SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-    [routeOf(board), board],
-  );
+  await setMediaRealmState(db.admin, place.realmId, 'removed');
   try {
     absent(await download(media.id, 'webp-320', null, conditional));
   } finally {
-    await db.admin.query(
-      "UPDATE content.board SET visibility='published',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-      [routeOf(board), board],
-    );
+    await setMediaRealmState(db.admin, place.realmId, 'active');
   }
+  expect((await download(media.id, 'webp-320', null, conditional)).status).toBe(200);
+  await db.admin.query(
+    'UPDATE content.media SET erased=true,security_revision=security_revision+1 WHERE route=$1 AND media_id=$2',
+    [route, media.id],
+  );
+  absent(await download(media.id, 'webp-320', null, conditional));
+  absent(await download(media.id, 'original', 'owner', conditional));
 });
 
 test('Eden serializes .$complete.post and .$authorizeDownload.get as literal colon paths', async () => {
@@ -494,7 +457,6 @@ test('Eden serializes .$complete.post and .$authorizeDownload.get as literal col
 
 test('checkGrowth proves the declared three-scale machine-independent bound', async () => {
   const media = await available();
-  const digestBody = new Bun.CryptoHasher('sha256').update('{}').digest();
   // 16 rows per scale unit puts every growing relation on point plans at N=32.
   const operation = async (database: typeof db) => {
     const decision = await decideDownload(
@@ -523,74 +485,24 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
     scales: [32, 256, 2048],
     bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
     async grow(database, scale, previous) {
+      const range = { from: previous * 16, to: scale * 16 };
+      const threadAt = await seedMediaAncestors(database.admin, owner.accountId, range, (ordinal) => {
+        const offset = ordinal % 2 === 0 ? 0 : 16;
+        return [route + offset, realmRoute + offset];
+      });
       await seed(
         database,
         {
           name: 'representative media, ancestry and subject-anchored ACL history',
           hotPartition: Math.floor(route / 16),
           rows({ ordinal }) {
-            const r = ordinal % 2 === 0 ? route : route + 16;
-            const boardRoute = ordinal % 2 === 0 ? routeOf(board)! : routeOf(board)! + 16;
+            const t = threadAt(ordinal);
+            const r = routeOf(t)!;
             const id = newId(r),
-              actor = newId(r),
-              t = newId(r),
-              p = newId(r),
-              revision = newId(r);
-            const b = newId(boardRoute);
+              actor = newId(r);
             return {
               'access.account': [
                 { route: r, account_id: actor, kind: 'actor', state: 'active', transaction_id: actor },
-              ],
-              'content.board': [
-                {
-                  route: boardRoute,
-                  board_id: b,
-                  subject_id: actor,
-                  title: 'Unrelated',
-                  visibility: 'published',
-                  security_revision: 1,
-                  recorded_transaction_id: actor,
-                },
-              ],
-              'content.thread': [
-                {
-                  route: r,
-                  thread_id: t,
-                  author_account_id: actor,
-                  board_id: b,
-                  title: 'Unrelated',
-                  visibility: 'published',
-                  security_revision: 1,
-                  recorded_transaction_id: actor,
-                },
-              ],
-              'content.post': [
-                {
-                  route: r,
-                  thread_id: t,
-                  post_id: p,
-                  author_account_id: actor,
-                  head_revision_id: revision,
-                  visibility: 'published',
-                  security_revision: 1,
-                  recorded_transaction_id: actor,
-                },
-              ],
-              'content.revision': [
-                {
-                  route: r,
-                  thread_id: t,
-                  post_id: p,
-                  revision_id: revision,
-                  body: Buffer.from('{}'),
-                  body_sha256: Buffer.from(digestBody),
-                  search_text: '',
-                  licence: 'CC0-1.0',
-                  subject_ids: [],
-                  board_id: b,
-                  availability: 'available',
-                  recorded_transaction_id: actor,
-                },
               ],
               'content.media': [
                 {
@@ -626,7 +538,7 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
                   route: r,
                   resource_id: id,
                   subject_id: owner.accountId,
-                  grant_role: 'creator',
+                  grant_role: 'content.media.owner',
                   valid: '(,)',
                   transaction_id: actor,
                 },
@@ -644,7 +556,7 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
             };
           },
         },
-        { from: previous * 16, to: scale * 16 },
+        range,
       );
     },
     operation,
@@ -655,7 +567,8 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
         'content.media_variant': ['route', 'media_id', 'format', 'width'],
         'content.thread': ['route', 'thread_id'],
         'content.post': ['route', 'post_id'],
-        'content.board': ['route', 'board_id'],
+        'community.realm': ['route', 'realm_id'],
+        'community.realm_revision': ['route', 'realm_id', 'revision_id'],
         'access.resource_grant': [
           'route',
           'resource_id',
@@ -672,130 +585,10 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
   expect(report.samples.map((sample) => sample.scale)).toEqual([32, 256, 2048]);
 });
 
-test('native completion and conditional disclosure exercise current authority independently of reservation GET', async () => {
-  const media = await reserve();
-  for (const token of ['other', 'ordinary', 'other-client'])
-    expect((await call('POST', `/v1/media/${media.id}:complete`, token, completion(media))).status).toBe(403);
-  for (const patch of [{ uploaderId: owner.accountId }, { verified: true }, { publicCache: true }])
-    expect(
-      (
-        await call('POST', `/v1/media/${media.id}:complete`, 'owner', {
-          ...completion(media),
-          ...patch,
-        })
-      ).status,
-    ).toBe(400);
-  for (const patch of [
-    { containerId: newId(route) },
-    { reservationRequestId: 'wrong' },
-    { byteCount: 255 },
-    { sha256: 'c'.repeat(64) },
-  ])
-    expect(
-      (
-        await call('POST', `/v1/media/${media.id}:complete`, 'owner', {
-          ...completion(media),
-          ...patch,
-        })
-      ).status,
-    ).toBe(403);
-  const key = Bun.randomUUIDv7();
-  expect((await call('POST', `/v1/media/${media.id}:complete`, 'owner', completion(media), key)).status).toBe(200);
-  expect((await call('POST', `/v1/media/${media.id}:complete`, 'owner', completion(media), key)).status).toBe(200);
-  const internalAlias = await call('POST', `/v1/media/${media.id}/$complete`, 'owner', completion(media));
-  expect(internalAlias.status).toBe(404);
-  expect(internalAlias.body.effect_status).toBe('not_applied');
-  identities.set('owner', identities.get('ordinary')!);
-  try {
-    expect((await call('POST', `/v1/media/${media.id}:complete`, 'owner', completion(media), key)).status).toBe(403);
-  } finally {
-    identities.set('owner', owner);
-  }
-  const own = await download(media.id, 'original', 'owner');
-  expect(own.status).toBe(200);
-  expect(own.body).toMatchObject({
-    publicCache: false,
-    cacheControl: 'private, no-store',
-    sha256: hash,
-  });
-  const missing = await download(media.id, 'original', 'other');
-  expect(missing.status).toBe(404);
-  expect(missing.body).not.toHaveProperty('key');
-  expect(missing.body).not.toHaveProperty('sha256');
-
-  const sanitized = await available();
-  const conditional = { 'if-none-match': `"${derivativeHash}"` };
-  const visible = await download(sanitized.id, 'webp-320', 'zero', conditional);
-  expect(visible.status).toBe(200);
-  expect(visible.body).toMatchObject({
-    key: `m/${sanitized.id}/webp-320`,
-    sha256: derivativeHash,
-    publicCache: false,
-    cacheControl: 'private, no-cache',
-  });
-  await db.admin.query(
-    "UPDATE content.thread SET visibility='protected',security_revision=security_revision+1 WHERE route=$1 AND thread_id=$2",
-    [route, thread],
-  );
-  try {
-    expect((await download(sanitized.id, 'webp-320', null, conditional)).status).toBe(404);
-    await grant(owner.accountId, 'thread:read');
-    const protectedBytes = await download(sanitized.id, 'webp-320', 'owner', conditional);
-    expect(protectedBytes.status).toBe(200);
-    expect(protectedBytes.body.cacheControl).toBe('private, no-store');
-    await db.admin.query(
-      "DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND action='thread:read'",
-      [route, thread, owner.accountId],
-    );
-    expect((await download(sanitized.id, 'webp-320', 'owner', conditional)).status).toBe(404);
-  } finally {
-    await db.admin.query(
-      "UPDATE content.thread SET visibility='published',security_revision=security_revision+1 WHERE route=$1 AND thread_id=$2",
-      [route, thread],
-    );
-  }
-  await db.admin.query(
-    "INSERT INTO access.resource_denial(route,resource_id,subject_id,action,reason,valid,transaction_id) VALUES ($1,$2,$3,'media:read','resource','(,)',$3)",
-    [route, sanitized.id, identities.get('zero')!.accountId],
-  );
-  expect((await download(sanitized.id, 'webp-320', 'zero', conditional)).status).toBe(404);
-  await db.admin.query(
-    'UPDATE content.media SET erased=true,security_revision=security_revision+1 WHERE route=$1 AND media_id=$2',
-    [route, sanitized.id],
-  );
-  expect((await download(sanitized.id, 'webp-320', null, conditional)).status).toBe(404);
-  expect((await download(sanitized.id, 'original', 'owner', conditional)).status).toBe(404);
-});
-
-test('reply media rechecks ancestor revision availability and the independently anchored board', async () => {
-  const parent = newId(route);
-  const child = newId(route);
-  const client = await db.admin.connect();
-  try {
-    await client.query('BEGIN');
-    for (const [id, replyTo] of [
-      [parent, null],
-      [child, parent],
-    ]) {
-      const revision = newId(route);
-      await client.query(
-        `INSERT INTO content.post(route,thread_id,post_id,reply_to_post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id)
-        VALUES ($1,$2,$3,$4,$5,$6,'published',1,$5)`,
-        [route, thread, id, replyTo, owner.accountId, revision],
-      );
-      await client.query(
-        `INSERT INTO content.revision(route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
-        VALUES ($1,$2,$3,$4,$5,sha256($5),'','CC0-1.0','{}',$6,'available',$7)`,
-        [route, thread, id, revision, Buffer.from('{}'), board, owner.accountId],
-      );
-    }
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
+test('reply media rechecks ancestor revision availability and the independently anchored Realm', async () => {
+  const container = { thread, policyId: place.policyId };
+  const parent = await seedMediaPost(db.admin, owner.accountId, container);
+  const child = await seedMediaPost(db.admin, owner.accountId, container, parent);
   await grant(owner.accountId, 'media:create', child);
   const media = await available(child);
   const conditional = { 'if-none-match': `"${derivativeHash}"` };
@@ -804,23 +597,17 @@ test('reply media rechecks ancestor revision availability and the independently 
     "UPDATE content.post SET visibility='protected',security_revision=security_revision+1 WHERE route=$1 AND post_id=$2",
     [route, parent],
   );
-  expect((await download(media.id, 'webp-320', null, conditional)).status).toBe(404);
-  expect((await download(media.id, 'webp-320', 'owner', conditional)).status).toBe(404);
+  absent(await download(media.id, 'webp-320', null, conditional));
+  absent(await download(media.id, 'webp-320', 'owner', conditional));
   await grant(owner.accountId, 'post:read', parent);
   const protectedBytes = await download(media.id, 'webp-320', 'owner', conditional);
   expect(protectedBytes.status).toBe(200);
   expect(protectedBytes.body.cacheControl).toBe('private, no-store');
-  await db.admin.query(
-    "UPDATE content.board SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-    [routeOf(board), board],
-  );
+  await setMediaRealmState(db.admin, place.realmId, 'removed');
   try {
-    expect((await download(media.id, 'webp-320', 'owner', conditional)).status).toBe(404);
+    absent(await download(media.id, 'webp-320', 'owner', conditional));
   } finally {
-    await db.admin.query(
-      "UPDATE content.board SET visibility='published',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-      [routeOf(board), board],
-    );
+    await setMediaRealmState(db.admin, place.realmId, 'active');
   }
   await db.admin.query(
     "UPDATE content.post SET availability='erased',security_revision=security_revision+1 WHERE route=$1 AND post_id=$2",
@@ -830,13 +617,11 @@ test('reply media rechecks ancestor revision availability and the independently 
     "UPDATE content.revision SET availability='erased',body=NULL,body_sha256=NULL,search_text=NULL WHERE route=$1 AND post_id=$2",
     [route, parent],
   );
-  expect((await download(media.id, 'webp-320', 'owner', conditional)).status).toBe(404);
+  absent(await download(media.id, 'webp-320', 'owner', conditional));
 });
 
 test('cover download inherits its readable subject and current source fence through bounded point reads', async () => {
   const { tupleRoute } = await import('../../src/content/imported-contract.ts');
-  const { capture, costOf } = await import('../support/growth.ts');
-  const routeKey = new Uint8Array(32).fill(7);
   const subject = newId(route);
   const id = newId(route);
   const source = 'media-http-catalogue';
@@ -901,47 +686,8 @@ test('cover download inherits its readable subject and current source fence thro
   );
   for (const table of ['semantic.subject', 'content.source_fences', 'content.media', 'content.media_variant'])
     await db.admin.query(`ANALYZE ${table}`);
-  const pair = await generateKeyPair('ES256');
-  const publicKey = { ...(await exportJWK(pair.publicKey)), kid: 'cover-http', alg: 'ES256', use: 'sig' };
-  const coverApp = createKernel({
-    pool: db.pool,
-    routeKey,
-    access: (config) =>
-      createAccess({
-        ...config,
-        auth: {
-          issuer,
-          audience: 'https://kernel.test',
-          jwksUrl: `${issuer}/.well-known/jwks.json`,
-          fetch: async () => Response.json({ keys: [publicKey] }),
-        },
-      }),
-  });
-  const token = await new SignJWT({
-    client_id: 'rezics-website',
-    scope: 'media:read subject:read',
-    authn_epoch: 1,
-    auth_time: Math.floor(Date.now() / 1000),
-    amr: ['pwd'],
-  })
-    .setProtectedHeader({ alg: 'ES256', typ: 'at+jwt', kid: 'cover-http' })
-    .setIssuer(issuer)
-    .setAudience('https://kernel.test')
-    .setSubject(owner.accountId)
-    .setIssuedAt()
-    .setExpirationTime('5m')
-    .sign(pair.privateKey);
-  const request = async (variant = 'webp-320', authenticated = false) => {
-    const response = await coverApp.handle(
-      new Request(`http://kernel.test/v1/media/${id}:authorizeDownload?variant=${variant}`, {
-        headers: {
-          'if-none-match': `"${derivativeHash}"`,
-          ...(authenticated ? { authorization: `Bearer ${token}` } : {}),
-        },
-      }),
-    );
-    return { response, status: response.status, body: await response.json() };
-  };
+  const request = (variant = 'webp-320', authenticated = false) =>
+    download(id, variant, authenticated ? 'cover-reader' : null, { 'if-none-match': `"${derivativeHash}"` });
   const observed = await capture(db, () => request());
   expect(observed.value.status).toBe(200);
   expect(observed.value.body).toEqual({

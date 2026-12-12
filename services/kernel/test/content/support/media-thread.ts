@@ -1,5 +1,6 @@
+import { fromPlainText } from '@rezics/document';
 import type { Pool } from 'pg';
-import { routeOf } from '../../../src/route/route.ts';
+import { newId, routeOf } from '../../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../../src/semantic/contract/global-context.ts';
 import type { NativeDiscussionPlace } from './native-board-host.ts';
 import { globalPolicyId } from './global-publication-policy.ts';
@@ -31,6 +32,30 @@ export async function seedMediaThread(
   return policyId;
 }
 
+export async function seedMediaPost(
+  pool: Pool,
+  author: string,
+  { thread, policyId }: { thread: string; policyId: string },
+  parent: string | null = null,
+) {
+  const route = routeOf(thread)!;
+  const post = newId(route);
+  await pool.query(
+    `WITH inserted AS (
+       INSERT INTO content.post
+         (route,thread_id,post_id,reply_to_post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id)
+       VALUES ($1,$2,$3,$4,$5,$6,'published',1,$3)
+       RETURNING route,thread_id,post_id,head_revision_id
+     )
+     INSERT INTO content.revision
+       (route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
+     SELECT route,thread_id,post_id,head_revision_id,$7::bytea,sha256($7::bytea),'','CC0-1.0','{}',$8,'available',post_id
+     FROM inserted`,
+    [route, thread, post, parent, author, newId(route), Buffer.from(JSON.stringify(fromPlainText(''))), policyId],
+  );
+  return post;
+}
+
 export async function setMediaRealmState(pool: Pool, realmId: string, state: 'active' | 'removed') {
   const result = await pool.query(
     `UPDATE community.realm SET state=$3, lifecycle_version=lifecycle_version+1,
@@ -42,4 +67,33 @@ export async function setMediaRealmState(pool: Pool, realmId: string, state: 'ac
     [routeOf(realmId), realmId, state],
   );
   if (result.rowCount !== 1) throw new Error('Expected one media Realm transition');
+}
+
+/** Set up the full, independently routed ancestry outside media growth measurements. */
+export async function seedMediaAncestors(
+  pool: Pool,
+  author: string,
+  { from, to }: { from: number; to: number },
+  routes: (ordinal: number) => readonly [thread: number, realm: number],
+) {
+  const { seedDiscussionThreads } = await import('./discussion-place-seed.ts');
+  const threads: string[] = [];
+  const policies: string[] = [];
+  for (let ordinal = from; ordinal < to; ordinal++) {
+    const [threadRoute, realmRoute] = routes(ordinal);
+    threads.push(newId(threadRoute));
+    policies.push(newId(realmRoute));
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await seedDiscussionThreads(client, author, threads, policies);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+  return (ordinal: number) => threads[ordinal - from]!;
 }
