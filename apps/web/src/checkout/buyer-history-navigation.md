@@ -17,7 +17,9 @@ of 2026-10-31 explains why a receipt can survive loss of access and why Library 
   recovery announces the outcome before the next control. A changed revision requires a fresh review.
 - Orders identifies each payment by its recorded title, settlement and placement time. Purchased access
   identifies each grant by the disclosed Subject, grant time and current state. Each row opens its own exact
-  record. Cross-links preserve both positions without carrying a checkout result or authorizing the target.
+  record. Offers, receipts and access records put disclosed cover credits in Sources after the record.
+  Keep the image licence separate from edition terms. Leave cover credits out of history rows.
+  Cross-links preserve both positions without carrying a checkout result or authorizing the target.
 - On a phone, show identity, current action or recovery, historical facts and supporting terms in that order.
   With room for two columns, put the receipt or grant history beside the action. Show recorded unit evidence
   and technical identifiers on request. Keep unknown amounts and revoked status visible without expanding.

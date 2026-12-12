@@ -7,6 +7,7 @@ import { useBuyerCurrentOrigin, type BuyerCurrentOrigin } from './buyer-current-
 import { m } from '../paraglide/messages.js';
 import type { OfferPageData } from './offer';
 import { PageHeading } from '../shell/page-heading';
+import { CoverSources } from '../shell/cover-credit';
 import { SubjectCover } from './subject-cover';
 import { BenefitDetails } from './benefit-details';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
@@ -54,6 +55,7 @@ function OfferPurchase({
       : 'ready';
   const [existing, setExisting] = useState<AcquisitionProblem | null>(null);
   const [fullTitlesOpen, setFullTitlesOpen] = useState(false);
+  const separateTitle = offer.title !== offer.subject.subject.title;
   const longTitles = offer.title.length > 40 || offer.subject.subject.title.length > 40;
   const focusResult = useRef(false);
   const decision = useRef<HTMLDivElement>(null);
@@ -157,6 +159,7 @@ function OfferPurchase({
 
   return (
     <OfferPurchaseWorkspace
+      sources={<CoverSources cover={offer.subject.cover} locale={getLocale()} />}
       idempotencyKey={offer.idempotencyKey}
       fullTitlesOpen={fullTitlesOpen}
       onFullTitlesOpenChange={setFullTitlesOpen}
@@ -169,15 +172,17 @@ function OfferPurchase({
       }
       productIdentity={
         <header className="flex min-w-0 items-start gap-4 sm:gap-6">
-          <SubjectCover data={offer.subject} size="xs" priority />
+          <SubjectCover data={offer.subject} />
           <div className="min-w-0 space-y-2">
             <PageHeading className={longTitles ? 'line-clamp-3 break-words' : 'break-words'}>
               {offer.subject.subject.title}
             </PageHeading>
-            <p className={`break-words text-base leading-relaxed ${longTitles ? 'line-clamp-3' : ''}`}>
-              <span className="font-medium">{m.offer_receives()}: </span>
-              {offer.title}
-            </p>
+            {separateTitle && (
+              <p className={`break-words text-base leading-relaxed ${longTitles ? 'line-clamp-3' : ''}`}>
+                <span className="font-medium">{m.offer_receives()}: </span>
+                {offer.title}
+              </p>
+            )}
           </div>
         </header>
       }
@@ -277,10 +282,12 @@ function OfferPurchase({
         longTitles && (
           <div className="space-y-4 text-sm leading-relaxed wrap-anywhere">
             <p className="break-words">{offer.subject.subject.title}</p>
-            <p className="break-words">
-              <span className="font-medium">{m.offer_receives()}: </span>
-              {offer.title}
-            </p>
+            {separateTitle && (
+              <p className="break-words">
+                <span className="font-medium">{m.offer_receives()}: </span>
+                {offer.title}
+              </p>
+            )}
           </div>
         )
       }

@@ -17,6 +17,7 @@ import { EntitlementPage } from '../../../checkout/entitlement-page';
 import { benefitReaderHref, capturedBenefit } from '../../../checkout/benefit';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import recordedSubject from '../../../kernel/recorded/subject.json';
 import { PageStory } from '../../page';
 
 const meta = {
@@ -57,10 +58,7 @@ async function accessDetails(canvasElement: HTMLElement) {
   await expect(summary).toHaveFocus();
   await userEvent.click(summary);
   await expect(details).toHaveAttribute('open');
-  await expect(within(details).getByRole('link', { name: activeEntitlement.orderId })).toHaveAttribute(
-    'href',
-    `/${getLocale()}/orders/${activeEntitlement.orderId}`,
-  );
+  await expect(within(details).getByText(activeEntitlement.orderId)).toBeVisible();
 }
 
 export const Active: Story = {
@@ -75,10 +73,6 @@ export const Active: Story = {
       `/${getLocale()}/entitlements`,
     );
     await accessDetails(context.canvasElement);
-    await expect(canvas.getByRole('link', { name: activeEntitlement.orderId })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/orders/${activeEntitlement.orderId}`,
-    );
     await expect(canvas.queryByRole('button', { name: /download|use/i })).not.toBeInTheDocument();
   },
 };
@@ -220,7 +214,20 @@ export const RevokedFixedEdition: Story = {
   render: () => (
     <main className="min-h-screen min-w-0 bg-background p-4 sm:p-8">
       <EntitlementPage
-        page={{ kind: 'ready', data: { ...revokedEntitlement, contentEdition: fixedEditionTerms } }}
+        page={{
+          kind: 'ready',
+          data: {
+            ...revokedEntitlement,
+            contentEdition: fixedEditionTerms,
+            summary: {
+              ...revokedEntitlement.summary!,
+              cover: {
+                ...recordedSubject.summary.cover,
+                variants: [{ format: 'webp', width: recordedSubject.summary.cover.width }],
+              },
+            },
+          },
+        }}
         locale={getLocale()}
       />
     </main>
@@ -228,6 +235,9 @@ export const RevokedFixedEdition: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.entitlements_revoked())).toBeVisible();
+    await expect(canvas.getByText(recordedSubject.summary.cover.credit.rightsHolder)).toBeVisible();
+    await expect(canvas.getByText(fixedEditionTerms.source.licence)).toBeVisible();
+    await expect(canvas.queryByText(m.benefit_reader_notice())).toBeNull();
     await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
   },
 };

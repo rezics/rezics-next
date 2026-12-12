@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetSt
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { CurrentEntitlement, OrderPageData, Settlement } from './order';
+import { CoverSources } from '../shell/cover-credit';
 import { SubjectCover } from './subject-cover';
 import { useBuyerCurrentOrigin, type BuyerCurrentOrigin } from './buyer-current-origin';
 import { BenefitDetails, BenefitReader } from './benefit-details';
@@ -316,11 +317,12 @@ function OrderLifetime({
           </BuyerLink>
         </Exposure>
       }
+      sources={<CoverSources cover={order.subject.cover} locale={locale} />}
       supporting={paid && order.benefit && <BenefitDetails benefit={order.benefit} creatorName={order.creatorName} />}
       history={<ReceiptAmounts order={order} locale={locale} />}
     >
       <div className="flex min-w-0 items-start gap-4">
-        <SubjectCover data={order.subject} size="xs" priority />
+        <SubjectCover data={order.subject} />
         <div className="min-w-0 space-y-1.5">
           <ReceiptTitle title={order.title} primary />
           {order.subject.subject.title !== order.title && <ReceiptTitle title={order.subject.subject.title} />}
@@ -334,6 +336,7 @@ function OrderLifetime({
               </time>
             </dd>
           </dl>
+          {order.subject.href && <BuyerLink href={order.subject.href}>{m.order_open_subject()}</BuyerLink>}
         </div>
       </div>
       {confirming && !gaveUp && (

@@ -120,7 +120,6 @@ export function EntitlementsPage({
         <EmptyState
           density="compact"
           title={continuation || page.data.next ? m.entitlements_page_empty() : m.entitlements_empty()}
-          description={m.entitlements_empty_hint()}
         />
       ) : (
         <ul className="min-w-0 divide-y divide-border [overflow-wrap:anywhere]">
