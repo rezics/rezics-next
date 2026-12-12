@@ -62,6 +62,7 @@ import { registerAccountErasureWork } from './account-erasure.ts';
 import { createUrlImportEffect } from './relays.ts';
 import { createSubjectThreadEffect } from './subject-thread-index.ts';
 import { createHostedCatalogueSubjectEffect } from './hosted-catalogue-subject-index.ts';
+import { createManuscriptErasureEffect } from './manuscript-protection-erasure.ts';
 import { processSubjectReactionMergePage, runSubjectReactionMerge } from './subject-reaction-merge.ts';
 import { deleteExpiredNoticesPage, NOTICE_PAGE_SIZE, NOTICE_RETENTION_MS } from './notices.ts';
 import {
@@ -721,6 +722,7 @@ async function registerWork(
     createReactionCountEffect(context.pool),
     createSubjectThreadEffect(context.pool),
     createHostedCatalogueSubjectEffect(context.pool),
+    createManuscriptErasureEffect(context.pool),
     createAuthorItemEffect(context.pool),
     createReportLocatorEffect(context.pool),
     createCommunityPollBallotLocatorEffect(context.pool),

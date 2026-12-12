@@ -1,3 +1,4 @@
+import { hostedCatalogueAuthorization } from './hosted-catalogue-authorization.ts';
 import type { QueryResultRow } from 'pg';
 import { publishHostedLanguageNamespace } from './hosted-chapter-language-namespace.ts';
 import type { Actor, AccessClient } from '../request/access.ts';
@@ -21,12 +22,7 @@ import {
   type PublicationAuthorityEpoch,
 } from '../database/publication-authority.ts';
 import { partitionOf, routeOf, newId } from '../route/route.ts';
-import {
-  ContentNotFoundError,
-  RevisionPreconditionError,
-  hostedPostAuthorization,
-  type ContentCommandDependencies,
-} from './commands.ts';
+import { ContentNotFoundError, RevisionPreconditionError, type ContentCommandDependencies } from './commands.ts';
 import { snapshot, type ContentReadDependencies } from './reads.ts';
 import {
   hostedDocumentId,
@@ -247,7 +243,7 @@ async function activationCommand(
     key: context.idempotencyKey,
     digest: requestDigest(kind, actor, { catalogueId, stageId, input: intent }),
   };
-  const baseAuthorization = hostedPostAuthorization(deps, actor, initial.thread_id, catalogueId, context, receipt);
+  const baseAuthorization = hostedCatalogueAuthorization(deps, actor, initial.thread_id, catalogueId, context);
   let prepared: PreparedActivationAdvance | null = null;
   let preparationFailed = false;
   const authorization = (includeAdvancePreparation: boolean): CommandAuthorization => ({

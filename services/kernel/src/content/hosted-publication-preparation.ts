@@ -1,3 +1,4 @@
+import { hostedCatalogueAuthorization } from './hosted-catalogue-authorization.ts';
 import type { Actor, AccessClient } from '../request/access.ts';
 import {
   authoritativeTimeValue,
@@ -13,7 +14,7 @@ import {
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { ContentNotFoundError, hostedPostAuthorization, type ContentCommandDependencies } from './commands.ts';
+import { ContentNotFoundError, type ContentCommandDependencies } from './commands.ts';
 import { snapshot } from './reads.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import type { HostedCommandContext, HostedDependencies } from './hosted-chapters-model.ts';
@@ -148,7 +149,7 @@ function preparationCommand(
       key: context.idempotencyKey,
       digest: requestDigest(kind, actor, { catalogueId, input: intent }),
     };
-    const baseAuthorization = hostedPostAuthorization(deps, actor, initial.thread_id, catalogueId, context, receipt);
+    const baseAuthorization = hostedCatalogueAuthorization(deps, actor, initial.thread_id, catalogueId, context);
     const stageBoundAuthorization: CommandAuthorization = {
       ...baseAuthorization,
       async prepare(attempt) {

@@ -1,3 +1,4 @@
+import { hostedCatalogueAuthorization } from './hosted-catalogue-authorization.ts';
 import type { Actor } from '../request/access.ts';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import {
@@ -8,7 +9,7 @@ import {
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
-import { ContentNotFoundError, RevisionPreconditionError, hostedPostAuthorization } from './commands.ts';
+import { ContentNotFoundError, RevisionPreconditionError } from './commands.ts';
 import type { HostedCommandDependencies } from './hosted-chapters-commands.ts';
 import {
   InvalidHostedStructureError,
@@ -75,7 +76,7 @@ export async function bindHostedChapterLanguage(
     key: context.idempotencyKey,
     digest: requestDigest(kind, actor, { catalogueId, occurrenceId, input }),
   };
-  const base = hostedPostAuthorization(deps, actor, initial.thread_id, catalogueId, context, receipt);
+  const base = hostedCatalogueAuthorization(deps, actor, initial.thread_id, catalogueId, context);
   const options = {
     ...principalCommandIdentity(actor),
     partition: partitionOf(route),
