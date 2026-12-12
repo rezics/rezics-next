@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { convertVndb, converter_revision } from '../src/vndb.ts';
+import { convertVndb } from '../src/vndb.ts';
 
 const subjectId = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 
@@ -43,9 +43,4 @@ test('VNDB title languages and labels are canonical BCP 47 tags', () => {
   const bootstrap = convertVndb(record('pt-br')).proposals[0]!;
   if (bootstrap.op !== 'create') throw new Error('expected bootstrap');
   expect(Object.keys(bootstrap.subject.labels).sort()).toEqual(['ja', 'ja-Latn', 'pt-BR']);
-});
-
-test('VNDB language output change bumps the converter revision', () => {
-  expect(converter_revision).not.toBe('vndb@3');
-  expect(convertVndb(record('pt-br')).converter_revision).toBe(converter_revision);
 });

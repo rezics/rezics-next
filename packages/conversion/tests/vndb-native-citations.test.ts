@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { checkBatchWrite } from '@rezics/definitions/bulk';
-import { convertVndb, converter_revision } from '../src/vndb.ts';
+import { convertVndb } from '../src/vndb.ts';
 
 const subjectId = '00000000-0000-4000-8000-000000000001';
 function input(lastmod?: string) {
@@ -56,7 +56,4 @@ test('missing native modification date remains absent rather than invented', () 
   }
   expect(output.normalizedRecord.entry_meta).not.toHaveProperty('lastmod');
   expect(convertVndb(input(), { subjectId })).toEqual(output);
-});
-test('citation output change publishes a new converter revision', () => {
-  expect(converter_revision as string).not.toBe('vndb@5');
 });

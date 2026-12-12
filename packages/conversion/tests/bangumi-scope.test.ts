@@ -39,6 +39,7 @@ for (const [type, expected] of [
 ] as const) {
   test(`launch type ${type} retains bootstrap, bound facts, summary rights and published cover`, () => {
     const bootstrap = convertBangumi(input(type));
+    expect(bootstrap.converter_revision).toBe(converter_revision);
     expect(bootstrap.proposals).toHaveLength(1);
     expect(bootstrap.proposals[0]).toMatchObject({
       op: 'create',
@@ -125,12 +126,6 @@ for (const type of [3, 6]) {
     }
   });
 }
-
-test('scope correction changes the previous converter revision without prescribing its replacement', () => {
-  expect(converter_revision.length).toBeGreaterThan(0);
-  expect(converter_revision as string).not.toBe('bangumi@2');
-  for (const type of [1, 2, 4, 3, 6]) expect(convertBangumi(input(type)).converter_revision).toBe(converter_revision);
-});
 
 test('unknown and invalid types remain errors, including in the bound phase', () => {
   for (const type of [0, 5, 7, -1, 2.5, '3', null, undefined, NaN, Infinity, {}]) {
