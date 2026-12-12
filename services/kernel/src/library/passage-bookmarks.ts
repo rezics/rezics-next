@@ -5,7 +5,7 @@ import type { Actor } from '../request/access.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import { newId, routeOf } from '../route/route.ts';
 import { createLibraryCommandRunner } from './command-support.ts';
-import type { HostedReadingAddress, HostedReadingPort } from './contract/hosted-reading.ts';
+import { hostedChapterAddress, type HostedReadingAddress, type HostedReadingPort } from './contract/hosted-reading.ts';
 import { PASSAGE_BOOKMARK_CHANGED_EVENT } from './events.ts';
 import { withHostedReadingOwnerHome, type HostedReadingDependencies } from './hosted-reading.ts';
 import { isHostedReadingBodyLanguage } from './hosted-reading-language.ts';
@@ -104,7 +104,7 @@ function changed(owner: Owner): CommandResult<{ state: 'ready' }> {
 }
 
 export async function requireReleasedBlock(content: HostedReadingPort, owner: Owner, address: Address, deadline: number) {
-  const exact = await content.resolveExact(owner, address, deadline);
+  const exact = await content.resolveExact(owner, hostedChapterAddress(address), deadline);
   if (
     exact.availability !== 'available' ||
     exact.occurrenceId !== address.occurrenceId ||

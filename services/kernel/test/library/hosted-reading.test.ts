@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { ProblemError } from '../../src/http/problem-error.ts';
 import {
   addressFromRow,
+  hostedReadingPositionFromRow,
   parseHostedReadingPosition,
   validateHostedReadingClear,
   validateHostedReadingSave,
@@ -10,6 +11,7 @@ import {
 } from '../../src/library/hosted-reading-validate.ts';
 import {
   HOSTED_READING_CHANGED_EVENT,
+  hostedChapterAddress,
   HOSTED_READING_POSITION_OFFSET_MAX,
   type HostedReadingPort,
 } from '../../src/library/contract/hosted-reading.ts';
@@ -57,6 +59,28 @@ test('save input keeps exact identities and optional bounded position', () => {
   expect(parseHostedReadingPosition(null)).toBeNull();
 });
 
+test('invalid private positions fail at the Library boundary for saves and stored checkpoints', () => {
+  expect(hostedReadingPositionFromRow(null, null)).toBeNull();
+  const limit = HOSTED_READING_POSITION_OFFSET_MAX;
+  expect(hostedReadingPositionFromRow('end', limit)).toEqual({ blockId: 'end', offset: limit });
+  for (const [blockId, offset] of [
+    [null, 0],
+    ['opening', null],
+    ['opening', -1],
+    ['opening', limit + 1],
+    ['opening', 0.5],
+    ['', 0],
+    ['x'.repeat(129), 0],
+    ['control\n', 0],
+    ['\ud800', 0],
+  ] as const) {
+    expect(() => validateHostedReadingSave(saveBody({ documentPosition: { blockId, offset } }))).toThrow(
+      new ProblemError('invalid_request'),
+    );
+    expect(() => hostedReadingPositionFromRow(blockId, offset)).toThrow(new ProblemError('dependency_unavailable'));
+  }
+});
+
 test('clear requires the stored revision fence', () => {
   expect(validateHostedReadingClear({ subjectId: id, expectedRevision: '3' })).toEqual({
     subjectId: id,
@@ -90,6 +114,7 @@ test('stored rows round-trip the exact address without substituting a later publ
     documentPosition: { blockId: 'block-9', offset: 44 },
   });
   expect(addressFromRow({ ...row, body_language: null })).not.toHaveProperty('bodyLanguage');
+  expect(() => addressFromRow({ ...row, document_offset: -1 })).toThrow(new ProblemError('dependency_unavailable'));
 });
 
 test('erasure and export hooks page owner-private checkpoints without granting read access', () => {
@@ -121,11 +146,12 @@ test('resume withholds bytes when current Access conceals the saved chapter and 
       return { availability: 'unavailable', occurrenceId: saved.occurrenceId, kind: 'chapter' };
     },
     async resolveExact(_actor, saved) {
-      expect(saved).toEqual(address);
+      expect(saved).not.toHaveProperty('documentPosition');
+      expect(saved.targetSha256).toBe(digest);
       return hostedReadingUnavailable(saved.occurrenceId, 'chapter');
     },
   };
-  const resume = await port.resolveExact({ kind: 'anonymous' }, address, Date.now() + 1000);
+  const resume = await port.resolveExact({ kind: 'anonymous' }, hostedChapterAddress(address), Date.now() + 1000);
   expect(resume).toEqual({ availability: 'unavailable', occurrenceId: id, kind: 'chapter' });
   expect(address.documentPosition).toEqual({ blockId: 'keep-me', offset: 8 });
 });

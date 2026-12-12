@@ -6,7 +6,7 @@ export type HostedReadingDocumentPosition = Readonly<{
   offset: number;
 }>;
 
-export type HostedReadingAddress = Readonly<{
+export type HostedChapterAddress = Readonly<{
   catalogueId: string;
   publicationRevisionId: string;
   occurrenceId: string;
@@ -14,15 +14,34 @@ export type HostedReadingAddress = Readonly<{
   targetPostId: string;
   targetRevisionId: string;
   targetSha256: string;
-  documentPosition: HostedReadingDocumentPosition | null;
 }>;
+
+/** Project the chapter explicitly. A narrower type alone would still forward private fields at runtime. */
+export function hostedChapterAddress(source: HostedChapterAddress): HostedChapterAddress {
+  return {
+    catalogueId: source.catalogueId,
+    publicationRevisionId: source.publicationRevisionId,
+    occurrenceId: source.occurrenceId,
+    ...(source.bodyLanguage === undefined ? {} : { bodyLanguage: source.bodyLanguage }),
+    targetPostId: source.targetPostId,
+    targetRevisionId: source.targetRevisionId,
+    targetSha256: source.targetSha256,
+  };
+}
+
+// Reject a whole checkpoint or save command even when passed through a structurally compatible variable.
+type ChapterRequest = HostedChapterAddress & Readonly<{ documentPosition?: never; expectedRevision?: never }>;
+type HostedChapterSelection = ChapterRequest & Readonly<{ subjectId: string }>;
+
+export type HostedReadingAddress = HostedChapterAddress &
+  Readonly<{ documentPosition: HostedReadingDocumentPosition | null }>;
 
 /** Save selection binds the exact Subject that the owner selected the catalogue for.
  * Subject identity is admission context and is not part of the stored address. */
 export type HostedReadingSelection = HostedReadingAddress & Readonly<{ subjectId: string }>;
 
 /** Immutable chapter source of an explicit Progress session. It carries no reading position. */
-export type HostedProgressSource = Omit<HostedReadingAddress, 'documentPosition'>;
+export type HostedProgressSource = HostedChapterAddress;
 
 export type HostedReadingChapterTarget = Readonly<{
   threadId: string;
@@ -61,7 +80,7 @@ export type HostedReadingResume =
   | Extract<HostedReadingMetadata, { availability: 'unavailable' }>;
 
 export type HostedReadingValidation =
-  | Readonly<{ ok: true; address: HostedReadingAddress }>
+  | Readonly<{ ok: true; address: HostedChapterAddress }>
   | Readonly<{ ok: false; reason: 'not_found' | 'invalid_selection' | 'unavailable' }>;
 
 export type HostedCurrentChapter = Readonly<{
@@ -90,16 +109,16 @@ export type HostedReadingPort = Readonly<{
   ): Promise<HostedCurrentChapter | null>;
   validateSelection(
     actor: unknown,
-    selection: HostedReadingSelection,
+    selection: HostedChapterSelection,
     deadline: number,
   ): Promise<HostedReadingValidation>;
   validateMetadataSelection?(
     actor: unknown,
-    selection: HostedReadingSelection,
+    selection: HostedChapterSelection,
     deadline: number,
   ): Promise<HostedReadingValidation>;
-  readMetadata(actor: unknown, address: HostedReadingAddress, deadline: number): Promise<HostedReadingMetadata>;
-  resolveExact(actor: unknown, address: HostedReadingAddress, deadline: number): Promise<HostedReadingResume>;
+  readMetadata(actor: unknown, address: ChapterRequest, deadline: number): Promise<HostedReadingMetadata>;
+  resolveExact(actor: unknown, address: ChapterRequest, deadline: number): Promise<HostedReadingResume>;
 }>;
 
 export type HostedReadingSavedView = Readonly<{
