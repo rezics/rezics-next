@@ -146,6 +146,22 @@ test('paged results cannot replace a current selection, and exact lookup selects
     await act(async () => user.click(within(results).getByText(m.catalogue_create_type_select())));
     await waitFor(() => expect(canvas().getByTestId('selected').textContent).toBe(book.id));
     expect(results.textContent).toContain(book.id);
+    const change = canvas().getByRole('button', { name: m.rw_catalogue_change() });
+    expect(change.getAttribute('aria-expanded')).toBe('false');
+    expect(window.document.activeElement).toBe(change);
+    await click(m.rw_catalogue_change());
+    expect(window.document.activeElement).toBe(query);
+    expect(query.value).toBe(book.id);
+    await act(async () => user.keyboard('{Escape}'));
+    expect(window.document.activeElement).toBe(change);
+    expect(change.getAttribute('aria-expanded')).toBe('false');
+
+    // A descriptor for a different ID must not replace the last accepted selection.
+    transport.descriptor = async () => ({ ok: true, type: movie });
+    await click(m.rw_catalogue_change());
+    await act(async () => user.click(within(results).getByText(m.catalogue_create_type_select())));
+    expect((await canvas().findByRole('alert')).textContent).toContain(m.catalogue_create_type_read_failed());
+    expect(canvas().getByTestId('selected').textContent).toBe(book.id);
   } finally {
     await act(async () => root.unmount());
     window.close();

@@ -90,48 +90,41 @@ export function PublicProfilePage({
           sourceQueryKey={sourceQueryKey}
         >
           <ProfileReadingResponse value={reading?.response ?? 'public'}>
-            <div
-              data-slot="public-profile"
-              className="contents [&_[data-slot=account-management-links]]:basis-full [&_[data-slot=account-management-links]]:border-t [&_[data-slot=account-management-links]]:border-border [&_[data-slot=account-management-links]]:pt-3"
-            >
-              <SubjectPage
-                {...props}
-                accountActions={
-                  <>
-                    {props.accountActions}
-                    {profileReport}
-                  </>
-                }
-                tabs={navigation.peers}
-                {...(props.tabLabels
-                  ? { tabLabels: { ...props.tabLabels, views: m.settings_public_activity_heading() } }
-                  : {})}
-                {...(reading ? { reader: reading.reader } : {})}
-                curation={
-                  <>
-                    {publicProfile && handle && (
-                      <PublicAccountLinks
-                        handle={handle}
-                        locale={props.locale}
-                        realms={publicRealms && publicProfile.publicViews.realms}
-                        links={navigation.links}
-                        labels={props.tabLabels?.names}
-                        active={active}
-                      />
-                    )}
-                    {publicProfile && active === 'overview' && (
-                      <ProfileAchievementBadges accountId={publicProfile.id} />
-                    )}
-                    {reading && <ProfileReadingStatus reading={reading} locale={props.locale} />}
-                    {publicProfile && active === 'overview' && (
-                      <div className="border-t border-border pt-4 text-sm empty:hidden" data-slot="profile-staff">
-                        <AccountStaffLinks accountId={publicProfile.id} />
-                      </div>
-                    )}
-                  </>
-                }
-              />
-            </div>
+            <SubjectPage
+              {...props}
+              accountActions={
+                <>
+                  {props.accountActions}
+                  {profileReport}
+                </>
+              }
+              tabs={navigation.peers}
+              {...(props.tabLabels
+                ? { tabLabels: { ...props.tabLabels, views: m.settings_public_activity_heading() } }
+                : {})}
+              {...(reading ? { reader: reading.reader } : {})}
+              curation={
+                <>
+                  {publicProfile && handle && (
+                    <PublicAccountLinks
+                      handle={handle}
+                      locale={props.locale}
+                      realms={publicRealms && publicProfile.publicViews.realms}
+                      links={navigation.links}
+                      labels={props.tabLabels?.names}
+                      active={active}
+                    />
+                  )}
+                  {publicProfile && active === 'overview' && <ProfileAchievementBadges accountId={publicProfile.id} />}
+                  {reading && <ProfileReadingStatus reading={reading} locale={props.locale} />}
+                  {publicProfile && active === 'overview' && (
+                    <div className="border-t border-border pt-4 text-sm empty:hidden" data-slot="profile-staff">
+                      <AccountStaffLinks accountId={publicProfile.id} />
+                    </div>
+                  )}
+                </>
+              }
+            />
           </ProfileReadingResponse>
         </ContributionActionsPageScope>
       </ContributionWindowRouteScope>

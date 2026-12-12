@@ -1,3 +1,4 @@
+import { CreateSubjectActions } from './create-subject-layout';
 import { candidateContext } from '../pages/visit-host-port';
 import {
   recipeCurrentReturnHref,
@@ -1396,7 +1397,7 @@ function RecipeEditorLive({
                     }}
                   />
                 )}
-                <footer className="flex min-w-0 flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
+                <CreateSubjectActions name={createReviewCurrent ? undefined : terms[0]?.label}>
                   {!pending.current && (
                     <Button
                       type="button"
@@ -1416,6 +1417,7 @@ function RecipeEditorLive({
                   )}
                   <Button
                     type="submit"
+                    size="lg"
                     className={`${recipeActionClassName} self-start`}
                     disabled={
                       busy ||
@@ -1432,7 +1434,7 @@ function RecipeEditorLive({
                         ? m.correction_retry({}, o)
                         : m.recipe_title({}, o)}
                   </Button>
-                </footer>
+                </CreateSubjectActions>
               </section>
             )}
           </Workspace>

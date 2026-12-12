@@ -164,13 +164,30 @@ export function readingOverviewExample(domain: ReadingExampleDomain, state: Read
   page.context = { id: context, population: { kind: 'global' } };
   page.catalogue = { state: 'released', type: identity.type, digest, definitions: release };
   page.views = ['overview', 'contents', 'editions', 'relations', 'reviews', 'discussion', 'details'];
-  page.community = reviews(identity.id, identity.title, state);
   // This is the real default composition; only its fixture-supplied facts and read results change.
   const plan = planReads(platformRegistry, page.document as CompositionDocument, {
     subject: identity.id,
     account: null,
     context: page.context,
+    literaryReviewPreview: domain === 'book',
   });
+  page.community = reviews(identity.id, identity.title, state);
+  for (const request of Object.values(plan.reads)) {
+    if (request.kind !== 'subjectThreads') continue;
+    if (request.threadKind === 'review') {
+      const review = page.community.regions.review;
+      if (review) review.request = request;
+    } else {
+      page.community.regions.discussion = {
+        state: 'ready',
+        request,
+        context: { subjectId: identity.id, subjectLabel: identity.title, place: { kind: 'global', id: request.place } },
+        threads: [],
+        next: null,
+        reactionsAsOf: { epoch: 1, position: '1' },
+      };
+    }
+  }
   page.reads = Object.fromEntries(
     Object.entries(plan.reads).map(([key, read]) => [
       key,

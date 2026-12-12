@@ -18,7 +18,7 @@ import { admitSavedQuerySelection, hasSavedQueryInput } from './saved-query-edit
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { SlidersHorizontalIcon } from 'lucide-react';
+import { SlidersHorizontalIcon, XIcon } from 'lucide-react';
 import { Refinement, type RefinementData } from '../search/refinement/refinement';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { MAX_CACHED_FACET_PROPERTIES } from '../search/refinement/facet-continuation';
@@ -133,6 +133,7 @@ export function CollectionFilters({
   params,
   filterReleaseKey,
   viewerKey = 'anonymous',
+  navigateReading,
   facetLoader,
 }: {
   id: string;
@@ -141,10 +142,11 @@ export function CollectionFilters({
   params: CollectionFilterParams;
   filterReleaseKey?: string;
   viewerKey?: string;
+  navigateReading?: ((href: string) => void) | undefined;
   facetLoader?: CollectionFacetLoader;
 }) {
   const locale = getLocale();
-  const search = useRouterState({ select: (state) => state.location.searchStr });
+  const search = useRouterState({ select: (state) => (state.resolvedLocation ?? state.location).searchStr });
   const saveQueryInput = {
     ...(params.document ? { document: params.document } : {}),
     ...(type ? { type } : {}),
@@ -203,6 +205,10 @@ export function CollectionFilters({
   const [rangeDraftState, setRangeDraftState] = useState<RangeDraftState>(() => createRangeDraftState(identity));
   const trigger = useRef<HTMLButtonElement>(null);
   const surfaceId = useId();
+  const activeProperties =
+    params.document && !params.ignored.length && !params.issues?.length
+      ? properties.filter((property) => params.selected[property.id]?.length || params.ranges[property.id])
+      : [];
   const clearAddress = collectionFilterAddress(locale, id, {}, {}, {}, type, new URLSearchParams(search));
   useEffect(() => {
     setDraftConditions(collectionConditions(params, refinementProperties));
@@ -300,9 +306,9 @@ export function CollectionFilters({
     }
     completedEpisode.current = task.sequence;
     retireEpisode(task);
-    window.location.assign(
-      collectionFilterAddress(locale, id, selected, ranges, labels, type, new URLSearchParams(search)),
-    );
+    const href = collectionFilterAddress(locale, id, selected, ranges, labels, type, new URLSearchParams(search));
+    if (navigateReading) navigateReading(href);
+    else window.location.assign(href);
   }
 
   const form = activeEpisode ? (
@@ -396,7 +402,26 @@ export function CollectionFilters({
           })}
         <div className="sticky bottom-0 flex flex-wrap items-center gap-2 bg-popover py-3">
           <Button type="submit">{m.collection_filter_apply()}</Button>
-          <a className={buttonVariants({ variant: 'outline' })} href={clearAddress}>
+          <a
+            className={buttonVariants({ variant: 'outline' })}
+            href={clearAddress}
+            onClick={(event) => {
+              if (
+                !navigateReading ||
+                event.defaultPrevented ||
+                event.button !== 0 ||
+                event.altKey ||
+                event.metaKey ||
+                event.shiftKey ||
+                event.ctrlKey
+              )
+                return;
+              event.preventDefault();
+              if (!isCurrentEpisode(activeEpisode)) return;
+              retireEpisode(activeEpisode);
+              navigateReading(clearAddress);
+            }}
+          >
             {m.collection_filter_clear()}
           </a>
         </div>
@@ -404,9 +429,8 @@ export function CollectionFilters({
     </form>
   ) : null;
   return (
-    <section className="min-w-0">
-      <CollectionFilterAddressState id={id} type={type} params={params} search={search} />
-      <div className="flex flex-wrap items-center gap-2">
+    <section className="min-w-0 max-w-full space-y-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         {properties.length ? (
           <>
             <Button
@@ -417,10 +441,14 @@ export function CollectionFilters({
               aria-expanded={open}
               aria-controls={open ? surfaceId : undefined}
               variant="outline"
-              size="icon"
+              className="h-auto min-h-9 max-w-full flex-wrap whitespace-normal"
               onClick={() => changeOpen(true)}
             >
               <SlidersHorizontalIcon aria-hidden="true" />
+              <span className="hidden sm:inline">{m.collection_filters()}</span>
+              {activeProperties.length ? (
+                <span className="font-semibold tabular-nums">{activeProperties.length}</span>
+              ) : null}
             </Button>
             <ResponsiveDialog
               id={surfaceId}
@@ -439,12 +467,56 @@ export function CollectionFilters({
             </ResponsiveDialog>
           </>
         ) : null}
+        {activeProperties.slice(0, 3).map((property) => {
+          const { [property.id]: _values, ...remainingValues } = params.selected;
+          const { [property.id]: _range, ...remainingRanges } = params.ranges;
+          const href = collectionFilterAddress(
+            locale,
+            id,
+            remainingValues,
+            remainingRanges,
+            params.selectedLabels,
+            type,
+            new URLSearchParams(search),
+          );
+          return (
+            <a
+              key={property.id}
+              href={href}
+              data-collection-remove-filter={property.id}
+              aria-label={m.rw_collections_remove_filter({ property: property.label })}
+              className={buttonVariants({
+                variant: 'secondary',
+                size: 'sm',
+                className: 'h-auto min-h-9 min-w-0 max-w-full py-1 whitespace-normal [overflow-wrap:anywhere]',
+              })}
+              onClick={(event) => {
+                if (
+                  !navigateReading ||
+                  event.defaultPrevented ||
+                  event.button !== 0 ||
+                  event.altKey ||
+                  event.metaKey ||
+                  event.shiftKey ||
+                  event.ctrlKey
+                )
+                  return;
+                event.preventDefault();
+                navigateReading(href);
+              }}
+            >
+              {property.label}
+              <XIcon aria-hidden="true" />
+            </a>
+          );
+        })}
         {showSaveQuery ? (
           <Exposure operation="collection.create">
             <SaveQueryLink id={id} selection={saveQuerySelection} />
           </Exposure>
         ) : null}
       </div>
+      <CollectionFilterAddressState id={id} type={type} params={params} search={search} />
     </section>
   );
 }

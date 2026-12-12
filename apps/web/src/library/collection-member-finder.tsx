@@ -1,0 +1,107 @@
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { SearchIcon } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+
+type Destination = { position: number; title: string };
+
+/** Jump within the rendered page. This never changes the membership, selection or filter. */
+export function CollectionMemberFinder({
+  items,
+  target,
+}: {
+  items: readonly Destination[];
+  target: (index: number) => HTMLElement | undefined;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const trigger = useRef<HTMLButtonElement>(null);
+  const destination = useRef<HTMLElement | undefined>(undefined);
+  const id = useId();
+  const locale = getLocale();
+  const needle = query.trim().toLocaleLowerCase(locale);
+  const results = open
+    ? items.flatMap(({ title, position }, index) =>
+        !needle || String(position) === needle || title.toLocaleLowerCase(locale).includes(needle)
+          ? [{ title, position, index }]
+          : [],
+      )
+    : [];
+  function jump(index: number) {
+    const row = target(index);
+    if (!row?.isConnected) return;
+    destination.current = row;
+    setOpen(false);
+  }
+  return (
+    <>
+      <Button
+        ref={trigger}
+        type="button"
+        size="sm"
+        variant="ghost"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        className="h-auto min-h-9 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+        onClick={() => {
+          setQuery('');
+          destination.current = undefined;
+          setOpen(true);
+        }}
+      >
+        <SearchIcon aria-hidden="true" />
+        {m.rw_collections_find()}
+      </Button>
+      <ResponsiveDialog
+        id={id}
+        open={open}
+        onOpenChange={setOpen}
+        title={m.rw_collections_find()}
+        description={m.rw_collections_query()}
+        closeLabel={m.library_collection_cancel()}
+        finalFocus={() => (destination.current?.isConnected ? destination.current : (trigger.current ?? false))}
+        onOpenChangeComplete={(visible) => {
+          const row = destination.current;
+          if (!visible && row?.isConnected) row.scrollIntoView?.({ block: 'center' });
+        }}
+      >
+        <Input
+          type="search"
+          aria-label={m.rw_collections_query()}
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing || !results[0]) return;
+            event.preventDefault();
+            const match = results.find(({ position }) => String(position) === needle) ?? results[0];
+            jump(match.index);
+          }}
+        />
+        <ul className="mt-2 max-h-[45dvh] min-w-0 divide-y overflow-y-auto overscroll-contain">
+          {results.map(({ index, title, position }) => (
+            <li key={position}>
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-auto min-h-11 w-full justify-start gap-3 py-2 text-start whitespace-normal"
+                onClick={() => jump(index)}
+              >
+                <span className="min-w-7 shrink-0 text-end text-muted-foreground tabular-nums">{position}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+        {!results.length && (
+          <p role="status" className="py-4 text-sm text-muted-foreground">
+            {m.search_no_results()}
+          </p>
+        )}
+      </ResponsiveDialog>
+    </>
+  );
+}
