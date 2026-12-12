@@ -6,6 +6,7 @@ import {
   documentText,
   documentVersion,
   fromPlainText,
+  mapDefinition,
   previewUploads,
   subjectExtension,
   withDocumentIds,
@@ -212,4 +213,23 @@ test('one receipt can deterministically replay the same IDs without retaining it
   expect(materialize('receiptA')).toEqual(materialize('receiptA'));
   expect(templateBoards(materialize('receiptB'))[0]!.board.items[0]!.key).toContain('receiptB');
   expect(materialize('receiptA')).not.toEqual(materialize('receiptB'));
+});
+
+test('a new Post extension needs explicit format support before it can cross into a template', () => {
+  const payload = {
+    title: 'Route',
+    upload,
+    layers: [{ key: 'story', label: 'Story', color: '#274f80', icon: 'flag', spoiler: false }],
+    markers: [{ key: 'one', layer: 'story', shape: 'point', subjectId, points: [{ x: 0, y: 10 }] }],
+  };
+  const original = body({
+    type: 'extensionBlock',
+    attrs: { id: 'route', definition: mapDefinition, version: '1', payload, fallback: 'Route' },
+  });
+  expect(checkDocument(original)).toBe(true);
+  const stripped = prepareTemplate(original);
+  expect(documentText(stripped.body)).toBe('Route');
+  expect(JSON.stringify(stripped)).not.toContain(upload);
+  expect(JSON.stringify(stripped)).not.toContain(subjectId);
+  expect(previewUploads(original.doc.content![0]!)).toEqual([upload]);
 });

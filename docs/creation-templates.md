@@ -10,7 +10,9 @@ template lookup.
 ## Authoring and reuse
 
 Open Templates from Discover, a Realm or the editor. Start from a document, a board, a copy or an imported
-definition. Review the copy before saving a Post as a template. The engine removes local uploads and account
+definition. A new draft can also start with tiers, three reactions, a ranking, a nine-cell grid,
+an alignment matrix or a short review. The board presets include an optional Subject pool. Review the
+copy before saving a Post as a template. The engine removes local uploads and account
 mentions. A map or another unsupported block becomes fallback text. A saved template can still include private prose, names and Subject IDs. Review those before
 publishing, sharing answers or copying a prompt.
 
@@ -99,6 +101,10 @@ available through the export window. Reject unknown formats for editing, renderi
 The manager archive path reads stored data without invoking a decoder. It excludes participation, answers,
 account permissions and command receipts. Imported content must pass current validation and gets new
 authority at its destination.
+
+On existing installations, regenerate the website's [registered scopes](../apps/web/src/session/website-scopes.ts)
+from the updated action catalogue and request the new read and write scopes. Existing sessions retain their
+original grants until the user authorizes the updated request.
 
 Configure the Kernel and worker consistently. Defaults are `REZICS_TEMPLATES=active` and
 `REZICS_TEMPLATE_KINDS=board,document`.

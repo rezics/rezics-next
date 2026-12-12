@@ -140,7 +140,7 @@ export async function activeOwners(db: AccessClient, heads: Pick<Head, 'owner_id
   if (homes.length) await partitionReadClients(db, homes);
   if (!ids.length) return new Set<string>();
   const rows = await readNativeAccountStates(db, ids);
-  return new Set(rows.filter((row) => row.state === 'active' && !row.fenced).map((row) => row.id));
+  return new Set(rows.filter((row) => row.state === 'active' && row.fenced === false).map((row) => row.id));
 }
 
 export function accessFor(head: Head, viewer: string | null, permission: RealmPermission) {

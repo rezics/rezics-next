@@ -56,6 +56,7 @@ async function summaries(client: PoolClient, keys: readonly Key[], stamps: Reado
       stamp === undefined ||
       routeOf(row.id) !== row.route ||
       routeOf(row.ownerId) !== row.route ||
+      !row.tags.every((tag) => typeof tag === 'string') ||
       (row.templateKind !== 'board' && row.templateKind !== 'document')
     )
       throw new TypeError('Malformed native template identity');
