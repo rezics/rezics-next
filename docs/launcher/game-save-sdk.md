@@ -6,7 +6,7 @@ in a first-party window and can end it at any time.
 
 ## Set up v1
 
-1. Arrange registration of one dedicated HTTPS game origin and a game slug with REZICS. The slug
+1. Arrange [registration](player-services.md#enroll-a-browser-game) of one dedicated HTTPS game origin and a game slug with REZICS. The slug
    starts with a lowercase ASCII letter and contains up to 48 lowercase ASCII letters, digits and
    hyphens in total. Registration matches the exact scheme, host and port. Separate paths on a
    shared origin cannot isolate games. Every script on the admitted origin must be trusted.
@@ -16,7 +16,7 @@ in a first-party window and can end it at any time.
    JavaScript from your own origin. Pin the copy with your game release. It needs no dependencies,
    build step or network access at import time.
 3. Run the game as a top-level HTTPS page. Use a browser with ES modules, user activation,
-   popups and transferable message ports. The game must allow a cross-origin popup to retain its
+   popups, Fetch Metadata and transferable message ports. The game must allow a cross-origin popup to retain its
    opener. A policy such as `Cross-Origin-Opener-Policy: same-origin` breaks the handshake.
    Keep sensitive information out of the referrer. Framed games, shared hosting, local files,
    native binaries and cross-origin isolated builds that sever the opener are outside v1.
@@ -156,6 +156,47 @@ Handle `GameSaveError.code` in the game.
   timeout. Approval has a two-minute deadline and each request has 30 seconds. Timeout or a broken
   protocol ends the connection and rejects pending calls. A lost reply can follow a committed change.
   Review the cloud state before trying again. A new connection requires another player gesture.
+
+## A gamebook checkpoint
+
+A gamebook can use a slot for each playthrough. The example engine below starts with a fixed first
+passage and can reconstruct its state from stable choice IDs. It includes both a save format and a
+published edition. The slot revision still belongs to the entire game. The game can show a preview
+before replacing the current run.
+
+```js
+async function previewRun(saves, story) {
+  const { data, revision } = await saves.read('run-1');
+  if (data === null) return { revision, state: null };
+  const saved = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data));
+  if (saved?.format !== 1 || saved.edition !== story.edition ||
+      !Array.isArray(saved.choices) || saved.choices.length > 2048) {
+    throw new Error('Keep this save for a compatible edition.');
+  }
+  // Replay on a new state. The engine checks each available choice without running side effects.
+  let state = story.begin();
+  for (const id of saved.choices) {
+    if (typeof id !== 'string' || !story.canChoose(state, id)) throw new Error('Invalid story choice.');
+    state = story.advance(state, id);
+  }
+  if (state.passage !== saved.passage) throw new Error('The checkpoint does not match its choices.');
+  return { revision, state };
+}
+
+async function saveReviewedRun(saves, story, current, reviewedRevision) {
+  if (saves.access !== 'write') throw new Error('This connection is read-only.');
+  const { passage, choices } = current;
+  if (choices.length > 2048) throw new Error('This run needs a different checkpoint format.');
+  const checkpoint = { format: 1, edition: story.edition, passage, choices };
+  const bytes = new TextEncoder().encode(JSON.stringify(checkpoint));
+  return saves.write('run-1', bytes, reviewedRevision);
+}
+```
+
+Here `story` is the game's own engine. Use the same player gesture and connection handling as in the
+[score example](#example). Keep the local run if parsing, validation or the write fails. A game with
+random choices or generated passages needs its own replay inputs or a validated snapshot. Narrata
+retains its own publication checks, execution state and resume rules.
 
 ## Data and compatibility
 

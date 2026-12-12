@@ -24,9 +24,10 @@ requirements. Both start with networking off. A grant shares the host network fo
 local services. Neither provides a separate Internet-only mode. Normal play and publisher websites
 keep their existing behavior.
 
-Use the [local backup history](saves.md) offline. For an ordinary local game, review a [suggested save location](save-discovery.md)
-or choose the dedicated folder manually. Link the exact installation to a [portable profile](cloud-sync.md) and choose a snapshot. Upload
-only that backup. On another computer import into local history, preview the destination and restore with
+Use the [local backup history](saves.md) offline. For an ordinary local game, review a
+[suggested save location](save-discovery.md) or choose the dedicated folder manually. Link the
+exact installation to a [portable profile](cloud-sync.md) and choose a snapshot. Upload only that
+backup. On another computer import into local history, preview the destination and restore with
 the game closed. Preserve conflicting versions. A Subject alone never selects a target. Keep programs,
 credentials, unrelated files and local path names out of portable metadata.
 
@@ -39,10 +40,12 @@ access. The game does not receive the player's identity, cookies, platform crede
 Use an exact registered origin, a live player session and a dedicated account permission. Keep the
 feature closed without configuration and admission. A shared hosting origin cannot distinguish its
 publishers and must not be enrolled. Users can inspect and erase their game's data independently of
-permission to run it. On a conflict the SDK reports a stale revision. The game keeps the local attempt while the cloud retains the newer state.
+permission to run it. On a conflict the SDK reports a stale revision. The game keeps the local
+attempt while the cloud retains the newer state.
 
-Game developers can use the same slot operations for different engines. The engine owns serialization
-and compatibility. Narrata keeps its checked executions, publication and cursor semantics. The
+Game developers can use the same slot operations for different engines, including a
+[gamebook checkpoint](game-save-sdk.md#a-gamebook-checkpoint). The engine owns serialization and
+compatibility. Narrata keeps its checked executions, publication and cursor semantics. The
 [interactive Book reader](../../apps/web/src/narrata/README.md) remains independently available.
 
 ## Enroll a browser game
