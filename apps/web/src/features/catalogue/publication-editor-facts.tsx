@@ -21,8 +21,9 @@ import {
 } from './publication-editor-guidance';
 import { publicationTarget, type PublicationProfile } from './publication-editor';
 
-const actionClassName = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center';
-const selectClassName = 'w-full min-w-0 max-w-full';
+const actionClassName = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center';
+const selectClassName =
+  'min-h-11 w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:min-w-0';
 const labelClassName = 'min-w-0 max-w-full flex-wrap [overflow-wrap:anywhere]';
 const linkClassName = 'inline-flex max-w-full items-center underline [overflow-wrap:anywhere]';
 
@@ -325,19 +326,18 @@ export function PublicationFacts({
     );
   return (
     <>
-      <ContentItemFrame as="div" className="min-w-0 p-4 sm:p-6">
+      <ContentItemFrame as="div" className="min-w-0 rounded-none border-t border-border bg-transparent pt-5">
         <FieldSet disabled={disabled} className="min-w-0 gap-3">
           <FieldLegend className="max-w-full">
             <ContentItemHeading level={3} className="text-xl font-semibold [overflow-wrap:anywhere]">
               {m.publication_work_link({}, o)}
             </ContentItemHeading>
           </FieldLegend>
-          <p className="text-sm text-muted-foreground">{workTitle || m.subject_value_unlabelled({}, o)}</p>
-          <p className="text-sm font-mono [overflow-wrap:anywhere]">{work}</p>
           <section
             id={publicationWorkId(id)}
+            tabIndex={-1}
             data-publication-property={relation}
-            className="min-w-0 space-y-4 [overflow-wrap:anywhere]"
+            className="min-w-0 space-y-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
           >
             <StatementFields
               creation
@@ -352,7 +352,7 @@ export function PublicationFacts({
               valueControl={
                 <p id={controlId(publicationWorkId(id), 'fact', 'value')} className="text-sm">
                   {workTitle || m.subject_value_unlabelled({}, o)}
-                  <span className="ms-2 font-mono text-muted-foreground">{work}</span>
+                  <span className="mt-1 block font-mono text-xs text-muted-foreground">{work}</span>
                 </p>
               }
               partControl={partControl(publicationWorkId(id))}
@@ -373,7 +373,11 @@ export function PublicationFacts({
         const sectionId = publicationFactId(id, row.key);
         const withdrawn = unsupported(property);
         return (
-          <ContentItemFrame as="div" key={row.key} className="min-w-0 p-4 sm:p-6">
+          <ContentItemFrame
+            as="div"
+            key={row.key}
+            className="min-w-0 rounded-none border-t border-border bg-transparent pt-5"
+          >
             <FieldSet
               id={sectionId}
               data-publication-property={property}
@@ -438,7 +442,7 @@ export function PublicationFacts({
           </ContentItemFrame>
         );
       })}
-      <ContentItemFrame as="div" className="min-w-0 p-4 sm:p-6">
+      <ContentItemFrame as="div" className="min-w-0 rounded-none border-t border-border bg-transparent pt-5">
         <FieldSet disabled={disabled} className="min-w-0 flex-row flex-wrap items-end gap-3">
           <FieldLegend className="sr-only">{m.publication_field({}, o)}</FieldLegend>
           <Field className="min-w-0 basis-full sm:flex-1 sm:basis-64">
@@ -456,8 +460,12 @@ export function PublicationFacts({
                 <SelectGroup>
                   <SelectItem value={null}>{m.correction_choose({}, o)}</SelectItem>
                   {fields(currentProfile?.fields ?? profile.fields).map((property) => (
-                    <SelectItem key={property} value={property}>
-                      {name(property)}
+                    <SelectItem
+                      className="[&>span]:min-w-0 [&>span]:shrink [&>span]:whitespace-normal [overflow-wrap:anywhere]"
+                      key={property}
+                      value={property}
+                    >
+                      {name(property) || property}
                     </SelectItem>
                   ))}
                   {field && currentProfile && !currentProfile.fields.includes(field) && (

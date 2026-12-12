@@ -202,7 +202,7 @@ export function PersonalLibraryPage({
   delete clearStateView.state;
   const clearStateHref = shelfHref(locale, clearStateView);
   const typeLabel = page.typeLabel ?? m.library_type_unnamed();
-  const firstUse = shelfSummaryFirstUse(summary?.page, page, effectiveCursor);
+  const firstUse = entriesAdmitted && shelfSummaryFirstUse(summary?.page, page, effectiveCursor);
   const windowEmpty = Boolean(effectiveCursor || page.next || (!page.type && !page.state && !firstUse));
   const showFilterRecovery = !page.readState && page.entries.length === 0 && !windowEmpty && !firstUse;
   const heading = page.state
@@ -292,36 +292,40 @@ export function PersonalLibraryPage({
                 </Exposure>
               ) : null}
             </div>
-            <Exposure operation="library_entry.list">
-              <DisplayControls
-                compact
-                {...typeSearch}
-                {...(page.state ? { state: page.state } : {})}
-                locale={locale}
-                display={display}
-                {...(presentation ? { presentation } : {})}
-                {...(isCurrent ? { isCurrent } : {})}
-                tableAvailable={!page.readState && page.entries.length > 0}
-                {...(filterSort ? { filterSort } : {})}
-                {...(effectiveCursor ? { cursor: effectiveCursor } : {})}
-              />
-            </Exposure>
+            {!firstUse ? (
+              <Exposure operation="library_entry.list">
+                <DisplayControls
+                  compact
+                  {...typeSearch}
+                  {...(page.state ? { state: page.state } : {})}
+                  locale={locale}
+                  display={display}
+                  {...(presentation ? { presentation } : {})}
+                  {...(isCurrent ? { isCurrent } : {})}
+                  tableAvailable={!page.readState && page.entries.length > 0}
+                  {...(filterSort ? { filterSort } : {})}
+                  {...(effectiveCursor ? { cursor: effectiveCursor } : {})}
+                />
+              </Exposure>
+            ) : null}
           </div>
         </div>
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
           <h2 tabIndex={-1} id="tracked-entries-heading" className="text-lg font-semibold tracking-tight">
             {heading}
           </h2>
-          <SortControls
-            compact
-            locale={locale}
-            {...(page.state ? { state: page.state } : {})}
-            display={display}
-            sort={sort}
-            {...(presentation ? { presentation } : {})}
-            {...(isCurrent ? { isCurrent } : {})}
-            {...typeSearch}
-          />
+          {!firstUse ? (
+            <SortControls
+              compact
+              locale={locale}
+              {...(page.state ? { state: page.state } : {})}
+              display={display}
+              sort={sort}
+              {...(presentation ? { presentation } : {})}
+              {...(isCurrent ? { isCurrent } : {})}
+              {...typeSearch}
+            />
+          ) : null}
         </div>
         {page.cursorReset ? <p role="status">{m.library_sort_restarted()}</p> : null}
         {page.readState ? (
@@ -385,7 +389,11 @@ export function PersonalLibraryPage({
                 <ResultEmptyState
                   locale={locale}
                   title={m.library_entries_page_empty()}
-                  actions={windowControls?.first ? null : <EntriesFirstPage locale={locale} view={firstPage} />}
+                  actions={
+                    !effectiveCursor || windowControls?.first ? null : (
+                      <EntriesFirstPage locale={locale} view={firstPage} />
+                    )
+                  }
                 />
               ) : (
                 <EmptyState

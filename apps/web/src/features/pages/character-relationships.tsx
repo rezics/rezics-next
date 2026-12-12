@@ -202,7 +202,14 @@ export function CharacterRelationshipsGroups({
     streams: read.streams.filter((item) => streamKindGroup(item.kind) === group),
   }));
   return (
-    <div data-slot="character-relationships" className="space-y-6">
+    <div
+      data-slot="character-relationships"
+      className={
+        onSelectStream
+          ? 'min-w-0 space-y-3 [&_button]:min-h-11 [&_summary]:min-h-11 [&_summary]:py-3 [&_a]:min-h-11 [&_a]:inline-flex [&_a]:items-center [&_a]:underline-offset-4'
+          : 'space-y-6'
+      }
+    >
       <a
         className={`${characterRelationshipsLinkClass} text-xl`}
         lang={title.lang ?? undefined}
@@ -210,21 +217,35 @@ export function CharacterRelationshipsGroups({
       >
         {title.text || m.subject_value_unlabelled({}, o)}
       </a>
-      <CharacterRelationshipsUnavailable items={read.unavailable} locale={locale} />
-      <ul className="flex flex-wrap gap-2 text-sm">
-        {groups.map(({ group, streams }) =>
-          streams.length ? (
-            <li key={group} data-slot={`character-relationships-${group}`}>
-              {group === 'appearances'
-                ? m.character_relationships_appearances({}, o)
-                : group === 'voice'
-                  ? m.character_relationships_voice({}, o)
-                  : m.character_relationships_relations({}, o)}
-              {` (${streams.length})`}
-            </li>
-          ) : null,
-        )}
-      </ul>
+      {onSelectStream ? (
+        <details className="text-sm">
+          <DisclosureSummary className={`${characterRelationshipsSummaryClass} min-h-11 py-3`}>
+            {m.rw_relations_fields({}, o)}
+          </DisclosureSummary>
+          <div className="space-y-3 border-s-2 ps-4 text-muted-foreground">
+            <p>{m.character_relationships_intro({}, o)}</p>
+            <CharacterRelationshipsUnavailable items={read.unavailable} locale={locale} />
+          </div>
+        </details>
+      ) : (
+        <>
+          <CharacterRelationshipsUnavailable items={read.unavailable} locale={locale} />
+          <ul className="flex flex-wrap gap-2 text-sm">
+            {groups.map(({ group, streams }) =>
+              streams.length ? (
+                <li key={group} data-slot={`character-relationships-${group}`}>
+                  {group === 'appearances'
+                    ? m.character_relationships_appearances({}, o)
+                    : group === 'voice'
+                      ? m.character_relationships_voice({}, o)
+                      : m.character_relationships_relations({}, o)}
+                  {` (${streams.length})`}
+                </li>
+              ) : null,
+            )}
+          </ul>
+        </>
+      )}
       {read.independentlyUnreadable && (
         <p role="status">
           {m.character_relationships_endpoint_unreadable({ stream: read.independentlyUnreadable.key }, o)}
@@ -248,21 +269,65 @@ export function CharacterRelationshipsGroups({
               }))}
               onValueChange={(value) => value !== null && onSelectStream?.(value)}
             >
-              <SharedSelect.SelectTrigger id={streamId} className="min-w-0 max-w-full">
+              <SharedSelect.SelectTrigger
+                id={streamId}
+                className={
+                  onSelectStream
+                    ? 'min-w-0 w-full max-w-full whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:whitespace-normal'
+                    : 'min-w-0 max-w-full'
+                }
+              >
                 <SharedSelect.SelectValue />
               </SharedSelect.SelectTrigger>
               <SharedSelect.SelectContent>
-                <SharedSelect.SelectGroup>
-                  {read.streams.map((item) => (
-                    <SharedSelect.SelectItem key={item.key} value={item.key} lang={item.label.lang ?? undefined}>
-                      {`${kindMessage(item.kind, locale)} · ${item.label.text || m.subject_value_unlabelled({}, o)}`}
-                    </SharedSelect.SelectItem>
-                  ))}
-                </SharedSelect.SelectGroup>
+                {onSelectStream ? (
+                  groups.map(
+                    ({ group, streams }) =>
+                      streams.length > 0 && (
+                        <SharedSelect.SelectGroup key={group} data-slot={`character-relationships-${group}`}>
+                          <SharedSelect.SelectLabel>
+                            {group === 'appearances'
+                              ? m.character_relationships_appearances({}, o)
+                              : group === 'voice'
+                                ? m.character_relationships_voice({}, o)
+                                : m.character_relationships_relations({}, o)}
+                          </SharedSelect.SelectLabel>
+                          {streams.map((item) => (
+                            <SharedSelect.SelectItem
+                              key={item.key}
+                              value={item.key}
+                              className="min-w-0 whitespace-normal wrap-anywhere [&>span]:min-w-0 [&>span]:shrink [&>span]:whitespace-normal"
+                            >
+                              <span lang={item.label.lang ?? undefined}>
+                                {item.label.text || m.subject_value_unlabelled({}, o)}
+                              </span>
+                              {' · '}
+                              {item.direction === 'forward'
+                                ? m.character_relationships_direction_forward({}, o)
+                                : m.character_relationships_direction_inverse({}, o)}
+                            </SharedSelect.SelectItem>
+                          ))}
+                        </SharedSelect.SelectGroup>
+                      ),
+                  )
+                ) : (
+                  <SharedSelect.SelectGroup>
+                    {read.streams.map((item) => (
+                      <SharedSelect.SelectItem key={item.key} value={item.key} lang={item.label.lang ?? undefined}>
+                        {`${kindMessage(item.kind, locale)} · ${item.label.text || m.subject_value_unlabelled({}, o)}`}
+                      </SharedSelect.SelectItem>
+                    ))}
+                  </SharedSelect.SelectGroup>
+                )}
               </SharedSelect.SelectContent>
             </SharedSelect.Select>
           </Field>
-          <p ref={sliceStatus} role="status" tabIndex={-1}>
+          <p
+            className={onSelectStream ? 'text-sm text-muted-foreground' : undefined}
+            ref={sliceStatus}
+            role="status"
+            tabIndex={-1}
+          >
             {m.character_relationships_slice({}, o)}{' '}
             {read.count &&
               m.character_relationships_count(
@@ -278,7 +343,13 @@ export function CharacterRelationshipsGroups({
           {!read.caughtUp && <p role="status">{m.character_relationships_pending({}, o)}</p>}
           {returnChanged && <p role="status">{m.character_relationships_return_changed({}, o)}</p>}
           {!read.rows.length && !read.independentlyUnreadable && <p>{m.character_relationships_empty({}, o)}</p>}
-          <ul>
+          <ul
+            className={
+              onSelectStream
+                ? 'divide-y divide-border [&>li]:scroll-mt-24 [&>li[data-selected]]:border-s-2 [&>li[data-selected]]:border-primary [&>li[data-selected]]:ps-3'
+                : undefined
+            }
+          >
             {read.rows.map((row, index) => {
               const vanished = !row.summary;
               const selected = selectedWork === row.holder;
@@ -309,6 +380,7 @@ export function CharacterRelationshipsGroups({
                   {stream.kind === 'appearance' && onSelectWork && (
                     <Button
                       className={characterRelationshipsActionClass}
+                      disabled={busy}
                       variant={selected ? 'default' : 'outline'}
                       aria-pressed={selected}
                       onClick={() => onSelectWork(selected ? undefined : row.holder)}

@@ -65,7 +65,7 @@ const target: RealmBanTarget = {
     id: accountId,
     kind: 'actor',
     state: 'active',
-    handle: 'river',
+    handle: 'river-current',
     displayName: 'River 林',
     movedTo: 'river-current',
     automated: false,
@@ -155,6 +155,7 @@ async function click(label: string, scope: ParentNode = host) {
 async function edit(tag: 'input' | 'textarea', value: string) {
   const node = host.querySelector(tag);
   if (!node) throw new Error(`Missing ${tag}`);
+  node.closest('details')!.open = true;
   await act(async () => {
     const prototype = tag === 'input' ? window.HTMLInputElement.prototype : window.HTMLTextAreaElement.prototype;
     Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(node, value);
@@ -178,7 +179,7 @@ function disclosedAccount(scope: ParentNode, expected: string) {
   expect(fact).toBeDefined();
   expect(fact?.tagName).toBe('DD');
   expect(fact?.textContent).toBe(expected);
-  expect(fact?.closest('details, [hidden], [aria-hidden="true"]')).toBeNull();
+  expect(fact?.closest('details:not([open]), [hidden], [aria-hidden="true"]')).toBeNull();
   return fact!;
 }
 function listedAccount(expected: string) {
@@ -204,11 +205,20 @@ function confirmation(label: string) {
   return group;
 }
 function receipt(heading: string) {
-  const outcome = host.querySelector('[data-slot="realm-ban-outcome"][role="status"]');
+  const outcome = [...host.querySelectorAll('[data-slot="realm-ban-outcome"][role="status"]')].find(
+    (node) => node.querySelector('h3')?.textContent === heading,
+  );
   expect(outcome?.querySelector('h3')?.textContent).toBe(heading);
   expect(outcome?.getAttribute('aria-labelledby')).toBe(outcome?.querySelector('h3')?.id);
   if (!outcome) throw new Error('The native outcome must have a heading and a status role.');
   return outcome;
+}
+function disclosedModerator(scope: ParentNode) {
+  const moderator = [...scope.querySelectorAll('dt')].find(
+    (label) => label.textContent === m.realm_bans_details_moderator(),
+  )?.nextElementSibling;
+  expect(moderator?.textContent).toBe(actor);
+  expect(moderator?.querySelector('a')).toBeNull();
 }
 function preciseDate(scope: ParentNode, date = suppliedAt) {
   const time = scope.querySelector('time');
@@ -249,7 +259,7 @@ test('human rows and ban/lifted receipts disclose exact identity, full reason an
   preciseDate(previousRow);
   expect(source.reads).toEqual([]);
   expect(source.lookups).toEqual([]);
-  expect(host.textContent).not.toContain(actor);
+  disclosedModerator(previousRow);
   expect(host.textContent).not.toContain('opaque-continuation');
   await click(m.realm_bans_unban(), previousRow);
   const unban = confirmation(m.realm_bans_unban_confirm());
@@ -257,7 +267,9 @@ test('human rows and ban/lifted receipts disclose exact identity, full reason an
   expect(button(m.realm_bans_confirm(), unban)).not.toBe(button(m.realm_bans_cancel(), unban));
   expect(button(m.realm_bans_unban(), previousRow).closest('button')).not.toBe(button(m.realm_bans_confirm(), unban));
   await click(m.realm_bans_cancel(), unban);
-  expect(host.querySelector('[role="group"]')).toBeNull();
+  expect(unban.isConnected).toBe(false);
+  expect(previousRow.querySelector('[role="group"][aria-labelledby]')).toBeNull();
+  expect(previousRow.textContent).not.toContain(m.realm_bans_confirm());
   expect(protectedUnload()).toBe(false);
   expect(source.writes).toHaveLength(0);
 
@@ -297,9 +309,10 @@ test('human rows and ban/lifted receipts disclose exact identity, full reason an
   disclosedAccount(banned, accountId);
   expect(banned.textContent).toContain(fullReason);
   preciseDate(banned);
-  expect(banned.textContent).toContain(m.realm_bans_active());
+  expect(banned.textContent).toContain(m.realm_bans_receipt_previous());
+  expect(banned.textContent).not.toContain(m.realm_bans_active());
   expect(banned.textContent).toContain(m.realm_bans_removal_pending());
-  expect(host.textContent).not.toContain(actor);
+  disclosedModerator(banned);
   expect(host.textContent).not.toContain(realmId);
   expect(host.textContent).not.toContain('private-removal-reference');
 
@@ -316,7 +329,12 @@ test('human rows and ban/lifted receipts disclose exact identity, full reason an
   expect(source.reads).toEqual([undefined, undefined]);
   const lifted = receipt(m.realm_bans_details_lifted_heading());
   disclosedAccount(lifted, accountId);
-  expect(lifted.textContent).toContain(m.realm_bans_lifted());
+  expect(lifted.textContent).toContain(m.realm_bans_receipt_previous());
+  expect(lifted.textContent).not.toContain(m.realm_bans_lifted());
+  expect(host.textContent).toContain(m.realm_bans_empty());
+  expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]')).toHaveLength(2);
+  expect(receipt(m.realm_bans_details_banned_heading())).toBe(banned);
+  expect(banned.textContent).toContain(m.realm_bans_removal_pending());
   expect(lifted.querySelector('time')).toBeNull();
 });
 

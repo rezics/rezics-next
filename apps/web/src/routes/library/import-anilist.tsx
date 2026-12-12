@@ -1,3 +1,4 @@
+import { AdmittedImportSources } from '../../library/personal-list-import/admitted-sources';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { hasKernelOrigin, kernelClient, preparePrivatePage } from '../../kernel/client';
@@ -32,5 +33,9 @@ function AniListImportRoute() {
   const { available } = Route.useLoaderData();
   const admitted = useOperation('library_import_anilist.preview');
   if (!available || !admitted) return <AniListUnavailable />;
-  return <PersonalAniListImportPage />;
+  return (
+    <AdmittedImportSources current="anilist">
+      <PersonalAniListImportPage />
+    </AdmittedImportSources>
+  );
 }

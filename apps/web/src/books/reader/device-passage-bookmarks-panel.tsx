@@ -1,5 +1,5 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { Bookmark, Trash2 } from 'lucide-react';
+import { MonitorSmartphone, ChevronDown, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -16,7 +16,7 @@ import {
 import { passageBookmarkNameLimit, type PassageBookmarkChapter } from './passage-bookmarks';
 import type { BookChapterPage } from './source';
 
-const bookmarkActionClassName = 'h-auto min-h-8 max-w-full py-1 text-start wrap-anywhere whitespace-normal';
+const bookmarkActionClassName = 'h-auto min-h-11 max-w-full py-1 sm:min-h-8 text-start wrap-anywhere whitespace-normal';
 
 export function DevicePassageBookmarks({
   chapter,
@@ -205,22 +205,25 @@ export function DevicePassageBookmarks({
     <>
       <NativeDisclosure
         ref={controls}
-        className="rounded-md bg-background"
+        className="max-w-full bg-background open:basis-full [&>summary]:px-1 [&>summary]:no-underline"
         onToggle={(event) => {
           if (event.currentTarget.open) void access();
         }}
         label={
           <span className="flex min-w-0 items-center gap-2">
-            <Bookmark aria-hidden="true" className="size-4 shrink-0" />
+            <MonitorSmartphone aria-hidden="true" className="size-4 shrink-0" />
             <span className="min-w-0">{m.book_reader_bookmarks_device_only({}, options)}</span>
+            <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/disclosure:rotate-180" />
           </span>
         }
       >
-        <div aria-busy={busy} className="grid max-h-48 min-w-0 grid-cols-1 gap-2 overflow-y-auto">
+        <div aria-busy={busy} className="grid min-w-0 grid-cols-1 gap-2">
+          <p className="text-sm text-muted-foreground">{m.rw_reader_device_scope({}, options)}</p>
           <form className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={save}>
             <label className="grid min-w-0 flex-[1_1_10ch] gap-1 text-sm">
               {m.book_reader_bookmarks_name({}, options)}
               <Input
+                className="min-h-11 sm:min-h-9"
                 value={name}
                 maxLength={passageBookmarkNameLimit}
                 onChange={(event) => setName(event.target.value)}
@@ -229,6 +232,7 @@ export function DevicePassageBookmarks({
             <label className="grid min-w-0 flex-[1_1_10ch] gap-1 text-sm">
               {m.book_reader_quotation_label({}, options)}
               <Input
+                className="min-h-11 sm:min-h-9"
                 value={quotation}
                 maxLength={quotationLengthLimit}
                 onChange={(event) => {
@@ -285,7 +289,7 @@ export function DevicePassageBookmarks({
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className="h-auto min-w-0 justify-start whitespace-normal break-all text-start"
+                    className="h-auto min-h-11 min-w-0 flex-wrap justify-start whitespace-normal wrap-anywhere text-start sm:min-h-8"
                     disabled={busy}
                     onClick={() => open(address)}
                   >
@@ -300,7 +304,7 @@ export function DevicePassageBookmarks({
                     type="button"
                     size="icon"
                     variant="ghost"
-                    className="shrink-0"
+                    className="size-11 shrink-0 sm:size-9"
                     disabled={busy}
                     aria-label={m.book_reader_bookmarks_remove({ name }, options)}
                     onClick={() => void access({ kind: 'remove', id })}

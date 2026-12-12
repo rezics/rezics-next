@@ -44,7 +44,12 @@ test('catalogue selectors, chips and recovery use Type in all eight launch local
     ) as Record<string, string>;
     expect(messages.home_kind_label, locale).toBe(label);
     for (const key of keys) {
-      const text = messages[key]?.trim() ?? '';
+      let text = messages[key]?.trim() ?? '';
+      // Test the visible wording with example selection labels in place of the interpolation name.
+      if (key === 'search_kind_navigation_selected') {
+        expect(text.match(/\{kinds\}/g), locale).toHaveLength(1);
+        text = text.replace('{kinds}', 'A, B');
+      }
       expect(text, `${locale}: ${key}`).not.toBe('');
       expect(text, `${locale}: ${key}`).not.toMatch(kind);
       expect(text, `${locale}: ${key}`).toMatch(type);

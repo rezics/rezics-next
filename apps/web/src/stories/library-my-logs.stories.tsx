@@ -85,8 +85,11 @@ export const NewestPage: Story = {
     let list = await canvas.findByRole('list', { name: m.library_logs_heading() });
     let first = within(list).getAllByRole('listitem')[0]!;
     expect(first.querySelector('time')?.getAttribute('datetime')).toBe(supplied.publishedAt);
-    await userEvent.click(first.querySelector('summary')!);
-    await expect(await within(first).findByText(supplied.note!)).toBeVisible();
+    const summary = first.querySelector('summary')!;
+    summary.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await within(first).findByText(supplied.note!, { selector: 'p' })).toBeVisible();
+    await expect(within(summary).getByText(m.library_progress_log_reader_collapse_note())).toBeVisible();
     await userEvent.click(canvas.getByRole('link', { name: m.library_my_logs_next() }));
     await canvas.findByText(m.library_subject_unavailable());
     await userEvent.click(canvas.getByRole('link', { name: m.library_my_logs_next() }));
@@ -106,7 +109,9 @@ export const NewestPage: Story = {
     await expect(canvas.getByRole('heading', { name: m.library_logs_note() })).toBeVisible();
     await expect(await canvas.findByText(supplied.note!)).toBeVisible();
     const dates = canvas.getByRole('region', { name: m.library_logs_dates() });
-    expect(dates.querySelector(`time[datetime="${supplied.publishedAt}"]`)).not.toBeNull();
+    const published = dates.querySelector(`time[datetime="${supplied.publishedAt}"]`);
+    await expect(published).toBeVisible();
+    await expect(published?.textContent).toBe(fullDateTime(supplied.publishedAt, getLocale()));
     const subject = await canvas.findByRole('link', { name: 'Kokoro' });
     expect(subject.getAttribute('href')).toContain('/subjects/');
   },

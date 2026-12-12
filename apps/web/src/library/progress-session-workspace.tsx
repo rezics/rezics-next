@@ -1,6 +1,5 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { BottomSheet } from '@rezics/ui/bottom-sheet';
-import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
@@ -55,35 +54,39 @@ export function ProgressSessionWorkspace({
   }, [editing, taskOpenerRef]);
 
   return (
-    <article className="max-w-4xl space-y-8 text-foreground">
-      <header className="space-y-6">
-        <PageHeading>{m.library_progress_heading()}</PageHeading>
-        {returnControls}
+    <article className="@container/session mx-auto min-w-0 max-w-6xl space-y-6 text-foreground [overflow-wrap:anywhere]">
+      <header className="space-y-4">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-5 border-b pb-3">
+          <PageHeading className="text-xl sm:text-2xl">{m.library_progress_heading()}</PageHeading>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4">{returnControls}</div>
+        </div>
         {identity}
+        <section aria-labelledby={taskHeadingId} className="min-w-0 space-y-3">
+          <h2 ref={taskHeadingRef} id={taskHeadingId} tabIndex={-1} className="sr-only focus:not-sr-only">
+            {taskHeading}
+          </h2>
+          {taskStatus}
+          <div className="flex min-w-0 flex-wrap items-center gap-2 [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal">
+            {taskActions}
+          </div>
+        </section>
       </header>
 
-      <section aria-labelledby={taskHeadingId} className="space-y-4">
-        <h2 ref={taskHeadingRef} id={taskHeadingId} tabIndex={-1} className="text-xl font-semibold">
-          {taskHeading}
-        </h2>
-        {taskStatus}
-        <div className="flex flex-wrap items-center gap-2">{taskActions}</div>
-      </section>
-
-      {secondary ? <section className="space-y-6">{secondary}</section> : null}
-
-      <div className="space-y-8">
-        {changes}
-        {units}
-        {logs}
+      <div className="grid min-w-0 items-start gap-7 @min-[56rem]/session:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        {secondary ? <section className="min-w-0 space-y-4">{secondary}</section> : null}
+        <div className="min-w-0 space-y-5 divide-y border-t pt-4 [&>section+section]:pt-5">
+          {changes}
+          {units}
+        </div>
       </div>
+      {logs ? <div className="min-w-0 space-y-5">{logs}</div> : null}
 
       {editing ? (
         phone ? (
           <BottomSheet open={editing} onOpenChange={onEditorOpenChange} title={m.library_progress_update()}>
             <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
             {alert ? (
-              <p role="alert" className="rounded-lg border border-border bg-card p-3">
+              <p role="alert" className="border-s-2 border-destructive ps-3">
                 {alert}
               </p>
             ) : null}
@@ -95,7 +98,7 @@ export function ProgressSessionWorkspace({
               <DialogTitle>{m.library_progress_update()}</DialogTitle>
               <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
               {alert ? (
-                <p role="alert" className="rounded-lg border border-border bg-card p-3">
+                <p role="alert" className="border-s-2 border-destructive ps-3">
                   {alert}
                 </p>
               ) : null}

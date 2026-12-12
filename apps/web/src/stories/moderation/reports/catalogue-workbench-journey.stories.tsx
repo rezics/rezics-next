@@ -79,6 +79,12 @@ export const ExactCaseAndReturn: Story = {
     await expect(location().pathname).toBe('/moderation/catalogue');
     await expect(location().searchParams.get('reportId')).toBe(selectedCatalogueReport.id);
 
+    await expect(canvas.queryByRole('navigation', { name: m.moderation_reports_tab() })).toBeNull();
+    const back = canvas.getByRole('link', { name: m.moderation_workbench_history_return() });
+    const returnUrl = new URL(back.getAttribute('href')!, window.location.origin);
+    await expect(returnUrl.searchParams.get('cursor')).toBe(catalogueWorkbenchCursor);
+    await expect(returnUrl.searchParams.get('order')).toBe('oldest');
+    await expect(returnUrl.searchParams.has('reportId')).toBe(false);
     router.history.back();
     await expect(await canvas.findByRole('link', { name: selected })).toBeVisible();
     await expect(canvas.getByRole('link', { name: earlier })).toBeVisible();
@@ -92,5 +98,11 @@ export const ExactCaseAndReturn: Story = {
     const reopened = await canvas.findByRole('article', { name: m.moderation_queue_submission() });
     await expect(within(reopened).getByText(selectedCatalogueReport.evidence, { exact: true })).toBeVisible();
     await expect(location().searchParams.get('reportId')).toBe(selectedCatalogueReport.id);
+    const returnLink = canvas.getByRole('link', { name: m.moderation_workbench_history_return() });
+    returnLink.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('link', { name: selected })).toBeVisible();
+    await expect(location().searchParams.get('cursor')).toBe(catalogueWorkbenchCursor);
+    await expect(location().searchParams.get('order')).toBe('oldest');
   },
 };

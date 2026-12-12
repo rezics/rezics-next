@@ -347,7 +347,8 @@ test('presentation editing and published preview put draft meaning first and kee
     }),
   );
   const editorText = textOutsideDisclosures(editorHtml);
-  expect(editorText).toContain(m.presentation_editor_draft_summary());
+  expect(editorText).toContain(m.curation_basis({ head: 17 }));
+  expect(editorText).toContain(m.rw_editions_edit_view());
   expect(editorText).toContain(m.curation_saved());
   expect(editorText).toContain(m.curation_publish());
   expect(editorText).toContain(m.curation_view_discard());

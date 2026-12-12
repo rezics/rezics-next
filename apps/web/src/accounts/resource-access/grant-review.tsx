@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { AccessSnapshot, Change, Grant } from './data';
 import { resourceName } from './owner-transfer.tsx';
@@ -18,14 +19,18 @@ function nativeDate(value: string) {
 
 export function PermissionExpansion({ actions }: { actions: readonly string[] }) {
   return actions.length ? (
-    <ul className="grid gap-2">
+    <ul className="grid min-w-0 gap-3">
       {actions.map((identifier, index) => {
         const permission = permissionPresentation(identifier);
         return (
           <li key={`${identifier}:${index}`} className="min-w-0">
-            <p className="font-medium">{permission.label}</p>
-            <p className="text-sm text-muted-foreground">{permission.effect}</p>
-            <code className="break-all text-xs text-muted-foreground">{permission.identifier}</code>
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+              <span className="font-medium">{permission.label}</span>
+              <code className="break-all text-xs text-muted-foreground">{permission.identifier}</code>
+            </div>
+            {permission.label === m.access_permission_unknown() && (
+              <p className="text-sm text-muted-foreground">{permission.effect}</p>
+            )}
           </li>
         );
       })}
@@ -52,7 +57,9 @@ export function GrantContents({
           <code className="break-all text-xs text-muted-foreground">{presentedRole.identifier}</code>
         </div>
       ) : null}
-      <p className="text-sm font-medium">{kind === 'role' ? m.access_review_expansion() : m.access_action()}</p>
+      {kind === 'role' && actions.length > 0 && (
+        <p className="text-sm text-muted-foreground">{m.access_review_expansion()}</p>
+      )}
       <PermissionExpansion actions={actions} />
     </div>
   );
@@ -121,6 +128,8 @@ export function GrantReview({
   onBack(): void;
   onConfirm(): void;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => heading.current?.focus(), []);
   const actor = page.identities.find((identity) => identity.id === page.authority.accountId);
   const principal = page.authority.principalId
     ? page.identities.find((identity) => identity.id === page.authority.principalId)
@@ -142,14 +151,19 @@ export function GrantReview({
   const proposedValid = change.valid;
 
   return (
-    <section aria-labelledby="access-review-heading" className="space-y-4 rounded-xl bg-muted/40 p-4 sm:p-6">
+    <section aria-labelledby="access-review-heading" className="min-w-0 space-y-5 wrap-anywhere">
       <header className="space-y-1">
-        <h3 id="access-review-heading" className="text-lg font-semibold">
+        <h3
+          ref={heading}
+          tabIndex={-1}
+          id="access-review-heading"
+          className="scroll-mt-24 text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+        >
           {m.access_review_title()}
         </h3>
         <p className="text-sm text-muted-foreground">{m.access_review_description()}</p>
       </header>
-      <dl className="grid gap-3 [overflow-wrap:anywhere] sm:grid-cols-2">
+      <dl className="grid min-w-0 gap-4 text-sm [overflow-wrap:anywhere] @2xl:grid-cols-2 [&_code]:select-all [&_code]:break-all [&_code]:text-xs [&_code]:text-muted-foreground">
         <div>
           <dt className="font-medium">{m.access_resource()}</dt>
           <dd>{resourceName(page)}</dd>
@@ -162,11 +176,22 @@ export function GrantReview({
           <dd>
             <code>{page.authority.accountId}</code>
           </dd>
-          {page.authority.principalId ? <dd>{m.access_delegated_by({ name: principalName })}</dd> : null}
+          {page.authority.principalId && (
+            <>
+              <dd>{m.access_delegated_by({ name: principalName })}</dd>
+              <dd>
+                <code>{page.authority.principalId}</code>
+              </dd>
+            </>
+          )}
         </div>
-        <div className="sm:col-span-2">
+        <div className="col-span-full">
           <dt className="font-medium">{recipientKind}</dt>
-          <dd>{recipientLabel}</dd>
+          {change.subject.kind === 'active_accounts' ? (
+            <dd>{m.access_active_accounts_description()}</dd>
+          ) : (
+            <dd className="text-base font-semibold">{recipientLabel}</dd>
+          )}
           {recipientId ? (
             <dd>
               <code>{recipientId}</code>
@@ -174,7 +199,7 @@ export function GrantReview({
           ) : null}
         </div>
       </dl>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid min-w-0 gap-5 @2xl:grid-cols-2">
         {grant ? (
           <GrantValue
             label={m.access_review_current()}
@@ -202,7 +227,7 @@ export function GrantReview({
           endsAt={nativeDate(endsAt)}
         />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4 [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal">
         <Button type="button" variant="outline" onClick={onBack}>
           {m.access_review_edit()}
         </Button>

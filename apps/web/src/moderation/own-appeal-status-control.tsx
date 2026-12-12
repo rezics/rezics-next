@@ -55,7 +55,7 @@ export function OwnAppealStatusControl({
     <div aria-busy={result === 'loading'} className="space-y-2">
       <Button
         type="button"
-        className={moderationControl}
+        className={`${moderationControl} min-h-11 wrap-anywhere`}
         variant="outline"
         disabled={result === 'loading'}
         onClick={() => void check()}

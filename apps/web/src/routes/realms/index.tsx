@@ -20,6 +20,8 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 
 export const Route = createFileRoute('/realms/')({
+  // A cursor change keeps the inventory visit mounted while the next private caller takes ownership.
+  staticData: { publicCache: false, readingWindowSearch: /^cursor$/ },
   beforeLoad: async (context) => ({ sessionAccess: await requirePrivatePageAccess(context) }),
   validateSearch: (search: Record<string, unknown>) =>
     typeof search.cursor === 'string' && search.cursor ? { cursor: search.cursor } : {},

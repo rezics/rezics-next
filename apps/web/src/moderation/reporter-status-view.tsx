@@ -30,12 +30,13 @@ import { browserObservation } from '../reader/lifetime/index';
 import type { ReporterStatus } from './reporter-status-model';
 import { csrfHeaders } from '../threads/composer';
 import { ModerationReference } from './presentation';
+import { ReportTime, submittedReason } from './report-submission';
 
 type RetryActivation = { keyboard: boolean; source: HTMLButtonElement };
 type Retry = (activation?: RetryActivation) => void | Promise<void>;
 type Withdrawal = { submit: () => void | Promise<void>; pending: boolean; failed: boolean };
 
-const statusControl = 'h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere';
+const statusControl = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
 const statusHeading =
   'text-2xl font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-3xl';
 
@@ -49,12 +50,12 @@ export function ReporterStatusPage(
 ) {
   return (
     <section
-      className="mx-auto w-full max-w-4xl break-words px-4 py-6 sm:px-6 sm:py-10"
+      className="mx-auto w-full min-w-0 max-w-4xl wrap-anywhere py-3 sm:py-6"
       aria-labelledby="reporter-status-heading"
       aria-busy={'state' in props && props.state === 'loading'}
     >
-      <div className="space-y-7">
-        <div className="border-b pb-5">
+      <div className="space-y-4">
+        <div>
           <a
             href={props.returnHref ?? localizeHref('/inbox')}
             data-reporter-history-return={props.returnHref ? '' : undefined}
@@ -72,7 +73,7 @@ export function ReporterStatusPage(
               event.preventDefault();
               void props.onReturn();
             }}
-            className="inline-flex max-w-full items-center gap-2 text-sm font-medium whitespace-normal text-muted-foreground underline-offset-4 wrap-anywhere hover:text-foreground hover:underline"
+            className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-sm text-sm font-medium whitespace-normal text-muted-foreground underline-offset-4 wrap-anywhere hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           >
             <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
             {props.returnHref ? m.reporter_history_return() : m.reporter_status_back()}
@@ -356,13 +357,7 @@ export function ReporterStatusView({
   onRefresh?: Retry;
   withdrawal?: Withdrawal;
 }) {
-  const reason = {
-    off_topic: m.report_off_topic,
-    inappropriate: m.report_inappropriate,
-    spam: m.report_spam,
-    illegal: m.report_illegal,
-    other: m.report_other,
-  }[report.reason]();
+  const reason = submittedReason(report.reason);
   const status =
     report.outcome === 'actioned'
       ? { label: m.moderation_actioned(), explanation: m.reporter_status_actioned_explanation(), icon: CircleCheck }
@@ -385,20 +380,24 @@ export function ReporterStatusView({
     realm: m.reporter_status_realm,
   }[report.target.kind]();
   return (
-    <article className="space-y-8 break-words" aria-labelledby="reporter-status-heading">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 space-y-4">
-          <h1 id="reporter-status-heading" tabIndex={-1} className={statusHeading}>
-            {m.reporter_status_heading()}
-          </h1>
-          <Badge
-            variant={report.outcome === 'actioned' ? 'default' : 'secondary'}
-            className="h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere"
-          >
-            <StatusIcon aria-hidden="true" />
-            {status.label}
-          </Badge>
-          <p className="max-w-prose text-base leading-7 text-muted-foreground">{status.explanation}</p>
+    <article className="space-y-6 wrap-anywhere" aria-labelledby="reporter-status-heading">
+      <header className="grid min-w-0 items-start gap-4 border-b pb-6 md:grid-cols-[minmax(0,1fr)_fit-content(40%)]">
+        <div className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <h1 id="reporter-status-heading" tabIndex={-1} className={statusHeading}>
+              {m.reporter_status_heading()}
+            </h1>
+            <Badge
+              variant={report.outcome === 'actioned' ? 'default' : 'secondary'}
+              className="h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere"
+            >
+              <StatusIcon aria-hidden="true" />
+              {status.label}
+            </Badge>
+          </div>
+          <p className="max-w-prose text-base leading-7" aria-live="polite">
+            {status.explanation}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {onRefresh ? (
@@ -417,78 +416,92 @@ export function ReporterStatusView({
           ) : null}
         </div>
       </header>
-      <section aria-labelledby="reporter-status-timeline" className="space-y-4">
-        <ContentItemHeading id="reporter-status-timeline" level={2} className="text-xl font-semibold">
-          {m.reporter_status_timeline()}
-        </ContentItemHeading>
-        <ol aria-label={m.reporter_status_timeline()} className="grid gap-5 sm:grid-cols-2">
-          <li className="flex gap-3">
-            <Check className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
-            <div className="min-w-0 space-y-1">
-              <p className="font-medium">{m.reporter_status_submitted()}</p>
-              <p className="text-sm leading-6 text-muted-foreground">
-                <ReportTime instant={report.createdAt} />
+      <div className="grid min-w-0 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(13rem,0.54fr)] md:gap-9">
+        <section
+          aria-labelledby="reporter-status-timeline"
+          className="min-w-0 space-y-4 md:col-start-2 md:row-start-1 md:border-s md:ps-6"
+        >
+          <ContentItemHeading id="reporter-status-timeline" level={2} className="text-base font-semibold">
+            {m.reporter_status_timeline()}
+          </ContentItemHeading>
+          <ol aria-label={m.reporter_status_timeline()} className="grid gap-5 sm:grid-cols-2 md:grid-cols-1">
+            <li className="relative flex gap-3 after:absolute after:start-2.5 after:top-7 after:-bottom-4 after:border-s after:border-border sm:after:hidden md:after:block">
+              <Check className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+              <div className="min-w-0 space-y-1">
+                <p className="font-medium">{m.reporter_status_submitted()}</p>
+                <p className="text-sm leading-6 text-muted-foreground">
+                  <ReportTime instant={report.createdAt} />
+                </p>
+              </div>
+            </li>
+            <li className="flex gap-3">
+              <StatusIcon className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <div className="min-w-0 space-y-1">
+                <p className="font-medium">
+                  {report.outcome === null
+                    ? m.reporter_status_awaiting_review()
+                    : report.outcome === 'withdrawn'
+                      ? m.moderation_queue_resolved_at()
+                      : m.reporter_status_reviewed()}
+                </p>
+                {report.outcome !== null ? (
+                  <p className="text-sm leading-6 text-muted-foreground">
+                    {report.resolvedAt ? (
+                      <ReportTime instant={report.resolvedAt} />
+                    ) : (
+                      m.reporter_status_review_time_unavailable()
+                    )}
+                  </p>
+                ) : null}
+              </div>
+            </li>
+          </ol>
+        </section>
+        <div className="min-w-0 space-y-6 md:col-start-1 md:row-start-1">
+          <section
+            aria-labelledby="reporter-status-submission"
+            className="space-y-4 border-t pt-5 md:border-t-0 md:pt-0"
+          >
+            <ContentItemHeading id="reporter-status-submission" level={2} className="text-xl font-semibold">
+              {m.reporter_status_submission()}
+            </ContentItemHeading>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <ContentItemHeading level={3} className="text-sm font-medium text-muted-foreground">
+                {m.moderation_reason_label()}
+              </ContentItemHeading>
+              <p className="font-medium">{reason}</p>
+            </div>
+            <div className="space-y-2">
+              <ContentItemHeading level={3} className="text-sm font-medium text-muted-foreground">
+                {m.reporter_status_evidence()}
+              </ContentItemHeading>
+              <p className="max-w-prose border-s-2 ps-4 leading-7 whitespace-pre-wrap wrap-anywhere">
+                {report.evidence || m.reporter_status_no_evidence()}
               </p>
             </div>
-          </li>
-          <li className="flex gap-3">
-            <StatusIcon className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <div className="min-w-0 space-y-1">
-              <p className="font-medium">
-                {report.outcome === 'withdrawn' ? m.reporter_status_withdrawn() : m.reporter_status_reviewed()}
-              </p>
-              <p className="text-sm leading-6 text-muted-foreground">
-                {report.resolvedAt ? (
-                  <ReportTime instant={report.resolvedAt} />
-                ) : report.outcome === null ? (
-                  m.reporter_status_awaiting_review()
-                ) : (
-                  m.reporter_status_review_time_unavailable()
-                )}
-              </p>
+          </section>
+          <section className="space-y-3 border-t border-border pt-5" aria-labelledby="reporter-status-target">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <ContentItemHeading id="reporter-status-target" level={2} className="text-lg font-semibold">
+                {m.reporter_status_target()}
+              </ContentItemHeading>
+              <Badge variant="outline" className="h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere">
+                {targetKind}
+              </Badge>
             </div>
-          </li>
-        </ol>
-      </section>
-      <section aria-labelledby="reporter-status-submission" className="space-y-6 border-t border-border pt-5">
-        <ContentItemHeading id="reporter-status-submission" level={2} className="text-xl font-semibold">
-          {m.reporter_status_submission()}
-        </ContentItemHeading>
-        <div className="space-y-2">
-          <ContentItemHeading level={3} className="text-sm font-medium text-muted-foreground">
-            {m.moderation_reason_label()}
-          </ContentItemHeading>
-          <p className="font-medium">{reason}</p>
+            <p className="font-medium">
+              {report.targetAvailability === 'unavailable'
+                ? m.moderation_target_unavailable()
+                : m.reporter_status_available()}
+            </p>
+            <p className="text-sm leading-6 text-muted-foreground">
+              {report.targetAvailability === 'unavailable'
+                ? m.reporter_status_retained_submission()
+                : m.reporter_status_saved_reference()}
+            </p>
+          </section>
         </div>
-        <div className="space-y-2">
-          <ContentItemHeading level={3} className="text-sm font-medium text-muted-foreground">
-            {m.reporter_status_evidence()}
-          </ContentItemHeading>
-          <p className="whitespace-pre-wrap wrap-anywhere leading-7">
-            {report.evidence || m.reporter_status_no_evidence()}
-          </p>
-        </div>
-      </section>
-      <section className="space-y-3 border-t border-border pt-5" aria-labelledby="reporter-status-target">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <ContentItemHeading id="reporter-status-target" level={2} className="text-lg font-semibold">
-            {m.reporter_status_target()}
-          </ContentItemHeading>
-          <Badge variant="outline" className="h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere">
-            {targetKind}
-          </Badge>
-        </div>
-        <p className="font-medium">
-          {report.targetAvailability === 'unavailable'
-            ? m.moderation_target_unavailable()
-            : m.reporter_status_available()}
-        </p>
-        <p className="text-sm leading-6 text-muted-foreground">
-          {report.targetAvailability === 'unavailable'
-            ? m.reporter_status_retained_submission()
-            : m.reporter_status_saved_reference()}
-        </p>
-      </section>
+      </div>
       <ReportReference key={report.id} report={report} {...(isCurrent ? { isCurrent } : {})} />
     </article>
   );
@@ -656,17 +669,6 @@ function ReportReference({ report, isCurrent = alwaysCurrent }: { report: Report
         </p>
       </div>
     </ModerationReference>
-  );
-}
-
-function ReportTime({ instant }: { instant: string }) {
-  return (
-    <time dateTime={instant}>
-      {new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(
-        new Date(instant),
-      )}{' '}
-      UTC
-    </time>
   );
 }
 

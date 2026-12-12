@@ -100,6 +100,7 @@ test('editor controls, view labels and both departure warnings follow an explici
     ok: true as const,
     reader: initial.reader,
     profile: authored,
+    advice: { viewer: 'account', publish: 'allowed', activate: 'allowed' } as const,
     head: 7,
     digest: profileDigest(authored),
   };
@@ -170,7 +171,7 @@ test('editor controls, view labels and both departure warnings follow an explici
     expect(host.textContent).not.toContain(m.curation_heading());
     expect(host.textContent).not.toContain(m.curation_publish());
     expect(host.textContent).not.toContain(m.subject_overview());
-    await act(async () => button(`generic: ${m.curation_generic({}, ja)}`).click());
+    await act(async () => button(m.rw_editions_edit_view({}, ja)).click());
     await settle(() => !!host.querySelector('[data-puck-layer-tree-id="overview"]'));
     await act(async () => {
       const row = host.querySelector('[data-puck-layer-tree-id="overview"]')!;

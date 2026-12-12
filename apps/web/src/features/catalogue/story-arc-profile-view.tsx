@@ -1,3 +1,5 @@
+import { WorkSections, workSectionTarget } from './work-sections';
+import { WorkFactScope } from './work-identity';
 import { SubjectTermsEntry } from './subject-terms-entry';
 import {
   CatalogueCurrentReading,
@@ -6,7 +8,7 @@ import {
   useEditorWorkspaceLifetime,
 } from './editor-lifetime';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
-import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { releaseDigest } from '@rezics/definitions';
 import { EntityPicker, type EntityPickerSearch } from '@rezics/ui/entity-picker';
@@ -182,6 +184,7 @@ function StoryArcProfileLive({
       }
     | undefined
   >(undefined);
+  const section = useId();
   const resultBoundary = useRef<HTMLElement>(null);
   const workBoundary = useRef<HTMLElement>(null);
   const failureBoundary = useRef<HTMLDivElement>(null);
@@ -309,7 +312,7 @@ function StoryArcProfileLive({
     <article key={selection} className="mx-auto w-full max-w-4xl space-y-8 px-4 py-8 sm:px-6">
       <ViewHeadingActions
         label={id ? m.story_arc_title({}, o) : m.story_arc_create({}, o)}
-        headingClassName="font-sans"
+        headingClassName={id ? 'font-sans text-lg sm:text-xl' : 'font-sans'}
         actions={
           href &&
           readable && (
@@ -319,7 +322,7 @@ function StoryArcProfileLive({
           )
         }
       />
-      <p className="text-muted-foreground">{id ? m.story_arc_intro({}, o) : m.story_arc_creation_help({}, o)}</p>
+      {!id && <p className="text-muted-foreground">{m.story_arc_creation_help({}, o)}</p>}
       {via && (
         <a className={`${callerTextActionClass} underline`} href={via}>
           {m.story_arc_return_public({}, o)}
@@ -381,13 +384,18 @@ function StoryArcProfileLive({
         >
           {current && arc ? (
             <>
-              <h2 className="text-xl font-semibold">{m.story_arc_identity({}, o)}</h2>
-              <p lang={label.lang} className="text-lg font-medium">
-                {label.text || m.subject_value_unlabelled({}, o)}
-              </p>
-              <p lang={pageText(current.release.types[storyArcType]!.labels, locale).lang}>
-                {pageText(current.release.types[storyArcType]!.labels, locale).text}
-              </p>
+              <div className="min-w-0 space-y-1 wrap-anywhere">
+                <p
+                  className="text-sm font-medium text-muted-foreground"
+                  lang={pageText(current.release.types[storyArcType]!.labels, locale).lang}
+                >
+                  {pageText(current.release.types[storyArcType]!.labels, locale).text}
+                </p>
+                <h2 lang={label.lang} className="font-serif text-2xl font-semibold leading-tight sm:text-3xl">
+                  {label.text || m.subject_value_unlabelled({}, o)}
+                </h2>
+                <p className="max-w-prose text-sm text-muted-foreground">{m.story_arc_intro({}, o)}</p>
+              </div>
               {href && (
                 <nav className="flex flex-wrap gap-3" aria-label={m.facts_other_editors({}, o)}>
                   <SubjectTermsEntry
@@ -404,18 +412,36 @@ function StoryArcProfileLive({
                   </a>
                 </nav>
               )}
-              {readable && <FictionalReferenceDetails id={arc.subject.id} type={storyArcType} locale={locale} />}
+              <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                {readable && <FictionalReferenceDetails id={arc.subject.id} type={storyArcType} locale={locale} />}
+                {editable && (
+                  <Button
+                    variant="outline"
+                    className={callerActionClass}
+                    onClick={() => {
+                      if (!canEdit()) return;
+                      choose({ id: undefined });
+                    }}
+                  >
+                    {m.story_arc_choose_existing({}, o)}
+                  </Button>
+                )}
+              </div>
               {editable && (
-                <Button
-                  variant="outline"
-                  className={callerActionClass}
-                  onClick={() => {
-                    if (!canEdit()) return;
-                    choose({ id: undefined });
-                  }}
-                >
-                  {m.story_arc_choose_existing({}, o)}
-                </Button>
+                <WorkSections
+                  title={m.story_arc_title({}, o)}
+                  locale={locale}
+                  sections={[
+                    ...(classification?.ok && href
+                      ? [
+                          { id: section + '-facts', label: m.facts_title({}, o) },
+                          { id: section + '-classification', label: m.story_arc_classification({}, o) },
+                        ]
+                      : []),
+                    { id: section + '-relations', label: m.story_arc_relations({}, o) },
+                    { id: section + '-work', label: m.story_arc_work({}, o) },
+                  ]}
+                />
               )}
             </>
           ) : null}
@@ -465,8 +491,17 @@ function StoryArcProfileLive({
         </section>
         {privateRead?.arc && (
           <CatalogueCurrentReading visible={editable} ready={editable} revision={selection}>
-            <div>
+            <div className="min-w-0 space-y-6 [&>article]:p-0">
+              {editable && arc && classification?.ok && href && (
+                <div className="space-y-2">
+                  <h2 id={section + '-facts'} tabIndex={-1} className={`${workSectionTarget} text-xl font-semibold`}>
+                    {m.facts_title({}, o)}
+                  </h2>
+                  <WorkFactScope read={classification} locale={locale} href={href} />
+                </div>
+              )}
               <SubjectFacts
+                embedded
                 key={privateRead.arc.subject.id}
                 initial={storyArcFacts(privateRead)}
                 locale={locale}
@@ -477,6 +512,7 @@ function StoryArcProfileLive({
                 <AuthoringDepartureBoundary>
                   <StoryArcClassificationReview
                     key={privateRead.arc.subject.id}
+                    headingId={section + '-classification'}
                     read={classification}
                     locale={locale}
                     search={search}
@@ -497,7 +533,13 @@ function StoryArcProfileLive({
               )}
               {editable && (
                 <section className="space-y-4">
-                  <h2 className="text-xl font-semibold">{m.story_arc_relations({}, o)}</h2>
+                  <h2
+                    tabIndex={-1}
+                    id={section + '-relations'}
+                    className={`${workSectionTarget} border-t border-border pt-5 text-xl font-semibold`}
+                  >
+                    {m.story_arc_relations({}, o)}
+                  </h2>
                   <p className="text-sm text-muted-foreground">{m.story_arc_relations_help({}, o)}</p>
                   <a
                     href={`${href}/relation-edit`}
@@ -516,8 +558,10 @@ function StoryArcProfileLive({
           aria-label={m.story_arc_work({}, o)}
           className="space-y-4 border-t border-border pt-4"
         >
-          <h2 className="text-xl font-semibold">{m.story_arc_work({}, o)}</h2>
-          <p>{m.story_arc_work_help({}, o)}</p>
+          <h2 tabIndex={-1} id={section + '-work'} className={`${workSectionTarget} text-xl font-semibold`}>
+            {m.story_arc_work({}, o)}
+          </h2>
+          <p className={id ? 'max-w-prose text-sm text-muted-foreground' : undefined}>{m.story_arc_work_help({}, o)}</p>
           {current?.work && (
             <FictionalWorkReference
               subject={current.work.subject}

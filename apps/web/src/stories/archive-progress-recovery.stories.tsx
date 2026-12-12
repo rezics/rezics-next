@@ -301,7 +301,15 @@ export const SparseContinuation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.library_archive_progress_empty())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.buyer_history_next() })).toBeEnabled();
+    const next = canvas.getByRole('button', { name: m.buyer_history_next() });
+    await expect(next).toBeEnabled();
+    await userEvent.click(next);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_archive_progress_select() }));
+    await expect(await canvas.findByRole('region', { name: m.library_archive_progress_mapping() })).toHaveFocus();
+    await expect(canvas.getByRole('link', { name: m.library_archive_return() })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/library$/),
+    );
   },
 };
 export const UnknownApplicationRecovery: Story = {

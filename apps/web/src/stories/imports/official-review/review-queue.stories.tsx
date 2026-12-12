@@ -143,11 +143,7 @@ export const Decision: Story = {
       await expect(dialog).toBeVisible();
       await expect(dialog).toHaveAttribute('data-open');
     });
-    expect(
-      within(dialog)
-        .getAllByRole('listitem')
-        .filter((row) => row.classList.contains('border')),
-    ).toHaveLength(1);
+    expect(within(dialog).getAllByRole('heading', { level: 3, name: identity })).toHaveLength(1);
     expect(dialog).toHaveTextContent(identity);
     expect(dialog).toHaveTextContent(
       pickText(fixture.native.publicRead.related['schema:inLanguage']!.labels, getLocale()).text,
@@ -197,8 +193,11 @@ export const NamedCurrentContext: Story = {
     await userEvent.click(choose);
     await canvas.findByText(m.provider_scope_selected({ label }));
     await userEvent.click(canvas.getByRole('button', { name: m.prq_load() }));
-    const checks = await canvas.findAllByRole('checkbox');
-    expect(checks).toHaveLength(2);
+    const checks = await waitFor(() => {
+      const choices = canvas.getAllByRole('checkbox');
+      expect(choices).toHaveLength(2);
+      return choices;
+    });
     const exact = fixture.calls.filter((call) => call.path === `/v1/contexts/${fixture.editorial.id}/lifecycle`);
     expect(exact).toHaveLength(2); // Choice and independent current resolution before queue.
     const subjectRead = fixture.calls.find((call) => call.path.startsWith(`/v1/subjects/${fixture.native.id}?`))!;
@@ -206,7 +205,13 @@ export const NamedCurrentContext: Story = {
     expect(canvasElement).toHaveTextContent(label);
     expect(canvasElement).toHaveTextContent('Wikidata');
     await userEvent.click(checks[0]!);
-    await userEvent.click(canvas.getByRole('button', { name: m.candidate_accept() }));
+    const selection = canvas.getByRole('button', { name: m.rw_editions_review_selection() });
+    selection.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(canvas.getByRole('group', { name: m.provider_selection() })).toHaveFocus();
+    await userEvent.tab();
+    expect(canvas.getByRole('button', { name: m.candidate_accept() })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
     const body = within(canvasElement.ownerDocument.body);
     const dialog = await body.findByRole('alertdialog');
     expect(dialog).toHaveTextContent(label);

@@ -1,3 +1,4 @@
+import { chooseSelect, selectValue, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -126,6 +127,17 @@ test('each quotation assertion owns its evidence, language choice, inspection an
     'navigator',
     'HTMLElement',
     'HTMLButtonElement',
+    'HTMLInputElement',
+    'DocumentFragment',
+    'MutationObserver',
+    'ResizeObserver',
+    'CSS',
+    'ShadowRoot',
+    'NodeFilter',
+    'MouseEvent',
+    'KeyboardEvent',
+    'PointerEvent',
+    'FocusEvent',
     'Element',
     'Node',
     'Document',
@@ -192,13 +204,8 @@ test('each quotation assertion owns its evidence, language choice, inspection an
     );
     await act(async () => buttons[index]!.click());
   }
-  async function language(id: string) {
-    await act(async () => {
-      const select = host.querySelector('select')!;
-      select.value = id;
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
-  }
+  const language = (id: string) => chooseSelect(selectTrigger(host), id);
+  const compare = (id: string) => chooseSelect(selectTrigger(host, 1), id);
   try {
     await mount();
     expect(host.innerHTML).not.toContain(source);
@@ -210,7 +217,16 @@ test('each quotation assertion owns its evidence, language choice, inspection an
     expect(host.querySelector('[data-action-state="unavailable"]')).toBeTruthy();
     expect(host.textContent).not.toContain(m.quotation_correct());
     expect(host.textContent).not.toContain(m.quotation_authoring());
+    await compare(japanese);
+    expect(host.querySelector(`[data-quotation-version="${japanese}"]`)?.textContent).toContain(
+      m.quotation_unavailable(),
+    );
+    expect(host.querySelector(`[data-quotation-version="${english}"]`)).toBeNull();
+    expect(host.innerHTML).not.toContain(source);
+    expect(host.innerHTML).not.toContain(contextSource);
+    expect(calls).toBe(0);
     await reveal(0);
+    expect(host.querySelector(`[data-quotation-version="${japanese}"] a[href="${source}"]`)).toBeNull();
     expect(host.textContent).toContain('The exact authored quotation');
     expect(host.querySelector(`a[href="${source}"]`)).toBeTruthy();
     expect(host.innerHTML).not.toContain(contextSource);
@@ -235,7 +251,11 @@ test('each quotation assertion owns its evidence, language choice, inspection an
     expect(host.textContent).toContain(m.quotation_unavailable());
     expect(host.textContent).not.toContain('The exact authored quotation');
     expect(calls).toBe(0); // Language is a local choice on the retained bounded response.
-    // The existing volatile receipt retains language on a native detail return, without carrying bodies or reveals.
+    expect(host.querySelectorAll('[data-quotation-version]')).toHaveLength(1);
+    // A secondary inspection returns to its own language, without carrying bodies or reveals.
+    await language(english);
+    await compare(japanese);
+    expect(selectValue(selectTrigger(host))).toBe(english);
     const missingInspection = host.querySelector(`a[href*="statement=${japanese}"]`)! as HTMLAnchorElement;
     const missingReturn = new URL(missingInspection.href).searchParams.get('via')!;
     await act(async () =>
@@ -244,7 +264,7 @@ test('each quotation assertion owns its evidence, language choice, inspection an
     await act(async () => root.render(null));
     window.history.replaceState(null, '', missingReturn);
     await mount(reading, 'one', quote, true);
-    expect((host.querySelector('select') as HTMLSelectElement).value).toBe(japanese);
+    expect(selectValue(selectTrigger(host))).toBe(japanese);
     expect(document.activeElement?.tagName).toBe('H2');
     window.history.replaceState(null, '', `/en/subjects/${quote}/quotation/quotations`);
     await mount(reading, 'two');

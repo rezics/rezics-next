@@ -1,3 +1,4 @@
+import { ShellPathLink } from '../../shell/path-link';
 import { useId } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useOperation } from '../../kernel/exposure';
@@ -8,7 +9,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 
 export type ArchiveRecoveryDestination = 'export' | 'collections' | 'entries' | 'progress';
 
-const items: readonly { id: ArchiveRecoveryDestination; href: string; label: () => string }[] = [
+const items: readonly { id: ArchiveRecoveryDestination; href: `/${string}`; label: () => string }[] = [
   { id: 'export', href: '/library/export', label: () => m.library_export_title() },
   { id: 'collections', href: '/library/recover-collections', label: () => m.library_archive_recovery_nav() },
   { id: 'entries', href: '/library/recover-archive', label: () => m.library_archive_title() },
@@ -49,9 +50,15 @@ export function ArchiveRecoveryDestinations({ current }: { current?: ArchiveReco
         <nav aria-label={m.library_archive_destinations()}>
           <ul className="divide-y">
             {destinations.map((item) => (
-              <li key={item.href} className="space-y-1 py-3 first:pt-0">
+              <li
+                key={item.href}
+                className="grid min-w-0 items-baseline gap-x-4 py-3 first:pt-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+              >
                 <Link
-                  className={buttonVariants({ variant: 'link', className: `${actionClass} -ml-3` })}
+                  className={buttonVariants({
+                    variant: 'link',
+                    className: `${actionClass} -ml-3 justify-self-start text-start`,
+                  })}
                   to={item.href}
                   search={{}}
                   preload={false}
@@ -70,17 +77,18 @@ export function ArchiveRecoveryDestinations({ current }: { current?: ArchiveReco
     );
   }
   return (
-    <nav aria-label={m.library_archive_destinations()} className="flex flex-wrap gap-3">
+    <nav aria-label={m.library_archive_destinations()} className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 border-t pt-3">
       {items
         .filter((item) => item.id !== current && (item.id !== 'export' || exportAdmitted))
         .map((item) => (
-          <a
+          <ShellPathLink
+            path={item.href}
             key={item.href}
             className={buttonVariants({ variant: 'link', className: actionClass })}
             href={localizeHref(item.href)}
           >
             {item.label()}
-          </a>
+          </ShellPathLink>
         ))}
     </nav>
   );

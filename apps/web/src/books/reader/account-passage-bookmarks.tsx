@@ -1,5 +1,5 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { Bookmark, Trash2 } from 'lucide-react';
+import { Bookmark, ChevronDown, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -164,7 +164,7 @@ export function AccountPassageBookmarks({
   return (
     <NativeDisclosure
       ref={controls}
-      className="rounded-md bg-background"
+      className="max-w-full bg-background open:basis-full [&>summary]:px-1 [&>summary]:no-underline"
       onToggle={(event) => {
         if (event.currentTarget.open && !retryIntent) void request();
       }}
@@ -172,22 +172,30 @@ export function AccountPassageBookmarks({
         <span className="flex min-w-0 items-center gap-2">
           <Bookmark aria-hidden="true" className="size-4 shrink-0" />
           <span className="min-w-0">{m.book_reader_bookmarks({}, options)}</span>
+          <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/disclosure:rotate-180" />
         </span>
       }
     >
-      <div aria-busy={busy} className="grid max-h-48 min-w-0 gap-2 overflow-y-auto">
+      <div aria-busy={busy} className="grid min-w-0 gap-2">
         {observation ? (
           <>
+            <p className="text-sm text-muted-foreground">{m.rw_reader_account_scope({}, options)}</p>
             <form className="flex flex-wrap items-end gap-2" onSubmit={save}>
-              <label className="grid min-w-0 flex-1 gap-1 text-sm">
+              <label className="grid min-w-0 flex-[1_1_12rem] gap-1 text-sm">
                 {m.book_reader_bookmarks_name({}, options)}
                 <Input
+                  className="min-h-11 sm:min-h-9"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   maxLength={passageBookmarkNameLimit}
                 />
               </label>
-              <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-auto min-h-11 max-w-full py-1 whitespace-normal wrap-anywhere sm:min-h-8"
+                disabled={busy || !name.trim()}
+              >
                 {m.book_reader_bookmarks_save({}, options)}
               </Button>
             </form>
@@ -199,7 +207,7 @@ export function AccountPassageBookmarks({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-auto min-w-0 justify-start whitespace-normal break-all text-start"
+                      className="h-auto min-h-11 min-w-0 flex-wrap justify-start whitespace-normal wrap-anywhere text-start sm:min-h-8"
                       disabled={busy}
                       onClick={() => open(bookmark)}
                     >
@@ -209,7 +217,7 @@ export function AccountPassageBookmarks({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="shrink-0"
+                      className="size-11 shrink-0 sm:size-9"
                       aria-label={m.book_reader_bookmarks_remove({ name: bookmark.name }, options)}
                       disabled={busy}
                       onClick={() => change({ kind: 'remove', id: bookmark.id })}

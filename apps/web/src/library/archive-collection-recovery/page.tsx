@@ -1,3 +1,4 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useCallback, useEffect, useRef, useSyncExternalStore, type MouseEvent } from 'react';
 import { useOperationAdmission } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
@@ -100,6 +101,7 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const movementFocus = useRef<{ cancel: () => void } | null>(null);
   const text = noticeText(snapshot.notice);
+  useLoadingFeedback(snapshot.busy);
   const locked = snapshot.notice?.kind === 'unknown';
   const terminalStage = terminal(snapshot.stage);
   const returnLink = (
@@ -190,9 +192,8 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
   const heading = (
     <div className="grid gap-3">
       <PageHeading>{m.library_archive_recovery_title()}</PageHeading>
-      <p>{m.library_archive_recovery_intro()}</p>
-      <p className="rounded-lg border-l-4 border-primary p-3 text-sm">{m.library_archive_recovery_scope_notice()}</p>
-      <ArchiveRecoveryDestinations current="collections" />
+      {snapshot.stage === 'upload' ? <p className="max-w-prose">{m.library_archive_recovery_intro()}</p> : null}
+      <p className="max-w-prose text-sm text-muted-foreground">{m.library_archive_recovery_scope_notice()}</p>
     </div>
   );
   const primaryAction =
@@ -472,7 +473,8 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
         </section>
       ) : null}
 
-      {!terminalStage && snapshot.stage !== 'upload' ? returnLink : null}
+      <ArchiveRecoveryDestinations current="collections" />
+      {!terminalStage ? returnLink : null}
       <ArchiveRecoveryDeparture
         active={
           Boolean(snapshot.uploadId) &&
