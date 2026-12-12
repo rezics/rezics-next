@@ -18,6 +18,7 @@ import { createAccess as permissionAccess } from '../../src/access/permission.ts
 import { readAccount, type Account } from '../../src/access/account-data.ts';
 import type { Actor } from '../../src/request/access.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import { seedDiscussionPlaces } from './support/discussion-place-seed.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -26,24 +27,17 @@ const board: Resource = { route, id: newId(route) };
 const subject = newId(0xdef0);
 const action = 'board:read';
 const actor = { kind: 'anonymous' } as const;
-const access = createAccess({ actions: new Map([[action, { anonymous: true }]]) });
+const access = createAccess({ actions: new Map([action, 'realm:read'].map((name) => [name, { anonymous: true }])) });
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(7)]]) };
 let database: GrowthDatabase;
+let realmId: string;
 
 beforeAll(async () => {
   database = await openGrowthDatabase(databaseUrl);
-  await database.admin.query(
-    `INSERT INTO content.board
-     (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-     VALUES ($1, $2, $3, 'Public board', 'published', 1, $2)`,
-    [route, board.id, subject],
-  );
+  const places = await seedDiscussionPlaces(database.admin, await account(), [board.id]);
+  realmId = places[0]!;
 });
-afterAll(async () => {
-  if (!database) return;
-  await database.admin.query('DELETE FROM content.board WHERE route = $1', [route]);
-  await database.close();
-});
+afterAll(async () => database?.close());
 
 function context() {
   return { pool: database.pool, deadline: Date.now() + 5_000 };
@@ -52,7 +46,7 @@ function context() {
 const contentRoute = 0x1234;
 const accounts = new Map<string, Account>();
 const nativeAccess = permissionAccess({
-  actions: new Map(['board:read', 'thread:read', 'post:read'].map((name) => [name, { anonymous: true }])),
+  actions: new Map(['realm:read', 'board:read', 'thread:read', 'post:read'].map((name) => [name, { anonymous: true }])),
   accountEvidence: (viewer) => accounts.get(viewer.accountId),
 });
 function viewer(accountId: string, scopes = ['board:read', 'thread:read', 'post:read']): Actor {
@@ -81,10 +75,9 @@ async function fixture() {
   try {
     await database.admin.query(
       `INSERT INTO content.thread
-       (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
-       VALUES ($1,$2,$3,$4,'Thread sentinel','published',1,$2,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [contentRoute, thread, author, board.id, post],
+       (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,publication_place_id)
+       VALUES ($1,$2,$3,$4,'Thread sentinel','published',1,$2,$5,$6)`,
+      [contentRoute, thread, author, board.id, post, realmId],
     );
     await insertPost(thread, post, revision, null, author);
     await database.admin.query('COMMIT');
@@ -250,11 +243,11 @@ test('unknown, concealed and missing container evidence have identical absence',
   await expect(listThreadPosts(deps(), f.thread, ctx())).rejects.toMatchObject({ name: 'ContentNotFoundError' });
   await expect(listThreadPosts(deps(), missing, ctx())).rejects.toMatchObject({ name: 'ContentNotFoundError' });
   await visibility('thread', f.thread, 'published');
-  await database.admin.query('ALTER TABLE content.board RENAME TO unavailable_board');
+  await database.admin.query('ALTER TABLE content.publication_policy RENAME TO unavailable_board');
   try {
     await expect(readThread(deps(), f.thread, ctx())).rejects.toBeInstanceOf(Error);
   } finally {
-    await database.admin.query('ALTER TABLE content.unavailable_board RENAME TO board');
+    await database.admin.query('ALTER TABLE content.unavailable_board RENAME TO publication_policy');
   }
 });
 
@@ -291,7 +284,7 @@ test('shared Access consumes anchored current public eligibility without a grant
         return withConnection(pool, async (client) => {
           const anchor = await readPartition(client, partitionOf(resource.route));
           const result = await client.query<{ security_revision: string; visibility: string }>(
-            'SELECT security_revision, visibility FROM content.board WHERE route = $1 AND board_id = $2',
+            'SELECT security_revision, visibility FROM content.publication_policy WHERE route = $1 AND board_id = $2',
             [resource.route, resource.id],
           );
           return { anchor, row: result.rows[0] };
@@ -302,7 +295,7 @@ test('shared Access consumes anchored current public eligibility without a grant
         expect(Number.isFinite(Date.parse(at))).toBe(true);
         if (!evidence.anchor || evidence.row?.visibility !== 'published') return false;
         const result = await client.query<{ security_revision: string; visibility: string }>(
-          'SELECT security_revision, visibility FROM content.board WHERE route = $1 AND board_id = $2',
+          'SELECT security_revision, visibility FROM content.publication_policy WHERE route = $1 AND board_id = $2',
           [resource.route, resource.id],
         );
         return (
@@ -338,17 +331,12 @@ test('missing trusted eligibility fails closed despite an anonymous action catal
 
 test('readBoard returns current public metadata with an authoritative partition head', async () => {
   const freshBoardId = newId(route);
-  await database.admin.query(
-    `INSERT INTO content.board
-     (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-     VALUES ($1, $2, $3, 'Public board', 'published', 1, $2)`,
-    [route, freshBoardId, subject],
-  );
+  await seedDiscussionPlaces(database.admin, await account(), [freshBoardId]);
   const result = await readBoard({ clock: () => new Date(), pool: database.pool, access, tokens }, freshBoardId, {
     actor,
     ...context(),
   });
-  expect(result.value).toMatchObject({ id: freshBoardId, route, title: 'Public board', securityRevision: '1' });
+  expect(result.value).toMatchObject({ id: freshBoardId, route, title: 'Discussion', securityRevision: '1' });
   const partition = await readPartition(database.admin, partitionOf(route));
   expect(partition).not.toBeNull();
   expect(result.anchor).toEqual({ partition: partition!, epoch: partition!.epoch, position: partition!.position });
@@ -360,18 +348,13 @@ test('checkGrowth bounds real board disclosure as unrelated data in the same par
   // disclosure plus one post and one revision candidate. Their fixed hydration
   // caps give constant rows and a sum of logarithmic history probes, plus Access.
   const populate = async (scale: number, previous: number) => {
+    const policies = Array.from({ length: scale - previous }, () => newId(route));
+    await seedDiscussionPlaces(database.admin, f.author, policies);
     for (let ordinal = previous; ordinal < scale; ordinal++) {
-      const id = newId(route);
-      await database.admin.query(
-        `INSERT INTO content.board
-         (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-         VALUES ($1, $2, $3, 'Distractor', 'published', 1, $2)`,
-        [route, id, subject],
-      );
       await reply(f.thread, f.post, f.author);
       await insertRevision(f.thread, f.post, newId(contentRoute), 'History distractor');
     }
-    await database.admin.query('ANALYZE content.board');
+    await database.admin.query('ANALYZE content.publication_policy');
     await database.admin.query('ANALYZE content.post');
     await database.admin.query('ANALYZE content.revision');
   };

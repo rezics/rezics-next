@@ -8,6 +8,7 @@ import { readBoard, readPost, readThread } from '../../src/content/reads.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import type { Actor, Access } from '../../src/request/access.ts';
 import { capture, checkGrowth, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
+import { seedDiscussionPlace, seedDiscussionPlaces } from './support/discussion-place-seed.ts';
 
 const contentRoute = 0x1234;
 const boardRoute = 0x5678;
@@ -56,7 +57,7 @@ beforeAll(async () => {
   const issuer = 'https://auth.example.test';
   const audience = 'https://api.rezics.test';
   access = createAccess({
-    actions: new Map(actions.map((action) => [action, { anonymous: true }])),
+    actions: new Map([...actions, 'realm:read'].map((action) => [action, { anonymous: true }])),
     auth: {
       issuer,
       audience,
@@ -106,24 +107,17 @@ async function authenticate(accountId = reader, scopes: readonly string[] = acti
   return access.authenticate(await sign(accountId, scopes), { pool: database.pool, deadline: Date.now() + 180_000 });
 }
 async function fixture() {
-  const board = newId(boardRoute),
-    thread = newId(contentRoute),
-    post = newId(contentRoute);
+  const { policyId: board, realmId } = await seedDiscussionPlace(database.admin, boardRoute, author);
+  const thread = newId(contentRoute);
+  const post = newId(contentRoute);
   const revision = newId(contentRoute);
-  await database.admin.query(
-    `INSERT INTO content.board
-    (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-    VALUES ($1,$2,$3,'Board','published',1,$2)`,
-    [boardRoute, board, subject],
-  );
   await database.admin.query('BEGIN');
   try {
     await database.admin.query(
       `INSERT INTO content.thread
-      (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
-      VALUES ($1,$2,$3,$4,'Retained authored title','published',1,$2,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [contentRoute, thread, author, board, post],
+      (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,publication_place_id)
+      VALUES ($1,$2,$3,$4,'Retained authored title','published',1,$2,$5,$6)`,
+      [contentRoute, thread, author, board, post, realmId],
     );
     await insertPost(thread, post, revision, board);
     await database.admin.query('COMMIT');
@@ -307,7 +301,7 @@ test('erased first-post thread suppresses retained title while unrelated ordinar
     sha256: null,
   });
   expect((await readPost(deps(), f.thread, other, ctx())).value).toEqual(ordinary);
-  expect((await readBoard(deps(), f.board, ctx())).value?.title).toBe('Board');
+  expect((await readBoard(deps(), f.board, ctx())).value?.title).toBe('Discussion');
   await state('post', other, 'taken_down');
   await grant(other, 'post:read');
   for (const exact of [undefined, revision])
@@ -372,36 +366,30 @@ test('checkGrowth keeps the actual authenticated erased read bounded at three in
     bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
     async grow(db, scale, previous) {
       // Two rows per scale unit put every probed storage relation above 500 at the first scale.
+      const from = previous * 2;
+      const to = scale * 2;
+      const policies = Array.from({ length: to - from }, () => newId(boardRoute));
+      const places = await seedDiscussionPlaces(db.admin, author, policies);
       await seed(
         db,
         {
           name: 'current-erased-read',
           hotPartition: partitionOf(contentRoute),
           hotShare: 1,
-          rows() {
-            const board = newId(boardRoute),
+          rows({ ordinal }) {
+            const board = policies[ordinal - from]!,
               thread = newId(contentRoute),
               post = newId(contentRoute);
             const revision = newId(contentRoute),
               account = newId(routeOf(reader)!);
             const common = { route: contentRoute, thread_id: thread, recorded_transaction_id: revision };
             return {
-              'content.board': [
-                {
-                  route: boardRoute,
-                  board_id: board,
-                  subject_id: subject,
-                  title: 'Neighbour',
-                  visibility: 'published',
-                  security_revision: 1,
-                  recorded_transaction_id: board,
-                },
-              ],
               'content.thread': [
                 {
                   ...common,
                   author_account_id: account,
                   board_id: board,
+                  publication_place_id: places[ordinal - from]!,
                   title: 'Neighbour',
                   visibility: 'published',
                   security_revision: 1,
@@ -497,7 +485,7 @@ test('checkGrowth keeps the actual authenticated erased read bounded at three in
             };
           },
         },
-        { from: previous * 2, to: scale * 2 },
+        { from, to },
       );
       const evidence = await capture(db, read);
       await Bun.write(new URL(`${scale}.json`, evidenceDirectory), JSON.stringify(evidence.capture));
@@ -506,7 +494,7 @@ test('checkGrowth keeps the actual authenticated erased read bounded at three in
   });
   expect(report.samples.map(({ scale }) => scale)).toEqual([256, 1024, 4096]);
   for (const sample of report.samples) {
-    for (const relation of ['content.board', 'content.thread', 'content.post', 'content.revision']) {
+    for (const relation of ['content.publication_policy', 'content.thread', 'content.post', 'content.revision']) {
       expect(sample.cost.relations?.[relation]?.rows).toBeGreaterThan(0);
       expect(sample.cost.relations?.[relation]?.sequentialScans).toBe(0);
     }
