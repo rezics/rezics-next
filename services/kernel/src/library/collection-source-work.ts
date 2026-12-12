@@ -319,18 +319,22 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
           collection: string;
           owner: string | null;
           builtin: string | null;
+          saved_publication: boolean;
           owner_publication: boolean;
           writer_guard: boolean;
         }>(
           `SELECT c.route,c.collection_id::text AS collection,a.account_id::text AS owner,c.builtin_kind AS builtin,
-                  COALESCE(publication.pending,false) AS owner_publication,
+                  c.saved_publication,COALESCE(publication.pending,false) AS owner_publication,
                   writer.identity_writer_guard IS NOT NULL AS writer_guard
        FROM (
-         (SELECT route,collection_id,curator_account_id,builtin_kind,0 AS priority FROM library.collection
+         (SELECT route,collection_id,curator_account_id,builtin_kind,0 AS priority,
+                 builtin_kind IS NULL AND membership_kind='dynamic' AND state='active'
+                   AND visibility IN ('public','unlisted') AS saved_publication
+          FROM library.collection
           WHERE (route,collection_id)>($1,COALESCE($2::uuid,'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid))
           ORDER BY route,collection_id LIMIT 1)
          UNION ALL
-         (SELECT route,everything_id,account_id,'logical_everything',1 FROM library.owner_index_control
+         (SELECT route,everything_id,account_id,'logical_everything',1,false FROM library.owner_index_control
           WHERE (route,everything_id)>($1,COALESCE($2::uuid,'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid))
           ORDER BY route,everything_id LIMIT 1)
          ORDER BY route,collection_id,priority LIMIT 1
@@ -377,8 +381,10 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
       );
       const row = rows[0];
       if (!row) return { ...input, partition: PARTITIONS, route: null, collection: null };
-      if (row.builtin === 'everything' || row.builtin === 'state') {
-        if (row.owner) await recoverCollectionPublication(context, { ...row, owner: row.owner }, input.root);
+      const builtin = row.builtin === 'everything' || row.builtin === 'state';
+      if (row.owner && (builtin || row.saved_publication))
+        await recoverCollectionPublication(context, { ...row, owner: row.owner }, input.root);
+      if (builtin) {
         // Revisit after capture, transfer or terminal cleanup progresses.
         if ((await advanceFrozenCollection(context, row)) !== 'waiting') return input;
         await retireSupersededPublication(context, row);

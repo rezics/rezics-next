@@ -70,14 +70,18 @@ import gateCloseSQL from './identity-public-output-gate-close.sql';
 import gateSQL from './identity-public-output-gate.sql';
 import stageSQL from './identity-public-output-stage.sql';
 import timeSQL from '../command/time.sql';
+import initializeTimeSQL from '../command/initialize-time.sql';
 import fenceSQL from '../command/fence.sql';
 import noEffectFenceSQL from '../command/no-effect-fence.sql';
 import nativeSQL from './identity-epoch-store-insert-native-commit.sql';
 import regSQL from './public-filter-source-binding-register.sql';
 import defineSQL from './public-filter-source-binding-define.sql';
+import lookupSQL from './public-filter-source-binding-lookup.sql';
 import definitionSQL from './public-filter-source-binding-definition.sql';
 import existsSQL from './definitions-exists.sql';
 import releaseSQL from './definitions-read.sql';
+import readStatementTimeout from './read-statement-timeout.sql';
+import restoreStatementTimeout from './restore-statement-timeout.sql';
 import ownersSQL from './identity-epoch-read-owners.sql';
 import sourcesSQL from './identity-epoch-read-sources.sql';
 import pendingSQL from './identity-epoch-read-pending.sql';
@@ -161,12 +165,18 @@ function plans() {
         [s37.sql, [1, 8, 1, 66560, 0, 0, 1]],
         [s38.sql, [1, 24, 3, 131072, 0, 0, 2, 2]],
         [timeSQL.sql, [1, 8, 1, 128, 0, 0, 1]],
+        [initializeTimeSQL.sql, [1, 8, 1, 128, 0, 0, 1]],
         [fenceSQL.sql, [0, 40, 5, 128, 0, 0, 1]],
         [noEffectFenceSQL.sql, [0, 8, 1, 128, 0, 0, 1]],
         [nativeSQL.sql, [1, 32, 4, 128, 0, 0, 1]],
         [regSQL.sql, [2, 32, 4, 256, 0, 0, 1]],
         [defineSQL.sql, [3, 40, 5, 128, 0, 0, 1]],
+        // The keyed lookup can return the retained definition before registration.
+        [lookupSQL.sql, [4, 32, 4, -1, 0, 0, 1]],
         [definitionSQL.sql, [3, 24, 3, -1, 0, 0, 1]],
+        // Revalidating a cached release bounds the statement and restores the connection's prior timeout.
+        [readStatementTimeout.sql, [1, 8, 1, 1024, 0, 0, 1]],
+        [restoreStatementTimeout.sql, [1, 8, 1, 512, 0, 0, 1]],
         [existsSQL.sql, [1, 8, 1, 128, 0, 0, 1]],
         [releaseSQL.sql, [1, 8, 1, -2, 0, 0, 1]],
         [ownersSQL.sql, [1, 8, 1, 256, 0, 0, 1]],
