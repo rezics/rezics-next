@@ -31,6 +31,8 @@ CREATE TABLE content.manuscript_revision (
   catalogue_id uuid NOT NULL,
   document_id uuid NOT NULL,
   revision_id uuid NOT NULL,
+  -- Captured under the document lock when the revision is inserted.
+  base_security_revision bigint NOT NULL CHECK (base_security_revision > 0),
   title text,
   body bytea COMPRESSION lz4,
   body_sha256 bytea,
@@ -138,6 +140,17 @@ BEGIN
     RAISE EXCEPTION 'An unavailable manuscript cannot change head' USING ERRCODE='23514';
   END IF;
 
+  -- Each head change advances security_revision. A retained validator cannot become
+  -- current again, even if a visibility round trip preserved every byte.
+  IF NEW.head_revision_id<>OLD.head_revision_id AND NOT EXISTS (
+    SELECT FROM content.manuscript_revision r
+     WHERE r.route=OLD.route AND r.catalogue_id=OLD.catalogue_id AND r.document_id=OLD.document_id
+       AND r.revision_id=NEW.head_revision_id AND r.base_security_revision=OLD.security_revision
+       AND r.availability='available'
+  ) THEN
+    RAISE EXCEPTION 'Manuscript head requires a fresh revision' USING ERRCODE='23514';
+  END IF;
+
   -- Author visibility changes copy the observed head. Moderation only hides or restores it.
   IF NEW.availability='available' AND NOT NEW.author_erased
      AND 'taken_down' NOT IN (OLD.visibility,NEW.visibility)
@@ -167,16 +180,19 @@ CREATE TRIGGER manuscript_lifecycle BEFORE INSERT OR UPDATE OR DELETE ON content
 CREATE FUNCTION content.guard_manuscript_revision() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP='INSERT' AND NEW.availability='available' THEN
-    PERFORM FROM content.manuscript d JOIN content.manuscript o USING (route,catalogue_id)
+    SELECT d.security_revision INTO NEW.base_security_revision
+      FROM content.manuscript d JOIN content.manuscript o USING (route,catalogue_id)
      WHERE d.route=NEW.route AND d.catalogue_id=NEW.catalogue_id AND d.document_id=NEW.document_id
        AND o.document_id=NEW.catalogue_id AND d.availability='available' AND o.availability='available'
        AND NOT d.author_erased AND NOT o.author_erased AND 'taken_down' NOT IN (d.visibility,o.visibility)
      FOR SHARE OF d,o;
     IF FOUND THEN RETURN NEW; END IF;
   ELSIF TG_OP='UPDATE' AND OLD.availability='available' AND NEW.availability='erased'
-    AND ROW(OLD.route,OLD.catalogue_id,OLD.document_id,OLD.revision_id,OLD.recorded_transaction_id,OLD.recorded_at)
+    AND ROW(OLD.route,OLD.catalogue_id,OLD.document_id,OLD.revision_id,OLD.base_security_revision,
+            OLD.recorded_transaction_id,OLD.recorded_at)
       IS NOT DISTINCT FROM
-        ROW(NEW.route,NEW.catalogue_id,NEW.document_id,NEW.revision_id,NEW.recorded_transaction_id,NEW.recorded_at)
+        ROW(NEW.route,NEW.catalogue_id,NEW.document_id,NEW.revision_id,NEW.base_security_revision,
+            NEW.recorded_transaction_id,NEW.recorded_at)
     AND EXISTS (SELECT FROM content.manuscript d
                  WHERE d.route=OLD.route AND d.catalogue_id=OLD.catalogue_id AND d.document_id=OLD.document_id
                    AND d.availability='erased') THEN
