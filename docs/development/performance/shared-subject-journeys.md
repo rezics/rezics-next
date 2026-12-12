@@ -255,6 +255,64 @@ separate. Next distinguish the first use of each write path from concurrent writ
 Time handler stages and retries, move only one of the three writes per comparison,
 and charge the background response and displaced readers at the original clocks.
 
+### Moving one correction on A
+
+Run `mxk22kwq-68a907f3` kept the candidate at `59db2b7c6db50` and the same eight
+lead-in phases. Publication and reply stayed at 750 ms. Only the cited correction
+moved from 750 to 1,500 ms. Four fresh fixtures ran together / offset / offset /
+together. Shared came first twice, then separate came first twice.
+
+All [1,176 actions](models/onset_arms.csv) completed correctly. The 1,688 handler
+responses accounted for 188,786 foreground SQL submissions and 35 contention
+retries. All [84 checks after drain](models/onset_confirmations.csv) agreed,
+including the two private choices and the public counts in each group. The checks added
+12,136 SQL calls. Each pair offered 588 actions with no failed, unknown or
+unissued slots. Measured from original arrivals the together and offset pairs
+lost 69 and 44. Their p50 / p95 / p99 were 135 / 514 / 1,214 and 125 / 415 /
+1,144 ms. A writer has 1,000 ms and an ordinary action has 250 ms.
+
+| [Release actions](models/onset_actions.csv) | Together late | Offset late from original arrival | Offset late from shifted arrival |
+| --- | ---: | ---: | ---: |
+| First release, 102 | 49 | 38 | 36 |
+| Second release, 102 | 19 | 6 | 4 |
+| Both releases, 204 | 68 | 44 | 40 |
+| Cited corrections, 4 | 2 | 4 | 0 |
+
+Deferring the correction left the initial delay in place. Of the 24 [ordinary
+arrivals](models/onset_bursts.csv) at 750–1,499 ms on first exposure, 22 were late together and 21 with
+the offset. Second exposure lost 7 and 2. In the [first 250 ms after the
+writes](models/onset_bins.csv), all four first releases together issued **zero**
+foreground SQL calls and missed the deadlines of all 16 ordinary arrivals. Second releases issued
+4,243 calls and missed three deadlines. The first [publication and reply handlers](models/onset_writers.csv)
+waited 273–428 ms from entry to first SQL, against 1.5–3.6 ms on second exposure.
+The listener's 10 ms heartbeat overran by 240–248 ms within each first window.
+The separate worker still issued an estimated 1,260–1,945 calls across them.
+
+The offset reduced late visits on the original clock but delayed every correction
+past its original budget. Total [release drain](models/onset_costs.csv) rose from
+2.30 to 5.32 seconds. [Worker samples](models/onset_worker.csv) put release-drain
+SQL issues at 9,476–11,050 together and 28,528–30,281 offset. Keep the original
+arrival. Price first-use listener work separately. The overlap identifies neither
+the cause of the stall nor a production capacity limit.
+
+For every heartbeat interval, remove its excess over 10 ms only when the excess
+exceeds 60 ms. Credit each action only for the overlap between this excess and
+its own original arrival to completion. [With all other work held fixed](models/onset_gaps.csv)
+each first release had two such gaps totaling 445–603 ms. None appeared on the
+second releases. Among 192 ordinary first-release arrivals, only 17 of the 75
+late arrivals would cross the threshold. The other 58 need savings elsewhere
+or a change in the queue after the pause. This sensitivity does not predict how
+much of either delay is recoverable.
+
+The [reducer](models/release_onset.py) accepts the four
+[recorded fixture and worker pairs](models/onset_receipts.csv). Nearest-rank
+percentiles charge every original slot. Within a phase, calls overlap and request
+CPU excludes PostgreSQL and the worker process. A worker pulse contributes to a
+lower count when wholly contained, and to an upper count on any overlap. Across
+the complete worker lifetimes all 766,042 submissions ended, with 81 serialization
+and five uniqueness errors. The 336 committed reactions used 448 kind changes and
+336 aggregate statements. These totals also include setup and work outside visits.
+
 ## Capacity controls
 
 Single-A pre-change run `mxjia7lw-e65d76f2` at `32c29d0557f3a` used PostgreSQL 19.0,
