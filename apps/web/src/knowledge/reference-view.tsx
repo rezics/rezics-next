@@ -1,6 +1,7 @@
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { useKnowledgeImageRenderer } from './media-view';
 import { useLayoutEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { DocumentSnapshot } from '@rezics/document';
@@ -86,8 +87,10 @@ export function ReferenceIdentity({ reference, locale }: { reference: KnowledgeR
 export function KnowledgeReuseProvenance({
   provenance,
   locale,
+  openInNewTab = false,
 }: {
   provenance: KnowledgePublicProvenance;
+  openInNewTab?: boolean;
   locale: string;
 }) {
   const copy = referenceCopy(locale);
@@ -105,8 +108,12 @@ export function KnowledgeReuseProvenance({
         <KnowledgeValue label={m.knowledge_publication_identity({}, options)} value={provenance.publicationId} exact />
         <KnowledgeValue label={copy.digest} value={provenance.sourceSha256} exact />
       </dl>
-      <a href={href} className={knowledgeLink}>
-        {m.knowledge_history_source({}, options)}
+      <a
+        href={href}
+        className={knowledgeLink}
+        {...(openInNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+      >
+        {openInNewTab ? m.revision_history_open_exact({}, options) : m.knowledge_history_source({}, options)}
       </a>
     </div>
   );
@@ -128,6 +135,7 @@ export function KnowledgeReferenceList({
   inspect = publicInspector,
   privateTargets = false,
   inspectable = true,
+  openInNewTab = false,
   embedded = false,
 }: {
   body: DocumentSnapshot;
@@ -136,6 +144,7 @@ export function KnowledgeReferenceList({
   inspect?: ReferenceInspector | undefined;
   privateTargets?: boolean;
   inspectable?: boolean;
+  openInNewTab?: boolean;
   /** An enclosing landmark already identifies this embedded reference preview. */
   embedded?: boolean;
 }) {
@@ -244,6 +253,13 @@ export function KnowledgeReferenceList({
     else origin.control.scrollIntoView?.({ block: 'center' });
   }
   if (!references.length) return null;
+  const linkProps = openInNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : {};
+  const newTabHint = openInNewTab && (
+    <>
+      <ExternalLink aria-hidden className="ms-1 size-4 shrink-0" />
+      <span className="sr-only"> {m.catalogue_context_new_tab({}, { locale: locale as never })}</span>
+    </>
+  );
   return (
     <section className="min-w-0 space-y-4 border-t border-border pt-5" aria-labelledby={embedded ? undefined : heading}>
       <h3 id={heading} className="text-base font-semibold">
@@ -268,9 +284,11 @@ export function KnowledgeReferenceList({
                 {href ? (
                   <a
                     href={href}
+                    {...linkProps}
                     className="inline-flex max-w-full items-center text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {copy.open}
+                    {newTabHint}
                   </a>
                 ) : null}
                 {inspectable && item.target && item.target.kind !== 'subject' ? (
@@ -353,6 +371,7 @@ export function KnowledgeReferenceList({
                 result.mediaSelection?.representation === 'public' && (
                   <a
                     className={knowledgeLink}
+                    {...linkProps}
                     href={knowledgeExactHref(locale, result.documentId, result.revisionId, {
                       sha256: result.sha256,
                       publicationId: result.mediaSelection.publicationId,
@@ -360,6 +379,7 @@ export function KnowledgeReferenceList({
                     })}
                   >
                     {copy.exact}
+                    {newTabHint}
                   </a>
                 )}
               {privateTargets &&
@@ -429,6 +449,7 @@ export function KnowledgeReferenceList({
 export function KnowledgeReferenceBody({
   references,
   inspectable = true,
+  openInNewTab = false,
   mediaSelection = null,
   visitKey,
   ...props
@@ -437,6 +458,7 @@ export function KnowledgeReferenceBody({
   references?: readonly KnowledgeReference[] | undefined;
   locale: string;
   inspectable?: boolean;
+  openInNewTab?: boolean;
   mediaSelection?: KnowledgeMediaSelection | null;
   visitKey?: string;
 }) {
@@ -449,6 +471,7 @@ export function KnowledgeReferenceBody({
         references={references}
         locale={props.locale}
         inspectable={inspectable}
+        openInNewTab={openInNewTab}
       />
     </>
   );
