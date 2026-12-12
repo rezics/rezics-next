@@ -277,6 +277,79 @@ Reject transferring those prices across loads or process counts. Keep them only 
 surcharge. A replacement must report the fraction of work shared, time per database submission,
 active listener delay, work spent on rejected calls and each publisher's lag separately.
 
+### Which prices survive higher traffic
+
+In [the three independent offers](shared-subject-journeys.md#a-fixed-mix-below-the-target),
+different demands share the same 32 Normal permits, current permission checks and active
+publication. The [ledger](models/offer_pressure.csv) clips each occupied interval to the
+offer. An unsuccessful HTTP response can consume a permit even when the issuer correctly
+rejects the action. The original [process comparison](models/process_pressure.csv) spent
+9.90, 8.93, 9.55, 9.04, 5.48 and 5.81 such permits on HTTP failures, in offer order.
+These are the in-window parts of the full charges above.
+
+| Offered/s | Occupied / 32 | On errors | Mean hold per successful leader in ms, Detail / Search page / Create | Mean SQL submissions, same order |
+| ---: | ---: | ---: | --- | --- |
+| 20 | 2.13 | 0.11 | 28.01 / 208.48 / 153.06 | 15.93 / 72.34 / 49.80 |
+| 60 | 9.18 | 2.44 | 48.26 / 317.16 / 379.79 | 15.74 / 58.12 / 117.26 |
+| 120 | 31.57 | 11.83 | 171.83 / 570.12 / 778.45 | 14.17 / 40.43 / 82.29 |
+
+At 120/s, Create HTTP failures held 8.43 permits and Search failures another 3.40.
+A larger queue cannot undo this work. At 60/s the p95 Normal waits were below 0.17 ms
+on all three paths, yet 131/180 searches failed. Treat that condition separately from
+overload at 120/s, where the corresponding waits were 346 / 296 / 346 ms.
+The listener's p95 / p99 delays beyond a 20 ms timer were 3.28 / 23.88, 4.58 / 26.65
+and 12.77 / 34.51 ms. A stalled callback counts once. An independent sampler's SELECT 1
+median / p95 / p99 was 0.57 / 3.71 / 5.83, 0.45 / 2.71 / 3.57 and 0.55 / 4.34 / 8.10 ms.
+That sample uses its own connection. Pricing every submission at its median would ignore
+actual service, scheduling, waits and contention.
+
+[Reprice](models/offer_screen.py) each arm using the successful HTTP leaders it actually
+served and the **20/s** hold prices. Full charges include work ending after the cutoff.
+The [counters](models/offer_demand.csv) include the listener's auxiliary probes and
+replays, excluded from original credit. The second calculation holds the successful
+price of each arm fixed and asks what the complete workload would need with every HTTP
+call paying as a leader, no failures and no extra probes. At the 75/15/10 mix that is
+0.90 Detail, 0.30 Search pages and 0.10 Creates for each offered original.
+
+| Offered/s | Predicted / measured successful leader permit-s | Error | Conditional ms per original | At 25.6 permits, originals/s | Cost cut needed at 1,050/s |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 20 | 40.56 / 40.56 | calibration | 103.06 | 248.40 | 76.34% |
+| 60 | 74.43 / 134.90 | −44.83% | 176.56 | 144.99 | 86.19% |
+| 120 | 90.63 / 404.45 | −77.59% | 403.53 | 63.44 | 93.96% |
+
+Reject transfer of the 20/s prices. The conditional calculation is a design screen with
+a hypothetical 20% reserve. It excludes sharing, selection effects on prices, extra
+probes and failed work. It cannot establish a throughput bound for other policies.
+Even at the 20/s prices, zeroing every submission beginning with BEGIN, START,
+COMMIT or ROLLBACK would remove only 12.10 of the 103.06 ms if all other prices stayed
+fixed. The 1,050/s budget allows just 24.38 ms per original. Reducing a single exchange
+or splitting listener processes cannot close the gap under these assumptions.
+
+At 60/s, the 111 successful HTTP Create calls starting in the window, including
+probes, used 284 ROLLBACKs. The fifteen failed calls used 165. Keep commands
+serializable and retry the [complete transaction](https://www.postgresql.org/docs/18/mvcc-serialization-failure-handling.html).
+[Predicate locks](https://www.postgresql.org/docs/18/transaction-iso.html)
+can cover more than one application key. Different home numbers alone cannot identify
+the conflict. Compare new-key predicates and transaction residence separately, recording
+SQLSTATE, failed stage, lock scope, replay and each queue. Retain the
+[early and final History checks](transactions-and-web.md#hold-the-account-seal-when-inserting-a-new-key).
+
+### What an additional rank check could recover
+
+A reader with a refused second page must restart. Use [the same issuer ledger](models/offer_stages.csv)
+to price an optimistic intervention that fixes every such refusal immediately, produces a correct
+continuation and discloses the linked Detail at zero additional cost. Among 4 / 35 / 74 second-page
+restarts at 20 / 60 / 120 per second, only 4 / 35 / 66 had occurred before cutoff. Even this
+intervention adds at most **0.20 / 1.75 / 3.30** on-time searches/s on the recorded schedules.
+The fastest first pages of those journeys already took 142 / 142 / 595 ms. None can regain the
+optional 100 ms whole-action diagnostic. Keep the 200 ms first-page measure separate.
+
+[The previous attempt](neon-qualification.md#matched-a-decision-on-late-cut-recovery) also
+lost useful work in its pair. Do not add an automatic replay to the saturated path. A future
+recovery would need proof of a changed, non-null copy cut, unchanged observation and exact
+parent, a single shared change allowance and a new disclosure proof. The current refusal
+code combines several failed checks and cannot establish those preconditions.
+
 ### Independent publication, storage and visibility limits
 
 At 105 durable creates/s each active search family must settle at least 105 Books/s. Use a provisional
@@ -337,6 +410,7 @@ Run from the repository root with standard Python 3.11 or later. The tools are o
 ```sh
 cd docs/development/performance/models
 python3 -B shared_demand.py
+python3 -B offer_screen.py
 python3 -B native_screen.py
 python3 -B unified_capacity.py --rate 1000
 python3 -B unified_capacity.py --rate 1050 --json
@@ -351,3 +425,12 @@ Each directory contains the issuer report, server summary and the request-work l
 complete listener collection. Its name identifies the arm. Refuse a truncated ledger, changed
 durability, missing listener or unreconciled schedule drops before replacing the calibration.
 The original counts remain in the [measured record](shared-subject-journeys.md).
+
+
+Use [a_pressure.py](models/a_pressure.py) for in-window permit occupancy and
+[journey_stages.py](models/journey_stages.py) for original ordinals, step failures and delivery.
+Pass one or more mounted offer directories containing the same issuer, listener and owner files.
+The [process steps](models/process_stages.csv) omit restart attribution where the per-request
+diagnostics were unavailable. Use [public_visits.py](models/public_visits.py) for the separate
+six-route ledger. It requires the scheduled duration, a complete 12/s trace and every measured
+outcome. Keep observations with missing evidence out of calibration and in the failure record.
