@@ -2052,7 +2052,7 @@ export function SubjectPage({
                             {bookParts ? (
                               <>
                                 {bookParts.authorNode && <BookOverviewAuthor node={bookParts.authorNode} />}
-                                <BookOverviewSimilar node={bookParts.similarNode} />
+                                {bookParts.similarNode && <BookOverviewSimilar node={bookParts.similarNode} />}
                               </>
                             ) : (
                               !gameOverview && readingLead
