@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
+import { matchesCategory } from './realm-category';
 import type { ReadCredentialMode } from '../kernel/credential';
 import { boardCommunitySource } from '../threads/board-community-source';
 import { realmClaimSnapshot } from './realm-claim';
@@ -69,20 +70,6 @@ function categoryIdentity(
   if (!identity || category === undefined || identity.key !== category || !v.is(categoryId, identity.id))
     throw new Error('Realm publication category source changed');
   return { id: identity.id, key: category };
-}
-
-function matchesCategory(
-  summary: NativeRealmPublicationPage['items'][number]['summary'],
-  category: RealmPublicationCategory,
-): boolean {
-  switch (category) {
-    case 'characters':
-      return summary.type === 'wd:Q95074';
-    case 'concepts':
-      return summary.type === 'skos:Concept';
-    case 'works':
-      return summary.type === 'schema:CreativeWork' || summary.types.includes('schema:CreativeWork');
-  }
 }
 
 /** Keep the supplied window intact. A mismatched head or category invalidates its continuation too. */

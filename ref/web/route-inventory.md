@@ -32,9 +32,11 @@ resolves to a results page. Check history against the current viewer.
 
 ### [Visit a Realm](../../apps/web/src/routes/realms/directory.tsx)
 
-Start in the public directory or at a shared address. Read a fourth discussion, browse categories, follow a
-Concept tag to matching discussions and return to the same Realm. Join and membership actions require
-current eligibility.
+Start in the public directory or at a shared address. Read a fourth discussion. From Categories, open
+Characters, Works and Concepts in turn, enter a Subject discussion and return to the supplying row.
+Check the category follow destination and the independent Latest list. From Tags, choose a Concept and
+read the matching openings. A Realm with no encyclopedia retains its discussion page. Join and membership
+actions require current eligibility.
 
 `/realms/directory` `/realms/by-address/$address` `/realms/$id` `/realms/$id/discussions`
 `/realms/$id/members`
