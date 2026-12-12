@@ -112,8 +112,27 @@ defines admission and moderation.
 ## Publication reading and return
 
 Global discussions open at `/discussions`. Realm discussions open from Realm Home. Both enter the ordinary
-Thread route. An admitted publication or Subject return restores the originating reading window. The current
-page renders supplied counts, excerpts and pin order. A row copy uses the exact canonical discussion address.
+Thread route. Following the [2026-12-12 forum observations](../../../../ref/web/reference-structure.md#outside-references),
+Global keeps the place and order visible above title, author and excerpt rows. On a phone the excerpt can wrap to
+two lines. Pinned discussions keep their own ordered group above the ordinary results. New and Hot request native
+order, reset the cursor on a switch and retain the previous selection and rows until the next window settles.
+One anonymous page supplies at most five pins and twenty ordinary results with one batched identity read.
+Only the optional native question statuses and Hot ranking time can augment those rows. Reply counts belong to
+the admitted Thread activity read.
+
+Opening a row carries its locale, sort and opaque cursor through the admitted publication return. The Global
+breadcrumb focuses the returning thread link, or the results if that row disappeared. An expired cursor offers
+a restart in the same order. Copy and Share omit return operands. Reply links keep the exact post locator.
+A matching Subject or Realm return still belongs to its own source.
+
+Read the opening before the accepted answer preview. The preview links to the selected revision even when the
+reply is on another page. Only a matching readable post and revision get the local jump and marker. First and
+last reply refer to this page. Jumps reveal collapsed ancestors in native order without reading another page.
+Following the answer or a parent retains a keyboard return to the source link. Resume writing focuses the single
+admitted editor and keeps its selected parent. Pin controls stay with place navigation, separate from personal
+watch, favorite and reading position actions. Test a guest, the question author and a withdrawn answer in
+[Thread Page](../stories/community/threads/thread-page.stories.tsx), and exercise delayed order changes, paging
+and return in [Global](../stories/community/discussions/global-discussions.stories.tsx) at desktop and phone widths.
 
 ## Authoring departure and caller lifetime
 
@@ -392,7 +411,7 @@ The prior feed/thread action and notification views informed the separate watchi
 
 ## Shared post actions
 
-Detail posts use the feed `FeedActionBar` at the top right with the installed reaction count map and viewer slot.
+Detail posts use the feed `FeedActionBar` below the body with the installed reaction count map and viewer slot.
 The up/score/down pill uses the same `ThreadReactions` serialized one-slot queue; other reaction chips and the picker
 remain available. Compact reaction controls expose exact admitted counts and signed score through their accessible
 names. Dense replies use the plain pill. The detail host retains its original reaction refresh callback, current-reader

@@ -88,7 +88,7 @@ export function downloadLoanCalendar(loan: CalendarLoan, title: string, link?: C
   try {
     anchor.href = url;
     anchor.download = 'loan-due.ics';
-    document.body.append(anchor);
+    document.body.appendChild(anchor);
     anchor.click();
   } finally {
     anchor.remove();

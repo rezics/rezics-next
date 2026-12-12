@@ -19,6 +19,8 @@ const globals = {
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLSelectElement: window.HTMLSelectElement,
+  CSS: window.CSS,
+  FocusEvent: window.FocusEvent,
   Element: window.Element,
   Node: window.Node,
   NodeFilter: window.NodeFilter,
@@ -41,6 +43,7 @@ for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { createRoot } = await import('react-dom/client');
 const { userEvent } = await import('storybook/test');
+const { selectSharedOption } = await import('../src/stories/shared-select-interaction');
 const { ContextCreateView } = await import('../src/features/contexts/view');
 const { EditorialContextWorkspace } = await import('../src/features/catalogue/editorial-context-view');
 const { m } = await import('../src/paraglide/messages.js');
@@ -127,6 +130,42 @@ test('denied and empty inventories stay honest while no-setting creation remains
   }
 });
 
+test('a lost policy read withholds the preview until the writer explicitly chooses the default', async () => {
+  const fixture = contextFixture('create');
+  const panel = await mount(
+    <ContextCreateView
+      locale="en"
+      actions={fixture.initialCreation()}
+      submit={fixture.api.submit}
+      reload={noop}
+      settings={{ kind: 'ready', snapshot }}
+      loadSettings={async () => ({ kind: 'denied' })}
+    />,
+  );
+  try {
+    const name = panel.host.querySelector<HTMLInputElement>('input[id$="-text"]')!;
+    await act(async () => userEvent.type(name, 'Workshop'));
+    await act(async () =>
+      userEvent.click(
+        panel.host.querySelector<HTMLElement>('[role="radio"][aria-labelledby$="-policy-inherit-readers-label"]')!,
+      ),
+    );
+    const create = button(panel.host, m.ctxw_create({}, o));
+    await act(async () => userEvent.click(create));
+    expect(panel.host.textContent).toContain(m.ctxw_policy_denied({}, o));
+    expect(panel.host.querySelector('[data-context-settings-review]')).toBeNull();
+    expect(create.disabled).toBe(true);
+    expect(fixture.calls).toHaveLength(0);
+    await act(async () => userEvent.click(button(panel.host, m.ctxw_policy_none({}, o))));
+    expect(name.value).toBe('Workshop');
+    expect(create.disabled).toBe(false);
+    expect(panel.host.textContent).toContain(m.ctxw_review_none({}, o));
+    expect(fixture.calls).toHaveLength(0);
+  } finally {
+    await panel.dispose();
+  }
+});
+
 test('both surfaces review multilingual labels, post the selected settings ID and report a meaning change', async () => {
   const fixture = contextFixture('create');
   const commands: Command[] = [];
@@ -145,22 +184,34 @@ test('both surfaces review multilingual labels, post the selected settings ID an
     />,
   );
   try {
-    await until(() => !!panel.host.querySelector(`input[value="suppress-readers"]`));
+    await until(() => !!panel.host.querySelector(`[role="radio"][aria-labelledby$="-policy-suppress-readers-label"]`));
     const name = panel.host.querySelector('input[id$="-text"]') as HTMLInputElement;
     await act(async () => userEvent.type(name, 'Desk'));
     await act(async () => userEvent.click(button(panel.host, m.ctxw_add_language({}, o))));
     const rows = [...panel.host.querySelectorAll('[data-context-label-row]')];
     expect(rows).toHaveLength(2);
-    const second = rows[1]!.querySelector('select') as HTMLSelectElement;
-    await act(async () => userEvent.selectOptions(second, 'ja'));
-    await act(async () => userEvent.type(rows[1]!.querySelector('input') as HTMLInputElement, '机'));
+    const second = rows[1]!.querySelector('[role="combobox"]') as HTMLButtonElement;
+    await act(async () => selectSharedOption(second, 'Japanese'));
+    await act(async () => userEvent.type(rows[1]!.querySelector('input[id$="-text"]') as HTMLInputElement, '机'));
     await act(async () =>
-      userEvent.click(panel.host.querySelector('input[value="suppress-readers"]') as HTMLInputElement),
+      userEvent.click(
+        panel.host.querySelector(
+          '[role="radio"][aria-labelledby$="-policy-suppress-readers-label"]',
+        ) as HTMLInputElement,
+      ),
     );
     expect(panel.host.textContent).toContain(m.ctxw_review_creation({}, o));
     expect(panel.host.textContent).toContain('Desk');
     expect(panel.host.textContent).toContain('机');
     expect(panel.host.textContent).toContain('Suppress readers');
+    const filter = panel.host.querySelector<HTMLInputElement>('input[type="search"]')!;
+    await act(async () => userEvent.type(filter, 'not listed{Enter}'));
+    expect(panel.host.textContent).toContain(m.rw_curation_policy_empty({}, o));
+    expect(panel.host.querySelector('[role="radio"][aria-checked="true"]')?.getAttribute('aria-labelledby')).toEndWith(
+      '-policy-suppress-readers-label',
+    );
+    expect(commands).toHaveLength(0);
+    await act(async () => userEvent.clear(filter));
     inventory = {
       kind: 'ready',
       snapshot: parseSettingsSnapshot('sha256:next-release', {
@@ -211,12 +262,18 @@ test('both surfaces review multilingual labels, post the selected settings ID an
     />,
   );
   try {
-    await until(() => !!catalogue.host.querySelector('input[value="inherit-readers"]'));
+    await until(
+      () => !!catalogue.host.querySelector('[role="radio"][aria-labelledby$="-policy-inherit-readers-label"]'),
+    );
     await act(async () =>
       userEvent.type(catalogue.host.querySelector('input[id$="-text"]') as HTMLInputElement, 'Shelf'),
     );
     await act(async () =>
-      userEvent.click(catalogue.host.querySelector('input[value="inherit-readers"]') as HTMLInputElement),
+      userEvent.click(
+        catalogue.host.querySelector(
+          '[role="radio"][aria-labelledby$="-policy-inherit-readers-label"]',
+        ) as HTMLInputElement,
+      ),
     );
     await act(async () => userEvent.click(button(catalogue.host, m.editorial_create({}, o))));
     await until(() => sent.length === 1);
@@ -255,10 +312,14 @@ test('acknowledged create shows the returned policy when it differs from the rev
     />,
   );
   try {
-    await until(() => !!panel.host.querySelector('input[value="suppress-readers"]'));
+    await until(() => !!panel.host.querySelector('[role="radio"][aria-labelledby$="-policy-suppress-readers-label"]'));
     await act(async () => userEvent.type(panel.host.querySelector('input[id$="-text"]') as HTMLInputElement, 'Race'));
     await act(async () =>
-      userEvent.click(panel.host.querySelector('input[value="suppress-readers"]') as HTMLInputElement),
+      userEvent.click(
+        panel.host.querySelector(
+          '[role="radio"][aria-labelledby$="-policy-suppress-readers-label"]',
+        ) as HTMLInputElement,
+      ),
     );
     await act(async () => userEvent.click(button(panel.host, m.ctxw_create({}, o))));
     await until(() => (panel.host.textContent ?? '').includes(m.ctxw_captured_mismatch({}, o)));
