@@ -394,6 +394,82 @@ Reject any recovered response without an identical second range on the final
 authorized snapshot, unchanged posting evidence and the actual committed source.
 Count empty retries, active changes, direct links and worker work separately.
 
+### Reconfirming the same empty range on A
+
+In `mxks1ide-2a8c2feb` the inline receiver ran in **all four** fresh databases.
+Only the two middle arms added the observation in `9ede6d0dfd7bd`. Eviction makes a release
+body cold. It leaves the listener running. The [order and charges](models/empty_runs.csv)
+cover 3,024 issued and returned originals. No selection differed. The
+[wrapper](models/empty_receipt.csv) exited 1, with no bound physical resource
+record. Its separate log reported 1,261.556 CPU s in 1,085.758 s including
+installation, with a 6,233 MiB peak. Each process total covers a narrower scope.
+All four strict assertions failed.
+
+| Width one, identical offer per treatment | Usable | Within 100 ms | Useful p50 / p95 / p99 ms | SQL |
+| --- | ---: | ---: | ---: | ---: |
+| Direct, control | 504/504 | 452 | 26.5 / 237.8 / 277.4 | 25,607 |
+| Direct, repeat enabled | 504/504 | 452 | 27.0 / 246.7 / 293.4 | 25,588 |
+| Overview, control | 974/1,008 | 417 | 107.3 / 368.3 / — | 272,572 |
+| Overview, repeat enabled | 1,006/1,008 | 426 | 106.1 / 348.7 / 465.1 | 272,853 |
+| Current validator and joint entry only, control | 160/168 | 88 | 98.3 / 245.4 / — | 44,417 |
+| Current validator and joint entry only, repeat enabled | 168/168 | 92 | 96.3 / 204.8 / 266.9 | 44,462 |
+
+The last two rows are a subset. Unusable originals sort after usable results.
+All [34 control losses](models/empty_losses.csv) returned HTTP 200 with a required
+discussion 503. With the repeat enabled, [37 different advances](models/empty_proofs.csv)
+each paid exactly one more empty-range read, proved the original anchor and
+current revision, and recorded the final position. Twelve finished within 100 ms.
+Two other pages lacked posting evidence, one signed observation changing from
+current to unavailable and one guest pair concealed both times. Keep both unusable.
+The [paired visits](models/empty_pairs.csv) gained 19 and 13 usable Overviews in
+the two orders, but just eight and one timely. [Both cold offers](models/empty_visits.csv)
+had zero timely pages out of 144. The two repeat-enabled processes spent
+207.81 CPU s and their workers 65.14 s, against 204.01 and 63.50 s.
+
+The [receiver audit](models/empty_probes.csv) verified 66 of 66 committed pairs
+per clone. [The third clone](models/empty_writers.csv) disproves a broader
+assumption about Work. Its [23 crossing intervals](models/empty_windows.csv)
+contained 33 distinct positions with 42 envelopes. Seventeen were standalone
+locators, nine verified Work/locator pairs, six forward changes and one untyped
+Work. All five intervals with Work already contained a pair, so removing that
+singleton alone prevents zero advances at these observation times. Thirteen to
+15 intervals contained only standalone locators. The aggregate cannot identify
+which producer supplied the singleton. Keep the exact pair requirement for
+every audited reverse marker.
+
+### How much of the page would have to change?
+
+The [interval model](models/character_budget.py) prices configured setup S, the
+parallel children C, final authorization G and everything else E. Each visit
+has T = S + C + G + E. The four secondary link groups overlap the required
+credit, discussion and collection reads. If all four vanished and each survivor
+kept its own elapsed service time, the maximum removable part of C would be
+C minus the longest survivor. This is generous even when removing queuing.
+Contention relief that changes a survivor needs a new measurement.
+
+Of the 168 current visits above, this [optimistic calculation](models/empty_budget.csv)
+moves 92 to at most 119 timely visits. It moves 41 to 46 of 48 warm guest
+visits and 51 to 73 of 96 warm signed visits. No cold visit fits even with
+the **entire** child phase free. Across the full diagnostic matrix it moves
+426 to at most 550 of 1,008. A reduction in submission count can still save
+capacity even when it cannot make the page fast enough.
+
+For a proposed setup reduction a, sort max(0, T − 100 − aS) / C over the
+originals. A value above one at the desired rank rules that plan out under
+fixed other times. Equal reductions use max(0, T − 100) / (S + C). Leave the
+guard and residual intact. In [the current subset](models/empty_frontier.csv),
+a 25% setup reduction still requires 122.5% of C at p95. Halving setup needs
+78.9% of C. Equal cuts require 63.4% at p95 and 76.5% at p99. Replaying the
+first clone's 64.0% p95 cut on the second covers 82 of 84 against 80 required.
+Fitting warm signed reads separately fails to transfer, covering just 41 of 48
+against 46 required. This is a retrospective sensitivity. It establishes no
+wall-time gain. Price reuse of immutable release work and fewer authorized
+child round trips together. Preserve both current Subject observations.
+
+Run [character_positions.py](models/character_positions.py) with the archive
+directory, `--empty` and `--out` followed by a new directory. It emits the
+aggregate tables before returning the failed receipt.
+
 ## What does an approved correction cost?
 
 The [editor race](../../../services/kernel/test/community/character-edit-race-http.test.ts) offers

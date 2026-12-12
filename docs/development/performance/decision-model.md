@@ -121,6 +121,17 @@ Two apparently cheap shortcuts fail the product conditions.
   effective time. Preserve a live buyer observation per selected Post and the independent ancestor
   check. See the [buyer contract](posts-and-reactions.md#direct-post-decisions-on-the-signed-page).
 
+## Can an empty discussion make the Character page fast enough?
+
+On [the matching validator and entry reader](character-journeys.md#reconfirming-the-same-empty-range-on-a),
+an exact repeated empty range raised usability from 160 to 168 of 168 and timely visits from 88 to 92.
+The next four secondary lookups overlap required work. Even removing all four with unchanged service
+durations elsewhere would cover at most 119 of 168. The [joint price](character-journeys.md#how-much-of-the-page-would-have-to-change)
+requires 63.4% shorter setup and child phases together to put the 95th percentile at 100 ms.
+Model queue relief separately. Do not trade away current authorization, source attribution or the final
+guard. The first clone's warm signed cut covered 41 of 48 against 46 required on the second clone.
+Use this bound for eliminating insufficient designs, not for forecasting release latency.
+
 ## How much of a chapter turn has to disappear?
 
 Use an inverse price before choosing a new operation. On turn i let T be the
