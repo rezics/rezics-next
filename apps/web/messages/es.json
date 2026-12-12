@@ -646,6 +646,7 @@
   "book_feed_started": "Inicio de la serie",
   "book_filter_remove_genre": "Quitar filtro de género {position}",
   "book_filter_remove_tag": "Quitar filtro de etiqueta {position}",
+  "book_filter_reset_view": "Restablecer filtros y pestañas",
   "book_reader_bookmarks": "Marcadores de pasajes",
   "book_reader_bookmarks_device_only": "Guardados en este dispositivo.",
   "book_reader_bookmarks_empty": "Aún no hay marcadores de pasajes.",

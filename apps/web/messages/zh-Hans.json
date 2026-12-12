@@ -646,6 +646,7 @@
   "book_feed_started": "开始连载",
   "book_filter_remove_genre": "移除类型筛选条件 {position}",
   "book_filter_remove_tag": "移除标签筛选条件 {position}",
+  "book_filter_reset_view": "重置筛选条件和标签页",
   "book_reader_bookmarks": "段落书签",
   "book_reader_bookmarks_device_only": "仅保存在此设备。",
   "book_reader_bookmarks_empty": "暂无段落书签。",

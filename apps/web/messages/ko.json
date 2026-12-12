@@ -646,6 +646,7 @@
   "book_feed_started": "연재 시작",
   "book_filter_remove_genre": "장르 필터 {position} 해제",
   "book_filter_remove_tag": "태그 필터 {position} 해제",
+  "book_filter_reset_view": "필터와 탭 초기화",
   "book_reader_bookmarks": "본문 북마크",
   "book_reader_bookmarks_device_only": "이 기기에 저장됩니다.",
   "book_reader_bookmarks_empty": "아직 본문 북마크가 없습니다.",

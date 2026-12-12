@@ -646,6 +646,7 @@
   "book_feed_started": "Serialization began",
   "book_filter_remove_genre": "Remove genre filter {position}",
   "book_filter_remove_tag": "Remove tag filter {position}",
+  "book_filter_reset_view": "Reset filters and tabs",
   "book_reader_bookmarks": "Passage bookmarks",
   "book_reader_bookmarks_device_only": "Saved on this device.",
   "book_reader_bookmarks_empty": "No passage bookmarks yet.",

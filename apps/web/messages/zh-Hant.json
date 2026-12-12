@@ -646,6 +646,7 @@
   "book_feed_started": "開始連載",
   "book_filter_remove_genre": "移除類型篩選條件 {position}",
   "book_filter_remove_tag": "移除標籤篩選條件 {position}",
+  "book_filter_reset_view": "重設篩選條件和分頁",
   "book_reader_bookmarks": "段落書籤",
   "book_reader_bookmarks_device_only": "僅儲存在此裝置。",
   "book_reader_bookmarks_empty": "尚無段落書籤。",

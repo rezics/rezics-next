@@ -646,6 +646,7 @@
   "book_feed_started": "Début de la série",
   "book_filter_remove_genre": "Retirer le filtre de genre {position}",
   "book_filter_remove_tag": "Retirer le filtre par étiquette {position}",
+  "book_filter_reset_view": "Réinitialiser les filtres et les onglets",
   "book_reader_bookmarks": "Marque-pages de passages",
   "book_reader_bookmarks_device_only": "Enregistrés sur cet appareil.",
   "book_reader_bookmarks_empty": "Aucun passage marqué pour le moment.",

@@ -275,6 +275,11 @@ alone supplies neither a witness nor a label. If a term has no remaining witness
 eight terms of one property are selected, allow removal of unlisted terms without revealing
 an old name, a count or an inferred label.
 
+When a well-formed selection can no longer open a configured route, keep the ordinary missing
+or error response. Let the reader explicitly clear the filters, tabs, continuation and focus
+from that same address. Never infer which term failed, confirm the route exists or silently
+substitute an unfiltered list. A temporary outage retains the scoped retry.
+
 The records below also describe proposed summaries and rankings. Their presence here does
 not grant a wire field or permission to publish.
 
