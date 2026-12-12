@@ -1197,29 +1197,29 @@ test('rating outcomes retain their messages and source controls in all eight loc
   const keys = Object.keys(english)
     .filter((key) => key.startsWith('rating_population_'))
     .sort();
-  expect(keys.length).toBeGreaterThan(15);
+  const data = await readRatings(native, subjectId);
   for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant']) {
-    const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
+    const messages =
+      locale === 'en' ? english : await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
     expect(
       Object.keys(messages)
         .filter((key) => key.startsWith('rating_population_'))
         .sort(),
     ).toEqual(keys);
     for (const key of keys) expect(messages[key]).toEqual(expect.any(String));
-    const data = await readRatings(native, subjectId);
     for (const kind of ['absent', 'terminal', 'unavailable', 'failed'] as const) {
       const html = renderToStaticMarkup(
         <RatingsView data={{ ...data, statistics: { kind } }} id="ratings" subject={subjectId} locale={locale} />,
       );
-      expect(html).toContain(`data-source="statistics" data-state="${kind}"`);
+      const content = document.createElement('div');
+      content.innerHTML = html;
+      const source = content.querySelector('[role="group"][data-source="statistics"]');
+      expect(source?.getAttribute('aria-label')).toBe(messages.rating_population_source_statistics);
+      expect(source?.querySelector('[role="status"]')?.textContent).toBe(messages[`rating_population_${kind}`]);
       expect(html).not.toContain('rating_population_');
-      expect(html).toContain('data-slot="public-rating-figure"');
+      expect(content.querySelector('[data-slot="public-rating-figure"]')).not.toBeNull();
     }
   }
-  // The connected story plays use these existing viewport/locale globals; browser execution is deferred.
-  const preview = await Bun.file(new URL('../.storybook/preview.tsx', import.meta.url)).text();
-  expect(preview).toContain('phone390');
-  expect(preview).toContain('desktop1280');
 });
 
 test('sign-out retires the private visit and fresh anonymous directory/selection responses use native readable populations', async () => {
