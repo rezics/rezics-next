@@ -515,12 +515,15 @@ test('direct discussion checks keep both grant keys, denials, exact buyer and de
         };
         const expected = await general.run(pool, input);
         expect(expected).toHaveLength(1);
-        expect(await direct.run(pool, input)).toEqual(expected);
+        const observed = await direct.run(pool, input);
+        expect(expected).toEqual(observed);
       }
     }
   } finally {
     await pool.query('DELETE FROM access.resource_role_grant WHERE route=$1 AND resource_id=$2 AND grant_role=$3', [
-      resource.route, resource.id, role,
+      resource.route,
+      resource.id,
+      role,
     ]);
   }
 });
