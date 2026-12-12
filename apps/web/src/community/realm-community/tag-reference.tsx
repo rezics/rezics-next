@@ -3,18 +3,41 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { LinkIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { realmReadingReturn } from '../realm-reading-return';
+import type { RealmPublicationCategory } from '../contract/visit';
+import { realmReadingReturn, realmShelfReturn } from '../realm-reading-return';
+import { categories } from './category-presentation';
 import { isTagId, tagsHref } from './tag-address';
 
-export function TagReference({ id, path, current }: { id: string; path: string; current: () => boolean }) {
-  // Validate the bare Realm route before rebuilding the selection from the disclosed Concept alone.
+/** Rebuild shared links from the localized Realm identity alone, without reader state. */
+function bareRealmPath(path: string) {
   const [pathname] = path.split(/[?#]/u, 1);
-  if (!pathname || realmReadingReturn(pathname) !== pathname || !isTagId(id) || !current()) return null;
-  const href = tagsHref(pathname, { tag: id });
-  return <CopyTagLink key={href} href={href} current={current} />;
+  return pathname && realmReadingReturn(pathname) === pathname ? pathname : undefined;
 }
 
-function CopyTagLink({ href, current }: { href: string; current: () => boolean }) {
+export function TagReference({ id, path, current }: { id: string; path: string; current: () => boolean }) {
+  const pathname = bareRealmPath(path);
+  if (!pathname || !isTagId(id) || !current()) return null;
+  const href = tagsHref(pathname, { tag: id });
+  return <CopyRealmLink key={href} href={href} current={current} label={m.rwtaglink_label()} />;
+}
+
+export function CategoryReference({
+  category,
+  path,
+  current,
+}: {
+  category: RealmPublicationCategory;
+  path: string;
+  current: () => boolean;
+}) {
+  const pathname = bareRealmPath(path);
+  const locale = pathname?.split('/')[1];
+  if (!pathname || !locale || !categories.includes(category) || !current()) return null;
+  const href = realmShelfReturn({ href: pathname, locale, node: category });
+  return href ? <CopyRealmLink key={href} href={href} current={current} label={m.guide_url()} /> : null;
+}
+
+function CopyRealmLink({ href, current, label }: { href: string; current: () => boolean; label: string }) {
   const status = useId();
   const [result, setResult] = useState<'pending' | 'copied' | { manual: string } | null>(null);
   const busy = result === 'pending';
@@ -51,7 +74,7 @@ function CopyTagLink({ href, current }: { href: string; current: () => boolean }
       </span>
       {manual ? (
         <Input
-          aria-label={m.rwtaglink_label()}
+          aria-label={label}
           aria-describedby={status}
           className="min-h-11 basis-full"
           dir="ltr"
