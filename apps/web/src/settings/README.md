@@ -19,6 +19,14 @@ Visited panels stay mounted, hidden and inert for the same viewer. Back and Forw
 original commands and failed requests. Withdrawing admission removes the affected panel. A retired session removes
 the private navigation, identity and all its panels. The shell never receives account data for navigation state.
 
+The Settings header links back to other admitted sections whose mounted editors still require a departure
+decision. These links use the existing section selection and show only labels. They never replay a save or
+expose draft values. Library view defaults return to Display and Collection privacy returns to Privacy.
+Profile and Public activity share one editor, but either can open first. Each edit or unresolved command
+points to its own section. Canceling departure preserves the current section and restores the initiating
+control. If that control disappeared with the phone Menu, focus falls back to the first review link or the
+Settings header.
+
 Session recovery places Retry and any requested return to Accounts before browser preferences. If the same
 account signs back in immediately, the return link and local controls remain available. Private drafts and
 commands from the retired session never pass to the new session. Signed-out visitors see the sign-in action

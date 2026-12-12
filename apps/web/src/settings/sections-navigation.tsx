@@ -10,11 +10,12 @@ import {
   Search,
   ShieldCheck,
 } from 'lucide-react';
-import type { MouseEvent, ReactNode } from 'react';
+import { useId, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { ListRow } from '@rezics/ui/list-row';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import type { SettingsOperationAdmission } from './ports/shell';
+import type { DraftKind, SettingsNavigationDrafts } from './reading-navigation';
 
 const destinations = {
   reading: { group: 'preferences', icon: BookOpen },
@@ -79,6 +80,61 @@ export type SettingsWorkspaceProps = { current: string; children: ReactNode };
 export function selectedSettingsSection(sections: readonly SettingsSection[], hash: string, managed: boolean) {
   const requested = !hash && managed ? 'account' : hash;
   return sections.find(({ id }) => id === requested) ?? sections[0]!;
+}
+
+function draftSection(kind: DraftKind): SectionId {
+  if (kind === 'shelf') return 'display';
+  return kind === 'collection-privacy' ? 'privacy' : kind;
+}
+
+export function settingsSectionsForReview(
+  sections: readonly SettingsSection[],
+  selected: SectionId,
+  kinds: ReadonlySet<DraftKind>,
+) {
+  const pending = new Set(Array.from(kinds, draftSection));
+  return sections.filter(({ id, status }) => id !== selected && !status && pending.has(id));
+}
+
+/** Recovery stays visible even when the phone Menu is closed. No editor values leave their panel. */
+export function SettingsReviewLinks({
+  drafts,
+  sections,
+  selected,
+  onSelect,
+}: {
+  drafts: SettingsNavigationDrafts;
+  sections: readonly SettingsSection[];
+  selected: SectionId;
+  onSelect: (id: SectionId, event: MouseEvent<HTMLAnchorElement>) => void;
+}) {
+  const labelId = useId();
+  useSyncExternalStore(drafts.subscribe, drafts.snapshot, drafts.snapshot);
+  const pending = settingsSectionsForReview(sections, selected, drafts.kinds());
+  if (!pending.length) return null;
+  return (
+    <div
+      data-settings-review
+      role="group"
+      aria-labelledby={labelId}
+      className="flex min-w-0 flex-wrap items-center gap-x-4 border-t border-border pt-1 text-sm wrap-anywhere"
+    >
+      <span id={labelId} className="py-1 text-muted-foreground">
+        {m.rwunsavedprefs_review()}
+      </span>
+      {pending.map(({ id, label }) => (
+        <a
+          key={id}
+          href={`#${id}`}
+          aria-describedby={labelId}
+          onClick={(event) => onSelect(id, event)}
+          className="inline-flex min-h-11 min-w-0 items-center rounded-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {id === 'display' ? m.settings_shelf_heading() : label}
+        </a>
+      ))}
+    </div>
+  );
 }
 
 /** The shell places one copy of these links in the current rail or phone Menu. */

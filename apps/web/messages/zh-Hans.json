@@ -12243,6 +12243,8 @@
   "rwtriage_end": "本页后面没有未读通知了。",
   "rwtriage_first": "本页首条未读通知",
   "rwtriage_next": "本页下一条未读通知",
+  "rwunsavedprefs_activity_leave": "要离开公开动态设置吗？",
+  "rwunsavedprefs_review": "待检查的更改",
   "rwworkpart_return": "返回这一条记录",
   "rwzonehandoff_all": "所有符合条件的条目",
   "rwzonehandoff_changed": "预览与已保存的页面不再一致。请重新加载以查看最新版本。",

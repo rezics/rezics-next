@@ -12243,6 +12243,8 @@
   "rwtriage_end": "Aucune autre notification non lue sur cette page.",
   "rwtriage_first": "Première non lue sur cette page",
   "rwtriage_next": "Suivante non lue sur cette page",
+  "rwunsavedprefs_activity_leave": "Quitter les paramètres d’activité publique ?",
+  "rwunsavedprefs_review": "Modifications à vérifier",
   "rwworkpart_return": "Revenir à cette occurrence",
   "rwzonehandoff_all": "Tous les éléments admissibles",
   "rwzonehandoff_changed": "Cet aperçu ne correspond plus à la page enregistrée. Rechargez la dernière version.",

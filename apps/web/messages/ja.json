@@ -12243,6 +12243,8 @@
   "rwtriage_end": "このページにこれ以上の未読通知はありません。",
   "rwtriage_first": "このページの最初の未読へ",
   "rwtriage_next": "このページの次の未読へ",
+  "rwunsavedprefs_activity_leave": "公開アクティビティの設定から移動しますか？",
+  "rwunsavedprefs_review": "確認が必要な変更",
   "rwworkpart_return": "この項目に戻る",
   "rwzonehandoff_all": "対象となるすべての項目",
   "rwzonehandoff_changed": "プレビューが保存済みのページと一致しません。再読み込みして最新版を確認してください。",

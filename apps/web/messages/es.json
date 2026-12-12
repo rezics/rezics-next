@@ -12243,6 +12243,8 @@
   "rwtriage_end": "No hay más notificaciones sin leer en esta página.",
   "rwtriage_first": "Primera sin leer de esta página",
   "rwtriage_next": "Siguiente sin leer de esta página",
+  "rwunsavedprefs_activity_leave": "¿Salir de la configuración de actividad pública?",
+  "rwunsavedprefs_review": "Cambios por revisar",
   "rwworkpart_return": "Volver a esta aparición",
   "rwzonehandoff_all": "Todos los elementos admitidos",
   "rwzonehandoff_changed": "La vista previa ya no coincide con la página guardada. Vuelve a cargar la versión más reciente.",
