@@ -1,6 +1,7 @@
 import { fork } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { HttpResponse, SearchDriver } from '../../../../../specs/search-driver.ts';
+import { dropTestDatabase } from '../../support/drop-test-database.ts';
 import { createOutcomeRpc } from './outcome-rpc.ts';
 import type { ReleasedBookInput, ReleasedBookReceipt } from './released-imports.ts';
 import type { OwnedResource, SupervisorObservation, SupervisorReady, WireResponse } from './outcome-supervisor.ts';
@@ -258,8 +259,7 @@ export function createDriverClient(
           query_timeout: 10_000,
         });
         try {
-          for (const resource of databases)
-            await attempt(() => pool.query(`DROP DATABASE IF EXISTS "${resource.name}" WITH (FORCE)`));
+          for (const resource of databases) await attempt(() => dropTestDatabase(pool, resource.name));
         } finally {
           await pool.end();
         }

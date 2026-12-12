@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { Pool } from 'pg';
 import { exportJWK, generateKeyPair } from 'jose';
 import { cloneAuthDatabase } from '../support/auth-database.ts';
+import { closeDatabaseResources } from '../support/drop-test-database.ts';
 import { handleFixture } from './workflow-handle-fixture.ts';
 import { routeOf } from '../../src/route/route.ts';
 
@@ -53,8 +54,11 @@ beforeAll(async () => {
   deployment = await cloneAuthDatabase('workflow_members', { workflowSystem: true });
   const database = new Pool({ connectionString: deployment.url });
   const systemName = `${new URL(deployment.url).pathname.slice(1)}_system`;
-  await database.query(`CREATE DATABASE "${systemName}"`);
-  await database.end();
+  try {
+    await database.query(`CREATE DATABASE "${systemName}"`);
+  } finally {
+    await database.end();
+  }
   const systemUrl = new URL(deployment.url);
   systemUrl.pathname = `/${systemName}`;
   system = new Pool({ connectionString: systemUrl.href });
@@ -70,9 +74,11 @@ beforeAll(async () => {
   await fixture.workflows.start();
 }, 60000);
 afterAll(async () => {
-  await fixture?.close();
-  await system?.end();
-  await deployment?.close();
+  await closeDatabaseResources(
+    () => fixture?.close(),
+    () => system?.end(),
+    () => deployment?.close(),
+  );
 });
 
 test('DBOS sequences actual member and organization commands and resumes a lost release acknowledgement once', async () => {

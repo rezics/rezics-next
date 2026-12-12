@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { spyOn } from 'bun:test';
-import { Client, Pool, type PoolClient } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import { createAuthHost, type AuthService } from '@rezics/auth';
 import { decodeJwt, exportJWK, generateKeyPair, importJWK, SignJWT } from 'jose';
 import { GLOBAL_CONTEXT_ID } from '../../../../../specs/platform-gates-driver.ts';
@@ -19,7 +19,7 @@ import type {
   Viewer,
 } from '../../../../../specs/platform-gates-driver.ts';
 import type { GrowthDatabase, Population } from '../../support/growth.ts';
-import { createAuthDatabase } from '../../support/auth-database.ts';
+import { cloneAuthDatabase } from '../../support/auth-database.ts';
 
 await import('reylo/register');
 
@@ -203,7 +203,7 @@ export async function createPlatformGatesDriver(): Promise<PlatformGatesDriver> 
   const signingKid = `platform-gates-${fixtureTag}`;
 
   let pool: Pool | undefined;
-  let authName: string | undefined;
+  let authDatabase: Awaited<ReturnType<typeof cloneAuthDatabase>> | undefined;
   let authPool: Pool | undefined;
   let host: Awaited<ReturnType<typeof createAuthHost>> | undefined;
   let service: AuthService | undefined;
@@ -441,18 +441,6 @@ export async function createPlatformGatesDriver(): Promise<PlatformGatesDriver> 
     }
   }
 
-  async function dropAuthDatabase(name: string): Promise<void> {
-    const url = new URL(process.env.DATABASE_URL!);
-    url.pathname = '/postgres';
-    const owner = new Client({ connectionString: url.toString() });
-    await owner.connect();
-    try {
-      await owner.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-    } finally {
-      await owner.end();
-    }
-  }
-
   async function request(viewer: Viewer, method: HttpMethod, path: string, body?: unknown): Promise<Response> {
     tick();
     const headers: Record<string, string> = {};
@@ -600,9 +588,8 @@ export async function createPlatformGatesDriver(): Promise<PlatformGatesDriver> 
     if (seeded) throw new Error('Platform gates fixture can only be seeded once');
     await initialize();
 
-    const name = `platform_gates_auth_${Bun.randomUUIDv7().replaceAll('-', '')}`;
-    authName = name;
-    authPool = new Pool({ connectionString: await createAuthDatabase(process.env.DATABASE_URL!, name) });
+    authDatabase = await cloneAuthDatabase('platform_gates');
+    authPool = new Pool({ connectionString: authDatabase.url });
     const privateKey = await generateKeyPair('ES256', { extractable: true });
     signingKey = { ...(await exportJWK(privateKey.privateKey)), kid: signingKid };
     const registration = createRegistrationProofBindings({ pool: livePool(), referenceKeys: tokens });
@@ -962,9 +949,9 @@ export async function createPlatformGatesDriver(): Promise<PlatformGatesDriver> 
         failure ??= error;
       }
     }
-    if (authName) {
+    if (authDatabase) {
       try {
-        await dropAuthDatabase(authName);
+        await authDatabase.close();
       } catch (error) {
         failure ??= error;
       }

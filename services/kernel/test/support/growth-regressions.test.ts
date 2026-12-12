@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { capture, checkGrowth, openGrowthDatabase, type GrowthDatabase } from './growth.ts';
+import { closeDatabaseResources, dropTestDatabase } from './drop-test-database.ts';
 import { captureWarmup } from './growth-capture.ts';
 import { statementOccurrences } from './growth-report.ts';
 import { seed, type Population } from './growth-seed.ts';
@@ -12,15 +13,19 @@ let db: GrowthDatabase;
 let cloneUrl: string;
 let clonePool: pg.Pool;
 let cloneAdmin: pg.Pool;
+let schemaCreated = false;
+let cloneCreated = false;
 
 beforeAll(async () => {
   db = await openGrowthDatabase();
   await db.admin.query(`CREATE SCHEMA ${schema}`);
+  schemaCreated = true;
   await db.admin.query(`CREATE TABLE ${table} (id integer PRIMARY KEY, payload text NOT NULL)`);
   const clone = new URL(db.url);
   clone.pathname = `/${cloneName}`;
   cloneUrl = clone.toString();
   await db.admin.query(`CREATE DATABASE "${cloneName}"`);
+  cloneCreated = true;
   cloneAdmin = new pg.Pool({ connectionString: cloneUrl, max: 2 });
   await cloneAdmin.query(`CREATE SCHEMA ${schema}`);
   await cloneAdmin.query(`CREATE TABLE ${table} (id integer PRIMARY KEY, payload text NOT NULL)`);
@@ -31,15 +36,21 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!db) return;
-  await cloneAdmin?.end();
-  await db.admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
-  await db.close();
-  const cleanup = new pg.Pool({ connectionString: db.url, max: 1 });
-  try {
-    await cleanup.query(`DROP DATABASE IF EXISTS "${cloneName}" WITH (FORCE)`);
-  } finally {
-    await cleanup.end();
-  }
+  await closeDatabaseResources(
+    () => cloneAdmin?.end(),
+    () => (schemaCreated ? db.admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`) : undefined),
+    () => db.close(),
+    async () => {
+      if (!cloneCreated) return;
+      // db.close() also releases the instrumented pool connected to this clone.
+      const cleanup = new pg.Pool({ connectionString: db.url, max: 1 });
+      try {
+        await dropTestDatabase(cleanup, cloneName);
+      } finally {
+        await cleanup.end();
+      }
+    },
+  );
 });
 
 test('a warmup capture is allowed and its writes settle before the first measured repetition', async () => {

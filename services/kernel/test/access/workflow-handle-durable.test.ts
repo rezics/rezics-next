@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { exportJWK, generateKeyPair } from 'jose';
 import { Pool } from 'pg';
 import { cloneAuthDatabase } from '../support/auth-database.ts';
+import { closeDatabaseResources } from '../support/drop-test-database.ts';
 import { handleFixture, type FixtureConfiguration } from './workflow-handle-fixture.ts';
 import { REGISTRATION_TTL_MS } from '../../src/access/lifecycle.ts';
 import { newId } from '../../src/route/route.ts';
@@ -46,8 +47,11 @@ beforeAll(async () => {
   deployment = await cloneAuthDatabase('workflow_handle', { workflowSystem: true });
   const database = new Pool({ connectionString: deployment.url });
   const systemName = `${new URL(deployment.url).pathname.slice(1)}_system`;
-  await database.query(`CREATE DATABASE "${systemName}"`);
-  await database.end();
+  try {
+    await database.query(`CREATE DATABASE "${systemName}"`);
+  } finally {
+    await database.end();
+  }
   const url = new URL(deployment.url);
   url.pathname = `/${systemName}`;
   system = new Pool({ connectionString: url.href });
@@ -63,9 +67,11 @@ beforeAll(async () => {
   fixture = await handleFixture(config, () => new Date(instant));
 }, 60000);
 afterAll(async () => {
-  await fixture?.close();
-  await system?.end();
-  await deployment?.close();
+  await closeDatabaseResources(
+    () => fixture?.close(),
+    () => system?.end(),
+    () => deployment?.close(),
+  );
 }, 60000);
 
 test('process loss after real Auth credential and Access handle barrier recovers the same DBOS registration', async () => {
