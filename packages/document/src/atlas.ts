@@ -148,7 +148,11 @@ export const atlasDefinitionBytes = 256 * 1024;
 export const explorationBytes = 192 * 1024;
 function within(value: unknown, limit: number) {
   try {
-    return new TextEncoder().encode(JSON.stringify(value)).byteLength <= limit;
+    const json = JSON.stringify(value, (_, item: unknown) => {
+      if (typeof item === 'string' && (!item.isWellFormed() || item.includes('\0'))) throw new Error('Invalid text');
+      return item;
+    });
+    return new TextEncoder().encode(json).byteLength <= limit;
   } catch {
     return false;
   }

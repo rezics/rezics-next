@@ -195,6 +195,7 @@ import { readCurrentSubjectSummaries } from '../semantic/current-subject-summari
 import { atlasRoutes } from '../atlas/routes.ts';
 import { templateRoutes } from '../templates/routes.ts';
 import { applicationDataRoutes } from '../application-data/routes.ts';
+import { atlasExplorationRoutes } from '../application-data/atlas.ts';
 import { footprintRoutes } from '../footprint/routes.ts';
 import type { SteamPlaytimeLookup } from '../footprint/steam.ts';
 import { actionCatalogue, bindKernelActionCatalogue, type MountedRoute } from './request.ts';
@@ -1359,12 +1360,14 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   };
   atlasRoutes(zones as unknown as ReturnType<typeof createApp>, publicationReaders);
   templateRoutes(zones as unknown as ReturnType<typeof createApp>, publicationReaders);
-  applicationDataRoutes(zones as unknown as ReturnType<typeof createApp>, {
+  const applicationData = {
     pool: dependencies.pool,
     clock,
     tokens,
     access: () => resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
-  });
+  };
+  applicationDataRoutes(zones as unknown as ReturnType<typeof createApp>, applicationData);
+  atlasExplorationRoutes(zones as unknown as ReturnType<typeof createApp>, applicationData);
   footprintRoutes(zones as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
     clock,
@@ -1484,6 +1487,7 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof atlasRoutes> &
   ReturnType<typeof templateRoutes> &
   ReturnType<typeof applicationDataRoutes> &
+  ReturnType<typeof atlasExplorationRoutes> &
   ReturnType<typeof footprintRoutes> &
   ReturnType<typeof profileContributionSearchRoutes> &
   ReturnType<typeof recentSearchRoutes> &

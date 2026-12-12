@@ -129,6 +129,7 @@ test('a player can keep a note on an unchecked item and start another run indepe
     [row, row],
     [{ ...row, targets: [...row.targets, ...row.targets] }],
     [{ ...row, owner: id }],
+    [{ ...row, label: 'save\0slot' }],
     [{ ...local, atlasId: 'post:[]' }],
   ])
     expect(isExploration({ runs })).toBe(false);
