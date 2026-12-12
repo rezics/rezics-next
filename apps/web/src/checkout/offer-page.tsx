@@ -11,7 +11,7 @@ import { CoverSources } from '../shell/cover-credit';
 import { SubjectCover } from './subject-cover';
 import { BenefitDetails } from './benefit-details';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
-import { isMoneyUnit } from './money-schema';
+import { hasPurchaseTerms } from './benefit';
 import { formatMinorAmount } from './money';
 import { createOfferRequest, type AcquisitionProblem } from './offer-recovery';
 import { OfferPurchaseWorkspace } from './offer-purchase-workspace';
@@ -71,8 +71,7 @@ function OfferPurchase({
   }, [phase, origin]);
   const price =
     formatMinorAmount(getLocale(), offer.currency, offer.unitAmountMinor, offer.moneyUnit, 'summary') ?? offer.price;
-  const termsKnown =
-    isMoneyUnit(offer.moneyUnit) && offer.taxBehavior === 'exclusive' && offer.benefit?.kind === 'mapped';
+  const termsKnown = hasPurchaseTerms(offer.moneyUnit, offer.taxBehavior, offer.benefit);
   const canStart =
     authority.admitted &&
     (authority.state === 'signed-out' ||

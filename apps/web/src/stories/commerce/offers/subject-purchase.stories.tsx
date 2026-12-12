@@ -1,8 +1,9 @@
 import { createContext, useContext, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SubjectPurchaseSlot, type SubjectPurchaseContext } from '../../../features/pages/subject-slots';
+import { SubjectBuyButton } from '../../../checkout/subject-buy-button';
 import { SubjectOffersView, SubjectOwnedBenefitsRegion } from '../../../checkout/subject-offers-region';
 import { CurrentSubjectOffersRegion as SubjectOffersRegion } from '../../../routes/-subject-purchase';
 import { formatMinorAmount } from '../../../checkout/money';
@@ -211,7 +212,12 @@ export const CompareOffers: Story = {
     await userEvent.click(view.getByRole('button', { name: m.subject_choice_clear() }));
     await expect(second).toHaveFocus();
     await expect(view.queryByRole('button', { name: m.subject_choice_compare() })).toBeNull();
-    await expect(view.queryByRole('button', { name: m.offer_buy() })).toBeNull();
+    await userEvent.click(view.getByRole('button', { name: m.offer_buy() }));
+    const panel = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await expect(panel.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      `/${getLocale()}/offers/${subjectOfferFixture.id}`,
+      `/${getLocale()}/offers/0192f3a0-6c1e-7b2a-9d4e-000000000071`,
+    ]);
   },
 };
 
@@ -238,4 +244,41 @@ export const ActualAdapterUnavailable: Story = {
 export const SignedInLongTitle: Story = {
   render: () => <PurchaseStory state="long-title" signedIn />,
   play: inspectLongTitle,
+};
+
+const shop = { platform: 'Bookshop', url: 'https://books.example/item/42', market: 'France', itemId: '42' };
+export const ExternalOnly: Story = {
+  tags: ['interaction'],
+  render: () => <SubjectBuyButton locale={getLocale()} channels={[shop]} offers={[]} />,
+  async play({ canvasElement }) {
+    const view = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(view.queryByRole('link')).toBeNull();
+    for (const label of [m.offer_buy(), m.subject_purchase_channels()]) {
+      const trigger = view.getByRole('button', { name: label });
+      trigger.focus();
+      await userEvent.keyboard('{Enter}');
+      const link = await page.findByRole('link', { name: /Bookshop.*France.*books\.example/ });
+      await expect(link).toHaveAttribute('href', shop.url);
+      await expect(link).toHaveAttribute('rel', expect.stringContaining('noreferrer'));
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(trigger).toHaveFocus());
+    }
+  },
+};
+
+export const NativeAndExternal: Story = {
+  tags: ['interaction'],
+  render: () => <SubjectBuyButton locale={getLocale()} channels={[shop]} offers={[subjectOfferFixture]} />,
+  async play({ canvasElement }) {
+    const view = within(canvasElement);
+    const href = `/${getLocale()}/offers/${subjectOfferFixture.id}`;
+    await expect(view.getByRole('link', { name: m.subject_purchase_native() })).toHaveAttribute('href', href);
+    await userEvent.click(view.getByRole('button', { name: m.subject_purchase_channels() }));
+    const panel = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const choices = panel.getAllByRole('link');
+    await expect(choices.map((link) => link.getAttribute('href'))).toEqual([href, shop.url]);
+    await expect(choices[0]).toHaveTextContent('REZICS');
+    await expect(choices[1]).toHaveTextContent('books.example');
+  },
 };

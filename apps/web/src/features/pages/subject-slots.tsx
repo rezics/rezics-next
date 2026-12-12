@@ -7,6 +7,7 @@ import { m } from '../../paraglide/messages.js';
 import { candidateContext } from './visit-host-port';
 import { KnowledgeDiscoverySlot } from '../../knowledge/discovery-panel';
 import { graphPublicSourceReturnHref } from './graph-browser/public-visit';
+import type { PurchaseChannel } from '../../subject/purchase-channel';
 import { subjectHref } from '../../subject/subject-href';
 import { subjectVisitReturn } from './subject-visit-navigation';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
@@ -22,7 +23,12 @@ import type { ClassificationAssessmentSession } from './subject-classification-a
 import type { Statistic } from './subject-ratings';
 
 /** Only fields from the successful public subject read; no Library state or private commerce DTO. */
-export type SubjectPurchaseContext = Readonly<{ subjectId: string; subjectType: string; locale: string }>;
+export type SubjectPurchaseContext = Readonly<{
+  subjectId: string;
+  subjectType: string;
+  locale: string;
+  channels?: readonly PurchaseChannel[];
+}>;
 export type SubjectPurchaseRegions = Readonly<{
   publicRegion?: ComponentType<SubjectPurchaseContext>;
   /** Mounted only after hydration and signed-in session preparation; the owner prepares its own native reads. */
@@ -67,6 +73,7 @@ export function SubjectPurchaseSlot({
     subjectId: context.subjectId,
     subjectType: context.subjectType,
     locale: context.locale,
+    ...(context.channels?.length ? { channels: context.channels } : {}),
   });
   return (
     <PurchaseContext.Provider value={publicContext}>

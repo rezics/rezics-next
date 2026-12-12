@@ -1,11 +1,13 @@
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { SubjectPurchaseContext } from '../features/pages/subject-slots';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, locales } from '../paraglide/runtime.js';
 import type { BrowserSession } from '../session/index';
+import { SubjectBuyButton } from './subject-buy-button';
 import { SubjectOfferChoice } from './subject-offer-review';
 import { readSubjectOffers, type SubjectOffersData, type SubjectOffersInput } from './subject-offers';
 
@@ -34,7 +36,8 @@ function useSubjectOffersReadBoundary() {
           const key = event.query.queryKey;
           if (
             (event.type !== 'updated' && event.type !== 'removed') ||
-            !((key.length === 1 && key[0] === 'session') || (key[0] === 'exposure' && key[1] === 'viewer'))
+            !((key.length === 1 && key[0] === 'session') ||
+              (key[0] === 'exposure' && (key[1] === 'viewer' || key[1] === 'anonymous')))
           )
             return;
           epoch += 1;
@@ -89,6 +92,9 @@ export function subjectOffersQuery(
 export function SubjectOffersView({
   page,
   locale,
+  channels = [],
+  canBuy = true,
+  compact = false,
   onNext,
   onRestart,
   onRetry,
@@ -98,6 +104,9 @@ export function SubjectOffersView({
 }: {
   page: SubjectOffersData | { kind: 'pending' };
   locale: string;
+  channels?: SubjectPurchaseContext['channels'];
+  canBuy?: boolean;
+  compact?: boolean;
   onNext?: (cursor: string) => void;
   onRestart?: () => void;
   onRetry?: () => void;
@@ -149,23 +158,44 @@ export function SubjectOffersView({
         )}
       </div>
     ) : null;
-  if (admitted)
-    return (
+  const buy = (
+    <SubjectBuyButton
+      key={pageVersion}
+      locale={language}
+      offers={admitted && canBuy ? page.offers : []}
+      channels={channels}
+      current={current}
+    />
+  );
+  if (admitted) {
+    const choices = (
       <section
-        className="mt-6 flex min-w-0 flex-col gap-3"
+        className="flex min-w-0 flex-col gap-3"
         aria-labelledby="subject-purchase-heading"
         data-slot="subject-public-offers"
       >
-        <h2 id="subject-purchase-heading" className="text-lg font-semibold">
+        <h2 id="subject-purchase-heading" className={compact ? 'sr-only' : 'text-lg font-semibold'}>
           {m.subject_purchase_heading({}, { locale: language })}
         </h2>
         <SubjectOfferChoice page={page} locale={language} version={pageVersion} current={current} origin={origin} />
         {controls}
       </section>
     );
-  if (!state && !controls) return null;
+    return (
+      <div className="flex min-w-0 flex-col gap-2">
+        {buy}
+        {compact ? (
+          <NativeDisclosure label={m.subject_purchase_heading({}, { locale: language })}>{choices}</NativeDisclosure>
+        ) : (
+          choices
+        )}
+      </div>
+    );
+  }
+  if (!state && !controls) return buy;
   return (
-    <div className="mt-6 flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-3">
+      {buy}
       {state}
       {controls}
     </div>
@@ -241,6 +271,9 @@ function PreparedSubjectOffersRegion({
             : (query.data ?? { kind: 'pending' })
       }
       locale={context.locale}
+      channels={context.channels}
+      canBuy={credentialMode === 'anonymous' || Boolean(viewer.sessionKey)}
+      compact
       pageVersion={pageVersion}
       current={pageCurrent}
       origin={origin}
@@ -280,9 +313,10 @@ export function SubjectOffersRegion({
     }),
     [session.subject, session.csrfToken, scope, epoch, current],
   );
-  if (session.state === 'unknown') return <SubjectOffersView page={{ kind: 'pending' }} locale={context.locale} />;
+  if (session.state === 'unknown')
+    return <SubjectOffersView page={{ kind: 'pending' }} locale={context.locale} channels={context.channels} />;
   if (session.state === 'unavailable' || (session.state === 'signed-in' && !session.subject))
-    return <SubjectOffersView page={{ kind: 'unavailable' }} locale={context.locale} />;
+    return <SubjectOffersView page={{ kind: 'unavailable' }} locale={context.locale} channels={context.channels} />;
   return (
     <PreparedSubjectOffersRegion
       key={JSON.stringify([context.subjectId, context.locale, session.state, viewer.subject, viewer.sessionKey, epoch])}

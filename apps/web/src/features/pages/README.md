@@ -127,21 +127,31 @@ verifier obligations.
 
 ## Subject purchase entry slot
 
-`AppShellProps.subjectPurchase` accepts `SubjectPurchaseRegions` from
-[`features/pages/subject-slots.tsx`](subject-slots.tsx): optional `publicRegion`
-and `privateRegion`, each a React component with `SubjectPurchaseContext` props `{subjectId, subjectType, locale}`.
-`SubjectPurchaseSlot({context})` renders the named `data-slot="subject-purchase"` at the end of the current subject's
-successful composition header. Books place public offers in a disclosure under the cover and private records in reading tools. `useSubjectPurchaseContext()` returns the same public
-fields inside the region, or null outside it. Missing regions render nothing. `publicRegion` may render from those
-public fields during SSR; `privateRegion` mounts only after hydration and a prepared signed-in session. The native
-owner then prepares its own admitted offer/entitlement reads through the existing private BFF/no-store boundary.
-The slot fetches nothing, derives no entitlement from Library and provides no purchase or benefit fallback.
-The site installs each region behind its existing exposure operation, `subject_offers.list` or
-`entitlement.list`. A public Subject visit loads neither region while exposure is closed or unknown.
-[`shell/feature-slots.tsx`](../../shell/feature-slots.tsx) exports
-`FeatureSlotsProvider({subjectPurchase?, children})` and `useFeatureSlots()` for isolated hosts and patterns.
-Semantic keeps subject composition and neighboring editor, relations and review regions; Commerce keeps the supplied
-purchase/benefit components, native data and authorization.
+The ordinary and Zone Subject overviews share the same **Buy** control in the primary actions. A Book
+or edition keeps it under the cover, with private records in reading tools. Games and software keep it
+next to their own actions. Buy appears only when the current Subject has an actionable destination.
+
+- One actionable REZICS offer opens its localized `/offers/{id}` checkout review. When there are several,
+  Buy first asks which REZICS offer to review. The arrow lists REZICS offers first, then external stores.
+- With only external stores, **both** controls open the chooser, even for one store. Each link shows the
+  platform, actual HTTPS host and available market, language and item details. The store receives no
+  referrer. Returning with Back keeps the original Subject or Zone address.
+- [Channel selection](subject-purchase-channels.ts) uses the current Subject's visible, best-ranked
+  `rezics:distributedOn` statements. Each row needs a disclosed Platform label and one safe
+  `rezics:purchaseUrl`. Qualifiers stay on that statement. Market and language labels come from the
+  related Subject and the listing language respectively. A related work or representative edition
+  cannot supply a store for this Subject.
+
+[SubjectPurchaseSlot](subject-slots.tsx) passes the successful public read's `subjectId`, `subjectType`,
+`locale` and optional `channels` through [feature slots](../../shell/feature-slots.tsx).
+`AppShellProps.subjectPurchase` accepts optional `publicRegion` and `privateRegion` components.
+`useSubjectPurchaseContext()` returns these public fields inside the slot and null elsewhere.
+A missing provider renders nothing. The slot makes no reads and derives no entitlement from Library.
+
+Only the external catalogue choices can appear while native Commerce is closed or unknown.
+The site admits native discovery through `subject_offers.list` and private records through
+`entitlement.list` after hydration and sign-in. [Commerce](../../../../../services/kernel/src/commerce/README.md#subject-offer-entry)
+owns offer admission, terms, checkout consent and the session-bound reads.
 
 The shared pattern is `Patterns/Subjects/Purchase entry slot` (empty, populated, private pending). It uses recorded public Subject composition and an owner-region fixture that makes no business claim. Source integration and this prepared pattern establish neither native journey acceptance nor full page/visual review. [Shell navigation](../../shell/README.md#navigation-contributions) records root composition with contributed creation links and a Commerce-owned private component.
 

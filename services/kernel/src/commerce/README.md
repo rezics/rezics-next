@@ -94,12 +94,17 @@ observed revision, consent and uncertain-creation retry path.
 
 `checkout/subject-purchase.ts` exports `SubjectOffersRegion` and `SubjectOwnedBenefitsRegion`.
 The ordinary `routes/-subject-purchase.tsx` composition binds the installed session producer to the public region
-and supplies the immutable `subjectPurchaseRegions` configuration. Root passes it through `AppShell.subjectPurchase` and the existing shared
-`ComponentType<{subjectId,subjectType,locale}>` seam. Public discovery waits for hydration/session preparation;
-actor/session-bound browser queries cancel and discard old responses on session change. No personal query or opaque
-entitlement fact enters shared SSR data. Native denial/unavailability/preparation and a successful page with no
-listed offers remain separate. Exact known recorded prices, fixed-version/quantity-one terms and known exclusive
-tax wording lead to the actual `/offers/{id}` review; no slot interaction creates a charge.
+and supplies the immutable `subjectPurchaseRegions` configuration. Root admits native discovery through
+the [shared Subject purchase slot](../../../../apps/web/src/features/pages/README.md#subject-purchase-entry-slot).
+Public discovery waits for hydration and session preparation. Actor/session-bound browser queries cancel
+and discard old responses on session change. No personal query or opaque entitlement fact enters shared SSR
+data. Denial, unavailability, preparation and an empty successful page remain separate.
+
+Only a ready discovery page can contribute REZICS choices to Buy. A choice needs the same known money unit,
+exclusive tax and mapped fixed-edition terms as checkout. A signed-in session also needs its current CSRF token.
+Other disclosed listings remain inspectable in the offer comparison. Navigation passes only the selected offer ID
+to the localized `/offers/{id}` review, which confirms the exact identity and reads current terms before consent.
+Only checkout can create an order. External channels never enter this flow.
 
 The private region mounts through the shared signed-in seam and reads the buyer's bounded `/entitlements` page and
 detail. Kernel applies the current own-account formula and buyer-home fence before and after each read, including

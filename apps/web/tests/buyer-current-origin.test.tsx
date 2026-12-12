@@ -140,7 +140,7 @@ async function mount(render: () => ReactNode) {
     admit();
   };
   admit();
-  client.setQueryData(['exposure', 'anonymous'], []);
+  client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted: [] });
   const host = document.createElement('main');
   document.body.append(host);
   const root = createRoot(host);

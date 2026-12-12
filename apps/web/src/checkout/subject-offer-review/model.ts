@@ -1,5 +1,10 @@
 import { capturedBenefit } from '../benefit';
+import { localizeHref, type Locale } from '../../paraglide/runtime.js';
 import type { SubjectOffer } from '../subject-offers';
+
+export function offerReviewHref(offer: SubjectOffer, locale: Locale) {
+  return localizeHref(`/offers/${encodeURIComponent(offer.id)}`, { locale });
+}
 
 /** The observation is an offer identity and its supplied revision, never a title or Edition. */
 export function sameSubjectOffer(a: SubjectOffer, b: SubjectOffer): boolean {

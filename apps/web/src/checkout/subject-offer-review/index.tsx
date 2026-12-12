@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { localizeHref, type Locale } from '../../paraglide/runtime.js';
+import type { Locale } from '../../paraglide/runtime.js';
 import type { SubjectOffersPage } from '../subject-offers';
 import { SubjectOfferComparison } from './comparison';
 import { SubjectOfferInspection } from './inspection';
-import { capturedPageLabels, subjectOfferKey, type CaptureLabel } from './model';
+import { capturedPageLabels, offerReviewHref, subjectOfferKey, type CaptureLabel } from './model';
 import { useSubjectOfferReading, type SubjectOfferReading } from './reading';
 import { SubjectOfferRows } from './rows';
 import { OfferCaptureLabel, OfferObservedRevision, OfferPriceSummary } from './terms';
@@ -114,8 +114,7 @@ export function SubjectOfferChoice({
 }) {
   const reading = useSubjectOfferReading({ page, locale, version, current, origin });
   const labels = useMemo(() => capturedPageLabels(page.offers), [page]);
-  const destination = (offer: SubjectOffersPage['offers'][number]) =>
-    localizeHref(`/offers/${encodeURIComponent(offer.id)}`, { locale });
+  const destination = (offer: SubjectOffersPage['offers'][number]) => offerReviewHref(offer, locale);
   return (
     <div className="min-w-0 space-y-5" data-subject-offer-choice="">
       {labels.size > 1 && (
