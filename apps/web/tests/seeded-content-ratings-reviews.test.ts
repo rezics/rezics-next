@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { walkWebsiteIdentity } from '../scripts/walk-website';
 import { fromPlainText } from '@rezics/document';
 import { installedRatingsPage, walkWorkingDirectory } from '../scripts/seeded-content-ratings-reviews-walk.ts';
 
-test('the ratings walk runs from apps/web with installed Subject page types and no root lease preload', () => {
+test('the walk uses the installed standard question and Global population from Web', () => {
   if (process.env.REZICS_RATINGS_WALK !== '1')
     console.log('skip: seeded ratings walk requires REZICS_RATINGS_WALK=1 on a walk stack');
   expect(walkWorkingDirectory()).toBe(resolve(import.meta.dir, '..'));
@@ -14,12 +14,6 @@ test('the ratings walk runs from apps/web with installed Subject page types and 
     questionId: '00000000-0000-7000-8000-000000000001',
     population: '00000000-0000-8000-8000-000000000000',
   });
-  const source = readFileSync(resolve(import.meta.dir, '../scripts/seeded-content-ratings-reviews-walk.ts'), 'utf8');
-  expect(source).toContain("await import('../src/features/pages/subject-ratings.ts')");
-  expect(source).toContain('assert.equal(pageTypes.questionId, QUESTION)');
-  expect(source).toContain('cwd: webRoot');
-  expect(readFileSync(resolve(import.meta.dir, '../bunfig.toml'), 'utf8')).not.toContain('stack-lease-preload');
-  expect(readFileSync(resolve(import.meta.dir, '../../../bunfig.toml'), 'utf8')).toContain('stack-lease-preload');
 });
 
 /**
@@ -31,7 +25,7 @@ test('the ratings walk runs from apps/web with installed Subject page types and 
 const root = resolve(import.meta.dir, '../../..');
 const evidenceDir = join(root, '.temp/ratings-walk');
 const seedPath = join(root, '.temp/cross-media-seed/result.json');
-const standardQuestion = '00000000-0000-7000-8000-000000000001';
+const { questionId: standardQuestion, population: globalPopulation } = installedRatingsPage();
 const signupTurnstile = 'rezics-local-signup';
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const launchLocales = ['en', 'zh-Hant', 'ja'] as const;
@@ -44,7 +38,8 @@ const walk = walkRequested ? test : test.skip;
 
 type Json = Record<string, any>;
 type Stack = { web: string; issuer: string; kernel: string };
-type Persona = { label: string; email: string; password: string; bearer: string; accountId: string | null };
+type Persona = { label: string; bearer: string; accountId: string };
+type Credentials = { email: string; password: string };
 type Scale = { min: number; max: number; displayStep: number };
 type Citation = { questionId: string; units: number; revision: number };
 
@@ -52,19 +47,9 @@ function loopback(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`${name} is not set; run this walk through dev-stack.ts walk`);
   const url = new URL(value);
-  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1')
+  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.username || url.password)
     throw new Error(`${name} must be an unauthenticated loopback HTTP origin`);
   return url.origin;
-}
-
-function parseEnv(text: string): Record<string, string> {
-  const values: Record<string, string> = {};
-  for (const line of text.split('\n')) {
-    const match = /^(?<name>[A-Z0-9_]+)=(?<value>.*)$/.exec(line);
-    if (!match?.groups) continue;
-    values[match.groups.name!] = match.groups.value!.replace(/^'(.*)'$/, '$1');
-  }
-  return values;
 }
 
 /** Idempotency-Key is a structured-field string, so every command key travels quoted. */
@@ -76,7 +61,6 @@ async function kernel(
     bearer?: string;
     body?: unknown;
     query?: Record<string, string>;
-    ifMatch?: string;
     key?: string;
     observation?: unknown;
   } = {},
@@ -85,11 +69,11 @@ async function kernel(
   for (const [name, value] of Object.entries(options.query ?? {})) url.searchParams.set(name, value);
   const response = await fetch(url, {
     method,
+    redirect: 'manual',
     signal: AbortSignal.timeout(60_000),
     headers: {
       ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
       ...(method === 'GET' ? {} : { 'idempotency-key': JSON.stringify(options.key ?? crypto.randomUUID()) }),
-      ...(options.ifMatch ? { 'if-match': JSON.stringify(options.ifMatch) } : {}),
       ...(options.observation === undefined ? {} : { 'x-rating-observation': JSON.stringify(options.observation) }),
       ...(options.bearer ? { authorization: `Bearer ${options.bearer}` } : {}),
     },
@@ -113,63 +97,23 @@ function requireStatus(result: { status: number; value: Json }, label: string, e
   return result.value;
 }
 
-/** The first object value stored under `key`, however deeply the response nests it. */
-function deepFind(value: unknown, key: string): unknown {
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const found = deepFind(item, key);
-      if (found !== undefined) return found;
-    }
-    return undefined;
-  }
-  if (!value || typeof value !== 'object') return undefined;
-  if (key in value) return (value as Json)[key];
-  for (const item of Object.values(value)) {
-    const found = deepFind(item, key);
-    if (found !== undefined) return found;
-  }
-  return undefined;
-}
-
-async function bearerFor(stack: Stack, persona: Pick<Persona, 'email' | 'password'>, dev: Record<string, string>) {
-  const signin = await fetch(`${stack.issuer}/signin`, {
-    method: 'POST',
-    headers: { origin: stack.issuer, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      email: persona.email,
-      password: persona.password,
-      client_id: dev.WEBSITE_CLIENT_ID ?? 'rezics-website',
-      scope: dev.WEBSITE_SCOPES,
-    }),
-    signal: AbortSignal.timeout(60_000),
-  });
-  if (!signin.ok) throw new Error(`${persona.email} sign-in failed: HTTP ${signin.status}`);
-  const token = await fetch(`${stack.issuer}/token`, {
-    method: 'POST',
-    headers: {
-      origin: stack.issuer,
-      'content-type': 'application/json',
-      cookie: signin.headers
-        .getSetCookie()
-        .map((cookie) => cookie.split(';')[0])
-        .join('; '),
-    },
-    body: '{}',
-    signal: AbortSignal.timeout(60_000),
-  });
-  if (!token.ok) throw new Error(`${persona.email} token failed: HTTP ${token.status}`);
-  const body = (await token.json()) as { access_token?: string };
-  if (!body.access_token) throw new Error(`${persona.email} token response omitted access_token`);
-  return body.access_token;
+async function authenticate(stack: Stack, label: string, accountId: string, credentials: Credentials): Promise<Persona> {
+  const identity = await walkWebsiteIdentity(stack, credentials);
+  expect(identity.accountId, label).toBe(accountId);
+  const { bearer } = identity;
+  const own = requireStatus(await kernel(stack, 'GET', '/v1/me/rating-votes', { bearer }), `${label} own-votes page`);
+  expect(own.viewer?.accountId).toBe(accountId);
+  return { label, accountId, bearer };
 }
 
 /** Ordinary voters use the registration route with the local verification stub, then the same sign-in as the developer. */
-async function registerVoter(stack: Stack, label: string, dev: Record<string, string>): Promise<Persona> {
+async function registerVoter(stack: Stack, label: string): Promise<Persona> {
   const handle = `${label}_${crypto.randomUUID().replaceAll('-', '').slice(0, 10)}`;
   const email = `${handle}@example.test`;
   const password = `ratings walk password ${label} 2026`;
   const response = await fetch(`${stack.issuer}/signup`, {
     method: 'POST',
+    redirect: 'manual',
     headers: { origin: stack.issuer, 'content-type': 'application/json' },
     body: JSON.stringify({
       key: crypto.randomUUID(),
@@ -180,16 +124,10 @@ async function registerVoter(stack: Stack, label: string, dev: Record<string, st
     }),
     signal: AbortSignal.timeout(60_000),
   });
-  if (response.status !== 200 && response.status !== 201)
-    throw new Error(`${label} registration returned HTTP ${response.status}`);
-  const persona: Persona = { label, email, password, bearer: '', accountId: null };
-  persona.bearer = await bearerFor(stack, persona, dev);
-  const own = requireStatus(
-    await kernel(stack, 'GET', '/v1/me/rating-votes', { bearer: persona.bearer }),
-    `${label} own-votes page`,
-  );
-  persona.accountId = typeof own.viewer?.accountId === 'string' ? own.viewer.accountId : null;
-  return persona;
+  if (response.status !== 201) throw new Error(`${label} registration returned HTTP ${response.status}`);
+  const { accountId } = (await response.json()) as { accountId: string };
+  expect(accountId).toMatch(uuidPattern);
+  return authenticate(stack, label, accountId, { email, password });
 }
 
 function workIdentity(seed: Json, provider: string, externalId: string): string | null {
@@ -211,7 +149,10 @@ async function readVote(stack: Stack, persona: Persona, subjectId: string): Prom
   const result = await kernel(stack, 'GET', `/v1/subjects/${subjectId}/ratings/${standardQuestion}/vote`, {
     bearer: persona.bearer,
   });
-  if (result.status === 404) return null;
+  if (result.status === 404) {
+    expect(result.value.code).toBe('not_found');
+    return null;
+  }
   return requireStatus(result, `${persona.label} vote readback`);
 }
 
@@ -220,28 +161,30 @@ async function putVote(
   persona: Persona,
   subjectId: string,
   units: number,
-  extra: { key?: string; observation?: unknown; questionId?: string } = {},
+  extra: { key?: string; observation?: unknown } = {},
 ): Promise<Json> {
-  return requireStatus(
-    await kernel(stack, 'PUT', `/v1/subjects/${subjectId}/ratings/${extra.questionId ?? standardQuestion}/vote`, {
+  const vote = requireStatus(
+    await kernel(stack, 'PUT', `/v1/subjects/${subjectId}/ratings/${standardQuestion}/vote`, {
       bearer: persona.bearer,
       body: { units },
-      key: extra.key,
-      observation: extra.observation,
+      ...extra,
     }),
     `${persona.label} vote ${units}`,
   );
+  expect(vote.units).toBe(units);
+  expect(vote.revision).toBeGreaterThan(0);
+  return vote;
 }
 
 function questionObservation(subjectId: string, question: Json) {
   return {
     subjectId,
     question: {
-      id: question.id ?? question.question?.id ?? standardQuestion,
-      revision: question.revision ?? question.question?.revision,
-      grain: question.grain ?? question.question?.grain,
-      meaning: question.meaning ?? question.label ?? question.question?.label,
-      scale: question.scale ?? question.question?.scale,
+      id: question.id,
+      revision: question.revision,
+      grain: question.grain,
+      meaning: question.meaning ?? question.label,
+      scale: question.scale,
     },
   };
 }
@@ -254,10 +197,11 @@ async function aggregateFigure(stack: Stack, subjectId: string, population: stri
     }),
     `aggregate ${population}`,
   );
-  const figures = Array.isArray(value.figures) ? value.figures : [];
-  const figure = figures.find((item: Json) => item.population === population) ?? figures[0];
-  if (!figure || typeof figure !== 'object') throw new Error(`No aggregate figure for ${population}`);
-  return figure as Json;
+  expect(value).toMatchObject({ subject: subjectId, question: standardQuestion });
+  expect(value.figures).toHaveLength(1);
+  const [figure] = value.figures;
+  expect(figure.population).toBe(population);
+  return figure;
 }
 
 async function pollUntil<T>(label: string, read: () => Promise<T>, done: (value: T) => boolean, timeoutMs: number) {
@@ -274,7 +218,7 @@ async function pollUntil<T>(label: string, read: () => Promise<T>, done: (value:
 function figureOf(value: Json): Json {
   const figure = value.figure;
   if (!figure || typeof figure !== 'object') throw new Error('Subject figure response has no figure');
-  return figure as Json;
+  return figure;
 }
 
 function loopbackOnly(route: import('playwright').Route) {
@@ -326,94 +270,22 @@ async function capturePage(
   (evidence.pages as Json[]).push({ persona: name.split('-')[0], locale, width, theme, path, ready, file });
 }
 
-/** A Search hit's figure is the first `figure` object whose subtree names this Subject. */
-function figureForSubject(value: unknown, subjectId: string): Json | null {
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const found = figureForSubject(item, subjectId);
-      if (found) return found;
-    }
-    return null;
-  }
-  if (!value || typeof value !== 'object') return null;
-  const node = value as Json;
-  if (node.figure && typeof node.figure === 'object' && JSON.stringify(node).includes(subjectId))
-    return node.figure as Json;
-  for (const item of Object.values(node)) {
-    const found = figureForSubject(item, subjectId);
-    if (found) return found;
-  }
-  return null;
-}
-
-/** A reviews board needs a Realm, a scheme and a concept, as the production Realm commands define them. */
-async function createReviewsBoard(stack: Stack, persona: Persona): Promise<{ realmId: string; boardId: string }> {
-  const bearer = persona.bearer;
-  const globalContext = '00000000-0000-8000-8000-000000000000';
-  const space = requireStatus(
-    await kernel(stack, 'POST', '/v1/spaces', {
-      bearer,
-      body: { title: 'Ratings walk', summary: 'Seeded Realm for the ratings and reviews walk' },
-    }),
-    'reviews space create',
-    201,
-  ).space as Json;
-  let realm = requireStatus(
+async function createRealm(stack: Stack, owner: Persona, visibility: 'public' | 'protected'): Promise<string> {
+  const { realm } = requireStatus(
     await kernel(stack, 'POST', '/v1/realms', {
-      bearer,
+      bearer: owner.bearer,
       body: {
-        spaceId: space.spaceId,
-        title: 'Ratings walk reviews',
-        summary: 'Reviews citing votes in the ratings walk',
-        visibility: 'public',
-        contextId: globalContext,
+        title: visibility === 'protected' ? 'Ratings walk protected ratings' : 'Ratings walk reviews',
+        visibility,
+        contextId: globalPopulation,
       },
     }),
-    'reviews realm create',
+    `${visibility} Realm creation`,
     201,
-  ).realm as Json;
-  const realmId = String(realm.realmId);
-  const scheme = requireStatus(
-    await kernel(stack, 'POST', '/v1/subjects', {
-      bearer,
-      body: { type: 'skos:ConceptScheme', labels: { en: 'Ratings walk discussion scheme' } },
-    }),
-    'reviews scheme create',
-    201,
-  ).subject as Json;
-  realm = requireStatus(
-    await kernel(stack, 'PUT', `/v1/realms/${realmId}/boardScheme`, {
-      bearer,
-      body: { schemeId: scheme.id },
-      ifMatch: String(realm.headRevisionId),
-    }),
-    'reviews board scheme',
-  ).realm as Json;
-  const concept = requireStatus(
-    await kernel(stack, 'POST', '/v1/subjects', {
-      bearer,
-      body: {
-        type: 'skos:Concept',
-        labels: { en: 'Ratings walk reviews' },
-        statements: {
-          'skos:inScheme': [
-            { property: { id: 'skos:inScheme' }, value: { type: 'value', content: realm.boardSchemeId } },
-          ],
-        },
-      },
-    }),
-    'reviews concept create',
-    201,
-  ).subject as Json;
-  const board = requireStatus(
-    await kernel(stack, 'POST', `/v1/realms/${realmId}/audiences`, {
-      bearer,
-      body: { conceptId: concept.id, title: 'Ratings walk reviews', visibility: 'published', purpose: 'reviews' },
-    }),
-    'reviews board create',
-    201,
-  ).board as Json;
-  return { realmId, boardId: String(board.id) };
+  );
+  expect(realm.realmId).toMatch(uuidPattern);
+  expect(realm.visibility).toBe(visibility);
+  return realm.realmId;
 }
 
 walk(
@@ -445,7 +317,7 @@ walk(
       writeFile(join(evidenceDir, name), `${JSON.stringify(evidence, null, 2)}\n`);
 
     try {
-      const dev = parseEnv(await readFile(join(root, 'apps/web/.dev.vars'), 'utf8'));
+      expect(process.cwd()).toBe(walkWorkingDirectory());
       const keys = JSON.parse(await readFile(join(root, '.temp/local-stack/keys.json'), 'utf8')) as {
         password: string;
       };
@@ -456,32 +328,25 @@ walk(
       evidence.native.identities = { vndbSteinsGate: subjectId, bangumiSteinsGate: bangumiId };
       step('identities');
 
-      const developer: Persona = {
-        label: 'developer',
-        email: 'developer@rezics.test',
-        password: keys.password,
-        bearer: '',
-        accountId: null,
-      };
-      developer.bearer = await bearerFor(stack, developer, dev);
-      const own = requireStatus(
-        await kernel(stack, 'GET', '/v1/me/rating-votes', { bearer: developer.bearer }),
-        'developer own-votes page',
-      );
-      developer.accountId = own.viewer?.accountId ?? null;
+      const accountId = process.env.REZICS_DEV_PERSONA_ACCOUNT;
+      if (!accountId || !uuidPattern.test(accountId)) throw new Error('Missing provisioned developer identity');
+      const credentials = { email: 'developer@rezics.test', password: keys.password };
+      const developer = await authenticate(stack, 'developer', accountId, credentials);
       step('developer-bearer');
 
       const question = requireStatus(
         await kernel(stack, 'GET', `/v1/rating-questions/${standardQuestion}`),
         'standard rating question',
       );
-      const scale = (question.question?.scale ?? question.scale) as Scale | undefined;
+      expect(question.id).toBe(standardQuestion);
+      const scale = question.scale as Scale | undefined;
       if (!scale || !Number.isSafeInteger(scale.min) || !Number.isSafeInteger(scale.displayStep))
         throw new Error('Standard rating question has no integer scale');
       evidence.native.scale = scale;
       const grid = (index: number) =>
         scale.min + scale.displayStep * ((index * 3) % Math.floor((scale.max - scale.min) / scale.displayStep));
 
+      expect(await readVote(stack, developer, subjectId)).toBeNull();
       const before = figureOf(
         requireStatus(await kernel(stack, 'GET', `/v1/subjects/${subjectId}/figure`), 'anonymous figure before votes'),
       );
@@ -490,7 +355,7 @@ walk(
 
       const voters: Persona[] = [];
       for (const label of ['voterone', 'votertwo', 'voterthree', 'voterfour', 'voterfive']) {
-        voters.push(await registerVoter(stack, label, dev));
+        voters.push(await registerVoter(stack, label));
       }
       step('independent-voters-registered');
       const voteUnits: Record<string, number> = {};
@@ -512,14 +377,13 @@ walk(
       const counted = await pollUntil(
         'Subject figure after independent voters',
         async () => figureOf(requireStatus(await kernel(stack, 'GET', `/v1/subjects/${subjectId}/figure`), 'figure')),
-        (figure) => figure.state !== 'updating' && (figure.count as number) >= voters.length,
+        (figure) => figure.state === 'ready' && figure.count === before.count + voters.length,
         180_000,
       );
       evidence.native.figureAfterVoters = { count: counted.count, state: counted.state, mean: counted.mean };
-      expect(counted.state).toBe('ready');
       step('figure-ready-after-threshold');
 
-      const observation = questionObservation(subjectId, question.question ?? question);
+      const observation = questionObservation(subjectId, question);
       const observedKey = crypto.randomUUID();
       const observed = await putVote(stack, voters[0]!, subjectId, voteUnits[voters[0]!.label]!, {
         key: observedKey,
@@ -529,36 +393,15 @@ walk(
         key: observedKey,
         observation,
       });
-      expect(replayed).toMatchObject({ units: observed.units, revision: observed.revision });
+      expect(replayed).toEqual(observed);
       evidence.native.sameHomeObservation = { units: observed.units, revision: observed.revision };
       step('same-home-observation-commit-and-replay');
 
-      const realmMember = await registerVoter(stack, 'realmmember', dev);
-      const outsider = await registerVoter(stack, 'outsider', dev);
-      const privateSpace = requireStatus(
-        await kernel(stack, 'POST', '/v1/spaces', {
-          bearer: developer.bearer,
-          body: { title: 'Ratings walk private Realm', summary: 'Protected population for the ratings walk' },
-        }),
-        'private space',
-        201,
-      ).space as Json;
-      const privateRealm = requireStatus(
-        await kernel(stack, 'POST', '/v1/realms', {
-          bearer: developer.bearer,
-          body: {
-            spaceId: privateSpace.spaceId,
-            title: 'Ratings walk protected ratings',
-            summary: 'Protected Realm figures never substitute for Global',
-            visibility: 'protected',
-            contextId: '00000000-0000-8000-8000-000000000000',
-          },
-        }),
-        'private realm',
-        201,
-      ).realm as Json;
-      const privateRealmId = String(privateRealm.realmId);
-      if (!realmMember.accountId) throw new Error('Realm member has no account id');
+      const realmMember = await registerVoter(stack, 'realmmember');
+      const outsider = await registerVoter(stack, 'outsider');
+      const people = [developer, ...voters, realmMember, outsider];
+      expect(new Set(people.map((person) => person.accountId)).size).toBe(people.length);
+      const privateRealmId = await createRealm(stack, developer, 'protected');
       requireStatus(
         await kernel(stack, 'POST', `/v1/realms/${privateRealmId}/members`, {
           bearer: developer.bearer,
@@ -574,8 +417,18 @@ walk(
         180_000,
       );
       await putVote(stack, realmMember, subjectId, grid(6));
-      const globalAfterRealm = await aggregateFigure(stack, subjectId, '00000000-0000-8000-8000-000000000000');
-      const realmAsMember = await aggregateFigure(stack, subjectId, privateRealmId, realmMember.bearer);
+      const globalAfterRealm = await pollUntil(
+        'Global population includes the new member',
+        () => aggregateFigure(stack, subjectId, globalPopulation),
+        (figure) => figure.count === counted.count + 1 && !figure.freshness.updating,
+        180_000,
+      );
+      const realmAsMember = await pollUntil(
+        'Protected population includes the new member',
+        () => aggregateFigure(stack, subjectId, privateRealmId, realmMember.bearer),
+        (figure) => figure.count === 1 && !figure.freshness.updating,
+        180_000,
+      );
       const realmAsOutsider = await aggregateFigure(stack, subjectId, privateRealmId, outsider.bearer);
       const realmAnonymous = await aggregateFigure(stack, subjectId, privateRealmId);
       const realmAsModerator = await aggregateFigure(stack, subjectId, privateRealmId, developer.bearer);
@@ -589,9 +442,7 @@ walk(
         count: 0,
         freshness: { asOf: null, updating: false },
       });
-      expect(realmAsMember.count as number).toBeGreaterThanOrEqual(1);
       expect(realmAsModerator.count as number).toBe(realmAsMember.count);
-      expect(globalAfterRealm.count as number).toBeGreaterThanOrEqual((counted.count as number) + 1);
       evidence.native.realmFigures = {
         realmId: privateRealmId,
         global: { count: globalAfterRealm.count },
@@ -602,50 +453,35 @@ walk(
       };
       step('protected-realm-versus-global');
 
-      const realmQuestion = await kernel(stack, 'POST', `/v1/realms/${privateRealmId}/rating-questions`, {
-        bearer: developer.bearer,
-        body: {
-          meaning: 'Evaluate the translation independently of the source work.',
-          label: 'Translation quality',
-          grain: 'work',
-          scale: { min: 0, max: 10, displayStep: 1 },
-        },
-      });
-      if (realmQuestion.status === 201) {
-        const extraId = String((realmQuestion.value.question as Json | undefined)?.id ?? realmQuestion.value.id);
-        const unavailableKey = crypto.randomUUID();
-        const unavailableObservation = {
-          subjectId,
-          question: {
-            id: extraId,
-            revision: 1,
-            grain: 'work',
+      const realmQuestion = requireStatus(
+        await kernel(stack, 'POST', `/v1/realms/${privateRealmId}/rating-questions`, {
+          bearer: developer.bearer,
+          body: {
             meaning: 'Evaluate the translation independently of the source work.',
+            label: 'Translation quality',
+            grain: 'work',
             scale: { min: 0, max: 10, displayStep: 1 },
           },
-        };
-        const first = await kernel(stack, 'PUT', `/v1/subjects/${subjectId}/ratings/${extraId}/vote`, {
-          bearer: realmMember.bearer,
-          body: { units: 8 },
-          key: unavailableKey,
-          observation: unavailableObservation,
-        });
-        expect(first.status).toBe(503);
-        expect(first.value).toMatchObject({ code: 'atomic_guard_unavailable', retryable: true });
-        const retry = await kernel(stack, 'PUT', `/v1/subjects/${subjectId}/ratings/${extraId}/vote`, {
-          bearer: realmMember.bearer,
-          body: { units: 8 },
-          key: unavailableKey,
-          observation: unavailableObservation,
-        });
-        expect(retry.status).toBe(503);
-        expect(retry.value).toMatchObject({ code: 'atomic_guard_unavailable', retryable: true });
-        evidence.native.atomicGuard = { questionId: extraId, first: first.value, retry: retry.value };
-        step('atomic-guard-unavailable-http-retry');
-      } else {
-        evidence.native.atomicGuard = { skipped: realmQuestion.status, body: realmQuestion.value };
-        step('atomic-guard-unavailable-http-retry-skipped');
-      }
+        }),
+        'Realm question creation',
+        201,
+      );
+      expect(realmQuestion.id).toMatch(uuidPattern);
+      expect(realmQuestion.realmId).toBe(privateRealmId);
+      const extraVote = `/v1/subjects/${subjectId}/ratings/${realmQuestion.id}/vote`;
+      const command = {
+        bearer: realmMember.bearer,
+        body: { units: 8 },
+        key: crypto.randomUUID(),
+        observation: questionObservation(subjectId, realmQuestion),
+      };
+      const first = requireStatus(await kernel(stack, 'PUT', extraVote, command), 'conditional vote', 503);
+      expect(first).toMatchObject({ code: 'atomic_guard_unavailable', retryable: true });
+      const retry = requireStatus(await kernel(stack, 'PUT', extraVote, command), 'exact retry', 503);
+      expect(retry).toMatchObject({ code: 'atomic_guard_unavailable', retryable: true });
+      requireStatus(await kernel(stack, 'GET', extraVote, { bearer: realmMember.bearer }), 'no applied vote', 404);
+      evidence.native.atomicGuard = { questionId: realmQuestion.id, first, retry };
+      step('atomic-guard-unavailable-http-retry');
 
       // Browser: an anonymous reader sees the served Subject before the developer votes.
       const loadRequire = createRequire(join(root, 'apps/web/package.json'));
@@ -691,8 +527,8 @@ walk(
         if (await signIn.count()) {
           await signIn.click();
           await page.waitForURL('**/login?**');
-          await page.locator('input[name="email"]').fill(developer.email);
-          await page.locator('input[name="password"]').fill(developer.password);
+          await page.locator('input[name="email"]').fill(credentials.email);
+          await page.locator('input[name="password"]').fill(credentials.password);
           await page.locator('button[type="submit"]').click();
           const approve = page.getByRole('button', { name: 'Approve' });
           if (await approve.isVisible({ timeout: 8_000 }).catch(() => false)) await approve.click();
@@ -771,9 +607,8 @@ walk(
       }
 
       // Native: a review cites the author's current vote; a later vote change keeps the original citation.
-      const reviews = await createReviewsBoard(stack, developer);
-      evidence.native.reviewsBoard = reviews;
-      step('reviews-board-created');
+      const placeId = await createRealm(stack, developer, 'public');
+      step('public-review-realm-created');
       const cited = await readVote(stack, developer, subjectId);
       if (!cited) throw new Error('Developer has no current vote to cite');
       const citation: Citation = { questionId: standardQuestion, units: cited.units, revision: cited.revision };
@@ -781,12 +616,12 @@ walk(
         await kernel(stack, 'POST', '/v1/threads', {
           bearer: developer.bearer,
           body: {
-            boardId: reviews.boardId,
+            placeId,
             kind: 'review',
             title: 'Ratings walk review citing a vote',
             body: fromPlainText('This original review cites the current vote of its author.'),
             licence: 'CC-BY-4.0',
-            subjectIds: [subjectId],
+            subjectId,
             visibility: 'published',
             voteCitation: citation,
           },
@@ -794,8 +629,21 @@ walk(
         'vote-citing review create',
         201,
       );
-      const threadId = String((created.thread as Json | undefined)?.id ?? created.id);
-      evidence.native.review = { threadId, citation };
+      const { id: threadId, firstPost } = created.thread;
+      expect(threadId).toMatch(uuidPattern);
+      expect(firstPost.id).toMatch(uuidPattern);
+      expect(firstPost.revisionId).toMatch(uuidPattern);
+      const review = {
+        id: threadId,
+        placeId,
+        kind: 'review',
+        authorId: developer.accountId,
+        visibility: 'published',
+        subjectIds: [subjectId],
+        firstPost: { id: firstPost.id, revisionId: firstPost.revisionId, voteCitation: citation },
+      };
+      expect(created.thread).toMatchObject(review);
+      evidence.native.review = { threadId, placeId, postId: firstPost.id, revisionId: firstPost.revisionId, citation };
       step('review-published-citing-vote');
       const changedUnits = top === cited.units ? low : top;
       await putVote(stack, developer, subjectId, changedUnits);
@@ -806,10 +654,12 @@ walk(
         await kernel(stack, 'GET', `/v1/threads/${threadId}`, { bearer: developer.bearer }),
         'review readback',
       );
-      const recorded = deepFind(threadRead, 'voteCitation') as Json | null | undefined;
-      expect(recorded).toMatchObject(citation);
+      expect(changed.revision).toBeGreaterThan(citation.revision);
+      expect(threadRead.thread).toMatchObject(review);
+      const publicReview = requireStatus(await kernel(stack, 'GET', `/v1/threads/${threadId}`), 'anonymous review');
+      expect(publicReview.thread).toMatchObject(review);
       evidence.native.reviewAfterVoteChange = {
-        recordedCitation: recorded,
+        recordedCitation: publicReview.thread.firstPost.voteCitation,
         currentVote: { units: changed.units, revision: changed.revision },
       };
       step('review-citation-preserved');
@@ -818,74 +668,54 @@ walk(
       const figure = await pollUntil(
         'Subject figure after the reviewed vote',
         async () => figureOf(requireStatus(await kernel(stack, 'GET', `/v1/subjects/${subjectId}/figure`), 'figure')),
-        (value) => value.state !== 'updating',
+        (value) => value.state === 'ready' && value.count === globalAfterRealm.count + 1,
         180_000,
       );
-      expect(figure.count as number).toBeGreaterThanOrEqual(voters.length + 1);
-      expect(figure.state).toBe('ready');
       evidence.native.figureFinal = { count: figure.count, state: figure.state, mean: figure.mean };
       step('subject-figure-counted');
       const searched = await pollUntil(
-        'Search card figure',
-        async () =>
-          figureForSubject(
-            requireStatus(
-              await kernel(stack, 'POST', '/v1/subjects:search', {
-                body: { text: 'Steins;Gate', limit: 100, sort: 'relevance' },
-              }),
-              'subject search',
-            ),
-            subjectId,
-          ),
-        (value) => value === null || (value.count === figure.count && value.state === figure.state),
+        'Search card for the rated Subject',
+        async () => {
+          const result = await kernel(stack, 'POST', '/v1/subjects:search', {
+            body: { text: 'Steins;Gate', limit: 100, sort: 'relevance' },
+          });
+          if (result.status === 503 && result.value.code === 'index_not_ready') return null;
+          const { subjects } = requireStatus(result, 'subject search');
+          return subjects.find((subject: Json) => subject.id === subjectId)?.figure ?? null;
+        },
+        (value) => value?.count === figure.count && value.state === figure.state && value.mean === figure.mean,
         180_000,
       );
-      if (searched === null) {
-        // Search still documents no PublicFigure on subject.search hits; Rating's subject figure is the producer.
-        evidence.notWalked.push(
-          'Search hit figure: subject.search has no figure on hits; Subject GET /figure is the compared producer',
-        );
-        evidence.native.searchFigure = { absent: true };
-        step('search-card-has-no-figure');
-      } else {
-        evidence.native.searchFigure = { count: searched.count, state: searched.state, mean: searched.mean };
-        step('search-card-matches-subject-figure');
-      }
+      expect(searched).toEqual(figure);
+      evidence.native.searchFigure = searched;
+      step('search-card-matches-subject-figure');
 
       const suspended = voters[1]!;
-      if (!suspended.accountId) throw new Error('Suspended voter has no account id');
-      const beforeSuspend = figureOf(
-        requireStatus(await kernel(stack, 'GET', `/v1/subjects/${subjectId}/figure`), 'figure before suspend'),
-      );
+      expect((await readVote(stack, suspended, subjectId))?.units).toBe(voteUnits[suspended.label]);
       const suspension = await kernel(stack, 'POST', `/v1/accounts/${suspended.accountId}:suspend`, {
         bearer: developer.bearer,
         body: { reason: 'Ratings walk suspended voter' },
       });
-      evidence.native.suspension = { status: suspension.status, code: suspension.value.code ?? null };
-      if (suspension.status === 200) {
-        await pollUntil(
-          'suspended vote eligibility',
-          () =>
-            kernel(stack, 'GET', `/v1/subjects/${subjectId}/ratings/${standardQuestion}/vote`, {
-              bearer: suspended.bearer,
-            }),
-          (result) => result.status === 401 || result.status === 403,
-          180_000,
-        );
-        const afterSuspend = await pollUntil(
-          'Subject figure after suspension',
-          async () => figureOf(requireStatus(await kernel(stack, 'GET', `/v1/subjects/${subjectId}/figure`), 'figure')),
-          (figure) => figure.state !== 'updating' && (figure.count as number) < (beforeSuspend.count as number),
-          180_000,
-        );
-        evidence.native.figureAfterSuspend = { count: afterSuspend.count, state: afterSuspend.state };
-        step('suspended-voter-removed-from-figure');
-      } else {
-        evidence.native.figureAfterSuspend = { skipped: suspension.status, body: suspension.value };
-        step('suspended-voter-skipped');
-      }
-
-      await persist('passing.json');
+      const { suspension: outcome } = requireStatus(suspension, 'suspend one counted voter');
+      expect(outcome).toMatchObject({ accountId: suspended.accountId, state: 'suspended' });
+      evidence.native.suspension = { status: suspension.status, state: outcome.state };
+      await pollUntil(
+        'suspended vote eligibility',
+        () =>
+          kernel(stack, 'GET', `/v1/subjects/${subjectId}/ratings/${standardQuestion}/vote`, {
+            bearer: suspended.bearer,
+          }),
+        (result) => result.status === 401 && result.value.code === 'invalid_credentials',
+        180_000,
+      );
+      const afterSuspend = await pollUntil(
+        'Subject figure after suspension',
+        async () => figureOf(requireStatus(await kernel(stack, 'GET', `/v1/subjects/${subjectId}/figure`), 'figure')),
+        (figure) => figure.state === 'ready' && figure.count === searched.count - 1,
+        180_000,
+      );
+      evidence.native.figureAfterSuspend = { count: afterSuspend.count, state: afterSuspend.state };
+      step('suspended-voter-removed-from-figure');
     } catch (error) {
       evidence.defects.push(error instanceof Error ? error.message : String(error));
       await persist('failing.json');
