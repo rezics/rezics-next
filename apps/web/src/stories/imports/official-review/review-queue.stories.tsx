@@ -51,6 +51,13 @@ const meta = {
 } satisfies Meta<typeof QueueStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+function writesFor(fixture: ReturnType<typeof providerQueueFixture>) {
+  // The permission lookup is a read with a resource list in its request body.
+  return fixture.calls.filter(
+    (call) => call.method !== 'GET' && !(call.method === 'POST' && call.path === '/v1/viewerActions'),
+  );
+}
+
 export const Loaded: Story = {
   name: 'Read Accepted Candidates',
   tags: ['interaction'],
@@ -67,7 +74,18 @@ export const Loaded: Story = {
     await expect(canvas.queryByRole('checkbox')).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: m.prq_load() }));
     const candidate = await canvas.findByRole('checkbox');
-    expect(canvas.getAllByText(m.prq_accepted())).toHaveLength(2);
+    const entry = within(candidate.closest('li')!);
+    expect(entry.getByText(m.prq_accepted())).toBeVisible();
+    expect(canvas.getAllByText(m.prq_accepted())).toHaveLength(3);
+    const actions = canvas.getByText(m.prq_actions_current(), { exact: false });
+    expect(actions).not.toHaveTextContent(m.candidate_accept());
+    expect(actions).toHaveTextContent(m.candidate_reject());
+    const link = entry.getByRole('link', { name: m.prq_open_candidate() }) as HTMLAnchorElement;
+    const address = new URL(link.href);
+    expect(address.searchParams.get('candidate')).toBe(fixture.native.candidate.id);
+    expect(address.searchParams.get('reviewProperty')).toBe(fixture.native.candidate.statement.property.id);
+    expect(address.searchParams.get('context')).toBe(fixture.scope.context);
+    expect(address.searchParams.get('returnTo')).toBe('queue');
     const reads = fixture.calls.filter((call) => call.path.startsWith('/v1/review-candidates?'));
     expect(reads).toHaveLength(1);
     const query = new URL(reads[0]!.path, 'https://queue.test').searchParams;
@@ -82,6 +100,55 @@ export const Loaded: Story = {
     expect(fixture.effects).not.toContain('decision');
     await userEvent.click(candidate);
     await expect(candidate).not.toBeChecked();
+  },
+};
+export const ReturnedSuggestion: Story = {
+  name: 'Return to an Exact Suggestion on a Later Page',
+  tags: ['interaction'],
+  loaders: [() => ({ fixture: providerQueueFixture('comparison') })],
+  render: (_args, { loaded }) => {
+    const fixture = loaded.fixture as ReturnType<typeof providerQueueFixture>;
+    const candidate = fixture.suggestions[1]!;
+    return (
+      <PatternStory path="/imports/review" visitor="Signed In">
+        <AppShell>
+          <ProviderQueue
+            transport={fixture.transport}
+            contexts={fixture.contexts}
+            initialReturn={{
+              id: 'return-to-language',
+              scope: fixture.scope,
+              contextLabel: m.prq_global(),
+              history: { addresses: [undefined, fixture.next], index: 1, truncated: false },
+              candidate: {
+                subject: fixture.native.id,
+                candidate: candidate.id,
+                property: candidate.statement.property.id,
+              },
+            }}
+          />
+        </AppShell>
+      </PatternStory>
+    );
+  },
+  play: async ({ canvasElement, loaded }) => {
+    const canvas = within(canvasElement);
+    const fixture = loaded.fixture as ReturnType<typeof providerQueueFixture>;
+    await userEvent.click(await canvas.findByRole('button', { name: m.wikiqueue_returned() }));
+    const target = canvas.getAllByRole('checkbox')[1]!.closest('li')!;
+    expect(target).toHaveAttribute('aria-current', 'location');
+    const identity = pickText(fixture.native.publicRead.subject.labels, getLocale()).text;
+    expect(within(target).getByRole('link', { name: identity })).toHaveFocus();
+    fixture.setScenario('empty');
+    await userEvent.click(canvas.getByRole('button', { name: m.prq_previous() }));
+    expect(await canvas.findByText(m.prq_return_moved())).toBeVisible();
+    expect(canvas.queryByRole('button', { name: m.wikiqueue_returned() })).toBeNull();
+    expect(canvas.queryByText(m.wikiqueue_jump())).toBeNull();
+    const cursors = fixture.calls
+      .filter((call) => call.path.startsWith('/v1/review-candidates?'))
+      .map((call) => new URL(call.path, 'https://queue.test').searchParams.get('cursor'));
+    expect(cursors).toEqual([fixture.next, null]);
+    expect(writesFor(fixture)).toHaveLength(0);
   },
 };
 export const Preparing: Story = {
@@ -157,7 +224,7 @@ export const Decision: Story = {
       languageName('de', getLocale())!,
     );
     expect(fixture.calls.filter((call) => call.path.startsWith(`/v1/subjects/${fixture.native.id}?`))).toHaveLength(1);
-    expect(fixture.calls.every((call) => call.method === 'GET')).toBe(true);
+    expect(writesFor(fixture)).toHaveLength(0);
     await userEvent.click(checkboxes[1]!);
     await userEvent.click(canvas.getByRole('button', { name: m.candidate_accept() }));
     const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog');
@@ -176,11 +243,12 @@ export const Decision: Story = {
     expect(dialog).toHaveTextContent('wikidata-2');
     expect(dialog).not.toHaveTextContent('2026-10-30');
     expect(dialog).not.toHaveTextContent('1946');
-    expect(fixture.calls.every((call) => call.method === 'GET')).toBe(true);
+    expect(writesFor(fixture)).toHaveLength(0);
     await userEvent.click(within(dialog).getByRole('button', { name: m.provider_confirm_accept() }));
     expect(await canvas.findByText(m.provider_accepted())).toBeTruthy();
-    const writes = fixture.calls.filter((call) => call.method === 'POST');
+    const writes = writesFor(fixture);
     expect(writes).toHaveLength(1);
+    expect(writes[0]!.method).toBe('POST');
     expect(writes[0]!.path).toBe(`/v1/subjects/${fixture.native.id}/candidates/${fixture.suggestions[1]!.id}:accept`);
     expect(writes[0]!.body).toEqual({ context: fixture.scope.context, expected_head: null });
     expect(
@@ -189,9 +257,12 @@ export const Decision: Story = {
       { type: 'value', content: 'fr' },
       { type: 'value', content: 'en' },
     ]);
+    const refresh = await canvas.findByRole('button', { name: m.provider_refresh() });
+    await waitFor(() => expect(refresh).toBeEnabled());
     fixture.setReadingStatus(403);
-    await userEvent.click(canvas.getByRole('button', { name: m.prq_refresh() }));
+    await userEvent.click(refresh);
     expect(await canvas.findAllByText(m.provider_missing())).toHaveLength(3);
+    expect(canvas.queryByText(m.wikiqueue_jump())).toBeNull();
     expect(canvas.queryByText(identity)).toBeNull();
     expect(canvasElement).not.toHaveTextContent('1943');
     expect(canvasElement).not.toHaveTextContent('Q25338');
@@ -227,6 +298,24 @@ export const NamedCurrentContext: Story = {
     expect(canvasElement).toHaveTextContent(label);
     expect(canvasElement).toHaveTextContent('Wikidata');
     await userEvent.click(checks[0]!);
+    const readsBeforeJump = fixture.calls.length;
+    const jump = canvas.getByText(m.wikiqueue_jump());
+    jump.focus();
+    await userEvent.keyboard('{Enter}');
+    const destinations = within(jump.closest('details')!).getAllByRole('button');
+    expect(destinations).toHaveLength(2);
+    destinations[1]!.focus();
+    await userEvent.keyboard('{Enter}');
+    const second = within(checks[1]!.closest('li')!);
+    const identity = pickText(fixture.native.publicRead.subject.labels, getLocale()).text;
+    expect(second.getByRole('link', { name: identity })).toHaveFocus();
+    expect(second.getByText(m.prq_pending())).toBeVisible();
+    expect(second.queryByRole('link', { name: m.prq_open_candidate() })).toBeNull();
+    expect(checks[0]!).toBeChecked();
+    await userEvent.click(second.getByRole('button', { name: m.wikiqueue_back() }));
+    expect(jump).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(fixture.calls).toHaveLength(readsBeforeJump);
     const selection = canvas.getByRole('button', { name: m.rw_editions_review_selection() });
     selection.focus();
     await userEvent.keyboard('{Enter}');
@@ -242,14 +331,16 @@ export const NamedCurrentContext: Story = {
     expect(dialog).toHaveTextContent('Q25338');
     await userEvent.tab();
     expect(dialog.contains(canvasElement.ownerDocument.activeElement)).toBe(true);
-    expect(fixture.calls.every((call) => call.method === 'GET')).toBe(true);
+    expect(writesFor(fixture)).toHaveLength(0);
     await userEvent.click(within(dialog).getByRole('button', { name: m.provider_confirm_accept() }));
     await canvas.findByText(m.provider_accepted());
     const writes = fixture.calls.filter((call) => call.path.endsWith(':accept'));
     expect(writes).toHaveLength(1);
     expect(writes[0]!.body).toEqual({ context: fixture.editorial.id, expected_head: null });
     expect(canvasElement).toHaveTextContent(label);
-    await userEvent.click(canvas.getByRole('button', { name: m.provider_refresh() }));
+    const refresh = await canvas.findByRole('button', { name: m.provider_refresh() });
+    await waitFor(() => expect(refresh).toBeEnabled());
+    await userEvent.click(refresh);
     expect(fixture.calls.filter((call) => call.path.endsWith(':accept'))).toHaveLength(1);
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
