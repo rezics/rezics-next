@@ -361,7 +361,7 @@ function dateExists(time: string, precision: number, calendarmodel: unknown): bo
 export function checkSubjectRelease(
   input: unknown,
   release: Pick<Release, 'properties'> & Partial<Pick<Release, 'types'>>,
-  rejectContent?: (property: PropertyDefinition) => boolean,
+  rejectContent?: (property: PropertyDefinition, primary: boolean) => boolean,
   catalogueOnly = false,
   authoredDocuments = false,
   allowUnknownReferences = false,
@@ -387,11 +387,17 @@ export function checkSubjectRelease(
     const url = URL.parse(content);
     return url !== null && !url.username && !url.password && (!httpsOnly || url.protocol === 'https:');
   };
-  const checkValue = (raw: Record<string, unknown>, property: PropertyDefinition, id: string, path: string) => {
+  const checkValue = (
+    raw: Record<string, unknown>,
+    property: PropertyDefinition,
+    id: string,
+    path: string,
+    primary = false,
+  ) => {
     if (!record(raw.value) || raw.value.type !== 'value' || !Object.hasOwn(raw.value, 'content')) return;
     const content = raw.value.content;
     const pointer = `${path}/value/content`;
-    if (rejectContent?.(property)) {
+    if (rejectContent?.(property, primary)) {
       add(pointer, 'unsupported');
       return;
     }
@@ -491,7 +497,7 @@ export function checkSubjectRelease(
       const pointer = at(path, index);
       if (statement.rank === 'deprecated') add(`${pointer}/rank`, 'unsupported');
       if (!property.multivalued && index > 0) add(pointer, 'out_of_range');
-      checkValue(statement, property, id, pointer);
+      checkValue(statement, property, id, pointer, true);
       checkGameRequirement(id, statement, pointer, add);
       if (id === 'rezics:softwareLicense' && record(statement.value) && statement.value.type === 'value') {
         const cited =
@@ -565,7 +571,8 @@ export function checkStatementInput(
   raw: unknown,
   release: Pick<Release, 'properties'> | undefined,
   options: {
-    rejectContent?: (property: PropertyDefinition) => boolean;
+    /** Only the statement value is primary. Qualifier and reference values are always nested. */
+    rejectContent?: (property: PropertyDefinition, primary: boolean) => boolean;
     authoredDocuments?: boolean;
     /** Exact Type descriptors need not include every otherwise valid reference property. Native writes validate those. */
     allowUnknownReferences?: boolean;

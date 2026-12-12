@@ -42,6 +42,10 @@ properties:
   wdt:P1365: ersetzt
   wdt:P1366: ersetzt durch
   schema:image: 'Bild'
+  rezics:imageRole: 'Bildrolle'
+  rezics:imageFocusX: 'Horizontaler Fokus'
+  rezics:imageFocusY: 'Vertikaler Fokus'
+  rezics:imageZoom: 'Bildvergrößerung'
   wdt:P648: 'Open-Library-Kennung'
   wdt:P5732: 'Bangumi-Werkkennung'
   wdt:P6298: 'Bangumi-Personenkennung'
@@ -155,6 +159,10 @@ propertyDescriptions:
   wdt:P1365: 'Die Organisation, die dieser Produzent ersetzt. Der Wert ist der Vorgänger; eine gerichtete Nachfolge, kein bloß zeitlicher Nachbar.'
   wdt:P1366: 'Die Organisation, die diesen Produzenten ersetzt. Der Wert ist der Nachfolger, unabhängig von der Vorgänger-Aussage gespeichert.'
   schema:image: 'Ein hochgeladenes Medienobjekt, das das Subjekt zeigt; erwartet wird ein Medienwert statt einer externen Bild-URL.'
+  rezics:imageRole: 'Für unterschiedliche Ausschnitte desselben Bildes pro Rolle eine eigene Aussage anlegen.'
+  rezics:imageFocusX: 'Horizontaler Fokuspunkt als ganze Zahl von 0 (links) bis 100 (rechts).'
+  rezics:imageFocusY: 'Vertikaler Fokuspunkt als ganze Zahl von 0 (oben) bis 100 (unten).'
+  rezics:imageZoom: 'Vergrößerung um den Fokuspunkt von 100 % bis 300 %.'
   wdt:P648: 'Eine Open-Library-Kennung wie OL45804W, OL7353617M oder OL23919A; keine Seiten-URL.'
   wdt:P5732: 'Die numerische Bangumi-Werkkennung, etwa 123; keine Personen- oder Figurenkennung.'
   wdt:P6298: 'Die numerische Bangumi-Personenkennung, getrennt von Werk- und Figurenkennungen.'

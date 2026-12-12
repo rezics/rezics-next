@@ -30,6 +30,7 @@ import updateSubjectRelease from './update-subject-release.sql';
 import { declareCommandHistory } from '../history/application/index.ts';
 import { asUniqueContention, PROPOSAL_UNIQUE_CONTENTION_CONSTRAINTS } from './candidate-command.ts';
 import { expandSlot } from './slots.ts';
+import { contentLifecycleOf } from './adapters/ports.ts';
 import { checkAuthoredValues } from './candidate-authored.ts';
 
 const CANDIDATE_NS = '3c62c392-7c55-4fda-bf16-13b4853e7598';
@@ -47,6 +48,7 @@ function validatedStatement(
   raw: unknown,
   allowContent = false,
   authoredDocuments = true,
+  selectedImage?: string,
 ) {
   const property = record(raw) && record(raw.property) && typeof raw.property.id === 'string' ? raw.property.id : '';
   const definition = Object.hasOwn(release.release.types, type) ? release.release.types[type] : undefined;
@@ -58,7 +60,14 @@ function validatedStatement(
   const checked = checkStatementInput(
     raw,
     subjectErrors.length ? undefined : release.release,
-    allowContent ? {} : { rejectContent: authoredDocuments ? rejectContent : rejectBulkContent, authoredDocuments },
+    allowContent
+      ? {}
+      : {
+          rejectContent: authoredDocuments
+            ? (definition, primary) => rejectContent(definition) && !(primary && selectedImage)
+            : rejectBulkContent,
+          authoredDocuments,
+        },
   );
   const violations = [...subjectErrors, ...checked.violations];
   if (violations.length) throw new SubjectInputError(violations);
@@ -117,6 +126,22 @@ export async function writeProposal(tx: CommandTransaction, transactionId: strin
     throw new StaleRevisionAuthorshipError();
   const redirect = await redirectOf(tx, options.subject);
   if (redirect) throw new SubjectRedirectError(options.subject, redirect);
+  // A correction may reuse a disclosed, already claimed image of this Subject. It cannot
+  // attach new media, borrow a representative edition's image or embed media in a citation.
+  const statement = options.statement;
+  const selectedImage =
+    options.source === undefined &&
+    options.expectedRevision !== undefined &&
+    record(statement) &&
+    record(statement.property) &&
+    statement.property.id === 'schema:image' &&
+    record(statement.value) &&
+    statement.value.type === 'value' &&
+    typeof statement.value.content === 'string' &&
+    options.selectedArtwork?.has(statement.value.content) &&
+    routeOf(statement.value.content) === route
+      ? statement.value.content
+      : undefined;
   const input = validatedStatement(
     options.subject,
     subject.type,
@@ -124,7 +149,13 @@ export async function writeProposal(tx: CommandTransaction, transactionId: strin
     options.statement,
     options.allowContent === true,
     options.source === undefined,
+    selectedImage,
   );
+  if (selectedImage) {
+    const reference = await contentLifecycleOf().checkCover(tx, selectedImage);
+    if (reference?.containerId !== options.subject)
+      throw new SubjectInputError([{ pointer: '/statement/value/content', code: 'out_of_range' }]);
+  }
   const details = await readWriteItemDetails(tx, [options.subject, ...input.items.map((item) => item.id)]);
   const privateAccount = await disclosureAccount(tx, options.release.release, input.property, input.fact.body);
   assertAgentStatementAccess(

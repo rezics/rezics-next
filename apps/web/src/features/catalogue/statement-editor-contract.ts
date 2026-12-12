@@ -52,7 +52,7 @@ export type StatementScalarRead = {
 /** Creation has no subject DTO or invented identity; controls need only its chosen Type and related summaries. */
 export type StatementFieldsRead = StatementScalarRead & {
   source: EditorStatement | null;
-  public: StatementScalarRead['public'] & { subject: { type: string } };
+  public: StatementScalarRead['public'] & { subject: { id?: string; type: string } };
 };
 
 export type EditorReload = {
