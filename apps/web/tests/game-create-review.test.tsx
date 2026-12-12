@@ -339,7 +339,7 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
     expect(host.textContent).toContain(gameId);
     expect(unread.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
     expect(reads).toBe(0);
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_retry_loading_result() })));
     await waitFor(() => expect(canvas().getByRole('link', { name: m.catalogue_create_open() })).toBeDefined());
     expect(unread.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
     expect(reads).toBe(1);

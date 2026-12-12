@@ -895,7 +895,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
       .path.split('/')
       .at(-1)!;
     recovery.creation.setScenario('ready');
-    await click(host, m.catalogue_create_retry());
+    await click(host, m.catalogue_retry_loading_result());
     await until(() => opened.length === 1);
     expect(opened[0]).toContain(exactId);
     expect(recovery.creation.calls.filter((call) => call.method === 'GET').map((call) => call.path)).toEqual([

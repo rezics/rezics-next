@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Page } from 'playwright';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
+import { m } from '../../src/paraglide/messages.js';
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
@@ -264,12 +265,13 @@ test('native Recipe website creation selects structured facts; later per-field c
   };
   await page.route('**/_serverFn/**', dropFirst);
   await ingredientCorrection.getByRole('button', { name: 'Submit proposal' }).click();
-  await ingredientCorrection.getByRole('button', { name: 'Retry exact proposal' }).waitFor({ state: 'visible' });
+  const retry = ingredientCorrection.getByRole('button', { name: m.correction_retry(), exact: true });
+  await retry.waitFor({ state: 'visible' });
   await cookCorrection
     .getByRole('status')
     .filter({ hasText: /awaiting review/i })
     .waitFor({ state: 'visible' });
-  await ingredientCorrection.getByRole('button', { name: 'Retry exact proposal' }).click();
+  await retry.click();
   await ingredientCorrection
     .getByRole('status')
     .filter({ hasText: /awaiting review/i })
@@ -343,7 +345,7 @@ test('unavailable Recipe create observation keeps the draft; revoked authority d
   const kept = `Retained recipe ${crypto.randomUUID()}`;
   await page.getByRole('textbox', { name: 'Name' }).fill(kept);
   expect(await page.getByRole('button', { name: 'Review this recipe' }).isDisabled()).toBe(true);
-  await page.getByRole('button', { name: /retry creation eligibility/i }).click();
+  await page.getByRole('button', { name: m.identity_intake_authority_retry(), exact: true }).click();
   await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
   expect(await page.getByRole('textbox', { name: 'Name' }).inputValue()).toBe(kept);
 

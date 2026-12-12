@@ -804,8 +804,8 @@ test('mounted Literary creation keeps the complete initial bibliography family a
         expect(host.querySelector('form')).toBeNull();
         expect(host.querySelector(`a[href*="${literaryWorkId}"]`)).toBeNull();
         const before = fixture.calls.length;
-        await click(m.catalogue_create_retry());
-        await until(() => !button(host, m.catalogue_create_retry()).disabled);
+        await click(m.catalogue_retry_loading_result());
+        await until(() => !button(host, m.catalogue_retry_loading_result()).disabled);
         expect(fixture.calls.slice(before).map(({ method, path }) => [method, path])).toEqual([
           ['GET', `/v1/subjects/${literaryWorkId}`],
         ]);

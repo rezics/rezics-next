@@ -547,7 +547,7 @@ test('Album recovery retires every current surface and retains private drafts an
     expect(text(m.catalogue_create_label(), secondTerms).value).toBe('Album français');
     expect(submitted[1]).toBe(submitted[2]);
     expect(submitted[2]).toEqual(exactCommand);
-    await click(m.catalogue_create_retry());
+    await click(m.catalogue_retry_loading_result());
     await settle(() => finishReader({ state: 'ready', href: '/en/exact-returned-reader?session=kept' }));
     expect(within(host).getByRole('link', { name: m.catalogue_create_open() }).getAttribute('href')).toBe(
       '/en/exact-returned-reader?session=kept',

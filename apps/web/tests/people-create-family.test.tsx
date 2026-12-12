@@ -426,7 +426,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
       };
       expect(commands[1]!.item).toEqual(expected);
       expect(expected.labels).toEqual({ en: 'Cited person or organization', ja: '保持する名前' });
-      await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
+      await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_retry_loading_result() })));
       await waitFor(() => expect(canvas().getByRole('link', { name: m.catalogue_create_open() })).toBeDefined());
       expect(readIds).toEqual([peopleCreatedId]);
       expect(commands).toHaveLength(2);
@@ -589,7 +589,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
           ),
         );
         expect(host.textContent).toContain(peopleCreatedId);
-        await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
+        await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_retry_loading_result() })));
         expect(fixture.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
       }
     }

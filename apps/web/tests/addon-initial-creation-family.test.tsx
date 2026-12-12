@@ -537,7 +537,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
             state === 'concealed' ? m.catalogue_create_concealed() : m.catalogue_create_reader_unavailable(),
           );
           const before = fixture.calls.length;
-          await click(m.catalogue_create_retry());
+          await click(m.catalogue_retry_loading_result());
           expect(fixture.calls.length - before).toBe(1);
           expect(fixture.calls.at(-1)!.path).toBe(`/v1/subjects/${addonCreatedId}`);
         }

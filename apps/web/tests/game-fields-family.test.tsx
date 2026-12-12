@@ -1115,7 +1115,7 @@ test('Game creation recovers rejected multilingual drafts and exact corrections 
     await click(submit);
     expect(commands.at(-1)).toEqual(sealed);
     expect(commands[0]!.item.labels).toEqual({ en: 'Lantern', ja: '灯り' });
-    await click(button(m.catalogue_create_retry()));
+    await click(button(m.catalogue_retry_loading_result()));
     expect(navigations).toEqual(['/exact/returned-reader']);
     await show(replacementReader);
     await waitFor(() => expect(term.isConnected).toBe(false));

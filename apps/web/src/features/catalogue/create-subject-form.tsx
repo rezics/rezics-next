@@ -912,7 +912,7 @@ function CreateSubjectFormLive({
                   void openCreated(event.detail === 0 && event.nativeEvent.isTrusted, event.currentTarget)
                 }
               >
-                {m.catalogue_create_retry({}, options)}
+                {m.catalogue_retry_loading_result({}, options)}
               </Button>
             </>
           )}

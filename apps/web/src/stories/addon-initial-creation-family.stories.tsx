@@ -301,7 +301,7 @@ async function unreadable(scope: HTMLElement, message: string) {
   await expect(canvas.findByText(message)).resolves.toBeVisible();
   await expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
   await expect(canvas.queryByRole('link', { name: m.addon_correct() })).toBeNull();
-  await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
+  await userEvent.click(canvas.getByRole('button', { name: m.catalogue_retry_loading_result() }));
   await expect(canvas.findByText(message)).resolves.toBeVisible();
 }
 export const CreatedConcealed: Story = {

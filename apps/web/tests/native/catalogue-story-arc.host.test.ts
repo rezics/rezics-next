@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Locator, Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
+import { m } from '../../src/paraglide/messages.js';
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import { hydrate, readPublicStatements, readSlotCandidates, waitForSuggestion } from './catalogue-relations-fixture.ts';
 import { startCatalogueStoryArcFixture, type NativeStoryArcFixture } from './catalogue-story-arc-fixture.ts';
@@ -93,9 +94,7 @@ test('creating a story arc keeps parent linking, read recovery, and selection as
   await playExpect(page.getByRole('region', { name: 'Review this story arc' })).toBeVisible();
   await create.click();
   await playExpect(page.getByRole('status').filter({ hasText: 'Subject created.' })).toBeVisible();
-  await playExpect(
-    page.getByText('The subject was created, but its ordinary reader is unavailable. Retry opening it.'),
-  ).toBeVisible();
+  await playExpect(page.getByText(m.catalogue_create_reader_unavailable())).toBeVisible();
 
   await fixture.stack.syncKernelRequests();
   const created = subjectPosts(arcLabel);
@@ -123,7 +122,7 @@ test('creating a story arc keeps parent linking, read recovery, and selection as
   expect(arcRead.subject).toMatchObject({ id: arcId, type: storyArcType });
   expect(arcRead.subject.statements?.[storyArcProperty]).toBeUndefined();
 
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await playExpect(page.getByRole('link', { name: 'Connect and correct this arc' })).toBeVisible();
   await waitForSuggestion(fixture.stack, { id: arcId, type: storyArcType, label: arcLabel });
   const editor = subjectHref({ id: arcId, label: arcLabel }, 'en');
@@ -291,7 +290,7 @@ test('guest, unsigned grant, and unavailable observation keep work readable and 
   await page.getByText(/required service is unavailable/i).waitFor({ state: 'visible' });
   expect(await page.getByRole('textbox', { name: 'Name', exact: true }).count()).toBeGreaterThan(0);
   expect(await page.getByRole('button', { name: 'Create subject', exact: true }).isDisabled()).toBe(true);
-  await page.getByRole('button', { name: /retry creation eligibility/i }).click();
+  await page.getByRole('button', { name: m.identity_intake_authority_retry(), exact: true }).click();
   await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
   await page.close();
 }, 300_000);
@@ -346,7 +345,7 @@ test('revoked Story Arc eligibility refuses a stale review, then exact-key recov
     'governor',
   );
   expect([200, 201, 204, 409]).toContain(restored.status);
-  await page.getByRole('button', { name: /retry creation eligibility/i }).click();
+  await page.getByRole('button', { name: m.identity_intake_authority_retry(), exact: true }).click();
   await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
 
   let droppedResponse: { status: number; body: string } | undefined;
@@ -366,7 +365,7 @@ test('revoked Story Arc eligibility refuses a stale review, then exact-key recov
     status: 503,
     body: '{"title":"Reader temporarily unavailable"}',
   });
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
   await playExpect(page.getByRole('status').filter({ hasText: 'Subject created.' })).toBeVisible();
   const createdId = (await page.locator('code').innerText()).trim();
@@ -376,7 +375,7 @@ test('revoked Story Arc eligibility refuses a stale review, then exact-key recov
   expect(created.length).toBeGreaterThanOrEqual(1);
   expect(created.every((request) => request.idempotencyKey === created[0]?.idempotencyKey)).toBe(true);
   expect(created.every((request) => request.body === created[0]?.body)).toBe(true);
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await playExpect(page.getByRole('link', { name: 'Connect and correct this arc' })).toBeVisible();
   await fixture.stack.syncKernelRequests();
   expect(subjectPosts(arcLabel).length).toBe(created.length);

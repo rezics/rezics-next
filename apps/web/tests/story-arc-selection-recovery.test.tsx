@@ -295,7 +295,7 @@ test('refused readings retire markup and callbacks, recovery retains sealed draf
     const posts = () => fixture.creation.calls.filter((call) => call.method === 'POST').length;
     expect(posts()).toBe(1);
     fixture.creation.setScenario('ready');
-    await settle(() => button(m.catalogue_create_retry()).click());
+    await settle(() => button(m.catalogue_retry_loading_result()).click());
     const continuation = [...host.querySelectorAll('a')].find((node) => node.textContent === m.story_arc_continue())!;
     expect(continuation.href).toContain(`/subjects/${storyArcCreatedId}/a-real-arc/story-arc`);
     await settle(() => continuation.click());

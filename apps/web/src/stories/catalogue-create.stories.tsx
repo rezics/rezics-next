@@ -547,7 +547,7 @@ export const CreatedReaderUnavailable: Story = {
     const canvas = await submit(canvasElement);
     expect(await canvas.findByText(m.catalogue_create_reader_unavailable())).toBeVisible();
     expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_retry_loading_result() }));
     await expect(canvas.getByText(m.catalogue_create_reader_unavailable()).closest('[role="status"]')).toBeVisible();
     expect(canvas.queryByRole('button', { name: m.catalogue_create_submit() })).toBeNull();
   },

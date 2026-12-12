@@ -619,7 +619,7 @@ function PublicationEditorLive({
                   : m.catalogue_create_reader_unavailable({}, o)}
               </p>
               <Button className={actionClassName} variant="outline" disabled={busy} onClick={() => void openCreated()}>
-                {m.catalogue_create_retry({}, o)}
+                {m.catalogue_retry_loading_result({}, o)}
               </Button>
             </>
           )}

@@ -282,7 +282,7 @@ test('add-on creator reviews the exact item, repairs nested diagnostics, and ret
     await confirm();
     await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_reader_unavailable()));
     const before = writes.length;
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_retry_loading_result() })));
     await waitFor(() => expect(writes.length).toBeGreaterThan(before));
     expect(writes.filter((entry) => entry === 'POST')).toHaveLength(1);
     expect(writes.at(-1)).toBe(`GET ${addonCreatedId}`);

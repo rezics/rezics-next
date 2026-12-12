@@ -342,8 +342,10 @@ test('standalone Literary creation reviews evidence, copies references, and retr
     await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_reader_unavailable()));
     expect(unread.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
     expect(host.textContent).toContain(literaryWorkId);
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
-    await waitFor(() => expect(canvas().getByRole('button', { name: m.catalogue_create_retry() })).toBeDefined());
+    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_retry_loading_result() })));
+    await waitFor(() =>
+      expect(canvas().getByRole('button', { name: m.catalogue_retry_loading_result() })).toBeDefined(),
+    );
     expect(unread.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
     expect(
       unread.calls.filter((call) => call.method === 'GET' && call.path === `/v1/subjects/${literaryWorkId}`),

@@ -474,7 +474,7 @@ test('independent publication creation, local corrections, immutable recovery an
       expect(result.navigations).toEqual([]);
       expect(result.fixture.calls).toHaveLength(8);
       result.fixture.setScenario('ready');
-      await click(m.catalogue_create_retry());
+      await click(m.catalogue_retry_loading_result());
       expect((await scope().findByRole('link', { name: m.catalogue_create_open() })).getAttribute('href')).toBe(
         `/en/subjects/${publicationCreatedId}/a-distinct-edition`,
       );
