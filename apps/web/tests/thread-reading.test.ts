@@ -53,7 +53,7 @@ async function render(
   );
 }
 
-test('the a guest can read the discussion, follow its Realm and continue past a sparse page', async () => {
+test('a guest can read the discussion, follow its Realm and continue past a sparse page', async () => {
   const page = await readingPage();
   const html = await render(page);
   expect(html).toContain('data-slot="thread-reading"');
@@ -171,7 +171,7 @@ test('a selected reply keeps its native intent on retry and the returned relatio
   expect(html).toContain(m.thread_reply_to_post());
 });
 
-test('Default thread reading renders the conversation before secondary history and erasure controls while retaining exact revision navigation and mandatory attribution', async () => {
+test('each post keeps its byline, exact link and licence while secondary actions stay closed', async () => {
   const page = await readingPage();
   const first = page.posts.posts[0]!;
   if (first.availability !== 'available') throw new Error('The recorded opening post must be readable');

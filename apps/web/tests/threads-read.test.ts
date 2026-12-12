@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { loadThreadPageWithAuthors } from '../src/identity/page-loaders';
 import type { ReadingPage } from '../src/threads/thread-page';
-import { recordedReadingPage } from './thread-reading-fixture';
+import { recordedReadingPage, threadSession } from './thread-reading-fixture';
 
 function reader(response: ReadingPage, status = 200) {
   const calls: Request[] = [];
@@ -101,7 +101,9 @@ test('a missing or unrelated reading page stops at the route not-found boundary'
 test('a named discussion uses the same credential for the reading page and its optional Realm', async () => {
   const response = recordedReadingPage();
   const realmId = '01a17ce8-282b-7753-bffd-69f9c78ccb71';
+  const { subject, cookie, env } = threadSession();
   response.thread = { ...response.thread, placeId: realmId };
+  response.viewer = { kind: 'account', id: subject };
   const requests: Request[] = [];
   const client = createKernelClient('https://kernel.test', {
     fetch: async (input, init) => {
@@ -115,12 +117,13 @@ test('a named discussion uses the same credential for the reading page and its o
   const read = () =>
     loadThreadPageWithAuthors(
       client,
-      new Request(`https://site.test/en/threads/${response.thread.id}`, { headers: { authorization: 'Bearer member' } }),
-      {},
+      new Request(`https://site.test/en/threads/${response.thread.id}`, { headers: { cookie } }),
+      env,
       { id: response.thread.id },
       { sitekey: '', scriptUrl: '' },
     );
   expect(await read()).toMatchObject({
+    viewerId: subject,
     publicationPlace: { id: realmId, kind: 'realm' },
     realm: { id: realmId, title: 'Reading room' },
   });
@@ -130,7 +133,7 @@ test('a named discussion uses the same credential for the reading page and its o
   ]);
   expect(requests.every((request) => request.headers.get('authorization') === 'Bearer member')).toBe(true);
 
-  response.viewer = { kind: 'account', id: response.thread.authorId };
+  response.viewer = { kind: 'account', id: '01a17a3a-20f5-72aa-9f14-f4cc56678189' };
   await expect(read()).rejects.toThrow('viewer changed');
   expect(requests).toHaveLength(3);
 });

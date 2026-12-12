@@ -1,6 +1,7 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
+import { threadSession } from './thread-reading-fixture';
 import { erasePostRequest, restorePostRequest } from '../src/threads/post-writes';
 
 mock.module('@tanstack/react-start', () => start);
@@ -13,7 +14,12 @@ const postId = '0192f3a0-6c1e-7b2a-9d4e-000000000101';
 const eraseKey = '0192f3a0-6c1e-7b2a-9d4e-000000000201';
 const restoreKey = '0192f3a0-6c1e-7b2a-9d4e-000000000202';
 const existingThreadId = '0192f3a0-6c1e-7b2a-9d4e-000000000301';
-const request = () => new Request('https://site.test/', { headers: { authorization: 'Bearer owner' } });
+const { env, cookie, csrf } = threadSession();
+const request = () =>
+  new Request('https://site.test/_serverfn/post', {
+    method: 'POST',
+    headers: { cookie, origin: 'https://site.test', 'x-csrf-token': csrf },
+  });
 
 test('Undo uses its own structured command key and replays it unchanged after a lost response', async () => {
   const calls: Request[] = [];
@@ -25,9 +31,9 @@ test('Undo uses its own structured command key and replays it unchanged after a 
     }) as typeof fetch,
   });
   const undo = () =>
-    restorePostRequest({ postId, idempotencyKey: restoreKey }, request(), {}, client, threadWriteRefusal);
+    restorePostRequest({ postId, idempotencyKey: restoreKey }, request(), env, client, threadWriteRefusal);
 
-  const erased = await erasePostRequest({ postId, idempotencyKey: eraseKey }, request(), {}, client, threadWriteRefusal);
+  const erased = await erasePostRequest({ postId, idempotencyKey: eraseKey }, request(), env, client, threadWriteRefusal);
   expect(erased).toEqual({ ok: true });
   expect(await undo()).toEqual({ ok: false, reason: 'unavailable' });
   expect(await undo()).toEqual({ ok: true });
@@ -38,7 +44,7 @@ test('Undo uses its own structured command key and replays it unchanged after a 
     ['POST', `${path}:restore`, JSON.stringify(restoreKey)],
     ['POST', `${path}:restore`, JSON.stringify(restoreKey)],
   ]);
-  expect(calls.every((call) => call.headers.get('authorization') === 'Bearer owner')).toBe(true);
+  expect(calls.every((call) => call.headers.get('authorization') === 'Bearer member')).toBe(true);
 });
 
 test('a restore conflict offers only the replacement review identified by the kernel', async () => {
@@ -53,7 +59,7 @@ test('a restore conflict offers only the replacement review identified by the ke
     const result = await restorePostRequest(
       { postId, idempotencyKey: restoreKey },
       request(),
-      {},
+      env,
       client,
       threadWriteRefusal,
     );

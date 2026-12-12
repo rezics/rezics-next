@@ -3,28 +3,15 @@ import { createKernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 import * as start from '../.storybook/react-start';
-import { recordedReadingPage } from './thread-reading-fixture';
+import { recordedReadingPage, threadSession } from './thread-reading-fixture';
 
-const csrf = 'A'.repeat(22);
+const { cookie, csrf, env } = threadSession();
 const thread = recordedReadingPage().thread;
 const opening = thread.firstPost;
 if (opening.availability !== 'available') throw new Error('Expected a readable opening');
 const key = '0192f3a0-6c1e-7b2a-9d4e-000000000201';
 const body = fromPlainText('Notes on the last chapter.', 'blocks');
 const draft = { title: 'Reading together', body, placeId: PAGE_GLOBAL_CONTEXT, idempotencyKey: key };
-const owner = { status: 'active', subject: opening.authorId, accessToken: 'member', csrfToken: csrf };
-const env = {
-  SITE_ORIGINS: 'https://site.test',
-  AUTH_ISSUER: 'https://auth.test',
-  API_RESOURCE: 'https://api.test',
-  WEBSITE_SCOPES: 'thread:create post:create post:revise',
-  WEBSITE_CLIENT_ID: 'web',
-  WEBSITE_CLIENT_KEY: 'test-only',
-  SESSIONS: {
-    idFromName: (id: string) => id,
-    get: () => ({ credential: async () => owner }),
-  },
-};
 
 let headers: Headers;
 const calls: Request[] = [];
@@ -54,7 +41,7 @@ beforeEach(() => {
   responses.length = 0;
   headers = new Headers({
     origin: 'https://site.test',
-    cookie: `__Host-rezics_session=${'a'.repeat(43)}`,
+    cookie,
     'x-csrf-token': csrf,
   });
 });
