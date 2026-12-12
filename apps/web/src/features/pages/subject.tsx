@@ -76,7 +76,9 @@ import { WorkRatings } from './work-ratings';
 import { WorkRatingSourcesProvider } from './work-rating-sources';
 import { BookFriendsFollowing, BookReadingStatus } from './book-audience';
 import { BookOverviewSimilar } from './book-overview-similar';
-import { BookRatingsAuthoring } from './book-ratings-authoring';
+import { BookRatingProvider, BookRatingsAuthoring } from './book-ratings-authoring';
+import { SubjectMoreActions } from './subject-reactions-view';
+import { catalogueCoverReport } from '../../moderation/cover-evidence';
 import {
   createContext,
   useContext,
@@ -111,6 +113,7 @@ import { ReadingCommunity } from './reading-community';
 import { SubjectConceptTags, SubjectPurchaseSlot } from './subject-slots';
 import { SubjectGeographyEntry } from '../geography/subject-entry';
 import { BookContentsFormats } from './book-contents-formats';
+import { HostedBookSubjectReaderLink } from '../../books/reader/link';
 import { bookContentsChaptersFragment } from './subject-visit-return';
 import { boundedProfileRelations, profileRelationWindows, type ViewTab } from './views';
 import {
@@ -1310,21 +1313,26 @@ export function SubjectPage({
           (node) => node.type === 'ReviewList',
         )?.props.id
       : undefined;
+  const bookVisit =
+    bookOverview && read
+      ? {
+          subjectId: read.subject.id,
+          locale,
+          returnTo:
+            currentHref ??
+            workAddress?.href ??
+            subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href,
+        }
+      : undefined;
   const readingCommunity = (
     <>
       {read && readingDomain && (
         <WorkRatingSourcesProvider subjectId={read.subject.id} locale={locale} domain={readingDomain} realm={realm}>
-          {readingDomain === 'book' ? (
+          {bookVisit ? (
             <BookRatingsAuthoring
-              subjectId={read.subject.id}
+              {...bookVisit}
               subjectTitle={subjectPageTitle(page, locale)}
-              locale={locale}
               reviewNode={typeof bookReviewNode === 'string' ? bookReviewNode : undefined}
-              returnTo={
-                currentHref ??
-                workAddress?.href ??
-                subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href
-              }
             />
           ) : (
             <WorkRatings
@@ -1368,7 +1376,7 @@ export function SubjectPage({
     <LiteraryOverviewDestinations
       anchor
       source={page}
-      hostedReader
+      hostedReader={!bookTop}
       shelfType={literaryDefinitions ? literarySubject.type : undefined}
       subject={literarySubject.id}
       label={subjectPageTitle(page, locale)}
@@ -1381,6 +1389,18 @@ export function SubjectPage({
   const bookLead = bookParts
     ? {
         edition: bookEdition,
+        reader: literarySubject && (
+          <HostedBookSubjectReaderLink subjectId={literarySubject.id} locale={locale} workReturn={literaryReturn} />
+        ),
+        menu: read && actions && (
+          <SubjectMoreActions
+            placement="book-lead"
+            id={read.subject.id}
+            canonicalHref={subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href}
+            verification={verification}
+            coverReport={catalogueCoverReport(read.subject, read.summary?.cover)}
+          />
+        ),
         body: (
           <>
             <CompositionRender
@@ -1647,7 +1667,7 @@ export function SubjectPage({
       {invite}
     </>
   ) : null;
-  return (
+  const surface = (
     <DefaultReaderProvider>
       <SubjectArtworkSession locale={locale}>
         <ReadingDomainContext.Provider value={readingDomain}>
@@ -2149,5 +2169,10 @@ export function SubjectPage({
         )}
       </SubjectArtworkSession>
     </DefaultReaderProvider>
+  );
+  return bookVisit && page.context?.population.kind !== 'realm' ? (
+    <BookRatingProvider {...bookVisit}>{surface}</BookRatingProvider>
+  ) : (
+    surface
   );
 }

@@ -179,9 +179,11 @@ test('signed-in voters rate a work and read the same current score in Library, L
     }),
   });
   await star.click();
-  const retrySave = page.getByRole('button', { name: 'Retry original save', exact: true });
+  const cover = page.locator('[data-slot="book-cover-rail"]');
+  const retrySave = cover.getByRole('button', { name: 'Retry original save', exact: true });
   await browserExpect(retrySave).toBeEnabled();
-  await browserExpect(page.locator('a[href="#book-ratings-and-reviews"]')).not.toContainText('Your rating: 8');
+  await browserExpect(cover).not.toContainText('Your rating: 8');
+  await browserExpect(star).toBeDisabled();
   await capture(page, 'alice-subject-uncertain');
   await retrySave.click();
   await browserExpect(retrySave).toHaveCount(0);

@@ -1,5 +1,6 @@
 import { useContext, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import { cn } from '@rezics/ui/utils';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
 import { platformRegistry } from '@rezics/composition';
@@ -90,11 +91,13 @@ export function bookOverviewParts(document: PageDocument, edition: boolean) {
 
 export function BookOverviewLead({
   identity,
+  menu,
   cover,
   actions,
   children,
 }: {
   identity: ReactNode;
+  menu: ReactNode;
   cover: ReactNode;
   actions: ReactNode;
   children: ReactNode;
@@ -104,17 +107,25 @@ export function BookOverviewLead({
       id="subject-identity"
       data-slot="subject-header"
       data-book-lead=""
-      className="grid min-w-0 gap-y-6 max-lg:[reading-flow:grid-rows] lg:grid-cols-[clamp(12rem,24%,16rem)_minmax(0,1fr)] lg:gap-x-10 xl:gap-x-14"
+      className="relative grid min-w-0 gap-y-6 max-lg:[reading-flow:grid-rows] lg:grid-cols-[clamp(12rem,24%,16rem)_minmax(0,1fr)] lg:gap-x-10 xl:gap-x-14"
     >
       <div
         data-slot="subject-identity"
-        className="row-start-2 min-w-0 space-y-3 text-center lg:col-start-2 lg:row-start-1 lg:text-start"
+        className={cn(
+          'row-start-2 min-w-0 space-y-3 text-center lg:col-start-2 lg:row-start-1 lg:text-start',
+          menu && 'lg:pe-14',
+        )}
       >
         {identity}
       </div>
+      {menu && (
+        <div data-slot="book-more-actions" className="absolute end-0 top-0">
+          {menu}
+        </div>
+      )}
       <div
         data-slot="book-cover-rail"
-        className="contents lg:sticky lg:top-[calc(var(--shell-header-height,4rem)+1rem)] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:grid lg:min-w-0 lg:items-start lg:gap-4 lg:self-start"
+        className="contents lg:sticky lg:top-[calc(var(--shell-header-height,4rem)+1rem)] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:grid lg:min-w-0 lg:items-start lg:gap-4 lg:self-start lg:has-[details[open]]:static"
       >
         <div
           data-slot="book-lead-cover"
@@ -124,7 +135,7 @@ export function BookOverviewLead({
         </div>
         <div
           data-slot="subject-primary-actions"
-          className="row-start-3 flex min-w-0 flex-col gap-3 lg:row-auto lg:items-start"
+          className="row-start-3 flex min-w-0 flex-col gap-3 [reading-flow:flex-visual] lg:row-auto"
         >
           {actions}
         </div>

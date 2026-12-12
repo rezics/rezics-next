@@ -1,4 +1,3 @@
-import { bookRatingText } from '../../../features/pages/book-rating-stars';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { holdClassicBookReviewPage } from '../../../kernel/fake/classic-books';
@@ -19,7 +18,8 @@ const openingTail = /The household looks different when the poems lead the way/;
 const reviewActions = ['content_favorite.states', 'content_favorite.save', 'content_favorite.remove'];
 
 const meta = {
-  title: 'Book/Works/Dream of the Red Chamber',
+  title: 'Book/Works/Complete Book Overview',
+  id: 'book-works-dream-of-the-red-chamber',
   parameters: {
     layout: 'fullscreen',
     reportPreview: true,
@@ -43,6 +43,9 @@ export const Home: Story = {
   play: async (context) => {
     await classicBookReady()(context);
     const canvas = within(context.canvasElement);
+    const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
+    await expect(within(menu).getByRole('button', { name: m.report_more() })).toBeVisible();
+    await expect(menu.closest('[data-slot="book-cover-rail"]')).toBeNull();
     const details = context.canvasElement.querySelector<HTMLDetailsElement>('[data-slot="book-details-disclosure"]')!;
     await expect(details).not.toHaveAttribute('open');
     await expect(within(details).getByText(m.subject_book_details_more())).toBeVisible();
@@ -84,7 +87,7 @@ export const Home: Story = {
 
 export const ReviewActions: Story = {
   name: 'Interaction · favorite, watch and report a review',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   parameters: { admitted: ['personal_library', 'collections', ...reviewActions] },
   render: () => <ClassicBookStory />,
   play: async (context) => {
@@ -130,7 +133,7 @@ export const ReviewActions: Story = {
 
 export const SaveBookState: Story = {
   name: 'Interaction · save a book and open its shelf',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory />,
   play: async (context) => {
     await classicBookReady()(context);
@@ -162,7 +165,7 @@ export const SaveBookState: Story = {
 
 export const CommunityReviewStars: Story = {
   name: 'Interaction · filter book reviews by star band',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory />,
   play: async (context) => {
     await classicBookReady()(context);
@@ -233,7 +236,7 @@ export const CommunityReviewStars: Story = {
 
 export const OverviewDetailsAndDiscussion: Story = {
   name: 'Interaction · disclose details and open discussion',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory />,
   play: async (context) => {
     await Home.play!(context);
@@ -266,10 +269,10 @@ export const OverviewDetailsAndDiscussion: Story = {
 
 export const ReaderQuestions: Story = {
   name: 'Interaction · open a reader question and return to the list',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory member={false} />,
   play: async (context) => {
-    await classicBookReady(frontPageClassic, false)(context);
+    await classicBookReady(false)(context);
     const canvas = within(context.canvasElement);
     const community = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
     const entry = within(community).getByRole('link', { name: m.subject_questions() });
@@ -351,6 +354,17 @@ export const Discussion: Story = {
     await expect(
       discussions.getByRole('link', { name: 'Which chapter introduces the Grand View Garden?' }),
     ).toBeVisible();
+  },
+};
+
+export const AskInReadingRealm: Story = {
+  name: 'Interaction · ask a question in the reading realm',
+  tags: ['!dev', 'interaction'],
+  render: () => <ClassicBookStory view="discussion" />,
+  play: async (context) => {
+    await atView(context, 'discussion');
+    const canvas = within(context.canvasElement);
+    const realms = await canvas.findByRole('region', { name: m.subject_discussion_realms() });
     await userEvent.click(
       within(realms).getByRole('link', {
         name: m.subject_question_ask_realm({ realm: 'Red Chamber Reading Circle' }),
@@ -370,7 +384,7 @@ export const Discussion: Story = {
 
 export const ReadCommunityQuotation: Story = {
   name: 'Interaction · read an exact quotation from Discussion',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory view="discussion" />,
   play: async (context) => {
     await atView(context, 'discussion');
@@ -378,43 +392,6 @@ export const ReadCommunityQuotation: Story = {
     const feed = await canvas.findByRole('region', { name: m.subject_discussion_feed() });
     await userEvent.click(within(feed).getByRole('link', { name: 'Truth within illusion' }));
     await expect(await canvas.findByText('假作真時真亦假，無為有處有還無。')).toBeVisible();
-  },
-};
-
-export const RateBook: Story = {
-  name: 'Interaction · rate, change and clear a book rating',
-  tags: ['interaction'],
-  render: () => <ClassicBookStory />,
-  play: async (context) => {
-    await classicBookReady()(context);
-    const canvas = within(context.canvasElement);
-    const section = await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() });
-    const rating = within(section);
-    const actions = context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-primary-actions"]')!;
-    await userEvent.click(within(actions).getByRole('link', { name: m.subject_book_rate_label() }));
-    const number = new Intl.NumberFormat(getLocale());
-    const four = await rating.findByRole('button', { name: m.subject_book_rate_stars({ stars: number.format(4) }) });
-    const two = rating.getByRole('button', { name: m.subject_book_rate_stars({ stars: number.format(2) }) });
-    const control = section.querySelector('[data-slot="rating-control-reserved"]')!;
-    const saved = async (stars: number) => {
-      await waitFor(() => expect(control).toHaveAttribute('aria-busy', 'false'));
-      const name = bookRatingText(stars * 2, getLocale());
-      await expect(rating.getByText(name, { exact: true })).toBeVisible();
-      await expect(await within(actions).findByRole('link', { name })).toBeVisible();
-    };
-    await userEvent.click(four);
-    await expect(four).toHaveAttribute('aria-pressed', 'true');
-    await saved(4);
-    await expect(four).toHaveFocus();
-    two.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(two).toHaveAttribute('aria-pressed', 'true');
-    await saved(2);
-    await expect(four).toHaveAttribute('aria-pressed', 'false');
-    await userEvent.click(rating.getByRole('button', { name: m.subject_rating_control_clear() }));
-    await waitFor(() => expect(control).toHaveAttribute('aria-busy', 'false'));
-    await expect(two).toHaveAttribute('aria-pressed', 'false');
-    await expect(await within(actions).findByRole('link', { name: m.subject_book_rate_label() })).toBeVisible();
   },
 };
 
@@ -458,14 +435,15 @@ export const Reviews: Story = {
 };
 
 export const SignedOut: Story = {
+  name: 'Guest',
   parameters: { __id: 'pages-library-books--rich-signed-out' },
   render: () => <ClassicBookStory member={false} />,
-  play: classicBookReady(undefined, false),
+  play: classicBookReady(false),
 };
 
 export const ChangeBookLanguage: Story = {
   name: 'Interaction · change the work language',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory />,
   play: async (context) => {
     await atView(context, 'overview');
@@ -485,7 +463,7 @@ export const ChangeBookLanguage: Story = {
 
 export const CommunityReviewInteraction: Story = {
   name: 'Interaction · read and close one community review',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory />,
   play: async (context) => {
     await Home.play!(context);
@@ -510,7 +488,7 @@ export const CommunityReviewInteraction: Story = {
 
 export const ExpandReview: Story = {
   name: 'Interaction · expand a review and open its detail',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory view="reviews" />,
   play: async (context) => {
     await Reviews.play!(context);

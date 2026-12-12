@@ -203,6 +203,11 @@ describe('Storybook catalogue', () => {
       if (/^Zones\/(Discovery|Encyclopedia)\//.test(title)) expect(entry.name, title).toBe('Home');
       if (/^(Realms|Zones)\/[^/]+$/.test(title)) expect(['Home', 'Catalogue'], title).toContain(entry.name);
     }
+    const books = [...first.keys()].filter((title) => title.startsWith('Book/Works/'));
+    expect(books[0]).toBe('Book/Works/Complete Book Overview');
+    expect(first.get(books[0]!)?.id).toBe('pages-library-books--rich-member');
+    expect(web['pages-library-books--member-readback']?.title).toBe('Book/Works/Ratings and Reviews');
+    expect(web['pages-library-books--editions']?.title).toBe('Book/Works/Editions and Translations');
     for (const entry of stories) {
       if (entry.title.startsWith('Book/Works/') && entry.name === 'Home')
         expect(first.get(entry.title)?.id, entry.title).toBe(entry.id);

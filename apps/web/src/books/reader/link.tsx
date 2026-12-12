@@ -46,7 +46,10 @@ export function HostedBookSubjectReaderLink({
   return (
     <a
       href={hostedBookSubjectHref(subjectId, locale as Locale, undefined, bookWorkReturn(workReturn, locale as Locale))}
-      className={buttonVariants({ variant: 'outline', className: 'whitespace-normal text-start' })}
+      className={buttonVariants({
+        variant: 'outline',
+        className: 'h-auto min-h-11 max-w-full py-2 whitespace-normal wrap-anywhere',
+      })}
     >
       {m.book_reader_open_books({}, { locale: locale as Locale })}
     </a>
