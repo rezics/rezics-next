@@ -10,7 +10,9 @@ import {
 
 test('the reader shares its extension schema but decodes each body and mark independently', () => {
   const reference = getSchema(documentReadingExtensions);
-  const bodies = ['bold', 'italic'].map((mark, index) => {
+  // One post and twenty replies share a schema, with distinct marks and content.
+  const bodies = Array.from({ length: 21 }, (_, index) => {
+    const mark = index % 2 ? 'italic' : 'bold';
     const content = [
       {
         type: 'paragraph',
@@ -23,9 +25,10 @@ test('the reader shares its extension schema but decodes each body and mark inde
     expect(body.firstChild!.type.spec.draggable).toBeFalsy();
     return body;
   });
-  expect(bodies[0]!.type.schema).toBe(bodies[1]!.type.schema);
-  expect(bodies[0]!.firstChild).not.toBe(bodies[1]!.firstChild);
+  expect(new Set(bodies.map((body) => body.type.schema)).size).toBe(1);
+  expect(new Set(bodies.map((body) => body.firstChild)).size).toBe(21);
   expect(bodies[0]!.textContent).toBe('Row 0');
+  expect(bodies[20]!.textContent).toBe('Row 20');
   expect(() => documentReadingNode([{ type: 'unknown-application-block' }])).toThrow();
   expect(documentReadingNode([{ type: 'paragraph' }]).textContent).toBe('');
 });
