@@ -147,6 +147,10 @@ test('review saved A, publish A, save B privately, explicitly update B and withd
     const view = await page.mount(address, source.operations);
     const title = await view.findInput('Document title');
     await view.setInput(title, 'Unsaved B');
+    const tools = document.querySelector('#knowledge-publication')!.closest('details')!;
+    expect(tools.open).toBe(false);
+    await view.click(tools.querySelector('summary')!);
+    expect(tools.open).toBe(true);
     await view.click(view.button(m.knowledge_publication_review({}, en)));
     view.expectText(m.knowledge_publication_private_review({}, en));
     view.expectText('Saved version A');

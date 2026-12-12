@@ -1,124 +1,72 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure, NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { PageHeading } from '../shell/page-heading';
 import type { BuyerEntitlement, BuyerEntitlementPage } from './entitlements';
-import { EntitlementStatus, EntitlementTime, EntitlementsState } from './entitlements-page';
-import { SubjectCover, subjectCover, type SubjectCoverData } from './subject-cover';
+import { EntitlementStatus, EntitlementTime, EntitlementsState, hasActiveAccess } from './entitlements-page';
+import { SubjectCover, subjectCover } from './subject-cover';
 import { capturedBenefit } from './benefit';
-import { BenefitDetails } from './benefit-details';
-import { EntitlementRecordFrame } from './entitlement-workspace';
+import { BenefitDetails, BenefitReader } from './benefit-details';
+import { BuyerLink, BuyerRecord } from './buyer-layout';
 
-function EntitlementCurrentContext({ record, subject }: { record: BuyerEntitlement; subject: SubjectCoverData }) {
+function AccessHistory({
+  record,
+  locale,
+  receiptHref,
+}: {
+  record: BuyerEntitlement;
+  locale: string;
+  receiptHref: string;
+}) {
   return (
-    <div className="min-w-0">
-      <div className="grid min-w-0 gap-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-7">
-        <SubjectCover data={subject} size="sm" />
-        <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
-          <h2 className="break-words text-2xl font-semibold leading-tight" lang={record.summary?.label?.language}>
-            {subject.subject.title}
-          </h2>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-            <EntitlementStatus record={record} />
-            {subject.href ? (
-              <a
-                href={subject.href}
-                className="inline-flex max-w-full items-center whitespace-normal text-primary underline underline-offset-4"
-              >
-                {m.entitlements_subject_link()}
-              </a>
-            ) : null}
-          </div>
+    <>
+      <h2 className="text-lg font-semibold tracking-tight">{m.rw_buyer_access_history()}</h2>
+      <dl className="space-y-4 text-sm [&_dt]:font-medium [&_dd]:mt-1 [&_dd]:text-muted-foreground">
+        <div>
+          <dt>{m.entitlements_granted()}</dt>
+          <dd>
+            <EntitlementTime value={record.grantedAt} locale={locale} />
+          </dd>
         </div>
-      </div>
-    </div>
-  );
-}
-
-function EntitlementHistoryFacts({ record, locale }: { record: BuyerEntitlement; locale: string }) {
-  return (
-    <div className="min-w-0 space-y-4 border-t border-border pt-6">
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.entitlements_history_hint()}</p>
-      <dl className="grid min-w-0 grid-cols-1 gap-y-2 text-sm [overflow-wrap:anywhere] sm:grid-cols-[minmax(10rem,0.38fr)_minmax(0,1fr)] sm:gap-x-8 sm:gap-y-4 [&>dt]:text-muted-foreground [&>dd]:mb-3 [&>dd]:min-w-0 [&>dd]:break-words sm:[&>dd]:mb-0">
-        <dt>{m.entitlements_granted()}</dt>
-        <dd>
-          <EntitlementTime value={record.grantedAt} locale={locale} />
-        </dd>
-        {record.revokedAt !== null ? (
-          <>
+        {record.revokedAt !== null && (
+          <div>
             <dt>{m.entitlements_revoked_at()}</dt>
             <dd>
               <EntitlementTime value={record.revokedAt} locale={locale} />
             </dd>
-          </>
-        ) : null}
-        {record.revokeReason !== null ? (
-          <>
+          </div>
+        )}
+        {record.revokeReason !== null && (
+          <div>
             <dt>{m.entitlements_revoke_reason()}</dt>
-            <dd>
-              {record.revokeReason === 'refund' ? m.entitlements_refund() : m.entitlements_dispute()}
-              <p className="mt-2 max-w-prose leading-relaxed">
-                {record.revokeReason === 'refund'
-                  ? m.entitlements_refund_consequence()
-                  : m.entitlements_dispute_consequence()}
-              </p>
-            </dd>
-          </>
-        ) : null}
+            <dd>{record.revokeReason === 'refund' ? m.entitlements_refund() : m.entitlements_dispute()}</dd>
+          </div>
+        )}
       </dl>
-    </div>
-  );
-}
-
-function EntitlementSupportingReferences({
-  record,
-  locale,
-  history,
-}: {
-  record: BuyerEntitlement;
-  locale: string;
-  history: PurchaseHistoryPosition;
-}) {
-  const receiptHref = purchaseHistoryHref(locale, `orders/${record.orderId}`, history);
-  return (
-    <div className="min-w-0 border-t border-border pt-5">
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
-        <a
-          href={receiptHref}
-          className={buttonVariants({
-            variant: 'outline',
-            className: 'h-auto min-h-7 w-full max-w-full whitespace-normal text-center sm:w-fit',
-          })}
-        >
-          {m.order_receipt()}
-        </a>
-        <details className="min-w-0 text-sm sm:flex-1 sm:max-w-3xl">
-          <NativeDisclosureSummary className="cursor-pointer content-center rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            {m.entitlements_technical_details()}
-          </NativeDisclosureSummary>
-          <dl className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
-            <div>
-              <dt className="text-muted-foreground">{m.order_reference()}</dt>
-              <dd>
-                <a
-                  href={receiptHref}
-                  className="inline-flex max-w-full items-center break-all font-mono text-primary underline underline-offset-4"
-                >
-                  {record.orderId}
-                </a>
-              </dd>
-            </div>
-            {record.revokeReason !== null ? (
-              <div>
-                <dt className="text-muted-foreground">{m.entitlements_revoke_code()}</dt>
-                <dd className="mt-1 select-all font-mono">({record.revokeReason})</dd>
-              </div>
-            ) : null}
-          </dl>
-        </details>
+      <div className="border-y py-1">
+        <BuyerLink href={receiptHref}>{m.order_receipt()}</BuyerLink>
       </div>
-    </div>
+      <NativeDisclosure label={m.entitlements_technical_details()}>
+        <dl className="min-w-0 space-y-3">
+          <div>
+            <dt className="text-muted-foreground">{m.order_reference()}</dt>
+            <dd>
+              <a
+                href={receiptHref}
+                className="inline-flex max-w-full items-center break-all font-mono text-primary underline underline-offset-4"
+              >
+                {record.orderId}
+              </a>
+            </dd>
+          </div>
+          {record.revokeReason !== null && (
+            <div>
+              <dt className="text-muted-foreground">{m.entitlements_revoke_code()}</dt>
+              <dd className="mt-1 select-all font-mono">({record.revokeReason})</dd>
+            </div>
+          )}
+        </dl>
+      </NativeDisclosure>
+    </>
   );
 }
 
@@ -135,42 +83,65 @@ export function EntitlementPage({
   history?: PurchaseHistoryPosition | undefined;
   onOpenReader?: (editionId: string, href: string) => boolean;
 }) {
-  const record = page.kind === 'ready' ? page.data : null;
-  const subject = record
-    ? subjectCover(locale, record.targetSubjectId, m.entitlements_hidden_subject(), record.summary)
-    : null;
-  return (
-    <EntitlementRecordFrame>
-      <header className="min-w-0 space-y-4">
-        <a
-          href={purchaseHistoryHref(locale, 'entitlements', history)}
-          className={buttonVariants({
-            variant: 'link',
-            className: 'h-auto min-h-7 w-fit max-w-full justify-start whitespace-normal px-0 text-left',
-          })}
-        >
-          {m.entitlements_heading()}
-        </a>
-        <PageHeading id="entitlement-heading" tabIndex={-1}>
-          {m.entitlements_detail_heading()}
-        </PageHeading>
-      </header>
-      {page.kind !== 'ready' ? (
+  const header = {
+    id: 'entitlement-heading',
+    heading: m.entitlements_detail_heading(),
+    back: (
+      <BuyerLink back href={purchaseHistoryHref(locale, 'entitlements', history)}>
+        {m.entitlements_heading()}
+      </BuyerLink>
+    ),
+  };
+  if (page.kind !== 'ready')
+    return (
+      <BuyerRecord {...header}>
         <EntitlementsState kind={page.kind} locale={locale} history={history} {...(retry ? { retry } : {})} />
-      ) : record && subject ? (
-        <>
-          <EntitlementCurrentContext record={record} subject={subject} />
-          <BenefitDetails
-            benefit={capturedBenefit(record.contentEdition, record.targetSubjectId)}
-            creatorName={page.creatorName}
-            active={record.active && record.revokedAt === null && record.revokeReason === null}
-            locale={locale}
-            {...(onOpenReader ? { onOpenReader } : {})}
-          />
-          <EntitlementHistoryFacts record={record} locale={locale} />
-          <EntitlementSupportingReferences record={record} locale={locale} history={history} />
-        </>
-      ) : null}
-    </EntitlementRecordFrame>
+      </BuyerRecord>
+    );
+  const record = page.data;
+  const subject = subjectCover(locale, record.targetSubjectId, m.entitlements_hidden_subject(), record.summary);
+  const title = subject.subject.title;
+  const benefit = capturedBenefit(record.contentEdition, record.targetSubjectId);
+  return (
+    <BuyerRecord
+      {...header}
+      supporting={<BenefitDetails benefit={benefit} creatorName={page.creatorName} />}
+      history={
+        <AccessHistory
+          record={record}
+          locale={locale}
+          receiptHref={purchaseHistoryHref(locale, `orders/${record.orderId}`, history)}
+        />
+      }
+    >
+      <div className="flex min-w-0 items-start gap-4">
+        <SubjectCover data={subject} size="xs" priority />
+        <div className="min-w-0 space-y-2">
+          <EntitlementStatus record={record} />
+          <div lang={record.summary?.label?.language}>
+            {title.length > 100 ? (
+              <NativeTextDisclosure
+                moreLabel={m.literary_reader_read_more()}
+                lessLabel={m.literary_reader_show_less()}
+                preview={<h2 className="line-clamp-3 text-xl font-semibold">{title}</h2>}
+              >
+                <h2 className="text-xl font-semibold">{title}</h2>
+              </NativeTextDisclosure>
+            ) : (
+              <h2 className="text-xl font-semibold leading-snug">{title}</h2>
+            )}
+          </div>
+          {subject.href && <BuyerLink href={subject.href}>{m.entitlements_subject_link()}</BuyerLink>}
+        </div>
+      </div>
+      {record.revokeReason && (
+        <p className="max-w-prose leading-relaxed" role="status">
+          {record.revokeReason === 'refund'
+            ? m.entitlements_refund_consequence()
+            : m.entitlements_dispute_consequence()}
+        </p>
+      )}
+      <BenefitReader benefit={benefit} active={hasActiveAccess(record)} locale={locale} onOpenReader={onOpenReader} />
+    </BuyerRecord>
   );
 }

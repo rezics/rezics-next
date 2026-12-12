@@ -296,7 +296,18 @@ export function useCreatorCurrentOrigin(operation: Operation, address: string, e
   }
   useLayoutEffect(() => current.origin.mount(), [current.origin]);
   useSyncExternalStore(current.origin.subscribe, current.origin.snapshot, serverSnapshot);
-  return { ...view, hydrated, ...current, seed: current.origin.workspace.initial };
+  const grants =
+    hydrated && view.admission === 'admitted' && view.subject && view.subject === view.exposureSubject
+      ? view.admitted
+      : null;
+  const navigation = grants
+    ? {
+        offers: operationIsAdmitted('offer.list', grants),
+        sales: operationIsAdmitted('commerce_sale.list', grants),
+        statements: operationIsAdmitted('payout_statement.list', grants),
+      }
+    : null;
+  return { ...view, hydrated, ...current, navigation, seed: current.origin.workspace.initial };
 }
 
 /** Command operands and their known/uncertain outcome survive a same-workspace authority gap. */

@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from 'bun:test';
+import { CreatorCommerceAccess } from '../src/checkout/creator-commerce-navigation';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { readFile } from 'node:fs/promises';
@@ -27,13 +28,13 @@ const request = (credential = 'creator') =>
     headers: { authorization: `Bearer ${credential}` },
   });
 const page = (sales: unknown[] = [creatorSaleFixture]) => ({ sales, next: null, projectionState: 'ready' });
-const render = (data: CreatorSalesData, cursor?: string) =>
+const render = (data: CreatorSalesData, cursor?: string, selling = false) =>
   renderToString(
-    createElement(CreatorSalesPage, {
-      page: data,
-      locale: 'en',
-      cursor,
-    }),
+    createElement(
+      CreatorCommerceAccess.Provider,
+      { value: { offers: selling, statements: selling, sales: true } },
+      createElement(CreatorSalesPage, { page: data, locale: 'en', cursor }),
+    ),
   );
 
 describe("Creator's real private sales history page and statement navigation", () => {
@@ -208,7 +209,7 @@ describe("Creator's real private sales history page and statement navigation", (
 
   test('sales link to existing statements/offers without buyer-order or guessed offer links and keep exact currencies separate', () => {
     setLocale('en', { reload: false });
-    const html = render(creatorSalesStoryPage('history'), 'signed-current');
+    const html = render(creatorSalesStoryPage('history'), 'signed-current', true);
     for (const text of [
       '$12.99',
       '€6.75',
@@ -216,7 +217,7 @@ describe("Creator's real private sales history page and statement navigation", (
       'Payment pending',
       'Payment failed',
       'Payment status unknown',
-      'does not mean royalties were paid to you',
+      'A purchase payment is not a royalty payout',
       'Captured title of a delisted or unavailable offer',
     ])
       expect(html).toContain(text);
@@ -228,9 +229,24 @@ describe("Creator's real private sales history page and statement navigation", (
     expect(html).toContain('data-slot="list-row"');
     expect(render(creatorSalesStoryPage('second-page'))).toContain('¥800');
     const unknown = render(creatorSalesStoryPage('unknown-unit'));
-    expect(unknown).toContain('Amount unavailable');
+    expect(unknown).toContain('Recorded amount 1299 USD. The unit meaning is unknown.');
     expect(unknown).not.toContain('$12.99');
     expect(creatorSalesHref('de', 'a+b/=')).toBe('/de/creator/sales?cursor=a%2Bb%2F%3D');
+  });
+
+  test('a Sales-only visit returns to Studio without borrowing selling grants, and denial removes the workspace', () => {
+    setLocale('en', { reload: false });
+    const limited = render(creatorSalesStoryPage('history'));
+    expect(limited).toContain('href="/en/studio"');
+    expect(limited).toContain('aria-current="page"');
+    expect(limited).not.toContain('href="/en/creator/statements"');
+    expect(limited).not.toContain('href="/en/creator/offers"');
+    for (const kind of ['denied', 'loading', 'unavailable'] as const) {
+      const withdrawn = render({ kind }, undefined, true);
+      expect(withdrawn).not.toContain('data-shell-context-navigation');
+      expect(withdrawn).not.toContain('href="/en/studio"');
+      expect(withdrawn).not.toContain(creatorSaleFixture.title);
+    }
   });
 
   test('preparing and loading never assert zero or completeness; empty pages and retries preserve their meaning', () => {
@@ -283,7 +299,8 @@ describe("Creator's real private sales history page and statement navigation", (
     const route = await readFile(new URL('../src/routes/creator/sales/index.tsx', import.meta.url), 'utf8');
     const bff = await readFile(new URL('../src/checkout/creator-sales.ts', import.meta.url), 'utf8');
     const root = await readFile(new URL('../src/routes/__root.tsx', import.meta.url), 'utf8');
-    expect(route).toContain('beforeLoad: requireSignedIn');
+    expect(route).toContain('await requirePrivatePageAccess(context)');
+    expect(route).toContain('loadPrivatePage(context.sessionAccess');
     expect(route).toContain('gcTime: 0');
     expect(route).not.toContain('publicCache: true');
     expect(bff).toContain("setResponseHeader('cache-control', 'private, no-store')");

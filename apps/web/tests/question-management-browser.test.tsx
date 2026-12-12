@@ -170,12 +170,16 @@ test('caption saves only the caption revision, restore has separate confirmation
     expect(window.document.activeElement?.id).toBe('realm-question-caption-heading');
     const input = host.querySelector('input:not([type="number"])')!;
     await act(async () => setValue(input, 'Translation precision'));
-    await act(async () => button(host, m.realm_question_review_definition()).click());
+    await act(async () => button(host, m.rw_governance_review_caption()).click());
     expect(captions).toHaveLength(0);
     await act(async () => button(host, m.realm_question_caption_save()).click());
     expect(captions).toEqual([{ expectedLabelRevision: 2, label: 'Translation precision' }]);
 
+    expect(button(host, m.realm_question_restore()).disabled).toBe(true);
+    await act(async () => button(host, m.container_lifecycle_cancel()).click());
+    expect(window.document.activeElement?.textContent).toBe(m.realm_question_caption_edit());
     await act(async () => button(host, m.realm_question_restore()).click());
+    expect(window.document.activeElement?.id).toBe('realm-question-lifecycle-heading');
     expect(lifecycle).toHaveLength(0);
     await act(async () => button(host, m.container_lifecycle_confirm()).click());
     expect(lifecycle).toEqual([['restore', { expectedLifecycleRevision: 2 }]]);
@@ -208,6 +212,9 @@ test('stale history offers cursor restart and unavailable authority hides all co
     },
   });
   try {
+    expect(unavailable.host.querySelector('h1')?.textContent).toBe(m.rw_governance_ratings());
+    expect(unavailable.host.textContent).toContain(m.rw_governance_readonly());
+    expect(unavailable.host.textContent).not.toContain(m.home_question_help());
     expect([...unavailable.host.querySelectorAll('button')].map((node) => node.textContent)).not.toContain(
       m.realm_question_create(),
     );
@@ -217,5 +224,21 @@ test('stale history offers cursor restart and unavailable authority hides all co
   } finally {
     await act(async () => unavailable.root.unmount());
     unavailable.host.remove();
+  }
+});
+
+test('a selected definition keeps the current caption and excludes history from another question', async () => {
+  const { host, root } = await render({ sourceHistory: { ...history, questionId: viewerId } });
+  try {
+    expect(host.querySelector('#realm-question-selected-heading')?.textContent).toBe(page.selected!.question.label);
+    expect(host.textContent).not.toContain(m.realm_question_author_deleted());
+    await act(async () => button(host, m.realm_question_caption_edit()).click());
+    expect(button(host, m.realm_question_create()).disabled).toBe(true);
+    expect(host.textContent).toContain(m.rw_governance_caption());
+    await act(async () => button(host, m.rw_governance_review_caption()).click());
+    expect(window.document.activeElement?.textContent).toBe(m.rw_governance_review_caption());
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
   }
 });

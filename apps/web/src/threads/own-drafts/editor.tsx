@@ -40,6 +40,10 @@ export function OwnDraftEditor({
   const controller = useRef<AbortController | null>(null);
   const lastAction = useRef<'save' | 'publish'>('save');
   useLayoutEffect(() => () => controller.current?.abort(), []);
+  const sourceHeading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (current()) sourceHeading.current?.focus();
+  }, []);
   const body = source === 'browser' ? browserWriting?.payload.body : selection.post.body;
   if (!body) return null;
   const mediaIds = source === 'server' ? entry.mediaIds : [];
@@ -98,13 +102,18 @@ export function OwnDraftEditor({
 
   return (
     <section aria-label={source === 'server' ? m.own_drafts_server_source() : m.own_drafts_browser_source()}>
-      <p className="text-sm text-muted-foreground">
+      <h2 ref={sourceHeading} tabIndex={-1} className="mb-3 scroll-mt-24 text-base font-semibold">
         {source === 'server' ? m.own_drafts_server_source() : m.own_drafts_browser_source()}
-      </p>
+      </h2>
       <InlinePostEditor
         initialBody={body}
         initialMediaIds={mediaIds}
         ownDraftContext={{
+          previewContext: [
+            entry.title ?? m.own_drafts_no_title(),
+            entry.board.title ?? m.own_drafts_board_unavailable(),
+            source === 'server' ? m.own_drafts_server_source() : m.own_drafts_browser_source(),
+          ].join(' · '),
           postId: entry.id,
           threadId: entry.threadId,
           language: entry.language,

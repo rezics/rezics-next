@@ -35,6 +35,7 @@ export function MessagingDirectory({
   newChat,
   loadMore,
   loadingMore,
+  loadError,
 }: {
   conversations: readonly Conversation[];
   selectedId?: string | undefined;
@@ -44,6 +45,7 @@ export function MessagingDirectory({
   newChat: ReactNode;
   loadMore?: (() => void) | undefined;
   loadingMore?: boolean;
+  loadError?: boolean;
 }) {
   const headingId = useId();
   const conversationsId = useId();
@@ -57,15 +59,27 @@ export function MessagingDirectory({
     const request = requestLabel(conversation, copy);
     const unread = conversation.unreadCount > 0 && !request ? number.format(conversation.unreadCount) : null;
     const labelSuffix = [request, unread ? copy.unread(unread) : null].filter(Boolean).join(' · ');
+    const preview =
+      request ??
+      (conversation.canSend && conversation.canReadHistory
+        ? conversation.preview === null
+          ? m.messaging_chat_deleted_message()
+          : conversation.preview || m.messaging_chat_empty_history()
+        : m.messaging_page_conversation_closed());
     const Icon = conversation.kind === 'group' ? Users : MessageCircle;
     return (
-      <ListRow key={conversation.id} forceOverlay={selected} className="flex min-w-0 items-center gap-3 px-2 py-2.5">
+      <ListRow
+        key={conversation.id}
+        className={`flex min-w-0 items-center gap-2.5 rounded-lg border-s-2 px-2 py-3 ${selected ? 'border-primary bg-muted' : 'border-transparent'}`}
+      >
         {link(conversation, {
+          className: 'scroll-mt-36',
           'aria-current': selected ? 'page' : undefined,
           children: (
             <>
               <bdi>{conversation.title}</bdi>
               {labelSuffix ? ` · ${labelSuffix}` : null}
+              {!request ? <bdi> · {preview}</bdi> : null}
             </>
           ),
         })}
@@ -73,15 +87,21 @@ export function MessagingDirectory({
           className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"
           aria-hidden
         >
-          <Icon className="size-4" />
+          {conversation.kind === 'direct' && conversation.title !== m.messaging_page_unavailable_account() ? (
+            <bdi className="text-sm font-semibold">{Array.from(conversation.title.trim())[0]}</bdi>
+          ) : (
+            <Icon className="size-4" />
+          )}
         </span>
         <div className="min-w-0 flex-1" aria-hidden>
           <div className={unread ? 'truncate text-sm font-semibold' : 'truncate text-sm font-medium'}>
             <bdi>{conversation.title}</bdi>
           </div>
-          {request ? <p className="text-sm text-muted-foreground">{request}</p> : null}
+          <p className="mt-0.5 truncate text-sm text-muted-foreground">
+            <bdi>{preview}</bdi>
+          </p>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1 text-xs text-muted-foreground">
+        <div className="flex max-w-[36%] shrink-0 flex-col items-end gap-1 text-end text-xs text-muted-foreground wrap-anywhere">
           {Number.isFinite(Date.parse(conversation.updatedAt)) ? (
             <RelativeTime locale={locale} value={conversation.updatedAt} />
           ) : null}
@@ -96,9 +116,9 @@ export function MessagingDirectory({
   }
 
   return (
-    <section aria-labelledby={headingId} className="min-w-0 space-y-5">
-      <header className="flex flex-wrap items-baseline justify-between gap-3">
-        <h1 id={headingId} className="text-2xl font-semibold tracking-tight">
+    <section aria-labelledby={headingId} className="min-w-0 space-y-3">
+      <header className="sticky top-0 z-10 space-y-3 border-b bg-background pb-3">
+        <h1 id={headingId} tabIndex={-1} className="text-2xl font-semibold tracking-tight">
           {copy.heading}
         </h1>
         {newChat}
@@ -115,7 +135,10 @@ export function MessagingDirectory({
           ) : null}
           {active.length ? (
             <section aria-labelledby={conversationsId}>
-              <h2 id={conversationsId} className="px-2 pb-1 text-sm font-medium text-muted-foreground">
+              <h2
+                id={conversationsId}
+                className={requests.length ? 'px-2 pb-1 text-sm font-medium text-muted-foreground' : 'sr-only'}
+              >
                 {copy.conversations}
               </h2>
               <ul role="list">{active.map(row)}</ul>
@@ -125,15 +148,21 @@ export function MessagingDirectory({
       ) : (
         <EmptyState title={copy.empty} density="compact" icon={<MessageCircle />} />
       )}
+      {loadError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {m.messaging_page_unavailable()}
+        </p>
+      ) : null}
       {loadMore ? (
         <Button
           type="button"
           variant="outline"
-          className="pointer-coarse:min-h-11"
+          className="h-auto min-h-11 w-full whitespace-normal"
           disabled={loadingMore}
+          focusableWhenDisabled
           onClick={loadMore}
         >
-          {loadingMore ? copy.loadingMore : copy.loadMore}
+          {loadingMore ? copy.loadingMore : loadError ? m.messaging_page_retry() : copy.loadMore}
         </Button>
       ) : null}
     </section>

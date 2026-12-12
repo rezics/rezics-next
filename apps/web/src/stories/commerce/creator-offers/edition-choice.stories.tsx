@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useLocation } from '@tanstack/react-router';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, screen, userEvent, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
 import { creatorEditionSearch } from '../../../checkout/creator-offer-address';
 import { CreatorOfferEditor } from '../../../checkout/creator-offer-editor';
@@ -113,7 +113,8 @@ export const Normal: Story = {
     await userEvent.type(title, 'My offer title');
     await userEvent.tab();
     await expect(canvas.getByRole('combobox', { name: m.creator_currency() })).toHaveFocus();
-    await userEvent.selectOptions(canvas.getByRole('combobox'), 'usd');
+    await userEvent.click(canvas.getByRole('combobox', { name: m.creator_currency() }));
+    await userEvent.click(await screen.findByRole('option', { name: 'USD' }));
     await userEvent.tab();
     await expect(canvas.getByRole('textbox', { name: m.creator_amount() })).toHaveFocus();
     await userEvent.type(canvas.getByRole('textbox', { name: m.creator_amount() }), '12.99');
@@ -183,7 +184,11 @@ export const ChooseEdition: Story = {
   render: () => <SuppliedEditor data={{ ...ready, editor: { kind: 'choose-edition' } }} />,
   play: async ({ canvasElement }) => {
     const canvas = await editorMain(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent(m.creator_choose_edition());
+    await expect(canvas.getByRole('status')).toHaveTextContent(m.rw_creator_edition_choice());
+    await expect(canvas.getByRole('link', { name: m.creator_editions_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/editions`,
+    );
     await expect(canvas.getByRole('link', { name: m.creator_publish_edition() })).toHaveAttribute(
       'href',
       `/${getLocale()}/editions/new`,
@@ -220,5 +225,6 @@ export const AuthorityRetired: Story = {
     await expect(canvas.queryByText(ready.editor.edition.sha256)).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.creator_create() })).toBeNull();
     await expect(canvas.queryByText(m.creator_fixed_version())).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.creator_editions_heading() })).toBeNull();
   },
 };

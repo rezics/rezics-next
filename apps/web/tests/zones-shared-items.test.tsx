@@ -86,6 +86,9 @@ test('active and trash supplied summaries share item semantics while keeping nat
       m.zones_owner_private({}, options),
     );
 
+    expect(active.querySelector('[data-content-item-slot="metadata"]')?.textContent).toContain(
+      m.rw_curation_visible_pages({ count: new Intl.NumberFormat(locale).format(zone.navigation.length) }, options),
+    );
     const deadline = '2099-03-04T12:30:00.000Z';
     const trash = render(true, deadline);
     expect(trash.querySelector('h2[data-content-item-slot="title"]')?.textContent).toBe('読書の記録');
@@ -112,6 +115,26 @@ test('active and trash supplied summaries share item semantics while keeping nat
       m.zones_owner_unnamed({}, options),
     );
   }
+});
+
+test('an empty continuation keeps the first-page exit without claiming the owner has no sites', () => {
+  const host = document.createElement('div');
+  host.innerHTML = renderToStaticMarkup(
+    <ZonesOwnerWorkspace
+      locale="en"
+      input={{ deleted: false, cursor: 'opaque+/==' }}
+      outcome={{ kind: 'ready', page: { zones: [], next: null } }}
+      onChange={async () => ({ kind: 'denied' })}
+      onReload={() => {}}
+    />,
+  );
+  expect(host.textContent).toContain(m.zone_directory_empty_page({}, { locale: 'en' }));
+  expect(host.textContent).not.toContain(m.zones_owner_empty({}, { locale: 'en' }));
+  expect(
+    [...host.querySelectorAll('a')]
+      .find((link) => link.textContent === m.zones_owner_start({}, { locale: 'en' }))
+      ?.getAttribute('href'),
+  ).toBe('/en/my/zones?deleted=false');
 });
 
 test('shared owner items confirm deletion, retry the identical uncertain request, and restore after a fresh read', async () => {

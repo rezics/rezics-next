@@ -101,31 +101,38 @@ The [native feed contract](../../../../../docs/feeds.md#home-dimensions) owns au
 
 ## Card and filter composition
 
-The existing [FeedResults owner](README.md) and shared
-[ContentItem family](../../../../../packages/ui/src/components/content-item.md) own the row projection, semantic
-list, independent actions and card reading. Home passes its existing generated `FeedItem` directly through that
-adapter; `homeFeedTitle`, `homeFeedDestination` and `homeFeedResume` remain its sole title and local-destination
-authorities. It adds no Home DTO or per-row hydration. Continue retains its human progress label and separate action;
-the title remains a real level-two heading. Missing author, excerpt, image, rating, membership or rule facts are not
-manufactured. A Collection remains a Collection; a review keeps its native thread identity and disclosed Subject
-context; a Realm keeps its exact admitted Realm identity and current address.
+Home displays one native page in its supplied order. The [FeedResults owner](README.md) and shared
+[ContentItem family](../../../../../packages/ui/src/components/content-item.md) render the ordered list with a
+level-two stream heading and level-three item titles. The first admitted Discovery work receives the larger title
+in its original position. Continue pairs the disclosed progress with a separate Resume link. A conversation keeps
+its own author, excerpt, activity and reply destination where supplied. `homeFeedTitle`, `homeFeedDestination` and
+`homeFeedResume` own those identities. The feed adds no requests, rankings or extra copies of a featured row.
 
-Home and Following share one compact toolbar with the board directory and Filters. Kind, exact-address Realm and
-question Context share the existing
-[selection surface](README.md#home-selection-context), whose owner retains keyboard/phone behavior and one mounted
-selector tree. Active human labels remain visible when it is closed. Opening exposes bounded choices and their
-selected-value, Clear, Refresh and Retry controls. Realm guidance explains what to enter without address-parsing or
-review-witness implementation detail. The reading column remains approximately 720–800 px and uses the same phone
-composition. Titles, covers and excerpts carry the reading hierarchy. Attribution and controls stay compact.
-The [card-reading owner](README.md#reading-a-mixed-home-card) retains actual visual proportions, human
-context labels, the title's primary-link behavior and independent native actions without fabricated imagery.
+The [2026-12-12 desktop review](../../../../../ref/web/reference-structure.md#outside-references) found that LINUX DO
+keeps directory choices distinct from its latest conversations. Home uses that separation for Books, Collections
+and Discussions. On phones those links wrap above the results. On wide screens they sit beside the stream, above
+a short index of the mounted page. The index skips the first row, offers up to five more admitted destinations in
+order and disappears when fewer than two remain. Choosing one focuses its primary link and scrolls the row into
+view. It changes neither the address nor history. Replacing the page or retiring its reader replaces the index.
 
-Remove the permanent feed-horizon explanation and successful Ready source ledger. Incomplete sources keep usable
-rows and one concise notice with a real Retry. A selected Realm/question refusal is explained and recovered by its
-own control without a duplicate generic error. The authored composed regression covers row order and identity,
-primary/Continue links, absence of technical scaffolding, accessible filters and question information, selected-label
-visibility, partial-result retry, refusal recovery and expired-page restart. Updated stories and regression source
-remain authored evidence until the permitted integration checks run.
+Douban's book page shows how a reader can evaluate a conversation before leaving a work. Home keeps a review's
+disclosed Subject beside the excerpt and links a Discovery work to public Collections filtered by its confirmed
+Subject ID. The key, summary and work destination must agree and the directory must accept the ID. The Library
+action opens the work's own Collections slot. Guests sign in through the shared account dialog with that exact
+return target. Only a current occurrence can show saved state, a localized Entry label, confirmed absence or a
+personal score. Collection and Realm links remain public when follow advice is unavailable. Follow controls use
+only the existing reader, target and lifetime grants.
+
+Home and Following share a compact toolbar. Kind, exact-address Realm and question share the existing
+[selection surface](README.md#home-selection-context) and one mounted selector tree. Selected labels survive
+closing the dialog. Long labels wrap in the list, and the phone panel keeps dismissal and recovery reachable.
+A refusal stays with its selector. The public catalogue fallback applies only to unfiltered initial Discovery.
+A partial response keeps usable rows and names each affected source. Next retains the current page while pending
+and moves focus to the replacement results unless another selection supersedes it.
+
+The routed Home stories cover guest return, member progress and follow state, page jumps, long titles, type
+selection, bounded continuation and expired-page recovery. Their illustrative owner records exercise presentation
+and interaction only. Native delivery still requires separate acceptance.
 
 Public Collection, review and Realm registration, default discovery and the closed transport/client variants must
 be received together from Content, Search and Library. Following Collections remain independently useful. A local

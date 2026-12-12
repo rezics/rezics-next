@@ -14,6 +14,7 @@ const { loadCreatorOffers, creatorOffersSearch, unavailableCreatorOffersCaller }
   await import('../src/checkout/creator-offers');
 const { CreatorOffersPage, creatorOffersHref } = await import('../src/checkout/creator-offers-page');
 const { isSignedInPath } = await import('../src/session/guard');
+const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const request = () =>
   new Request('https://site.test/en/creator/offers', { headers: { authorization: 'Bearer current-creator' } });
@@ -177,12 +178,16 @@ test('seller rows localize separate currencies and retain unknown delisted histo
     }),
   );
   for (const price of ['$12.00', '€6.75', '¥800']) expect(html).toContain(price);
-  expect(html).toContain('recorded amount 1200 USD minor units (exponent 2)');
-  expect(html).toContain('recorded amount 800 JPY minor units (exponent 0)');
-  expect(html).toContain('Recorded amount 35 USD; unit meaning is unknown.');
+  expect(html).toContain(
+    m.money_formatted_recorded_minor({ display: '$12.00', amount: '1200', currency: 'USD', exponent: '2' }),
+  );
+  expect(html).toContain(
+    m.money_formatted_recorded_minor({ display: '¥800', amount: '800', currency: 'JPY', exponent: '0' }),
+  );
+  expect(html).toContain(m.money_raw_minor_unknown_unit({ amount: '35', currency: 'USD' }));
   expect(html).toContain(`href="/en/offers/${creatorOfferFixture.id}"`);
   expect(html).not.toContain(`href="/en/offers/${delistedCreatorOfferFixture.id}"`);
-  expect(html).toContain('Unknown benefit mapping');
+  expect(html).toContain(m.creator_offers_unknown());
   expect(html).toContain('Delisted');
   expect(html).not.toContain('Checkout');
   expect(html).toContain('data-slot="list-row"');

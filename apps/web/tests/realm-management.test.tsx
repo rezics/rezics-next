@@ -214,6 +214,7 @@ test('direct member and narrower visits never mount setup or appearance, includi
   advice = { ...none, discussionRealmId: realmId };
   await show(source, 'moderation');
   expect(host.querySelector(`a[href*="/insights/realms/${realmId}"]`)).not.toBeNull();
+  expect(host.querySelector('a[href*="/insights/participation/"]')).toBeNull();
   expect(host.querySelector(`a[href*="place=${realmId}"]`)).not.toBeNull();
   advice = { ...none, banRealmId: realmId };
   await show(source, 'bans');
@@ -232,7 +233,8 @@ test('direct member and narrower visits never mount setup or appearance, includi
 test('a manager keeps a draft across sections but loses it on an equal session replacement', async () => {
   const source = read(true);
   await show(source, 'overview');
-  expect(host.querySelector('a[href*="/insights/"]')).toBeNull();
+  expect(host.querySelector(`a[href*="/insights/participation/${realmId}"]`)).not.toBeNull();
+  expect(host.querySelector('a[href*="/insights/realms/"]')).toBeNull();
   expect(appearanceVisits).toBe(0);
   await show(source, 'appearance');
   const input = host.querySelector('input')!;

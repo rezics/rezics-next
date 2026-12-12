@@ -151,6 +151,9 @@ for (const size of [1, 10, 20])
       await tick();
       expect(read).not.toHaveBeenCalled();
       expect(buttons('Inspect sale')).toHaveLength(size);
+      const navigation = host.querySelector('[data-shell-context-navigation]')!;
+      expect(navigation.querySelector('[aria-current="page"]')?.getAttribute('href')).toBe('/en/creator/sales');
+      expect(navigation.querySelector('a[href="/en/studio"]')).not.toBeNull();
       await click('Inspect sale');
       expect(document.activeElement?.id).toBe('creator-sale-inspection-heading');
       expect(inspection()?.textContent).toContain(creatorSaleFixture.createdAt);
@@ -253,6 +256,7 @@ for (const size of [1, 10, 20])
       expect(inspection()).toBeNull();
       expect(host.textContent).not.toContain('Replacement loader reading');
       expect(host.innerHTML).not.toContain(creatorSaleFixture.offerId);
+      expect(host.querySelector('[data-shell-context-navigation]')).toBeNull();
       const B = '019a2100-0000-7000-8000-000000000021';
       initial = { ...page(B, cursor), page: { kind: 'ready', sales: [], next: null, projectionState: 'ready' } };
       await act(async () => session(B));
@@ -301,7 +305,7 @@ test('received-page review keeps exact identities, bounded selections and origin
   const rows = () => [...host.querySelectorAll('[data-settlement]')];
   try {
     await act(async () => root.render(<CreatorSalesPage page={page} locale="en" />));
-    expect(host.textContent).toContain('Showing 4 of 4 received sales');
+    expect(host.textContent).toContain('Showing 4 of 4 sales');
     expect(rows()).toHaveLength(4);
     await act(async () => rows()[1]!.querySelector('button')!.click());
     expect(host.querySelector('#creator-sale-inspection')?.textContent).toContain(sales[1]!.orderId);
@@ -309,15 +313,16 @@ test('received-page review keeps exact identities, bounded selections and origin
     for (let i = 0; i < 3; i++)
       await act(async () => rows()[i]!.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
     expect(rows()[3]!.querySelector<HTMLInputElement>('input[type=checkbox]')!.disabled).toBe(true);
+    await act(async () => host.querySelector<HTMLElement>('[data-slot="native-disclosure"] summary')!.click());
     await choose('creator-sales-review-offer', creatorSaleFixture.offerId);
     expect(rows()).toHaveLength(2);
-    expect(host.textContent).toContain('Showing 2 of 4 received sales');
+    expect(host.textContent).toContain('Showing 2 of 4 sales');
     expect(host.textContent).toContain('1 selected sales are outside the current page view');
     await choose('creator-sales-review-settlement', 'failed');
     expect(rows()).toHaveLength(0);
     expect(host.textContent).toContain('No matching sales in this page view');
     expect(host.textContent).not.toContain('No sales recorded yet');
-    expect(host.textContent).toContain('Showing 0 of 4 received sales');
+    expect(host.textContent).toContain('Showing 0 of 4 sales');
     await click('Compare selections');
     const comparison = host.querySelector('#creator-sales-comparison')!;
     expect(comparison.querySelectorAll('article')).toHaveLength(3);

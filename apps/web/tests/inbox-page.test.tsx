@@ -201,7 +201,9 @@ async function mount(
     client,
     click: (label: string) =>
       act(async () => {
-        const node = [...host.querySelectorAll('button')].find((button) => button.textContent === label);
+        const node = [...host.querySelectorAll('button')].find(
+          (button) => (button.getAttribute('aria-label') ?? button.textContent) === label,
+        );
         expect(node, label).toBeDefined();
         node!.click();
       }),
@@ -327,7 +329,9 @@ async function mountRouted(
   };
   const click = async (label: string) =>
     act(async () => {
-      const node = [...host.querySelectorAll('button')].find((button) => button.textContent === label);
+      const node = [...host.querySelectorAll('button')].find(
+        (button) => (button.getAttribute('aria-label') ?? button.textContent) === label,
+      );
       expect(node, label).toBeDefined();
       node!.click();
     });
@@ -374,7 +378,7 @@ test('All/Unread restarts without a cursor, sparse unread is not empty, and inva
   }
 });
 
-test('switching to Unread keeps keyboard focus while retiring the old page', async () => {
+test('switching to Unread keeps the applied filter and disables retained actions until the replacement arrives', async () => {
   let resolveUnread!: (page: InboxPage) => void;
   const unreadPage = new Promise<InboxPage>((resolve) => {
     resolveUnread = resolve;
@@ -384,18 +388,22 @@ test('switching to Unread keeps keyboard focus while retiring the old page', asy
   );
   try {
     const unread = [...view.host.querySelectorAll('button')].find(
-      (button) => button.textContent === m.inbox_triage_filter_unread(),
+      (button) => button.getAttribute('aria-label') === m.inbox_triage_filter_unread(),
     )!;
     expect(unread).toBeDefined();
     expect(view.host.querySelector('[data-notice-id="old"]')).not.toBeNull();
     unread.focus();
     await view.click(m.inbox_triage_filter_unread());
     expect(document.activeElement).toBe(unread);
-    expect(unread.getAttribute('aria-pressed')).toBe('true');
+    expect(unread.getAttribute('aria-pressed')).toBe('false');
     expect(view.host.textContent).toContain(m.inbox_loading());
-    expect(view.host.querySelector('[data-notice-id="old"]')).toBeNull();
+    const old = view.host.querySelector('[data-notice-id="old"]')!;
+    expect(old.querySelector('[data-inbox-notice-action]')?.hasAttribute('disabled')).toBe(true);
+    expect(old.querySelector('a[href*="/inbox/notice"]')).toBeNull();
     await act(async () => resolveUnread(readyInboxPage([], null, 'alice', 'unread')));
     await tick();
+    expect(unread.getAttribute('aria-pressed')).toBe('true');
+    expect(old.isConnected).toBe(false);
     expect(document.activeElement).toBe(unread);
     expect(view.host.textContent).not.toContain(m.inbox_loading());
     expect(view.host.querySelector('[data-slot="empty-state"] h2')?.textContent).toBe(
@@ -1009,7 +1017,7 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
     await view.settle(() => !!group());
     expect(view.host.querySelectorAll('details[data-inbox-conversation]')).toHaveLength(1);
     expect(group()?.open).toBe(false);
-    expect(group()?.previousElementSibling?.textContent).toContain(m.inbox_unread_count({ count: '2' }));
+    expect(group()?.querySelector('summary')?.textContent).toContain(m.inbox_unread_count({ count: '2' }));
     expect(
       [...group()!.querySelectorAll<HTMLElement>('[data-notice-id]')].map((element) => element.dataset.noticeId),
     ).toEqual(['chosen', 'sibling']);
@@ -1035,7 +1043,7 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
     expect(attempts.map(({ accountId, noticeId }) => [accountId, noticeId])).toEqual([['alice', 'chosen']]);
     expect(row('sibling')?.dataset.unread).toBe('true');
     expect(row('other-thread')?.dataset.unread).toBe('true');
-    expect(group()?.previousElementSibling?.textContent).toContain(m.inbox_notice_unread());
+    expect(group()?.querySelector('summary')?.textContent).toContain(m.inbox_notice_unread());
 
     await view.click(m.inbox_kind_mention());
     await view.settle(() => !row('chosen') && !group());
@@ -1094,6 +1102,8 @@ test('a grouped Inbox notice can read, set and clear the exact conversation mute
 
     await act(async () => {
       group()!.open = true;
+      selected.querySelector<HTMLDetailsElement>('details[data-inbox-reason]')!.open = true;
+      expect(requestMute).not.toHaveBeenCalled();
       getByRole(selected, 'button', options).click();
     });
     const choice = (name: string) => queryByRole(selected, 'button', { name });
@@ -1152,6 +1162,9 @@ test('a Mention reason opens its exact preference and returns to the fresh filte
     await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
     await view.click(m.inbox_next_page());
     await view.settle(() => preferenceLink() !== null);
+    const reason = preferenceLink()!.closest<HTMLDetailsElement>('details[data-inbox-reason]')!;
+    expect(reason.open).toBe(false);
+    reason.open = true;
     expect(preferenceLink()?.getAttribute('href')).toBe(selected);
     expect(view.host.textContent).toContain(m.inbox_notice_reason_mention());
     await act(async () => {
@@ -1169,6 +1182,7 @@ test('a Mention reason opens its exact preference and returns to the fresh filte
     await act(async () => view.router.history.back());
     await view.settle(() => view.host.textContent?.includes(m.inbox_return_notice_restored()) === true);
     expect(document.activeElement).toBe(preferenceLink());
+    expect(preferenceLink()?.closest('details')?.open).toBe(true);
     expect(queries.at(-1)).toEqual({ selection: 'all', kind: 'mention', cursor: 'mention-preferences' });
     expect(acknowledgements).toEqual([]);
     expect(seenCommands).toEqual([]);

@@ -888,3 +888,33 @@ test('selected denial, unavailable and failed reads stay distinct without borrow
     expect(pages).toEqual([null]);
   }
 });
+
+test('the routed roster keeps its return and visible rows while refreshing, then withdraws them on denial', async () => {
+  const pending = Promise.withResolvers<MemberPageRead>();
+  const original = source();
+  let reads = 0;
+  const fixture: RealmMembersSource = {
+    ...original,
+    readPage: (address) => (++reads === 1 ? original.readPage(address) : pending.promise),
+  };
+  const route = createRootRoute({
+    component: () => createElement(RealmMembersPage, { realmId: 'realm', source: fixture }),
+  });
+  const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/'] }) });
+  await router.load();
+  host = document.createElement('main');
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => root!.render(createElement(RouterProvider, { router })));
+  const refresh = await click(m.realm_members_refresh());
+  expect(document.activeElement).toBe(refresh);
+  expect(host.querySelector('a')?.getAttribute('href')).toBe('/realms/realm/manage?section=community');
+  expect(host.querySelector('[aria-busy="true"]')?.textContent).toContain('Similar name');
+  await click(m.realm_members_inspect());
+  expect(host.textContent).not.toContain('Exact selected account');
+  await act(async () => pending.resolve({ kind: 'denied' }));
+  expect(host.textContent).not.toContain('Similar name');
+  expect(host.querySelector('input')).toBeNull();
+  expect(host.querySelector('a')?.getAttribute('href')).toBe('/realms/realm');
+  expect(host.textContent).toContain(m.realm_members_denied());
+});
