@@ -2,7 +2,10 @@
 
 ## Personal settings navigation
 
-The guarded route shows the established account ID and binds one [shell workspace](../shell/README.md#current-workspace-navigation).
+The guarded route binds one [shell workspace](../shell/README.md#current-workspace-navigation).
+The heading identifies the signed-in reader even when the selected target is an organization. Show a handle
+only when the route supplied it for that exact current reader. Otherwise show the end of the account ID.
+The disclosure always makes the full ID selectable. Opening it never requests rename access.
 The desktop rail and phone Menu share grouped links and a return to Accounts. On phones the section button opens
 that same Menu. The navigation host can close or change size without owning an editor or issuing a personal read.
 
