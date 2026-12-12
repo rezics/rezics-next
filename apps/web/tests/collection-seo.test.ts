@@ -1,12 +1,8 @@
 import { expect, mock, test } from 'bun:test';
-import { createElement } from 'react';
-import { renderToString } from 'react-dom/server';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.com' } }));
-const { CollectionPage, collectionPageHead } = await import('../src/library/collection-page');
+const { collectionPageHead } = await import('../src/library/collection-page-head');
 const { Route } = await import('../src/routes/collections/$id');
-const { collectionPageQuery, personalCollectionPageQuery } = await import('../src/library/collection-queries');
+const { collectionPageQuery, viewerCollectionPageQuery } = await import('../src/library/collection-queries');
 
 test('public collection head describes its locale, card, members and breadcrumb graph', () => {
   const head = collectionPageHead(
@@ -165,40 +161,15 @@ test('the anonymous head uses the default card and private collections are noind
   expect(head.meta).toContainEqual({ name: 'robots', content: 'noindex, follow' });
 });
 
-test('the public loader and curator query use separate read modes, with no controls in server markup', async () => {
-  const publicQuery = collectionPageQuery('collection-1', undefined, 'anonymous');
-  const personalQuery = personalCollectionPageQuery('collection-1');
-  expect(publicQuery.queryKey).toContain('anonymous');
-  expect(personalQuery.queryKey).toContain('session');
-  expect(personalQuery.staleTime).toBe(0);
-  expect(personalQuery.enabled).toBe(false);
-
-  const page = {
-    id: 'collection-1',
-    title: 'Night reading',
-    description: null,
-    memberCount: 0,
-    updatedAt: '2026-04-02T15:04:05.000Z',
-    visibility: null,
-    curator: { handle: 'ada', displayName: 'Ada' },
-    members: [],
-    next: null,
-    revision: 1,
-    firstPage: true,
-    following: null,
-  };
-  const queryClient = new QueryClient();
-  const root = createRootRoute({
-    component: () =>
-      createElement(
-        QueryClientProvider,
-        { client: queryClient },
-        createElement(CollectionPage, { page, cursor: undefined }),
-      ),
-  });
-  const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
-  await router.load();
-  const html = renderToString(createElement(RouterProvider, { router }));
-  expect(html).not.toContain('data-visibility=');
-  expect(html).not.toContain('More actions');
+test('private reads stay separate from public data, other viewers and retired visits', () => {
+  const collection = 'collection-1';
+  const publicPage = collectionPageQuery(collection, undefined, 'anonymous');
+  const privatePage = (viewer: string | null, visit: string) =>
+    viewerCollectionPageQuery(collection, undefined, viewer, undefined, undefined, visit);
+  const curator = privatePage('curator', 'first');
+  expect(curator.queryKey).not.toEqual(publicPage.queryKey);
+  expect(curator.queryKey).not.toEqual(privatePage('another', 'first').queryKey);
+  expect(curator.queryKey).not.toEqual(privatePage('curator', 'second').queryKey);
+  expect(privatePage(null, 'first').enabled).toBe(false);
+  expect(curator.enabled).toBe(false);
 });

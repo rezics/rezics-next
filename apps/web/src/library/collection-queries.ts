@@ -321,22 +321,3 @@ export function collectionPageQuery(
       }),
   });
 }
-
-export function personalCollectionPageQuery(id: string, cursor?: string, search?: Record<string, string | string[]>) {
-  return queryOptions({
-    ...personalRead,
-    queryKey: readQueryKey(['collection-page', id, cursor ?? null, search ?? null], 'session'),
-    queryFn: async () => {
-      const page = await readCollectionPage({
-        data: {
-          id,
-          ...(cursor === undefined ? {} : { cursor }),
-          credentialMode: 'session',
-          ...(search ? { search } : {}),
-        },
-      });
-      if ('preparing' in page) throw notFound();
-      return page;
-    },
-  });
-}

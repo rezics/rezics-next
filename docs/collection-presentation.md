@@ -309,6 +309,11 @@ Decision: Collection description and occurrence-note readers retain a focused co
 
 Decision: ordinary curated drafts guard page departure against the loaded edit baseline; unresolved commands offer only Stay, confirmed saves clear loss guidance even if refresh fails, and explicit editor Cancel/reload keep their existing behavior.
 
+A confirmed save closes the editor. The result belongs to that visit and the matching refreshed
+Collection. A refresh failure leaves the confirmed outcomes visible and offers a read-only retry.
+The retry cannot resubmit an accepted operation. Opening another edit, changing readers or receiving
+a different page retires the previous review.
+
 Decision: a definitive CAS conflict keeps the remaining draft and reads a current owner basis separately; an explicit re-review applies only unconfirmed intent to that accepted basis, shows a fresh plan before Save, and never reissues confirmed effects. Unknown commands settle only through replay of their original captured request.
 
 ### Selected-publication recovery

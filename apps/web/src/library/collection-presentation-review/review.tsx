@@ -36,7 +36,6 @@ export type CollectionPresentationFieldsProps = {
   comparisonDefinitions?: CollectionComparisonDefinitions | undefined;
   typeRatios?: Readonly<Record<string, string>> | undefined;
   firstPage?: boolean;
-  saveConfirmed?: boolean;
 };
 
 const selectClass = 'w-full min-w-0';
@@ -58,7 +57,6 @@ export function CollectionPresentationFields({
   comparisonDefinitions,
   typeRatios,
   firstPage = true,
-  saveConfirmed = false,
 }: CollectionPresentationFieldsProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -100,12 +98,12 @@ export function CollectionPresentationFields({
     setOpen(false);
   }
   function returnToSave() {
-    // The page owns admission, validation, capture and dispatch; this action only moves focus.
+    // The page handles the save. This control returns focus to it.
     const form = trigger.current?.closest('form');
     const save = form?.ownerDocument.querySelector<HTMLButtonElement>(
       'button[type="submit"][form="collection-edit-form"]',
     );
-    if (!save || save.disabled || saveConfirmed) {
+    if (!save || save.disabled) {
       setHandoffUnavailable(true);
       return;
     }
@@ -142,11 +140,6 @@ export function CollectionPresentationFields({
   ];
   return (
     <section className="min-w-0 space-y-4 [overflow-wrap:anywhere]" data-collection-presentation-fields>
-      {saveConfirmed ? (
-        <p role="status" className="max-w-3xl text-sm text-muted-foreground">
-          {m.collection_choice_confirmed_read_pending()}
-        </p>
-      ) : null}
       <div className={onCoverChange ? 'grid max-w-3xl min-w-0 gap-4 sm:grid-cols-2' : 'min-w-0'}>
         <div className="min-w-0 space-y-2">
           <Field className="min-w-0 gap-2">
@@ -303,9 +296,9 @@ export function CollectionPresentationFields({
             {open ? m.collection_choice_close_review() : m.collection_choice_review()}
           </Button>
           <span className="text-sm text-muted-foreground empty:hidden" role="status">
-            {disabled && !saveConfirmed
+            {disabled
               ? m.collection_choice_locked_help()
-              : !saveConfirmed && (changes.type || changes.cover)
+              : changes.type || changes.cover
                 ? m.collection_choice_unsaved_changes()
                 : null}
           </span>
@@ -419,7 +412,7 @@ export function CollectionPresentationFields({
               <Button
                 type="button"
                 className="h-auto min-h-7 max-w-full whitespace-normal"
-                disabled={disabled || saveConfirmed}
+                disabled={disabled}
                 onClick={returnToSave}
                 data-review-return-save
               >
