@@ -36,18 +36,32 @@ export declare function createHostedReadingCommands(dependencies: HostedReadingD
 };
 export declare function readHostedReadingExportPage(client: {
     query: Pool['query'];
-}, route: number, accountId: string, afterId: string, limit: number): Promise<{
+}, route: number, accountId: string, afterId: string, limit: number): Promise<({
     key: string;
     subject_id: string;
     catalogue_id: string;
     publication_revision_id: string;
     occurrence_id: string;
-    target_post_id: string;
-    bodyLanguage: string | null;
     target_revision_id: string;
     target_sha256: string;
     document_block_id: string | null;
     document_offset: number | null;
     revision: string;
+    target_document_id: string;
+    bodyLanguage: string | null;
     changed_at: string;
-}[]>;
+} | {
+    key: string;
+    subject_id: string;
+    catalogue_id: string;
+    publication_revision_id: string;
+    occurrence_id: string;
+    target_revision_id: string;
+    target_sha256: string;
+    document_block_id: string | null;
+    document_offset: number | null;
+    revision: string;
+    target_post_id: string;
+    bodyLanguage: string | null;
+    changed_at: string;
+})[]>;

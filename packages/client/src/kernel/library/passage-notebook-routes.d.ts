@@ -7319,9 +7319,21 @@ export declare function passageNotebookRoutes(app: DefinitionRoutes, dependencie
                                 publicationRevisionId: string;
                                 occurrenceId: string;
                                 bodyLanguage?: string;
-                                targetPostId: string;
                                 targetRevisionId: string;
                                 targetSha256: string;
+                                targetPostId: string;
+                                documentPosition: {
+                                    blockId: string;
+                                    offset: 0;
+                                };
+                            } | {
+                                catalogueId: string;
+                                publicationRevisionId: string;
+                                occurrenceId: string;
+                                bodyLanguage?: string;
+                                targetRevisionId: string;
+                                targetSha256: string;
+                                targetDocumentId: string;
                                 documentPosition: {
                                     blockId: string;
                                     offset: 0;
@@ -7418,9 +7430,21 @@ export declare function passageNotebookRoutes(app: DefinitionRoutes, dependencie
                                     publicationRevisionId: string;
                                     occurrenceId: string;
                                     bodyLanguage?: string;
-                                    targetPostId: string;
                                     targetRevisionId: string;
                                     targetSha256: string;
+                                    targetPostId: string;
+                                    documentPosition: {
+                                        blockId: string;
+                                        offset: 0;
+                                    };
+                                } | {
+                                    catalogueId: string;
+                                    publicationRevisionId: string;
+                                    occurrenceId: string;
+                                    bodyLanguage?: string;
+                                    targetRevisionId: string;
+                                    targetSha256: string;
+                                    targetDocumentId: string;
                                     documentPosition: {
                                         blockId: string;
                                         offset: 0;
@@ -7553,31 +7577,217 @@ export declare function passageNotebookRoutes(app: DefinitionRoutes, dependencie
     headers: import("typebox").TObject<{
         "idempotency-key": import("typebox").TString;
     }>;
-    body: import("typebox").TObject<{
-        notebook: import("typebox").TObject<{
-            format: import("typebox").TLiteral<"https://rezics.com/formats/passage-notebook">;
-            version: import("typebox").TLiteral<1>;
-            sourceAccountId: import("typebox").TString;
-            rows: import("typebox").TArray<import("typebox").TObject<{
-                sourceBookmarkId: import("typebox").TString;
-                name: import("typebox").TString;
-                address: import("typebox").TObject<{
-                    catalogueId: import("typebox").TString;
-                    publicationRevisionId: import("typebox").TString;
-                    occurrenceId: import("typebox").TString;
-                    bodyLanguage: import("typebox").TOptional<import("typebox").TString>;
-                    targetPostId: import("typebox").TString;
-                    targetRevisionId: import("typebox").TString;
-                    targetSha256: import("typebox").TString;
-                    documentPosition: import("typebox").TObject<{
-                        blockId: import("typebox").TString;
-                        offset: import("typebox").TLiteral<0>;
+    body: {
+        '~standard': {
+            version: 1;
+            vendor: string;
+            types: {
+                input: {
+                    notebook: {
+                        format: "https://rezics.com/formats/passage-notebook";
+                        version: 1;
+                        sourceAccountId: string;
+                        rows: {
+                            sourceBookmarkId: string;
+                            name: string;
+                            address: {
+                                catalogueId: string;
+                                publicationRevisionId: string;
+                                occurrenceId: string;
+                                bodyLanguage?: string;
+                                targetRevisionId: string;
+                                targetSha256: string;
+                                targetPostId: string;
+                                documentPosition: {
+                                    blockId: string;
+                                    offset: 0;
+                                };
+                            } | {
+                                catalogueId: string;
+                                publicationRevisionId: string;
+                                occurrenceId: string;
+                                bodyLanguage?: string;
+                                targetRevisionId: string;
+                                targetSha256: string;
+                                targetDocumentId: string;
+                                documentPosition: {
+                                    blockId: string;
+                                    offset: 0;
+                                };
+                            };
+                        }[];
+                    };
+                    ordinals: number[];
+                };
+                output: {
+                    notebook: {
+                        format: "https://rezics.com/formats/passage-notebook";
+                        version: 1;
+                        sourceAccountId: string;
+                        rows: {
+                            sourceBookmarkId: string;
+                            name: string;
+                            address: {
+                                catalogueId: string;
+                                publicationRevisionId: string;
+                                occurrenceId: string;
+                                bodyLanguage?: string;
+                                targetRevisionId: string;
+                                targetSha256: string;
+                                targetPostId: string;
+                                documentPosition: {
+                                    blockId: string;
+                                    offset: 0;
+                                };
+                            } | {
+                                catalogueId: string;
+                                publicationRevisionId: string;
+                                occurrenceId: string;
+                                bodyLanguage?: string;
+                                targetRevisionId: string;
+                                targetSha256: string;
+                                targetDocumentId: string;
+                                documentPosition: {
+                                    blockId: string;
+                                    offset: 0;
+                                };
+                            };
+                        }[];
+                    };
+                    ordinals: number[];
+                };
+            } | undefined;
+            validate(value: unknown): {
+                value: {
+                    notebook: {
+                        format: "https://rezics.com/formats/passage-notebook";
+                        version: 1;
+                        sourceAccountId: string;
+                        rows: {
+                            sourceBookmarkId: string;
+                            name: string;
+                            address: {
+                                catalogueId: string;
+                                publicationRevisionId: string;
+                                occurrenceId: string;
+                                bodyLanguage?: string;
+                                targetRevisionId: string;
+                                targetSha256: string;
+                                targetPostId: string;
+                                documentPosition: {
+                                    blockId: string;
+                                    offset: 0;
+                                };
+                            } | {
+                                catalogueId: string;
+                                publicationRevisionId: string;
+                                occurrenceId: string;
+                                bodyLanguage?: string;
+                                targetRevisionId: string;
+                                targetSha256: string;
+                                targetDocumentId: string;
+                                documentPosition: {
+                                    blockId: string;
+                                    offset: 0;
+                                };
+                            };
+                        }[];
+                    };
+                    ordinals: number[];
+                };
+                issues?: never;
+            } | {
+                value?: never;
+                issues: {
+                    message: string;
+                }[];
+            };
+            jsonSchema: {
+                input: () => import("typebox").TObject<{
+                    notebook: import("typebox").TObject<{
+                        format: import("typebox").TLiteral<"https://rezics.com/formats/passage-notebook">;
+                        version: import("typebox").TLiteral<1>;
+                        sourceAccountId: import("typebox").TString;
+                        rows: import("typebox").TArray<import("typebox").TObject<{
+                            sourceBookmarkId: import("typebox").TString;
+                            name: import("typebox").TString;
+                            address: import("typebox").TUnion<[import("typebox").TObject<{
+                                catalogueId: import("typebox").TString;
+                                publicationRevisionId: import("typebox").TString;
+                                occurrenceId: import("typebox").TString;
+                                bodyLanguage: import("typebox").TOptional<import("typebox").TString>;
+                                targetRevisionId: import("typebox").TString;
+                                targetSha256: import("typebox").TString;
+                            } & {
+                                documentPosition: import("typebox").TObject<{
+                                    blockId: import("typebox").TString;
+                                    offset: import("typebox").TLiteral<0>;
+                                }>;
+                            } & {
+                                targetPostId: import("typebox").TString;
+                            }>, import("typebox").TObject<{
+                                catalogueId: import("typebox").TString;
+                                publicationRevisionId: import("typebox").TString;
+                                occurrenceId: import("typebox").TString;
+                                bodyLanguage: import("typebox").TOptional<import("typebox").TString>;
+                                targetRevisionId: import("typebox").TString;
+                                targetSha256: import("typebox").TString;
+                            } & {
+                                documentPosition: import("typebox").TObject<{
+                                    blockId: import("typebox").TString;
+                                    offset: import("typebox").TLiteral<0>;
+                                }>;
+                            } & {
+                                targetDocumentId: import("typebox").TString;
+                            }>]>;
+                        }>>;
                     }>;
+                    ordinals: import("typebox").TArray<import("typebox").TInteger>;
                 }>;
-            }>>;
-        }>;
-        ordinals: import("typebox").TArray<import("typebox").TInteger>;
-    }>;
+                output: () => import("typebox").TObject<{
+                    notebook: import("typebox").TObject<{
+                        format: import("typebox").TLiteral<"https://rezics.com/formats/passage-notebook">;
+                        version: import("typebox").TLiteral<1>;
+                        sourceAccountId: import("typebox").TString;
+                        rows: import("typebox").TArray<import("typebox").TObject<{
+                            sourceBookmarkId: import("typebox").TString;
+                            name: import("typebox").TString;
+                            address: import("typebox").TUnion<[import("typebox").TObject<{
+                                catalogueId: import("typebox").TString;
+                                publicationRevisionId: import("typebox").TString;
+                                occurrenceId: import("typebox").TString;
+                                bodyLanguage: import("typebox").TOptional<import("typebox").TString>;
+                                targetRevisionId: import("typebox").TString;
+                                targetSha256: import("typebox").TString;
+                            } & {
+                                documentPosition: import("typebox").TObject<{
+                                    blockId: import("typebox").TString;
+                                    offset: import("typebox").TLiteral<0>;
+                                }>;
+                            } & {
+                                targetPostId: import("typebox").TString;
+                            }>, import("typebox").TObject<{
+                                catalogueId: import("typebox").TString;
+                                publicationRevisionId: import("typebox").TString;
+                                occurrenceId: import("typebox").TString;
+                                bodyLanguage: import("typebox").TOptional<import("typebox").TString>;
+                                targetRevisionId: import("typebox").TString;
+                                targetSha256: import("typebox").TString;
+                            } & {
+                                documentPosition: import("typebox").TObject<{
+                                    blockId: import("typebox").TString;
+                                    offset: import("typebox").TLiteral<0>;
+                                }>;
+                            } & {
+                                targetDocumentId: import("typebox").TString;
+                            }>]>;
+                        }>>;
+                    }>;
+                    ordinals: import("typebox").TArray<import("typebox").TInteger>;
+                }>;
+            };
+        };
+    };
     response: {
         400: import("typebox").TObject<{
             type: import("typebox").TSchema;
@@ -7915,31 +8125,217 @@ export declare function passageNotebookRoutes(app: DefinitionRoutes, dependencie
         headers: import("typebox").TObject<{
             "idempotency-key": import("typebox").TString;
         }>;
-        body: import("typebox").TObject<{
-            notebook: import("typebox").TObject<{
-                format: import("typebox").TLiteral<"https://rezics.com/formats/passage-notebook">;
-                version: import("typebox").TLiteral<1>;
-                sourceAccountId: import("typebox").TString;
-                rows: import("typebox").TArray<import("typebox").TObject<{
-                    sourceBookmarkId: import("typebox").TString;
-                    name: import("typebox").TString;
-                    address: import("typebox").TObject<{
-                        catalogueId: import("typebox").TString;
-                        publicationRevisionId: import("typebox").TString;
-                        occurrenceId: import("typebox").TString;
-                        bodyLanguage: import("typebox").TOptional<import("typebox").TString>;
-                        targetPostId: import("typebox").TString;
-                        targetRevisionId: import("typebox").TString;
-                        targetSha256: import("typebox").TString;
-                        documentPosition: import("typebox").TObject<{
-                            blockId: import("typebox").TString;
-                            offset: import("typebox").TLiteral<0>;
+        body: {
+            '~standard': {
+                version: 1;
+                vendor: string;
+                types: {
+                    input: {
+                        notebook: {
+                            format: "https://rezics.com/formats/passage-notebook";
+                            version: 1;
+                            sourceAccountId: string;
+                            rows: {
+                                sourceBookmarkId: string;
+                                name: string;
+                                address: {
+                                    catalogueId: string;
+                                    publicationRevisionId: string;
+                                    occurrenceId: string;
+                                    bodyLanguage?: string;
+                                    targetRevisionId: string;
+                                    targetSha256: string;
+                                    targetPostId: string;
+                                    documentPosition: {
+                                        blockId: string;
+                                        offset: 0;
+                                    };
+                                } | {
+                                    catalogueId: string;
+                                    publicationRevisionId: string;
+                                    occurrenceId: string;
+                                    bodyLanguage?: string;
+                                    targetRevisionId: string;
+                                    targetSha256: string;
+                                    targetDocumentId: string;
+                                    documentPosition: {
+                                        blockId: string;
+                                        offset: 0;
+                                    };
+                                };
+                            }[];
+                        };
+                        ordinals: number[];
+                    };
+                    output: {
+                        notebook: {
+                            format: "https://rezics.com/formats/passage-notebook";
+                            version: 1;
+                            sourceAccountId: string;
+                            rows: {
+                                sourceBookmarkId: string;
+                                name: string;
+                                address: {
+                                    catalogueId: string;
+                                    publicationRevisionId: string;
+                                    occurrenceId: string;
+                                    bodyLanguage?: string;
+                                    targetRevisionId: string;
+                                    targetSha256: string;
+                                    targetPostId: string;
+                                    documentPosition: {
+                                        blockId: string;
+                                        offset: 0;
+                                    };
+                                } | {
+                                    catalogueId: string;
+                                    publicationRevisionId: string;
+                                    occurrenceId: string;
+                                    bodyLanguage?: string;
+                                    targetRevisionId: string;
+                                    targetSha256: string;
+                                    targetDocumentId: string;
+                                    documentPosition: {
+                                        blockId: string;
+                                        offset: 0;
+                                    };
+                                };
+                            }[];
+                        };
+                        ordinals: number[];
+                    };
+                } | undefined;
+                validate(value: unknown): {
+                    value: {
+                        notebook: {
+                            format: "https://rezics.com/formats/passage-notebook";
+                            version: 1;
+                            sourceAccountId: string;
+                            rows: {
+                                sourceBookmarkId: string;
+                                name: string;
+                                address: {
+                                    catalogueId: string;
+                                    publicationRevisionId: string;
+                                    occurrenceId: string;
+                                    bodyLanguage?: string;
+                                    targetRevisionId: string;
+                                    targetSha256: string;
+                                    targetPostId: string;
+                                    documentPosition: {
+                                        blockId: string;
+                                        offset: 0;
+                                    };
+                                } | {
+                                    catalogueId: string;
+                                    publicationRevisionId: string;
+                                    occurrenceId: string;
+                                    bodyLanguage?: string;
+                                    targetRevisionId: string;
+                                    targetSha256: string;
+                                    targetDocumentId: string;
+                                    documentPosition: {
+                                        blockId: string;
+                                        offset: 0;
+                                    };
+                                };
+                            }[];
+                        };
+                        ordinals: number[];
+                    };
+                    issues?: never;
+                } | {
+                    value?: never;
+                    issues: {
+                        message: string;
+                    }[];
+                };
+                jsonSchema: {
+                    input: () => import("typebox").TObject<{
+                        notebook: import("typebox").TObject<{
+                            format: import("typebox").TLiteral<"https://rezics.com/formats/passage-notebook">;
+                            version: import("typebox").TLiteral<1>;
+                            sourceAccountId: import("typebox").TString;
+                            rows: import("typebox").TArray<import("typebox").TObject<{
+                                sourceBookmarkId: import("typebox").TString;
+                                name: import("typebox").TString;
+                                address: import("typebox").TUnion<[import("typebox").TObject<{
+                                    catalogueId: import("typebox").TString;
+                                    publicationRevisionId: import("typebox").TString;
+                                    occurrenceId: import("typebox").TString;
+                                    bodyLanguage: import("typebox").TOptional<import("typebox").TString>;
+                                    targetRevisionId: import("typebox").TString;
+                                    targetSha256: import("typebox").TString;
+                                } & {
+                                    documentPosition: import("typebox").TObject<{
+                                        blockId: import("typebox").TString;
+                                        offset: import("typebox").TLiteral<0>;
+                                    }>;
+                                } & {
+                                    targetPostId: import("typebox").TString;
+                                }>, import("typebox").TObject<{
+                                    catalogueId: import("typebox").TString;
+                                    publicationRevisionId: import("typebox").TString;
+                                    occurrenceId: import("typebox").TString;
+                                    bodyLanguage: import("typebox").TOptional<import("typebox").TString>;
+                                    targetRevisionId: import("typebox").TString;
+                                    targetSha256: import("typebox").TString;
+                                } & {
+                                    documentPosition: import("typebox").TObject<{
+                                        blockId: import("typebox").TString;
+                                        offset: import("typebox").TLiteral<0>;
+                                    }>;
+                                } & {
+                                    targetDocumentId: import("typebox").TString;
+                                }>]>;
+                            }>>;
                         }>;
+                        ordinals: import("typebox").TArray<import("typebox").TInteger>;
                     }>;
-                }>>;
-            }>;
-            ordinals: import("typebox").TArray<import("typebox").TInteger>;
-        }>;
+                    output: () => import("typebox").TObject<{
+                        notebook: import("typebox").TObject<{
+                            format: import("typebox").TLiteral<"https://rezics.com/formats/passage-notebook">;
+                            version: import("typebox").TLiteral<1>;
+                            sourceAccountId: import("typebox").TString;
+                            rows: import("typebox").TArray<import("typebox").TObject<{
+                                sourceBookmarkId: import("typebox").TString;
+                                name: import("typebox").TString;
+                                address: import("typebox").TUnion<[import("typebox").TObject<{
+                                    catalogueId: import("typebox").TString;
+                                    publicationRevisionId: import("typebox").TString;
+                                    occurrenceId: import("typebox").TString;
+                                    bodyLanguage: import("typebox").TOptional<import("typebox").TString>;
+                                    targetRevisionId: import("typebox").TString;
+                                    targetSha256: import("typebox").TString;
+                                } & {
+                                    documentPosition: import("typebox").TObject<{
+                                        blockId: import("typebox").TString;
+                                        offset: import("typebox").TLiteral<0>;
+                                    }>;
+                                } & {
+                                    targetPostId: import("typebox").TString;
+                                }>, import("typebox").TObject<{
+                                    catalogueId: import("typebox").TString;
+                                    publicationRevisionId: import("typebox").TString;
+                                    occurrenceId: import("typebox").TString;
+                                    bodyLanguage: import("typebox").TOptional<import("typebox").TString>;
+                                    targetRevisionId: import("typebox").TString;
+                                    targetSha256: import("typebox").TString;
+                                } & {
+                                    documentPosition: import("typebox").TObject<{
+                                        blockId: import("typebox").TString;
+                                        offset: import("typebox").TLiteral<0>;
+                                    }>;
+                                } & {
+                                    targetDocumentId: import("typebox").TString;
+                                }>]>;
+                            }>>;
+                        }>;
+                        ordinals: import("typebox").TArray<import("typebox").TInteger>;
+                    }>;
+                };
+            };
+        };
         response: {
             400: import("typebox").TObject<{
                 type: import("typebox").TSchema;
@@ -8109,9 +8505,21 @@ export declare function passageNotebookRoutes(app: DefinitionRoutes, dependencie
                     publicationRevisionId: string;
                     occurrenceId: string;
                     bodyLanguage?: string;
-                    targetPostId: string;
                     targetRevisionId: string;
                     targetSha256: string;
+                    targetPostId: string;
+                    documentPosition: {
+                        blockId: string;
+                        offset: 0;
+                    };
+                } | {
+                    catalogueId: string;
+                    publicationRevisionId: string;
+                    occurrenceId: string;
+                    bodyLanguage?: string;
+                    targetRevisionId: string;
+                    targetSha256: string;
+                    targetDocumentId: string;
                     documentPosition: {
                         blockId: string;
                         offset: 0;
@@ -8151,31 +8559,217 @@ export declare function passageNotebookRoutes(app: DefinitionRoutes, dependencie
     headers: import("typebox").TObject<{
         "idempotency-key": import("typebox").TString;
     }>;
-    body: import("typebox").TObject<{
-        notebook: import("typebox").TObject<{
-            format: import("typebox").TLiteral<"https://rezics.com/formats/passage-notebook">;
-            version: import("typebox").TLiteral<1>;
-            sourceAccountId: import("typebox").TString;
-            rows: import("typebox").TArray<import("typebox").TObject<{
-                sourceBookmarkId: import("typebox").TString;
-                name: import("typebox").TString;
-                address: import("typebox").TObject<{
-                    catalogueId: import("typebox").TString;
-                    publicationRevisionId: import("typebox").TString;
-                    occurrenceId: import("typebox").TString;
-                    bodyLanguage: import("typebox").TOptional<import("typebox").TString>;
-                    targetPostId: import("typebox").TString;
-                    targetRevisionId: import("typebox").TString;
-                    targetSha256: import("typebox").TString;
-                    documentPosition: import("typebox").TObject<{
-                        blockId: import("typebox").TString;
-                        offset: import("typebox").TLiteral<0>;
+    body: {
+        '~standard': {
+            version: 1;
+            vendor: string;
+            types: {
+                input: {
+                    notebook: {
+                        format: "https://rezics.com/formats/passage-notebook";
+                        version: 1;
+                        sourceAccountId: string;
+                        rows: {
+                            sourceBookmarkId: string;
+                            name: string;
+                            address: {
+                                catalogueId: string;
+                                publicationRevisionId: string;
+                                occurrenceId: string;
+                                bodyLanguage?: string;
+                                targetRevisionId: string;
+                                targetSha256: string;
+                                targetPostId: string;
+                                documentPosition: {
+                                    blockId: string;
+                                    offset: 0;
+                                };
+                            } | {
+                                catalogueId: string;
+                                publicationRevisionId: string;
+                                occurrenceId: string;
+                                bodyLanguage?: string;
+                                targetRevisionId: string;
+                                targetSha256: string;
+                                targetDocumentId: string;
+                                documentPosition: {
+                                    blockId: string;
+                                    offset: 0;
+                                };
+                            };
+                        }[];
+                    };
+                    ordinals: number[];
+                };
+                output: {
+                    notebook: {
+                        format: "https://rezics.com/formats/passage-notebook";
+                        version: 1;
+                        sourceAccountId: string;
+                        rows: {
+                            sourceBookmarkId: string;
+                            name: string;
+                            address: {
+                                catalogueId: string;
+                                publicationRevisionId: string;
+                                occurrenceId: string;
+                                bodyLanguage?: string;
+                                targetRevisionId: string;
+                                targetSha256: string;
+                                targetPostId: string;
+                                documentPosition: {
+                                    blockId: string;
+                                    offset: 0;
+                                };
+                            } | {
+                                catalogueId: string;
+                                publicationRevisionId: string;
+                                occurrenceId: string;
+                                bodyLanguage?: string;
+                                targetRevisionId: string;
+                                targetSha256: string;
+                                targetDocumentId: string;
+                                documentPosition: {
+                                    blockId: string;
+                                    offset: 0;
+                                };
+                            };
+                        }[];
+                    };
+                    ordinals: number[];
+                };
+            } | undefined;
+            validate(value: unknown): {
+                value: {
+                    notebook: {
+                        format: "https://rezics.com/formats/passage-notebook";
+                        version: 1;
+                        sourceAccountId: string;
+                        rows: {
+                            sourceBookmarkId: string;
+                            name: string;
+                            address: {
+                                catalogueId: string;
+                                publicationRevisionId: string;
+                                occurrenceId: string;
+                                bodyLanguage?: string;
+                                targetRevisionId: string;
+                                targetSha256: string;
+                                targetPostId: string;
+                                documentPosition: {
+                                    blockId: string;
+                                    offset: 0;
+                                };
+                            } | {
+                                catalogueId: string;
+                                publicationRevisionId: string;
+                                occurrenceId: string;
+                                bodyLanguage?: string;
+                                targetRevisionId: string;
+                                targetSha256: string;
+                                targetDocumentId: string;
+                                documentPosition: {
+                                    blockId: string;
+                                    offset: 0;
+                                };
+                            };
+                        }[];
+                    };
+                    ordinals: number[];
+                };
+                issues?: never;
+            } | {
+                value?: never;
+                issues: {
+                    message: string;
+                }[];
+            };
+            jsonSchema: {
+                input: () => import("typebox").TObject<{
+                    notebook: import("typebox").TObject<{
+                        format: import("typebox").TLiteral<"https://rezics.com/formats/passage-notebook">;
+                        version: import("typebox").TLiteral<1>;
+                        sourceAccountId: import("typebox").TString;
+                        rows: import("typebox").TArray<import("typebox").TObject<{
+                            sourceBookmarkId: import("typebox").TString;
+                            name: import("typebox").TString;
+                            address: import("typebox").TUnion<[import("typebox").TObject<{
+                                catalogueId: import("typebox").TString;
+                                publicationRevisionId: import("typebox").TString;
+                                occurrenceId: import("typebox").TString;
+                                bodyLanguage: import("typebox").TOptional<import("typebox").TString>;
+                                targetRevisionId: import("typebox").TString;
+                                targetSha256: import("typebox").TString;
+                            } & {
+                                documentPosition: import("typebox").TObject<{
+                                    blockId: import("typebox").TString;
+                                    offset: import("typebox").TLiteral<0>;
+                                }>;
+                            } & {
+                                targetPostId: import("typebox").TString;
+                            }>, import("typebox").TObject<{
+                                catalogueId: import("typebox").TString;
+                                publicationRevisionId: import("typebox").TString;
+                                occurrenceId: import("typebox").TString;
+                                bodyLanguage: import("typebox").TOptional<import("typebox").TString>;
+                                targetRevisionId: import("typebox").TString;
+                                targetSha256: import("typebox").TString;
+                            } & {
+                                documentPosition: import("typebox").TObject<{
+                                    blockId: import("typebox").TString;
+                                    offset: import("typebox").TLiteral<0>;
+                                }>;
+                            } & {
+                                targetDocumentId: import("typebox").TString;
+                            }>]>;
+                        }>>;
                     }>;
+                    ordinals: import("typebox").TArray<import("typebox").TInteger>;
                 }>;
-            }>>;
-        }>;
-        ordinals: import("typebox").TArray<import("typebox").TInteger>;
-    }>;
+                output: () => import("typebox").TObject<{
+                    notebook: import("typebox").TObject<{
+                        format: import("typebox").TLiteral<"https://rezics.com/formats/passage-notebook">;
+                        version: import("typebox").TLiteral<1>;
+                        sourceAccountId: import("typebox").TString;
+                        rows: import("typebox").TArray<import("typebox").TObject<{
+                            sourceBookmarkId: import("typebox").TString;
+                            name: import("typebox").TString;
+                            address: import("typebox").TUnion<[import("typebox").TObject<{
+                                catalogueId: import("typebox").TString;
+                                publicationRevisionId: import("typebox").TString;
+                                occurrenceId: import("typebox").TString;
+                                bodyLanguage: import("typebox").TOptional<import("typebox").TString>;
+                                targetRevisionId: import("typebox").TString;
+                                targetSha256: import("typebox").TString;
+                            } & {
+                                documentPosition: import("typebox").TObject<{
+                                    blockId: import("typebox").TString;
+                                    offset: import("typebox").TLiteral<0>;
+                                }>;
+                            } & {
+                                targetPostId: import("typebox").TString;
+                            }>, import("typebox").TObject<{
+                                catalogueId: import("typebox").TString;
+                                publicationRevisionId: import("typebox").TString;
+                                occurrenceId: import("typebox").TString;
+                                bodyLanguage: import("typebox").TOptional<import("typebox").TString>;
+                                targetRevisionId: import("typebox").TString;
+                                targetSha256: import("typebox").TString;
+                            } & {
+                                documentPosition: import("typebox").TObject<{
+                                    blockId: import("typebox").TString;
+                                    offset: import("typebox").TLiteral<0>;
+                                }>;
+                            } & {
+                                targetDocumentId: import("typebox").TString;
+                            }>]>;
+                        }>>;
+                    }>;
+                    ordinals: import("typebox").TArray<import("typebox").TInteger>;
+                }>;
+            };
+        };
+    };
     response: {
         400: import("typebox").TObject<{
             type: import("typebox").TSchema;

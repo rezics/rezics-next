@@ -1,6 +1,6 @@
 import type { ReadContext } from './model.ts';
 import { type HostedDependencies, type HostedOwnerInventoryInput, type HostedOwnerInventoryEntry, type HostedOwnerInventoryScope } from './hosted-chapters-model.ts';
-/** <=21 indexed raw candidates, <=20 native disclosures. Hidden or changed
+/** At most 21 keys per stream, 20 native disclosures. Hidden or changed
  * sources consume their slots. The raw encrypted boundary continues sparse pages. */
 export declare function listOwnHostedCatalogues(deps: HostedDependencies, accountId: string, context: ReadContext, input?: HostedOwnerInventoryInput): Promise<{
     value: Readonly<{
@@ -31,16 +31,7 @@ export declare function readOwnHostedCatalogue(deps: HostedDependencies, account
             accountId: string;
             authnEpoch: number;
         };
-        item: Readonly<{
-            catalogueId: string;
-            threadId: string;
-            createdAt: string;
-            postRevisionId: string;
-            postVisibility: 'draft' | 'published' | 'protected';
-            title?: string;
-            headRevisionId: string;
-            publicationId: string | null;
-        }>;
+        item: HostedOwnerInventoryEntry;
     };
     anchors: Readonly<{
         partition: import("../partition/partition.ts").Partition;
