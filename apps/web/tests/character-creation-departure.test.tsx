@@ -199,7 +199,7 @@ test('Character creation protects local work, preserves unknown retries on Stay 
     await replace(input(m.catalogue_create_label()), 'Unknown traveler');
     await click(m.character_create_review());
     await click(m.character_create());
-    await waitFor(() => expect(canvas.getByRole('button', { name: m.correction_retry() })).toBeDefined());
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.catalogue_create_retry() })).toBeDefined());
     const original = requests[1]!;
     await goAway();
     await waitFor(() => expect(dialog()?.textContent).toContain(m.thread_authoring_leave_pending()));
@@ -210,7 +210,7 @@ test('Character creation protects local work, preserves unknown retries on Stay 
     expect(requests).toHaveLength(2);
 
     mode = 'deferred';
-    await click(m.correction_retry());
+    await click(m.catalogue_create_retry());
     await waitFor(() => expect(requests).toHaveLength(3));
     expect(requests[2]!.command).toBe(original.command);
     expect(requests[2]!.command).toEqual(original.command);

@@ -86,7 +86,7 @@ test('CharacterCreate associates exact corrections, retains drafts and attempts,
     });
   const input = (name: string) => canvas.getByRole('textbox', { name }) as HTMLInputElement;
   const submit = async () => {
-    if (canvas.queryByRole('button', { name: m.correction_retry() })) return click(m.correction_retry());
+    if (canvas.queryByRole('button', { name: m.catalogue_create_retry() })) return click(m.catalogue_create_retry());
     if (canvas.queryByRole('button', { name: m.character_create() })) return click(m.character_create());
     await click(m.character_create_review());
     if (canvas.queryByRole('button', { name: m.character_create() })) await click(m.character_create());
@@ -222,7 +222,7 @@ test('CharacterCreate associates exact corrections, retains drafts and attempts,
     expect(canvas.queryByRole('region', { name: m.character_create_correction_summary() })).toBeNull();
     expect(host.textContent).toContain(m.correction_stale());
     expect(name.closest('fieldset[disabled]')).not.toBeNull();
-    expect((button(m.correction_retry()) as HTMLButtonElement).disabled).toBe(true);
+    expect((button(m.catalogue_create_retry()) as HTMLButtonElement).disabled).toBe(true);
     await click(m.catalogue_create_review_new());
     expect(name.value).toBe('旅人 — Traveler');
     failure = { ok: false, reason: 'unavailable', errors: [{ pointer: '/labels/en', code: 'invalid_format' }] };
@@ -235,7 +235,7 @@ test('CharacterCreate associates exact corrections, retains drafts and attempts,
     await render();
     expect(commands).toHaveLength(beforeRerender);
     failure = undefined;
-    await click(m.correction_retry());
+    await click(m.catalogue_create_retry());
     expect(commands.at(-1)).toEqual(uncertainCommand);
     expect(created.at(-1)).toMatchObject({ ok: true, reader: { state: 'ready' } });
     expect(fixture.calls.filter((call) => call.method === 'POST')).toHaveLength(1);

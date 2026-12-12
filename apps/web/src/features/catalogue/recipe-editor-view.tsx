@@ -988,7 +988,7 @@ function RecipeEditorLive({
                   }
                 }}
               >
-                {m.correction_retry({}, o)}
+                {m.catalogue_retry_loading_result({}, o)}
               </Button>
             </>
           )}
@@ -1538,7 +1538,7 @@ function RecipeEditorLive({
                     {busy
                       ? m.catalogue_create_saving({}, o)
                       : pending.current
-                        ? m.correction_retry({}, o)
+                        ? m.catalogue_create_retry({}, o)
                         : m.recipe_title({}, o)}
                   </Button>
                 </CreateSubjectActions>

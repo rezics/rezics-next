@@ -205,7 +205,7 @@ export const LanguageRowRecovery: Story = {
     );
     await userEvent.click(canvas.getByRole('button', { name: m.recipe_review() }));
     const example = recipeExample();
-    await retryLanguageRecovery(canvasElement, m.recipe_title(), m.correction_retry(), observed, {
+    await retryLanguageRecovery(canvasElement, m.recipe_title(), m.catalogue_create_retry(), observed, {
       type: 'schema:Recipe',
       ...terms,
       statements: {
@@ -269,7 +269,7 @@ export const Retry: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await create(canvasElement);
     await expect(await canvas.findByText(m.catalogue_create_uncertain())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.correction_retry() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
     await expect(await canvas.findByText(m.recipe_created())).toBeVisible();
   },
 };

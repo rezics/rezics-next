@@ -639,7 +639,7 @@ test('Recipe creation and current correction share complete frames with independ
     const lockedCreateCitation = citationChange(retainedMethod);
     await reviewRecipe(a);
     await click(a, m.recipe_title());
-    await until(() => within(a).queryAllByRole('button', { name: m.correction_retry() }).length > 0);
+    await until(() => within(a).queryAllByRole('button', { name: m.catalogue_create_retry() }).length > 0);
     expect(creationCommands).toHaveLength(2);
     const sealedCreation = a.innerHTML;
     await act(async () => {
@@ -671,7 +671,7 @@ test('Recipe creation and current correction share complete frames with independ
       },
     });
     creation.setScenario('reader-unavailable');
-    await click(a, m.correction_retry());
+    await click(a, m.catalogue_create_retry());
     await until(() => a.textContent!.includes(m.catalogue_create_reader_unavailable()));
     expect(creationCommands[1]).toEqual(creationCommands[2]);
     expect(creationReplays).toEqual([false, false, true]);
@@ -679,7 +679,7 @@ test('Recipe creation and current correction share complete frames with independ
     expect(posts(creation, '/subjects')[1]).toEqual(createWrite);
     const createdCount = creation.calls.length;
     creation.setScenario('ready');
-    await click(a, m.correction_retry());
+    await click(a, m.catalogue_retry_loading_result());
     await until(() => !!within(a).queryByRole('link', { name: m.candidate_view_public() }));
     expect(creation.calls.slice(createdCount)).toEqual([
       expect.objectContaining({ method: 'GET', path: `/v1/subjects/${recipeId}`, authorization: null }),

@@ -145,7 +145,7 @@ test('Character local choices preserve exact recovery on Stay and fence abandone
     expect(label.value).toBe('Private traveler');
     expect(creates).toHaveLength(1);
     deferCreate = true;
-    await click(m.correction_retry());
+    await click(m.catalogue_create_retry());
     expect(creates[1]).toBe(creates[0]);
     await choose(m.character_choose_existing(), characterProfileId);
     await choose(m.character_choose_existing(), 'second-result');

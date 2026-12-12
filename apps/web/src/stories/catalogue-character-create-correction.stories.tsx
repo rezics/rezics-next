@@ -220,7 +220,7 @@ export const UncertainExactRetry: Story = {
     await expect(await canvas.findByText(m.correction_unavailable())).toBeVisible();
     await expect(name).toBeDisabled();
     await expect(canvas.queryByRole('region', { name: m.character_create_correction_summary() })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.correction_retry() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
     await canvas.findByRole('link', { name: m.character_correct() });
     const calls = (args.onAttempt as ReturnType<typeof observer>).mock.calls;
     await expect(calls).toHaveLength(2);
