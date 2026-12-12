@@ -288,7 +288,9 @@ test('native homonyms retain qualified Work, Release and Recording context throu
   const headings = Array.from(document.querySelectorAll('summary'), (node) => node.textContent);
   for (const kind of ['作品', 'リリース', '録音'])
     expect(headings.some((heading) => heading?.includes(kind))).toBe(true);
-  expect(text).toContain('刊行日:');
+  const dates = Array.from(document.querySelectorAll('[data-work-context-statement]'), (node) => node.textContent);
+  expect(dates).toContain('刊行日 · 2009');
+  expect(dates).toContain('刊行日 · 2010年2月');
   expect(text).toContain('2009');
   expect(text).toContain('2010年2月');
   expect(text).toContain('2011年3月');

@@ -4,6 +4,7 @@ import { SearchCoverage } from '../src/search/search-context/coverage';
 import { resultFreshness } from '../src/search/search-context/observation';
 import { searchUnavailablePage } from '../src/search/search-recovery';
 import { discoverySearchHref } from '../src/search/search-params';
+import { renderedDocument } from './support/rendered-document';
 import { m } from '../src/paraglide/messages.js';
 
 const privateOwnerIds = [
@@ -62,7 +63,8 @@ test('executed context and explicit first-page refresh preserve languages and pr
       />,
     );
     const visibleText = html.replace(/<[^>]*>/g, '');
-    expect(html).toContain('<details>');
+    const summary = renderedDocument(html).querySelector('[data-search-coverage] > details > summary');
+    expect(summary?.textContent).toContain(m.search_context_about({}, { locale }));
     expect(html).toContain('Executed');
     expect(html).toContain('fiction');
     expect(html).not.toContain('old-generation');

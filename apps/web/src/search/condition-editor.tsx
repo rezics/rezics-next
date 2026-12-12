@@ -1285,7 +1285,7 @@ function NodeEditor({
                       }}
                     >
                       <SelectTrigger {...props} className="w-full min-w-0">
-                        <SelectValue />
+                        <SelectValue>{unitText(range.unit, definition?.units ?? [])}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
