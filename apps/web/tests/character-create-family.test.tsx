@@ -95,6 +95,10 @@ test('Character creation keeps multilingual identity, initial facts, correction 
     );
     await click(m.character_add_fact());
   };
+  const retryReader = async () => {
+    const created = within(host.querySelector('[data-slot="character-created"]')!);
+    await act(async () => user.click(created.getByRole('button', { name: /retry/i })));
+  };
   const submit = async () => {
     if (canvas().queryByRole('button', { name: m.correction_retry() })) return click(m.correction_retry());
     if (canvas().queryByRole('button', { name: m.character_create() })) return click(m.character_create());
@@ -364,7 +368,7 @@ test('Character creation keeps multilingual identity, initial facts, correction 
           ),
         );
         expect(host.textContent).toContain(characterCreatedId);
-        await click(m.correction_retry());
+        await retryReader();
         expect(writes(fixture)).toHaveLength(1);
         expect(
           fixture.calls.filter((call) => call.method === 'GET' && call.path === `/v1/subjects/${characterCreatedId}`),
@@ -385,7 +389,7 @@ test('Character creation keeps multilingual identity, initial facts, correction 
     await name('Recovered traveler');
     await submit();
     await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_reader_unavailable()));
-    await click(m.correction_retry());
+    await retryReader();
     expect(readIds).toEqual([characterCreatedId]);
     expect(canvas().getByRole('link', { name: m.candidate_view_public() }).getAttribute('href')).toBe(
       `/en/subjects/${characterCreatedId}/recovered-traveler`,

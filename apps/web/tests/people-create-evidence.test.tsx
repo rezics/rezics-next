@@ -111,7 +111,7 @@ test('People creation reviews grouped evidence, copies references, and keeps typ
     await act(async () =>
       user.click(
         within(panel).getByRole('checkbox', {
-          name: definitionText(fixture.release.properties['schema:sameAs']?.labels, 'en').text,
+          name: (name: string) => name.includes('https://example.org/also'),
         }),
       ),
     );

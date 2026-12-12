@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Locator, Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -18,10 +19,10 @@ afterAll(async () => {
   await stack?.stop();
 }, 180_000);
 
-async function addPart(group: Locator, property: string, label: RegExp, value: string) {
-  await group.getByLabel('Add citation part', { exact: true }).selectOption(property);
+async function addPart(group: Locator, label: string, value: string) {
+  await chooseBrowserSelect(group.getByRole('combobox', { name: 'Add citation part', exact: true }), label);
   await group.getByRole('button', { name: 'Add', exact: true }).click();
-  const part = group.locator('div[data-statement-addition]').filter({ hasText: label }).last();
+  const part = group.locator('div[data-statement-addition]').filter({ hasText: label });
   await part.getByRole('textbox').fill(value);
 }
 
@@ -44,26 +45,31 @@ test('Person creation reviews grouped evidence, copies a reference, and retries 
   expect(journey.url).toBe(`${stack.web}/en/catalogue/people`);
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);
-  await page.locator('form').waitFor({ state: 'visible' });
-  await page.getByLabel('Type', { exact: true }).selectOption('schema:Person');
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+  await chooseBrowserSelect(page.getByRole('combobox', { name: 'Type', exact: true }), 'person');
   const token = crypto.randomUUID().slice(0, 8);
   const label = `Native evidenced person ${token}`;
-  await page.locator('#create-label-0').fill(label);
-  await page.getByRole('button', { name: /Add URL/i }).click();
-  await page.getByRole('button', { name: /Add same as/i }).click();
-  const urlRow = page.locator('fieldset[id="people-fact-schema:url"]');
-  const sameRow = page.locator('fieldset[id="people-fact-schema:sameAs"]');
-  await urlRow.getByLabel('URL', { exact: true }).first().fill(`https://example.org/person/${token}`);
-  const urlRefs = urlRow.getByRole('group', { name: /Citations 1/ });
-  await urlRefs.getByLabel('URL', { exact: true }).fill(`https://example.org/person-source/${token}`);
-  await addPart(urlRefs, 'schema:inLanguage', /language/i, 'en');
-  await sameRow.getByLabel('URL', { exact: true }).first().fill(`https://example.org/also/${token}`);
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(label);
+  await page.getByRole('button', { name: 'Add URL', exact: true }).click();
+  await page.getByRole('button', { name: 'Add exact match', exact: true }).click();
+  const urlRow = page.getByRole('group', { name: 'URL', exact: true });
+  const sameRow = page.getByRole('group', { name: 'exact match', exact: true });
+  const source = `https://example.org/person-source/${token}`;
+  await urlRow.locator('[id$="-fact"]').getByRole('textbox', { name: 'URL' }).fill(`https://example.org/person/${token}`);
+  const urlRefs = urlRow.getByRole('group', { name: 'Citations 1', exact: true });
+  await urlRefs.getByRole('textbox', { name: 'URL' }).fill(source);
+  await addPart(urlRefs, 'language', 'en');
+  await sameRow.locator('[id$="-fact"]').getByRole('textbox', { name: 'URL' }).fill(`https://example.org/also/${token}`);
+  await sameRow
+    .getByRole('group', { name: 'Citations 1', exact: true })
+    .getByRole('textbox', { name: 'URL' })
+    .fill(`https://example.org/also-source/${token}`);
   await urlRefs.getByRole('button', { name: /Reuse this reference/ }).click();
   const panel = page.locator('[data-fact-reuse]');
-  await panel.waitFor({ state: 'visible' });
-  await panel.getByRole('checkbox').first().click();
+  await panel.getByRole('checkbox', { name: /^exact match\b/ }).click();
   await panel.getByRole('button', { name: 'Copy onto selected drafts', exact: true }).click();
-  await playExpect(panel.getByText('Copied onto 1 drafts.')).toBeVisible();
+  const copy = sameRow.getByRole('group', { name: 'Citations 2', exact: true });
+  await playExpect(copy.getByRole('textbox', { name: 'URL' })).toHaveValue(source);
 
   let droppedResponse: { status: number; body: string } | undefined;
   const dropFirstCreateResponse = async (route: import('playwright').Route) => {
@@ -85,7 +91,7 @@ test('Person creation reviews grouped evidence, copies a reference, and retries 
   expect(droppedResponse?.status).toBe(200);
   await stack.syncKernelRequests();
   const created = posts(label);
-  expect(created.length).toBeGreaterThanOrEqual(2);
+  expect(created).toHaveLength(2);
   expect(created[0]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
   expect(created[1]?.idempotencyKey).toBe(created[0]?.idempotencyKey);
   expect(created[1]?.body).toBe(created[0]?.body);
@@ -95,9 +101,12 @@ test('Person creation reviews grouped evidence, copies a reference, and retries 
   };
   expect(body.type).toBe('schema:Person');
   expect(body.statements['schema:url']?.[0]?.rank ?? 'normal').toBe('normal');
-  expect(body.statements['schema:url']?.[0]?.references[0]?.parts.map((part) => part.property.id)).toEqual([
-    'schema:url',
-    'schema:inLanguage',
+  const reference = body.statements['schema:url']?.[0]?.references[0];
+  expect(reference?.parts).toEqual([
+    { property: { id: 'schema:url' }, value: { type: 'value', content: source } },
+    { property: { id: 'schema:inLanguage' }, value: { type: 'value', content: 'en' } },
   ]);
-  expect(body.statements['schema:sameAs']?.[0]?.references.length).toBeGreaterThanOrEqual(2);
+  const references = body.statements['schema:sameAs']?.[0]?.references;
+  expect(references).toHaveLength(2);
+  expect(references?.[1]).toEqual(reference);
 });

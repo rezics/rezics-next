@@ -143,7 +143,8 @@ test('Character create reviews complete evidence, reuses citations, and associat
         }),
       ),
     );
-    await act(async () => user.click(canvas.getAllByRole('checkbox')[0]!));
+    const reuse = within(host.querySelector('[data-fact-reuse]')!);
+    await act(async () => user.click(reuse.getByRole('checkbox', { name: /^URL\b/ })));
     await click(m.facts_reuse_apply());
     createMode = 'invalid';
     await click(m.character_create_review());
@@ -204,7 +205,8 @@ test('Character create reviews complete evidence, reuses citations, and associat
     });
     expect(host.querySelector('[data-slot="character-created"]')!.textContent).toContain(characterCreatedId);
     expect(host.textContent).toContain(m.catalogue_create_reader_unavailable());
-    await click(m.correction_retry());
+    const created = within(host.querySelector('[data-slot="character-created"]')!);
+    await act(async () => user.click(created.getByRole('button', { name: /retry/i })));
     expect(reads).toBe(2);
     expect(commands.at(-1)!.key).toBe(unknown!.key);
     expect(host.querySelector('[data-slot="character-associate"]')).toBeTruthy();
