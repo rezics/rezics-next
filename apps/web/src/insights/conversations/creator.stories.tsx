@@ -9,7 +9,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { sessionQueryKey } from '../../reader/lifetime/index';
 import { PageStory, type PageStoryContext } from '../../stories/page';
-import { threadLocation } from '../../threads/thread-href';
+import { threadCommentsHref, threadLocation } from '../../threads/thread-href';
 
 type AuthorPage = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['accounts']>['threads']['get']>>['data']>;
 const path = '/insights/conversations';
@@ -27,8 +27,9 @@ const current = (kind: 'exact' | 'lower-bound', value: number) => ({
   count: { kind, value },
   lastActivityAt: value ? first.createdAt : null,
 });
+const answered = { ...first, conversationActivity: current('lower-bound', 3) };
 const discussions = [
-  { ...first, conversationActivity: current('lower-bound', 3) },
+  answered,
   { ...zero, conversationActivity: current('exact', 0) },
   missing,
   { ...withheld, conversationActivity: { state: 'withheld' } },
@@ -54,11 +55,11 @@ function publicationPage(): AuthorPage {
   return {
     threads: [
       { ...today, publishedAt: start(0) },
-      { ...first, publishedAt: start(7), conversationActivity: { ...current('lower-bound', 3), lastActivityAt: null } },
+      { ...first, publishedAt: start(7), conversationActivity: { ...answered.conversationActivity, lastActivityAt: null } },
       { ...zero, publishedAt: start(7, -1), conversationActivity: current('exact', 0) },
       { ...missing, publishedAt: start(28) },
       { ...withheld, publishedAt: start(28, -1), conversationActivity: { state: 'withheld' } },
-      older,
+      { ...older, conversationActivity: current('lower-bound', 0) },
     ],
     next: null,
   };
@@ -103,6 +104,7 @@ function fixture(mode: Mode) {
   return {
     prepare,
     reads,
+    back: () => context!.router.history.back(),
     capture(value: PageStoryContext) {
       context = value;
       return () => {
@@ -162,7 +164,20 @@ function choice(page: Page, label: string) {
 async function destination(page: Page, thread: { id: string; title: string | null }) {
   const link = await page.findByRole('link', { name: thread.title! });
   await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('data-content-item-link', thread.id);
   await expect(link).toHaveAttribute('href', threadLocation(getLocale(), thread));
+  return link;
+}
+
+async function replyDestination(page: Page, thread: typeof answered | typeof review) {
+  const { kind, value } = thread.conversationActivity.count;
+  const count = new Intl.NumberFormat(getLocale()).format(value);
+  const name = m.rwreplies_count({ count: kind === 'exact' ? count : m.rw_insights_at_least({ count }) });
+  const link = await page.findByRole('link', { name });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAccessibleDescription(thread.title!);
+  await expect(link).toHaveAttribute('data-history-return-key', 'replies-' + thread.id);
+  await expect(link).toHaveAttribute('href', threadCommentsHref(threadLocation(getLocale(), thread)));
   return link;
 }
 
@@ -170,6 +185,7 @@ export const Discussions: Story = {
   play: async ({ canvasElement, loaded }) => {
     const page = await creator(canvasElement);
     for (const thread of discussions) await destination(page, thread);
+    await replyDestination(page, answered);
     await expect((loaded.source as Fixture).reads).toEqual([{ kind: 'discussion', cursor: null }]);
   },
 };
@@ -179,6 +195,7 @@ export const Reviews: Story = {
   play: async ({ canvasElement }) => {
     const page = await creator(canvasElement);
     await destination(page, review);
+    await replyDestination(page, review);
     await expect(page.queryByText(first.title)).toBeNull();
   },
 };
@@ -220,11 +237,16 @@ export const PublicationWindows: Story = {
     const locale = getLocale();
     const openings = [today, first, zero, missing, withheld, older];
     async function visible(...expected: typeof openings) {
-      const links = page
-        .queryAllByRole('link')
+      const anchors = page.queryAllByRole('link');
+      const links = anchors
+        .filter((link) => link.matches('a[data-content-item-link]'))
+        .map((link) => link.getAttribute('href'));
+      const replies = anchors
+        .filter((link) => !link.matches('a[data-content-item-link]'))
         .map((link) => link.getAttribute('href'))
         .filter((href) => href?.startsWith('/' + locale + '/threads/'));
       await expect(links.sort()).toEqual(expected.map((row) => threadLocation(locale, row)).sort());
+      await expect(replies).toEqual(expected.includes(first) ? [threadCommentsHref(threadLocation(locale, first))] : []);
       await expect(source.reads).toEqual([{ kind: 'discussion', cursor: null }]);
     }
 
@@ -239,6 +261,7 @@ export const PublicationWindows: Story = {
     await visible(withheld);
     await userEvent.selectOptions(date, 'undated');
     await visible(older);
+    await expect(page.getByText(m.rwreplies_unconfirmed())).toBeVisible();
     await userEvent.selectOptions(date, 'current28');
     await visible(first, zero, missing);
     await userEvent.click(choice(page, m.rwreplies_with()));
@@ -252,6 +275,37 @@ export const PublicationWindows: Story = {
     await visible(first, zero, missing);
     await userEvent.selectOptions(date, 'all');
     await visible(...openings);
+  },
+};
+
+export const ReadReplies: Story = {
+  tags: ['!dev', 'interaction'],
+  loaders: [load('publication')],
+  play: async ({ canvasElement, loaded }) => {
+    const page = await creator(canvasElement);
+    const source = loaded.source as Fixture;
+    const date = { name: m.rwcreatedate_filter() };
+    await userEvent.selectOptions(await page.findByRole('combobox', date), 'current28');
+    await userEvent.click(choice(page, m.rwreplies_with()));
+    const title = await destination(page, first);
+    const replies = await replyDestination(page, answered);
+    title.focus();
+    await userEvent.tab();
+    await expect(replies).toHaveFocus();
+    await expect(source.reads).toEqual([{ kind: 'discussion', cursor: null }]);
+    await userEvent.keyboard('{Enter}');
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('heading', { level: 1, name: first.title })).toBeVisible();
+    const posts = await canvas.findByRole('region', { name: m.thread_posts_heading() });
+    await waitFor(() => expect(posts).toHaveFocus());
+    source.back();
+    await canvas.findByRole('heading', { level: 1, name: m.rwcreatorreply_title() });
+    const returned = await creator(canvasElement);
+    const shortcut = await replyDestination(returned, answered);
+    await waitFor(() => expect(shortcut).toHaveFocus());
+    await expect(returned.getByRole('combobox', date)).toHaveValue('current28');
+    await expect(choice(returned, m.rwreplies_with())).toHaveAttribute('aria-pressed', 'true');
+    await destination(returned, first);
   },
 };
 
