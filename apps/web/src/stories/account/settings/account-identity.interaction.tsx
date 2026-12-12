@@ -124,6 +124,10 @@ export const accountIdentityAndSafety: Story = {
         const security = account.getByRole('link', { name: m.account_security_settings() });
         const deletion = account.getByRole('link', { name: m.settings_account_delete_continue() });
         const signOut = account.getByRole('button', { name: m.account_sign_out() });
+        await expect(security.compareDocumentPosition(signOut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        await expect(signOut.compareDocumentPosition(identity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        await expect(reload.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        await expect(summary.compareDocumentPosition(deletion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         for (const action of [continuation, reload, security, signOut, deletion, summary]) {
           const style = getComputedStyle(action);
           await expect(parseFloat(style.minHeight)).toBeGreaterThanOrEqual(44);
@@ -142,8 +146,11 @@ export const accountIdentityAndSafety: Story = {
           [deletion, m.settings_account_delete_text()],
         ] as const)
           await expect(action).toHaveAccessibleDescription(description);
-        await expect(account.getByText(m.settings_account_rename_policy())).toBeVisible();
-        await expect(account.getByText(m.settings_account_rename_confirmation())).toBeVisible();
+        await expect(account.getByText(m.rwsafetymenu_forward())).toBeVisible();
+        await expect(account.getByText(m.rwsafetymenu_confirm())).toBeVisible();
+        await expect(continuation).toHaveAccessibleDescription(
+          `@${handle} ${m.rwsafetymenu_forward()} ${m.rwsafetymenu_confirm()}`,
+        );
         const currentReads = () =>
           calls.filter(({ path }) => path.endsWith('/profile') || path === '/v1/viewerActions');
         await expect(currentReads()).toHaveLength(2);
@@ -183,18 +190,28 @@ export const accountIdentityAndSafety: Story = {
         await userEvent.click(reload);
         await waitFor(() => expect(typeof releaseRead).toBe('function'));
         await expect(reload).toBeDisabled();
+        await expect(account.getByText(m.rwsafetymenu_loading())).toBeVisible();
+        await expect(account.queryByText(m.rwsafetymenu_forward())).toBeNull();
+        await expect(account.queryByText(m.rwsafetymenu_confirm())).toBeNull();
+        await expect(security).toBeVisible();
+        await expect(signOut).toBeEnabled();
         await expect(account.queryByText(`@${handle}`)).toBeNull();
         await expect(account.queryByText(m.settings_account_reference_details())).toBeNull();
         await expect(account.queryByRole('link', { name: m.settings_account_rename_continue() })).toBeNull();
         releaseRead!();
         await account.findByText(m.settings_account_rename_failed());
+        await expect(reload).toHaveAccessibleDescription(m.settings_account_rename_failed());
         await expect(account.queryByText(`@${handle}`)).toBeNull();
         await expect(account.queryByRole('link', { name: m.settings_account_rename_continue() })).toBeNull();
         await expect(currentReads()).toHaveLength(4);
         await expect(commands()).toHaveLength(0);
         unavailable = false;
-        await userEvent.click(reload);
+        reload.focus();
+        await userEvent.keyboard('{Enter}');
         await account.findByText(`@${handle}`);
+        await waitFor(() =>
+          expect(account.getByRole('link', { name: m.settings_account_rename_continue() })).toHaveFocus(),
+        );
         await expect(currentReads()).toHaveLength(6);
         await expect(commands()).toHaveLength(0);
       },

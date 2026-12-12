@@ -10,6 +10,7 @@ import {
   LibraryBig,
   ListChecks,
   MessagesSquare,
+  RotateCcw,
   TextQuote,
 } from 'lucide-react';
 import { useId, useRef, useState, type MouseEvent } from 'react';
@@ -215,6 +216,12 @@ function EditorialLinks({ locale, signedIn }: { locale: Locale; signedIn: boolea
         <ShellPathLink className={action} href={`/${locale}/my/contexts`} path="/my/contexts">
           <LibraryBig aria-hidden="true" />
           {m.ctxw_title({}, options)}
+        </ShellPathLink>
+      )}
+      {signedIn && (
+        <ShellPathLink className={action} href={`/${locale}/my/withdrawn-proposals`} path="/my/withdrawn-proposals">
+          <RotateCcw aria-hidden="true" />
+          {m.proposal_recovery_find({}, options)}
         </ShellPathLink>
       )}
       <ShellPathLink className={action} href={`/${locale}/catalogue/definitions`} path="/catalogue/definitions">

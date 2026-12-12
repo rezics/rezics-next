@@ -15,6 +15,7 @@ import type { SessionEnv } from '../../session/client';
 import { createContextApi } from './api';
 import { contextId, directoryInput, parseAddress, parseCommand, type Failure, type Result } from './model';
 import { readSettingsInventory, settingsDigest } from './settings-api';
+import { readSubjectChoice } from './subject-choice';
 
 async function viewer(): Promise<string | Failure> {
   setResponseHeader('cache-control', 'private, no-store');
@@ -67,6 +68,24 @@ export const readContextSettings = createServerFn({ method: 'POST', strict: fals
     return typeof authorization === 'string'
       ? readSettingsInventory(kernelClient(), authorization, data.digest, data.session)
       : { kind: authorization.kind === 'denied' || authorization.kind === 'signed-out' ? 'denied' : 'unavailable' };
+  });
+
+export const readContextSubjectChoice = createServerFn({ method: 'POST', strict: false })
+  .validator((input: { id: string; context: string; locale: string; session?: string }) => {
+    const address = parseAddress(input);
+    if (
+      typeof input.context !== 'string' ||
+      !contextId.test(input.context) ||
+      !locales.some((locale) => locale === input.locale)
+    )
+      throw new Error('Invalid Context subject address');
+    return { ...address, context: input.context, locale: input.locale };
+  })
+  .handler(async ({ data }) => {
+    const authorization = await viewer();
+    return typeof authorization === 'string'
+      ? readSubjectChoice(kernelClient(), authorization, data, getRequest().signal)
+      : authorization;
   });
 
 /** The ordinary bounded suggestion reader, admitted for this Context visit's original reader. */

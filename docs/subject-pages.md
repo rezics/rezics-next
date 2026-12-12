@@ -1573,6 +1573,13 @@ Phones put the picker first. Deletion and restoration stay separate from Subject
 link back to Editorial Contexts. Catalogue entries with a validated Subject and slug also offer a return to
 that Subject. Neither path transfers permission.
 
+An admitted Subject review can return to the same tab’s original Context picker and then to the selected
+directory page. The handoff retains only the latest route coordinates and keyboard intent in memory. After
+the same session rereads the active Context, the picker makes one private, authenticated Subject read with
+that Context. Only a matching Subject and Context with a current label restore the selection. A direct visit,
+changed session, failed read or redirect leaves the picker empty. Typing or choosing another Subject takes
+precedence over a late response. No previous label, suggestion list or permission is reused.
+
 Names, policy selection and review share one creation draft across widths. The form shows pending or denied
 creation access before the name fields. A confirmed response uses the returned name when available and
 offers an explicit link to the Context before the captured policy. Opening it checks current access again.

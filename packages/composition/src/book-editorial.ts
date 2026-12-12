@@ -3,7 +3,13 @@ import Type from 'typebox';
 import type { CompositionNode, CompositionViolationCode } from './registry.ts';
 import { localizedText, NODE_ID, plainText, subjectId } from './strings.ts';
 
-export const BOOK_EDITORIAL_LIMITS = { featured: 5, daily: 31, themed: 2, guide: 7 } as const;
+export const BOOK_GUIDE_LIMITS = { chapters: 4, classics: 3 } as const;
+export const BOOK_EDITORIAL_LIMITS = {
+  featured: 5,
+  daily: 31,
+  themed: 2,
+  guide: BOOK_GUIDE_LIMITS.chapters + BOOK_GUIDE_LIMITS.classics,
+} as const;
 export type BookEditorialSection = keyof typeof BOOK_EDITORIAL_LIMITS;
 export type BookEditorialEntry = {
   id: string;
@@ -109,10 +115,10 @@ export function validateBookEditorial(
     if (section === 'guide') {
       if (item.chapterId !== undefined) {
         if (item.catalogueId === undefined) add(`${path}/catalogueId`, 'invalid');
-        if (++chapters > 4) add(path, 'limit');
+        if (++chapters > BOOK_GUIDE_LIMITS.chapters) add(path, 'limit');
       } else {
         if (item.catalogueId !== undefined) add(`${path}/chapterId`, 'invalid');
-        if (++classics > 3) add(path, 'limit');
+        if (++classics > BOOK_GUIDE_LIMITS.classics) add(path, 'limit');
       }
     } else {
       if (item.chapterId !== undefined) add(`${path}/chapterId`, 'invalid');

@@ -1,4 +1,4 @@
-import { fromPlainText, hasDocumentContent } from '@rezics/document';
+import { fromPlainText, hasDocumentContent, type DocumentNode } from '@rezics/document';
 import type { Locale } from '../paraglide/runtime.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { StudioFailure, StudioResult } from './contract';
@@ -72,6 +72,7 @@ type EditorState = {
     | 'ended';
   working: ManuscriptInput;
   snapshot: 'ready' | 'pending' | 'invalid';
+  recovery: DocumentNode | null;
   dirty: boolean;
   uploading: boolean;
   saved: ManuscriptView | null;
@@ -107,6 +108,7 @@ export class ManuscriptEditorVisit {
     phase: 'opening',
     working: blank(),
     snapshot: 'ready',
+    recovery: null,
     uploading: false,
     dirty: false,
     saved: null,
@@ -160,6 +162,7 @@ export class ManuscriptEditorVisit {
       saved: null,
       copiedFrom: null,
       working: blank(),
+      recovery: null,
       review: null,
       created: null,
       dirty: false,
@@ -260,11 +263,12 @@ export class ManuscriptEditorVisit {
     }
   }
 
-  edit = (patch: Partial<ManuscriptInput>, snapshot = this.state.snapshot) => {
+  edit = (patch: Partial<ManuscriptInput>, snapshot = this.state.snapshot, recovery = this.state.recovery) => {
     if (!this.isCurrent() || this.state.phase !== 'editing' || this.state.saved?.visibility === 'published') return;
     this.update({
       working: { ...this.state.working, ...patch },
       snapshot,
+      recovery: snapshot === 'invalid' ? recovery : null,
       dirty: true,
       acknowledged: false,
       error: this.state.error?.kind === 'stale' ? this.state.error : null,
@@ -275,14 +279,8 @@ export class ManuscriptEditorVisit {
       this.update({ uploading });
   };
   observeHistoryHead = (head: ManuscriptView, revisionId: string) => {
-    if (
-      this.isCurrent() &&
-      this.state.phase === 'editing' &&
-      this.state.saved === head &&
-      head.visibility === 'published' &&
-      head.revisionId !== revisionId
-    )
-      this.fail(stale);
+    if (!this.isCurrent() || this.state.phase !== 'editing' || this.state.saved !== head) return;
+    if (head.revisionId !== revisionId) this.fail(stale);
   };
   canCopyVersion = () => {
     const { phase, saved, dirty, snapshot, uploading, error } = this.state;

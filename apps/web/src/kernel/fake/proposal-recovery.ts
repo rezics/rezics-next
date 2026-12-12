@@ -19,7 +19,7 @@ const invalid = { status: 400, code: 'invalid_request' };
 const denied = { status: 403, code: 'forbidden' };
 
 type Recovery = {
-  loseRestoreResponse: boolean;
+  scenario: 'ready' | 'lost-response' | 'denied';
   restoreKey: string | null;
   restoreAttempts: (string | null)[];
   listSessions: (string | null)[];
@@ -27,8 +27,8 @@ type Recovery = {
 let active: { fixture: Recovery } | undefined;
 
 /** Isolate the synthetic proposal and receipts to the selected page story. */
-export function proposalRecoveryFixture(loseRestoreResponse = false) {
-  const fixture: Recovery = { loseRestoreResponse, restoreKey: null, restoreAttempts: [], listSessions: [] };
+export function proposalRecoveryFixture(scenario: Recovery['scenario'] = 'ready') {
+  const fixture: Recovery = { scenario, restoreKey: null, restoreAttempts: [], listSessions: [] };
   function install() {
     fixture.restoreKey = null;
     fixture.restoreAttempts.length = 0;
@@ -89,9 +89,11 @@ export const routes: FakeRoute[] = [
       const fixture = active?.fixture;
       if (!fixture || !ownRequest(request)) return denied;
       const session = request.headers.get('rezics-session-token');
-      if (new URL(request.url).searchParams.get('limit') !== '20' || (session !== null && session !== proposalSession))
+      const query = new URL(request.url).searchParams;
+      if (query.size !== 1 || query.get('limit') !== '20' || (session !== null && session !== proposalSession))
         return invalid;
       fixture.listSessions.push(session);
+      if (fixture.scenario === 'denied') return denied;
       return {
         status: 200,
         headers: sessionHeaders,
@@ -105,7 +107,7 @@ export const routes: FakeRoute[] = [
     path: `${candidate}/lifecycle`,
     story: ({ request }) => {
       const fixture = active?.fixture;
-      if (!fixture || !proposalRequest(request)) return denied;
+      if (!fixture || fixture.scenario === 'denied' || !proposalRequest(request)) return denied;
       if (new URL(request.url).searchParams.get('property') !== withdrawnProposal.property) return invalid;
       const restored = fixture.restoreKey !== null;
       return {
@@ -126,17 +128,18 @@ export const routes: FakeRoute[] = [
     path: `${candidate}:restoreDeleted`,
     story: async ({ request }) => {
       const mounted = active;
-      if (!mounted || !proposalRequest(request)) return denied;
+      if (!mounted) return denied;
       const { fixture } = mounted;
       const key = request.headers.get('idempotency-key');
+      fixture.restoreAttempts.push(key);
+      if (fixture.scenario === 'denied' || !proposalRequest(request)) return denied;
       const body: unknown = await request.json();
       if (active !== mounted) return denied;
-      fixture.restoreAttempts.push(key);
       if (!key || !body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 0)
         return invalid;
       if (fixture.restoreKey !== null && fixture.restoreKey !== key) return { status: 409, code: 'conflict' };
       fixture.restoreKey = key;
-      if (fixture.loseRestoreResponse && fixture.restoreAttempts.length === 1)
+      if (fixture.scenario === 'lost-response' && fixture.restoreAttempts.length === 1)
         return { status: 503, code: 'dependency_unavailable' };
       return {
         status: 200,

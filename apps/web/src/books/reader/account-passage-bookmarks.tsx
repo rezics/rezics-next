@@ -7,12 +7,18 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import {
   readAccountPassageBookmarks,
+  resolveAccountPassageBookmark,
   writeAccountPassageBookmark,
   type PassageBookmarkCommand,
   type PassageBookmarkRead,
 } from './native-passage-bookmarks';
 import type { CheckpointPosition } from './checkpoint-position';
-import { passageBookmarkNameLimit, type PassageBookmarkChapter, type PassageBookmark } from './passage-bookmarks';
+import {
+  passageBookmarkNameLimit,
+  samePassageChapter,
+  type PassageBookmarkAddress,
+  type PassageBookmarkChapter,
+} from './passage-bookmarks';
 
 type Ready = Extract<PassageBookmarkRead, { state: 'ready' }>;
 type Intent = { command: PassageBookmarkCommand; key: string; csrfToken: string };
@@ -24,6 +30,11 @@ type PassageBookmarkRequest = {
 
 export type PassageBookmarkTransport = {
   read: (request: PassageBookmarkRequest) => Promise<PassageBookmarkRead>;
+  resolve: (request: {
+    data: PassageBookmarkRequest['data'] & { id: string };
+    headers: { 'X-CSRF-Token': string };
+    signal: AbortSignal;
+  }) => ReturnType<typeof resolveAccountPassageBookmark>;
   write: (request: {
     data: PassageBookmarkRequest['data'] & { command: PassageBookmarkCommand; key: string };
     headers: { 'X-CSRF-Token': string };
@@ -33,6 +44,7 @@ export type PassageBookmarkTransport = {
 
 const nativePassageBookmarks: PassageBookmarkTransport = {
   read: readAccountPassageBookmarks,
+  resolve: resolveAccountPassageBookmark,
   write: writeAccountPassageBookmark,
 };
 
@@ -43,6 +55,7 @@ export function AccountPassageBookmarks({
   locale,
   isCurrent,
   position,
+  reopen,
   transport = nativePassageBookmarks,
 }: {
   chapter: PassageBookmarkChapter;
@@ -50,15 +63,17 @@ export function AccountPassageBookmarks({
   locale: Locale;
   isCurrent: () => boolean;
   position: CheckpointPosition;
+  reopen: (address: PassageBookmarkAddress) => void;
   transport?: PassageBookmarkTransport;
 }) {
   const [observation, setObservation] = useState<Ready | null>(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [retryIntent, setRetryIntent] = useState<Intent | null>(null);
-  const [feedback, setFeedback] = useState<'unavailable' | 'limit' | 'position' | null>(null);
+  const [feedback, setFeedback] = useState<'unavailable' | 'limit' | 'position' | 'missing' | null>(null);
   const active = useRef(false);
   const running = useRef<AbortController | null>(null);
+  const resolving = useRef<AbortController | null>(null);
   const options = { locale };
   const controls = useRef<HTMLDetailsElement>(null);
 
@@ -73,6 +88,7 @@ export function AccountPassageBookmarks({
       active.current = false;
       running.current?.abort();
       running.current = null;
+      resolving.current = null;
     };
   }, [isCurrent, viewer, locale, transport]);
 
@@ -146,20 +162,96 @@ export function AccountPassageBookmarks({
     change({ kind: 'save', name: name.trim(), position: { blockId: captured.blockId, offset: 0 } });
   }
 
-  function open(bookmark: PassageBookmark) {
+  function showPosition(address: PassageBookmarkAddress) {
     if (!isCurrent()) return;
-    if (!position.reveal(bookmark.address.documentPosition, controls.current, { focus: true })) setFeedback('position');
+    if (!position.reveal(address.documentPosition, controls.current, { focus: true })) setFeedback('position');
     else setFeedback(null);
   }
 
+  async function openElsewhere(id: string) {
+    if (!observation || !active.current || !isCurrent() || running.current) return;
+    const controller = new AbortController();
+    running.current = controller;
+    resolving.current = controller;
+    const current = () =>
+      active.current && isCurrent() && running.current === controller && !controller.signal.aborted;
+    const cancel = () => controller.abort();
+    window.addEventListener('blur', cancel);
+    document.addEventListener('pointerdown', cancel, true);
+    document.addEventListener('focusin', cancel);
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const result = await transport.resolve({
+        data: { viewer, locale, chapter, id },
+        headers: { 'X-CSRF-Token': observation.csrfToken },
+        signal: controller.signal,
+      });
+      if (!current() || !controls.current?.open) return;
+      if (
+        result.state !== 'ready' ||
+        result.address.catalogueId !== chapter.catalogueId ||
+        result.address.publicationRevisionId !== chapter.publicationRevisionId
+      )
+        return setFeedback('missing');
+      if (samePassageChapter(result.address, chapter)) showPosition(result.address);
+      else reopen(result.address);
+    } catch {
+      if (current()) setFeedback('missing');
+    } finally {
+      window.removeEventListener('blur', cancel);
+      document.removeEventListener('pointerdown', cancel, true);
+      document.removeEventListener('focusin', cancel);
+      if (running.current === controller) {
+        running.current = null;
+        resolving.current = null;
+        if (active.current && isCurrent()) setBusy(false);
+      }
+    }
+  }
+
+  function list(rows: { id: string; name: string; address?: PassageBookmarkAddress }[]) {
+    return (
+      <ul className="min-w-0 divide-y">
+        {rows.map(({ id, name, address }) => (
+          <li key={id} className="flex min-w-0 items-center justify-between gap-2 py-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-auto min-h-11 min-w-0 flex-wrap justify-start whitespace-normal wrap-anywhere text-start sm:min-h-8"
+              disabled={busy}
+              onClick={() => (address ? showPosition(address) : void openElsewhere(id))}
+            >
+              <bdi>{name}</bdi>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-11 shrink-0 sm:size-9"
+              aria-label={m.book_reader_bookmarks_remove({ name }, options)}
+              disabled={busy}
+              onClick={() => change({ kind: 'remove', id })}
+            >
+              <Trash2 aria-hidden="true" className="size-4" />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   const message =
-    feedback === 'position'
-      ? m.book_reader_bookmarks_position_unavailable({}, options)
-      : feedback === 'limit'
-        ? m.book_reader_bookmarks_limit({}, options)
-        : feedback === 'unavailable'
-          ? m.feed_action_unavailable({}, options)
-          : null;
+    feedback === 'missing'
+      ? m.arc_passage_unavailable({}, options)
+      : feedback === 'position'
+        ? m.book_reader_bookmarks_position_unavailable({}, options)
+        : feedback === 'limit'
+          ? m.book_reader_bookmarks_limit({}, options)
+          : feedback === 'unavailable'
+            ? m.feed_action_unavailable({}, options)
+            : null;
 
   return (
     <NativeDisclosure
@@ -167,6 +259,7 @@ export function AccountPassageBookmarks({
       className="max-w-full bg-background open:basis-full [&>summary]:px-1 [&>summary]:no-underline"
       onToggle={(event) => {
         if (event.currentTarget.open && !retryIntent) void request();
+        if (!event.currentTarget.open) resolving.current?.abort();
       }}
       label={
         <span className="flex min-w-0 items-center gap-2">
@@ -199,37 +292,16 @@ export function AccountPassageBookmarks({
                 {m.book_reader_bookmarks_save({}, options)}
               </Button>
             </form>
-            {observation.rows.length ? (
-              <ul className="min-w-0 divide-y">
-                {observation.rows.map((bookmark) => (
-                  <li key={bookmark.id} className="flex min-w-0 items-center justify-between gap-2 py-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-auto min-h-11 min-w-0 flex-wrap justify-start whitespace-normal wrap-anywhere text-start sm:min-h-8"
-                      disabled={busy}
-                      onClick={() => open(bookmark)}
-                    >
-                      <bdi>{bookmark.name}</bdi>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-11 shrink-0 sm:size-9"
-                      aria-label={m.book_reader_bookmarks_remove({ name: bookmark.name }, options)}
-                      disabled={busy}
-                      onClick={() => change({ kind: 'remove', id: bookmark.id })}
-                    >
-                      <Trash2 aria-hidden="true" className="size-4" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
+            {observation.rows.length ? list(observation.rows) : null}
+            {observation.elsewhere.length ? (
+              <section className="min-w-0">
+                <h3 className="text-sm font-medium">{m.arc_passage_elsewhere({}, options)}</h3>
+                {list(observation.elsewhere)}
+              </section>
+            ) : null}
+            {!observation.rows.length && !observation.elsewhere.length ? (
               <p className="text-sm text-muted-foreground">{m.book_reader_bookmarks_empty({}, options)}</p>
-            )}
+            ) : null}
           </>
         ) : null}
         {busy ? (

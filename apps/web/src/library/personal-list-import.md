@@ -8,6 +8,17 @@ Each visit binds its installed typed `libraryImports` provider methods. Native o
 matching, review, apply and retention. The visits show bounded native pages, match states and private source evidence;
 targets, released Library state and native scores require independent explicit choices, with skip and retain explicit.
 
+### Locate a row during review
+
+[Find a title on this page](personal-list-import/review-jump.tsx) searches only the displayed title strings on
+the current review page of each provider. The result number is its position in this list, so two identical
+titles still have distinct destinations. Enter moves to the first match. A separate action finds the first
+row without a recorded choice on this page, independent of the search. A recorded choice can include skipping
+a row. It implies neither complete review of every field nor application. Neither jump hides other rows, changes
+drafts or issues a request. The page owner replaces the finder when its current window or admission changes.
+
+### Review page navigation
+
 Decision: AniList, Bangumi and MAL keep eight observed predecessor coordinates plus the current coordinate in
 their existing page owners. Previous rereads the exact retained operand; First rereads native `-1` for AniList and
 Bangumi and `0` for MAL, including at the retained edge. Only a successful read changes the trail; a failed read

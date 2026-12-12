@@ -128,10 +128,11 @@ export const WithdrawAndRestore: Story = {
     expect(await region.findByText(m.contribution_deleted())).toBeTruthy();
     expect(canvas.queryByTestId('contribution-private-value')).toBeNull();
     expect(region.getByText(m.contribution_subject_available())).toBeTruthy();
-    const settings = await region.findByRole('link', { name: m.rwproposallife_settings() });
-    await expect(settings).toHaveAttribute('href', `/${getLocale()}/settings#account`);
-    const guidance = m.rwproposallife_deadline({ action: m.proposal_recovery_find() });
+    const recovery = await region.findByRole('link', { name: m.proposal_recovery_find() });
+    await expect(recovery).toHaveAttribute('href', `/${getLocale()}/my/withdrawn-proposals`);
+    const guidance = m.rwlifecyclepath_match();
     await expect(region.getByText(guidance, { normalizer: (text) => text })).toBeVisible();
+    await expect(recovery).toHaveAccessibleDescription(guidance);
     const reference = region.getByText(m.catalogue_statement_id());
     await userEvent.click(reference);
     const statementId = region.getByRole('code');
@@ -139,10 +140,10 @@ export const WithdrawAndRestore: Story = {
     statementId.focus();
     await expect(statementId).toHaveFocus();
     await userEvent.tab();
-    await expect(settings).toHaveFocus();
+    await expect(recovery).toHaveFocus();
     await restore(canvasElement, region);
     expect(await region.findByText(m.contribution_restored())).toBeTruthy();
-    expect(region.queryByRole('link', { name: m.rwproposallife_settings() })).toBeNull();
+    expect(region.queryByRole('link', { name: m.proposal_recovery_find() })).toBeNull();
     expect(region.getByText(m.contribution_unselected())).toBeTruthy();
     expect(canvas.queryByTestId('contribution-private-value')).toBeNull();
   },
@@ -152,6 +153,7 @@ export const Denied: Story = {
   play: async ({ canvasElement }) => {
     const { canvas, region } = await withdraw(canvasElement);
     expect(await region.findByText(m.contribution_denied())).toBeTruthy();
+    expect(region.queryByRole('link', { name: m.proposal_recovery_find() })).toBeNull();
     expect(canvas.queryByTestId('contribution-private-value')).toBeNull();
     expect(region.queryByRole('button', { name: m.contribution_restore() })).toBeNull();
   },
@@ -162,6 +164,7 @@ export const Expired: Story = {
     const { region } = await withdraw(canvasElement);
     await restore(canvasElement, region);
     expect(await region.findByRole('alert')).toHaveTextContent(m.contribution_conflict());
+    expect(region.queryByRole('link', { name: m.proposal_recovery_find() })).toBeNull();
     expect(region.queryByRole('button', { name: m.contribution_restore() })).toBeNull();
     expect(region.queryByRole('button', { name: m.contribution_retry() })).toBeNull();
   },
@@ -178,6 +181,7 @@ export const Unavailable: Story = {
   play: async ({ canvasElement }) => {
     const { region } = await withdraw(canvasElement);
     expect(await region.findByText(m.contribution_unavailable())).toBeTruthy();
+    expect(region.queryByRole('link', { name: m.proposal_recovery_find() })).toBeNull();
     expect(region.queryByText(m.contribution_deleted())).toBeNull();
   },
 };
@@ -185,8 +189,14 @@ export const UncertainRetry: Story = {
   args: { scenario: 'uncertain' },
   play: async ({ canvasElement }) => {
     const { region } = await withdraw(canvasElement);
-    await userEvent.click(await region.findByRole('button', { name: m.contribution_retry() }));
+    const retry = await region.findByRole('button', { name: m.contribution_retry() });
+    expect(region.queryByRole('link', { name: m.proposal_recovery_find() })).toBeNull();
+    await userEvent.click(retry);
     expect(await region.findByText(m.contribution_deleted())).toBeTruthy();
+    await expect(await region.findByRole('link', { name: m.proposal_recovery_find() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/my/withdrawn-proposals`,
+    );
   },
 };
 export const Loading: Story = {

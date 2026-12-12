@@ -181,12 +181,14 @@ function ChapterLocation({
   visit,
   outline,
   locale,
+  moveId,
   onOpen,
 }: {
   change: ChangedChapter;
   visit: HostedDraftPointVisit;
   outline: HostedOutlineWindow;
   locale: Locale;
+  moveId: string | undefined;
   onOpen: ((occurrenceId: string, opener: HTMLButtonElement) => void) | undefined;
 }) {
   const page = useSyncExternalStore(outline.subscribe, outline.snapshot, outline.snapshot);
@@ -235,6 +237,14 @@ function ChapterLocation({
                 onClick={(event) => onOpen(result.occurrenceId, event.currentTarget)}
               >
                 {m.studio_book_edit_chapter({ title: result.title }, options)}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                aria-pressed={moveId === result.occurrenceId}
+                onClick={() => visit.observe(result.occurrenceId, 'move')}
+              >
+                {m.studio_draft_point_use_move({ title: result.title }, options)}
               </Button>
             </div>
           ) : null}
@@ -309,6 +319,7 @@ function HostedDraftPointWorkspace({
             visit={visit}
             outline={state.outline}
             locale={locale}
+            moveId={state.choice.move?.item.occurrenceId}
             onOpen={acknowledged ? undefined : openChapter}
           />
         ) : null}

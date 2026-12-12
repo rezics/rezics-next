@@ -108,6 +108,7 @@ export {
 
 export {
   BOOK_EDITORIAL_LIMITS,
+  BOOK_GUIDE_LIMITS,
   selectBookEditorial,
   validateBookEditorial,
   type BookEditorialSection,

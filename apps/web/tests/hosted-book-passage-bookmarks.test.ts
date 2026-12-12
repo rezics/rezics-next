@@ -5,7 +5,12 @@ import { createCheckpointPosition, matchesCheckpointChapter } from '../src/books
 import { createPassageReopen } from '../src/books/reader/passage-reopen';
 import { createIllustrativeHostedBook } from '../src/books/reader/illustrative-source';
 import { quotationSha256 } from '../src/knowledge/quotation-location';
-import { passageBookmarkChapterOf, readChapterPassageBookmarks } from '../src/books/reader/passage-bookmarks';
+import {
+  passageBookmarkChapterOf,
+  passageBookmarkList,
+  readChapterPassageBookmarks,
+  readEditionPassageBookmarks,
+} from '../src/books/reader/passage-bookmarks';
 import type { BookChapterAddress, BookChapterPage } from '../src/books/reader/source';
 
 const id = (value: number) => `00000000-0000-7000-8000-${String(value).padStart(12, '0')}`;
@@ -36,7 +41,13 @@ test('reader-private bookmark rows stay bound to the exact released chapter and 
   ]) {
     const neighbor = { ...bookmark, id: id(7), address: { ...bookmark.address, ...changed } };
     expect(readChapterPassageBookmarks({ ...body, rows: [neighbor, bookmark] }, chapter)).toEqual([bookmark]);
+    const edition = readEditionPassageBookmarks({ ...body, rows: [neighbor, bookmark] }, chapter);
+    expect(edition && passageBookmarkList(edition, chapter)).toEqual({
+      rows: [bookmark],
+      elsewhere: [{ id: neighbor.id, name: neighbor.name }],
+    });
   }
+  expect(readEditionPassageBookmarks({ ...body, rows: [bookmark, bookmark] }, chapter)).toBeNull();
   expect(readChapterPassageBookmarks(body, { ...chapter, publicationRevisionId: id(10) })).toBeNull();
   expect(readChapterPassageBookmarks(body, { ...chapter, catalogueId: id(10) })).toBeNull();
   expect(

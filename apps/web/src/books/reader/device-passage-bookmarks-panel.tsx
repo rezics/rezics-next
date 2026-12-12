@@ -1,12 +1,13 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { MonitorSmartphone, ChevronDown, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { quotationLengthLimit, type QuotationMatch } from '../../knowledge/quotation-location';
 import type { ReaderPassagePosition } from './checkpoint-position';
+import { revealPassage } from './passage-destination';
 import {
   devicePassageBookmarks,
   type DevicePassageAddress,
@@ -26,7 +27,6 @@ export function DevicePassageBookmarks({
   isCurrent,
   position,
   reopen,
-  takeReopen,
 }: {
   chapter: PassageBookmarkChapter;
   page: BookChapterPage;
@@ -35,7 +35,6 @@ export function DevicePassageBookmarks({
   isCurrent: () => boolean;
   position: ReaderPassagePosition;
   reopen: (address: DevicePassageAddress) => void;
-  takeReopen: () => DevicePassageAddress | undefined;
 }) {
   const [rows, setRows] = useState<DevicePassageBookmark[]>([]);
   const [name, setName] = useState('');
@@ -60,28 +59,12 @@ export function DevicePassageBookmarks({
     };
   }, [isCurrent, viewer]);
 
-  const reveal = useCallback(
-    async (address: DevicePassageAddress) => {
-      const state = address.quotation
-        ? (await position.revealQuotation(address.documentPosition.blockId, address.quotation, controls.current)).state
-        : position.reveal(address.documentPosition, controls.current, { focus: true })
-          ? 'opened'
-          : 'unavailable';
-      if (!isCurrent() || state === 'retired') return;
-      if (state === 'opened' && address.quotation && controls.current) controls.current.open = false;
-      setFeedback(state === 'opened' ? null : 'position');
-    },
-    [isCurrent, position],
-  );
-
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      if (!isCurrent()) return;
-      const address = takeReopen();
-      if (address) void reveal(address);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [isCurrent, reveal, takeReopen]);
+  async function reveal(address: DevicePassageAddress) {
+    const state = await revealPassage(position, address, controls.current);
+    if (!isCurrent() || state === 'retired') return;
+    if (state === 'opened' && address.quotation && controls.current) controls.current.open = false;
+    setFeedback(state === 'opened' ? null : 'position');
+  }
 
   async function access(edit?: DevicePassageChange | (() => Promise<DevicePassageChange | null | undefined>)) {
     if (!isCurrent() || request.current) return;

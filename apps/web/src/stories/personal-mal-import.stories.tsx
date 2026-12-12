@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PersonalMalImportPage } from '../library/personal-mal-import/page';
@@ -328,5 +328,41 @@ export const XmlIntakeAndReview: Story = {
       'href',
       expect.stringMatching(/\/library$/),
     );
+  },
+};
+
+export const JumpPastRecordedSkip: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.upload(
+      await canvas.findByLabelText(m.library_mal_file_label()),
+      new File([xml], 'animelist.xml', { type: 'text/xml' }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.library_mal_upload() }));
+    const first = await canvas.findByRole('heading', { level: 3, name: 'A Place Further Than the Universe' });
+    const second = canvas.getByRole('heading', {
+      level: 3,
+      name: 'The Tatami Galaxy — festival screening with commentary and restored subtitles',
+    });
+    const row = within(first.closest('li')!);
+    const find = canvas.getByRole('searchbox', { name: m.rwimportjump_find() });
+    await userEvent.type(find, 'Tatami');
+    const skip = row.getByRole('checkbox', { name: m.library_mal_skip_row() });
+    await userEvent.click(skip);
+    await expect(find).toHaveValue('Tatami');
+    await expect(canvas.getByText(m.rw_portability_reviewed({ count: 0 }))).toBeVisible();
+    await userEvent.clear(find);
+    const jump = async () => {
+      canvas.getByRole('button', { name: m.rwimportjump_next() }).focus();
+      await userEvent.keyboard('{Enter}');
+    };
+    await jump();
+    await waitFor(() => expect(first).toHaveFocus());
+    await expect(skip).toBeChecked();
+    await userEvent.click(row.getByRole('button', { name: m.library_mal_save_review() }));
+    await expect(await canvas.findByText(m.rw_portability_reviewed({ count: 1 }))).toBeVisible();
+    await jump();
+    await waitFor(() => expect(second).toHaveFocus());
+    await expect(skip).toBeChecked();
   },
 };

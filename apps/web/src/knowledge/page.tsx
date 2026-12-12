@@ -1,5 +1,8 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { blockCitationOptions } from './block-citation-options';
 import { KnowledgeDetails, knowledgeControl, knowledgeLink } from './workspace';
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { KnowledgeReferenceBody } from './reference-view';
@@ -9,7 +12,6 @@ import { PageHeading } from '../shell/page-heading';
 import { subjectHref } from '../subject/subject-href';
 import {
   copyKnowledgeCitation,
-  knowledgeCitationHref,
   knowledgeExactHref,
   knowledgeLiveHref,
   type KnowledgeCitationClipboard,
@@ -57,10 +59,12 @@ function controlClass(extra = '') {
 
 function KnowledgeCitation({
   href,
+  block = false,
   origin,
   clipboard,
 }: {
   href: string;
+  block?: boolean;
   origin?: string | undefined;
   clipboard?: KnowledgeCitationClipboard | null | undefined;
 }) {
@@ -69,6 +73,7 @@ function KnowledgeCitation({
   const attempt = useRef(0);
   const [result, setResult] = useState<KnowledgeCitationCopyResult | null>(null);
   const destination = citationUrl(origin, href);
+  const label = block ? m.knowledge_block_citation_link() : m.knowledge_citation_label();
 
   useLayoutEffect(() => {
     attempt.current += 1;
@@ -78,17 +83,23 @@ function KnowledgeCitation({
   async function copy() {
     const current = ++attempt.current;
     setResult(null);
-    const next = await copyKnowledgeCitation(
-      destination,
-      clipboard === undefined && typeof navigator !== 'undefined' ? navigator.clipboard : clipboard,
-    );
+    let next: KnowledgeCitationCopyResult;
+    try {
+      next = await copyKnowledgeCitation(
+        destination,
+        clipboard === undefined && typeof navigator !== 'undefined' ? navigator.clipboard : clipboard,
+      );
+    } catch {
+      // Some browsers deny access to the clipboard property itself.
+      next = 'unavailable';
+    }
     if (attempt.current === current) setResult(next);
   }
 
   return (
     <section className="min-w-0 space-y-3" aria-labelledby={statusId}>
       <h2 id={statusId} className="text-sm font-medium text-foreground">
-        {m.knowledge_citation_label()}
+        {label}
       </h2>
       <a
         href={href}
@@ -98,7 +109,7 @@ function KnowledgeCitation({
       </a>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="outline" className={controlClass()} onClick={() => void copy()}>
-          {m.knowledge_citation_copy()}
+          {block ? m.knowledge_block_citation_copy() : m.knowledge_citation_copy()}
         </Button>
       </div>
       {result === 'success' ? (
@@ -112,7 +123,7 @@ function KnowledgeCitation({
             {result === 'denied' ? m.knowledge_citation_copy_denied() : m.knowledge_citation_copy_unavailable()}
           </p>
           <label htmlFor={fieldId} className="block text-sm">
-            {m.knowledge_citation_label()}
+            {label}
           </label>
           <Input
             id={fieldId}
@@ -127,6 +138,70 @@ function KnowledgeCitation({
         </div>
       ) : null}
     </section>
+  );
+}
+
+function BlockCitation({
+  region,
+  document,
+  locale,
+  clipboard,
+}: {
+  region: RefObject<HTMLDivElement | null>;
+  document: KnowledgePublicDocument;
+  locale: string;
+  clipboard: KnowledgeCitationClipboard | null | undefined;
+}) {
+  const selectId = useId();
+  const [options, setOptions] = useState<ReturnType<typeof blockCitationOptions> | null>(null);
+  const [selected, setSelected] = useState('');
+  const blockId = options?.find((option) => option.id === selected)?.id;
+  return (
+    <NativeDisclosure
+      label={m.knowledge_block_citation_heading()}
+      onToggle={(event) => {
+        setSelected('');
+        setOptions(event.currentTarget.open && region.current ? blockCitationOptions(region.current, document) : null);
+      }}
+    >
+      {options?.length ? (
+        <div className="min-w-0 space-y-3">
+          <label htmlFor={selectId} className="block text-sm font-medium">
+            {m.knowledge_block_citation_choose()}
+          </label>
+          <NativeSelect
+            id={selectId}
+            className="w-full max-w-full [&_select]:min-h-11"
+            value={selected}
+            onChange={(event) => setSelected(event.currentTarget.value)}
+          >
+            <NativeSelectOption value="">—</NativeSelectOption>
+            {options.map(({ id, label }, index) => (
+              <NativeSelectOption key={id} value={id} dir="auto">
+                {index + 1}. {label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          {blockId ? (
+            <KnowledgeCitation
+              key={blockId}
+              block
+              href={knowledgeExactHref(locale, document.documentId, document.revisionId, {
+                sha256: document.sourceSha256,
+                blockId,
+                publicationId: document.publicationId,
+              })}
+              origin={window.location.origin}
+              clipboard={clipboard}
+            />
+          ) : null}
+        </div>
+      ) : options ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.knowledge_block_citation_empty()}
+        </p>
+      ) : null}
+    </NativeDisclosure>
   );
 }
 
@@ -166,9 +241,11 @@ export function KnowledgeDocumentPage({
   const subject = document ? subjectHref({ id: document.subjectId, label: '' }, locale) : null;
   const liveHref = knowledgeLiveHref(locale, request.documentId);
   const exactHref = document
-    ? request.citation
-      ? knowledgeExactHref(locale, document.documentId, document.revisionId, request.citation)
-      : knowledgeCitationHref(locale, document)
+    ? knowledgeExactHref(locale, document.documentId, document.revisionId, {
+        sha256: document.sourceSha256,
+        publicationId: document.publicationId,
+        ...(blockId !== undefined ? { blockId } : {}),
+      })
     : request.revisionId
       ? knowledgeExactHref(locale, request.documentId, request.revisionId)
       : liveHref;
@@ -282,6 +359,13 @@ export function KnowledgeDocumentPage({
           </KnowledgeDetails>
           <div className="min-w-0 border-t border-border pt-6">
             <KnowledgeCitation href={exactHref} origin={origin} clipboard={clipboard} />
+            <BlockCitation
+              key={JSON.stringify([exactHref, document.publicationId, document.sourceSha256, document.sha256])}
+              region={body}
+              document={document}
+              locale={locale}
+              clipboard={clipboard}
+            />
           </div>
           {transfer?.(document, () => setLostPage(page))}
           {exact ? (

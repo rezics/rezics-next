@@ -11,6 +11,7 @@ import type { ComponentConfig, Config, Field } from '@puckeditor/core';
 import { m } from '../../paraglide/messages.js';
 import { bookReference } from './book-reference-field';
 import { presentationMessageOptions } from './curate-view-editor-messages';
+import { typeListItems } from './type-list-field';
 
 type Schema = {
   '~kind'?: string;
@@ -154,7 +155,9 @@ function fieldFor(schema: Schema, component: string, prop: string, locale = 'en'
   if (curieArray(schema)) {
     return {
       type: 'array',
-      arrayFields: { value: { type: 'text' } },
+      ...(component === 'TypeList' && prop === 'types'
+        ? typeListItems(locale)
+        : { arrayFields: { value: { type: 'text' } } }),
       ...(schema.minItems !== undefined ? { min: schema.minItems } : {}),
       ...(schema.maxItems !== undefined ? { max: schema.maxItems } : {}),
       defaultItemProps: { value: 'schema:name' },

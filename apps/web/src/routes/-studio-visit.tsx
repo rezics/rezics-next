@@ -50,6 +50,7 @@ import { hostedReleaseActivationTransport } from '../studio/hosted-release-activ
 import { HostedBookImportEntry, HostedBookImportLink } from '../studio/hosted-import-entry';
 import { sameHostedViewer } from '../studio/hosted-contract';
 import { hostedOwnerBookHref } from '../studio/hosted-inventory';
+import { HostedWithdrawalEntry } from '../studio/hosted-withdrawal-entry';
 import { StudioMessage, StudioPreparing } from './-studio-state';
 import type { StudioSearch } from './studio';
 
@@ -698,6 +699,14 @@ function BookStudioVisit({
     );
   }
   if (!opened) return <StudioPreparing />;
+  const recovery = (
+    <>
+      <Button type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
+        {m.studio_books_retry({}, { locale })}
+      </Button>
+      {error?.kind === 'unavailable' ? <BookPublicationTools owner={opened} locale={locale} bounded /> : null}
+    </>
+  );
   return (
     <StudioCanvas>
       {opened.item.threadId === null && source && csrfToken && opened.viewer.accountId === accountId ? (
@@ -709,12 +718,13 @@ function BookStudioVisit({
         <StudioWorkspace {...result.value} publicationTools={<BookPublicationTools owner={opened} locale={locale} />} />
       ) : (
         <StudioMessage message={result.error.message}>
-          <Button type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
-            {m.studio_books_retry({}, { locale })}
-          </Button>
-          {result.error.kind === 'unavailable' ? (
-            <BookPublicationTools owner={opened} locale={locale} bounded />
-          ) : null}
+          {result.error.kind === 'unavailable' && source && csrfToken && opened.viewer.accountId === accountId ? (
+            <HostedWithdrawalEntry owner={opened} source={source} csrfToken={csrfToken} locale={locale}>
+              {recovery}
+            </HostedWithdrawalEntry>
+          ) : (
+            recovery
+          )}
         </StudioMessage>
       )}
     </StudioCanvas>

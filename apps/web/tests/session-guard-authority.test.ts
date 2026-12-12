@@ -21,8 +21,15 @@ function client() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });
 }
 
+test('the private proposal list belongs to its reader from the initial page read', () => {
+  expect(isSignedInPath('/my/withdrawn-proposals')).toBe(true);
+  expect(isSignedInPath('/zh-Hant/my/withdrawn-proposals/')).toBe(true);
+  expect(isSignedInPath('/catalogue')).toBe(false);
+  expect(isSignedInPath('/my/withdrawn-proposals/public')).toBe(false);
+});
+
 test('studio and Realm insights are private from the first localized page read', () => {
-  for (const path of ['studio', 'realms/one', 'participation/one']) {
+  for (const path of ['studio', 'conversations', 'realms/one', 'participation/one']) {
     expect(isSignedInPath(`/insights/${path}`)).toBe(true);
     expect(isSignedInPath(`/zh-Hant/insights/${path}`)).toBe(true);
   }

@@ -10,13 +10,13 @@ import {
   type ReactNode,
 } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { LogOut, ShieldCheck } from 'lucide-react';
 import {
   ContentSection,
   ContentSectionBody,
   ContentSectionHeader,
   ContentSectionTitle,
 } from '@rezics/ui/content-section';
-import { Separator } from '@rezics/ui/shadcn/separator';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import type { SettingsPrompt } from './ports/content';
@@ -220,15 +220,16 @@ function CurrentAccountSafety(props: Extract<AccountSafetyProps, { state: 'signe
   );
 }
 
+const accountRow = 'grid min-w-0 grid-cols-1 items-center gap-2 @lg:grid-cols-[minmax(0,1fr)_15rem] @lg:gap-x-6';
+const actionClass = 'h-auto min-h-11 w-full min-w-0 max-w-full whitespace-normal text-center [overflow-wrap:anywhere]';
+
 /** Native document submission has no in-page success receipt. Recovery never resubmits it. */
 function AccountSignOut({
   props,
   id,
-  actionClass,
 }: {
   props: Extract<AccountSafetyProps, { state: 'signed-in' }>;
   id: string;
-  actionClass: string;
 }) {
   const navigation = useSettingsNavigationOwner();
   const [phase, setPhase] = useState<'idle' | 'csrf' | 'failed' | 'uncertain'>('idle');
@@ -273,14 +274,14 @@ function AccountSignOut({
     target?.focus();
   }, [recovering, phase, isCurrent]);
   return (
-    <div className="min-w-0 space-y-4">
+    <div className={cn(accountRow, 'border-t border-border pt-4')}>
       <p id={`${id}-sign-out`} className="text-sm text-muted-foreground">
         {m.settings_account_sign_out_text()}
       </p>
       <form
         method="post"
         action="/auth/sign-out"
-        className="m-0"
+        className="m-0 min-w-0"
         onSubmit={(event) => {
           event.preventDefault();
           if (!isCurrent()) return;
@@ -310,11 +311,12 @@ function AccountSignOut({
           disabled={unavailable || phase !== 'idle' || recovering}
           aria-describedby={`${id}-sign-out${unavailable || phase !== 'idle' ? ` ${id}-csrf` : ''}`}
         >
+          <LogOut aria-hidden="true" />
           {m.account_sign_out()}
         </Button>
       </form>
       {unavailable || phase !== 'idle' ? (
-        <div className="space-y-2" aria-busy={recovering}>
+        <div className={cn(accountRow, 'col-span-full')} aria-busy={recovering}>
           <p id={`${id}-csrf`} role="status" className="text-sm text-muted-foreground">
             {unavailable
               ? m.settings_account_csrf_unavailable()
@@ -357,18 +359,6 @@ export function AccountSafetyCard(props: AccountSafetyProps) {
   const links = props.state === 'signed-in' ? accountSafetyLinks(props.securityHref) : null;
   const isCurrent = props.state === 'signed-in' ? (props.isCurrent ?? alwaysCurrent) : alwaysCurrent;
   const navigationGuard = managedNavigationGuard(isCurrent);
-  const renameReload = useRef<HTMLButtonElement>(null);
-  const restoreRenameFocus = useRef(false);
-  useLayoutEffect(() => {
-    if (read?.loading || !restoreRenameFocus.current) return;
-    restoreRenameFocus.current = false;
-    if (!isCurrent()) return;
-    const active = document.activeElement;
-    if (active !== document.body && active !== renameReload.current) return;
-    renameReload.current?.focus();
-  }, [read?.loading, isCurrent]);
-  const actionClass =
-    'h-auto w-full min-w-0 max-w-full whitespace-normal text-center [overflow-wrap:anywhere] sm:max-w-sm min-h-11';
   return (
     <ContentSection className="min-w-0 max-w-full">
       <ContentSectionHeader>
@@ -377,7 +367,7 @@ export function AccountSafetyCard(props: AccountSafetyProps) {
         </ContentSectionTitle>
       </ContentSectionHeader>
       <ContentSectionBody
-        className="min-w-0 max-w-full space-y-4 [overflow-wrap:anywhere] sm:space-y-5"
+        className="@container min-w-0 max-w-full space-y-4 [overflow-wrap:anywhere] sm:space-y-5"
         onClickCapture={navigationGuard}
         onAuxClickCapture={navigationGuard}
       >
@@ -388,68 +378,44 @@ export function AccountSafetyCard(props: AccountSafetyProps) {
           </div>
         ) : (
           <>
-            <div className="min-w-0">
-              <div className="min-w-0 space-y-4 sm:max-w-sm">
-                <AccountRenameLink
-                  context={isCurrent() ? (props.renameAccount ?? null) : null}
-                  loading={read?.loading ?? false}
-                  failure={isCurrent() ? failure : undefined}
-                />
-                {props.renameRead ? (
-                  <div aria-busy={props.renameRead.loading} className="space-y-2">
-                    <Button
-                      ref={renameReload}
-                      type="button"
-                      variant="outline"
-                      className={actionClass}
-                      disabled={props.renameRead.loading || waiting}
-                      aria-describedby={waiting ? `${id}-rename-wait` : undefined}
-                      onClick={(event) => {
-                        restoreRenameFocus.current = event.detail === 0;
-                        if (isCurrent() && (read?.isCurrent?.() ?? true)) props.renameRead?.reload();
-                      }}
-                      aria-label={`${m.settings_reload()}: ${m.settings_account_rename_heading()}`}
-                    >
-                      {m.settings_reload()}
-                    </Button>
-                    {waiting ? (
-                      <p id={`${id}-rename-wait`} role="status" className="text-sm text-muted-foreground">
-                        {m.settings_retry_wait()}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            </div>
-            <div className="min-w-0 space-y-3 border-t border-border pt-4">
-              <p id={`${id}-security`} className="text-sm text-muted-foreground">
-                {m.settings_account_safety_text()}
-              </p>
-              {links ? (
+            {links ? (
+              <div className={accountRow}>
+                <p id={`${id}-security`} className="text-sm text-muted-foreground">
+                  {m.settings_account_safety_text()}
+                </p>
                 <a
                   href={links.security}
                   referrerPolicy="no-referrer"
                   aria-describedby={`${id}-security`}
-                  className={cn(buttonVariants({ variant: 'outline' }), actionClass)}
+                  className={cn(buttonVariants(), actionClass)}
                 >
+                  <ShieldCheck aria-hidden="true" />
                   {m.account_security_settings()}
                 </a>
-              ) : (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {m.settings_account_auth_unavailable()}
-                </p>
-              )}
-            </div>
-            {props.children}
-            <div className="min-w-0 border-t border-border pt-4">
-              <AccountSignOut props={props} id={id} actionClass={actionClass} />
-            </div>
-            <Separator />
-            <div className="min-w-0 space-y-3 rounded-md border border-destructive/40 bg-destructive/5 p-4 sm:p-5">
-              <h3 className="font-medium">{m.settings_account_delete_heading()}</h3>
-              <p id={`${id}-deletion`} className="text-sm text-muted-foreground">
-                {m.settings_account_delete_text()}
+              </div>
+            ) : (
+              <p role="status" className="text-sm text-muted-foreground">
+                {m.settings_account_auth_unavailable()}
               </p>
+            )}
+            <AccountSignOut props={props} id={id} />
+            <AccountRenameLink
+              className={cn(accountRow, 'items-start border-t border-border pt-4')}
+              context={isCurrent() ? (props.renameAccount ?? null) : null}
+              loading={read?.loading ?? false}
+              failure={isCurrent() ? failure : undefined}
+              waiting={waiting}
+              isCurrent={() => isCurrent() && (read?.isCurrent?.() ?? true)}
+              reload={read?.reload}
+            />
+            {props.children}
+            <div className={cn(accountRow, 'border-t border-destructive/40 pt-5')}>
+              <div className="min-w-0 space-y-1">
+                <h3 className="font-semibold text-destructive">{m.settings_account_delete_heading()}</h3>
+                <p id={`${id}-deletion`} className="text-sm text-muted-foreground">
+                  {m.settings_account_delete_text()}
+                </p>
+              </div>
               {links ? (
                 <a
                   href={links.deletion}

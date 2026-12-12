@@ -127,6 +127,7 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
     [focus, visit, locale],
   );
   useLayoutEffect(() => {
+    if (state.kind !== 'ready') selectedTrigger.current = null;
     const destination = pending.current;
     if (!destination || state.kind === 'loading') return;
     if (destination === 'outline' && state.kind === 'ready' && state.selection.kind === 'loading') return;
@@ -226,6 +227,16 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
             </p>
           )}
           <div className="studio-action-row">
+            {state.hasPrevious ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto min-h-7 max-w-full whitespace-normal"
+                onClick={(event) => move(event, visit.previous, 'page')}
+              >
+                {m.studio_revision_previous({}, options)}
+              </Button>
+            ) : null}
             {state.page.nextCursor !== null ? (
               <Button
                 type="button"
@@ -300,6 +311,7 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
               <HistorySelection
                 selection={state.selection}
                 onRetry={(event) => move(event, visit.retryOutline, 'outline')}
+                onPrevious={(event) => move(event, visit.previousOutline, 'outline')}
                 onNext={(event) => move(event, visit.nextOutline, 'outline')}
               />
             </section>
@@ -363,10 +375,12 @@ function NativeTimestamp({ entry }: { entry: HostedHistoryEntry }) {
 function HistorySelection({
   selection,
   onRetry,
+  onPrevious,
   onNext,
 }: {
   selection: HostedHistorySelection;
   onRetry: (event: MouseEvent<HTMLButtonElement>) => void;
+  onPrevious: (event: MouseEvent<HTMLButtonElement>) => void;
   onNext: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   const options = { locale: getLocale() };
@@ -399,6 +413,16 @@ function HistorySelection({
             : m.studio_book_history_outline_empty({}, options)}
         </p>
       )}
+      {selection.hasPrevious ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-auto min-h-7 max-w-full whitespace-normal"
+          onClick={onPrevious}
+        >
+          {m.own_drafts_previous({}, options)}
+        </Button>
+      ) : null}
       {page.nextCursor !== null ? (
         <Button
           type="button"

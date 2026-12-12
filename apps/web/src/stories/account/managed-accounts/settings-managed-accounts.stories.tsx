@@ -113,14 +113,14 @@ function SettingsExample({ recovery = false, longRecovery = false }: { recovery?
   );
 }
 const meta = {
-  title: 'Account/Managed Accounts/Settings Managed Accounts',
+  title: 'Account/Managed Accounts/Settings Inventory Component',
   id: 'pages-account-settings-managed-accounts',
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'Isolated inventory reader with illustrative responses for recovery, paging and long identities. Personal Settings links to the Accounts directory.',
+          'Component coverage in an illustrative Settings shell. The live directory is /accounts. These examples exercise session changes, independent paging and recovery with supplied account data.',
       },
     },
   },
@@ -137,9 +137,14 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const account = within(await within(canvasElement).findByRole('main'));
     await account.findByRole('list', { name: m.managed_your_account() });
+    const title = account.getByRole('heading', { level: 2, name: m.managed_title() });
+    const refresh = within(title.closest('header')!).getByRole('button', { name: m.managed_refresh() });
+    await expect(refresh).toBeEnabled();
+    await expect(refresh).toHaveAccessibleDescription(m.managed_title());
     await expect(account.queryByRole('link', { name: m.account_security_settings() })).toBeNull();
     await expect(account.getByRole('heading', { level: 4, name: 'Independent Reading Group' })).toBeVisible();
-    const group = account.getByRole('link', { name: 'Independent Reading Group' });
+    const group = account.getByRole('link', { name: `Independent Reading Group · ${m.rw_account_details()}` });
+    await expect(within(group.closest('li')!).getByText(m.rw_account_details())).toBeVisible();
     await expect(group).toHaveAttribute(
       'href',
       `/${getLocale()}/settings?panel=compact&managedAccount=019a0000-0000-7000-8000-000000000003#account`,
@@ -147,9 +152,14 @@ export const Default: Story = {
     const restricted = account.getByRole('heading', { level: 4, name: 'Archive Volunteers' }).closest('li');
     if (!restricted) throw new Error('Missing organization row');
     await expect(within(restricted).queryByRole('link')).toBeNull();
-    await expect(within(restricted).getByText(m.settings_managed_navigation_unavailable())).toBeVisible();
+    await expect(within(restricted).getByText(m.rwidentitypattern_unavailable())).toBeVisible();
     await expect(within(restricted).getByText(m.managed_member())).toBeVisible();
     await expect(account.getByText(m.managed_reconciling())).toBeVisible();
+    const current = account.getByRole('heading', { level: 4, name: 'Atlas Indexer' }).closest('li')!;
+    await expect(within(current).getByText(m.rw_account_hold())).toBeVisible();
+    const pending = account.getByText(m.managed_reconciling()).closest('li')!;
+    await expect(within(pending).getByText(m.rw_account_pending())).toBeVisible();
+    await expect(within(pending).queryByRole('link')).toBeNull();
   },
 };
 
