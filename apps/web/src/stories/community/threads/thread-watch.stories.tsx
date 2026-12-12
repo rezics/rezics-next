@@ -137,10 +137,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const NotWatching: Story = {
-  tags: ['interaction'],
+export const NotWatching: Story = { args: { example: 'not-watching' } };
+export const StartAndStop: Story = {
+  tags: ['!dev', 'interaction'],
   args: { example: 'not-watching' },
-  globals: { locale: 'en' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.thread_watch_watch() }));
@@ -151,7 +151,6 @@ export const NotWatching: Story = {
 };
 export const Watching: Story = {
   args: { example: 'watching' },
-  globals: { locale: 'de' },
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('button', { name: m.thread_watch_stop() });
   },
@@ -159,7 +158,6 @@ export const Watching: Story = {
 export const CardSeededRefresh: Story = {
   tags: ['interaction'],
   args: { example: 'card-seeded' },
-  globals: { locale: 'en' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.thread_watch_watch() }));
@@ -200,7 +198,6 @@ export const Refusal: Story = {
 export const UnknownOutcome: Story = {
   tags: ['interaction'],
   args: { example: 'unknown' },
-  globals: { locale: 'zh-Hant' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.thread_watch_watch() }));
@@ -221,37 +218,13 @@ export const SessionReplacement: Story = {
 };
 export const AccessLost: Story = {
   args: { example: 'access-lost' },
-  globals: { locale: 'ja' },
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByText(m.thread_watch_access_lost());
   },
 };
 export const AnonymousReader: Story = {
   args: { example: 'anonymous' },
-  globals: { locale: 'es' },
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByText(m.thread_watch_anonymous());
   },
-};
-export const French: Story = { args: { example: 'not-watching' }, globals: { locale: 'fr' } };
-export const Korean: Story = { args: { example: 'watching' }, globals: { locale: 'ko' } };
-export const SimplifiedChinese: Story = {
-  args: { example: 'not-watching' },
-  globals: { locale: 'zh-Hans' },
-};
-export const German: Story = {
-  args: { example: 'watching' },
-  globals: { locale: 'de' },
-};
-export const Spanish: Story = {
-  args: { example: 'not-watching' },
-  globals: { locale: 'es' },
-};
-export const Japanese: Story = {
-  args: { example: 'watching' },
-  globals: { locale: 'ja' },
-};
-export const TraditionalChinese: Story = {
-  args: { example: 'not-watching' },
-  globals: { locale: 'zh-Hant' },
 };

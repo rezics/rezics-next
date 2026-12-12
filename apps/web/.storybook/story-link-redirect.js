@@ -21,17 +21,112 @@
     ],
     ['pages-library-progress--owner-discovery-phone', ['pages-library-progress--owner-discovery', 'phone390']],
   ]);
+
+  // Map exact published locale links only. Some language names also identified different outcomes.
+  const localeStories = new Map();
+  function localeLinks(component, target, variants) {
+    for (const [name, locale] of Object.entries(variants)) {
+      localeStories.set(`${component}--${name}`, { id: target, locale });
+    }
+  }
+
+  const conflict = 'pages-community-edit-conflict-inspection';
+  localeLinks(conflict, `${conflict}--inspect-sections`, {
+    'english-inspection': 'en',
+    'german-inspection': 'de',
+    'traditional-chinese': 'zh-Hant',
+    'simplified-chinese': 'zh-Hans',
+    japanese: 'ja',
+    korean: 'ko',
+    french: 'fr',
+    spanish: 'es',
+  });
+
+  const drafts = 'threads-own-drafts';
+  localeLinks(drafts, `${drafts}--ready`, { 'long-german': 'de' });
+  localeLinks(drafts, `${drafts}--long-title`, {
+    'long-english': 'en',
+    'long-german-localized': 'de',
+    'long-spanish': 'es',
+    'long-french': 'fr',
+    'long-japanese': 'ja',
+    'long-korean': 'ko',
+    'long-simplified-chinese': 'zh-Hans',
+    'long-traditional-chinese': 'zh-Hant',
+  });
+  localeLinks(drafts, `${drafts}--selected-subject-keyboard`, { 'selected-japanese-subject-keyboard': 'ja' });
+  localeLinks(drafts, `${drafts}--structured-comparison`, {
+    'structured-german': 'de',
+    'structured-spanish': 'es',
+    'structured-french': 'fr',
+    'structured-japanese': 'ja',
+    'structured-korean': 'ko',
+    'structured-simplified-chinese': 'zh-Hans',
+    'structured-traditional-chinese': 'zh-Hant',
+  });
+
+  const realms = 'pages-community-my-realms-continuation-interface';
+  for (const name of ['final-empty', 'sparse-empty', 'populated-without-next', 'unavailable']) {
+    localeLinks(realms, `${realms}--${name}`, { [`${name}-traditional-chinese`]: 'zh-Hant' });
+  }
+  localeLinks(realms, `${realms}--populated-with-next`, { 'populated-traditional-chinese': 'zh-Hant' });
+
+  localeLinks('pages-community-zone', 'pages-zones-home-with-mounted-collections', {
+    'home-locales': 'zh-Hant',
+    'home-de': 'de',
+    'home-ja': 'ja',
+    'home-ko': 'ko',
+    'home-fr': 'fr',
+    'home-es': 'es',
+    'home-zh-hans': 'zh-Hans',
+  });
+
+  const files = 'pages-subjects-catalogue-file-reader';
+  localeLinks(files, `${files}--admitted-file`, {
+    'traditional-chinese': 'zh-Hant',
+    'simplified-chinese': 'zh-Hans',
+    japanese: 'ja',
+  });
+  const correction = 'pages-subjects-file-public-correction-origin';
+  localeLinks(correction, `${correction}--public-entry`, { 'korean-entry': 'ko' });
+  localeLinks(correction, `${correction}--current-scalar-return`, { 'german-return': 'de' });
+  localeLinks(correction, `${correction}--restart`, { 'french-restart': 'fr' });
+  localeLinks(correction, `${correction}--unsupported-and-global`, { 'spanish-unsupported': 'es' });
+
+  const cast = 'pages-catalogue-work-cast-visit';
+  localeLinks(cast, `${cast}--qualified-pair`, {
+    'simplified-chinese': 'zh-Hans',
+    korean: 'ko',
+    french: 'fr',
+    german: 'de',
+    spanish: 'es',
+  });
+  const watch = 'pages-community-thread-watch';
+  localeLinks(watch, `${watch}--watching`, { korean: 'ko', german: 'de', japanese: 'ja' });
+  localeLinks(watch, `${watch}--not-watching`, {
+    french: 'fr',
+    'simplified-chinese': 'zh-Hans',
+    spanish: 'es',
+    'traditional-chinese': 'zh-Hant',
+  });
+
   const url = new URL(window.location.href);
   const path = /^\/(story|docs)\/([^/]+)$/.exec(url.searchParams.get('path') ?? '');
-  const story = previousStories.get(path ? path[2] : url.searchParams.get('id'));
-  if (!story) return;
+  const previous = path ? path[2] : url.searchParams.get('id');
+  const [sizeTarget, viewport] = previousStories.get(previous) ?? [];
+  const localized = localeStories.get(previous);
+  const id = sizeTarget ?? localized?.id;
+  if (!id) return;
 
-  const [id, viewport] = story;
   if (path) url.searchParams.set('path', `/${path[1]}/${id}`);
   else url.searchParams.set('id', id);
 
   const globals = url.searchParams.get('globals')?.split(';').filter(Boolean) ?? [];
-  if (!globals.some((entry) => /^viewport(?:[.\[:])/.test(entry))) {
+  if (localized && !globals.some((entry) => entry.startsWith('locale:'))) {
+    globals.push(`locale:${localized.locale}`);
+    url.searchParams.set('globals', globals.join(';'));
+  }
+  if (viewport && !globals.some((entry) => /^viewport(?:[.\[:])/.test(entry))) {
     globals.push(`viewport.value:${viewport}`, 'viewport.isRotated:!false');
     url.searchParams.set('globals', globals.join(';'));
   }

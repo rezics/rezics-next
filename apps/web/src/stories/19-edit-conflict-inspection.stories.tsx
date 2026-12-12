@@ -224,38 +224,7 @@ const unavailable: NonNullable<Story['play']> = async (context) => {
   ).toBeDisabled();
 };
 
-export const EnglishInspection: Story = {
-  globals: { locale: 'en' },
-  play: inspect,
-};
-export const GermanInspection: Story = {
-  globals: { locale: 'de' },
-  play: inspect,
-};
-export const TraditionalChinese: Story = {
-  globals: { locale: 'zh-Hant' },
-  play: inspect,
-};
-export const SimplifiedChinese: Story = {
-  globals: { locale: 'zh-Hans' },
-  play: inspect,
-};
-export const Japanese: Story = {
-  globals: { locale: 'ja' },
-  play: inspect,
-};
-export const Korean: Story = {
-  globals: { locale: 'ko' },
-  play: inspect,
-};
-export const French: Story = {
-  globals: { locale: 'fr' },
-  play: inspect,
-};
-export const Spanish: Story = {
-  globals: { locale: 'es' },
-  play: inspect,
-};
+export const InspectSections: Story = { play: inspect };
 export const HundredSections: Story = {
   args: { blocks: 100 },
   play: inspect,

@@ -9,6 +9,7 @@ import {
   ownDraftStoryPage as nativePage,
 } from '../kernel/fake/own-drafts';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { subjectHref } from '../subject/subject-href';
 import type { CurrentPost, RevisedPost } from '../threads/actions';
 import { prepareWriting, type SavedWriting } from '../threads/local-writing-draft';
@@ -113,7 +114,6 @@ function examplePost(body: DocumentSnapshot, visibility: 'draft' | 'published' =
 }
 
 type StoryArgs = {
-  locale: OwnDraftLocale;
   scenario:
     | 'ready'
     | 'empty'
@@ -274,15 +274,16 @@ function browserReaderFor(scenario: StoryArgs['scenario']): OwnDraftLocalWriting
 }
 
 function OwnDraftStory(args: StoryArgs) {
+  const locale = getLocale();
   const identity: OwnDraftIdentity = {
     accountId,
     authnEpoch: 7,
     callerEpoch: 'story-caller-1',
-    locale: args.locale,
+    locale,
     source: 'content',
     address: '/drafts',
   };
-  const reader = useMemo(() => readerFor(args.scenario, args.locale), [args.locale, args.scenario]);
+  const reader = useMemo(() => readerFor(args.scenario, locale), [locale, args.scenario]);
   const commands = useMemo(
     () => (args.scenario === 'read-only' ? undefined : commandsFor(args.scenario)),
     [args.scenario],
@@ -311,7 +312,7 @@ const meta = {
   title: 'Community/Authoring/Own Drafts',
   id: 'threads-own-drafts',
   component: OwnDraftStory,
-  args: { locale: 'en', scenario: 'ready' },
+  args: { scenario: 'ready' },
   parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof OwnDraftStory>;
 
@@ -321,10 +322,9 @@ type Story = StoryObj<typeof meta>;
 export const Ready: Story = {};
 export const FindAndResume: Story = {
   tags: ['interaction'],
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    const options = { locale: args.locale };
-    const field = () => view.findByRole('searchbox', { name: m.rwdraftfind_label({}, options) });
+    const field = () => view.findByRole('searchbox', { name: m.rwdraftfind_label() });
     const search = await field();
     const address = window.location.href;
     await userEvent.type(search, 'Everyday');
@@ -333,20 +333,20 @@ export const FindAndResume: Story = {
     const row = view.getByRole('listitem');
     await expect(row).toHaveTextContent('What changes when the fox learns the sound of footsteps?');
     await userEvent.keyboard('{Enter}');
-    await expect(within(row).getByRole('button', { name: m.own_drafts_inspect({}, options) })).toHaveFocus();
+    await expect(within(row).getByRole('button', { name: m.own_drafts_inspect() })).toHaveFocus();
     await expect(view.queryByRole('article')).not.toBeInTheDocument();
     await userEvent.keyboard('{Enter}');
     await expect(await view.findByRole('article')).toHaveTextContent(ownDraftStoryBody);
-    await userEvent.click(view.getByRole('button', { name: m.own_drafts_return({}, options) }));
+    await userEvent.click(view.getByRole('button', { name: m.own_drafts_return() }));
     const restored = await field();
     await expect(restored).toHaveValue('Everyday  FOX');
-    await waitFor(() => expect(view.getByRole('button', { name: m.own_drafts_inspect({}, options) })).toHaveFocus());
+    await waitFor(() => expect(view.getByRole('button', { name: m.own_drafts_inspect() })).toHaveFocus());
     await userEvent.clear(restored);
     await userEvent.type(restored, 'translation say why');
-    await expect(view.getByText(m.rwdraftfind_no_match({}, options))).toBeVisible();
-    await expect(view.queryByText(m.own_drafts_empty({}, options))).not.toBeInTheDocument();
+    await expect(view.getByText(m.rwdraftfind_no_match())).toBeVisible();
+    await expect(view.queryByText(m.own_drafts_empty())).not.toBeInTheDocument();
     await expect(view.queryByRole('listitem')).not.toBeInTheDocument();
-    await userEvent.click(view.getByRole('button', { name: m.rwdraftfind_clear({}, options) }));
+    await userEvent.click(view.getByRole('button', { name: m.rwdraftfind_clear() }));
     await expect(restored).toHaveFocus();
     await expect(view.getAllByRole('listitem')).toHaveLength(3);
     await userEvent.keyboard('reviews');
@@ -359,22 +359,16 @@ export const FindAndResume: Story = {
 export const InitialEmpty: Story = { args: { scenario: 'empty' } };
 export const EmptyTerminalReturn: Story = {
   args: { scenario: 'empty-terminal' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    const search = { name: m.rwdraftfind_label({}, { locale: args.locale }) };
+    const search = { name: m.rwdraftfind_label() };
     await userEvent.type(await view.findByRole('searchbox', search), 'fox');
-    await userEvent.click(
-      await view.findByRole('button', { name: m.own_drafts_continue({}, { locale: args.locale }) }),
-    );
-    await expect(view.findByText(m.own_drafts_empty({}, { locale: args.locale }))).resolves.toBeVisible();
+    await userEvent.click(await view.findByRole('button', { name: m.own_drafts_continue() }));
+    await expect(view.findByText(m.own_drafts_empty())).resolves.toBeVisible();
     await expect(view.queryByRole('searchbox', search)).not.toBeInTheDocument();
-    await expect(
-      view.findByRole('button', { name: m.own_drafts_previous({}, { locale: args.locale }) }),
-    ).resolves.toBeVisible();
-    await expect(
-      view.findByRole('button', { name: m.own_drafts_restart({}, { locale: args.locale }) }),
-    ).resolves.toBeVisible();
-    await userEvent.click(view.getByRole('button', { name: m.own_drafts_previous({}, { locale: args.locale }) }));
+    await expect(view.findByRole('button', { name: m.own_drafts_previous() })).resolves.toBeVisible();
+    await expect(view.findByRole('button', { name: m.own_drafts_restart() })).resolves.toBeVisible();
+    await userEvent.click(view.getByRole('button', { name: m.own_drafts_previous() }));
     await expect(await view.findByRole('searchbox', search)).toHaveValue('');
   },
 };
@@ -383,14 +377,13 @@ export const SparseContinuation: Story = { args: { scenario: 'sparse' } };
 export const SelectedUnavailable: Story = {
   args: { scenario: 'concealed' },
   tags: ['interaction'],
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    const options = { locale: args.locale };
-    const search = { name: m.rwdraftfind_label({}, options) };
+    const search = { name: m.rwdraftfind_label() };
     await userEvent.type(await view.findByRole('searchbox', search), 'fox{Enter}');
     await userEvent.keyboard('{Enter}');
-    const reload = await view.findByRole('button', { name: m.rwdraftcontinue_reload({}, options) });
-    await expect(reload).toHaveAccessibleDescription(m.own_drafts_selection_unavailable({}, options));
+    const reload = await view.findByRole('button', { name: m.rwdraftcontinue_reload() });
+    await expect(reload).toHaveAccessibleDescription(m.own_drafts_selection_unavailable());
     await expect(reload).toHaveFocus();
     await expect(view.queryByRole('searchbox', search)).not.toBeInTheDocument();
     await expect(view.queryByRole('article')).not.toBeInTheDocument();
@@ -399,37 +392,25 @@ export const SelectedUnavailable: Story = {
     await expect(await view.findByRole('searchbox', search)).toHaveValue('');
     await expect(view.getAllByRole('listitem')).toHaveLength(2);
     await expect(view.queryByText(/sound of footsteps/)).not.toBeInTheDocument();
-    await expect(view.getByRole('heading', { name: m.own_drafts_title({}, options) })).toHaveFocus();
-    await expect(view.queryByText(m.own_drafts_unavailable({}, options))).not.toBeInTheDocument();
+    await expect(view.getByRole('heading', { name: m.own_drafts_title() })).toHaveFocus();
+    await expect(view.queryByText(m.own_drafts_unavailable())).not.toBeInTheDocument();
   },
 };
 export const Denied: Story = { args: { scenario: 'denied' } };
 export const ReadOnlyWithoutCsrf: Story = {
   args: { scenario: 'read-only' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(
-      (await view.findAllByRole('button', { name: m.own_drafts_inspect({}, { locale: args.locale }) }))[0]!,
-    );
+    await userEvent.click((await view.findAllByRole('button', { name: m.own_drafts_inspect() }))[0]!);
     await expect(view.findByRole('article')).resolves.toBeVisible();
-    await expect(
-      view.queryByRole('button', { name: m.own_drafts_use_server({}, { locale: args.locale }) }),
-    ).not.toBeInTheDocument();
+    await expect(view.queryByRole('button', { name: m.own_drafts_use_server() })).not.toBeInTheDocument();
   },
 };
-export const LongGerman: Story = { args: { locale: 'de', scenario: 'ready' } };
-export const LongEnglish: Story = { args: { locale: 'en', scenario: 'long' } };
-export const LongGermanLocalized: Story = { args: { locale: 'de', scenario: 'long' } };
-export const LongSpanish: Story = { args: { locale: 'es', scenario: 'long' } };
-export const LongFrench: Story = { args: { locale: 'fr', scenario: 'long' } };
-export const LongJapanese: Story = { args: { locale: 'ja', scenario: 'long' } };
-export const LongKorean: Story = { args: { locale: 'ko', scenario: 'long' } };
-export const LongSimplifiedChinese: Story = { args: { locale: 'zh-Hans', scenario: 'long' } };
-export const LongTraditionalChinese: Story = { args: { locale: 'zh-Hant', scenario: 'long' } };
+export const LongTitle: Story = { args: { scenario: 'long' } };
 
-const selectDraft: NonNullable<Story['play']> = async ({ canvasElement, args }) => {
+const selectDraft: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const view = within(canvasElement);
-  const inspect = await view.findAllByRole('button', { name: m.own_drafts_inspect({}, { locale: args.locale }) });
+  const inspect = await view.findAllByRole('button', { name: m.own_drafts_inspect() });
   inspect[0]!.focus();
   await userEvent.keyboard('{Enter}');
   const body = await view.findByRole('article');
@@ -438,38 +419,31 @@ const selectDraft: NonNullable<Story['play']> = async ({ canvasElement, args }) 
 };
 
 export const Selected: Story = { play: selectDraft };
-const inspectSubjectByKeyboard: NonNullable<Story['play']> = async ({ canvasElement, args }) => {
-  const view = within(canvasElement);
-  const inspect = await view.findAllByRole('button', { name: m.own_drafts_inspect({}, { locale: args.locale }) });
-  inspect[0]!.focus();
-  await userEvent.keyboard('{Enter}');
+const inspectSubjectByKeyboard: NonNullable<Story['play']> = async (context) => {
+  await selectDraft(context);
+  const view = within(context.canvasElement);
   const link = await view.findByRole('link', {
-    name: `${m.own_drafts_inspect_subject({}, { locale: args.locale })}: ${subjectId}`,
+    name: `${m.own_drafts_inspect_subject()}: ${subjectId}`,
   });
-  await expect(link).toHaveAttribute('href', subjectHref({ id: subjectId, label: '' }, args.locale).href);
+  await expect(link).toHaveAttribute('href', subjectHref({ id: subjectId, label: '' }, getLocale()).href);
   await expect(link).toHaveAttribute('target', '_blank');
   await expect(link).toHaveAttribute('rel', 'noreferrer');
   link.focus();
   await userEvent.keyboard('{Enter}');
-  await expect(view.getByRole('article')).toHaveTextContent('The exact selected draft body');
+  await expect(view.getByRole('article')).toHaveTextContent(ownDraftStoryBody);
   await expect(view.getByRole('heading', { level: 1 })).toBeVisible();
 };
 
-export const SelectedJapaneseSubjectKeyboard: Story = {
-  args: { locale: 'ja' },
+export const SelectedSubjectKeyboard: Story = {
   play: inspectSubjectByKeyboard,
 };
 
 export const Conflict: Story = {
   args: { scenario: 'conflict' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(
-      (await view.findAllByRole('button', { name: m.own_drafts_inspect({}, { locale: args.locale }) }))[0]!,
-    );
-    await userEvent.click(
-      await view.findByRole('button', { name: m.own_drafts_use_server({}, { locale: args.locale }) }),
-    );
+    await userEvent.click((await view.findAllByRole('button', { name: m.own_drafts_inspect() }))[0]!);
+    await userEvent.click(await view.findByRole('button', { name: m.own_drafts_use_server() }));
     await userEvent.click(await view.findByRole('button', { name: m.thread_edit_save() }));
     await userEvent.click(await view.findByRole('button', { name: m.thread_edit_review_current() }));
     await expect(view.getByRole('alertdialog')).toHaveTextContent('Current native head after another edit');
@@ -477,53 +451,40 @@ export const Conflict: Story = {
 };
 export const UncertainCommand: Story = {
   args: { scenario: 'uncertain' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(
-      (await view.findAllByRole('button', { name: m.own_drafts_inspect({}, { locale: args.locale }) }))[0]!,
-    );
-    await userEvent.click(
-      await view.findByRole('button', { name: m.own_drafts_use_server({}, { locale: args.locale }) }),
-    );
+    await userEvent.click((await view.findAllByRole('button', { name: m.own_drafts_inspect() }))[0]!);
+    await userEvent.click(await view.findByRole('button', { name: m.own_drafts_use_server() }));
     await userEvent.click(await view.findByRole('button', { name: m.thread_edit_save() }));
     await expect(view.findByRole('button', { name: m.thread_recovery_retry_original() })).resolves.toBeVisible();
   },
 };
 export const EraseReview: Story = {
   args: { scenario: 'erase-review' },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(
-      (await view.findAllByRole('button', { name: m.own_drafts_inspect({}, { locale: args.locale }) }))[0]!,
-    );
-    await userEvent.click(await view.findByRole('button', { name: m.own_drafts_erase({}, { locale: args.locale }) }));
-    await expect(view.getByRole('alertdialog')).toHaveTextContent(
-      m.own_drafts_erase_review({}, { locale: args.locale }),
-    );
+    await userEvent.click((await view.findAllByRole('button', { name: m.own_drafts_inspect() }))[0]!);
+    await userEvent.click(await view.findByRole('button', { name: m.own_drafts_erase() }));
+    await expect(view.getByRole('alertdialog')).toHaveTextContent(m.own_drafts_erase_review());
   },
 };
 
-const returnFromUnknownErase: NonNullable<Story['play']> = async ({ canvasElement, args }) => {
+const returnFromUnknownErase: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const view = within(canvasElement);
-  const locale = args.locale;
-  await userEvent.click((await view.findAllByRole('button', { name: m.own_drafts_inspect({}, { locale }) }))[0]!);
-  await userEvent.click(await view.findByRole('button', { name: m.own_drafts_erase({}, { locale }) }));
-  await userEvent.click(await view.findByRole('button', { name: m.own_drafts_erase_confirm({}, { locale }) }));
-  await view.findByRole('button', { name: m.own_drafts_retry_erase({}, { locale }) });
-  await userEvent.click(await view.findByRole('button', { name: m.own_drafts_return({}, { locale }) }));
-  await expect(view.getByRole('button', { name: m.own_drafts_retry_erase({}, { locale }) })).toBeVisible();
+  await userEvent.click((await view.findAllByRole('button', { name: m.own_drafts_inspect() }))[0]!);
+  await userEvent.click(await view.findByRole('button', { name: m.own_drafts_erase() }));
+  await userEvent.click(await view.findByRole('button', { name: m.own_drafts_erase_confirm() }));
+  await view.findByRole('button', { name: m.own_drafts_retry_erase() });
+  await userEvent.click(await view.findByRole('button', { name: m.own_drafts_return() }));
+  await expect(view.getByRole('button', { name: m.own_drafts_retry_erase() })).toBeVisible();
 };
 export const EraseRecovery: Story = { play: returnFromUnknownErase };
 
-const inspectStructured: NonNullable<Story['play']> = async ({ canvasElement, args }) => {
+const inspectStructured: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const main = within(canvasElement).getByRole('main');
   const view = within(main);
-  await userEvent.click(
-    (await view.findAllByRole('button', { name: m.own_drafts_inspect({}, { locale: args.locale }) }))[0]!,
-  );
-  const server = within(
-    await view.findByRole('article', { name: m.own_drafts_server_source({}, { locale: args.locale }) }),
-  );
+  await userEvent.click((await view.findAllByRole('button', { name: m.own_drafts_inspect() }))[0]!);
+  const server = within(await view.findByRole('article', { name: m.own_drafts_server_source() }));
   const heading = server.getByRole('heading', { name: 'Server field notes / 観測記録' });
   await expect(heading).toHaveAttribute('id');
   await expect(server.getByRole('table')).toBeVisible();
@@ -535,10 +496,8 @@ const inspectStructured: NonNullable<Story['play']> = async ({ canvasElement, ar
   );
   await expect(
     server.getByRole('img', { name: 'Field notes illustration without a supplied derivative' }),
-  ).toHaveTextContent(m.content_edition_image_unavailable({}, { locale: args.locale }));
-  await expect(
-    server.getByRole('button', { name: m.wide_document_code_inspect({}, { locale: args.locale }) }),
-  ).toBeVisible();
+  ).toHaveTextContent(m.content_edition_image_unavailable());
+  await expect(server.getByRole('button', { name: m.wide_document_code_inspect() })).toBeVisible();
   await expect(view.getByRole('heading', { level: 1 })).toHaveFocus();
 };
 
@@ -546,25 +505,33 @@ export const StructuredServer: Story = {
   args: { scenario: 'structured-server' },
   play: inspectStructured,
 };
+const compareStructured: NonNullable<Story['play']> = async (context) => {
+  await inspectStructured(context);
+  const view = within(context.canvasElement);
+  const browser = within(await view.findByRole('region', { name: m.own_drafts_browser_source() }));
+  const heading = browser.getByRole('heading', { name: 'Browser field notes / 観測記録' });
+  await expect(heading).toHaveAttribute('id');
+  await expect(heading.id).not.toBe(view.getByRole('heading', { name: 'Server field notes / 観測記録' }).id);
+  await expect(browser.getByRole('table')).toBeVisible();
+  await expect(browser.getByText(m.thread_draft_attachments())).toBeVisible();
+  await expect(view.queryByRole('textbox')).not.toBeInTheDocument();
+};
+export const StructuredComparison: Story = {
+  args: { scenario: 'structured-recovery' },
+  play: compareStructured,
+};
 export const StructuredRecovery: Story = {
   args: { scenario: 'structured-recovery' },
   play: async (context) => {
-    await inspectStructured(context);
+    await compareStructured(context);
     const view = within(context.canvasElement);
-    const locale = context.args.locale;
-    const browser = within(view.getByRole('region', { name: m.own_drafts_browser_source({}, { locale }) }));
-    const heading = browser.getByRole('heading', { name: 'Browser field notes / 観測記録' });
-    await expect(heading).toHaveAttribute('id');
-    await expect(heading.id).not.toBe(view.getByRole('heading', { name: 'Server field notes / 観測記録' }).id);
-    await expect(browser.getByRole('table')).toBeVisible();
-    await expect(browser.getByText(m.thread_draft_attachments({}, { locale }))).toBeVisible();
-    await expect(view.queryByRole('textbox')).not.toBeInTheDocument();
-    const reveal = browser.getByRole('button', { name: m.thread_reveal_spoiler({}, { locale }) });
+    const browser = within(view.getByRole('region', { name: m.own_drafts_browser_source() }));
+    const reveal = browser.getByRole('button', { name: m.thread_reveal_spoiler() });
     reveal.focus();
     await userEvent.keyboard('{Enter}');
     await expect(browser.getByText('Browser field notes: the hidden conclusion.')).toBeVisible();
     await expect(view.getByRole('article').querySelector('[aria-expanded="false"]')).not.toBeNull();
-    await userEvent.click(browser.getByRole('button', { name: m.own_drafts_use_browser({}, { locale }) }));
+    await userEvent.click(browser.getByRole('button', { name: m.own_drafts_use_browser() }));
     await expect(view.queryByRole('heading', { name: 'Server field notes / 観測記録' })).not.toBeInTheDocument();
     await expect(context.canvasElement.querySelector('[role="textbox"].ProseMirror')).toHaveTextContent(
       'Browser field notes / 観測記録',
@@ -576,9 +543,8 @@ export const BrowserUnknown: Story = {
   play: async (context) => {
     await inspectStructured(context);
     const view = within(context.canvasElement);
-    const locale = context.args.locale;
-    await expect(view.getByText(m.thread_draft_unknown({}, { locale }))).toBeVisible();
-    await expect(view.getByRole('button', { name: m.own_drafts_use_browser({}, { locale }) })).toBeDisabled();
+    await expect(view.getByText(m.thread_draft_unknown())).toBeVisible();
+    await expect(view.getByRole('button', { name: m.own_drafts_use_browser() })).toBeDisabled();
     await expect(view.getByRole('heading', { name: 'Browser field notes / 観測記録' })).toBeVisible();
   },
 };
@@ -586,23 +552,22 @@ export const BrowserUnknown: Story = {
 const readStructured: NonNullable<Story['play']> = async (context) => {
   await inspectStructured(context);
   const view = within(context.canvasElement);
-  const locale = context.args.locale;
-  await userEvent.click(view.getByRole('button', { name: m.own_drafts_use_server({}, { locale }) }));
+  await userEvent.click(view.getByRole('button', { name: m.own_drafts_use_server() }));
   await userEvent.click(
     await view.findByRole('button', {
       name: context.args.scenario === 'structured-publish' ? m.own_drafts_publish() : m.thread_edit_save(),
     }),
   );
   await expect(view.queryByRole('heading', { name: 'Current post field notes / 観測記録' })).not.toBeInTheDocument();
-  await userEvent.click(await view.findByRole('button', { name: m.own_drafts_readback({}, { locale }) }));
-  const readback = within(await view.findByRole('article', { name: m.own_drafts_readback_heading({}, { locale }) }));
+  await userEvent.click(await view.findByRole('button', { name: m.own_drafts_readback() }));
+  const readback = within(await view.findByRole('article', { name: m.own_drafts_readback_heading() }));
   await expect(readback.getByRole('heading', { name: 'Current post field notes / 観測記録' })).toBeVisible();
   await expect(readback.getByRole('table')).toBeVisible();
-  await expect(readback.getByRole('button', { name: m.thread_reveal_spoiler({}, { locale }) })).toHaveAttribute(
+  await expect(readback.getByRole('button', { name: m.thread_reveal_spoiler() })).toHaveAttribute(
     'aria-expanded',
     'false',
   );
-  await expect(view.getByText(m.own_drafts_submitted_context({}, { locale }))).toBeVisible();
+  await expect(view.getByText(m.own_drafts_submitted_context())).toBeVisible();
 };
 
 export const StructuredSaveReadback: Story = {
@@ -612,32 +577,4 @@ export const StructuredSaveReadback: Story = {
 export const StructuredPublishedReadback: Story = {
   args: { scenario: 'structured-publish' },
   play: readStructured,
-};
-export const StructuredGerman: Story = {
-  args: { scenario: 'structured-recovery', locale: 'de' },
-  play: inspectStructured,
-};
-export const StructuredSpanish: Story = {
-  args: { scenario: 'structured-recovery', locale: 'es' },
-  play: inspectStructured,
-};
-export const StructuredFrench: Story = {
-  args: { scenario: 'structured-recovery', locale: 'fr' },
-  play: inspectStructured,
-};
-export const StructuredJapanese: Story = {
-  args: { scenario: 'structured-recovery', locale: 'ja' },
-  play: inspectStructured,
-};
-export const StructuredKorean: Story = {
-  args: { scenario: 'structured-recovery', locale: 'ko' },
-  play: inspectStructured,
-};
-export const StructuredSimplifiedChinese: Story = {
-  args: { scenario: 'structured-recovery', locale: 'zh-Hans' },
-  play: inspectStructured,
-};
-export const StructuredTraditionalChinese: Story = {
-  args: { scenario: 'structured-recovery', locale: 'zh-Hant' },
-  play: inspectStructured,
 };

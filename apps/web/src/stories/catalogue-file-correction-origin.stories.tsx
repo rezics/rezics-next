@@ -148,14 +148,9 @@ const meta = {
   title: 'Subjects/Sources/File Public Correction Origin',
   id: 'pages-subjects-file-public-correction-origin',
   component: PublicCorrection,
+  render: (args) => <PublicCorrection key={getLocale()} {...args} />,
   parameters: {
     layout: 'fullscreen',
-    viewport: {
-      options: {
-        phone390: { name: 'Phone 390', styles: { width: '390px', height: '844px' } },
-        desktop1440: { name: 'Desktop 1440', styles: { width: '1440px', height: '900px' } },
-      },
-    },
     docs: {
       description: {
         component:
@@ -178,36 +173,19 @@ const correctAndReturn: NonNullable<Story['play']> = async ({ canvasElement }) =
   await userEvent.click(await canvas.findByRole('link', { name: m.catalogue_file_reader_return() }));
   await expect(await canvas.findByRole('region', { name: m.catalogue_file_inspection_title() })).toBeVisible();
 };
-export const PublicEntry: Story = { globals: { locale: 'en' } };
+export const PublicEntry: Story = {};
 export const CurrentScalarReturn: Story = {
-  globals: { locale: 'zh-Hant' },
   play: correctAndReturn,
 };
 export const Restart: Story = {
   args: { state: 'restart' },
-  globals: { locale: 'zh-Hans' },
 };
 export const UnsupportedAndGlobal: Story = {
   args: { state: 'unsupported' },
-  globals: { locale: 'ja' },
-};
-export const KoreanEntry: Story = { globals: { locale: 'ko' } };
-export const GermanReturn: Story = {
-  globals: { locale: 'de' },
-  play: correctAndReturn,
-};
-export const FrenchRestart: Story = {
-  args: { state: 'restart' },
-  globals: { locale: 'fr' },
-};
-export const SpanishUnsupported: Story = {
-  args: { state: 'unsupported' },
-  globals: { locale: 'es' },
 };
 
 export const RelatedEpisodeWindow: Story = {
   args: { state: 'related' },
-  globals: { locale: 'en' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const buttons = await canvas.findAllByRole('button', { name: m.release_fidelity_select_detail() });
@@ -247,7 +225,6 @@ export const Unreleased: Story = {
   },
 };
 export const SignedOutRoute: Story = {
-  globals: { locale: 'en' },
   render: () => <PageStory visitor="Signed Out" path={`${subjectHref(animeSpecial, getLocale()).href}/file`} />,
   play: async ({ canvasElement }) => {
     const heading = await within(canvasElement).findByRole('heading', { name: m.catalogue_file_title(), level: 1 });
