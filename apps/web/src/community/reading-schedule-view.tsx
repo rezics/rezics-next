@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { useRouter } from '@tanstack/react-router';
 import { HostedBookSubjectReaderLink } from '../books/reader/link';
 import { subjectVisitReturnHref } from '../features/pages/subject-visit-return';
@@ -14,6 +15,7 @@ import {
   realmReadingReturn,
   realmReadingScheduleHeading,
 } from './realm-reading-return';
+import { ReadingAgendaPreview } from './reading-schedule-copy-preview';
 import { saveRealmReadingSchedule } from './reading-schedule-action';
 import {
   maxReadingMeetings,
@@ -39,6 +41,13 @@ export function ReadingScheduleView({
   const heading = useRef<HTMLHeadingElement>(null);
   const meeting = useRef<HTMLLIElement>(null);
   const path = currentHref.split(/[?#]/u, 1)[0];
+  const preview = useRef<HTMLTextAreaElement>(null);
+  const owner = useMemo(() => Symbol(), [schedule, lifetime, locale, path]);
+  const [selection, setSelection] = useState<{ owner: symbol; ids: string[] }>({ owner, ids: [] });
+  // Never carry selected IDs into a replacement schedule, even when the meetings have the same IDs.
+  if (selection.owner !== owner) setSelection({ owner, ids: [] });
+  const included = selection.owner === owner ? selection.ids : [];
+  const current = () => lifetime?.current() ?? true;
   const hash = realmReadingReturn(currentHref, locale)?.split('#')[1];
   const selected = schedule?.find(({ id }) => realmReadingMeetingAnchor(id) === hash)?.id;
   useEffect(() => {
@@ -58,6 +67,22 @@ export function ReadingScheduleView({
   const last = dates?.at(-1);
   const missing = schedule !== null && hash?.startsWith(`${realmReadingScheduleHeading}-`) && !selected;
   if (schedule?.length === 0 && !missing) return null;
+  const rows = schedule?.map(({ id, date, edition, reading }) => {
+    const anchor = realmReadingMeetingAnchor(id);
+    const meetingHref = realmReadingReturn(`${path}#${anchor}`, locale);
+    const editionHref = edition
+      ? subjectVisitReturnHref({ id: edition.id, label: edition.label ?? '' }, locale, `${path}#${anchor}`)
+      : undefined;
+    const title = edition
+      ? edition.label || m.realm_reading_schedule_edition()
+      : m.realm_reading_schedule_edition_unavailable();
+    return { id, date, edition, reading, anchor, meetingHref, editionHref, title, day: format.format(new Date(date)) };
+  });
+  const agenda = rows?.flatMap(({ id, day, title, reading, meetingHref }) => {
+    if (!included.includes(id) || !meetingHref) return [];
+    const link = new URL(meetingHref, window.location.origin).href;
+    return [[day, title, reading, link].filter(Boolean).join('\n')];
+  });
   return (
     <section aria-labelledby={realmReadingScheduleHeading} className="min-w-0 space-y-3">
       <h2
@@ -78,12 +103,8 @@ export function ReadingScheduleView({
         </p>
       ) : (
         <ul className="divide-y">
-          {schedule.map(({ id, date, edition, reading }) => {
-            const anchor = realmReadingMeetingAnchor(id);
-            const meetingHref = realmReadingReturn(`${path}#${anchor}`, locale);
-            const editionHref = edition
-              ? subjectVisitReturnHref({ id: edition.id, label: edition.label ?? '' }, locale, `${path}#${anchor}`)
-              : undefined;
+          {rows?.map(({ id, date, edition, reading, anchor, meetingHref, editionHref, title, day }) => {
+            const checked = included.includes(id);
             return (
               <li
                 key={id}
@@ -109,18 +130,44 @@ export function ReadingScheduleView({
                       void router.navigate({ href: meetingHref });
                     }}
                   >
-                    <time dateTime={date}>{format.format(new Date(date))}</time>
+                    <time dateTime={date}>{day}</time>
                   </a>
+                  {meetingHref && (
+                    <label className="flex min-h-10 cursor-pointer items-center gap-2 pointer-coarse:min-h-11">
+                      <Checkbox
+                        checked={checked}
+                        aria-describedby={anchor + '-assignment'}
+                        onCheckedChange={(value) => {
+                          if (!current()) return;
+                          setSelection({ owner, ids: value ? [...included, id] : included.filter((key) => key !== id) });
+                        }}
+                      />
+                      <span>
+                        {m.realm_reading_schedule_include()}
+                        <span className="sr-only"> {day}</span>
+                      </span>
+                    </label>
+                  )}
+                  {checked && (
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="px-0 pointer-coarse:min-h-11"
+                      onClick={() => {
+                        if (current()) preview.current?.focus();
+                      }}
+                    >
+                      {m.rw_knowledge_preview()}
+                    </Button>
+                  )}
                 </div>
                 <div id={`${anchor}-assignment`} className="grid min-w-0 justify-items-start gap-1 wrap-anywhere">
                   {edition && editionHref ? (
                     <a className="font-medium text-primary underline underline-offset-4" href={editionHref}>
-                      {edition.label || m.realm_reading_schedule_edition()}
+                      {title}
                     </a>
                   ) : (
-                    <span className="text-sm text-muted-foreground">
-                      {m.realm_reading_schedule_edition_unavailable()}
-                    </span>
+                    <span className="text-sm text-muted-foreground">{title}</span>
                   )}
                   {reading ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{reading}</p> : null}
                   {edition && editionHref ? (
@@ -136,6 +183,18 @@ export function ReadingScheduleView({
           })}
         </ul>
       )}
+      {agenda?.length ? (
+        <ReadingAgendaPreview
+          key={included.join(',')}
+          preview={preview}
+          text={agenda.join('\n\n')}
+          current={current}
+          clear={() => {
+            setSelection({ owner, ids: [] });
+            heading.current?.focus();
+          }}
+        />
+      ) : null}
     </section>
   );
 }
