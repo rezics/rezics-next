@@ -18,3 +18,15 @@ export function arrivalBudget(offered, withinBudget, budgetMs) {
     meetsP95: offered > 0 ? withinBudget >= Math.ceil((95 * offered) / 100) : null,
   };
 }
+
+// Spread each class over the whole block. Break equal deficits in declaration order.
+export function productArrivals() {
+  const weights = { forum: 35, wiki: 25, chapter: 15, search: 10, vote: 10, reply: 4, create: 1 };
+  const lanes = Object.entries(weights).map(([name, weight]) => ({ name, weight, debt: 0, ordinal: 0 }));
+  return Array.from({ length: 100 }, () => {
+    for (const lane of lanes) lane.debt += lane.weight;
+    const next = lanes.reduce((a, b) => (a.debt >= b.debt ? a : b));
+    next.debt -= 100;
+    return { name: next.name, ordinal: next.ordinal++ };
+  });
+}

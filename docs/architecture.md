@@ -1,7 +1,8 @@
 # Architecture principles
 
-REZICS uses one graph and one generic engine across verticals. A new vertical adds definitions and presentation
-configuration. Add backend capability only when the existing abstractions cannot express a required outcome.
+REZICS shares identities, knowledge, references, permissions and a search entry across products. A new
+vertical normally adds definitions and presentation. Each reading experience can choose its own projection,
+consistency window, storage and serving budget. Preserve one authority for each decision.
 
 Choose the simplest design that meets the requirement. Prefer mature engines, extensions, libraries and standards.
 A custom mechanism needs evidence of the gap it fills and a comparison with the existing alternatives.
@@ -68,6 +69,31 @@ interactions and presentation. When the same API operation works with the same i
 multiple interfaces, trace the shared client boundary first. Fix the earliest shared transport, state adapter,
 interaction or component that causes the failure, and verify representative consumers. Use a page-local fix only
 when the failure is specific to that page. Representation does not determine semantic meaning or authority.
+
+### Serving a shared Subject
+
+A writer commits the authoritative change, retry identity, receipt and durable effects in the owning
+transaction. Use the existing PostgreSQL event log and workers. Acknowledgement must survive process loss.
+A worker can replay a change after applying it and before acknowledging it. Publish only against the same
+source identity, generation and revision. An older attempt cannot roll back a newer selection or withdrawal.
+Keep a bounded rebuild path from the owning data.
+
+Model a read as shared content, current disclosure and a private overlay. A published representation may
+answer the part it proves. Avoid rerunning the original computation just to produce identical bytes. Preserve
+every dependency that changes the answer, including absence. Never reuse a viewer decision, signed capability,
+paid grant or personal state across people. Check withdrawals, erasure and current authority independently of
+ordinary publication. If the projection cannot establish the promised answer, use a bounded authorized read
+or the owner's explicit unavailable state. Never return a stale positive or infer absence from an incomplete read.
+
+For a Character, retain one Global selection per released property and language. A community can reference
+that selection or own an independent local choice, even when both currently say the same thing. Store a local
+choice by identity. A Global correction leaves pins and old citations intact. A direct entry needs no Realm.
+An encyclopedia page, a search card and a forum reference use different fields. Do not synchronously enumerate
+all adopting communities to edit one shared value. When copies are necessary, bound publication and withdrawal
+work separately and prevent disclosure while the affected copy cannot be verified.
+
+The [product consistency windows](goals/performance.md#product-experience-and-freshness) guide new projections.
+The [serving decision](development/performance/product-serving.md) identifies which paths can rely on them today.
 
 ### First-release growth
 

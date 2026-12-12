@@ -1,0 +1,305 @@
+// One bounded, destructive diagnostic on a restored private population. Never print fixture or response data.
+import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import { readFileSync, statSync } from 'node:fs';
+import { documentVersion, normalizeDocument, serializeDocument } from '@rezics/document';
+import { replayJourneys, scoreJourneys } from '../../services/kernel/test/performance/support/scheduled-journeys.ts';
+import { productArrivals } from './arrival-budget.js';
+import {
+  bookJourneyEvidenceText,
+  bookJourneySearchBody,
+  matchesBookJourneyPage,
+  validateBookJourneyFixture,
+} from './book-journey.js';
+
+const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const uuid = (v) => typeof v === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
+const hash = (v) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
+class OutcomeError extends Error {}
+function requireResult(valid, reason) {
+  if (!valid) throw new OutcomeError(reason);
+}
+
+function validate({ blockId, accounts, thread, posts, wiki, chapter, books }) {
+  requireResult(uuid(blockId), 'Need a block UUID');
+  requireResult(
+    Array.isArray(accounts) &&
+      accounts.length >= 10 &&
+      accounts.every((a) => uuid(a.id) && typeof a.bearer === 'string' && a.bearer.trim()) &&
+      new Set(accounts.map((a) => a.id)).size === accounts.length &&
+      new Set(accounts.map((a) => a.bearer)).size === accounts.length,
+    'Need ten distinct signed voters',
+  );
+  requireResult(
+    uuid(thread) &&
+      Array.isArray(posts) &&
+      posts.length === 21 &&
+      posts.every((p) => uuid(p.id) && uuid(p.revisionId) && hash(p.sha256)) &&
+      new Set(posts.map((p) => p.id)).size === posts.length,
+    'Need the opening and twenty ordered replies',
+  );
+  requireResult(uuid(wiki.id) && hash(wiki.detailSha256), 'Invalid Character reference');
+  requireResult(
+    [chapter.catalogue, chapter.occurrence, chapter.publication, chapter.post, chapter.revision].every(uuid) &&
+      hash(chapter.sha256) &&
+      typeof chapter.language === 'string' &&
+      chapter.language.length > 0,
+    'Invalid chapter reference',
+  );
+  validateBookJourneyFixture(books);
+}
+
+function matchesPost(post, expected, thread) {
+  return (
+    post?.threadId === thread &&
+    post.id === expected.id &&
+    post.revisionId === expected.revisionId &&
+    post.availability === 'available' &&
+    post.sha256 === expected.sha256 &&
+    digest(serializeDocument(post.body)) === expected.sha256
+  );
+}
+
+function actions(origin, { blockId, accounts, thread, posts, wiki, chapter, books }) {
+  // Restored arms see the same write bodies and command keys even when a prior dispatch is lost.
+  const commandKey = (operation, i) => digest([blockId, operation, i].join('/')).slice(0, 32);
+  const admission = 'X-Rezics-Book-Detail-Admission';
+  const call = async (path, { method = 'GET', actor, body, key, headers, status = 200 } = {}) => {
+    const response = await fetch(origin + path, {
+      method,
+      signal: AbortSignal.timeout(5000),
+      redirect: 'error',
+      headers: {
+        ...headers,
+        ...(actor && { Authorization: 'Bearer ' + actor.bearer }),
+        ...(key && { 'Idempotency-Key': JSON.stringify(key) }),
+        ...(body && { 'Content-Type': 'application/json' }),
+      },
+      body: body && JSON.stringify(body),
+    });
+    const bytes = Buffer.from(await response.arrayBuffer());
+    requireResult(response.status === status, 'HTTP ' + response.status);
+    return { value: JSON.parse(bytes.toString('utf8')), bytes, headers: response.headers };
+  };
+  const detail = async (id, type, expected, credit) => {
+    const { bytes, value } = await call('/v1/subjects/' + id, {
+      headers: { 'Accept-Language': 'zh-Hant,en', ...(credit && { [admission]: credit }) },
+    });
+    requireResult(value.subject?.id === id && value.subject.type === type && digest(bytes) === expected, 'detail');
+  };
+  const postPath = '/v1/posts/' + posts[0].id;
+  return {
+    async forum(i) {
+      const actor = accounts[i % accounts.length];
+      const { value, headers } = await call('/v1/threads/' + thread + '/reading-page', { actor });
+      const page = [value.thread.firstPost, ...value.replies.items];
+      requireResult(
+        value.target.threadId === thread &&
+          value.viewer.id === actor.id &&
+          headers.get('cache-control') === 'private, no-store' &&
+          page.length === posts.length &&
+          page.every((post, index) => matchesPost(post, posts[index], thread)) &&
+          value.actions.reply.state === 'available' &&
+          value.watch.state === 'current' &&
+          ['authors', 'actions', 'reactions', 'slowMode'].every((key) => value.currentness[key] === 'current'),
+        'thread',
+      );
+    },
+    wiki: () => detail(wiki.id, 'wd:Q95074', wiki.detailSha256),
+    async chapter() {
+      const query = new URLSearchParams({
+        kind: 'publication',
+        revisionId: chapter.publication,
+        language: chapter.language,
+      });
+      const { value } = await call(
+        '/v1/hostedCatalogues/' + chapter.catalogue + '/occurrences/' + chapter.occurrence + '/body?' + query,
+      );
+      const target = value.occurrence.target;
+      requireResult(
+        value.selectedLanguage === chapter.language &&
+          target.postId === chapter.post &&
+          target.revisionId === chapter.revision &&
+          target.sha256 === chapter.sha256 &&
+          value.document.sha256 === chapter.sha256 &&
+          digest(Buffer.from(value.document.canonicalBytes, 'base64')) === chapter.sha256,
+        'chapter',
+      );
+    },
+    async search(i, mark) {
+      const row = books.cases[i % books.cases.length];
+      const page = async (ids, cursor) => {
+        const result = await call('/v1/subjects:search', {
+          method: 'POST',
+          body: bookJourneySearchBody(row, row.text, row.first.length, cursor),
+        });
+        requireResult(
+          matchesBookJourneyPage(result.value, ids, cursor !== undefined) &&
+            result.value.hits.every((hit) => digest(bookJourneyEvidenceText(hit)) === row.evidenceSha256[hit.key.id]),
+          'rank',
+        );
+        return result;
+      };
+      const first = await page(row.first);
+      mark('first');
+      const second = await page(row.second, first.value.next);
+      mark('second');
+      await detail(row.second[0], 'schema:Book', row.detailSha256, second.headers.get(admission));
+    },
+    async vote(i, mark) {
+      const actor = accounts[i];
+      const { value } = await call(postPath + '/reaction', {
+        method: 'PUT',
+        actor,
+        key: commandKey('vote', i),
+        body: { kind: 'upvote' },
+      });
+      requireResult(value.kind === 'upvote', 'choice');
+      mark('ack');
+      const { value: confirmed, headers } = await call(postPath, { actor });
+      requireResult(
+        headers.get('cache-control') === 'private, no-store' &&
+          matchesPost(confirmed.post, posts[0], thread) &&
+          confirmed.post.viewerReaction === 'upvote',
+        'private choice',
+      );
+    },
+    async reply(i, mark) {
+      const key = commandKey('reply', i);
+      const body = normalizeDocument({
+        version: documentVersion,
+        profile: 'text',
+        doc: {
+          type: 'doc',
+          content: [
+            { type: 'paragraph', attrs: { id: key }, content: [{ type: 'text', text: 'Product visit ' + key }] },
+          ],
+        },
+      });
+      const write = () =>
+        call('/v1/threads/' + thread + '/posts', {
+          method: 'POST',
+          actor: accounts[i],
+          key,
+          status: 201,
+          body: { body, licence: 'CC0-1.0' },
+        });
+      const { value: receipt } = await write();
+      const { post } = receipt;
+      requireResult(
+        uuid(post.id) &&
+          uuid(post.revisionId) &&
+          post.threadId === thread &&
+          post.sha256 === digest(serializeDocument(body)),
+        'reply',
+      );
+      mark('ack');
+      const path = '/v1/posts/' + post.id;
+      requireResult(matchesPost((await call(path, { actor: accounts[i] })).value.post, post, thread), 'writer');
+      mark('writer');
+      // Sample the other reader independently. Never retry a failed permission or infrastructure proof.
+      const reader = await call(path, { actor: accounts[i + 1] });
+      requireResult(matchesPost(reader.value.post, post, thread), 'reader');
+      mark('reader');
+      requireResult(isDeepStrictEqual((await write()).value, receipt), 'reply replay');
+    },
+    async create(i, mark) {
+      const key = commandKey('create', i);
+      const write = () =>
+        call('/v1/subjects', {
+          method: 'POST',
+          actor: accounts[i],
+          status: 201,
+          key,
+          body: { type: 'schema:Book', labels: { en: key } },
+        });
+      const { value: receipt, headers } = await write();
+      const { subject } = receipt;
+      requireResult(
+        uuid(subject.id) &&
+          subject.type === 'schema:Book' &&
+          subject.labels.en === key &&
+          subject.revision === 1 &&
+          headers.get('location') === '/v1/subjects/' + subject.id,
+        'birth',
+      );
+      mark('ack');
+      const { value } = await call('/v1/subjects/' + subject.id, { actor: accounts[i] });
+      requireResult(value.subject.id === subject.id && value.subject.labels.en === key, 'writer');
+      mark('writer');
+      const replay = await write();
+      requireResult(
+        isDeepStrictEqual(replay.value, receipt) && replay.headers.get('location') === headers.get('location'),
+        'birth replay',
+      );
+    },
+  };
+}
+
+export async function runProductBlock(origin, fixture, rate) {
+  requireResult(
+    /^http:\/\/127\.0\.0\.1:\d+$/.test(origin) && new URL(origin).origin === origin,
+    'Use a local isolated Kernel',
+  );
+  requireResult(Number.isSafeInteger(rate) && rate >= 1 && rate <= 1000, 'Invalid offer');
+  validate(fixture);
+  const visits = actions(origin, fixture);
+  const stages = [];
+  const plan = productArrivals().map(({ name, ordinal }, index) => {
+    const marks = {};
+    stages.push(marks);
+    return {
+      name,
+      dueMs: (1000 * index) / rate,
+      budgetMs: 5000,
+      async run() {
+        const start = performance.now();
+        try {
+          await visits[name](ordinal, (step) => {
+            marks[step] = performance.now() - start;
+          });
+        } catch (error) {
+          // Never include a path, cursor, response or bearer in the report.
+          throw error instanceof OutcomeError ? error : new Error('invalid or unavailable');
+        }
+      },
+    };
+  });
+  const rows = await replayJourneys(plan, 1000 / rate, 32);
+  return { rate, ...scoreProductBlock(rows, stages), rows, stages };
+}
+
+// A failed continuation loses the complete journey while preserving a verified first page.
+export function scoreProductBlock(rows, stages) {
+  const milestones = rows
+    .map((row, index) => {
+      const [step, budgetMs] =
+        {
+          forum: [null, 150],
+          wiki: [null, 100],
+          chapter: [null, 300],
+          search: ['first', 250],
+          reply: ['ack', 300],
+        }[row.name] ?? [];
+      if (!budgetMs) return null;
+      if (!step || row.dispatchedMs === null) return { ...row, budgetMs };
+      if (stages[index][step] === undefined) return { ...row, budgetMs, error: 'missing milestone' };
+      return { ...row, budgetMs, completedMs: row.dispatchedMs + stages[index][step], error: undefined };
+    })
+    .filter(Boolean);
+  return { complete: scoreJourneys(rows), milestones: scoreJourneys(milestones) };
+}
+
+if (import.meta.main) {
+  const file = process.env.PRODUCT_FIXTURE;
+  requireResult(file && (statSync(file).mode & 0o077) === 0, 'Use a private PRODUCT_FIXTURE');
+  let fixture;
+  try {
+    fixture = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    throw new Error('Unreadable private product fixture');
+  }
+  const result = await runProductBlock(process.env.KERNEL_URL, fixture, Number(process.env.PRODUCT_RATE ?? 20));
+  console.log(JSON.stringify(result));
+  if (Object.values(result.complete).some((row) => row.offered !== row.timely)) process.exitCode = 1;
+}

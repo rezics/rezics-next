@@ -25,7 +25,7 @@ proof. The remaining Search and Home work concerns the independent owner proof a
 Prefer changing the physical mechanism when the product result and failure behavior still hold. A different
 product result, such as a live feed that sometimes restarts, needs its own declared continuation contract and
 acceptance. Prioritize ranked Search and durable Create on the pinned mixed workload. Qualify the Home
-checkout candidate independently. [Capacity order and evidence](README.md#single-a-qualification-priority)
+checkout candidate independently. [Historical capacity comparisons](README.md#historical-single-a-comparisons)
 
 ## Keep Book birth atomic and make its effects explicit
 

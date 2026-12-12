@@ -147,6 +147,41 @@ results genuinely depend on every partition, price that fanout, or use a maintai
 index/proof or explicitly bounded execution path. Do not silently replace an exact result with
 stale, truncated or approximate data.
 
+### Product experience and freshness
+
+Measure three independent outcomes. First, can a person complete each action promptly and safely?
+Second, do those actions still work when readers, authors and publishers compete in the
+[product mix](performance.capabilities.md#product-mix)? Third, does the pinned deployment meet the
+[capacity](#acceptance) and [growth](#large-data-acceptance) gates? The following targets are provisional.
+They grant no release credit and do not relax existing deadlines, freshness, precision or exposure.
+
+| User action | Design target | Clock |
+| --- | --- | --- |
+| Open a public Wiki, work or Character | p95 ≤ 100 ms | Due to complete correct API body |
+| Read a discussion | p95 ≤ 150 ms | Due to complete page with the requested viewer state |
+| Start a search | p95 ≤ 250 ms | Due to first usable ranked page. Also score continuation and destination |
+| Post or reply | p95 ≤ 300 ms | Due to durable acknowledgement. Time subsequent reads separately |
+| Vote | ≤ 50 ms | Input to visible local feedback. Confirm the durable personal choice separately |
+| Turn a chapter | p95 ≤ 300 ms | Input to readable next text. Report the body API separately |
+| Load and interact on Web | p75 LCP ≤ 2.5 s, INP ≤ 200 ms | Field visits by route and device |
+
+Start publication clocks at the owner's durable commit. If only acknowledgement is observable, label that
+interval separately. Measure first confirmed visibility and oldest unresolved change, including after restart.
+The windows below are proposed healthy-service budgets, with the shorter end as a design aim. An existing
+stricter owner contract wins. Adoption of a delayed read requires proof of recovery, bounded work and the
+specific user-visible behaviour in that owner. No general stale-read allowance follows from these numbers.
+
+| Change | What the user can rely on |
+| --- | --- |
+| Own post, reply or vote | Immediate after acknowledgement, including a fresh eligible read. Retry cannot duplicate or undo a newer action |
+| New post for other readers | Aim for 1–3 seconds. Keep location, order and reply identity stable |
+| Public vote and reply counts | 5–30 seconds. Keep personal choice separate. An unavailable total is unknown |
+| Ordinary Wiki correction | Aim for 3 seconds in derived views. Keep exact revision, evidence, language, selection and author readback |
+| Search publication | Aim for 5–30 seconds within [Search's stricter limits](search.capabilities.md#freshness-and-recovery), including 15 seconds for new Subjects and suggestions |
+| Ranking and recommendations | 1–5 minutes for popularity, minutes for recommendations. Current visibility applies to every result |
+| Reading progress | Local feedback immediately. Track remote acknowledgement and cross-device readback independently. Preserve edition, revision, position and conflict handling |
+| Deletion, withdrawal, privacy, access, draft, moderation, payment and asset changes | No grace period. Check the current owner before disclosure or exercise of a right. Withhold on uncertainty |
+
 ### Workloads and scoring
 
 Do not use the mixed write stress workload as a product traffic forecast. In particular, 100 unique Book

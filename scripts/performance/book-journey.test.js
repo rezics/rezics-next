@@ -198,3 +198,20 @@ test('reference capture cannot bless a different order or a partial Detail repre
     /failed the expected English title check/,
   );
 });
+
+test('a fast first page cannot hide a failed second page or a lost arrival in the product mix', async () => {
+  const { scoreProductBlock } = await import('./product-journeys.mjs');
+  const search = { name: 'search', dueMs: 10, dispatchedMs: 25, completedMs: 500, budgetMs: 5000 };
+  const result = scoreProductBlock(
+    [{ ...search, error: 'HTTP 409' }, search, { ...search, dispatchedMs: null, completedMs: null }],
+    [{ first: 235 }, { first: 236, second: 305 }, {}],
+  );
+  assert.equal(result.milestones.search.timely, 1);
+  assert.equal(result.milestones.search.late, 1);
+  assert.equal(result.complete.search.failed, 1);
+  assert.equal(result.complete.search.timely, 1);
+  for (const group of [result.milestones, result.complete]) {
+    assert.equal(group.search.unissued, 1);
+    assert.equal(group.search.arrivalMs.p95, null);
+  }
+});

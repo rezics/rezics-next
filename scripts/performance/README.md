@@ -1,5 +1,44 @@
 # Capacity workloads
 
+## Product journeys
+
+[product-journeys.mjs](product-journeys.mjs) offers one [100-action block](../../docs/goals/performance.capabilities.md#product-mix)
+to an isolated local Kernel. **It writes real votes, replies and a Book.** Restore the disposable migrated
+population for each block. Keep normal Auth, publication, rate limits and background workers active. Wait
+for the two serving indexes and public reaction counts to be ready. Never point a local proxy at a shared
+deployment. Compare identical inputs in both orders following the [decision sequence](../../docs/development/performance/product-serving.md#decision-sequence).
+
+Prepare one private JSON object in the primary checkout's `.temp/.vault/` with mode 0600. Freeze IDs,
+expected order and lowercase SHA-256 digests independently of the candidate.
+
+| Key | Required input |
+| --- | --- |
+| `blockId` | A UUID for a fresh block. Reuse it across restored arms to repeat exact command keys, reply blocks and Book labels. Reusing the same database would measure existing receipts. |
+| `accounts` | At least ten distinct native `{id, bearer}` pairs with access to reply and watch. The first ten can vote and start without an upvote on the opening Post. The first four publish replies, the first can also create a Global Book. |
+| `thread`, `posts` | Published unrestricted discussion ID and 21 ordered `{id, revisionId, sha256}` entries. Start with the opening followed by twenty plain published replies. Hash each canonical document. Disable slow mode on this fixture. |
+| `wiki` | `{id, detailSha256}` for a cited public Character (`wd:Q95074`). Hash the complete anonymous `GET /v1/subjects/{id}` body with `Accept-Language: zh-Hant,en`. |
+| `chapter` | `{catalogue, occurrence, publication, post, revision, language, sha256}` for a public chapter. Use the catalogue publication revision in `publication`, the selected Post revision in `revision` and the digest of the decoded canonical bytes. |
+| `books` | Complete [reference fixture](book-journey-fixture.mjs) for anonymous two-page Book searches. Include ordered IDs, match evidence digests and the first selection on page two with its full Detail digest. |
+
+```sh
+KERNEL_URL=http://127.0.0.1:4100 PRODUCT_FIXTURE="$PWD/.temp/.vault/product.json" \
+  PRODUCT_RATE=20 bun scripts/performance/product-journeys.mjs
+```
+
+`PRODUCT_RATE` ranges from 1 to 1,000 original actions/s and defaults to 20. The driver fixes each class
+and actor before dispatch, allows one arrival interval to start and caps concurrent actions at 32. One
+successful block issues 144 HTTP calls including independent reads and idempotent replays. Each request
+times out after five seconds. The process exits nonzero on any missing, incorrect or late complete journey
+using a five-second diagnostic cutoff per original. This cutoff cannot qualify a product latency target.
+
+The JSON report keeps per-arrival `rows` and verified `stages` in milliseconds from dispatch. Compare
+`complete` with `milestones` for the [provisional API budgets](../../docs/goals/performance.md#product-experience-and-freshness).
+A fast first page still earns its own time when Next fails. The complete search then fails. Missing
+observations stay in the denominator of `arrivalMs`, so a percentile can be null. `correctServiceMs`
+covers successful dispatches only. Use vote and creation acknowledgement offsets separately. The driver
+samples one other reader after a reply. Prove publication lag, withdrawal, restart, drain and browser
+feedback independently.
+
 ## Mixed record placement
 
 Run `psql -X -v ON_ERROR_STOP=1 -f scripts/performance/mixed-record-placement.sql` on an isolated migrated

@@ -26,6 +26,29 @@ visits during a chapter release, a reply and an editorial decision. Keep atomica
 subsequent eligible visits, dependent-page freshness and publication drain separate. OpenSearch, browser
 interaction, large populations and the independent single-A capacity controls require their own evidence.
 
+## Product mix
+
+Performance owns the arrival schedule, complete journey score and interference comparison. Each API owner
+checks the returned state. Web owns visible feedback and navigation. Treat these shares as a hypothesis to
+recalibrate from observed use. One original can issue several HTTP requests.
+
+| Share per 100 actions | Product family | First [diagnostic](../../scripts/performance/README.md#product-journeys) |
+| ---: | --- | --- |
+| 35 | Feeds, threads and replies | Signed reader opens the same discussion with twenty replies |
+| 25 | Wiki, Character and work pages | Exact public Character with a citation |
+| 15 | Books and chapters | Specific published chapter, language, revision and canonical bytes |
+| 10 | Search | Two ordered Book pages with current evidence, then the chosen Detail |
+| 10 | Votes, saves and follows | Distinct voters change and read back a private choice |
+| 4 | Posts and replies | Publish, read as author, read as another member and replay |
+| 1 | Catalogue and Wiki changes | Create a Book, read as author and replay the same command |
+
+Compare the same originals on restored populations with default workers. Report first usable results,
+complete journeys, admission, background debt and [freshness](performance.md#product-experience-and-freshness)
+separately. Include every skipped or failed original. Repeat with distinct targets, reversed order, a cold
+start, concurrent withdrawal and a delayed worker. An initial hot-key block cannot establish site capacity,
+independent index visibility, a browser percentile or full coverage of these families. Keep all
+[journey gaps](../development/performance/journey-status.md) open until qualified.
+
 ## Existing capability decisions
 
 Decision: Published Log public lifecycle acceptance stays on the seven existing Log operation/growth/retention/source

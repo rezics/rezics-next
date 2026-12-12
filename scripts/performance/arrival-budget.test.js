@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { arrivalBudget, offeredByOperation } from './arrival-budget.js';
+import { arrivalBudget, offeredByOperation, productArrivals } from './arrival-budget.js';
 
 test('assigns missing and extra boundary arrivals in the same order as the issuer', () => {
   const mix = ['detail', 'search', 'detail', 'create'];
@@ -18,4 +18,26 @@ test('charges unsuccessful, unfinished and undispatched slots to the latency obj
   });
   expect(arrivalBudget(100, 95, 100).meetsP95).toBe(true);
   expect(arrivalBudget(0, 0, 100).meetsP95).toBeNull();
+});
+
+test('a product block interleaves all seven classes and assigns actors before dispatch', () => {
+  const block = productArrivals();
+  const names = block.map(({ name }) => name);
+  expect(offeredByOperation(names, 100)).toEqual({
+    forum: 35,
+    wiki: 25,
+    chapter: 15,
+    search: 10,
+    vote: 10,
+    reply: 4,
+    create: 1,
+  });
+  for (const name of new Set(names)) {
+    const selected = block.filter((row) => row.name === name);
+    expect(selected.map(({ ordinal }) => ordinal)).toEqual(selected.map((_, i) => i));
+    for (let n = 1; n <= 100; n++) {
+      const count = names.slice(0, n).filter((lane) => lane === name).length;
+      expect(Math.abs(count - (n * selected.length) / 100)).toBeLessThanOrEqual(1);
+    }
+  }
 });

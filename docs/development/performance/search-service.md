@@ -6,7 +6,11 @@ probes outside the numerator and inside the resource totals. The estimates below
 one anonymous Book relevance query shape. Private activity, Realm selections and other
 languages keep their own proof boundaries. This model grants no serving permission.
 
-## What runs today
+The following prices and change comparisons describe the measured baseline. For an eligible second
+page, the [complete rank](../../../services/kernel/src/search/README.md#complete-book-continuations)
+now checks the original copies. Repeat the comparison before transferring any cost or failure rate.
+
+## Measured baseline
 
 The archived [first-page samples](models/search-service/first/samples.csv) and
 [charges](models/search-service/first/price.csv) explain why accelerating the initial
