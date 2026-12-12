@@ -163,6 +163,14 @@ missing geometry explicit.
 
 ## Edit and publish
 
+### [Find and improve an entry](../../apps/web/src/routes/catalogue/index.tsx)
+
+Open the encyclopedia from Discover. Look up a Subject and inspect its history, sources or discussion.
+Review proposals from the signed-in entry. The provider queue covers imported suggestions for one source
+and editorial Context at a time. A public entry and a provider suggestion have different access rules.
+
+`/catalogue` `/subjects/$id/$slug/changes` `/subjects/$id/$slug/sources` `/imports/review`
+
 ### [Create a Subject](../../apps/web/src/routes/catalogue/new.tsx)
 
 Choose a kind from the creation directory. Check required facts and the proposed target before publishing.
