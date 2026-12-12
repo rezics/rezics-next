@@ -1424,6 +1424,12 @@ follows strictly ordered waits, not leases or try/unwind timing. See the contrac
 
 ### Library canonical publication participant
 
+The [seeded reviewed Person journey](../../test/semantic/journey-identity-merge-seeded-journey.test.ts)
+currently reaches committed mapping and Search acknowledgments. The installed Library participant refuses
+the unresolved owner handoff. Personal originals remain intact. A public redirect and survivor read can
+already succeed, while the authorized operation remains pending and other callers lack the result.
+Successful publication still requires the [Library effects seal](../../../../docs/library-and-collections.md#native-foreign-listing-delivery).
+
 The SAME version-1 `library-private-follow-counts` identity participant covers ALL six member/entry/label/session/
 copy/output canonical drivers, directory/candidates/support, first apply, follows/totals, OLD withdrawal/NEW add,
 fences and exact prior custody. A follow-only ACK cannot publish; no third participant or Library A5 transfer.

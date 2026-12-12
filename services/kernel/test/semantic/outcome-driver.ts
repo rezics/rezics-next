@@ -71,6 +71,7 @@ function databaseUrl(source: URL, name: string): string {
 }
 
 type SemanticWorkerRuntime = {
+  searchPrefix: string;
   databaseUrl: string;
   routeKey: string;
   sessionKeys: string;
@@ -96,6 +97,7 @@ async function startManagedSemanticWorker(runtime: SemanticWorkerRuntime): Promi
     env: workerTestEnv({
       ...process.env,
       DATABASE_URL: runtime.databaseUrl,
+      KERNEL_SEARCH_PREFIX: runtime.searchPrefix,
       KERNEL_ROUTE_KEY: runtime.routeKey,
       KERNEL_SESSION_KEYS: runtime.sessionKeys,
       KERNEL_EXECUTOR_ID: `semantic-outcome-${randomUUID()}`,
@@ -247,6 +249,8 @@ export type SemanticOutcomeDriver = SemanticDriver & {
     };
     /** Mounted governance scopes and the explicitly requested local showcase action. */
     governorScopes: readonly string[];
+    /** Start the installed worker independently of the positive publication poll. */
+    startIdentityWorker(): Promise<void>;
     /** Join the owned identity worker and its output before another scenario starts. */
     stopIdentityWorker(): Promise<void>;
     person(name: string, options?: { scopes?: readonly string[] }): Promise<Account>;
@@ -322,6 +326,9 @@ async function startDriver(
   let release: (() => void | Promise<void>) | undefined;
   let relays: ReturnType<typeof startRelays> | undefined;
   let nativeWorker: Promise<ManagedSemanticWorker> | undefined;
+  let workerSearchUrl: string | undefined;
+  // One private prefix survives restarts on this test database only.
+  const searchPrefix = 'semantic-' + randomUUID() + '-';
   let stoppingIdentityWorker: Promise<void> | undefined;
   let completion: Promise<void> | undefined;
   async function stopIdentityWorker(): Promise<void> {
@@ -353,7 +360,13 @@ async function startDriver(
         }
       };
       await attempt(async () => options.beforeClose?.());
-      await attempt(stopIdentityWorker);
+      await attempt(async () => {
+        await stopIdentityWorker();
+        if (workerSearchUrl && pool) {
+          const { removeOwnedWorkerSearch } = await import('../search/support/remove-owned-search.ts');
+          await removeOwnedWorkerSearch(workerSearchUrl, pool, searchPrefix);
+        }
+      });
       await attempt(async () => release?.());
       await attempt(async () => relays?.stop());
       if (runtimePool && runtimePool !== pool) await attempt(() => runtimePool!.end());
@@ -839,6 +852,22 @@ async function startDriver(
         intervalMs: 25,
       });
 
+    async function startIdentityWorker() {
+      await stoppingIdentityWorker;
+      if (completion) throw new Error('Semantic outcome fixture is closed');
+      workerSearchUrl ??= process.env.OPENSEARCH_URL;
+      return (nativeWorker ??= startManagedSemanticWorker({
+        databaseUrl: kernelUrl,
+        searchPrefix,
+        routeKey: Buffer.from(routeKey).toString('base64url'),
+        sessionKeys: [...sessionKeys.keys]
+          .map(([id, value]) => `${id}:${Buffer.from(value).toString('base64url')}`)
+          .join(','),
+        authIssuer: required(runtimeAuth?.issuer, 'Kernel did not construct Access with the Auth issuer'),
+        authAudience: required(runtimeAuth?.audience, 'Kernel did not construct Access with the Auth audience'),
+        authJwksUrl: required(runtimeAuth?.jwksUrl, 'Kernel did not construct Access with the Auth JWKS URL'),
+      }));
+    }
     const driver: SemanticDriver = {
       globalContext: GLOBAL_CONTEXT,
       request(persona, method, path, body, headers) {
@@ -846,18 +875,7 @@ async function startDriver(
         return send(accounts[persona], method, path, body, headers, persona);
       },
       async advanceIdentityOperation(operationId) {
-        await stoppingIdentityWorker;
-        if (completion) throw new Error('Semantic outcome fixture is closed');
-        const worker = await (nativeWorker ??= startManagedSemanticWorker({
-          databaseUrl: kernelUrl,
-          routeKey: Buffer.from(routeKey).toString('base64url'),
-          sessionKeys: [...sessionKeys.keys]
-            .map(([id, value]) => `${id}:${Buffer.from(value).toString('base64url')}`)
-            .join(','),
-          authIssuer: required(runtimeAuth?.issuer, 'Kernel did not construct Access with the Auth issuer'),
-          authAudience: required(runtimeAuth?.audience, 'Kernel did not construct Access with the Auth audience'),
-          authJwksUrl: required(runtimeAuth?.jwksUrl, 'Kernel did not construct Access with the Auth JWKS URL'),
-        }));
+        const worker = await startIdentityWorker();
         const path = `/v1/subjectIdentityOperations/${operationId}`;
         const deadline = Date.now() + IDENTITY_OPERATION_ADVANCE_MS;
         let answer: HttpResponse | undefined;
@@ -969,6 +987,9 @@ async function startDriver(
           authJwksUrl: required(runtimeAuth?.jwksUrl, 'Kernel did not construct Access with the Auth JWKS URL'),
         },
         governorScopes: Object.freeze([...governanceScopes]),
+        async startIdentityWorker() {
+          await startIdentityWorker();
+        },
         stopIdentityWorker,
         person,
         verifiedAutomated,
