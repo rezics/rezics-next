@@ -8,16 +8,17 @@ from collections import defaultdict
 from pathlib import Path
 
 ARMS = ("reference", "combined")
-GROUPS = ("arm", "scope", "cell", "order", "phase")
+GROUPS = ("arm", "scope", "cell", "order", "phase", "failures")
 
 
-def schedule():
+def schedule(pages=False):
     serial = 0
     for phase in ("accepted", "selected"):
         for ordinal in range(9):
             for repeat in (0, 1):
                 reverse = (repeat + ordinal + int(phase == "selected")) % 2
-                for surface in (("detail", "page") if reverse else ("page", "detail")):
+                surfaces = ("detail", "page") if reverse else ("page", "detail")
+                for surface in (("page",) if pages else surfaces):
                     for language in (("en", "zh-Hant") if reverse else ("zh-Hant", "en")):
                         for viewer in (("signed", "guest") if reverse else ("guest", "signed")):
                             swap = (reverse + (surface == "page") + (language == "en") + (viewer == "guest")) % 2
@@ -28,9 +29,29 @@ def schedule():
                                            position=position, arm=arm)
 
 
-def read(path):
-    slots = list(schedule())
+def selected(row, pages):
+    if not row.get("correct", False) or not row["same"]:
+        return False
+    if row["changed"] != (row["phase"] == "selected" and not row["pinned"]):
+        return False
+    if row["lists"] != (5 if row["surface"] == "page" else 0):
+        return False
+    if pages:
+        scoped = bool(row["ordinal"])
+        expected = "scoped_collection_unavailable" if scoped else "closed_global_collection"
+        if (row["known"] != expected or row["kind"] != "none" or row["cause"] != "none"
+                or row["mismatch"] != "none" or row["nested"] != [200]*7 + [503 if scoped else 403]
+                or row["exact"] != (row["position"] == 0 or scoped)):
+            raise ValueError("A changed child outcome was labelled valid")
+    return True
+
+
+def read(path, pages=False):
+    slots = list(schedule(pages))
     events = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    if events and pages and events[0] != dict(event="plan", widths=[8], surfaces=["page"],
+                                             contract="character-collections-v1", sweeps=2):
+        raise ValueError("Missing page proof")
     dispatched, answers = set(), {}
     for event in events:
         if event["event"] not in ("dispatch", "read"):
@@ -55,13 +76,11 @@ def read(path):
         row = answers.get(key, slot)
         counterpart = answers.get(key+1 if key % 2 else key-1)
         proof = 10 if row["ordinal"] and row["arm"] == "combined" and row["surface"] == "page" else 0
-        changed = row["phase"] == "selected" and not row["pinned"]
-        valid = (row.get("correct", False) and row["same"] and row["changed"] == changed
-                 and row["lists"] == (5 if row["surface"] == "page" else 0))
+        valid = selected(row, pages)
         priced = (row.get("accounted", False) and row["combined"] == proof and row["ms"] >= 0
                   and row["sql"] > 0 and row.get("cpuMs") is not None)
         scope = "global" if not row["ordinal"] else "pinned" if row["pinned"] else "inherited"
-        paired = bool(valid and counterpart and counterpart["correct"] and counterpart["same"])
+        paired = bool(valid and counterpart and selected(counterpart, pages))
         exact = bool(paired and row["exact"] and counterpart["exact"])
         rows.append(dict(row, scope=scope, issued=key in dispatched, finished=key in answers, valid=valid,
                          priced=priced, paired=paired, wire=exact, complete=complete,
@@ -106,6 +125,11 @@ def aggregate(rows, group):
             base["scope"] = row["scope"]
         elif group != "arm":
             base["scope"] = "realm" if row["ordinal"] else "global"
+        if group == "failures":
+            if "failure" not in row:
+                raise ValueError("Expected a mapped child receipt")
+            for field in ("failure", "kind", "cause", "mismatch", "known"):
+                base[field] = row[field]
         if group == "cell":
             base.update(viewer=row["viewer"], language=row["language"])
         if group in ("order", "phase"):
@@ -118,9 +142,10 @@ def aggregate(rows, group):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ledger", type=Path)
+    parser.add_argument("--pages", action="store_true", help="require mapped Character child proofs")
     parser.add_argument("--by", choices=GROUPS, default="scope")
     args = parser.parse_args()
-    results = list(aggregate(read(args.ledger), args.by))
+    results = list(aggregate(read(args.ledger, args.pages), args.by))
     out = csv.DictWriter(sys.stdout, list(results[0]), lineterminator="\n")
     out.writeheader()
     out.writerows(results)

@@ -455,6 +455,40 @@ and chain owners. Keep access time, separate decisions, disclosure order and imm
 withdrawal. Reconcile with `thread_preparation.py --clock` and [the interval reducer](models/thread_sql_cost.py).
 The SQL traces are independently instrumented visits, excluded from the timing quantiles.
 
+### Reusing plans on a long discussion
+
+A `mxk6pqkt-7f00470e` compared the single-listing path with and without
+`2632350df9fe9` on the same thread. Reuse only the parameterized statement plan on
+the serving connection. Each execution still reads current rows. The ten individually
+traced visits kept byte counts and statement counts equal by shape. A 20-reply
+member page still ran 1,085 submissions including 84 buyer checks, four opening reads
+and eight exact body reads. Four names covered 74 submissions. The point read and
+locate controls used no names and stayed at 231 and 119 submissions.
+
+| Visit | Offers per arm | Unnamed p50/p95/p99 ms | Named p50/p95/p99 ms | Faster pairs | Late at 250 ms, unnamed → named |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Member alone | 12 | 546/638/638 | 444/546/546 | 12 | 12 → 12 |
+| Guest alone | 12 | 210/242/242 | 150/199/199 | 12 | 0 → 0 |
+| Return alone | 12 | 423/503/503 | 309/445/445 | 11 | 12 → 10 |
+| Member alongside three members and a guest | 32 | 783/917/920 | 691/764/767 | 32 | 32 → 32 |
+| Guest alongside four members | 8 | 261/333/333 | 233/296/296 | 6 | 5 → 2 |
+
+All 72 [solo](models/thread_plans_visits.csv) and 80
+[simultaneous](models/thread_plans_simultaneous.csv) visits returned correctly. Eight
+matched five-reader releases alternated order. Each arm peaked at five of ten sessions,
+with 15,200 checkouts and 2,688 singleton groups. Aggregate [session occupancy](models/thread_plans_resources.csv)
+fell from 26.39 to 22.94 seconds and process CPU fell from 6.64 to 5.79 seconds.
+Keep the named statements. Eight guest observations give a maximum for p95 and p99.
+Do not extrapolate this timing to a sustained feed or a browser.
+
+In the [separate traces](models/thread_plans_sql.csv), 52 serial chain reads fell from
+80.3 to 37.7 ms while 161 principal-assignment executions stayed at 163.4 ms. Even
+eliminating those 163.4 ms would leave 269.4 ms covered by SQL in this member trace.
+Next measure repeated proof of the same root within a snapshot and permission work
+across siblings. Preserve final publication and viewer checks, reject any disclosure
+change and charge connection occupancy under contention. Use `--plans` with both
+reducers above. The combined job also recorded [failed Character reads](character-journeys.md#which-child-failed).
+
 ### Confirmed reactions across the same visits
 
 The paired [vote and worker counts](models/combined_votes.csv) include 168 correct

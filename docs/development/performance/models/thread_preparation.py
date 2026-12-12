@@ -15,6 +15,8 @@ ARMS = ('base', 'setup', 'window')
 ORDERS = list(itertools.permutations(ARMS))
 CLOCK_ARMS = (*ARMS, 'clock')
 CLOCK_ORDERS = [tuple(CLOCK_ARMS[(i + j) % 4] for j in (0, 1, 3, 2)) for i in range(4)] * 2
+PLAN_ARMS = ('unnamed', 'named')
+PLAN_ORDERS = [PLAN_ARMS, PLAN_ARMS[::-1]] * 4
 SHAPES = ('point', 'member', 'guest', 'locate', 'return')
 TIMED = ('member', 'guest', 'return')
 SLOTS = ('member',) * 4 + ('guest',)
@@ -28,6 +30,8 @@ def decode(path, arms, orders):
                         'concurrent': len(orders)*len(arms), 'passed': 1})
     if Counter(row['event'] for row in raw) != expected:
         raise ValueError('Changed schedule')
+    if arms == PLAN_ARMS and (raw[0].get('treatment'), raw[0].get('base')) != ('named-chain', 'c6b9768f44a7d'):
+        raise ValueError('Unexpected reading page source')
     calls = {}
     for row in raw[1:-1]:
         event = row['event']
@@ -52,6 +56,18 @@ def decode(path, arms, orders):
         if any(not r['correct'] or r['status'] != 200 for r in responses):
             raise ValueError('Failed visit in a passed ledger')
         calls[key] = row
+    if arms == PLAN_ARMS:
+        available = {'chain_v1', 'board_batch_v1', 'thread_batch_v1', 'post_batch_v1', 'revision_batch_v1'}
+        for shape in SHAPES:
+            before, after = (calls['sql', shape, arm, 0] for arm in arms)
+            for key in ('buyerReads', 'openingReads', 'exactBodyReads', 'sampled'):
+                if before[key] != after[key]:
+                    raise ValueError('Changed native evidence')
+            if before['plans'] or set(after['plans']) - available or after['sampled']:
+                raise ValueError('Other statements changed')
+            active = shape in TIMED
+            if active != bool(after['plans'].get('chain_v1')):
+                raise ValueError('Unexpected chain call scope')
     return calls
 
 
@@ -70,16 +86,17 @@ def resource(rows):
     }
 
 
-def outcomes(values, base, setup, window=None):
+def outcomes(values, base, setup=None, window=None):
     def wins(ref):
         return sum(a < b for a, b in zip(values, ref, strict=True))
 
     return {
         'planned': len(values), 'correct': len(values), 'late250': sum(v > 250 for v in values),
-        'faster_base': wins(base), 'faster_setup': wins(setup),
+        'faster_base': wins(base), **({'faster_setup': wins(setup)} if setup is not None else {}),
         **distribution('ms', values),
         **distribution('delta_base_ms', [a - b for a, b in zip(values, base, strict=True)]),
-        **distribution('delta_setup_ms', [a - b for a, b in zip(values, setup, strict=True)]),
+        **(distribution('delta_setup_ms', [a - b for a, b in zip(values, setup, strict=True)])
+           if setup is not None else {}),
         **(dict(faster_window=wins(window),
                 **distribution('delta_window_ms', [a - b for a, b in zip(values, window, strict=True)]))
            if window is not None else {}),
@@ -102,7 +119,9 @@ def sequential(calls, arms):
                 'shape': shape, 'arm': arm, 'trace_correct': 1, 'bytes': trace['bytes'],
                 **{k: trace[k] for k in ('statements', 'buyerReads', 'openingReads', 'exactBodyReads')},
                 **({'inverseClocks': trace['sampled']} if arms == CLOCK_ARMS else {}),
-                **outcomes(times(arm), times('base'), times('setup'), times('window') if arms == CLOCK_ARMS else None),
+                **(dict(named=sum(trace['plans'].values()), names=len(trace['plans'])) if arms == PLAN_ARMS else {}),
+                **outcomes(times(arm), times(arms[0]), times('setup') if 'setup' in arms else None,
+                           times('window') if arms == CLOCK_ARMS else None),
                 **(resource(samples(arm)) if shape in TIMED else {k: None for k in resource([trace])}),
             }
 
@@ -123,17 +142,22 @@ def concurrent(calls, resources, arms, orders):
         else:
             for shape in ('member', 'guest'):
                 yield {'arm': arm, 'shape': shape,
-                       **outcomes(times(arm, shape), times('base', shape), times('setup', shape),
+                       **outcomes(times(arm, shape), times(arms[0], shape),
+                                  times('setup', shape) if 'setup' in arms else None,
                                   times('window', shape) if arms == CLOCK_ARMS else None)}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('ledger', type=Path)
-    parser.add_argument('--clock', action='store_true', help='solo listing and inverse clock matrix')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--plans', action='store_true', help='named versus unnamed page statements')
+    mode.add_argument('--clock', action='store_true', help='solo listing and inverse clock matrix')
     parser.add_argument('--table', choices=['visits', 'simultaneous', 'resources'], default='visits')
     args = parser.parse_args()
     arms, orders = (CLOCK_ARMS, CLOCK_ORDERS) if args.clock else (ARMS, ORDERS)
+    if args.plans:
+        arms, orders = PLAN_ARMS, PLAN_ORDERS
     calls = decode(args.ledger, arms, orders)
     rows = list(sequential(calls, arms) if args.table == 'visits'
                 else concurrent(calls, args.table == 'resources', arms, orders))

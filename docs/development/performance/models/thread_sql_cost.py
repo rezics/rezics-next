@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from journey_stages import distribution
-from thread_preparation import CLOCK_ARMS, CLOCK_ORDERS, SHAPES, decode
+from thread_preparation import CLOCK_ARMS, CLOCK_ORDERS, PLAN_ARMS, PLAN_ORDERS, SHAPES, decode
 
 
 def family(tag):
@@ -74,11 +74,12 @@ def price(item, reference):
                    **distribution("call_ms", values))
 
 
-def costs(path):
-    calls = decode(path / "f2-windows.jsonl", CLOCK_ARMS, CLOCK_ORDERS)
+def costs(path, plans=False):
+    arms, orders = (PLAN_ARMS, PLAN_ORDERS) if plans else (CLOCK_ARMS, CLOCK_ORDERS)
+    calls = decode(path / "f2-windows.jsonl", arms, orders)
     traces = [json.loads(s) for s in (path / "f2-costs.jsonl").read_text().splitlines()]
     keys = Counter((t["shape"], t["arm"]) for t in traces)
-    if keys != Counter((s, arm) for s in SHAPES for arm in CLOCK_ARMS):
+    if keys != Counter((s, arm) for s in SHAPES for arm in arms):
         raise ValueError("Expected one cost trace per shape and arm")
     for item in traces:
         yield from price(item, calls["sql", item["shape"], item["arm"], 0])
@@ -87,8 +88,9 @@ def costs(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifacts", type=Path)
+    parser.add_argument("--plans", action="store_true")
     args = parser.parse_args()
-    rows = list(costs(args.artifacts))
+    rows = list(costs(args.artifacts, args.plans))
     writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)

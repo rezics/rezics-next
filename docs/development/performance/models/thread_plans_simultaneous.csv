@@ -1,0 +1,5 @@
+arm,shape,planned,correct,late250,faster_base,ms_p50,ms_p95,ms_p99,delta_base_ms_p50,delta_base_ms_p95,delta_base_ms_p99
+unnamed,member,32,32,32,0,783.076,917.294,919.921,0.0,0.0,0.0
+unnamed,guest,8,8,5,0,260.676,333.37,333.37,0.0,0.0,0.0
+named,member,32,32,32,32,691.209,763.972,766.814,-121.433,-9.817,-2.102
+named,guest,8,8,2,6,232.626,295.538,295.538,-40.505,19.294,19.294

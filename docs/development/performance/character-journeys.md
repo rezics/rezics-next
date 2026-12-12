@@ -175,6 +175,32 @@ A 200 page concealed a 503 on 9 / 14 / 13 visits, all at one credit. Even with t
 403 on a closed product, this leaves a required child missing. Isolate that prefix with
 per-child identity, proof differences and duration before qualifying any Overview.
 
+### Which child failed?
+
+A `mxk6pqkt-7f00470e` retained the first 504 scheduled visits from the three-arm
+offer and attached the outcome of each mounted child. All 252 direct credits were
+correct. Only 231 of 252 Overview pages were correct. Of 84 per arm, 75, 77 and 79
+passed and just 1, 13 and 15 met 100 ms. The [per-arm distributions](models/w1_child_arm.csv)
+separate successes and failures. Keep [both orders](models/w1_child_order.csv) and
+the failed requests in the denominator. The wider sizes remain open.
+
+All 21 failed pages returned HTTP 200 with a [discussion 503](models/w1_child_cause.csv).
+The position used to confirm the Subject changed between reads. The other compared
+fields, including identity, label and epoch, stayed equal. After this serial offer,
+a bounded lookup at the intervening positions on the same home found erasure locator
+advancement in 17 intervals, dependency changes in five and six work commits in four.
+[Intervals can overlap by event family](models/w1_child_writers.csv). This identifies
+concurrent work. It does not prove that any individual advance can safely be ignored.
+Keep the current comparison and reject stale publication even when the label matches.
+
+The [discussion](models/w1_child_discussion.csv) accounted for 20,752 of 69,933
+Overview submissions. Its median was 43.4 ms on successes and 46.2 ms on failures.
+The failed pages alone cost 5,358 submissions including 1,570 for discussion. Joining
+transaction setup on each of two short snapshots would save at most 504 submissions
+(0.72% of the total). Measure the interval exposed to writes as well as response time.
+Do not hide a retry in the page budget. The [reducer](models/character_children.py)
+checks the original dispatch order, child statuses and paid calls.
+
 ## What does an approved correction cost?
 
 The [editor race](../../../services/kernel/test/community/character-edit-race-http.test.ts) offers
@@ -318,6 +344,33 @@ five statements each predicts 40 fewer submissions per scoped visit. That count 
 cannot qualify the result. The [reducer](models/context_snapshots.py) retains the
 [scope](models/context_scope.csv), [phase](models/context_phase.csv), [order](models/context_order.csv)
 and [viewer and language](models/context_cell.csv) even for incomplete comparisons.
+
+### Does the visible page still match?
+
+A `mxk6pqkt-7f00470e` reran only the 288 pages with the corrected eight-child comparison.
+For a closed Global collection it validates the individual request ID and removes only
+that field for comparison. In a Realm it requires the exact scoped unavailability
+response. These are checks on closed surfaces. No collection is enabled by the offer.
+Every request ran and matched the expected selected identity and citation. Two local
+pins stayed on their cited revision. Only 141/144 pairs matched at page level, including
+127 byte-identical Realm pairs and 14 Global pairs after request ID handling.
+
+| Arm | Correct / offered | Within 100 ms | Offered p50/p95/p99 ms | Submissions | Process CPU ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reference | 143/144 | 5 | 183/268/745 | 73,329 | 16,168 |
+| Combined | 141/144 | 6 | 180/279/unavailable | 68,200 | 15,575 |
+
+The [failed comparisons](models/w2_page_failures.csv) include changed discussion bodies
+on one Global and one Realm page. A separate Global discussion returned an extra 503
+in the first arm of its pair, leaving no valid first value for the other arm. Preserve
+all four misses. The evidence does not identify which change caused either body difference.
+Capture the two discussion cuts before changing that owner. None of the 256 scoped
+visits met 100 ms. Across the [141 matched pairs](models/w2_page_arm.csv), the combined
+arm saved 5,109 submissions. It was faster in 76, with a paired median change of
+−1.74 ms. The offered p95 worsened. This does not establish an end-to-end speedup.
+Keep [scope](models/w2_page_scope.csv), [viewer and language](models/w2_page_cell.csv),
+[order](models/w2_page_order.csv) and [selection phase](models/w2_page_phase.csv)
+separate with `context_snapshots.py --pages`.
 
 ## What belongs to the links receiver?
 
