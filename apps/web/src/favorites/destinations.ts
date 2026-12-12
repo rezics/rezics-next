@@ -1,0 +1,103 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { createServerFn } from '@tanstack/react-start';
+import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
+import { env } from 'cloudflare:workers';
+import { useEffect, useMemo, useState } from 'react';
+import { kernelClient } from '../kernel/client';
+import { useOperationAdmission } from '../kernel/exposure';
+import { viewerExposureQuery } from '../kernel/viewer-exposure';
+import { collectionCursor } from '../library/subject-collection-journey';
+import { privateReaderFingerprint, samePrivateReader } from '../moderation/private-reader-origin';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import type { SessionEnv } from '../session/client';
+import type { FavoritesReader } from './current';
+import { loadSaveDestinationPage } from './destination-page';
+
+const readSaveDestinations = createServerFn({ method: 'GET' })
+  .validator((input: { subject: string; cursor?: string }) => {
+    if (typeof input?.subject !== 'string' || !input.subject || input.subject.length > 256)
+      throw new Error('Invalid save destination reader');
+    return { subject: input.subject, cursor: collectionCursor(input.cursor) };
+  })
+  .handler(async ({ data }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    return loadSaveDestinationPage(kernelClient(), getRequest(), env as Partial<SessionEnv>, data.subject, data.cursor);
+  });
+
+type Destinations = {
+  destinations: { id: string; title: string }[];
+  loading: boolean;
+  failed: boolean;
+  retry: () => void;
+  next?: () => void;
+  previous?: () => void;
+};
+type Visit = { reader: FavoritesReader; locale: string };
+type Page = { visit: Visit; cursors: string[] };
+type Result = { page: Page; response: Awaited<ReturnType<typeof loadSaveDestinationPage>> };
+
+/** Only cursor history survives a page change. Closing the dialog retires the entire private read. */
+export function useSaveDestinations(reader: FavoritesReader | null, enabled: boolean): Destinations {
+  const client = useQueryClient();
+  const admission = useOperationAdmission('collection.list', undefined, true);
+  const locale = getLocale();
+  const currentReader = enabled && reader?.csrfToken && reader.current() ? reader : null;
+  const active = admission === 'available' ? currentReader : null;
+  const first = useMemo<Page | null>(
+    () => (active ? { visit: { reader: active, locale }, cursors: [] } : null),
+    [active, locale],
+  );
+  const [position, setPosition] = useState<Page | null>(null);
+  const page = first && position?.visit === first.visit ? position : first;
+  const [result, setResult] = useState<Result | null>(null);
+
+  useEffect(() => {
+    setResult(null);
+    if (page === first) setPosition(null);
+    if (!page) return;
+    const request = new AbortController();
+    const { reader } = page.visit;
+    const current = () => !request.signal.aborted && reader.current();
+    const cursor = page.cursors.at(-1);
+    async function load(page: Page) {
+      if (!current()) return;
+      const response = await readSaveDestinations({
+        data: { subject: reader.subject, ...(cursor ? { cursor } : {}) },
+        signal: request.signal,
+      });
+      if (!current()) return;
+      if (response.state === 'loaded') {
+        const csrfFingerprint = await privateReaderFingerprint(reader.csrfToken);
+        if (!samePrivateReader(response.readerOrigin, { subject: reader.subject, csrfFingerprint }))
+          throw new Error('Save destination reader changed');
+      }
+      if (current()) setResult({ page, response });
+    }
+    void load(page).catch(() => {
+      if (current()) setResult({ page, response: { state: 'failed' } });
+    });
+    return () => request.abort();
+  }, [first, page]);
+
+  const response = result && result.page === page ? result.response : undefined;
+  const loaded = response?.state === 'loaded' ? response : null;
+  function go(cursors: string[]) {
+    if (page?.visit.reader.current()) setPosition({ visit: page.visit, cursors });
+  }
+  const next = loaded?.next;
+  return {
+    destinations:
+      loaded?.destinations.map(({ id, title }) => ({ id, title: title || m.library_archive_recovery_untitled() })) ??
+      [],
+    loading: page ? !response : !!currentReader && admission === 'unknown',
+    failed: (!!currentReader && admission === 'unavailable') || (!!response && !loaded),
+    retry: () => {
+      if (admission === 'unavailable' && currentReader?.current()) {
+        void client.invalidateQueries({ queryKey: viewerExposureQuery(currentReader).queryKey });
+      } else go(response?.state === 'expired' ? [] : (page?.cursors ?? []));
+    },
+    ...(page && next ? { next: () => go([...page.cursors, next]) } : {}),
+    ...(page?.cursors.length ? { previous: () => go(page.cursors.slice(0, -1)) } : {}),
+  };
+}
