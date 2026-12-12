@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, expectTypeOf, test } from 'bun:test';
 import { normalizeDocument } from '@rezics/document';
 import { createHash, randomUUID } from 'node:crypto';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
@@ -17,19 +17,7 @@ import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
 
 const routeKey = new Uint8Array(32).fill(7);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(8)]]) };
-function assertContentClientRoutes(client: KernelClient) {
-  const thread = client.threads({ id: 'thread-id' });
-  const post = client.posts({ id: 'post-id' });
-  const routes = {
-    thread: { get: thread.get, posts: thread.posts, reaction: thread.reaction },
-    post: { get: post.get, revisions: post.revisions, reaction: post.reaction },
-  } satisfies {
-    thread: { get: unknown; posts: unknown; reaction: unknown };
-    post: { get: unknown; revisions: unknown; reaction: unknown };
-  };
-  void routes;
-}
-void assertContentClientRoutes;
+type ContentRoute<Child extends string> = (params: { id: string }) => Record<'get' | 'reaction' | Child, unknown>;
 
 const routes = [
   ['POST', '/v1/threads', 'thread:create', 201],
@@ -134,6 +122,8 @@ describe('content HTTP with native database adapters', () => {
   }
 
   test('thread, post, reading and publication routes mount once and publish their actions and problem responses', () => {
+    expectTypeOf<KernelClient['threads']>().toExtend<ContentRoute<'posts'>>();
+    expectTypeOf<KernelClient['posts']>().toExtend<ContentRoute<'revisions'>>();
     const document = committedOpenApi();
     const actions = actionCatalogue(anonymousApp);
     for (const [method, path, action, success] of routes) {
