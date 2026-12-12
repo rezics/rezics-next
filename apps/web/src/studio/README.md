@@ -1133,13 +1133,22 @@ earlier version in **Version history**. Studio checks the exact revision and dig
 [private manuscript reader](manuscript-contract.md). The opening and documents from other Books are excluded.
 For a reused Post, the form takes the clean saved Post or the historical version inspected in Versions.
 
-Check the selected version, enter its language code and title, then choose **Attach saved version**. This
-replaces any existing alternative for that language in the private outline. Only the unchanged canonical body
-can declare the default language. Choosing a version leaves the editor, saved documents and releases unchanged.
+**Saved chapter languages** shows the titles and exact versions the author can currently inspect. Each page
+belongs to the same chapter and draft revision. A page may be empty and still have a continuation. Choosing a
+row fills only the language code. Neither a row nor a source selection sends a change.
 
-To remove a language alternative from the draft, enter its canonical language code and review the removal in the
-same form. Confirmation sends the exact draft head and chapter occurrence through the existing language command.
-The action applies to alternatives. The next prepared release uses the updated draft associations.
+Enter the proposed title and choose **Review edit**. Studio checks the author, draft head and the selected
+language again, including a code entered by hand. Compare the current title and exact version with the proposed
+ones before attaching or replacing. Only the unchanged canonical body can declare the default language.
+
+The [language lookup](../../../../services/kernel/src/content/hosted-chapters.md#chapter-body-languages) can
+fall back to the canonical chapter when the requested language is absent or inaccessible. Studio warns that
+attaching could replace an unseen version. A failed lookup cannot confirm a change. **Review language removal**
+requires a matching, disclosed alternative before confirmation. The default stays protected.
+
+If the result is unknown, reopen the language form to inspect the pending action and retry only that command.
+When delivery is uncertain the original draft head remains the write precondition. A later draft head cannot
+substitute a new command. Saved documents and previous releases stay unchanged.
 
 The Book organizer sends the association through its existing CAS, idempotency and uncertain-command pipeline.
 Unknown recovery retains the original version, language, title, default choice and key; native failure preserves

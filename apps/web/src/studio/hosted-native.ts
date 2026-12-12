@@ -10,6 +10,10 @@ import {
   hostedRootAppendRequest,
   hostedPublicationPointRequest,
   hostedBindLanguage,
+  hostedDraftLanguageMetadata,
+  hostedDraftLanguagePage,
+  type HostedDraftLanguageRequest,
+  type HostedDraftLanguages,
   type HostedPublicationPointNative,
   type HostedDraftPointNative,
   type HostedRootAppendNative,
@@ -54,7 +58,9 @@ export function createHostedBookNative(
   HostedOutlineWindowNative &
   HostedRootAppendNative &
   HostedDraftPointNative &
-  HostedPublicationPointNative {
+  HostedPublicationPointNative & {
+    readDraftLanguages(input: HostedDraftLanguageRequest, signal: AbortSignal): Promise<StudioResult<HostedDraftLanguages>>;
+  } {
   const options = { locale };
   const unavailable = () => hostedFailure('unavailable', m.studio_book_structure_unavailable({}, options));
   const uncertain = () => hostedFailure('uncertain', m.studio_book_may_committed({}, options));
@@ -304,6 +310,54 @@ export function createHostedBookNative(
     }
   }
   return {
+    async readDraftLanguages({ catalogueId, revisionId, occurrenceId, expectedViewer, query }, signal) {
+      const owner = await readOwn(expectedViewer.accountId, catalogueId, signal, expectedViewer);
+      if (!owner.ok) return owner;
+      if (owner.value.item.headRevisionId !== revisionId)
+        return hostedFailure('stale', m.studio_book_language_changed({}, options));
+      const occurrence = client.hostedCatalogues({ id: catalogueId }).occurrences({ occurrenceId });
+      const selection = { kind: 'structure' as const, revisionId };
+      try {
+        if ('language' in query) {
+          const response = await occurrence.metadata.get({
+            query: { ...selection, language: query.language },
+            fetch: fetchOptions(signal),
+          });
+          if (signal.aborted) return unavailable();
+          if (response.error || response.status !== 200) return failure(response.status, false);
+          const result = v.safeParse(hostedDraftLanguageMetadata, response.data);
+          if (
+            !result.success ||
+            result.output.catalogueId !== catalogueId ||
+            result.output.revisionId !== revisionId ||
+            result.output.occurrence.occurrenceId !== occurrenceId ||
+            !hostedChapterFor(catalogueId, result.output.occurrence.target)
+          )
+            return unavailable();
+          return { ok: true, value: result.output };
+        }
+        const response = await occurrence.languages.get({
+          query: { ...selection, limit: '20', ...(query.cursor ? { cursor: query.cursor } : {}) },
+          fetch: fetchOptions(signal),
+        });
+        if (signal.aborted) return unavailable();
+        if (response.error || response.status !== 200) return failure(response.status, false);
+        const page = v.safeParse(hostedDraftLanguagePage, response.data);
+        if (
+          !page.success ||
+          page.output.catalogueId !== catalogueId ||
+          page.output.revisionId !== revisionId ||
+          page.output.occurrenceId !== occurrenceId ||
+          (query.cursor !== null && page.output.nextCursor === query.cursor) ||
+          page.output.items.some((row) => !hostedChapterFor(catalogueId, row.target)) ||
+          new Set(page.output.items.map((row) => row.language)).size !== page.output.items.length
+        )
+          return unavailable();
+        return { ok: true, value: page.output };
+      } catch {
+        return unavailable();
+      }
+    },
     async readMetadata(input, signal) {
       if (signal.aborted) return unavailable();
       try {

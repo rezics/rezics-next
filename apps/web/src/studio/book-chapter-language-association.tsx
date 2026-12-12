@@ -6,12 +6,26 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ExactVersionDetails } from './revisions';
-import { sameBookDocument, sameExact, type ExactDocument, type StudioRevision } from './contract';
+import {
+  sameBookDocument,
+  sameExact,
+  type BookPlacement,
+  type BookStructureChange,
+  type ExactDocument,
+  type StudioResult,
+  type StudioRevision,
+} from './contract';
 import type { StudioController, StudioState } from './controller';
 import { HostedSourceConsentView } from './hosted-source-consent-view';
 import type { HostedSourceConsentVisit, SourceConsentState } from './hosted-source-consent';
 import { chapterLanguageRemovalCopy } from './book-chapter-language-removal-copy';
-import type { HostedDocumentTarget, HostedOwnedBook } from './hosted-contract';
+import type {
+  HostedDocumentTarget,
+  HostedDraftLanguageRequest,
+  HostedDraftLanguages,
+  HostedOwnedBook,
+} from './hosted-contract';
+import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { isPointManuscript, readPointVersion } from './hosted-draft-point-version';
 import type { ManuscriptPage } from './manuscript-contract';
 import { manuscriptCopy } from './manuscript-editor-copy';
@@ -172,27 +186,21 @@ function ChapterDraftVersions({
   );
 }
 
-type LanguageRemovalReview = Readonly<{
+type LanguageChange = Extract<BookStructureChange, { kind: 'bind-language' | 'remove-language' }>;
+type LanguageReview = Readonly<{
   controller: StudioController;
   catalogueId: string;
   revision: string;
-  occurrenceId: string;
-  language: string;
+  change: LanguageChange;
   editorGeneration: number | null;
   savedVersion: ExactDocument | null;
   inspectedVersion: StudioState['inspectedVersion'];
 }>;
 
-function reviewedChapter(
-  review: LanguageRemovalReview,
-  controller: StudioController,
-  occurrenceId: string,
-  state: StudioState,
-) {
+function reviewedChapter(review: LanguageReview, controller: StudioController, state: StudioState) {
   const structure = state.structure;
   if (
     review.controller !== controller ||
-    review.occurrenceId !== occurrenceId ||
     structure?.catalogueId !== review.catalogueId ||
     structure.revision !== review.revision ||
     state.issue?.kind === 'stale' ||
@@ -201,8 +209,190 @@ function reviewedChapter(
     state.inspectedVersion !== review.inspectedVersion
   )
     return null;
-  const chapter = structure.placements.find((row) => row.occurrenceId === occurrenceId);
-  return chapter?.target.kind === 'chapter' && chapter.defaultLanguage !== review.language ? chapter : null;
+  const { change } = review;
+  const chapter = structure.placements.find((row) => row.occurrenceId === change.occurrenceId);
+  if (chapter?.target.kind !== 'chapter') return null;
+  if (change.kind === 'remove-language') return chapter.defaultLanguage !== change.language ? chapter : null;
+  if (
+    (change.makeDefault || chapter.defaultLanguage === change.language) &&
+    !sameBookDocument(change.document, chapter.target.document)
+  )
+    return null;
+  return chapter;
+}
+
+function LanguageChangeSummary({ change }: { change: LanguageChange }) {
+  const locale = getLocale();
+  const options = { locale };
+  return (
+    <div className="studio-stack wrap-anywhere">
+      <h4>
+        {change.kind === 'bind-language'
+          ? m.studio_book_language_source({}, options)
+          : chapterLanguageRemovalCopy[locale].review}
+        {' · '}
+        <bdi>{change.language}</bdi>
+      </h4>
+      {change.kind === 'bind-language' ? (
+        <>
+          <p>{change.title}</p>
+          <p>{m.studio_book_history_version_value({ revision: change.document.revisionId }, options)}</p>
+          <ExactVersionDetails exact={change.document} />
+          {change.makeDefault ? <p>{m.studio_book_language_default({}, options)}</p> : null}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** A language preference can resolve to the canonical chapter. That does not establish an empty slot. */
+function DraftLanguageInspection({
+  controller,
+  owner,
+  revision,
+  chapter,
+  review,
+  onLanguage,
+  onConfirm,
+}: {
+  controller: StudioController;
+  owner: HostedOwnedBook;
+  revision: string;
+  chapter: BookPlacement;
+  review: LanguageReview | null;
+  onLanguage: (language: string) => void;
+  onConfirm: (review: LanguageReview) => void;
+}) {
+  const locale = getLocale();
+  const options = { locale };
+  const { catalogueId } = owner.item;
+  const { occurrenceId, defaultLanguage } = chapter;
+  const [query, setQuery] = useState<HostedDraftLanguageRequest['query']>(() =>
+    review ? { language: review.change.language } : { cursor: null },
+  );
+  const [result, setResult] = useState<StudioResult<HostedDraftLanguages>>();
+  useEffect(() => {
+    const request = new AbortController();
+    const { signal } = request;
+    const current = () => {
+      const live = controller.snapshot();
+      return (
+        !signal.aborted &&
+        controller.current() &&
+        live.structure?.catalogueId === catalogueId &&
+        live.structure.revision === revision &&
+        live.issue?.kind !== 'stale'
+      );
+    };
+    async function read() {
+      const { readHostedDraftLanguages } = await import('./hosted-actions');
+      if (!current()) return;
+      const response = await readHostedDraftLanguages({
+        data: { catalogueId, occurrenceId, revisionId: revision, expectedViewer: owner.viewer, query, locale },
+        signal,
+      });
+      if (current()) setResult(response);
+    }
+    void read().catch(() => {
+      if (current())
+        setResult({ ok: false, error: { kind: 'unavailable', message: m.studio_workspace_unavailable({}, { locale }) } });
+    });
+    return () => request.abort();
+  }, [controller, catalogueId, revision, occurrenceId, owner, query, locale]);
+
+  function load(next: typeof query) {
+    setResult(undefined);
+    setQuery(next);
+  }
+  if (!result) return <p role="status">{m.studio_draft_point_loading({}, options)}</p>;
+  if (!result.ok)
+    return (
+      <div role="alert">
+        <p>{result.error.message}</p>
+        <Button type="button" variant="outline" onClick={() => load({ ...query })}>
+          {m.correction_retry({}, options)}
+        </Button>
+      </div>
+    );
+  const data = result.value;
+  const mismatch = <p role="alert">{m.studio_revision_mismatch({}, options)}</p>;
+  if (chapter.target.kind !== 'chapter') return mismatch;
+  const canonical = chapter.target.document;
+  if ('items' in data) {
+    if (
+      review ||
+      !('cursor' in query) ||
+      data.items.some((row) =>
+        row.isDefault !== (row.language === defaultLanguage) ||
+        (row.isDefault && (row.title !== chapter.title || !sameBookDocument(row.target, canonical))),
+      )
+    )
+      return mismatch;
+    return (
+      <section className="studio-stack">
+        <h4>{m.arc_webt_language_current({}, options)}</h4>
+        {!data.items.length ? <p>{m.book_reader_language_empty({}, options)}</p> : null}
+        {data.items.map((item) => (
+          <div className="studio-stack wrap-anywhere" key={item.language}>
+            <Button
+              type="button"
+              className="h-auto whitespace-normal"
+              variant="outline"
+              onClick={() => onLanguage(item.language)}
+            >
+              <bdi>{item.language}</bdi> · {item.title}
+            </Button>
+            {item.isDefault ? <p>{releaseSelectionCopy[locale].defaultLanguage}</p> : null}
+            <p className="studio-help">
+              {m.studio_book_history_version_value({ revision: item.target.revisionId }, options)}
+            </p>
+            <ExactVersionDetails exact={item.target} />
+          </div>
+        ))}
+        <div className="studio-action-row">
+          {query.cursor ? (
+            <Button type="button" variant="outline" onClick={() => load({ cursor: null })}>
+              {m.book_reader_language_first({}, options)}
+            </Button>
+          ) : null}
+          {data.nextCursor ? (
+            <Button type="button" variant="outline" onClick={() => load({ cursor: data.nextCursor })}>
+              {m.book_reader_language_more({}, options)}
+            </Button>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
+  if (!review || !('language' in query) || query.language !== review.change.language) return mismatch;
+  const { target, title, selectedLanguage } = data.occurrence;
+  const matched = selectedLanguage === query.language;
+  const isDefault = (selectedLanguage ?? undefined) === defaultLanguage;
+  if ((!matched && !isDefault) || (isDefault && (!sameBookDocument(target, canonical) || title !== chapter.title)))
+    return mismatch;
+  const remove = review.change.kind === 'remove-language';
+  return (
+    <>
+      {matched ? (
+        <div className="studio-stack wrap-anywhere">
+          <h4>
+            {m.studio_book_history_current_draft({}, options)} · <bdi>{selectedLanguage}</bdi>
+          </h4>
+          <p>{title}</p>
+          <p>{m.studio_book_history_version_value({ revision: target.revisionId }, options)}</p>
+          <ExactVersionDetails exact={target} />
+        </div>
+      ) : (
+        <p role="alert">{m.arc_webt_language_undisclosed({}, options)}</p>
+      )}
+      <LanguageChangeSummary change={review.change} />
+      {remove && !matched ? null : (
+        <Button type="button" variant="destructive" onClick={() => onConfirm(review)}>
+          {remove ? chapterLanguageRemovalCopy[locale].confirm : m.arc_webt_language_confirm({}, options)}
+        </Button>
+      )}
+    </>
+  );
 }
 
 /** Bind an admitted saved version; ordinary draft selection/history remain with the shared Studio. */
@@ -246,8 +436,13 @@ export function BookChapterLanguageAssociation({
   const [title, setTitle] = useState(source?.title ?? chapter?.title ?? '');
   const customTitle = useRef(false);
   const [makeDefault, setMakeDefault] = useState(false);
-  const [removal, setRemoval] = useState<LanguageRemovalReview | null>(null);
+  const [review, setReview] = useState<LanguageReview | null>(null);
+  const latestReview = useRef<LanguageReview | null>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const reviewRegion = useRef<HTMLElement>(null);
+  const restoreReviewFocus = useRef<LanguageChange['kind'] | null>(null);
+  const languageInput = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState(false);
   const [consent, setConsent] = useState<{ key: string; visit: HostedSourceConsentVisit } | null>(null);
   const [consentFailure, setConsentFailure] = useState<string | null>(null);
@@ -295,12 +490,15 @@ export function BookChapterLanguageAssociation({
   const changed =
     !structure || structure.catalogueId !== catalogueId || structure.revision !== basis || state.issue?.kind === 'stale';
   const unresolved = controller.hasUnresolvedCommand();
+  const pending = controller.pendingLanguageChange();
+  const canInspect = owner && owner.item.catalogueId === catalogueId && basis && chapter?.target.kind === 'chapter';
   const busy = sending || state.operation !== null;
   const canonicalDefault = Boolean(
     source && chapter?.target.kind === 'chapter' && sameBookDocument(source.exact, chapter.target.document),
   );
   const allowed =
     active &&
+    !!canInspect &&
     controller.current() &&
     controller.canBindChapterLanguage() &&
     chapter?.target.kind === 'chapter' &&
@@ -313,17 +511,30 @@ export function BookChapterLanguageAssociation({
     choice !== 'browse' &&
     canonicalLanguageKey(language) === language &&
     chapter?.defaultLanguage !== language;
-  const removalChapter =
-    active && admitted && removal?.language === language
-      ? reviewedChapter(removal, controller, occurrenceId, state)
+  const reviewing =
+    review &&
+    allowed &&
+    review.change.occurrenceId === occurrenceId &&
+    review.change.language === language &&
+    reviewedChapter(review, controller, state)
+      ? review
       : null;
   useEffect(() => {
-    if (removal && !removalChapter) setRemoval(null);
-  }, [removal, removalChapter]);
+    if (reviewing) {
+      reviewRegion.current?.focus();
+    } else if (review) {
+      latestReview.current = null;
+      setReview(null);
+    } else if (restoreReviewFocus.current) {
+      const button = restoreReviewFocus.current === 'remove-language' ? removeButton : reviewButton;
+      restoreReviewFocus.current = null;
+      button.current?.focus();
+    }
+  }, [review, reviewing]);
   const valid = Boolean(
     allowed &&
     !changed &&
-    !removalChapter &&
+    !review &&
     source &&
     canonicalLanguageKey(language) === language &&
     title.trim() &&
@@ -331,7 +542,7 @@ export function BookChapterLanguageAssociation({
     (!(makeDefault || language === chapter?.defaultLanguage) || canonicalDefault),
   );
   function choose(next: typeof choice) {
-    if (!allowed || changed || removalChapter || !controller.current() || latestChoice.current !== choice) return;
+    if (!allowed || changed || review || !controller.current() || latestChoice.current !== choice) return;
     latestChoice.current = next;
     setChoice(next);
     if (next === 'browse') {
@@ -344,75 +555,64 @@ export function BookChapterLanguageAssociation({
     if (!customTitle.current) setTitle(selected?.title ?? chapter?.title ?? '');
     onDirty();
   }
-  async function submit() {
-    const live = controller.snapshot();
-    const selected = original ?? postCandidate(live);
+  function startReview(remove: boolean) {
     if (
-      !valid ||
-      !source ||
-      !selected ||
+      latestReview.current ||
       latestChoice.current !== choice ||
-      !sameBookDocument(source.exact, selected.exact) ||
       !controller.current() ||
-      !controller.canBindChapterLanguage() ||
-      controller.hasUnresolvedCommand() ||
-      live.operation ||
-      live.issue?.kind === 'stale' ||
-      live.structure?.catalogueId !== structure?.catalogueId ||
-      live.structure?.revision !== basis
+      !structure ||
+      (remove ? !canRemove : !valid || !source)
     )
       return;
-    setSending(true);
-    const result = await controller.organize({
-      kind: 'bind-language',
-      occurrenceId,
-      language,
-      title: title.trim(),
-      document: source.exact,
-      makeDefault,
-    });
-    setSending(false);
-    if (result) onSaved();
-  }
-
-  function keepLanguage() {
-    setRemoval(null);
-    reviewButton.current?.focus();
-  }
-
-  function reviewRemoval() {
-    if (removalChapter) return keepLanguage();
-    if (!canRemove || !structure) return;
-    setRemoval({
+    const change: LanguageChange = remove
+      ? { kind: 'remove-language', occurrenceId, language }
+      : { kind: 'bind-language', occurrenceId, language, title: title.trim(), document: source!.exact, makeDefault };
+    const next = {
       controller,
       catalogueId: structure.catalogueId,
       revision: structure.revision,
-      occurrenceId,
-      language,
+      change,
       editorGeneration: state.selected?.editorGeneration ?? null,
       savedVersion: state.selected?.source.revision.exact ?? null,
       inspectedVersion: state.inspectedVersion,
-    });
+    };
+    latestReview.current = next;
+    setReview(next);
   }
 
-  async function removeLanguage() {
+  function cancelReview() {
+    restoreReviewFocus.current = review?.change.kind ?? null;
+    latestReview.current = null;
+    setReview(null);
+  }
+
+  async function confirm(attempt: LanguageReview) {
     const live = controller.snapshot();
+    const { change } = attempt;
+    const selected = original ?? postCandidate(live);
     if (
-      !removal ||
-      !removalChapter ||
-      !canRemove ||
+      !allowed ||
+      reviewing !== attempt ||
+      latestReview.current !== attempt ||
+      latestChoice.current !== choice ||
       !controller.current() ||
       !controller.canBindChapterLanguage() ||
-      live.operation ||
       controller.hasUnresolvedCommand() ||
-      !reviewedChapter(removal, controller, occurrenceId, live)
+      live.operation ||
+      !reviewedChapter(attempt, controller, live) ||
+      (change.kind === 'bind-language' &&
+        (!selected ||
+          !sameBookDocument(change.document, selected.exact) ||
+          change.title !== title.trim() ||
+          change.makeDefault !== makeDefault))
     )
       return;
-    setRemoval(null);
+    latestReview.current = null;
+    setReview(null);
     setSending(true);
-    const result = await controller.organize({ kind: 'remove-language', occurrenceId, language: removal.language });
+    const result = await controller.organize(change);
     setSending(false);
-    if (result) onSaved();
+    if (result && controller.current()) onSaved();
   }
 
   if (!controller.current()) return <p role="status">{m.studio_books_ended({}, options)}</p>;
@@ -422,7 +622,7 @@ export function BookChapterLanguageAssociation({
       aria-label={m.studio_book_language_heading({}, options)}
       onSubmit={(event) => {
         event.preventDefault();
-        void submit();
+        startReview(false);
       }}
     >
       <h3>{m.studio_book_language_heading({}, options)}</h3>
@@ -430,13 +630,28 @@ export function BookChapterLanguageAssociation({
         {originalBook ? m.arc_webt_language_help({}, options) : m.studio_book_language_help({}, options)}
       </p>
       {chapter ? <p>{chapter.title}</p> : null}
-      {originalBook ? (
+      {allowed && !changed && !review && canInspect && choice !== 'browse' ? (
+        <DraftLanguageInspection
+          controller={controller}
+          owner={owner}
+          revision={basis}
+          chapter={chapter}
+          review={null}
+          onLanguage={(code) => {
+            setLanguage(code);
+            onDirty();
+            languageInput.current?.focus();
+          }}
+          onConfirm={confirm}
+        />
+      ) : null}
+      {originalBook && !reviewing && !pending ? (
         <div className="studio-action-row">
           <Button
             type="button"
             variant="outline"
             aria-expanded={choice === 'browse'}
-            disabled={!allowed || changed || !!removalChapter}
+            disabled={!allowed || changed || !!review}
             onClick={() => choose(choice === 'browse' ? beforeBrowse.current : 'browse')}
           >
             {manuscriptCopy[locale].chapters}
@@ -445,7 +660,7 @@ export function BookChapterLanguageAssociation({
             <Button
               type="button"
               variant="outline"
-              disabled={!allowed || changed || !!removalChapter}
+              disabled={!allowed || changed || !!review}
               onClick={() => choose('post')}
             >
               {m.studio_root_append_post({}, options)}
@@ -453,10 +668,10 @@ export function BookChapterLanguageAssociation({
           ) : null}
         </div>
       ) : null}
-      {choice === 'browse' && originalBook && basis && allowed && !changed ? (
+      {choice === 'browse' && originalBook && basis && allowed && !changed && !review ? (
         <ChapterDraftVersions controller={controller} owner={originalBook} basis={basis} onChoose={choose} />
       ) : null}
-      {source ? (
+      {reviewing || pending ? null : source ? (
         <section aria-label={m.studio_book_language_source({}, options)} className="studio-stack">
           <h4>{m.studio_book_language_source({}, options)}</h4>
           <p>{source.title}</p>
@@ -470,125 +685,135 @@ export function BookChapterLanguageAssociation({
       ) : choice === 'post' ? (
         <p role="status">{m.studio_book_language_choose({}, options)}</p>
       ) : null}
-      {consentFailure === sourceKey && sourceKey ? (
+      {!reviewing && !pending && consentFailure === sourceKey && sourceKey ? (
         <div className="studio-stack">
           <p role="status">{m.studio_source_consent_unavailable({}, options)}</p>
           <Button
             type="button"
             variant="outline"
-            disabled={!active || busy || unresolved}
+            disabled={!active || busy || unresolved || !!review}
             onClick={() => setConsentRetry((value) => value + 1)}
           >
             {m.correction_retry({}, options)}
           </Button>
         </div>
       ) : null}
-      {consentVisit ? (
+      {consentVisit && !reviewing && !pending ? (
         <HostedSourceConsentView
           visit={consentVisit}
           bookTitle={controller.input.title}
           locale={locale}
-          disabled={!active || busy || unresolved}
+          disabled={!active || busy || unresolved || !!review}
         />
       ) : null}
-      <Field>
-        <FieldLabel htmlFor={`${id}-language`}>{m.studio_book_language_key({}, options)}</FieldLabel>
-        <Input
-          id={`${id}-language`}
-          value={language}
-          maxLength={MAX_LANGUAGE_KEY_LENGTH}
-          disabled={!allowed || changed || !!removalChapter}
-          autoComplete="off"
-          onChange={(event) => {
-            setLanguage(event.target.value);
-            onDirty();
-          }}
-          onBlur={() => {
-            const value = canonicalLanguageKey(language);
-            if (value) setLanguage(value);
-          }}
-        />
-        <FieldDescription>{m.studio_book_language_key_help({}, options)}</FieldDescription>
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={`${id}-title`}>{m.studio_book_language_title({}, options)}</FieldLabel>
-        <Input
-          id={`${id}-title`}
-          value={title}
-          maxLength={512}
-          disabled={!allowed || changed || !!removalChapter}
-          onChange={(event) => {
-            customTitle.current = true;
-            setTitle(event.target.value);
-            onDirty();
-          }}
-        />
-      </Field>
-      <div className="studio-stack">
-        <Button
-          type="button"
-          variant={makeDefault ? 'secondary' : 'outline'}
-          className="h-auto min-h-7 whitespace-normal"
-          aria-pressed={makeDefault}
-          disabled={!allowed || changed || !canonicalDefault || !!removalChapter}
-          onClick={() => {
-            setMakeDefault((value) => !value);
-            onDirty();
-          }}
-        >
-          {m.studio_book_language_default({}, options)}
-        </Button>
-        <p className="studio-help">{m.studio_book_language_default_help({}, options)}</p>
-      </div>
+      {!reviewing && !pending ? (
+        <>
+          <Field>
+            <FieldLabel htmlFor={`${id}-language`}>{m.studio_book_language_key({}, options)}</FieldLabel>
+            <Input
+              id={`${id}-language`}
+              ref={languageInput}
+              value={language}
+              maxLength={MAX_LANGUAGE_KEY_LENGTH}
+              disabled={!allowed || changed}
+              autoComplete="off"
+              onChange={(event) => {
+                setLanguage(event.target.value);
+                onDirty();
+              }}
+              onBlur={() => {
+                const value = canonicalLanguageKey(language);
+                if (value) setLanguage(value);
+              }}
+            />
+            <FieldDescription>{m.studio_book_language_key_help({}, options)}</FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-title`}>{m.studio_book_language_title({}, options)}</FieldLabel>
+            <Input
+              id={`${id}-title`}
+              value={title}
+              maxLength={512}
+              disabled={!allowed || changed}
+              onChange={(event) => {
+                customTitle.current = true;
+                setTitle(event.target.value);
+                onDirty();
+              }}
+            />
+          </Field>
+          <div className="studio-stack">
+            <Button
+              type="button"
+              variant={makeDefault ? 'secondary' : 'outline'}
+              className="h-auto min-h-7 whitespace-normal"
+              aria-pressed={makeDefault}
+              disabled={!allowed || changed || !canonicalDefault}
+              onClick={() => {
+                setMakeDefault((value) => !value);
+                onDirty();
+              }}
+            >
+              {m.studio_book_language_default({}, options)}
+            </Button>
+            <p className="studio-help">{m.studio_book_language_default_help({}, options)}</p>
+          </div>
+        </>
+      ) : null}
       {changed ? <p role="status">{m.studio_book_language_changed({}, options)}</p> : null}
-      {unresolved && !busy ? (
+      {pending && pending.occurrenceId === occurrenceId && !busy ? (
         <div className="studio-stack">
           <p role="status">{m.studio_book_language_uncertain({}, options)}</p>
+          <LanguageChangeSummary change={pending} />
           <Button
             type="button"
             variant="outline"
             disabled={!active}
             onClick={async () => {
-              if (await controller.retry()) onSaved();
+              if (controller.pendingLanguageChange() !== pending || !controller.current()) return;
+              if ((await controller.organize(pending)) && controller.current()) onSaved();
             }}
           >
             {m.studio_book_language_retry({}, options)}
           </Button>
         </div>
       ) : null}
-      <div className="studio-action-row">
-        <Button type="submit" disabled={!valid}>
-          {busy ? m.studio_book_language_sending({}, options) : m.studio_book_language_bind({}, options)}
-        </Button>
-        <Button
-          ref={reviewButton}
-          type="button"
-          variant="outline"
-          aria-expanded={!!removalChapter}
-          aria-controls={removalChapter ? `${id}-removal` : undefined}
-          disabled={!canRemove}
-          onClick={reviewRemoval}
-        >
-          {removalCopy.review}
-        </Button>
-        <Button type="button" variant="outline" disabled={busy || unresolved || consentBusy} onClick={onCancel}>
-          {m.action_cancel({}, options)}
-        </Button>
-      </div>
-      {removalChapter && removal ? (
-        <section id={`${id}-removal`} aria-labelledby={`${id}-removal-heading`} className="studio-stack">
-          <h4 id={`${id}-removal-heading`}>{removalCopy.heading}</h4>
-          <p>
-            {removalChapter.title} · <bdi>{removal.language}</bdi>
-          </p>
-          <div className="studio-action-row">
-            <Button type="button" variant="destructive" disabled={!canRemove} onClick={() => void removeLanguage()}>
-              {removalCopy.confirm}
-            </Button>
-            <Button type="button" variant="outline" onClick={keepLanguage}>
-              {removalCopy.keep}
-            </Button>
-          </div>
+      {!reviewing && !pending ? (
+        <div className="studio-action-row">
+          <Button ref={reviewButton} type="submit" disabled={!valid}>
+            {busy ? m.studio_book_language_sending({}, options) : m.studio_draft_point_review({}, options)}
+          </Button>
+          <Button
+            ref={removeButton}
+            type="button"
+            variant="outline"
+            disabled={!canRemove || !!review}
+            onClick={() => startReview(true)}
+          >
+            {removalCopy.review}
+          </Button>
+          <Button type="button" variant="outline" disabled={busy || unresolved || consentBusy} onClick={onCancel}>
+            {m.action_cancel({}, options)}
+          </Button>
+        </div>
+      ) : null}
+      {reviewing && canInspect ? (
+        <section ref={reviewRegion} tabIndex={-1} aria-labelledby={`${id}-review-heading`} className="studio-stack">
+          <h4 id={`${id}-review-heading`}>
+            {reviewing.change.kind === 'remove-language' ? removalCopy.heading : m.studio_draft_point_review({}, options)}
+          </h4>
+          <DraftLanguageInspection
+            controller={controller}
+            owner={owner}
+            revision={basis}
+            chapter={chapter}
+            review={reviewing}
+            onLanguage={setLanguage}
+            onConfirm={confirm}
+          />
+          <Button type="button" variant="outline" onClick={cancelReview}>
+            {reviewing.change.kind === 'remove-language' ? removalCopy.keep : m.studio_workspace_keep_editing({}, options)}
+          </Button>
         </section>
       ) : null}
       <p className="studio-help">{m.studio_book_language_private({}, options)}</p>
