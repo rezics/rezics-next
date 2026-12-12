@@ -2,14 +2,11 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { inputByLabel } from './browser-fixture';
 import { nativeSignInProof } from './sign-in-fixture';
 import { signInPage } from './security-page-fixture';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { authDevSite } from './auth-dev-site';
 import { createHmac, randomBytes } from 'node:crypto';
-import { createServer } from 'node:net';
-import { join } from 'node:path';
 import { chromium, type Browser, type BrowserContextOptions, type Locator, type Page } from 'playwright';
 import en from '../messages/en.json';
 
-const app = join(import.meta.dir, '..');
 const timeout = 300_000;
 const retryAfter = 37;
 const email = 'reader+signup@example.test';
@@ -102,7 +99,6 @@ const turnstile = Bun.serve({
 });
 const scriptUrl = `${turnstile.url.origin}/api.js`;
 
-// Copied from apps/auth/tests/recovery.test.ts's fake Auth and extended with POST /signup.
 const fake = Bun.serve({
   port: 0,
   hostname: '127.0.0.1',
@@ -173,75 +169,14 @@ const fake = Bun.serve({
   },
 });
 
-// Copied from apps/auth/tests/recovery.test.ts.
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number };
-      probe.close(() => resolve(port));
-    });
-  });
-}
-
-let child: ChildProcess | undefined;
-let started: Promise<string> | undefined;
-let browser: Browser | undefined;
-
-// Copied from apps/auth/tests/recovery.test.ts's dev-server start, with the Turnstile development override.
-function site(): Promise<string> {
-  started ??= (async () => {
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const port = await freePort();
-      let output = '';
-      const keep = (chunk: Buffer) => {
-        output = (output + chunk.toString()).slice(-8000);
-      };
-      child = spawn('bun', ['run', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-        cwd: app,
-        detached: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        env: {
-          ...process.env,
-          AUTH_ORIGIN: fake.url.origin,
-          TURNSTILE_SITE_KEY: siteKey,
-          TURNSTILE_SCRIPT_URL: scriptUrl,
-        },
-      });
-      let startError: Error | undefined;
-      child.on('error', (error) => {
-        startError = error;
-      });
-      child.stdout!.on('data', keep);
-      child.stderr!.on('data', keep);
-      const origin = `http://127.0.0.1:${port}`;
-      const deadline = Date.now() + 150_000;
-      for (;;) {
-        if (startError) throw startError;
-        if (child.exitCode !== null) {
-          if (output.includes('Port ') && output.includes('already in use') && attempt < 3) break;
-          throw new Error(`dev server exited with ${child.exitCode}:\n${output}`);
-        }
-        try {
-          const response = await fetch(`${origin}/signup`, {
-            redirect: 'manual',
-            signal: AbortSignal.timeout(60_000),
-          });
-          if (response.status === 200) return origin;
-        } catch {}
-        if (Date.now() > deadline) throw new Error(`dev server did not serve /signup in time:\n${output}`);
-        await Bun.sleep(500);
-      }
-    }
-    throw new Error('could not start the Auth dev server after retrying occupied ports');
-  })();
-  return started;
-}
+const { site, close } = authDevSite(fake, {
+  readyPath: '/signup',
+  env: { TURNSTILE_SITE_KEY: siteKey, TURNSTILE_SCRIPT_URL: scriptUrl },
+});
+let browser: Browser;
 
 async function open(path = '/signup', options: BrowserContextOptions = {}) {
   const origin = await site();
-  browser ??= await chromium.launch();
   const context = await browser.newContext({
     viewport: { width: 1280, height: 860 },
     reducedMotion: 'reduce',
@@ -269,15 +204,7 @@ beforeAll(async () => {
   browser = await chromium.launch();
 }, timeout);
 
-afterAll(async () => {
-  await browser?.close();
-  fake.stop(true);
-  turnstile.stop(true);
-  if (child?.pid)
-    try {
-      process.kill(-child.pid, 'SIGTERM');
-    } catch {}
-});
+afterAll(() => close(browser, turnstile), 20_000);
 
 function signupCalls() {
   return calls.filter((call) => new URL(call.url, fake.url).pathname === '/signup' && call.method === 'POST');
@@ -313,7 +240,8 @@ async function form(page: Page) {
 async function linkedError(input: Locator) {
   await input.and(input.page().locator(':focus[aria-invalid="true"]')).waitFor();
   return input.evaluate((field) =>
-    field.getAttribute('aria-describedby')
+    field
+      .getAttribute('aria-describedby')
       ?.split(/\s+/)
       .map((id) => document.getElementById(id))
       .find((node) => node?.getAttribute('role') === 'alert')

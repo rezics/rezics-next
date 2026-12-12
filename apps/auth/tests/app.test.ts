@@ -1,10 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { createServer } from 'node:net';
-import { join } from 'node:path';
+import { authDevSite } from './auth-dev-site';
 import type { Browser } from 'playwright';
 
-const app = join(import.meta.dir, '..');
 const timeout = 300_000;
 const locales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const;
 const pages = [
@@ -24,7 +21,6 @@ const cookies = [
 type Received = { method: string; path: string; body: string; cookie: string | null; origin: string | null };
 const received: Received[] = [];
 
-// Copied from session.test.ts's fake OpenID provider; only Auth's HTTP boundary is needed here, not token issuance.
 // These are Auth echoes, not fake kernel responses.
 const fake = Bun.serve({
   port: 0,
@@ -47,59 +43,9 @@ const fake = Bun.serve({
   },
 });
 
-// Copied from apps/web/tests/session.test.ts.
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number };
-      probe.close(() => resolve(port));
-    });
-  });
-}
-
-let child: ChildProcess | undefined;
-let started: Promise<string> | undefined;
+const { site, close } = authDevSite(fake);
 let browser: Browser | undefined;
 
-// Copied from session.test.ts: the documented command, with Auth's origin and an unprefixed readiness page.
-function site(): Promise<string> {
-  started ??= (async () => {
-    const port = await freePort();
-    let output = '';
-    const keep = (chunk: Buffer) => {
-      output = (output + chunk.toString()).slice(-8000);
-    };
-    child = spawn('bun', ['run', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-      cwd: app,
-      detached: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, AUTH_ORIGIN: fake.url.origin },
-    });
-    let startError: Error | undefined;
-    child.on('error', (error) => {
-      startError = error;
-    });
-    child.stdout!.on('data', keep);
-    child.stderr!.on('data', keep);
-    const origin = `http://127.0.0.1:${port}`;
-    const deadline = Date.now() + 150_000;
-    for (;;) {
-      if (startError) throw startError;
-      if (child.exitCode !== null) throw new Error(`dev server exited with ${child.exitCode}:\n${output}`);
-      try {
-        const response = await fetch(`${origin}/login`, { redirect: 'manual', signal: AbortSignal.timeout(60_000) });
-        if (response.status < 500) return origin;
-      } catch {}
-      if (Date.now() > deadline) throw new Error(`dev server did not serve /login in time:\n${output}`);
-      await Bun.sleep(500);
-    }
-  })();
-  return started;
-}
-
-// Browser context and navigation steps copied from apps/web/tests/shell.test.ts.
 async function open(origin: string, headers: Record<string, string>) {
   browser ??= await (await import('playwright')).chromium.launch();
   const context = await browser.newContext({
@@ -113,24 +59,12 @@ async function open(origin: string, headers: Record<string, string>) {
   return { page, response };
 }
 
-afterAll(async () => {
-  await browser?.close();
-  fake.stop(true);
-  if (child?.pid)
-    try {
-      process.kill(-child.pid, 'SIGTERM');
-    } catch {}
-});
+afterAll(() => close(browser), 20_000);
 
-// Implement apps/auth's dev command and unprefixed pages with locale negotiation to turn this into test(...).
 test(
   "the documented dev command serves the sign-in page in the visitor's language",
   async () => {
-    let startError: unknown;
-    const origin = await site().catch((error: unknown) => {
-      startError = error;
-    });
-    expect(startError, 'bun run dev in apps/auth starts and serves /login').toBeUndefined();
+    const origin = await site();
 
     const cases = [
       { headers: { cookie: 'rezics_locale=ja', 'accept-language': 'de' }, locale: 'ja', heading: 'ログイン' },
@@ -143,7 +77,7 @@ test(
       { headers: {}, locale: 'en', heading: 'Sign in' },
     ];
     for (const { headers, locale, heading } of cases) {
-      const { page, response } = await open(origin!, headers);
+      const { page, response } = await open(origin, headers);
       try {
         expect(response?.status(), locale).toBe(200);
         expect(page.url(), locale).toBe(`${origin}/login`);
@@ -158,7 +92,7 @@ test(
         { cookie: `rezics_locale=${locale}`, 'accept-language': 'unsupported' },
         { 'accept-language': locale },
       ]) {
-        const { page, response } = await open(origin!, headers);
+        const { page, response } = await open(origin, headers);
         try {
           expect(response?.status(), locale).toBe(200);
           expect(page.url(), locale).toBe(`${origin}/login`);
@@ -172,15 +106,10 @@ test(
   timeout,
 );
 
-// Implement page admission by method while preserving every other Auth request byte for byte.
 test(
   'root page requests and native protocol methods route by path and method',
   async () => {
-    let startError: unknown;
-    const origin = await site().catch((error: unknown) => {
-      startError = error;
-    });
-    expect(startError, 'bun run dev in apps/auth starts and serves /login').toBeUndefined();
+    const origin = await site();
 
     const paths = [
       '/',
@@ -243,15 +172,10 @@ test(
   timeout,
 );
 
-// Serve all six Auth pages with private, no-store and framing protection to turn this into test(...).
 test(
   'pages are private, no-store and cannot be framed',
   async () => {
-    let startError: unknown;
-    const origin = await site().catch((error: unknown) => {
-      startError = error;
-    });
-    expect(startError, 'bun run dev in apps/auth starts and serves /login').toBeUndefined();
+    const origin = await site();
 
     for (const path of pages) {
       const before = received.length;

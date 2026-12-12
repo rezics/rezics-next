@@ -1,12 +1,9 @@
 import { securityEnvelope } from './security-page-fixture';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { createServer } from 'node:net';
-import { join } from 'node:path';
+import { authDevSite } from './auth-dev-site';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 import { m } from '../src/paraglide/messages.js';
 
-const app = join(import.meta.dir, '..');
 const timeout = 300_000;
 const accountId = 'acct+id/秘密';
 const password = 'new secure password';
@@ -60,7 +57,6 @@ let removalReply: {
   clearCookie: boolean;
 } | null = null;
 
-// Copied from apps/auth/tests/recovery.test.ts's fake Auth HTTP server.
 const fake = Bun.serve({
   port: 0,
   hostname: '127.0.0.1',
@@ -176,70 +172,11 @@ const fake = Bun.serve({
   },
 });
 
-// Copied from apps/web/tests/session.test.ts as used by apps/auth/tests/recovery.test.ts.
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number };
-      probe.close(() => resolve(port));
-    });
-  });
-}
-
-let child: ChildProcess | undefined;
-let started: Promise<string> | undefined;
-let browser: Browser | undefined;
-
-// Copied from apps/auth/tests/recovery.test.ts's dev-server startup and readiness check.
-function site(): Promise<string> {
-  started ??= (async () => {
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const port = await freePort();
-      let output = '';
-      const keep = (chunk: Buffer) => {
-        output = (output + chunk.toString()).slice(-8000);
-      };
-      child = spawn('bun', ['run', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-        cwd: app,
-        detached: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        env: {
-          ...process.env,
-          AUTH_ORIGIN: fake.url.origin,
-          AUTH_SECURITY_SCOPE_CONFIGURATION: 'native-no-catalogue',
-        },
-      });
-      let startError: Error | undefined;
-      child.on('error', (error) => {
-        startError = error;
-      });
-      child.stdout!.on('data', keep);
-      child.stderr!.on('data', keep);
-      const origin = `http://127.0.0.1:${port}`;
-      const deadline = Date.now() + 150_000;
-      for (;;) {
-        if (startError) throw startError;
-        if (child.exitCode !== null) {
-          if (output.includes('Port ') && output.includes('already in use') && attempt < 3) break;
-          throw new Error(`dev server exited with ${child.exitCode}:\n${output}`);
-        }
-        try {
-          const response = await fetch(`${origin}/security`, {
-            redirect: 'manual',
-            signal: AbortSignal.timeout(60_000),
-          });
-          if (response.status === 200) return origin;
-        } catch {}
-        if (Date.now() > deadline) throw new Error(`dev server did not serve /security in time:\n${output}`);
-        await Bun.sleep(500);
-      }
-    }
-    throw new Error('could not start the Auth dev server after retrying occupied ports');
-  })();
-  return started;
-}
+const { site, close } = authDevSite(fake, {
+  readyPath: '/security',
+  env: { AUTH_SECURITY_SCOPE_CONFIGURATION: 'native-no-catalogue' },
+});
+let browser: Browser;
 
 async function open(
   path = '/security',
@@ -248,7 +185,6 @@ async function open(
   applyFailure: false | 'before' | 'after' = false,
 ) {
   const origin = await site();
-  browser ??= await chromium.launch();
   const context = await browser.newContext({
     viewport: { width: 1280, height: 860 },
     reducedMotion: 'reduce',
@@ -303,14 +239,7 @@ beforeAll(async () => {
   browser = await chromium.launch();
 }, timeout);
 
-afterAll(async () => {
-  await browser?.close();
-  fake.stop(true);
-  if (child?.pid)
-    try {
-      process.kill(-child.pid, 'SIGTERM');
-    } catch {}
-});
+afterAll(() => close(browser), 20_000);
 
 async function passwordForm(page: Page) {
   const input = page.getByLabel(m.auth_security_new_password(), { exact: true });
