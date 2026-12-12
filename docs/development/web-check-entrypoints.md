@@ -224,7 +224,6 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/library-stories.test.ts`                     | 98, 114, 165                                            | storybook-direct                   |
 | `apps/web/tests/library-subject-slot.test.ts`                | 81, 310, 327, 391                                       | vite-dev-preview                   |
 | `apps/web/tests/locale-labels.test.ts`                       | 159, 212, 231                                           | vite-dev-preview                   |
-| `apps/web/tests/localization-startup.test.ts`                | 18                                                      | inspect                            |
 | `apps/web/tests/media-reserve.test.ts`                       | 46, 153, 164                                            | vite-dev-preview                   |
 | `apps/web/tests/media.test.ts`                               | 61, 130, 150                                            | vite-dev-preview                   |
 | `apps/web/tests/meta-separators.test.ts`                     | 9, 11                                                   | inspect                            |
