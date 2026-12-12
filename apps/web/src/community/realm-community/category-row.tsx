@@ -4,6 +4,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { ArrowRight } from 'lucide-react';
 import { useId, type MouseEvent } from 'react';
+import { CoverCredit } from '../../shell/cover-credit';
 import { m } from '../../paraglide/messages.js';
 import type { CommunityVisitApplication, RealmPublicationCategory } from '../contract/visit';
 import type { PublishedSubject } from '../realm-page-model';
@@ -30,6 +31,7 @@ export function CategoryRow({
   const label = useId();
   const { locale, publicationHref, coverSrc } = application;
   const title = subjectTitle(subject, locale) ?? m.library_subject_unavailable();
+  const cover = subject.cover && usableCoverVariants(subject.cover.variants).length ? subject.cover : null;
   const { icon: Icon } = categoryPresentation[category];
   const publication = { id: subject.id, label: title };
   function guard(event: MouseEvent<HTMLElement>) {
@@ -52,14 +54,14 @@ export function CategoryRow({
         aria-labelledby={label}
         aria-describedby={`${label}-action`}
       />
-      {subject.cover && usableCoverVariants(subject.cover.variants).length ? (
+      {cover ? (
         <Cover
           size="xs"
           className="pointer-events-none [&_button]:pointer-events-auto"
           ratio={category === 'works' ? '2:3' : '1:1'}
           decorative
           subject={{ id: subject.id, title, types: subject.types }}
-          cover={subject.cover}
+          cover={cover}
           src={coverSrc}
           labels={{ withheld: m.subject_cover_withheld(), reveal: m.subject_cover_reveal() }}
         />
@@ -74,6 +76,9 @@ export function CategoryRow({
           {m.subject_discussion()}
           <ArrowRight aria-hidden="true" className="size-3.5 shrink-0 rtl:rotate-180" />
         </span>
+        <ListRowControl className="empty:hidden">
+          <CoverCredit cover={cover} locale={locale} />
+        </ListRowControl>
       </div>
       <ListRowControl className="flex min-w-0 max-w-[42%] shrink-0">
         <a

@@ -4,6 +4,7 @@ import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { ArrowLeftIcon, CalendarCheckIcon, ChevronRightIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
+import { CoverCredit } from '../shell/cover-credit';
 import { RealmMembership } from './realm-membership';
 import { RealmHomeActions, type RealmFollowSession } from './realm-home-actions';
 import { RealmCategories } from './realm-community/categories';
@@ -204,10 +205,6 @@ function Published({
       focus={focus}
       continuation={continuation}
     >
-      <div className="max-w-prose space-y-1 text-sm leading-relaxed text-muted-foreground">
-        <p>{m.realm_publication_open_view()}</p>
-        <p>{m.realm_catalogue_publications_context()}</p>
-      </div>
       {editable ? (
         <PublicationControls control={control} refresh={refresh} search={search} onCommand={onCommand} />
       ) : null}
@@ -247,7 +244,12 @@ function Published({
                 )}
                 cover={{ subject: cover, cover: subject.cover, src: application.coverSrc }}
                 title={cover.title}
-                secondary={subject.typeName}
+                secondary={
+                  <>
+                    {subject.typeName}
+                    <CoverCredit cover={subject.cover} locale={locale} />
+                  </>
+                }
                 menuLabel={m.realm_publication_actions({ title: cover.title })}
                 {...(editable
                   ? {

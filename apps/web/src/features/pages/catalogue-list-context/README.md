@@ -3,7 +3,7 @@
 The existing `TypeList` admits one native Search page and retains its original order, planned limit and opaque
 continuation. Its existing `CoverList` supplies the shared density, cover treatment and phone preview. Home mounts
 these same native document slots in `HomeCatalogue`; Realm-scoped composed Subject lists use the same renderer.
-The actual Realm home (`src/community/space-page.tsx`) mounts a publication shelf and `RealmCatalogueCurrent`,
+The actual Realm home (`src/community/realm-page.tsx`) mounts a publication shelf and `RealmCatalogueCurrent`,
 not `TypeList`. Its existing full-catalogue handoff through `RealmCatalogueNavigation` remains Search-owned and is
 not replaced by another catalogue.
 

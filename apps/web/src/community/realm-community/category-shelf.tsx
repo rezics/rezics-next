@@ -26,8 +26,7 @@ export function CategoryShelf({
   onReadingChange: (href: string) => void;
 }) {
   const { locale, Follow } = application;
-  const presentation = categoryPresentation[category];
-  const title = presentation.title();
+  const title = categoryPresentation[category].title();
   const lifetime = useRealmPageLifetime();
   const reading = application.reading(realm.id, locale);
   const shelf = useShelfList<PublishedSubject>(
@@ -107,17 +106,12 @@ export function CategoryShelf({
         />
       }
     >
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <p className="min-w-0 flex-1 basis-56 text-sm leading-relaxed text-muted-foreground">
-          {presentation.guide()}
-        </p>
-        {identity && (
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2">
-            <Follow targetId={identity.id} />
-            {confirmed() && <CategoryReference category={category} path={returnTo} current={confirmed} />}
-          </div>
-        )}
-      </div>
+      {identity ? (
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2 empty:hidden">
+          <Follow targetId={identity.id} />
+          {confirmed() ? <CategoryReference category={category} path={returnTo} current={confirmed} /> : null}
+        </div>
+      ) : null}
       {identity && (
         <CategoryLocator
           key={JSON.stringify([realm.id, locale, identity.id])}

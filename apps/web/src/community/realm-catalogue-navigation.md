@@ -12,17 +12,15 @@ address mounts scoped Search, its header preset, the reading preview, Publicatio
 A direct catalogue link explains the missing configuration. Managers can open Settings with the
 same public return address. An empty shelf alone says nothing about configuration.
 
-For a configured Realm, Complete catalogue explains the population and offers Browse all works and
-Explore rating options in scoped Search. The shared top bar
+Complete catalogue has one Browse all works link to Search. The shared top bar
 opens the current Realm search with its readable name and Avatar. Both public addresses use
 [contextual links](realm-page-lifetime.md#public-page-composition) to open Catalogue, Categories and
 Publications. The embedded page retains in-page section links and independent shelf positions.
-The publication introduction explicitly describes an editorial selection. A publication does not
-establish membership of the complete catalogue; its ordering and continuation are independent of
-Search ordering. Membership of a Realm does not grant management or catalogue authority. The page also mounts
-the shared Search section with its actual Realm identity, released facets and a single 20-row replace window.
+The publication shelf retains its own editorial order and continuation. Search owns the full catalogue
+and available rating options. Its embedded view uses the current Realm identity, released facets and
+a single 20-row window.
 
-Browse and rating discovery open Search on the current Realm page with the current Realm resource
+Browse opens Search on the current Realm page with the current Realm resource
 filter. The admitted home may supply the [standard search preset](../search/README.md#page-presets) alongside
 that scope. Search owns the draft, submitted fragment, conditions, facets, rating controls and recovery.
 Opening Search from a shared Catalogue fragment writes the resolved Catalogue view to the outer query before
@@ -32,8 +30,8 @@ Catalogue view in its address and opens the list when Search closes.
 An empty scoped query opens all matching works. Native Search checks reader access when executing the
 query, including for verified anonymous readers.
 
-Decision: subject links from scoped Search carry a bounded same-locale return through the existing
-Subject `via` field; browser Back retains the full visit when the return cannot be admitted.
+Subject links from scoped Search carry a bounded same-locale return through the existing
+Subject `via` field. Browser Back retains the full visit when the return cannot be admitted.
 
 Opening a subject from catalogue results retains the exact query, filter, facets, cursor and rating
 selection in its Search return. The Subject Connections action restores the results on the same page.
@@ -134,17 +132,13 @@ installed Search owner validates the chosen population and owns preparation, ref
 change. This region supplies neither a numerical population nor a readiness badge. A Realm's
 existence and the viewer's membership are not rating admission.
 
-The unavailable direct ranking seam is an authorized population/readiness observation for this
-current RealmHome read. Until the owner supplies that observation, there is no direct “rank by this
-Realm” action here. The available rating exploration link carries the same ordinary Realm filter
-as Browse, and explicitly explains that availability is determined on Search. No Search helper or
-native ranking path is added to simulate this missing observation.
+The Browse destination carries the Realm resource filter only. Search offers supported rating populations and
+explains readiness at the point of selection. A Realm page makes no ranking or readiness claims.
 
-A null Realm means absent or unreadable, without choosing between them. The region explains that
-no current readable Realm is available and supplies no link or form. A malformed Realm identity,
-hidden presentation, removed Realm, orphan state or refused current presentation also leaves
-no destination. A protected read without
-a ready signed-in reader cannot render a catalogue destination, including during server rendering.
+An absent or unreadable Realm supplies no catalogue destination. The catalogue region can remain
+visible without an action when an existing Realm has a malformed identity, a hidden presentation,
+an orphaned owner or a withdrawn admission. A protected read without a ready signed-in reader cannot
+render a catalogue destination, including during server rendering.
 
 ## Currentness and cost
 
