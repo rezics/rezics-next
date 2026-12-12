@@ -67,7 +67,7 @@ test('the settings page stays within its bound as the stored version grows', asy
     expect(page).toEqual({
       signedIn: true,
       accountId: 'alice',
-      preferences: { spoilerLevel: 1, suitability: 'show', version },
+      preferences: { spoilerLevel: 1, suitability: 'show', shelf: {}, version },
       securityHref: 'https://auth.example.test/security',
     });
     expect(paths).toEqual(['GET /v1/accounts/alice/preferences']);
@@ -83,7 +83,10 @@ test('a settings change is one write however often the settings changed before',
       spoilerLevel: 2,
       idempotencyKey: '123e4567-e89b-42d3-a456-426614174000',
     });
-    expect(result).toEqual({ ok: true, preferences: { spoilerLevel: 2, suitability: 'blur', version: version + 1 } });
+    expect(result).toEqual({
+      ok: true,
+      preferences: { spoilerLevel: 2, suitability: 'blur', shelf: {}, version: version + 1 },
+    });
     expect(paths).toEqual(['PATCH /v1/accounts/alice/preferences']);
     expect(counts).toEqual(bound);
   }
