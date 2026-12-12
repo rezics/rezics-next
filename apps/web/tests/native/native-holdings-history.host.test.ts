@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
+import { describe, expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import type { Locator, Page, Response, Route } from 'playwright';
 import {
   createNativeHoldingsHistoryFixture,
@@ -7,14 +8,11 @@ import {
   type NativeLibrarySubject,
 } from './native-holdings-history-fixture.ts';
 
-setDefaultTimeout(900_000);
 let fixture: NativeHoldingsHistoryFixture;
 
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 300_000, testMs: 900_000 }, async () => {
   fixture = await createNativeHoldingsHistoryFixture();
-}, 300_000);
-
-afterAll(async () => fixture?.close(), 180_000);
+});
 
 const key = () => `"${crypto.randomUUID()}"`;
 

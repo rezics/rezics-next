@@ -1,3 +1,4 @@
+import { m as messages } from '../src/paraglide/messages.js';
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -42,7 +43,7 @@ test('mounted disclosure exposes native language groups, copy controls and retir
     expect(host.querySelector(`a[href="${props.sourcesHref}"]`)).not.toBeNull();
     await act(async () => root.render(createElement(WorkNamesView, { ...props, retired: true })));
     expect(host.textContent).not.toContain('海の物語');
-    expect(host.textContent).toContain('retired');
+    expect(host.textContent).toContain(messages.people_names_retired());
   } finally {
     await act(async () => root.unmount());
     for (const [key, descriptor] of previous) {

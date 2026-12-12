@@ -6,35 +6,38 @@ import type { Release } from '../src/subject/definitions';
 import type { ProgressSessionJournal } from '@rezics/progress';
 import type { JournalCommandResult } from '../src/library/private-diary/occurrence-server';
 
+// Use the installed editor's DOM dependency; no browser, server or native authority is simulated here.
+const editorRequire = createRequire(import.meta.resolve('@puckeditor/core'));
+const { Window } = await import(editorRequire.resolve('happy-dom'));
+const window = new Window({ url: 'https://web.test/en/library/progress' });
+const previous = new Map<string, PropertyDescriptor | undefined>();
+const globals = {
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  HTMLElement: window.HTMLElement,
+  HTMLInputElement: window.HTMLInputElement,
+  HTMLTextAreaElement: window.HTMLTextAreaElement,
+  Document: window.Document,
+  Element: window.Element,
+  Node: window.Node,
+  DocumentFragment: window.DocumentFragment,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  scrollTo: window.scrollTo.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+for (const [key, value] of Object.entries(globals)) {
+  previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+  Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+}
+
+mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
+const { LibraryApplicationBoundary } = await import('../src/session/library-application');
 test('Record and correct exact progress and a selected-field journal with retained retry after reader retirement', async () => {
-  // Use the installed editor's DOM dependency; no browser, server or native authority is simulated here.
-  const editorRequire = createRequire(import.meta.resolve('@puckeditor/core'));
-  const { Window } = await import(editorRequire.resolve('happy-dom'));
-  const window = new Window({ url: 'https://web.test/en/library/progress' });
-  const previous = new Map<string, PropertyDescriptor | undefined>();
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLInputElement: window.HTMLInputElement,
-    HTMLTextAreaElement: window.HTMLTextAreaElement,
-    Document: window.Document,
-    Element: window.Element,
-    Node: window.Node,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    scrollTo: window.scrollTo.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  for (const [key, value] of Object.entries(globals)) {
-    previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
-    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
-  }
   window.document.documentElement.lang = 'en';
   window.innerWidth = 1280;
 
@@ -227,7 +230,8 @@ test('Record and correct exact progress and a selected-field journal with retain
   queries.setQueryData(['session'], { state: 'signed-in', csrfToken: 'recording-csrf', subject: 'owner' });
   const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
   const observation = viewerExposureLifetime(queries);
-  const stopObservation = observation.subscribe(() => {});
+  const { subscribeBrowserSession } = await import('../src/reader/lifetime');
+  const stopObservation = subscribeBrowserSession(queries, () => {}, undefined, true);
   const admit = (admitted: readonly string[] = ['reading_progress']) => {
     const current = observation.getSnapshot();
     if (current.state !== 'signed-in') throw new Error('Expected prepared recording viewer');
@@ -255,7 +259,11 @@ test('Record and correct exact progress and a selected-field journal with retain
   window.document.body.append(host);
   const root = createRoot(host);
   try {
-    await settle(async () => root.render(h(QueryClientProvider, { client: queries }, h(RouterProvider, { router }))));
+    await settle(async () =>
+      root.render(
+        h(QueryClientProvider, { client: queries }, h(LibraryApplicationBoundary, null, h(RouterProvider, { router }))),
+      ),
+    );
     const button = (text: string) => {
       const match = [...window.document.querySelectorAll('button')].find(
         (element: HTMLButtonElement) => element.textContent === text,
@@ -281,7 +289,7 @@ test('Record and correct exact progress and a selected-field journal with retain
     const dialog = await open();
     expect(dialog.textContent).toContain('A journey through the mountains');
     expect(dialog.textContent).toContain('Unit: segment');
-    expect(dialog.textContent).toContain('Current recorded total: 2.5 segments');
+    expect(dialog.textContent).toContain(m.library_progress_current_total({ value: '2.5 segments' }));
     expect(dialog.textContent).toContain(m.library_progress_replace_total());
     expect(dialog.querySelector('input[inputmode="decimal"]')?.getAttribute('min')).toBe('0');
     expect(dialog.querySelector('input[inputmode="decimal"]')?.getAttribute('max')).toBe('98.5');
@@ -292,7 +300,7 @@ test('Record and correct exact progress and a selected-field journal with retain
     await enter(dialog, '');
     expect(dialog.textContent).toContain(m.library_progress_total_preview_empty());
     await enter(dialog, '3.75');
-    expect(dialog.textContent).toContain('Recorded total after saving: 3.75 segments');
+    expect(dialog.textContent).toContain(m.library_progress_resulting_total({ value: '3.75 segments' }));
     expect(dialog.textContent).not.toContain('6.25');
     await settle(async () =>
       dialog.querySelector('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })),
@@ -311,9 +319,9 @@ test('Record and correct exact progress and a selected-field journal with retain
     expect(session.total).toBeNull();
     expect(host.textContent).toContain('3.75 segments');
     const again = await open();
-    expect(again.textContent).toContain('Current recorded total: 3.75 segments');
+    expect(again.textContent).toContain(m.library_progress_current_total({ value: '3.75 segments' }));
     await enter(again, '0');
-    expect(again.textContent).toContain('Recorded total after saving: 0 segments');
+    expect(again.textContent).toContain(m.library_progress_resulting_total({ value: '0 segments' }));
     await settle(async () =>
       again.querySelector('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })),
     );
@@ -323,6 +331,7 @@ test('Record and correct exact progress and a selected-field journal with retain
     expect(session.amount).toBe('0');
     expect(session.total).toBeNull();
     expect(host.textContent).toContain('0 segments');
+    await settle(async () => button(m.library_journal_edit_entry()).click());
     const journalSection = () =>
       [...host.querySelectorAll('section')].find(
         (section) => section.querySelector('h2')?.textContent === m.library_occurrence_heading(),

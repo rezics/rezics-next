@@ -3,7 +3,7 @@ import { fromPlainText, serializeDocument } from '@rezics/document';
 import { decodeJwt } from 'jose';
 import commandFence from '../../src/command/fence.sql';
 import { HOSTED_PAGE_LIMIT } from '../../src/content/hosted-chapters-limits.ts';
-import type { HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
+import type { HostedChapterTarget, HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
 import { HOSTED_PUBLICATION_STAGING_STEP_LIMIT } from '../../src/content/hosted-publication-staging-model.ts';
 import commitVersion from '../../src/content/hosted-version-commit.sql';
 import { readHostedDraftPointSnapshot } from '../../src/content/hosted-version-draft-write.ts';
@@ -262,8 +262,11 @@ test('a growing serial keeps exact public releases and advances preparation in b
   }
 
   async function releaseWhole(size: number) {
-    const exactKey = ({ threadId, postId, revisionId, sha256 }: typeof target) =>
-      `${threadId}/${postId}/${revisionId}/${sha256}`;
+    const exactKey = (chapter: HostedChapterTarget) => {
+      if (!('threadId' in chapter)) throw new Error('Expected a retained publication post');
+      const { threadId, postId, revisionId, sha256 } = chapter;
+      return `${threadId}/${postId}/${revisionId}/${sha256}`;
+    };
     const pinnedTargets = placements.flatMap((placement) =>
       placement.kind === 'chapter' ? [exactKey(placement.target)] : [],
     );

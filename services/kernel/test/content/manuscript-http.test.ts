@@ -1,3 +1,4 @@
+import { seedResourceDenial } from './support/disclosure-fixtures.ts';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
@@ -318,7 +319,12 @@ test('inventory and history seek bounded metadata and recheck current ownership 
         }),
       }),
     );
-    expect(revoked.status, await revoked.text()).toBe(200);
+    // Generic grant administration cannot transfer or revoke a manuscript.
+    expect(revoked.status, await revoked.clone().text()).toBe(403);
+    expect(await revoked.json()).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
+    await request(continuation, 200);
+    // With the original role still present, a current exact denial must conceal every continuation.
+    await seedResourceDenial(system.database.pool, route, catalogueId, authorId, ['manuscript:read']);
     await problem(continuation, 404, 'not_found');
     await problem(path, 404, 'not_found');
     await problem(documents + '?limit=1&cursor=' + encodeURIComponent(inventory.nextCursor!), 404, 'not_found');

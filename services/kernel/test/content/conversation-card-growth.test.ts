@@ -655,8 +655,8 @@ function applicationShape({ measurement, capture }: Sample) {
     ...application
   } = measurement;
   expect(poolQueries).toBe(capture.statements.length);
-  expect(poolRequestBytes).toBe(capture.cost.requestBytes);
-  expect(poolResponseBytes).toBe(capture.cost.responseBytes);
+  expect(capture.cost.requestBytes).toBe(poolRequestBytes);
+  expect(capture.cost.responseBytes).toBe(poolResponseBytes);
   expect(jsonStringifies).toBeLessThanOrEqual(16384);
   expect(jsonParses).toBeLessThanOrEqual(1024);
   expect(jsonSerializedUtf8).toBeLessThanOrEqual(16 * 1024 * 1024);

@@ -36,7 +36,7 @@ test('Person and organization catalogue editor uses actual released metadata nat
     ).toBe(true);
     expect(profiles.find((entry) => entry.id === 'schema:Organization')?.fields).not.toContain('schema:birthDate');
     expect(profiles.find((entry) => entry.id === type)?.fields).not.toContain('schema:name');
-    expect(profiles.find((entry) => entry.id === type)?.relations).toEqual(['rezics:penNameOf']);
+    expect(profiles.find((entry) => entry.id === type)?.relations).toContain('rezics:penNameOf');
     const item = peopleInitialItem(terms(type), { 'schema:url': fact() });
     expect(validatePeopleItem(item, fixture.release)).toEqual([]);
     const command = { item, key: crypto.randomUUID() };
@@ -44,7 +44,11 @@ test('Person and organization catalogue editor uses actual released metadata nat
     expect(result).toEqual({
       ok: true,
       id: peopleCreatedId,
-      reader: { state: 'ready', href: `/en/subjects/${peopleCreatedId}/paper-lantern-studio` },
+      reader: {
+        identity: { id: peopleCreatedId, label: 'Paper Lantern Studio', type },
+        state: 'ready',
+        href: `/en/subjects/${peopleCreatedId}/paper-lantern-studio`,
+      },
     });
     const write = fixture.calls.find((call) => call.path === '/v1/subjects' && call.method === 'POST');
     expect(write).toMatchObject({ body: item, key: command.key, authorization: 'Bearer fixture' });

@@ -1,26 +1,21 @@
+import { clientId, sessionClient } from './support/session-client';
 import { readMessages } from './support/locale-messages';
 import { startDevServer } from './support/dev-server.ts';
 import { browserSessionToken, waitForPersonalRead } from './session-token';
 import { closeAccountMenu, openAccountMenu } from './support/account-menu';
 import { afterAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
+import { jwtVerify, SignJWT } from 'jose';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 
 const desktop = { width: 1280, height: 860 };
 const phone = { width: 390, height: 844 };
 const timeout = 300_000;
-const clientId = 'rezics-website';
 const sessionCookie = '__Host-rezics_session';
-const resource = 'https://api.rezics.test';
 const scopes = ['library_entry:list', 'collection:read', 'follow:list'];
 let unread: number | null = 0;
 
-// The website client's key, which only the Worker holds, and the issuer's signing key.
-const clientKeys = await generateKeyPair('ES256', { extractable: true });
-const clientJwk = { ...(await exportJWK(clientKeys.privateKey)), alg: 'ES256', kid: 'website-1' };
-const issuerKeys = await generateKeyPair('ES256', { extractable: true });
-const issuerJwk = { ...(await exportJWK(issuerKeys.publicKey)), alg: 'ES256', kid: 'issuer-1', use: 'sig' };
+const { clientKeys, issuerKeys, issuerJwk, clientEnv } = await sessionClient(scopes);
 
 type Grant = { challenge: string; nonce: string; redirectUri: string };
 const codes = new Map<string, Grant>();
@@ -158,10 +153,7 @@ function site(): Promise<string> {
     env: {
       KERNEL_ORIGIN: fake.url.origin,
       AUTH_ISSUER: `${fake.url.origin}/auth`,
-      WEBSITE_CLIENT_ID: clientId,
-      WEBSITE_CLIENT_KEY: JSON.stringify(clientJwk),
-      API_RESOURCE: resource,
-      WEBSITE_SCOPES: scopes.join(' '),
+      ...clientEnv,
     },
     warmUpPaths: [],
   }).then((running) => {

@@ -6,45 +6,49 @@ import type { EditableCollectionPage } from '../src/library/collection-load';
 import collection from '../src/kernel/recorded/library-collection.json';
 import { collectionStoryMembers } from '../src/kernel/fake/collection-stories';
 
-test('Collection filters open a correctly sized dialog or phone sheet and apply without losing member context', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://rezics.test/en/collections/' + collection.collection.id });
-  window.document.documentElement.lang = 'en';
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLInputElement: window.HTMLInputElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
-    NodeFilter: window.NodeFilter,
-    Document: window.Document,
-    ShadowRoot: window.ShadowRoot,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    Event: window.Event,
-    KeyboardEvent: window.KeyboardEvent,
-    MouseEvent: window.MouseEvent,
-    PointerEvent: window.PointerEvent,
-    FormData: window.FormData,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+// Install the browser before the shared rendering preload initializes portal support.
+const { Window } = await import(
+  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+);
+const window = new Window({ url: 'https://rezics.test/en/collections/' + collection.collection.id });
+window.document.documentElement.lang = 'en';
+const globals = {
+  window,
+  document: window.document,
+  scrollTo: window.scrollTo.bind(window),
+  navigator: window.navigator,
+  HTMLElement: window.HTMLElement,
+  HTMLInputElement: window.HTMLInputElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  Element: window.Element,
+  Node: window.Node,
+  NodeFilter: window.NodeFilter,
+  Document: window.Document,
+  ShadowRoot: window.ShadowRoot,
+  DocumentFragment: window.DocumentFragment,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  Event: window.Event,
+  KeyboardEvent: window.KeyboardEvent,
+  MouseEvent: window.MouseEvent,
+  PointerEvent: window.PointerEvent,
+  FormData: window.FormData,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 
+test('Collection filters open a correctly sized dialog or phone sheet and apply without losing member context', async () => {
   mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
+  const { LibraryApplicationContext } = await import('../src/library/application');
+  const { libraryApplication } = await import('../src/session/library-application');
   const { CollectionPage } = await import('../src/library/collection-page');
   const { libraryNavigationQuery } = await import('../src/library/pins-read');
   const { sessionQuery, exposureQuery } = await import('../src/session/query');
@@ -137,7 +141,17 @@ test('Collection filters open a correctly sized dialog or phone sheet and apply 
   try {
     await router.load();
     await act(async () => {
-      root.render(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })));
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client },
+          createElement(
+            LibraryApplicationContext,
+            { value: libraryApplication },
+            createElement(RouterProvider, { router }),
+          ),
+        ),
+      );
     });
     const members = [...host.querySelectorAll('[data-slot="collection-member-card"]')];
     expect(members).toHaveLength(page.members.length);

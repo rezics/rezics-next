@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import { m } from '../src/paraglide/messages.js';
+import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { fromPlainText } from '@rezics/document';
 import { browserObservation } from '../src/reader/lifetime/index';
@@ -12,7 +13,9 @@ import type {
   OwnDraftWriteInput,
 } from '../src/threads/own-drafts/model';
 import type { OwnDraftCommandTransport, OwnDraftVisit } from '../src/threads/own-drafts/visit';
-import { useOwnDraftVisit } from '../src/threads/own-drafts/visit';
+import * as start from '../.storybook/react-start';
+mock.module('@tanstack/react-start', () => start);
+const { useOwnDraftVisit } = await import('../src/threads/own-drafts/visit');
 import { accountId, mountOwnDrafts, row, selected } from './own-drafts-fixture';
 
 const localWritingReader: OwnDraftLocalWritingReader = { load: async () => null };
@@ -112,7 +115,7 @@ test('mounted route carries the learned epoch into body reads and a late readbac
     await fixture.click('Inspect draft privately');
     await fixture.click('Use server-saved body in editor');
     await fixture.click('Save changes');
-    expect(fixture.host.textContent).toContain('Retry save');
+    expect(fixture.host.textContent).toContain(m.thread_recovery_retry_original());
     expect(writes[1]?.token).toBe('fixture-csrf');
     await act(async () =>
       pendingReadbacks[0]?.({
@@ -124,7 +127,7 @@ test('mounted route carries the learned epoch into body reads and a late readbac
       }),
     );
     expect(fixture.host.textContent).not.toContain('Prior acknowledged readback only');
-    expect(fixture.host.textContent).toContain('Retry save');
+    expect(fixture.host.textContent).toContain(m.thread_recovery_retry_original());
   } finally {
     await fixture.close();
   }
@@ -159,7 +162,7 @@ test('signed-in null-CSRF route still lists and inspects but does not mount writ
     await fixture.renderComponent(createElement(DraftsRoute, { reader, localWritingReader, transport }));
     expect(listed).toEqual([accountId]);
     await fixture.click('Inspect draft privately');
-    expect(fixture.host.textContent).toContain('The exact selected draft body stays in this private inspection.');
+    expect(fixture.host.textContent).toContain('Selected server body');
     expect(fixture.host.textContent).not.toContain('Use server-saved body in editor');
     expect(fixture.host.textContent).not.toContain('Erase draft');
   } finally {

@@ -75,8 +75,8 @@ async function followEffects(member: Account, realmId: string) {
 }
 
 // Compare row values, including closed intervals and receipt digests, rather than just row counts.
-// Periodic rank workflows are unrelated; include every community and Accounts membership workflow.
-const snapshot = () => queryCommunityDatabase(snapshotSql);
+// Compare every community and Accounts membership workflow. Scheduled upkeep runs independently.
+const snapshot = () => queryCommunityDatabase<{ relation: string; rows: unknown[] }>(snapshotSql);
 
 async function refusal(
   method: 'GET' | 'POST',
@@ -97,7 +97,9 @@ async function refusal(
   for (const name of ['etag', 'digest', 'content-digest', 'repr-digest', 'location']) {
     expect(result.response.headers.get(name)).toBeNull();
   }
-  expect(await snapshot()).toEqual(before);
+  const after = await snapshot();
+  expect(after).toHaveLength(before.length);
+  for (const [index, row] of before.entries()) expect(after[index], row.relation).toEqual(row);
   return problem;
 }
 
@@ -158,26 +160,39 @@ async function assertRemovalOrder(workflowId: string, ban: boolean) {
 beforeAll(async () => {
   driver = await createCommunityDriver();
   fixture = await driver.provision();
+  // Background discovery readiness, census and repair cursors advance independently of a refused request.
   const tables = await queryCommunityDatabase<{ name: string }>(
     `SELECT format('%I.%I', n.nspname, c.relname) AS name FROM pg_class c
        JOIN pg_namespace n ON n.oid = c.relnamespace
      WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition AND (
-       n.nspname IN ('community', 'content')
+       (n.nspname = 'community' AND c.relname <> 'realm_discovery_readiness_change')
+       OR (n.nspname = 'content' AND c.relname NOT IN (
+         'realm_subject_census',
+         'conversation_activity_repair_frontier', 'review_census_installation'
+       ))
        OR (n.nspname = 'access' AND (c.relname LIKE 'resource_%' OR c.relname LIKE 'membership_inverse%'))
        OR (n.nspname = 'library' AND c.relname = 'follow')
        OR (n.nspname = 'core' AND c.relname IN ('receipt', 'outbox')))
      ORDER BY name`,
   );
+  // Follow counters and Semantic directory/locator sweeps continue asynchronously.
+  // Keep every membership receipt, follow row and actual follow-update event in the comparison.
+  const workerEvents = [
+    'com.rezics.library.follow-count.applied.v1',
+    'com.rezics.semantic.context-directory.changed.v1',
+    'com.rezics.semantic.erasure.locator-advanced.v1',
+  ];
+  const outboxFilter = `WHERE type NOT IN ('${workerEvents.join("','")}')`;
   const fragments = tables.map(
     ({ name }) =>
-      `SELECT '${name}' AS relation, coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text), '[]'::jsonb) AS rows FROM ${name} r`,
+      `SELECT '${name}' AS relation, coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text), '[]'::jsonb) AS rows FROM ${name} r ${name === 'core.outbox' ? outboxFilter : ''}`,
   );
   for (const table of ['workflow_status', 'workflow_input', 'workflow_output', 'operation_outputs']) {
     fragments.push(
       `SELECT 'dbos.${table}' AS relation,
          coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text), '[]'::jsonb) AS rows FROM dbos.${table} r
        WHERE workflow_uuid IN (SELECT workflow_uuid FROM dbos.workflow_status
-         WHERE name LIKE 'community.%' OR name = 'accounts.membership')`,
+         WHERE (name LIKE 'community.%' AND workflow_uuid NOT LIKE 'sched-community.%') OR name = 'accounts.membership')`,
     );
   }
   snapshotSql = `${fragments.join(' UNION ALL ')} ORDER BY relation`;
@@ -325,7 +340,9 @@ test('an explicit Realm unfollow survives join rejoin owner add and retries', as
   const retried = await request('POST', membership, member, 202, { key: retryKey });
   expect(retried.value).toEqual(joined.value);
   await unchanged();
-  expect(await snapshot()).toEqual(beforeRetry);
+  const afterRetry = await snapshot();
+  expect(afterRetry).toHaveLength(beforeRetry.length);
+  for (const [index, row] of beforeRetry.entries()) expect(afterRetry[index], row.relation).toEqual(row);
 
   const banned = fixture.outsider;
   const ban = await request('PUT', `/v1/realms/${target.realmId}/bans/${banned.id}`, fixture.owner, 200, {

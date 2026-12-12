@@ -7,7 +7,9 @@ import { viewerExposureLifetime, viewerExposureQuery } from '../src/kernel/viewe
 test('a signed-in session without CSRF retains authorized reads and has no mutation headers', async () => {
   const client = new QueryClient();
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'owner', csrfToken: null });
-  const lifetime = viewerExposureLifetime(client).getSnapshot();
+  const viewer = viewerExposureLifetime(client);
+  const disconnect = viewer.subscribe(() => {});
+  const lifetime = viewer.getSnapshot();
   if (lifetime.state !== 'signed-in') throw new Error('Expected the signed-in viewer observation');
   client.setQueryData(viewerExposureQuery(lifetime.observation).queryKey, {
     subject: 'owner',
@@ -22,6 +24,7 @@ test('a signed-in session without CSRF retains authorized reads and has no mutat
     expect(authority.headers(snapshot, ['progress_session.record'])).toBeNull();
   } finally {
     release();
+    disconnect();
     await Promise.resolve();
     client.clear();
   }

@@ -14,6 +14,7 @@ import type { ShelfTypeDigest } from '../../../src/library/shelf-type-keys.ts';
 import type { createStateReferenceRepair } from './native-state-reference-repair.ts';
 
 export type NativeConformanceOptions = Readonly<{
+  personLibraryProfile?: boolean;
   shelfTypeDigest?: ShelfTypeDigest;
   workerShelfTypeDigest?: string;
 }>;

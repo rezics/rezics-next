@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,9 +9,7 @@ import {
   musicLiveActionStaffReason,
 } from '../../../importer/src/dev-fixtures/showcase/bangumi/bangumi-creator-credits.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { identitySupport } from './identity-fixture.ts';
-import { openApiRuntime } from './api-runtime.ts';
-import { openApiObserver } from './api-observer.ts';
+import { openCrossMediaRuntime, openTrustedEditor } from './cross-media-fixture.ts';
 
 const globalContext = GLOBAL_CONTEXT;
 const origin = 'https://kernel.import.test';
@@ -38,32 +35,10 @@ function authoredSource(externalId: string, suffix: string): Source {
 }
 
 test('operator seed publishes detailed creator and voice credits for an independent editor', async () => {
-  const previous = process.env.TMPDIR;
-  const runtime = await (async () => {
-    process.env.TMPDIR = tmpdir();
-    try {
-      return await openApiRuntime({ batchRecords: 8, maxFields: 64, maxRecordBytes: 65536 });
-    } finally {
-      if (previous === undefined) delete process.env.TMPDIR;
-      else process.env.TMPDIR = previous;
-    }
-  })();
+  const runtime = await openCrossMediaRuntime();
   const root = await mkdtemp(join(tmpdir(), 'bangumi-creator-credits-'));
   try {
-    const tier = await runtime.request(
-      `/v1/accounts/${runtime.identity.governance.accountId}:setRateTier`,
-      { key: randomUUID(), tier: 'trusted' },
-      identitySupport(runtime.identity).managementBearer,
-    );
-    expect(tier.status).toBe(200);
-    const editor = await openApiObserver(runtime);
-    const grant = await editor.http('/v1/grants', {
-      resource: { route: 0, id: globalContext },
-      subject: { kind: 'account', id: runtime.identity.governance.accountId },
-      actions: ['context:accept', 'context:adopt'],
-      valid: '(,)',
-    });
-    expect(grant.status).toBe(201);
+    const editor = await openTrustedEditor(runtime);
     const schemeCreated = await runtime.importTransport.batch({
       commands: [
         {

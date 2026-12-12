@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import type { Page, Request as PlaywrightRequest, Response as PlaywrightResponse } from 'playwright';
 import { expect as ui } from 'playwright/test';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
@@ -9,15 +10,11 @@ import {
 } from './catalogue-facts-fixture.ts';
 import type { NativeKernelRequest } from './stack.ts';
 
-setDefaultTimeout(900_000);
-
 let fixture: CatalogueFactsFixture;
 
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 600_000, testMs: 900_000 }, async () => {
   fixture = await startCatalogueFactsFixture();
-}, 600_000);
-
-afterAll(async () => fixture?.close(), 180_000);
+});
 
 type Candidate = {
   id: string;

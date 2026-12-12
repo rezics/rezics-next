@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
@@ -9,21 +9,9 @@ import {
   loseCreationResponse,
   withCreationRevoked,
 } from './catalogue-creation-fixture.ts';
-import { startAuthStack } from './auth-stack.ts';
-import { startNativeWebStack } from './stack.ts';
+import { catalogueCreationSuite } from './catalogue-creation-suite.ts';
 
-let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
-let auth: Awaited<ReturnType<typeof startAuthStack>>;
-
-beforeAll(async () => {
-  stack = await startNativeWebStack();
-  auth = await startAuthStack(stack);
-}, 300_000);
-
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
+const suite = catalogueCreationSuite('catalogue-album-create');
 
 async function confirmAlbum(page: Page) {
   await page.getByRole('button', { name: m.album_create_review(), exact: true }).click();
@@ -37,8 +25,8 @@ async function createdAlbumId(page: Page) {
 }
 
 async function subjectPosts(label?: string) {
-  await stack.syncKernelRequests();
-  return stack.kernelRequests().filter((request) => {
+  await suite.stack.syncKernelRequests();
+  return suite.stack.kernelRequests().filter((request) => {
     if (request.method !== 'POST' || request.url !== '/v1/subjects' || !request.body) return false;
     const body = JSON.parse(request.body) as { type?: string; labels?: { en?: string } };
     return body.type === 'schema:MusicAlbum' && (label === undefined || body.labels?.en === label);
@@ -46,7 +34,7 @@ async function subjectPosts(label?: string) {
 }
 
 async function readCreated(id: string) {
-  const response = await stack.kernel(`/v1/subjects/${id}`);
+  const response = await suite.stack.kernel(`/v1/subjects/${id}`);
   expect(response.status).toBe(200);
   return (await response.json()) as {
     subject: {
@@ -58,7 +46,7 @@ async function readCreated(id: string) {
   };
 }
 
-test('guest eligibility keeps album reading useful and does not create', async () => {
+suite.test('guest eligibility keeps album reading useful and does not create', async ({ stack, auth }) => {
   const before = await subjectPosts();
   const page = await (await auth.context('anonymous')).newPage();
   page.setDefaultTimeout(30_000);
@@ -73,7 +61,7 @@ test('guest eligibility keeps album reading useful and does not create', async (
   await page.close();
 }, 300_000);
 
-test('eligible album create, revoked authority, unknown delivery, and exact-id recovery', async () => {
+suite.test('eligible album create, revoked authority, unknown delivery, and exact-id recovery', async ({ stack, auth }) => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/album' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(30_000);
@@ -138,9 +126,9 @@ test('eligible album create, revoked authority, unknown delivery, and exact-id r
   expect(await open.getAttribute('href')).toContain(`/subjects/${recoveredId}`);
   expect(await creationReadStatuses(stack, recoveredId)).toEqual([503, 200]);
   expect(await subjectPosts(recoveredLabel)).toHaveLength(1);
-}, 900_000);
+});
 
-test('temporarily unknown album eligibility keeps the draft and stays separate from definitions', async () => {
+suite.test('temporarily unknown album eligibility keeps the draft and stays separate from definitions', async ({ stack, auth }) => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/album' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(30_000);

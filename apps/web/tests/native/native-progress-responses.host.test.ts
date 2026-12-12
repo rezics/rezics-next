@@ -1,22 +1,19 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import {
   createNativeProgressResponsesFixture,
   PROGRESS_RESPONSE_HEADERS,
   PROGRESS_RESPONSE_SCENARIOS,
   type NativeProgressResponse,
   type NativeProgressResponseManifest,
-  type NativeProgressResponsesFixture,
   type NativeProgressScenarioName,
 } from './native-progress-responses-fixture.ts';
 
-setDefaultTimeout(900_000);
-let fixture: NativeProgressResponsesFixture;
 let manifest: NativeProgressResponseManifest;
-beforeAll(async () => {
-  fixture = await createNativeProgressResponsesFixture();
+const test = nativeSuite(import.meta.filename, { setupMs: 900_000, testMs: 900_000 }, async () => {
+  const fixture = await createNativeProgressResponsesFixture();
   manifest = fixture.manifest;
-}, 900_000);
-afterAll(async () => fixture?.close(), 180_000);
+});
 
 function facts(name: NativeProgressScenarioName): NativeProgressResponse[] {
   const scenario = manifest.scenarios[name];

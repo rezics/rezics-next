@@ -49,6 +49,12 @@ export interface DriverClient {
   requestRebuild(): Promise<{ generation: number }>;
   restartWorker(options?: { interrupt: true }): Promise<SupervisorObservation>;
   loseActivationResponse(): Promise<void>;
+  /** Only checkpoint lag at the active alias. A zero result conveys no read authority. */
+  subjectIndexLag(): Promise<number | null>;
+  /** Committed capture position only. Never grants a response or reads a user payload. */
+  subjectRepair(): Promise<
+    { bootstrap: string; pageSize: number | null; home: number; steps: number; verified: number; ack: number }[]
+  >;
   nativeCoverage(): Promise<{ nativeKeys: number; engineKeys: number; homes: number; sourceRevision: string }>;
   /** Read the ordinary creation receipts owned by this fixture's editor. */
   subjectPublicationRoster(
@@ -366,6 +372,8 @@ export function createDriverClient(
     requestRebuild: () => admit('requestRebuild'),
     restartWorker: (options) => admit('restartWorker', options),
     loseActivationResponse: () => admit('loseActivationResponse'),
+    subjectIndexLag: () => admit('subjectIndexLag'),
+    subjectRepair: () => admit('subjectRepair'),
     nativeCoverage: () => admit('nativeCoverage'),
     subjectPublicationRoster: (plan, release) => admit('subjectPublicationRoster', { plan, release }),
     init() {

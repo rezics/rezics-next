@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server';
 import { composeStory } from '@storybook/react-vite';
 import { ConnectedStory, connectedStoryProviders } from '../src/stories/support/connected-story';
 import { setLocale } from '../src/paraglide/runtime.js';
@@ -13,7 +13,7 @@ mock.module('@tanstack/react-start/server', () => import('../.storybook/react-st
 const history = await import('../src/stories/discover/search/search-history.stories');
 const subject = await import('../src/stories/subjects/subject-page/subject.stories');
 
-test('Connected Storybook examples render their named state through real default providers', () => {
+test('Connected Storybook examples render their named state through real default providers', async () => {
   setLocale('en', { reload: false });
   const LocalQueries = composeStory(history.LocalQueries, history.default, connectedStoryProviders, 'LocalQueries');
   const ImportedScores = composeStory(
@@ -23,7 +23,10 @@ test('Connected Storybook examples render their named state through real default
     'ImportedScores',
   );
 
-  const local = renderToStaticMarkup(<LocalQueries />);
+  // The history panel is lazy. Wait for the real panel, including its server suspense boundary.
+  const stream = await renderToReadableStream(<LocalQueries />);
+  await stream.allReady;
+  const local = await new Response(stream).text();
   expect(local).toContain('Kokoro');
   expect(local).toContain('Remove Kokoro');
   const imported = renderToStaticMarkup(<ImportedScores />);

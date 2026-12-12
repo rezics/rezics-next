@@ -350,30 +350,25 @@ mounted by `personal-routes.ts` in `createKernel`, with native bearer/scopes/gat
 `erasure-follow-counts.ts` extends the existing fixed Library participant with exact destination withdrawals and
 source/negative/never-positive cleanup before ordinary follow purge. Its real terminal admission hook retains
 oldest pending age and a payload-free source fence against late relay replay. It does not ACK the participant or minimize
-shared command/event/work copies. Terminal fences contain only physical partition and account identity. The
-participant continues to report unresolved whole-role custody as pending. Identity re-key/fence receiving custody
-and the full original-Response native driver still require integration; no native/full-suite capability claim follows
-from the compiler-only source landing. OpenAPI/client/schema regeneration is deferred to the controller.
+shared command/event/work copies. Terminal fences contain only physical partition and account identity.
 
-The actual [Semantic producer inventory](../services/kernel/src/semantic/identity-epoch-contract.md#independently-landable-producer-boundaries)
-delivers `identityEpochStore`, bootstrap and scoped current mapping reads. The required
-`semantic/identity-epoch-mapping.ts:stepIdentityEpochMapping` and
-`semantic/identity-epoch-coordinator.ts:resumeIdentityEpochJob` / `waitIdentityEpochPublished` are absent, including
-the default fixed-participant composition. The native `nativeMappingStep` and `nativeCutoverCoordinator` helpers
-address those exact modules. Store admission cannot replace their mapping, re-key callback or publication delivery.
-The merged-original verification/reversal and delayed-first-apply-across-epoch outcomes require those real producers.
+The [Semantic producer contract](../services/kernel/src/semantic/identity-epoch-contract.md#independently-landable-producer-boundaries)
+assigns mapping to [`stepIdentityEpochMapping`](../services/kernel/src/semantic/identity-epoch-mapping.ts).
+The [coordinator](../services/kernel/src/semantic/identity-epoch-coordinator.ts) exposes `resumeIdentityEpochJob`
+and `waitIdentityEpochPublished`. Merged-original verification, reversal and delayed application across an epoch
+must observe the participant receipts and actual publication before relying on the new mapping.
 
 The installed [Library terminal participant](../services/kernel/src/library/erasure-participant.md) also records
 unresolved whole-participant roles and returns pending after local exhaustion. Count-role exhaustion cannot satisfy
 the frozen terminal outcome's `purge.complete === true` until that actual participant completes. No separate count
 ACK, replacement participant or driver completion flag can close that boundary.
 
-`specs/follow-counts-driver.ts` is only a test binding returning original Responses. Dispatch starts held. Capture
+The [native Follow Count driver](../services/kernel/test/library/support/follow-counts-driver.ts) implements the
+[test contract](../specs/follow-counts-driver.ts) and returns original responses. Dispatch starts held. Capture
 parks a real pending per-edge replacement after releasing the source client. Delivery invokes native current-source
 reconciliation and then the target command; handles cannot preserve permission or saved positive eligibility.
 No fake Access, raw grant/role SQL, modeled policies, normalized responses, in-memory counts or direct follow/projection
-fixture writes may make the suite pass. Setup failure cleans only its own resources. Every outcome runs through the
-exact missing-driver guard, including lifecycle and growth cases.
+fixture writes may make the suite pass. Setup failure cleans only its own resources.
 
 The frozen suite covers curator/grant/role and account-agent authority, revoked and unowned targets, outgoing isolation
 and signed cursors, authentication/scopes/gates, one management check, replay/implied-intent precedence, delayed first

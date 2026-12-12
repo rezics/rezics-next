@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import { expect as ui } from 'playwright/test';
 import {
   startCatalogueClassificationFixture,
@@ -17,15 +18,11 @@ import {
 } from './catalogue-classification-journey.ts';
 import { readPublicStatements } from './catalogue-relations-fixture.ts';
 
-setDefaultTimeout(900_000);
-
 let fixture: NativeClassificationFixture;
 
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 600_000, testMs: 900_000 }, async () => {
   fixture = await startCatalogueClassificationFixture();
-}, 600_000);
-
-afterAll(async () => fixture?.close(), 180_000);
+});
 
 test('Screen corrections review admitted holders, copy evidence independently, and reread only explicit selection', async () => {
   const page = await openClassificationEditor(fixture, fixture.screen, 'Classification');

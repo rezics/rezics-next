@@ -1,3 +1,4 @@
+import { m } from '../src/paraglide/messages.js';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
 import { createKernelClient } from '@rezics/client';
@@ -79,9 +80,9 @@ test('mounted generated reads retain exact retries, sparse continuation and expl
     expect(fixture.host.textContent).not.toContain('No server-saved drafts');
     expect(fixture.host.querySelectorAll('li')).toHaveLength(0);
     await fixture.click('Continue to older drafts');
-    expect(fixture.host.textContent).toContain('no longer current');
+    expect(fixture.host.textContent).toContain(m.own_drafts_restart_required());
     expect(fixture.host.textContent).not.toContain('Retry this page');
-    await fixture.click('Restart inventory');
+    await fixture.click(m.own_drafts_restart());
     expect(calls[6]?.url).toBe(calls[0]?.url);
     expect(fixture.window.localStorage.length).toBe(0);
     expect(fixture.window.sessionStorage.length).toBe(0);
@@ -200,7 +201,7 @@ test('native conflict inspection retires replaced revision advice and erase revi
         .find((button) => button.textContent === 'Replace draft with current')!
         .click(),
     );
-    expect(fixture.host.textContent).toContain('Restart the inventory');
+    expect(fixture.host.textContent).toContain(m.rwdraftcontinue_changed());
     expect(fixture.host.textContent).not.toContain('Exact native selected body');
     expect(fixture.host.textContent).not.toContain('Save changes');
   } finally {

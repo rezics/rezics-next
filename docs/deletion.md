@@ -42,6 +42,16 @@ synchronous. See [Content deletion](../services/kernel/src/content/README.md#del
 
 ## Account erasure
 
+The account settings flow requests approval with `POST /account-operations/approve` and submits that
+approval to `POST /account-operations/execute` with the same operation key. Keep the irreversible action
+separate from ordinary record deletion. The interactive request establishes the terminal barrier. Bounded
+workers handle physical cleanup and retention expiry outside the request. A successful confirmation
+does not certify that all copies have been erased.
+
+The managed `GET /v1/accounts/:accountId/erasureStatus` read requires `account:read_erasure` and the
+`account_erasure` gate. Responses are private and must not be cached. A stalled participant remains
+pending until the workflow has the evidence described below. The status read grants no purge authority.
+
 1. **Confirmation and T.** Account erasure is final at confirmation, with fresh authentication and the typed
    confirmation. Native execute confirmation is the account's current handle, compared after NFC and case-folding;
    Auth-page localized phrases stay a client-only gate and are not the execute field. Handleless accounts skip the

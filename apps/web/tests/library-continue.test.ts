@@ -66,7 +66,9 @@ test('Continue uses one actual native FULL libraryContinue response with embedde
   expect(sparse.completedUnitCount).toBe(5);
   expect(progressView(sparse, 'en')).toEqual({ text: '5', percent: null });
   const cursor = result.entries.find((entry) => entry.progress?.mode === 'cursor_position')!.progress!;
-  expect(progressView(cursor, 'en')).toEqual({ text: 'Part 2, chapter 14', percent: null });
+  expect(cursor).toMatchObject({ locator: 'Part 2, chapter 14', position: '42' });
+  expect(progressView(cursor, 'en')).toEqual({ text: '42', percent: null });
+  expect(progressView({ ...cursor, position: null }, 'en')).toEqual({ text: 'Part 2, chapter 14', percent: null });
   // BASIC progress has no accepted unit labels/dimension; even a unit named percent grants no such meaning.
   expect(result.entries.every((entry) => entry.progress?.unitLabel === undefined)).toBe(true);
   expect(result.entries.every((entry) => entry.progress?.dimension === undefined)).toBe(true);

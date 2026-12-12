@@ -9,7 +9,7 @@ import { createMemoryHistory, createRootRoute, createRouter, Outlet, RouterProvi
 import * as start from '../.storybook/react-start';
 import type { ChangesRead, DetailRead } from '../src/features/catalogue/subject-changes';
 
-// Authored UNRUN. Real route, session observation, BFF validators, prepareSession and
+// Real route, session observation, BFF validators, prepareSession and
 // generated native client; the session store and native HTTP responses are controlled seams.
 const alice = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10';
 const bob = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e11';
@@ -153,6 +153,8 @@ mock.module('../src/subject/definitions', () => ({
 }));
 const { Route } = await import('../src/routes/subjects/$id_.$slug_.changes');
 const { loadSubjectChanges, loadSubjectChange } = await import('../src/features/catalogue/subject-changes-actions');
+const query = await import('../src/kernel/query');
+mock.module('../src/kernel/query', () => ({ ...query, personalRead: { ...query.personalRead, enabled: true } }));
 const { sessionQuery } = await import('../src/session/query');
 const { m } = await import('../src/paraglide/messages.js');
 const { ChangeExplanation } = await import('../src/features/catalogue/subject-changes-page');
@@ -165,6 +167,7 @@ async function mount() {
   );
   const window = new Window({ url: `https://site.test/en/subjects/${fixture.id}/title/changes` });
   const restoreDomGlobals = installReactGlobals(window, {
+    scrollTo: window.scrollTo.bind(window),
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
   });
@@ -197,7 +200,10 @@ async function mount() {
     expect(predicate()).toBe(true);
   };
   const button = (text: string) => {
-    const node = [...host.querySelectorAll('button')].find((node) => node.textContent?.includes(text));
+    const buttons = [...host.querySelectorAll('button')];
+    const node =
+      buttons.find((node) => node.textContent?.trim() === text) ??
+      buttons.find((node) => node.textContent?.includes(text));
     expect(node).toBeDefined();
     return node!;
   };
@@ -218,7 +224,14 @@ async function mount() {
   ) => {
     serverReader = session.subject;
     serverCsrf = session.csrfToken ?? csrfA;
-    await act(async () => client.setQueryData(sessionQuery.queryKey, session));
+    await act(async () => {
+      if (session.state === 'unknown')
+        client
+          .getQueryCache()
+          .find({ queryKey: sessionQuery.queryKey })!
+          .setState({ status: 'pending', data: undefined, fetchStatus: 'fetching' });
+      else client.setQueryData(sessionQuery.queryKey, session);
+    });
     await settle();
   };
   await render();

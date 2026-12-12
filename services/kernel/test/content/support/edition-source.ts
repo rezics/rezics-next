@@ -6,7 +6,11 @@ type Create = <T extends Record<string, unknown>>(path: string, body: unknown) =
 type Subject = { subject: { id: string } };
 
 /** Keep the pinned subject and an unassociated comparison subject independent of the source Realm. */
-export async function createEditionSource(create: Create, label: string) {
+export async function createEditionSource(
+  create: Create,
+  label: string,
+  visibility: 'public' | 'protected' = 'public',
+) {
   const scheme = await create<Subject>('/v1/subjects', {
     type: 'skos:ConceptScheme',
     labels: { en: 'Edition topics' },
@@ -20,7 +24,7 @@ export async function createEditionSource(create: Create, label: string) {
   });
   const { realm } = await create<{ realm: { realmId: string } }>('/v1/realms', {
     title: 'Edition realm',
-    visibility: 'public',
+    visibility,
     contextId: GLOBAL_CONTEXT,
   });
   return { scheme: scheme.subject.id, subjectId: concept.subject.id, placeId: realm.realmId };

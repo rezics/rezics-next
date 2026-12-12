@@ -1080,6 +1080,7 @@ export function ThreadReading({
                   quoteReplyRef={quoteReplyRef}
                   canStart={replyAvailable}
                   canSubmit={canSubmitReply}
+                  suspendedReply={!currentPersonal || !pageCurrent}
                   slowModeAdvice={
                     page.composed
                       ? page.composed.currentness.slowMode === 'current' && observationMatches

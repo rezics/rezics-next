@@ -72,16 +72,16 @@ export function ReadingPeriod({
   const allTimeSelected = address.year === undefined;
   const month = address.month;
   const result = allTimeSelected ? allTime : reportedYear;
-  const summary =
-    result?.kind === 'ready' &&
-    ('year' in result.value ? result.value.year === address.year : allTimeSelected)
-      ? result.value
+  const yearSummary =
+    !allTimeSelected && reportedYear?.kind === 'ready' && reportedYear.value.year === address.year
+      ? reportedYear.value
       : null;
+  const summary = allTimeSelected && allTime.kind === 'ready' ? allTime.value : yearSummary;
   const counts =
-    summary && 'months' in summary && month !== undefined
+    yearSummary && month !== undefined
       ? month === 'unallocated'
-        ? summary.monthUnallocated
-        : summary.months.find((bucket) => bucket.month === month)
+        ? yearSummary.monthUnallocated
+        : yearSummary.months.find((bucket) => bucket.month === month)
       : summary;
   const title = allTimeSelected
     ? m.library_diary_period_all_time()
@@ -133,18 +133,18 @@ export function ReadingPeriod({
             <p className="text-sm text-muted-foreground">{m.library_diary_period_membership()}</p>
           ) : null}
           <SummaryReading summary={summary} counts={counts} />
-          {'months' in summary ? (
-            <details key={summary.year} className="min-w-0">
+          {yearSummary ? (
+            <details key={yearSummary.year} className="min-w-0">
               <LibraryDisclosureSummary className="text-sm font-medium text-primary">
                 {m.rw_progress_compare_months()}
               </LibraryDisclosureSummary>
               <ReportedMonths
-                summary={summary}
+                summary={yearSummary}
                 unallocated={m.library_diary_year_unallocated()}
                 link={(value, label) => (
                   <Link
                     to="/library/history"
-                    search={{ year: summary.year, month: value, returnTo }}
+                    search={{ year: yearSummary.year, month: value, returnTo }}
                     aria-current={month === value ? 'page' : undefined}
                     className={monthLink}
                   >

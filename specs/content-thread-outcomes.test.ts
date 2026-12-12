@@ -428,7 +428,7 @@ test('identical idempotency payload replays IDs with one creation and publicatio
   expect(new Set(creation.map((row) => row.idempotencyKey)).size).toBe(1);
   expect(ok(await driver.create(request, options('same')))).toEqual(thread);
   const replayTrace = await driver.commandTrace();
-  const replayReceipt = authorizedReceiptQuery(replayTrace, 'thread:create', fixture.board.id);
+  const replayReceipt = authorizedReceiptQuery(replayTrace, 'thread:create', fixture.board.placeId);
   expect(
     replayTrace.queries.some(
       (query) =>
@@ -719,11 +719,11 @@ test('unknown and hidden resources have identical RFC 9457 problems with no exis
   }
 });
 
-test('parent create grant authorizes before receipt and body with no new-ID grant and one write partition', async () => {
+test('parent authority precedes receipt and body, and the separate place projection follows the thread commit', async () => {
   const response = await driver.create(input(), options('parent-grant'));
   const thread = ok(response);
   const trace = await driver.commandTrace();
-  const receipt = authorizedReceiptQuery(trace, 'thread:create', fixture.board.id);
+  const receipt = authorizedReceiptQuery(trace, 'thread:create', fixture.board.placeId);
   const body = trace.queries.find(
     (query) =>
       query.connectionId === receipt.connectionId &&
@@ -736,12 +736,25 @@ test('parent create grant authorizes before receipt and body with no new-ID gran
   expect(receipt.index).toBeLessThan(body!.index);
   expect(body!.index).toBeLessThan(fence!.statement);
   const check = trace.checks.find((entry) => entry.action === 'thread:create');
-  expect(check).toMatchObject({ resourceId: fixture.board.id, partition: fixture.board.route >>> 4 });
+  expect(check).toMatchObject({ resourceId: fixture.board.placeId, partition: fixture.board.route >>> 4 });
   expect(Number.isFinite(Date.parse(check!.at))).toBe(true);
   expect(Number.isInteger(check!.statement)).toBe(true);
   expect(check!.statement).toBeGreaterThan(0);
-  expect(trace.checks.some((entry) => entry.resourceId === thread.id)).toBe(false);
-  expect(trace.fences.map((entry) => entry.partition)).toEqual([thread.route >>> 4]);
+  // The response rechecks disclosure after the commit. Creating a new resource
+  // must never depend on a grant to the ID that is about to be created.
+  const reads = trace.checks.filter((entry) => entry.resourceId === thread.id);
+  for (const entry of reads) {
+    expect(entry.action).toBe('thread:read');
+    expect(entry.statement).toBeGreaterThan(fence!.statement);
+  }
+  expect(trace.fences.map((entry) => entry.partition)).toEqual([thread.route >>> 4, fixture.board.route >>> 4]);
+  const projection = trace.queries.find((query) =>
+    query.statement.includes('INSERT INTO content.publication_policy_thread'),
+  );
+  expect(projection).toBeDefined();
+  expect(projection!.index).toBeGreaterThan(fence!.statement);
+  expect(projection!.index).toBeLessThan(trace.fences[1]!.statement);
+  expect(projection!.connectionId).toBe(trace.fences[1]!.connectionId);
   const session = await driver.session(response.response, fixture.owner);
   expect(session.token.length).toBeGreaterThan(0);
   expect(response.response.headers.get('rezics-session-token')).toBe(session.token);
@@ -787,7 +800,7 @@ test('commands carry session headers and transactional outbox envelopes and inje
   const before = await driver.inspect();
   const response = await driver.create(input(), options('transaction'));
   const thread = ok(response);
-  authorizedReceiptQuery(await driver.commandTrace(), 'thread:create', fixture.board.id);
+  authorizedReceiptQuery(await driver.commandTrace(), 'thread:create', fixture.board.placeId);
   const session = await driver.session(response.response, fixture.owner);
   expect(session.token.length).toBeGreaterThan(0);
   expect(response.response.headers.get('rezics-session-token')).toBe(session.token);

@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { fromPlainText, serializeDocument } from '@rezics/document';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
+import { encodeReceiptKey, receiptKeysFor } from '../../src/command/receipt-key.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createNativeContentSystem, type NativeContentSystem } from '../content/support/native-system.ts';
+import { seedErasurePost } from './support/erasure-post.ts';
 
 let system: NativeContentSystem;
 type Credential = NativeContentSystem['actors']['author'];
@@ -53,60 +54,15 @@ async function seedMedia(route: number, uploaderId: string) {
   return mediaId;
 }
 
-async function seedPost(route: number, authorId: string) {
-  const boardId = newId(route);
-  const threadId = newId(route);
-  const postId = newId(route);
-  const revisionId = newId(route);
-  const transactionId = newId(route);
-  const body = Buffer.from(serializeDocument(fromPlainText('Governance reach command fixture')));
-  const client = await system.database.pool.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query('SET CONSTRAINTS ALL DEFERRED');
-    await client.query(
-      `INSERT INTO content.board
-         (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-       VALUES ($1,$2,$3,'Governance reach board','published',1,$4)`,
-      [route, boardId, newId(route), transactionId],
-    );
-    await client.query(
-      `INSERT INTO content.thread
-         (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,
-          first_post_id, publication_place_id, publication_audience_id)
-       VALUES ($1,$2,$3,$4,'Governance reach thread','published',1,$5,$6,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [route, threadId, authorId, boardId, transactionId, postId],
-    );
-    await client.query(
-      `INSERT INTO content.post
-         (route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,
-          recorded_transaction_id,created_at)
-       VALUES ($1,$2,$3,$4,$5,'published',1,$6,'2020-01-01T00:00:00Z')`,
-      [route, threadId, postId, authorId, revisionId, transactionId],
-    );
-    await client.query(
-      `INSERT INTO content.revision
-         (route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,
-          availability,recorded_transaction_id)
-       VALUES ($1,$2,$3,$4,$5,sha256($5),'Governance reach fixture','CC0-1.0','{}',$6,'available',$7)`,
-      [route, threadId, postId, revisionId, body, boardId, transactionId],
-    );
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-  return postId;
+function receiptKey(accountId: string, kind: string, key: string) {
+  return encodeReceiptKey(receiptKeysFor(system.database.pool), kind, { kind: 'account', id: accountId }, key);
 }
 
-async function transactionFor(key: string) {
+async function transactionFor(accountId: string, kind: string, key: string) {
   const rows = (
     await system.database.pool.query(
-      'SELECT transaction_id::text FROM core.receipt WHERE idempotency_key=$1 ORDER BY transaction_id',
-      [key],
+      'SELECT transaction_id::text FROM core.receipt WHERE idempotency_key=$1',
+      [receiptKey(accountId, kind, key)],
     )
   ).rows;
   expect(rows).toHaveLength(1);
@@ -141,12 +97,13 @@ test.serial('mounted commands commit governance reach only with their successful
     scopes: actions,
   });
   const authorId = system.actors.author.actor.accountId;
+  const moderator = system.actors.moderator;
   const media = await seedMedia(0x7411, authorId);
   const failedMedia = await seedMedia(0x7421, authorId);
   const deniedMedia = await seedMedia(0x7431, authorId);
   const localMedia = await seedMedia(0x7441, authorId);
   const erasedMedia = await seedMedia(0x7451, authorId);
-  const post = await seedPost(0x7461, authorId);
+  const { postId: post } = await seedErasurePost(pool, 0x7461, authorId);
 
   for (const [id, action] of [
     [media, 'moderation:takedown'],
@@ -167,7 +124,7 @@ test.serial('mounted commands commit governance reach only with their successful
   expect(
     await call(governance, 'POST', `/v1/media/${media}:takeDown`, takedownKey, { reason: 'Platform policy' }),
   ).toMatchObject({ status: 200 });
-  const takedownTransaction = await transactionFor(takedownKey);
+  const takedownTransaction = await transactionFor(governanceId, 'content.media.takedown', takedownKey);
   expect(await reachFor(takedownTransaction)).toEqual([
     {
       route: routeOf(media),
@@ -187,7 +144,7 @@ test.serial('mounted commands commit governance reach only with their successful
   expect(
     await call(governance, 'POST', `/v1/media/${failedMedia}:takeDown`, failedKey, { reason: 'Platform policy' }),
   ).toMatchObject({ status: 200 });
-  const failedBaseline = await transactionFor(failedKey);
+  const failedBaseline = await transactionFor(governanceId, 'content.media.takedown', failedKey);
   expect(await reachFor(failedBaseline)).toHaveLength(1);
   const afterAuthorizationKey = crypto.randomUUID();
   const beforeFailedCommand = (await pool.query('SELECT count(*)::int AS count FROM access.governance_reach')).rows[0]!
@@ -198,7 +155,9 @@ test.serial('mounted commands commit governance reach only with their successful
     }),
   ).toMatchObject({ status: 403 });
   expect(
-    await pool.query('SELECT 1 FROM core.receipt WHERE idempotency_key=$1', [afterAuthorizationKey]),
+    await pool.query('SELECT 1 FROM core.receipt WHERE idempotency_key=$1', [
+      receiptKey(governanceId, 'content.media.takedown', afterAuthorizationKey),
+    ]),
   ).toMatchObject({ rowCount: 0 });
   expect((await pool.query('SELECT count(*)::int AS count FROM access.governance_reach')).rows[0]!.count).toBe(
     beforeFailedCommand,
@@ -218,21 +177,22 @@ test.serial('mounted commands commit governance reach only with their successful
     `INSERT INTO access.resource_grant
        (route,resource_id,subject_id,action,valid,transaction_id)
      VALUES ($1,$2,$3,'moderation:takedown','(,)',$4)`,
-    [routeOf(localMedia), localMedia, system.actors.moderator.actor.accountId, newId(routeOf(localMedia)!)],
+    [routeOf(localMedia), localMedia, moderator.actor.accountId, newId(routeOf(localMedia)!)],
   );
   const localKey = crypto.randomUUID();
   expect(
-    await call(system.actors.moderator, 'POST', `/v1/media/${localMedia}:takeDown`, localKey, {
+    await call(moderator, 'POST', `/v1/media/${localMedia}:takeDown`, localKey, {
       reason: 'Local moderation',
     }),
   ).toMatchObject({ status: 200 });
-  expect(await reachFor(await transactionFor(localKey))).toEqual([]);
+  const localTransaction = await transactionFor(moderator.actor.accountId, 'content.media.takedown', localKey);
+  expect(await reachFor(localTransaction)).toEqual([]);
 
   const postKey = crypto.randomUUID();
   expect(
     await call(governance, 'POST', `/v1/posts/${post}:erase`, postKey, { reason: 'Platform erasure' }),
   ).toMatchObject({ status: 200 });
-  const postTransaction = await transactionFor(postKey);
+  const postTransaction = await transactionFor(governanceId, 'content.post:erase', postKey);
   expect(await reachFor(postTransaction)).toEqual([
     {
       route: routeOf(post),
@@ -245,7 +205,7 @@ test.serial('mounted commands commit governance reach only with their successful
 
   const mediaEraseKey = crypto.randomUUID();
   expect(await call(governance, 'DELETE', `/v1/media/${erasedMedia}`, mediaEraseKey)).toMatchObject({ status: 204 });
-  const mediaEraseTransaction = await transactionFor(mediaEraseKey);
+  const mediaEraseTransaction = await transactionFor(governanceId, 'content.media:erase', mediaEraseKey);
   expect(await reachFor(mediaEraseTransaction)).toEqual([
     {
       route: routeOf(erasedMedia),

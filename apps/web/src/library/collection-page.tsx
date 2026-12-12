@@ -399,6 +399,9 @@ function CollectionPageLifetime({
   const [visibility, setVisibility] = useState<CollectionVisibility>(page.visibility ?? 'private');
   const [conflict, setConflict] = useState(false);
   const [failure, setFailure] = useState('');
+  // The source refresh resets the draft. Keep the recovery instruction with the new source revision.
+  const [reselectRevision, setReselectRevision] = useState<number | null>(null);
+  const notice = failure || (reselectRevision === page.revision ? m.library_collection_move_reselect() : '');
   const [writing, setPending] = useState(false);
   const [saveRunView, setSaveRunView] = useState<CollectionSaveRunView | null>(null);
   const [conflictBasis, setConflictBasis] = useState<EditableCollectionPage | null>(null);
@@ -798,6 +801,7 @@ function CollectionPageLifetime({
     const request = startRequest();
     if (!request) return;
     setFailure('');
+    setReselectRevision(null);
     try {
       const editable = readEditorPage ? await readEditorPage() : page;
       if (!isCurrent()) return;
@@ -1259,7 +1263,7 @@ function CollectionPageLifetime({
       await router.invalidate();
       if (!isCurrent()) return;
       resetEditor(source);
-      setFailure(m.library_collection_move_reselect());
+      setReselectRevision(source.revision);
     } catch {
       if (isCurrent()) setFailure(m.library_collection_move_read_failed());
     } finally {
@@ -1805,7 +1809,7 @@ function CollectionPageLifetime({
             ))}
           </div>
         ) : null}
-        {failure && isCurrent() ? <p role="alert">{failure}</p> : null}
+        {notice && isCurrent() ? <p role="alert">{notice}</p> : null}
         {transferReceipt && isCurrent() ? (
           <CollectionTransferReceiptPanel
             receipt={transferReceipt}

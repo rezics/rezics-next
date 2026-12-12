@@ -80,6 +80,8 @@ test('the Search editor adds and edits canonical IDs in place and submits the au
       ].map((key) => [key, Reflect.get(window, key)]),
     ),
     window,
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     getComputedStyle: window.getComputedStyle.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
@@ -123,7 +125,15 @@ test('the Search editor adds and edits canonical IDs in place and submits the au
     await act(async () => root.render(createElement(Harness)));
     await click(`${m.condition_add({}, labelOptions)}: ${m.realm_resource_label({}, labelOptions)}`);
     const realmInput = canvas.getByRole('textbox', { name: resourceName('realm') }) as HTMLInputElement;
-    expect(window.document.activeElement).toBe(realmInput);
+    await act(async () => {
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    });
+    const added = realmInput.closest('[data-condition-pointer]')!;
+    expect(added.getAttribute('data-condition-pointer')).toBe(`${CONDITION_POINTER}/and/1`);
+    expect(added.contains(window.document.activeElement)).toBe(true);
+    expect(window.document.activeElement).toBe(
+      added.querySelector('button:not(:disabled),input:not([type=hidden]):not(:disabled)'),
+    );
     await type(realmInput, realmId);
     expect(canvas.getByText('Civic Realm')).toBeTruthy();
 
@@ -165,7 +175,7 @@ test('native denial under NOT or true OR stays on the resource input and does no
   expect(html).toContain(`data-condition-field-pointer="${pointer}"`);
   expect(html).toContain('aria-invalid="true"');
   expect(html).toContain(m.search_reader_condition_unsupported({ field: resourceName('realm') }, options));
-  expect(html).toContain(`name="condition" value="${JSON.stringify(tree)}"`);
+  expect(html).toContain(`name="condition" value="${renderToStaticMarkup(JSON.stringify(tree))}"`);
 
   function resourceName(kind: 'realm' | 'collection') {
     return `${kind === 'realm' ? m.realm_resource_label({}, options) : m.library_following_kind_collection({}, options)} · ${m.access_identity_resource_id({}, options)}`;

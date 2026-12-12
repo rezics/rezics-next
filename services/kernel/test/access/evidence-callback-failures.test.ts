@@ -20,6 +20,9 @@ import { actorFixture, type ActorFixture } from './actor-side-fixture.ts';
 import { createMembershipInverseCommands } from '../../src/access/membership-inverse.ts';
 import { LifecycleDeniedError } from '../../src/access/lifecycle-20261025094010-command.ts';
 import { ContentNotFoundError } from '../../src/content/reads.ts';
+import readChain from '../../src/content/read-chain.sql';
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
+import { globalPolicyId } from '../content/support/global-publication-policy.ts';
 import { nativeModule } from './durable-initiator.test.ts';
 import { installStandingParentGrant } from '../../src/access/standing-parent.ts';
 
@@ -105,8 +108,11 @@ beforeAll(async () => {
   operation = await durable.fixture();
 }, 60_000);
 afterAll(async () => {
-  await durable?.close();
-  await pool.end();
+  try {
+    await durable?.close();
+  } finally {
+    await pool.end();
+  }
 });
 
 // Intercept the real evidence SQL on its existing client, without replacing the
@@ -446,30 +452,34 @@ for (const [site, invoke] of Object.entries(sites)) {
   }
 }
 
-test('real board HTTP read classifies resource evidence failures and hides their causes', async () => {
-  const boardId = newId(0x6789);
-  await pool.query(
-    `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-    VALUES ($1,$2,$3,'Evidence board','published',1,$4)`,
-    [0x6789, boardId, newId(0x6789), newId(0x6789)],
-  );
+test('a publication place board read classifies evidence failures and hides their causes over HTTP', async () => {
+  const policyId = await globalPolicyId(pool);
+  const url = `http://kernel.test/v1/publication-places/${GLOBAL_CONTEXT}/slow-mode?kind=discussion`;
   let reads = 0;
   let cause: unknown;
-  const seam = intercept(pool, (sql) => {
-    if (sql.includes('JOIN content.board b') && ++reads === 3) throw cause;
+  const seam = intercept(pool, (sql, values) => {
+    // The first two points observe the policy and recheck it. The third verifies Access eligibility.
+    if (cause === undefined || sql !== readChain.sql || !values.includes(policyId) || !values.includes('board')) return;
+    if (++reads === 3) throw cause;
   });
   const app = createKernel({ pool: seam, routeKey: new Uint8Array(32).fill(80), tokens: keys });
-  for (const [, makeError, reason] of faults) {
+  const control = await app.handle(new Request(url));
+  expect(control.status).toBe(200);
+  expect(await control.json()).toMatchObject({ intervalSeconds: 0, canChange: false });
+  for (const [name, makeError, reason] of faults) {
     reads = 0;
     cause = makeError();
     const before = await effects();
     const log = spyOn(console, 'error').mockImplementation(() => {});
     try {
-      const response = await app.handle(new Request(`http://kernel.test/v1/audiences/${boardId}`));
-      expect(reads).toBe(3);
-      expect(response.status).toBe(reason ? 503 : 404);
+      const response = await app.handle(new Request(url));
+      expect(reads, name).toBe(3);
+      expect(response.status, name).toBe(reason ? 503 : 404);
       const body = await response.json();
       expect(body).toMatchObject({ retryable: !!reason, effect_status: 'not_applicable' });
+      const wire = JSON.stringify([body, [...response.headers]]);
+      if (cause instanceof Error && cause.message.startsWith('private ')) expect(wire).not.toContain(cause.message);
+      expect(wire).not.toContain(policyId);
       expect(JSON.stringify(body)).not.toContain('private');
       expect(await effects()).toEqual(before);
     } finally {

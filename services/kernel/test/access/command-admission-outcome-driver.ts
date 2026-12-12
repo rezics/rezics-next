@@ -1,3 +1,5 @@
+import { installRealmMember } from '../content/support/native-board-host.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { randomUUID } from 'node:crypto';
 import { Pool, type PoolClient } from 'pg';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
@@ -208,13 +210,46 @@ export async function createCommandAdmissionDriver(): Promise<CommandAdmissionDr
       );
     }
 
-    async function insertBoard(resource: { route: number; id: string }, subjectId: string): Promise<void> {
-      await fixturePool!.query(
-        `INSERT INTO content.board
-          (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-         VALUES ($1, $2, $3, 'Command admission fixture', 'published', 1, $4)`,
-        [resource.route, resource.id, subjectId, transactionId()],
-      );
+    async function insertPlace(
+      resource: { route: number; id: string },
+      actorId: string,
+      principalId: string,
+    ): Promise<void> {
+      const { route, id } = resource;
+      const revision = newId(route);
+      const policyId = newId(route);
+      const client = await fixturePool!.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          `INSERT INTO community.realm
+          (route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+          VALUES ($1,$2,'active','public',$3,$4,statement_timestamp(),$5)`,
+          [route, id, GLOBAL_CONTEXT, revision, principalId],
+        );
+        await client.query(
+          `INSERT INTO community.realm_revision
+          (route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author)
+          VALUES ($1,$2,$3,'Command admission fixture','','public',$4,statement_timestamp(),$5)`,
+          [route, id, revision, GLOBAL_CONTEXT, principalId],
+        );
+        await client.query(
+          `INSERT INTO content.publication_policy
+          (route,board_id,realm_id,title,visibility,security_revision,recorded_transaction_id)
+          VALUES ($1,$2,$3,'Command admission fixture','published',1,$4)`,
+          [route, policyId, id, transactionId()],
+        );
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+      for (const account of [actorId, principalId]) {
+        await installRealmMember(fixturePool!, id, account);
+        await insertGrant({ route, id: policyId }, account, boardReadAction);
+      }
     }
 
     async function seed(mode?: 'missing-scope'): Promise<Fixture> {
@@ -223,20 +258,20 @@ export async function createCommandAdmissionDriver(): Promise<CommandAdmissionDr
       const resourceRoute = 0x8000 + otherPools.length * 16 + seedCounter++ * 16;
       const resource = { route: resourceRoute, id: newId(resourceRoute) };
       const requestId = newId(routeOf(principalId)!);
-      const subjectId = newId(resourceRoute);
       const command: ThreadInput = {
         title: 'Command admission fixture thread',
         body: fromPlainText('Command admission fixture body'),
         licence: 'MIT',
-        subjectIds: [subjectId],
-        boardId: resource.id,
+        subjectIds: [],
+        placeId: resource.id,
+        kind: 'discussion',
         visibility: 'published',
       };
       for (const id of [actorId, principalId]) await insertAccount(id);
       await insertGrant({ route: routeOf(actorId)!, id: actorId }, actorId, credentialManagementAction);
-      await insertBoard(resource, subjectId);
+      await insertPlace(resource, actorId, principalId);
 
-      for (const grantAction of [managementAction, action, boardReadAction]) {
+      for (const grantAction of [managementAction, action]) {
         await insertGrant(resource, actorId, grantAction);
         await insertGrant(resource, principalId, grantAction);
       }
@@ -471,50 +506,50 @@ export async function createCommandAdmissionDriver(): Promise<CommandAdmissionDr
       ] = await Promise.all([
         observationPool!.query(
           `SELECT to_jsonb(t) AS row FROM content.thread t
-           WHERE t.board_id = $1 ORDER BY t.route, t.thread_id`,
+           WHERE t.publication_place_id = $1 ORDER BY t.route, t.thread_id`,
           [fixture.resource.id],
         ),
         observationPool!.query(
           `SELECT to_jsonb(p) AS row FROM content.post p
            JOIN content.thread t ON t.route = p.route AND t.thread_id = p.thread_id
-           WHERE t.board_id = $1 ORDER BY p.route, p.thread_id, p.post_id`,
+           WHERE t.publication_place_id = $1 ORDER BY p.route, p.thread_id, p.post_id`,
           [fixture.resource.id],
         ),
         observationPool!.query(
           `SELECT to_jsonb(r) AS row FROM content.revision r
            JOIN content.thread t ON t.route = r.route AND t.thread_id = r.thread_id
-           WHERE t.board_id = $1 ORDER BY r.route, r.thread_id, r.post_id, r.revision_id`,
+           WHERE t.publication_place_id = $1 ORDER BY r.route, r.thread_id, r.post_id, r.revision_id`,
           [fixture.resource.id],
         ),
         observationPool!.query(
           `SELECT to_jsonb(g) AS row FROM access.resource_grant g
-           WHERE EXISTS (SELECT 1 FROM content.thread t WHERE t.route = g.route AND t.thread_id = g.resource_id AND t.board_id = $1)
+           WHERE EXISTS (SELECT 1 FROM content.thread t WHERE t.route = g.route AND t.thread_id = g.resource_id AND t.publication_place_id = $1)
               OR EXISTS (SELECT 1 FROM content.post p JOIN content.thread t ON t.route = p.route AND t.thread_id = p.thread_id
-                         WHERE t.route = g.route AND p.post_id = g.resource_id AND t.board_id = $1)
+                         WHERE t.route = g.route AND p.post_id = g.resource_id AND t.publication_place_id = $1)
            ORDER BY g.route, g.resource_id, g.subject_kind, g.subject_id, g.subject_role, g.action, g.valid`,
           [fixture.resource.id],
         ),
         observationPool!.query(
           `SELECT to_jsonb(g) AS row FROM access.resource_role_grant g
-           WHERE EXISTS (SELECT 1 FROM content.thread t WHERE t.route = g.route AND t.thread_id = g.resource_id AND t.board_id = $1)
+           WHERE EXISTS (SELECT 1 FROM content.thread t WHERE t.route = g.route AND t.thread_id = g.resource_id AND t.publication_place_id = $1)
               OR EXISTS (SELECT 1 FROM content.post p JOIN content.thread t ON t.route = p.route AND t.thread_id = p.thread_id
-                         WHERE t.route = g.route AND p.post_id = g.resource_id AND t.board_id = $1)
+                         WHERE t.route = g.route AND p.post_id = g.resource_id AND t.publication_place_id = $1)
            ORDER BY g.route, g.resource_id, g.subject_kind, g.subject_id, g.subject_role, g.grant_role, g.valid`,
           [fixture.resource.id],
         ),
         observationPool!.query(
           `SELECT to_jsonb(d) AS row FROM access.resource_denial d
-           WHERE EXISTS (SELECT 1 FROM content.thread t WHERE t.route = d.route AND t.thread_id = d.resource_id AND t.board_id = $1)
+           WHERE EXISTS (SELECT 1 FROM content.thread t WHERE t.route = d.route AND t.thread_id = d.resource_id AND t.publication_place_id = $1)
               OR EXISTS (SELECT 1 FROM content.post p JOIN content.thread t ON t.route = p.route AND t.thread_id = p.thread_id
-                         WHERE t.route = d.route AND p.post_id = d.resource_id AND t.board_id = $1)
+                         WHERE t.route = d.route AND p.post_id = d.resource_id AND t.publication_place_id = $1)
            ORDER BY d.route, d.resource_id, d.subject_id, d.subject_role, d.action, d.reason, d.valid`,
           [fixture.resource.id],
         ),
         observationPool!.query(
           `SELECT to_jsonb(i) AS row FROM access.resource_initialization i
-           WHERE EXISTS (SELECT 1 FROM content.thread t WHERE t.route = i.route AND t.thread_id = i.resource_id AND t.board_id = $1)
+           WHERE EXISTS (SELECT 1 FROM content.thread t WHERE t.route = i.route AND t.thread_id = i.resource_id AND t.publication_place_id = $1)
               OR EXISTS (SELECT 1 FROM content.post p JOIN content.thread t ON t.route = p.route AND t.thread_id = p.thread_id
-                         WHERE t.route = i.route AND p.post_id = i.resource_id AND t.board_id = $1)
+                         WHERE t.route = i.route AND p.post_id = i.resource_id AND t.publication_place_id = $1)
            ORDER BY i.route, i.resource_id`,
           [fixture.resource.id],
         ),

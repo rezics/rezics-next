@@ -46,7 +46,7 @@ test('one shared list descriptor continues once and preserves the other page rea
   const get = mock(async (_request: unknown) => outcome);
   const accounts = mock((_input: unknown) => ({ posts: { get } }));
   const result = await continueAgentList({ accounts } as never, original, 'opaque');
-  expect(get.mock.calls).toEqual([[{ query: { cursor: 'opaque', limit: 3 } }]]);
+  expect(get.mock.calls).toEqual([[{ query: { cursor: 'opaque', limit: '3' } }]]);
   expect(result).toEqual({ ...original, reads: { ...original.reads, r1: { status: 200, body: outcome.data } } });
 });
 

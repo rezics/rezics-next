@@ -828,8 +828,9 @@ The actual native episode types live in `collection-publication-episode-contract
 role's locator and admission/getter declarations live in `collection-publication-work-admission.ts`. Their body
 validates current native episode and private Source evidence on the same Core client before returning pinned work
 data. The mounted service uses the real begin/status/initiator readers; the single existing Library WorkModule
-registers locator-only staging and final activation. After native activation, the built-in publication workflow binds the same COMPLETE output to Semantic's public
-capture and resumes its stored eight-key continuation until it can seal. The public members reader uses that
+registers locator-only staging and final activation. After activation, the worker binds the selected COMPLETE output
+of both saved rules and built-ins to Semantic's public capture. It resumes the stored eight-key continuation
+until the output is sealed. The public members reader uses that
 selected seal, checks live original and terminal disclosure, and binds cursors to the generation and manifest.
 Whole-query staging stores the native positive Source original beside each canonical output key (the winning
 state original for a state built-in, or the exact catalogue Subject for a catalogue-only candidate). Membership
@@ -838,8 +839,10 @@ row and checks the retained Source original and the sealed terminal. Explicit se
 their stored output keys. Earlier whole-query rows that lack the original are unavailable when examined:
 the canonical key alone cannot establish the missing Source operand. Empty generations still read normally.
 A pending capture keeps members unavailable, including when a publication declares zero members. The existing
-Source sweep resumes COMPLETE built-in publications with missing seals. It advances cancellation of a superseded
-capture from the newer monotone Collection source generation and preserves the generation selected for terminal
+Source sweep resumes COMPLETE saved-rule and built-in publications with missing seals. It checks the active
+curator, current public or unlisted head, staging generation and original episode. A saved rule grants no
+authority to capture a private source or an explicit selection. For built-ins the sweep advances cancellation
+of a superseded capture from the newer monotone Collection source generation and preserves the generation selected for terminal
 public retention. Cancellation releases the exact hold only after the persisted gate and retained cuts close. The sweep reclaims
 the obsolete output in 100-key pages only after it rereads the matching committed native and Semantic cancellation,
 the newer source generation, and the absence of other retained references. The selected or frozen generation and

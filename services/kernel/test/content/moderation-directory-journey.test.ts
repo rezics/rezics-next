@@ -1,3 +1,4 @@
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { advanceCurrentResourceRoles } from '../../src/access/current-resource-roles-work.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
@@ -8,7 +9,6 @@ import { testTokens } from '../support/test-kernel.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
 import { observeNativeModerationScope } from '../../src/content/moderation-directory-source.ts';
 import {
-  createModerationDirectoryProjectionEffect,
   maintainModerationDirectoryPage,
   readModerationDirectoryReferences,
 } from '../../src/content/moderation-directory-projection.ts';
@@ -20,7 +20,7 @@ import type {
 } from '../../src/content/moderation-directory-authority.ts';
 
 let w: Awaited<ReturnType<typeof realmBoardWorld>>;
-let boardId: string;
+let placeId: string;
 let moderator: Awaited<ReturnType<typeof w.person>>;
 let reader: Awaited<ReturnType<typeof w.person>>;
 const deadline = () => Date.now() + 30_000;
@@ -30,7 +30,7 @@ const actor = (person = moderator): Promise<AccountActor> =>
     pool: w.db.pool,
     deadline: deadline(),
   });
-const scope = () => ({ kind: 'board' as const, id: boardId });
+const scope = () => ({ kind: 'publication' as const, id: placeId });
 const observe = async (person = moderator) =>
   observeNativeModerationScope(deps(), await actor(person), scope(), deadline());
 async function grant(id: string, person = moderator, valid = '(,)') {
@@ -69,27 +69,27 @@ beforeAll(async () => {
   w = await realmBoardWorld();
   moderator = await w.person();
   reader = await w.person();
-  const created = await w.board();
-  expect(created.response.status).toBe(201);
-  boardId = created.value.board.id;
-  await grant(boardId);
+  placeId = w.realm.realmId;
+  await grant(placeId);
 }, 120_000);
 afterAll(async () => {
   await w?.close();
 });
 
-test('a direct Board moderator and a Realm reader have independent queue admission', async () => {
+test('a publication moderator and a Realm reader have independent queue admission', async () => {
   expect(await observe()).toMatchObject({
     item: {
       scope: scope(),
-      label: 'Native Concept board',
+      label: 'Native board Realm',
       parent: { id: w.realm.realmId },
       queues: ['reports', 'appeals', 'resolved'],
       viewer: { open: 'permitted' },
     },
   });
   expect(await observe(reader)).toBeNull();
-  const queue = await w.call('GET', `/v1/audiences/${boardId}/reports`, undefined, { bearer: moderator.bearer });
+  const queue = await w.call('GET', `/v1/publication-places/${placeId}/reports?kind=discussion`, undefined, {
+    bearer: moderator.bearer,
+  });
   expect(queue.response.status).toBe(200);
   await finishInstallation();
   await finishAccessInstallation();
@@ -132,8 +132,8 @@ test('a composed frontier permits native scopes, binds private continuation and 
   });
   if (first.state !== 'ready' || !first.next) throw new Error('Expected a native continuation');
   const next = await readNativeModerationDirectory(person, { limit: 1, cursor: first.next }, native, context);
-  expect(next).toMatchObject({ state: 'ready', items: [{ label: 'Global reviews' }] });
-  if (next.state !== 'ready' || !next.next) throw new Error('Expected the continuation after Global reviews');
+  expect(next).toMatchObject({ state: 'ready', items: [{ label: 'Global discussions' }] });
+  if (next.state !== 'ready' || !next.next) throw new Error('Expected the continuation after Global discussions');
   const boardPage = await readNativeModerationDirectory(person, { limit: 1, cursor: next.next }, native, context);
   expect(boardPage).toMatchObject({ state: 'ready', items: [{ scope: scope() }] });
   expect(
@@ -153,7 +153,7 @@ test('grant keyset pages keep their raw position and exact Realm disclosure thro
   const deadlineAt = deadline();
   const references = [
     { route: 0, resourceId: GLOBAL_CONTEXT },
-    { route: routeOf(boardId)!, resourceId: boardId },
+    { route: routeOf(placeId)!, resourceId: placeId },
   ];
   let authority: ModerationDirectoryAuthority = {
     epoch: 'privately-admitted-grants',
@@ -176,7 +176,7 @@ test('grant keyset pages keep their raw position and exact Realm disclosure thro
   const context = { deadline: deadlineAt, credential: moderator.bearer };
   const first = await readNativeModerationDirectory(person, query, native, context);
   expect(first).toMatchObject({ state: 'ready', items: [] });
-  if (first.state !== 'ready' || !first.next) throw new Error('Expected continuation after a non-Board source');
+  if (first.state !== 'ready' || !first.next) throw new Error('Expected continuation after a unrelated source');
   expect(await readNativeModerationDirectory(person, { ...query, cursor: first.next }, native, context)).toMatchObject({
     state: 'ready',
     items: [{ scope: scope(), parent: { id: w.realm.realmId } }],
@@ -199,13 +199,19 @@ test('native assembly remains unavailable without admitted authority currentness
   expect(result).toEqual({ state: 'unavailable', items: [], next: null });
 });
 
-test('mounted directory retires a Board cursor after Realm concealment or an exact grant revocation', async () => {
+test('mounted directory retires a publication cursor after Realm concealment or an exact grant revocation', async () => {
   await finishInstallation();
   await finishAccessInstallation();
 
   const reviewer = await w.person();
-  await grant(boardId, reviewer);
-  await grant(w.realm.realmId, reviewer);
+  await grant(placeId, reviewer);
+  // A second independently granted source keeps a raw continuation after filtering by Realm.
+  const { realm: other } = await w.checked('POST', '/v1/realms', {
+    title: 'Second queue',
+    visibility: 'public',
+    contextId: GLOBAL_CONTEXT,
+  });
+  await grant(other.realmId, reviewer);
   const base = `/v1/me/moderation-directory?realmId=${w.realm.realmId}`;
   const read = (suffix: string) => w.call('GET', base + suffix, undefined, { bearer: reviewer.bearer });
   const visible = await read('&limit=20');
@@ -235,7 +241,7 @@ test('mounted directory retires a Board cursor after Realm concealment or an exa
     'POST',
     '/v1/grants:revoke',
     {
-      resource: { route: routeOf(boardId), id: boardId },
+      resource: { route: routeOf(placeId), id: placeId },
       subject: { kind: 'account', id: reviewer.accountId },
       actions: ['moderation:read_reports'],
       valid: '(,)',
@@ -250,36 +256,26 @@ test('mounted directory retires a Board cursor after Realm concealment or an exa
   expect((await read('&limit=20')).value).toMatchObject({ state: 'ready', items: [], next: null });
 });
 
-test('bootstrap resumes a committed cursor, live registration supersedes baseline and duplicate delivery is safe', async () => {
-  const original = (await w.db.admin.query('SELECT * FROM content.moderation_directory_install')).rows[0];
-  await w.db.admin.query(
-    `UPDATE content.moderation_directory_install SET complete=false,after_route=-1,
-    after_id='00000000-0000-0000-0000-000000000000',cut_route=$1,cut_id=$2`,
-    [routeOf(boardId), boardId],
-  );
-  expect(await readNativeModerationDirectory(await actor(), { limit: 1 }, deps())).toMatchObject({
-    state: 'preparing',
-  });
-  await maintainModerationDirectoryPage(w.db.pool);
-  await finishInstallation();
+test('bootstrap replays the same cut without duplicating live policy registration', async () => {
+  const policyId = await readPublicationPolicy(w.db.pool, { placeId, kind: 'discussion' }, deadline());
+  if (!policyId) throw new Error('Missing Realm policy');
   const input = { limit: 20, deadline: deadline() };
   const before = await readModerationDirectoryReferences(w.db.pool, input);
-  const event = (
+  expect(before.references.filter((row) => row.boardId === policyId && row.realmId === placeId)).toHaveLength(1);
+  for (let attempt = 0; attempt < 2; attempt++) {
     await w.db.admin.query(
-      `SELECT id,'urn:rezics:log:'||partition_no||'.'||epoch AS source,type,subject,data,
-    recorded_at::text AS time,lpad(position::text,19,'0') AS sequence,'1.0' AS specversion,
-    'application/json' AS datacontenttype FROM core.outbox WHERE type='com.rezics.content.board.created.v1' AND subject=$1 LIMIT 1`,
-      [boardId],
-    )
-  ).rows[0];
-  // Delivery shape is reconstructed from the committed native outbox below.
-  if (!event) throw new Error('Missing native Board registration');
-  const effect = createModerationDirectoryProjectionEffect(w.db.pool);
-  await effect.run(event);
-  await effect.run(event);
-  expect(await readModerationDirectoryReferences(w.db.pool, input)).toEqual(before);
-  expect(before.references.some((row) => row.boardId === boardId)).toBe(true);
-  expect(original).toBeDefined();
+      `UPDATE content.moderation_directory_install SET complete=false,after_route=-1,
+       after_id='00000000-0000-0000-0000-000000000000',cut_route=$1,cut_id=$2`,
+      [routeOf(policyId), policyId],
+    );
+    expect(await readNativeModerationDirectory(await actor(), { limit: 1 }, deps())).toMatchObject({
+      state: 'preparing',
+    });
+    await finishInstallation();
+    const after = await readModerationDirectoryReferences(w.db.pool, input);
+    expect(after.references).toEqual(before.references);
+    expect(after.coverage?.complete).toBe(true);
+  }
 });
 
 test('native final proof withholds a renamed source and a grant revoked between observations', async () => {
@@ -287,13 +283,12 @@ test('native final proof withholds a renamed source and a grant revoked between 
   const base = w.kernel.testAccess;
   const changing = deriveAccess(base, {
     async prepare(person, action, resource, context) {
-      if (!renamed && action === 'moderation:read_reports' && resource.id === boardId) {
+      if (!renamed && action === 'moderation:read_reports' && resource.id === placeId) {
         renamed = true;
-        await w.db.admin.query(
-          `UPDATE content.board SET title='Renamed native Board',security_revision=security_revision+1
-          WHERE route=$1 AND board_id=$2`,
-          [routeOf(boardId), boardId],
-        );
+        const { realm } = await w.checked('PATCH', `/v1/realms/${placeId}`, { title: 'Renamed native Realm' }, 200, {
+          headers: { 'if-match': JSON.stringify(w.realm.headRevisionId) },
+        });
+        w.realm.headRevisionId = realm.headRevisionId;
       }
       return base.prepare?.(person, action, resource, context);
     },
@@ -302,12 +297,12 @@ test('native final proof withholds a renamed source and a grant revoked between 
     await observeNativeModerationScope({ ...deps(), access: changing }, await actor(), scope(), deadline()),
   ).toBeNull();
   const before = await observe();
-  expect(before?.item.label).toBe('Renamed native Board');
+  expect(before?.item.label).toBe('Renamed native Realm');
   await w.checked(
     'POST',
     '/v1/grants:revoke',
     {
-      resource: { route: routeOf(boardId), id: boardId },
+      resource: { route: routeOf(placeId), id: placeId },
       subject: { kind: 'account', id: moderator.accountId },
       actions: ['moderation:read_reports'],
       valid: '(,)',

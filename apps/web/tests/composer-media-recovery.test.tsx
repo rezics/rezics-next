@@ -1,6 +1,7 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
+import { Window } from 'happy-dom';
+import { installComposerWindow } from './helpers/composer-window';
 import { act, useState } from 'react';
 import type { WriteFailure } from '../src/threads/actions';
 import * as start from '../.storybook/react-start';
@@ -8,6 +9,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 afterAll(() => mock.restore());
+installComposerWindow();
 const imageId = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 
 function deferred<T>() {
@@ -21,12 +23,10 @@ function deferred<T>() {
 }
 
 async function mountComposer() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
   const window = new Window({ url: 'https://site.test/en/compose', width: 390, height: 844 });
   const globals = {
     window,
+    location: window.location,
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
@@ -77,7 +77,8 @@ async function mountComposer() {
     rebind = setBinding;
     return (
       <PostComposer
-        {...binding}
+        initialKey={binding.initialKey}
+        openingScope={{ placeId: binding.boardId }}
         localDraft={false}
         onSubmit={async (command) => {
           submitted.push(structuredClone(command));
@@ -100,18 +101,26 @@ async function mountComposer() {
     expect(ready(), host.textContent ?? '').toBe(true);
   };
   const button = (name: string, scope: ParentNode = host) =>
-    [...scope.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent?.trim() === name)!;
-  const click = (name: string, scope: ParentNode = host) => act(async () => user.click(button(name, scope)));
+    [...scope.querySelectorAll<HTMLButtonElement>('button')].find(
+      (node) => (node.getAttribute('aria-label') ?? node.textContent)?.trim() === name,
+    )!;
+  const click = (name: string, scope: ParentNode = host) =>
+    act(async () => {
+      const target = button(name, scope);
+      if (!target) throw Error('Missing button ' + name);
+      await user.click(target);
+    });
   const editor = () => host.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]')!;
   const attach = async (alt: string) => {
     await click(m.editor_image());
-    const dialog = host.querySelector('[role="dialog"]')!;
+    await settle(() => !!document.querySelector('[role="dialog"] input[type="file"]'));
+    const dialog = document.querySelector('[role="dialog"]')!;
     await act(async () => {
       await user.upload(
         dialog.querySelector<HTMLInputElement>('input[type="file"]')!,
         new File(['png'], 'same.png', { type: 'image/png' }),
       );
-      await user.type(dialog.querySelector<HTMLInputElement>('input:not([type="file"])')!, alt);
+      await user.type(dialog.querySelector<HTMLTextAreaElement>('textarea[id$="-alt"]')!, alt);
     });
     await click(m.editor_insert_image(), dialog);
   };
@@ -163,6 +172,7 @@ test('mounted attachment rows explain actual stages and recover only the selecte
     const path = String(input);
     calls.push({ path, init });
     if (init.method === 'POST') {
+      if (reservations === 1 && 'newThread' in JSON.parse(String(init.body))) return Response.json({}, { status: 409 });
       reservations++;
       if (reservations === 1) return reserve.promise;
       if (reservations === 4) return removed.promise;
@@ -185,6 +195,7 @@ test('mounted attachment rows explain actual stages and recover only the selecte
     return Response.json({
       media: {
         id: path.split('/').at(-1),
+        containerId: 'native-container',
         state: path.endsWith(imageId(2)) ? 'rejected' : puts.get(path) === 1 ? 'reserved' : 'available',
         mediaType: 'image/png',
         byteCount: 3,
@@ -225,8 +236,14 @@ test('mounted attachment rows explain actual stages and recover only the selecte
     expect(row('First description').textContent).toContain(page.m.thread_attachment_known_unknown());
     expect(page.button(page.m.editor_retry_upload(), row('Second description'))).toBeUndefined();
     expect(page.button(page.m.thread_write_send()).disabled).toBe(true);
-    const second = calls.filter(({ init }) => init.method === 'POST')[1]!;
-    expect(JSON.parse(String(second.init.body))).toMatchObject({ containerId: 'native-container' });
+    const reservationsSent = calls
+      .filter(({ init }) => init.method === 'POST')
+      .map(({ init }) => JSON.parse(String(init.body)));
+    expect(reservationsSent).toMatchObject([
+      { newThread: { placeId: 'board', idempotencyKey: 'draft-key' } },
+      { newThread: { placeId: 'board', idempotencyKey: 'draft-key' } },
+      { containerId: 'native-container' },
+    ]);
     const boundary = calls.length;
     await page.click(page.m.editor_retry_upload(), row('First description'));
     await page.settle(() => !row('First description'));
@@ -236,7 +253,9 @@ test('mounted attachment rows explain actual stages and recover only the selecte
       ['GET', `/media/${imageId(1)}`],
     ]);
     expect(await (calls.at(-2)!.init.body as Blob).text()).toBe('png');
-    expect(page.host.querySelectorAll('[role="img"][aria-label="First description"]')).toHaveLength(1);
+    expect(
+      page.host.querySelectorAll('img[alt="First description"], [role="img"][aria-label="First description"]'),
+    ).toHaveLength(1);
     expect(page.button(page.m.thread_write_send()).disabled).toBe(true);
     await act(async () =>
       page.user.upload(
@@ -248,18 +267,30 @@ test('mounted attachment rows explain actual stages and recover only the selecte
     await page.settle(() => page.host.textContent?.includes(page.m.thread_attachment_processing()) === true);
     await act(async () =>
       processing.resolve(
-        Response.json({ media: { id: imageId(3), state: 'available', mediaType: 'image/png', byteCount: 3 } }),
+        Response.json({
+          media: {
+            id: imageId(3),
+            containerId: 'native-container',
+            state: 'available',
+            mediaType: 'image/png',
+            byteCount: 3,
+          },
+        }),
       ),
     );
     await page.settle(() => !row('Second description'));
-    expect(page.host.querySelectorAll('[role="img"][aria-label="Second description"]')).toHaveLength(1);
+    expect(
+      page.host.querySelectorAll('img[alt="Second description"], [role="img"][aria-label="Second description"]'),
+    ).toHaveLength(1);
     await page.attach('Removed description');
     await page.settle(() => reservations === 4);
     await page.click(page.m.editor_dismiss_upload(), row('Removed description'));
     const beforeLate = calls.length;
 
     expect(page.editor().textContent).toContain('Keep my writing.');
-    expect(page.host.querySelectorAll('[role="img"][aria-label="First description"]')).toHaveLength(1);
+    expect(
+      page.host.querySelectorAll('img[alt="First description"], [role="img"][aria-label="First description"]'),
+    ).toHaveLength(1);
     await page.settle(() => !page.button(page.m.thread_write_send()).disabled);
     await page.click(page.m.thread_write_send());
     await page.settle(() => page.submitted.length === 1);
@@ -269,7 +300,15 @@ test('mounted attachment rows explain actual stages and recover only the selecte
     expect(page.submitted[0]).toMatchObject({ mediaIds: expect.arrayContaining([imageId(1), imageId(3)]) });
     await act(async () =>
       removed.resolve(
-        Response.json({ media: { id: imageId(4), state: 'reserved', mediaType: 'image/png', byteCount: 3 } }),
+        Response.json({
+          media: {
+            id: imageId(4),
+            containerId: 'native-container',
+            state: 'reserved',
+            mediaType: 'image/png',
+            byteCount: 3,
+          },
+        }),
       ),
     );
     expect(calls).toHaveLength(beforeLate);
@@ -317,7 +356,9 @@ test('board and command-key replacements retire old attachment callbacks while t
       expect(puts).toBe(0);
       expect(page.host.querySelector('[role="img"]')).toBeNull();
       await page.attach('New occurrence');
-      await page.settle(() => page.host.querySelector('[role="img"][aria-label="New occurrence"]') !== null);
+      await page.settle(
+        () => page.host.querySelector('img[alt="New occurrence"], [role="img"][aria-label="New occurrence"]') !== null,
+      );
       expect(posts).toBe(2);
       expect(puts).toBe(1);
     } finally {
@@ -355,6 +396,7 @@ test('exact replay excludes newer media and acknowledgement preserves pending wo
     return Response.json({
       media: {
         id: path.split('/').at(-1),
+        containerId: 'native-container',
         state: 'available',
         mediaType: 'image/png',
         byteCount: 3,
@@ -372,7 +414,9 @@ test('exact replay excludes newer media and acknowledgement preserves pending wo
     await page.click(page.m.thread_write_send());
     const original = structuredClone(page.submitted[0]);
     await page.attach('New working image');
-    await page.settle(() => !!page.host.querySelector('[role="img"][aria-label="New working image"]'));
+    await page.settle(
+      () => !!page.host.querySelector('img[alt="New working image"], [role="img"][aria-label="New working image"]'),
+    );
     await page.attach('Pending working image');
     await page.settle(() => reservations === 3);
     page.respondWith(async () => ({ ok: true, value: 'created' }));
@@ -382,12 +426,15 @@ test('exact replay excludes newer media and acknowledgement preserves pending wo
     expect(JSON.stringify(original)).toContain('Submitted image');
     expect(JSON.stringify(original)).not.toContain('New working image');
     expect(page.editor().textContent).toContain('Original writing');
-    expect(page.host.querySelector('[role="img"][aria-label="New working image"]')).not.toBeNull();
+    expect(
+      page.host.querySelector('img[alt="New working image"], [role="img"][aria-label="New working image"]'),
+    ).not.toBeNull();
     await act(async () =>
       lateImage.resolve(
         Response.json({
           media: {
             id: imageId(3),
+            containerId: 'native-container',
             state: 'available',
             mediaType: 'image/png',
             byteCount: 3,
@@ -395,7 +442,10 @@ test('exact replay excludes newer media and acknowledgement preserves pending wo
         }),
       ),
     );
-    await page.settle(() => !!page.host.querySelector('[role="img"][aria-label="Pending working image"]'));
+    await page.settle(
+      () =>
+        !!page.host.querySelector('img[alt="Pending working image"], [role="img"][aria-label="Pending working image"]'),
+    );
     expect(reservations).toBe(3);
     expect(transfers).toEqual([1, 2, 3].map((n) => `/media/${imageId(n)}`));
     expect(page.button(page.m.thread_recovery_retry_original()).disabled).toBe(true);

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import { documentText, type DocumentSnapshot } from '@rezics/document';
@@ -15,24 +15,12 @@ import {
   withCommandRoute,
   withCreationRevoked,
 } from './catalogue-creation-fixture.ts';
-import { startAuthStack } from './auth-stack.ts';
-import { startNativeWebStack } from './stack.ts';
+import { catalogueCreationSuite } from './catalogue-creation-suite.ts';
 
-let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
-let auth: Awaited<ReturnType<typeof startAuthStack>>;
-
-beforeAll(async () => {
-  stack = await startNativeWebStack({ observePersonalAccess: true });
-  auth = await startAuthStack(stack);
-}, 300_000);
-
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
+const suite = catalogueCreationSuite('catalogue-manga-create', { observePersonalAccess: true });
 
 async function signedInPage(path = '/en/catalogue/manga') {
-  const journey = await auth.signIn('alice', { returnTo: path });
+  const journey = await suite.auth.signIn('alice', { returnTo: path });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(30_000);
   await page.locator('form').waitFor({ state: 'visible' });
@@ -53,7 +41,7 @@ async function review(page: Page) {
 }
 
 async function readCreated(id: string) {
-  const response = await stack.kernel(`/v1/subjects/${id}`);
+  const response = await suite.stack.kernel(`/v1/subjects/${id}`);
   expect(response.status).toBe(200);
   return (await response.json()) as {
     subject: {
@@ -78,7 +66,7 @@ async function expectGrains(page: Page) {
   await page.keyboard.press('Escape');
 }
 
-test('Manga creation uses current parent authority, exact identity review and native acknowledgement recovery', async () => {
+suite.test('Manga creation uses current parent authority, exact identity review and native acknowledgement recovery', async ({ stack, auth }) => {
   const guest = await (await auth.context('anonymous')).newPage();
   guest.setDefaultTimeout(30_000);
   await guest.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
@@ -278,4 +266,4 @@ test('Manga creation uses current parent authority, exact identity review and na
   expect(retired.map((request) => request.responseStatus)).toEqual([201]);
   expect(await page.getByText(m.manga_created(), { exact: true }).count()).toBe(0);
   await journey.context.close();
-}, 900_000);
+});

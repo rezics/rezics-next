@@ -10,6 +10,9 @@ const names =
 const globals = {
   ...Object.fromEntries(names.split(' ').map((key) => [key, window[key as keyof typeof window]])),
   window,
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  scrollTo: window.scrollTo.bind(window),
   getComputedStyle: window.getComputedStyle.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
 };
@@ -70,10 +73,19 @@ test('keyboard selection reviews the subject, clear returns to the picker, and c
   await search(input);
   await act(async () => {
     input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   });
-  expect(document.activeElement).toBe(host.querySelector('[data-content-item-slot="title"]'));
-  const clear = host.querySelector<HTMLButtonElement>('[data-content-item-slot="actions"] button')!;
+  await act(async () => {
+    input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  });
+  await act(async () => {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  });
+  expect(document.activeElement).toBe(
+    host.querySelector('[data-publication-subject="original"] [data-content-item-slot="title"]'),
+  );
+  const clear = host.querySelector<HTMLButtonElement>(
+    '[data-publication-subject="original"] [data-content-item-slot="actions"] button',
+  )!;
   await act(async () => press(clear));
   input = host.querySelector<HTMLInputElement>('input')!;
   expect(document.activeElement).toBe(input);
@@ -88,9 +100,13 @@ test('keyboard selection reviews the subject, clear returns to the picker, and c
   await search(input);
   await act(async () => {
     input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   });
-  expect(document.activeElement).not.toBe(host.querySelector('[data-content-item-slot="title"]'));
+  await act(async () => {
+    input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  });
+  expect(document.activeElement).not.toBe(
+    host.querySelector('[data-publication-subject="original"] [data-content-item-slot="title"]'),
+  );
 });
 
 afterAll(async () => {

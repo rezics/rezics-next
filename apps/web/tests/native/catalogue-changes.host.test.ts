@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import { chooseBrowserSelect } from '../support/browser-select';
 import type { Page } from 'playwright';
 import { expect as pageExpect } from 'playwright/test';
@@ -8,10 +9,9 @@ import { valueExplanationHref } from '../../src/features/catalogue/value-explana
 import { startCatalogueChangesFixture, type CatalogueChangesFixture } from './catalogue-changes-fixture.ts';
 
 let fixture: CatalogueChangesFixture;
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 300_000, testMs: 900_000 }, async () => {
   fixture = await startCatalogueChangesFixture();
-}, 300_000);
-afterAll(async () => fixture && fixture.close(), 180_000);
+});
 
 async function hydrate(page: Page): Promise<void> {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });

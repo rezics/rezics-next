@@ -142,6 +142,8 @@ export async function presentationSettingsFixture(options?: Parameters<typeof cr
       row('community.realm_revision', 'revision_id', s.head, route),
       row('content.revision', 'revision_id', s.postHead, postRoute),
     ]);
+    delete realm.context_key;
+    delete realmRevision.context_key;
     let predecessor = s.head;
     const seededIds: string[] = [];
     const population: Population = {
@@ -173,6 +175,8 @@ export async function presentationSettingsFixture(options?: Parameters<typeof cr
     };
     const report = await checkGrowth(db, {
       name: `Realm settings ${name} ${axis}`,
+      // Fold native plans into occurrence costs while keeping every relation's access-path evidence.
+      captureMode: name === 'authoring-preparation' ? 'cost-folded' : 'raw',
       scales,
       bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
       byteBounds: { requestBytes: 'constant', responseBytes: 'constant' },

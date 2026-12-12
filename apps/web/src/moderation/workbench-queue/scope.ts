@@ -247,7 +247,7 @@ export function workbenchCaseHref(item: { kind: 'report' | 'appeal'; id: string 
     ...(search.cursor ? { cursor: search.cursor } : {}),
     ...(search.realm ? { realm: search.realm } : {}),
     queue: search.queue === 'resolved' ? 'resolved' : 'reports',
-    ...(search.directory ? { directory: true } : {}),
+    ...(search.directory ? { directory: true as const } : {}),
     ...(search.directoryCursor ? { directoryCursor: search.directoryCursor } : {}),
     ...(search.directoryRealm ? { directoryRealm: search.directoryRealm } : {}),
   });

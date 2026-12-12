@@ -128,7 +128,7 @@ describe('Released editorial settings inventory and sealed Context creation', ()
     expect(loaded).toMatchObject({ kind: 'ready', snapshot: { digest }, session: 'definition-session' });
     expect(ready.calls.map((call) => call.path)).toEqual([
       '/v1/definitions/active',
-      `/v1/definitions/releases/${digest}`,
+      `/v1/definitions/releases/${encodeURIComponent(digest)}`,
     ]);
     expect(ready.calls.every((call) => call.authorization === 'Bearer reader')).toBe(true);
     expect(asEditorialSettingsFailure(loaded)).toBeNull();

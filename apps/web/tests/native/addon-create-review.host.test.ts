@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
 import { m } from '../../src/paraglide/messages.js';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
@@ -11,22 +11,9 @@ import {
   loseCreationResponse,
   withCreationRevoked,
 } from './catalogue-creation-fixture.ts';
-import { startAuthStack } from './auth-stack.ts';
-import { startNativeWebStack } from './stack.ts';
+import { catalogueCreationSuite } from './catalogue-creation-suite.ts';
 
-setDefaultTimeout(900_000);
-let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
-let auth: Awaited<ReturnType<typeof startAuthStack>>;
-
-beforeAll(async () => {
-  stack = await startNativeWebStack();
-  auth = await startAuthStack(stack);
-}, 300_000);
-
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
+const suite = catalogueCreationSuite('addon-create-review');
 
 async function confirmCreate(page: Page) {
   const submit = page.getByRole('button', { name: m.catalogue_create_submit(), exact: true });
@@ -36,7 +23,7 @@ async function confirmCreate(page: Page) {
   await submit.click();
 }
 
-test('Add-on creation reviews evidenced facts, copies a reference, and retries unknown delivery with the same key', async () => {
+suite.test('Add-on creation reviews evidenced facts, copies a reference, and retries unknown delivery with the same key', async ({ stack, auth }) => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/addon' });
   expect(journey.url).toBe(`${stack.web}/en/catalogue/addon`);
   const page = journey.context.pages().at(-1)!;
@@ -93,7 +80,7 @@ test('Add-on creation reviews evidenced facts, copies a reference, and retries u
   expect(references?.[1]).toEqual(body.statements['schema:url']?.[0]?.references[0]);
 });
 
-test('guest, unavailable observation, and revoked grant keep add-on descriptors readable without creating', async () => {
+suite.test('guest, unavailable observation, and revoked grant keep add-on descriptors readable without creating', async ({ stack, auth }) => {
   const guest = await (await auth.context('anonymous')).newPage();
   guest.setDefaultTimeout(30_000);
   await guest.goto(`${stack.web}/en/catalogue/addon`, { waitUntil: 'domcontentloaded' });

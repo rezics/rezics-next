@@ -5,6 +5,7 @@ import { createOwnerFilterFixture, ownerRecord, ownerStatus } from './support/ow
 test('common members execute all five owner leaves and refuse catalogue composition without query acknowledgement', async () => {
   const f = await createOwnerFilterFixture();
   try {
+    await f.native.prepareOwnerIndex('alice');
     const { subjects: s, leaves: q } = f;
     const sorted = (...ids: string[]) => ids.sort();
     expect(await f.members(q.presence)).toEqual(sorted(s.entry.id, s.labelOnly.id, s.sessionOnly.id, s.copyOnly.id));
@@ -28,6 +29,7 @@ test('common members execute all five owner leaves and refuse catalogue composit
     );
     // Bob's completion must not exclude Alice's complete no-entry control.
     expect(await f.members({ not: q.session })).toContain(s.noEntry.id);
+    await f.native.prepareOwnerIndex('bob');
     expect(await f.members(q.label, 'bob')).toEqual([]);
     expect(await f.members(q.presence, 'bob')).toEqual([s.noEntry.id]);
   } finally {
@@ -52,11 +54,12 @@ test('NOT completed-session is current-owner history and stays distinct from ent
     const removed = await f.native.request(
       'alice',
       'DELETE',
-      `/v1/libraryEntries/${sessionOnly.id}?revision=${String(entry.revision)}`,
+      `/v1/libraryEntries/${sessionOnly.id}?revision=${String(entry.revision)}&incarnationId=${String(entry.incarnationId)}`,
       undefined,
       discoveryKey(),
     );
     ownerStatus(removed, 204);
+    await f.native.prepareOwnerIndex('alice');
 
     expect(await f.members(f.leaves.session)).toContain(sessionOnly.id);
     expect(await f.members({ not: f.leaves.session })).not.toContain(sessionOnly.id);

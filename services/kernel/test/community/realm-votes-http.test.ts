@@ -16,7 +16,6 @@ type Realm = {
   state: string;
   visibility: string;
   contextId: string;
-  boardSchemeId: string | null;
   headRevisionId: string;
   createdAt: string;
   creator: string;
@@ -118,7 +117,12 @@ test.serial('a Realm read returns its votes', async () => {
       state: realm.state,
       visibility: realm.visibility,
       contextId: realm.contextId,
-      boardSchemeId: realm.boardSchemeId,
+      address: null,
+      claimEligibleAt: null,
+      governanceReadOnly: false,
+      orphanedAt: null,
+      ownershipState: 'owned',
+      presentation: { avatarMediaId: null, bannerMediaId: null, rules: null },
       headRevisionId: realm.headRevisionId,
       createdAt: realm.createdAt,
       creator: realm.creator,

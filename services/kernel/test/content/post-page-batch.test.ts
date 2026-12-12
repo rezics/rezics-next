@@ -205,11 +205,11 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
     // after its aggregation cannot leave either its text or controls visible.
     for (const signed of [true, false]) {
       const separate = await world.createThread(world.mainBoardId, 'Withdraw while reading');
-      const { post } = await world.command<{ post: { id: string } }>(
-        'POST',
-        `/v1/threads/${separate.threadId}/posts`,
-        { body: fromPlainText('Temporary reply'), subjectIds: [], licence: 'CC0-1.0' },
-      );
+      const { post } = await world.command<{ post: { id: string } }>('POST', `/v1/threads/${separate.threadId}/posts`, {
+        body: fromPlainText('Temporary reply'),
+        subjectIds: [],
+        licence: 'CC0-1.0',
+      });
       const observation = observeSql(pool);
       const paused = observation.hold({ statement: counts.sql }, 'after');
       const pending = world.call('GET', `/v1/threads/${separate.threadId}/reading-page`, signed ? member : {});

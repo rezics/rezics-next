@@ -1,3 +1,6 @@
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
+import { globalPolicyId } from './support/global-publication-policy.ts';
+import { seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
@@ -73,37 +76,29 @@ async function call(bearer: string, method: string, path: string, body?: unknown
 
 async function fixture() {
   const author = newId(0x7311);
-  const board = newId(0x4321);
+  const boardId = await globalPolicyId(db.pool);
   await db.admin.query(
     `INSERT INTO access.account(route,account_id,kind,state,transaction_id)
      VALUES ($1,$2,'actor','active',$2)`,
     [routeOf(author), author],
   );
-  await db.admin.query(
-    `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-     VALUES ($1,$2,$3,'Digest board','published',1,$2)`,
-    [routeOf(board), board, newId(0x6789)],
-  );
-  for (const action of ['thread:create', 'board:read'])
-    await db.admin.query(
-      `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-       VALUES ($1,$2,$3,$4,'(,)',$2)`,
-      [routeOf(board), board, author, action],
-    );
+  await seedGovernanceAuthority(db.admin, 0, GLOBAL_CONTEXT, author, ['thread:create']);
+  await seedGovernanceAuthority(db.admin, 0, boardId, author, ['board:read']);
   const bearer = await sign(author);
   const input = {
     title: 'Digest thread',
     body: fromPlainText('First secret'),
     licence: 'CC-BY-4.0',
     subjectIds: [],
-    boardId: board,
+    placeId: GLOBAL_CONTEXT,
     visibility: 'published',
   };
   const key = randomUUID();
   const response = await call(bearer, 'POST', '/threads', input, key);
   expect(response.status).toBe(201);
   const { thread } = await response.json();
-  return { bearer, input, key, thread: thread.id as string, post: thread.firstPost.id as string };
+  expect(thread).toMatchObject({ placeId: GLOBAL_CONTEXT, boardId });
+  return { bearer, input, key, boardId, thread: thread.id as string, post: thread.firstPost.id as string };
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
@@ -178,17 +173,7 @@ test('database refuses unpaired digests and any revision change except tombstone
         `INSERT INTO content.revision
          (route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
          VALUES ($1,$2,$3,$4,$5,$6,$7,'CC-BY-4.0','{}',$8,$9,$4)`,
-        [
-          routeOf(f.post),
-          f.thread,
-          f.post,
-          newId(routeOf(f.post)!),
-          body,
-          digest,
-          search,
-          f.input.boardId,
-          availability,
-        ],
+        [routeOf(f.post), f.thread, f.post, newId(routeOf(f.post)!), body, digest, search, f.boardId, availability],
       ),
     ).rejects.toMatchObject({ code: '23514' });
   }

@@ -107,8 +107,10 @@ function AuthorErasureEntryVisit({
     actor: string;
     credential: string;
     source: AuthorErasureSessionSource;
+    browser: typeof browser;
   } | null>(null);
   const lifetimeRef = useRef<{
+    browser: typeof browser;
     source: AuthorErasureSessionSource;
     revision: number;
     admission: typeof suppliedAdmission;
@@ -120,6 +122,7 @@ function AuthorErasureEntryVisit({
   const previous = lifetimeRef.current;
   if (
     !previous ||
+    previous.browser !== browser ||
     previous.source !== source ||
     previous.revision !== revision ||
     previous.admission !== suppliedAdmission ||
@@ -128,6 +131,7 @@ function AuthorErasureEntryVisit({
     previous.accepted !== onAccepted
   ) {
     lifetimeRef.current = {
+      browser,
       source,
       revision,
       admission: suppliedAdmission,
@@ -209,7 +213,8 @@ function AuthorErasureEntryVisit({
   const unavailable = admission.kind === 'unavailable';
   const retrying = result?.kind === 'uncertain' && !!request.current;
   const recovery = request.current;
-  const canRecover = !recovery || (recovery.source === source && recovery.actor === viewerId);
+  const canRecover =
+    !recovery || (recovery.browser === browser && recovery.source === source && recovery.actor === viewerId);
   const canSubmit = sessionReady && canRecover && (allowed || retrying);
   const accepted = result?.kind === 'accepted';
   const stopped = result && result.kind !== 'uncertain' && result.kind !== 'accepted';
@@ -228,6 +233,7 @@ function AuthorErasureEntryVisit({
         intent: Object.freeze({ threadId, idempotencyKey: crypto.randomUUID() }),
         actor: sessionAtIntent.subject,
         credential: sessionAtIntent.csrfToken,
+        browser,
         source,
       });
     const command = request.current;

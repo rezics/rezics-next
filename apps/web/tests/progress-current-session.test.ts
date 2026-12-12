@@ -74,6 +74,7 @@ test('Progress refuses a prepared stale session before private IO and preserves 
   // GET preparation really returns true, while the same Request retains its earlier WeakMap credential.
   expect(await loadProgressIndex(client, cached, env, { subjectId, cursor: 'signed/list+cursor=' })).toEqual({
     signedIn: false,
+    viewerState: 'signed_out',
     subjectId,
     selectedSubject: null,
     sessions: [],
@@ -97,7 +98,7 @@ test('Progress refuses a prepared stale session before private IO and preserves 
   expect(calls).toHaveLength(0);
 
   current.status = 'unavailable';
-  const unavailable = { problem: { status: 502, code: 'dependency_unavailable' } };
+  const unavailable = { problem: { status: 502, code: 'session_unavailable' } };
   await expect(loadProgressIndex(client, cached, env, { subjectId })).rejects.toMatchObject(unavailable);
   await expect(loadProgressSession(client, cached, env, { id: sessionId })).rejects.toMatchObject(unavailable);
   for (const write of writes(cached)) await expect(write()).rejects.toMatchObject(unavailable);
@@ -353,7 +354,7 @@ test('healthy current and explicit-header Progress retain restrictive GETs, boun
         ];
       }),
     ),
-  ).toEqual(expectedWrites);
+  ).toEqual(expectedWrites.map(([path, body, authorization, key]) => [path, body, authorization, JSON.stringify(key)]));
   const beforeInvalid = calls.length;
   expect(
     await recordProgress(client, unsafe, env, {

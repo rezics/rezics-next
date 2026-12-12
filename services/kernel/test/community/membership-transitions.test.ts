@@ -5,7 +5,7 @@ import type { Account, CommunityDriver } from '../../../../specs/community-drive
 
 setDefaultTimeout(180_000);
 
-type Realm = { realmId: string; headRevisionId: string };
+type Realm = { realmId: string };
 type Footprint = { operations: number; receipts: number; events: number; members: number; workflows: number };
 
 let driver: CommunityDriver;
@@ -17,7 +17,7 @@ async function request(
   method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   actor: Account | null,
-  options: { key?: string; body?: unknown; ifMatch?: string } = {},
+  options: { key?: string; body?: unknown } = {},
 ) {
   const response = await driver.request({
     method,
@@ -25,7 +25,6 @@ async function request(
     actor,
     ...(options.key === undefined ? {} : { key: options.key }),
     ...(options.body === undefined ? {} : { body: options.body }),
-    ...(options.ifMatch === undefined ? {} : { ifMatch: options.ifMatch }),
   });
   const value = (await response
     .clone()
@@ -40,8 +39,7 @@ async function createRealm(visibility: 'public' | 'protected', name: string): Pr
     body: { title: `${name} Realm`, visibility, contextId: fixture.contextId },
   });
   expect(realmResult.response.status).toBe(201);
-  const realm = realmResult.value.realm as { realmId: string; headRevisionId: string };
-  return { realmId: realm.realmId, headRevisionId: realm.headRevisionId };
+  return realmResult.value.realm as Realm;
 }
 
 async function membershipWorkflows(realmId: string, accountId: string): Promise<string[]> {
@@ -82,41 +80,11 @@ async function footprint(realmId: string, accountId: string, actorAccountId: str
 }
 
 async function createProtectedThread(realm: Realm) {
-  const schemeResult = await request('POST', '/v1/subjects', fixture.owner, {
-    key: key('protected-board-scheme'),
-    body: { type: 'skos:ConceptScheme', labels: { en: 'Protected membership board' } },
-  });
-  expect(schemeResult.response.status).toBe(201);
-  const schemeId = (schemeResult.value.subject as { id: string }).id;
-  const assigned = await request('PUT', `/v1/realms/${realm.realmId}/boardScheme`, fixture.owner, {
-    key: key('protected-board-scheme-assignment'),
-    ifMatch: JSON.stringify(realm.headRevisionId),
-    body: { schemeId },
-  });
-  expect(assigned.response.status).toBe(200);
-
-  const conceptResult = await request('POST', '/v1/subjects', fixture.owner, {
-    key: key('protected-board-concept'),
-    body: {
-      type: 'skos:Concept',
-      labels: { en: 'Protected membership discussion' },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: schemeId } }],
-      },
-    },
-  });
-  expect(conceptResult.response.status).toBe(201);
-  const conceptId = (conceptResult.value.subject as { id: string }).id;
-  const boardResult = await request('POST', `/v1/realms/${realm.realmId}/audiences`, fixture.owner, {
-    key: key('protected-board'),
-    body: { conceptId, title: 'Protected membership board', visibility: 'published' },
-  });
-  expect(boardResult.response.status).toBe(201);
-  const boardId = (boardResult.value.board as { id: string }).id;
   const threadResult = await request('POST', '/v1/threads', fixture.owner, {
     key: key('protected-thread'),
     body: {
-      boardId,
+      placeId: realm.realmId,
+      kind: 'discussion',
       title: 'Protected membership thread',
       body: fromPlainText('Member access after the owner addition.'),
       licence: 'CC-BY-4.0',
@@ -125,8 +93,10 @@ async function createProtectedThread(realm: Realm) {
     },
   });
   expect(threadResult.response.status).toBe(201);
+  const thread = threadResult.value.thread as { id: string; placeId: string };
+  expect(thread.placeId).toBe(realm.realmId);
   await driver.settle();
-  return (threadResult.value.thread as { id: string }).id;
+  return thread.id;
 }
 
 beforeAll(async () => {
@@ -201,8 +171,8 @@ test('each Realm membership transition gets its own workflow and settled owner a
   expect((await request('GET', ownMembership, actor)).response.status).toBe(404);
   expect((await request('GET', ownMembership, fixture.outsider)).response.status).toBe(404);
   expect((await request('GET', `/v1/threads/${threadId}`, actor)).response.status).toBe(404);
-  expect((await request('GET', `/v1/realms/${protectedRealm.realmId}/participation`, actor)).response.status).toBe(404);
-  const added = await request('POST', `/v1/realms/${protectedRealm.realmId}/members`, fixture.owner, {
+  expect((await request('GET', `${protectedPath}/participation`, actor)).response.status).toBe(404);
+  const added = await request('POST', `${protectedPath}/members`, fixture.owner, {
     key: key('protected-owner-addition'),
     body: { accountId: actor.id },
   });
@@ -242,7 +212,7 @@ test('each Realm membership transition gets its own workflow and settled owner a
   );
   expect(protectedFacts[0]).toEqual({ memberships: 1, groupGrants: 1, inverseMemberships: 1, accountState: 'active' });
   expect((await request('GET', `/v1/threads/${threadId}`, actor)).response.status).toBe(200);
-  expect((await request('GET', `/v1/realms/${protectedRealm.realmId}/participation`, actor)).response.status).toBe(204);
+  expect((await request('GET', `${protectedPath}/participation`, actor)).response.status).toBe(204);
   const post = await request('POST', `/v1/threads/${threadId}/posts`, actor, {
     key: key('protected-member-post'),
     body: { body: fromPlainText('The added member can post.'), licence: 'CC-BY-4.0', subjectIds: [] },

@@ -75,23 +75,27 @@ test('selected Context without Realm has honest unsupported exact return; delibe
   expect(parse(fresh)).toEqual({ kind: 'global', returnHref: realm.returnHref });
 });
 
+const { createRequire } = await import('node:module');
+const { act, createContext, useContext } = await import('react');
+const require = createRequire(import.meta.url);
+const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+const window = new Window({ url: 'https://site.test' + base });
+const names =
+  'window document navigator HTMLElement HTMLButtonElement HTMLInputElement HTMLSelectElement Element Node Document DocumentFragment ShadowRoot MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame scrollTo matchMedia IS_REACT_ACT_ENVIRONMENT'.split(
+    ' ',
+  );
+const saved = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+for (const name of names)
+  Object.defineProperty(globalThis, name, {
+    configurable: true,
+    writable: true,
+    value: name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : Reflect.get(window, name),
+  });
+
+const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 test('mounted installed route and session retain canonical origin, acquire fresh Global reads and retire source/caller visits', async () => {
-  const { createRequire } = await import('node:module');
-  const { act, createContext, useContext } = await import('react');
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test' + base });
-  const names =
-    'window document navigator HTMLElement HTMLButtonElement HTMLInputElement HTMLSelectElement Element Node Document DocumentFragment ShadowRoot MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame scrollTo matchMedia IS_REACT_ACT_ENVIRONMENT'.split(
-      ' ',
-    );
-  const saved = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-  for (const name of names)
-    Object.defineProperty(globalThis, name, {
-      configurable: true,
-      writable: true,
-      value: name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : Reflect.get(window, name),
-    });
+  const { userEvent } = await import('@testing-library/user-event');
+  const user = userEvent.setup({ document: window.document });
   const { createRoot } = await import('react-dom/client');
   const { waitFor, within } = await import(
     createRequire(require.resolve('storybook/test')).resolve('@testing-library/dom')
@@ -108,7 +112,7 @@ test('mounted installed route and session retain canonical origin, acquire fresh
   const { m } = await import('../src/paraglide/messages');
   const { setLocale } = await import('../src/paraglide/runtime');
   setLocale('en', { reload: false });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   const credentials = (csrfToken: string) =>
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: other, csrfToken });
   client.setQueryDefaults(sessionQuery.queryKey, { gcTime: Infinity });
@@ -125,9 +129,11 @@ test('mounted installed route and session retain canonical origin, acquire fresh
     act(async () => {
       root.render(
         <QueryClientProvider client={client}>
-          <Content.Provider value={node}>
-            <RouterProvider router={router} />
-          </Content.Provider>
+          <PageVisitBinding>
+            <Content.Provider value={node}>
+              <RouterProvider router={router} />
+            </Content.Provider>
+          </PageVisitBinding>
         </QueryClientProvider>,
       );
       await router.load();
@@ -181,12 +187,27 @@ test('mounted installed route and session retain canonical origin, acquire fresh
       for (const [key, planned] of Object.entries(plan.reads))
         if (planned.kind === 'subject' && planned.id === subjectId)
           page.reads[key] = { status: 200, body: structuredClone(read) };
-      await renderNode(<SubjectPage page={page} locale="en" messages={subjectPageMessages()} renderJsonLd={false} />);
-      await act(async () => within(window.document.body).getByRole('button', { name: m.contribute_title() }).click());
+      await renderNode(
+        <SubjectPage
+          key={subjectId}
+          page={page}
+          currentHref={`/en/subjects/${subjectId}/comic`}
+          locale="en"
+          messages={subjectPageMessages()}
+          renderJsonLd={false}
+        />,
+      );
+      await act(async () =>
+        user.click(within(window.document.body).getByRole('button', { name: m.contribute_title() })),
+      );
       // The collector consumes the real action slot; open its edit group to inspect the actual producer.
-      await act(async () => within(window.document.body).getByText(m.contribute_edit(), { exact: true }).click());
-      const actual = window.document.querySelector<HTMLAnchorElement>('a[href*="/manga?origin="]');
-      expect(actual).not.toBeNull();
+      await act(async () => user.click(within(window.document.body).getByText(m.contribute_edit(), { exact: true })));
+      const actual = await waitFor(() => {
+        const link = window.document.querySelector<HTMLAnchorElement>('a[href*="/manga?origin="]');
+        if (!link) throw new Error('Missing public Manga action');
+        return link;
+      });
+      await act(async () => user.keyboard('{Escape}{Escape}'));
       const address = new URL(actual!.getAttribute('href')!, window.location.origin);
       expect(parseMangaPublicVisit(address.search, subjectId, 'en', address.pathname)).toMatchObject({
         kind: 'origin',

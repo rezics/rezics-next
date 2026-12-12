@@ -1,20 +1,17 @@
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import type { Page, Response as PlaywrightResponse } from 'playwright';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { startCatalogueFactsFixture, type CatalogueFactsFixture } from './catalogue-facts-fixture.ts';
 
-setDefaultTimeout(900_000);
-
 let fixture: CatalogueFactsFixture;
 
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 600_000, testMs: 900_000 }, async () => {
   fixture = await startCatalogueFactsFixture('bf:Instance');
-}, 600_000);
-
-afterAll(async () => fixture?.close(), 180_000);
+});
 
 const isbn = '9780306406157';
 const citation = 'https://example.org/identifier-evidence/isbn-9780306406157';

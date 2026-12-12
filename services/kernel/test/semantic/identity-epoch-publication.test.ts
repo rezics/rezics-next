@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
+import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from '../../src/semantic/account-agents.ts';
 import type {
@@ -7,14 +9,7 @@ import type {
   IdentityReceipt,
   IdentityEpochStore,
 } from '../../src/semantic/identity-epoch-contract.ts';
-import {
-  digest,
-  epochFixture,
-  nativeEpochStore,
-  nativeMappingStep,
-  release,
-  type EpochFixture,
-} from './support/identity-epoch.ts';
+import { digest, epochFixture, release, type EpochFixture } from './support/identity-epoch.ts';
 
 let f: EpochFixture;
 beforeAll(async () => {
@@ -59,7 +54,7 @@ test('serialized durable epoch publication requires bounded actual mapping index
   successfulAgentDTO(replay);
   expect([replay.survivor, replay.redirected, replay.subject.id]).toEqual([catalogue, agent.subject.id, catalogue]);
 
-  const store = await nativeEpochStore();
+  const store = identityEpochStore();
   const job = await publishedJob(store, { kind: 'account-agent.verify', account, receipt });
   // Re-delivery of the same native callable after a committed result was lost cannot allocate a new epoch.
   const redelivery = await verifyAccountAgent(f.pool, input);
@@ -91,8 +86,7 @@ test('native STORE serializes pending work and mapping replay cannot publish wit
   const second = await f.create();
   const unrelated = await f.create('Unaffected point identity');
   expect(first.subject.revision).toBe(1);
-  const store = await nativeEpochStore();
-  const mappingStep = await nativeMappingStep();
+  const store = identityEpochStore();
   const [survivor, redirected] = [first.subject.id, second.subject.id].sort() as [string, string];
   const initial = await store.readEpoch(f.pool);
   expect(initial.state).toBe('published');
@@ -147,7 +141,7 @@ test('native STORE serializes pending work and mapping replay cannot publish wit
   expect(changes.changes.length).toBeLessThanOrEqual(100);
   let complete = false;
   for (let step = 0; step < 100; step++) {
-    const progress = await mappingStep(f.pool, job);
+    const progress = await stepIdentityEpochMapping(f.pool, job);
     expect(progress.job).toEqual(job);
     expect(progress.work.rows).toBeGreaterThanOrEqual(0);
     expect(progress.frontier.after.length).toBeLessThanOrEqual(8);
@@ -160,7 +154,7 @@ test('native STORE serializes pending work and mapping replay cannot publish wit
   }
   expect(complete, 'finite fixed input must finish bounded mapping maintenance').toBe(true);
   const saved = await store.readJob(f.pool, job);
-  await mappingStep(f.pool, job);
+  await stepIdentityEpochMapping(f.pool, job);
   expect((await store.readJob(f.pool, job))?.mapping?.frontier).toEqual(saved?.mapping?.frontier);
   // No fake Search/Library implementation: STORE/mapping acceptance remains independently runnable.
   await expect(

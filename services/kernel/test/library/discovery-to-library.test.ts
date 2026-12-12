@@ -9,7 +9,12 @@ function status(response: HttpResponse, expected: number, step: string) {
 }
 
 test('a Book chosen from a search continuation keeps its exact identity through detail, private save, and removal', async () => {
-  const world = await createReleasedLibraryPopulation({ version: 1, search: 'native' });
+  // The initial Subject generation must publish inside this journey's existing deadline.
+  const world = await createReleasedLibraryPopulation({
+    version: 1,
+    search: 'native',
+    coldPublicationDeadline: Date.now() + 160_000,
+  });
   try {
     // Two identically named Books force the client to carry the returned subject identity, not a title guess.
     const marker = `cataloguelibrary${crypto.randomUUID().replaceAll('-', '').replace(/[0-9]/g, 'a')}`;

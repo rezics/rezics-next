@@ -1,4 +1,3 @@
-import { openApiObserver } from './api-observer.ts';
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -21,7 +20,7 @@ import {
 
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { identitySupport } from './identity-fixture.ts';
-import { openApiRuntime } from './api-runtime.ts';
+import { openCrossMediaRuntime, openTrustedEditor } from './cross-media-fixture.ts';
 import { seedShowcaseVndbReleases } from '../../../importer/src/dev-fixtures/seed/selected-import.ts';
 
 const globalContext = GLOBAL_CONTEXT;
@@ -188,32 +187,10 @@ type Candidate = {
 };
 
 test('ordinary selected-family seed publishes current VNDB release dates and states through accept, public read and refresh', async () => {
-  const previous = process.env.TMPDIR;
-  const runtime = await (async () => {
-    process.env.TMPDIR = tmpdir();
-    try {
-      return await openApiRuntime({ batchRecords: 8, maxFields: 64, maxRecordBytes: 65536 });
-    } finally {
-      if (previous === undefined) delete process.env.TMPDIR;
-      else process.env.TMPDIR = previous;
-    }
-  })();
+  const runtime = await openCrossMediaRuntime();
   const directory = await mkdtemp(join(tmpdir(), 'showcase-vndb-releases-native-'));
   try {
-    const tier = await runtime.request(
-      `/v1/accounts/${runtime.identity.governance.accountId}:setRateTier`,
-      { key: randomUUID(), tier: 'trusted' },
-      identitySupport(runtime.identity).managementBearer,
-    );
-    expect(tier.status).toBe(200);
-    const editor = await openApiObserver(runtime);
-    const grant = await editor.http('/v1/grants', {
-      resource: { route: 0, id: globalContext },
-      subject: { kind: 'account', id: runtime.identity.governance.accountId },
-      actions: ['context:accept', 'context:adopt'],
-      valid: '(,)',
-    });
-    expect(grant.status).toBe(201);
+    const editor = await openTrustedEditor(runtime);
     const create = async (key: string, externalId: string, digest: string, type: string, label: string) => {
       const created = await runtime.importTransport.batch({
         commands: [
@@ -445,16 +422,7 @@ test('ordinary selected-family seed publishes current VNDB release dates and sta
 }, 300_000);
 
 test('cross-media CLI retains selected release classifications through later vocabulary reseeding', async () => {
-  const previous = process.env.TMPDIR;
-  const runtime = await (async () => {
-    process.env.TMPDIR = tmpdir();
-    try {
-      return await openApiRuntime({ batchRecords: 8, maxFields: 64, maxRecordBytes: 65536 });
-    } finally {
-      if (previous === undefined) delete process.env.TMPDIR;
-      else process.env.TMPDIR = previous;
-    }
-  })();
+  const runtime = await openCrossMediaRuntime();
   const directory = await mkdtemp(join(tmpdir(), 'cross-media-release-cli-native-'));
   const authOrigin = 'https://auth.cross-media.test';
   const originalFetch = globalThis.fetch;

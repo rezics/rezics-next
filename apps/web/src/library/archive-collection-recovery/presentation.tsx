@@ -134,8 +134,6 @@ export function RecoveryPresentationChoices({
       <ReleasedTypeChoices
         types={types}
         kind={kind}
-        savedKind={null}
-        members={[]}
         listPresentations={undefined}
         disabled={disabled || pending}
         onChange={onChange}

@@ -1,3 +1,4 @@
+import { setNativePartitionEpochForFixture } from '../support/native-partition-epoch.ts';
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
@@ -21,6 +22,11 @@ test('mounted private counts withhold totals after caller, home or management ch
       const path =
         operation === 'target' ? `/v1/followCounts/collection/${fixture.target.targetId}` : '/v1/followCounts/outgoing';
       const expected = operation === 'target' ? { ...fixture.target, followerCount: 1 } : { followingCount: 1 };
+      await problem(
+        await driver.request(principal.credential, `${path}?accountId=${fixture.other.accountId}`),
+        400,
+        'invalid_request',
+      );
       const relation = operation === 'target' ? 'library.follow_count_total' : 'library.follow_count_owner';
       const route = routeOf(principal.accountId)!;
       const partition = partitionOf(route);
@@ -53,11 +59,11 @@ test('mounted private counts withhold totals after caller, home or management ch
             await waitForFollowRead(relation, database);
             if (change === 'management') {
               await driver.revokeManagement(fixture);
-            } else if (change === 'epoch' || change === 'moved') {
+            } else if (change === 'epoch') {
+              await setNativePartitionEpochForFixture(database, partition, home.epoch + 1);
+            } else if (change === 'moved') {
               await database.admin.query(
-                change === 'epoch'
-                  ? 'UPDATE core.partition SET epoch=epoch+1 WHERE partition_no=$1'
-                  : "UPDATE core.partition SET moved_to='count-read-moved' WHERE partition_no=$1",
+                "UPDATE core.partition SET write_state='moved', moved_to='count-read-moved' WHERE partition_no=$1",
                 [partition],
               );
             } else {
@@ -88,17 +94,19 @@ test('mounted private counts withhold totals after caller, home or management ch
           expect(refused).not.toHaveProperty('followingCount');
         } finally {
           await pending;
-          await database.admin.query(
-            'UPDATE access.account SET state=$3,authn_fenced=$4 WHERE route=$1 AND account_id=$2',
-            [route, principal.accountId, account.state, account.authn_fenced],
-          );
+          if (change === 'state' || change === 'fenced')
+            await database.admin.query(
+              'UPDATE access.account SET state=$3,authn_fenced=$4 WHERE route=$1 AND account_id=$2',
+              [route, principal.accountId, account.state, account.authn_fenced],
+            );
           if (change === 'floor' || change === 'state' || change === 'fenced')
             principal = await driver.reauthenticate(principal);
-          await database.admin.query('UPDATE core.partition SET epoch=$2,moved_to=$3 WHERE partition_no=$1', [
-            partition,
-            home.epoch,
-            home.moved_to,
-          ]);
+          if (change === 'epoch') await setNativePartitionEpochForFixture(database, partition, home.epoch);
+          if (change === 'moved')
+            await database.admin.query(
+              "UPDATE core.partition SET write_state='active', moved_to=$2 WHERE partition_no=$1",
+              [partition, home.moved_to],
+            );
         }
       }
       if (operation === 'outgoing')

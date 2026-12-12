@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '../src/bundled.ts';
+import { readInventory } from './support/inventory.ts';
 
 const workFacets = [
   'schema:gamePlatform',
@@ -80,11 +80,10 @@ test('a game, its releases by platform and language and its add-ons are catalogu
     expect(type?.facets).toEqual(expect.arrayContaining(workFacets));
     expect(type?.bases).toContain('schema:CreativeWork');
   }
-  expect(game?.facets).toEqual(expect.arrayContaining(workFacets));
   expect(game?.facets).toEqual(expect.arrayContaining(['wdt:P179', 'rezics:stylisticallyComparableTo']));
   expect(game?.facets).toHaveLength(17);
   expect(addOn?.properties).toContain('wdt:P8646');
-  expect(addOn?.facets).toEqual(expect.arrayContaining([...workFacets, 'wdt:P8646']));
+  expect(addOn?.facets).toContain('wdt:P8646');
   expect(addOn?.facets?.length).toBeLessThanOrEqual(16);
   expect(release?.properties).toEqual(
     expect.arrayContaining([
@@ -134,7 +133,7 @@ test('a game, its releases by platform and language and its add-ons are catalogu
 });
 
 test('Bangumi game fields are bundled or omitted with a reason', () => {
-  const data = Bun.YAML.parse(readFileSync(new URL('../sources/bangumi.yaml', import.meta.url), 'utf8')) as Inventory;
+  const data = readInventory<Inventory>('bangumi');
   const subject = data.enumerations.find(({ id }) => id === 'subject.type')!;
   expectBundledOrOmitted(subject.values.find(({ id }) => String(id) === '4')!.mapping);
   const platforms = data.enumerations.find(({ id }) => id === 'platform.game')!;

@@ -1,3 +1,4 @@
+import { seedMediaThread } from './support/media-thread.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createContentSystem } from './support/system.ts';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
@@ -40,31 +41,6 @@ async function call(
   );
   const text = await response.text();
   return { response, status: response.status, body: text ? (JSON.parse(text) as Record<string, unknown>) : null };
-}
-
-async function seedContainer(route: number, ownerId: string, otherId: string) {
-  const boardId = newId(0x9876);
-  const threadId = newId(route);
-  const boardRoute = routeOf(boardId)!;
-  const threadRoute = routeOf(threadId)!;
-  await system.database.pool.query(
-    `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-    VALUES ($1,$2,$3,'Media erase fixture','published',1,$3)`,
-    [boardRoute, boardId, ownerId],
-  );
-  await system.database.pool.query(
-    `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-    VALUES ($1,$2,$3,$4,'Media erase fixture','published',1,$3,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-    [threadRoute, threadId, ownerId, boardId],
-  );
-  for (const accountId of [ownerId, otherId])
-    await system.database.pool.query(
-      `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-      VALUES ($1,$2,$3,'media:create','(,)',$3)`,
-      [threadRoute, threadId, accountId],
-    );
-  return { boardId, threadId, threadRoute };
 }
 
 const sha256 = 'a'.repeat(64);
@@ -116,9 +92,13 @@ test.serial('media owner erases through the mounted kernel with current account 
   const owner = system.actors.worker;
   const other = system.actors.otherWorker;
   const route = 0x4312;
-  const container = await seedContainer(route, owner.actor.accountId, other.actor.accountId);
-  const ownerMedia = await upload(owner, container.threadId);
-  const otherMedia = await upload(other, container.threadId);
+  const threadId = newId(route);
+  await seedMediaThread(system.database.pool, threadId, owner.actor.accountId, [
+    owner.actor.accountId,
+    other.actor.accountId,
+  ]);
+  const ownerMedia = await upload(owner, threadId);
+  const otherMedia = await upload(other, threadId);
 
   const operation = system.kernel.routes.find(
     (candidate) => candidate.method === 'DELETE' && candidate.path === '/v1/media/:id',
@@ -158,7 +138,7 @@ test.serial('media owner erases through the mounted kernel with current account 
   expect((await call('DELETE', `/v1/media/${otherMedia.id}`, other, undefined, crypto.randomUUID())).status).toBe(401);
   expect(await mediaSnapshot(otherMedia.id)).toEqual(beforeSuspended);
 
-  const pendingMedia = await upload(owner, container.threadId);
+  const pendingMedia = await upload(owner, threadId);
   await system.database.pool.query('UPDATE content.media SET collection_pending=true WHERE route=$1 AND media_id=$2', [
     routeOf(pendingMedia.id),
     pendingMedia.id,

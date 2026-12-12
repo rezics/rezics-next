@@ -302,8 +302,8 @@ async function walkPersonas(stack: Origins, identities: Identities, evidence: Ev
     await expect(page).toHaveURL(home);
     await expect(thread).toBeVisible();
     await expect(membership).toHaveAttribute('data-member-state', 'anonymous');
-    const join = membership.getByRole('button', { name: 'Join', exact: true });
-    await join.click();
+    const joinButton = membership.getByRole('button', { name: 'Join', exact: true });
+    await joinButton.click();
     const dialog = page.getByRole('dialog', { name: 'Join REZICS' });
     const signIn = `/auth/sign-in?return_to=${encodeURIComponent(realmPath('en'))}`;
     await expect(dialog.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', signIn);
@@ -326,7 +326,7 @@ async function walkPersonas(stack: Origins, identities: Identities, evidence: Ev
     await expect(membership).toHaveAttribute('data-member-state', 'none');
     await expect(membership).toHaveAttribute('data-native-advice', 'admitted');
     evidence.pages.push({ persona: 'ordinary-member', locale: 'en', path: realmPath('en'), membership: 'none' });
-    await join.click();
+    await joinButton.click();
     await expect(membership).toHaveAttribute('data-member-state', 'member', { timeout: 60_000 });
     evidence.sequence.push('ordinary-join');
     await capture('realm-member', 'en', 1440, 'dark');

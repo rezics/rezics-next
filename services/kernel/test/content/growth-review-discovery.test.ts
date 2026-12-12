@@ -1,3 +1,4 @@
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
@@ -94,6 +95,7 @@ function reviewPopulation(input: { route: number; authorId: string; boardId: str
             thread_id: threadId,
             author_account_id: input.authorId,
             board_id: input.boardId,
+            publication_place_id: GLOBAL_CONTEXT,
             title: `Withheld review ${ordinal}`,
             visibility: 'published',
             security_revision: 1,
@@ -172,10 +174,10 @@ test('Review discovery source versions and continued reads stay physically bound
   const author = (await fixture.context()).actor;
   const board = (
     await fixture.reader.query<{ route: number; board_id: string }>(
-      "SELECT route,board_id FROM content.board WHERE realm_id IS NULL AND purpose='reviews'",
+      "SELECT route,board_id FROM content.publication_policy WHERE realm_id IS NULL AND purpose='reviews'",
     )
   ).rows[0]!;
-  await fixture.grant(author.accountId, 'thread:create', { route: board.route, id: board.board_id });
+  await fixture.grant(author.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
   const connectionString = fixture.pool.options.connectionString;
   if (typeof connectionString !== 'string') throw new Error('Native review pool has no connection string');
   growth = await openGrowthDatabase(connectionString);
@@ -208,8 +210,8 @@ test('Review discovery source versions and continued reads stay physically bound
         title: `Current review ${scale}`,
         body,
         licence: 'MIT',
-        subjectIds: [subjectId],
-        boardId: board.board_id,
+        subjectId,
+        placeId: GLOBAL_CONTEXT,
         visibility: 'published',
       },
       requestAt(liveRoute),

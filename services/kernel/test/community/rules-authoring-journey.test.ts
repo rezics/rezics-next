@@ -15,13 +15,14 @@ import {
 } from './support/realm-settings-page-growth-fixture.ts';
 
 let fixture: PresentationSettingsFixture;
+let fixtureClosed = false;
 
 beforeAll(async () => {
   fixture = await presentationSettingsFixture();
 }, 120_000);
 
 afterAll(async () => {
-  await fixture?.close();
+  if (!fixtureClosed) await fixture?.close();
 });
 
 test.serial('Content publication and the Realm reference remain separate acknowledged effects', async () => {
@@ -35,7 +36,8 @@ test.serial('Content publication and the Realm reference remain separate acknowl
     bearer: fixture.base.author.bearer,
     key,
     body: {
-      boardId: realm.boardId,
+      placeId: realm.realmId,
+      kind: 'discussion',
       title: 'New Realm rules',
       body,
       licence: 'LicenseRef-rezics-terms',
@@ -51,7 +53,8 @@ test.serial('Content publication and the Realm reference remain separate acknowl
     bearer: fixture.base.author.bearer,
     key,
     body: {
-      boardId: realm.boardId,
+      placeId: realm.realmId,
+      kind: 'discussion',
       title: 'New Realm rules',
       body,
       licence: 'LicenseRef-rezics-terms',
@@ -111,7 +114,7 @@ test.serial('Content publication and the Realm reference remain separate acknowl
   expect(finalReadback.value.snapshot.rules.value.body).toEqual(editedBody);
 });
 
-test.serial('Realm rules authoring prepares the exact current policy and permitted native destinations', async () => {
+test.serial('Realm rules authoring prepares the exact current policy and native action advice', async () => {
   const realm = await fixture.select();
   const changed = await fixture.patch(realm, { presentation: realm.presentation });
   expect(changed.response.status, changed.text).toBe(200);
@@ -122,13 +125,10 @@ test.serial('Realm rules authoring prepares the exact current policy and permitt
   expect(result.value).toMatchObject({
     realm: { realmId: realm.realmId, head: changed.value.realm.headRevisionId },
     current: { state: 'available', reference: realm.pin },
-    destinations: {
-      state: 'available',
-      items: expect.arrayContaining([expect.objectContaining({ boardId: realm.boardId })]),
-    },
     actions: { attach: { state: 'allowed' }, create: { state: 'allowed' } },
   });
 
+  expect(result.value).not.toHaveProperty('destinations');
   const unrelated = await fixture.call('GET', `/v1/realms/${realm.realmId}/rulesAuthoring`, {
     bearer: fixture.base.other.bearer,
   });
@@ -140,7 +140,15 @@ test.serial('Realm management does not grant Content publication or follow a hid
   const realm = await fixture.select();
   const attached = await fixture.patch(realm, { presentation: realm.presentation });
   expect(attached.response.status, attached.text).toBe(200);
-  const manager = fixture.base.other;
+  // Public standing independently admits creation. Exercise management without
+  // that scope on a genuine, independently consented credential.
+  const { auth } = fixture.base.system;
+  const credential = await auth.issue({
+    accountId: fixture.base.other.accountId,
+    clientId: auth.ordinaryClient.id,
+    scopes: auth.ordinaryScopes.filter((scope) => scope !== 'thread:create'),
+  });
+  const manager = { accountId: fixture.base.other.accountId, bearer: credential.bearer };
   await fixture.manage(realm, manager);
 
   const managed = await fixture.call('GET', `/v1/realms/${realm.realmId}/rulesAuthoring`, {
@@ -149,16 +157,15 @@ test.serial('Realm management does not grant Content publication or follow a hid
   expect(managed.response.status, managed.text).toBe(200);
   expect(managed.value.actions.attach.state).toBe('allowed');
   expect(managed.value.actions.create.state).toBe('denied');
-  expect(managed.value.destinations.items).toEqual([
-    expect.objectContaining({ boardId: realm.boardId, create: { state: 'denied' } }),
-  ]);
+  expect(managed.value).not.toHaveProperty('destinations');
 
   const publicationKey = crypto.randomUUID();
   const newBody = fromPlainText('Rules prepared before manager revocation.');
   const publication = await fixture.call('POST', '/v1/threads', {
     key: publicationKey,
     body: {
-      boardId: realm.boardId,
+      placeId: realm.realmId,
+      kind: 'discussion',
       title: 'Rules prepared before manager revocation',
       body: newBody,
       licence: 'LicenseRef-rezics-terms',
@@ -191,7 +198,7 @@ test.serial('Realm management does not grant Content publication or follow a hid
 
   const publicationGrant = await fixture.call('POST', '/v1/grants', {
     body: {
-      resource: { route: routeOf(realm.boardId), id: realm.boardId },
+      resource: { route: routeOf(realm.realmId), id: realm.realmId },
       subject: { kind: 'account', id: manager.accountId },
       actions: ['thread:create'],
       valid: '(,)',
@@ -199,7 +206,7 @@ test.serial('Realm management does not grant Content publication or follow a hid
   });
   expect(publicationGrant.response.status, publicationGrant.text).toBe(201);
   const nonManager = await fixture.call('GET', `/v1/realms/${realm.realmId}/rulesAuthoring`, {
-    bearer: manager.bearer,
+    bearer: fixture.base.other.bearer,
   });
   expect(nonManager.response.status).toBe(404);
   expect(nonManager.text).not.toContain(realm.pin.postId);
@@ -218,7 +225,7 @@ test.serial(
         const result = await fixture.call('GET', `/v1/realms/${realm.realmId}/rulesAuthoring`);
         expect(result.response.status, result.text).toBe(200);
         expect(result.value.current.reference).toEqual(realm.pin);
-        expect(result.value.destinations.items.length).toBeLessThanOrEqual(20);
+        expect(result.value).not.toHaveProperty('destinations');
         expect(Buffer.byteLength(serializeDocument(result.value.current.body))).toBe(65_536);
       });
       expect(report.samples.map(({ scale }) => scale)).toEqual([256, 1024, 4096]);
@@ -242,6 +249,8 @@ const authoringGrowthAxes: readonly SettingsAxis[] = [
 test.serial(
   'Rules authoring composes fixed native work under independent Content, media, reference and authority growth',
   async () => {
+    await fixture.close();
+    fixtureClosed = true;
     const growth = await settingsPageGrowthFixture();
     try {
       for (const axis of authoringGrowthAxes) {

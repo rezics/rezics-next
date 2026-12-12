@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import {
   startNativeOrderOutcomesFixture,
   type NativeOrderOutcomeName,
@@ -7,15 +8,9 @@ import {
 } from './native-order-outcomes-fixture.ts';
 
 let fixture: NativeOrderOutcomesFixture;
-setDefaultTimeout(300_000);
-
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 600_000, testMs: 300_000, teardownMs: 300_000 }, async () => {
   fixture = await startNativeOrderOutcomesFixture();
-}, 600_000);
-
-afterAll(async () => {
-  await fixture?.close();
-}, 300_000);
+});
 
 function produced(name: NativeOrderOutcomeName): NativeProducedOutcome {
   const outcome = fixture.manifest.outcomes[name];

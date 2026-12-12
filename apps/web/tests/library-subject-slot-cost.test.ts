@@ -1,7 +1,10 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { withPlatformClosedRecognition } from '../src/kernel/platform-closed.ts';
-import { loadSubjectLibraryCollections, loadSubjectLibrarySlot } from '../src/library/subject-slot.ts';
+// The display release is already cached by the Subject page. No remote reads in this slot budget.
+const readRelease = mock(async () => ({ types: {}, properties: {} }));
+mock.module('../src/subject/definitions', () => ({ readRelease }));
+const { loadSubjectLibraryCollections, loadSubjectLibrarySlot } = await import('../src/library/subject-slot.ts');
 import type { SessionEnv } from '../src/session/client.ts';
 import type { SessionStore } from '../src/session/store.ts';
 
@@ -141,7 +144,9 @@ test('subject library slot stays within its bound as its collections grow', asyn
         headers: scenario.signedIn ? { cookie: `__Host-rezics_session=${sessionId}` } : {},
       });
       const inlineChooser = gate === 'closed';
+      readRelease.mockClear();
       const data = await loadSubjectLibrarySlot(client, request, env, subjectId, inlineChooser);
+      expect(readRelease).toHaveBeenCalledTimes(data.entry ? 1 : 0);
       expect(observations).toEqual(scenario.signedIn ? ['Bearer access-token'] : []);
       expect(points).toBe(scenario.signedIn && gate !== 'closed' ? 1 : 0);
       expect(data.publicCollections).toHaveLength(Math.min(scale, 20));
