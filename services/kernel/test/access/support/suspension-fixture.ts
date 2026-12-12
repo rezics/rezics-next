@@ -1,20 +1,15 @@
 import { expect } from 'bun:test';
 import { Pool } from 'pg';
-import { createAuthHost } from '@rezics/auth';
-import { exportJWK, generateKeyPair } from 'jose';
-import { cloneAuthDatabase } from '../../support/auth-database.ts';
 import { closeDatabaseResources } from '../../support/drop-test-database.ts';
 import { createAccess } from '../../../src/access/index.ts';
 import { createLifecycleInternals } from '../../../src/access/lifecycle.ts';
-import { createRegistrationPorts } from '../../support/registration-ports.ts';
-import { createAuthBindings } from '../../../src/access/auth-bindings.ts';
-import { createRegistrationProofBindings } from '../../../src/access/registration-proof.ts';
 import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
 import { newId, routeOf } from '../../../src/route/route.ts';
 import { openGrowthDatabase } from '../../support/growth.ts';
 import { createKernel } from '../../../src/http/kernel.ts';
 import { actionCatalogue } from '../../../src/http/request.ts';
 import { configureTestReceiptKeys } from '../../support/receipt-keys.ts';
+import { registrationHost } from './registration-host.ts';
 
 export const seedConcurrency = 8;
 type Scenario =
@@ -28,19 +23,11 @@ type Scenario =
 export function suspensionFixture(scenario: Scenario) {
   const reinstatement = scenario === 'reinstatement' || scenario === 'reinstatement-growth';
   const keyBase = scenario === 'suspension-coordination' ? 81 : 71;
-  const issuer = `https://${scenario}.auth.test`;
-  const audience = `https://${scenario}.api.test`;
-  const clientId = `${scenario}-client`;
-  const password = 'native grant routes registration password';
-  const routeKey = new Uint8Array(32).fill(keyBase);
-  const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(keyBase + 1)]]) };
+  const registration = registrationHost(scenario, keyBase);
+  const { routeKey, tokens, issue, person, tokenFrom, establish, delegatedBearer } = registration;
   let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
-  let authDatabase: Awaited<ReturnType<typeof cloneAuthDatabase>>;
-  let authPool: Pool;
-  let host: Awaited<ReturnType<typeof createAuthHost>>;
   let access: ReturnType<typeof createAccess>;
   let kernel: ReturnType<typeof createKernel>;
-  let scopes: string[];
   // Reinstatement holds a single command instant between token refreshes. Suspension samples each call.
   let now = Date.now();
   let spends = 0;
@@ -75,106 +62,18 @@ export function suspensionFixture(scenario: Scenario) {
             },
     });
     const actions = actionCatalogue(kernel);
-    scopes = [...actions.keys()].filter((action) => action !== 'media:complete');
-    authDatabase = await cloneAuthDatabase(scenario.replaceAll('-', '_'));
-    authPool = new Pool({ connectionString: authDatabase.url });
-    const signingKey = {
-      ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-      kid: scenario,
-    };
-    access = createAccess({
-      actions,
-      auth: {
-        issuer,
-        audience,
-        jwksUrl: `${issuer}/.well-known/jwks.json`,
-        fetch: async () => host.service.handler(new Request(`${issuer}/.well-known/jwks.json`)),
-      },
-    });
-    // Register through native human ports without adding unmounted operator actions.
-    const registration = createRegistrationProofBindings({ pool: db.pool, referenceKeys: tokens });
-    const { ports, internal: lifecycle } = createRegistrationPorts({
-      pool: db.pool,
-      authPool,
-      routeKey,
-      referenceKeys: tokens,
-    });
-    host = await createAuthHost({
-      database: authPool,
-      systemDatabasePool: authPool,
-      issuer,
-      audience,
-      secret: `${scenario}-auth-persistent-secret-32bytes`,
-      signing: { activeKid: signingKey.kid, privateKeys: [signingKey] },
-      trustedAccess: createAuthBindings({
-        pool: db.pool,
-        ...registration,
-        verifyPendingIdentity: registration.verifyNativePendingIdentity,
-      }),
-      access: ports,
-      stagingKey: new Uint8Array(32).fill(keyBase + 2),
-      maintenanceSchedule: '0 0 1 1 *',
-      executorId: `${scenario}-executor`,
-    });
-    await host.service.internal.registerClient({ clientId, firstParty: true, scopes });
-    await host.start();
-    return { db, kernel, access, lifecycle, signingKey };
+    const scopes = [...actions.keys()].filter((action) => action !== 'media:complete');
+    access = createAccess({ actions, auth: registration.auth });
+    const lifecycle = await registration.start(db.pool, scopes);
+    return { db, kernel, access, lifecycle };
   }
 
   async function close() {
     await closeDatabaseResources(
-      () => host?.stop(),
-      async () => {
-        if (authPool && !authPool.ending && !authPool.ended) await authPool.end();
-      },
-      () => authDatabase?.close(),
+      registration.close,
       () => seedPool?.end(),
       () => db?.close(),
     );
-  }
-
-  async function tokenFrom(cookie: string) {
-    return host.service.handler(
-      new Request(`${issuer}/token`, {
-        method: 'POST',
-        headers: { origin: issuer, 'content-type': 'application/json', cookie },
-        body: '{}',
-      }),
-    );
-  }
-
-  async function establish(email: string, scope = scopes) {
-    const signed = await host.service.handler(
-      new Request(`${issuer}/signin`, {
-        method: 'POST',
-        headers: { origin: issuer, 'content-type': 'application/json' },
-        body: JSON.stringify({ email, password, client_id: clientId, scope }),
-      }),
-    );
-    const cookie = signed.headers
-      .getSetCookie()
-      .map((value) => value.split(';')[0])
-      .join('; ');
-    if (signed.status !== 200) return { status: signed.status, cookie, bearer: '' };
-    const response = await tokenFrom(cookie);
-    expect(response.status).toBe(200);
-    return {
-      status: signed.status,
-      cookie,
-      bearer: ((await response.json()) as { access_token: string }).access_token,
-    };
-  }
-
-  async function issue(email: string, scope = scopes) {
-    const session = await establish(email, scope);
-    expect(session.status).toBe(200);
-    return session.bearer;
-  }
-
-  async function person(name: string) {
-    const email = `${name}@${scenario}.test`;
-    const result = await host.workflows.register({ key: name, handle: name, email, password });
-    return { accountId: result.accountId, bearer: await issue(email) };
   }
 
   async function refreshRoot() {
@@ -262,6 +161,7 @@ export function suspensionFixture(scenario: Scenario) {
     tokenFrom,
     issue,
     person,
+    delegatedBearer,
     call,
     context,
     effects,
