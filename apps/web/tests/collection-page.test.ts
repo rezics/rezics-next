@@ -129,29 +129,40 @@ test('the public header names the curator and only reports supplied totals', asy
   );
 });
 
-test('the Collection uses its own cover without borrowing member artwork', async () => {
-  const ownCover = subjectOf(subjectRecording.summary)!.cover!;
+test('the reader credits only the supplied Collection cover, including automatic art outside this window', async () => {
+  const ownCover: NonNullable<EditableCollectionPage['cover']> = {
+    ...subjectRecording.summary.cover,
+    variants: [{ format: 'webp', width: 320 }],
+  };
   const member = collectionStoryMembers.find((member) => {
     const cover = member.subject.cover;
     return cover && cover.media !== ownCover.media;
   })!;
-  for (const cover of [ownCover, null, undefined]) {
-    const document = renderedDocument(
-      await render({
-        ...page,
-        cover,
-        coverSource: cover ? 'owner' : 'none',
-        members: [{ ...member, subject: subjectOf(member.subject) }],
-      }),
-    );
+  const subject = subjectOf(member.subject)!;
+  subject.cover = {
+    ...subject.cover!,
+    credit: { rightsHolder: 'Member illustrator', license: 'CC-BY-4.0', obligations: ['cc:Attribution'] },
+  };
+  for (const coverSource of ['owner', 'member', 'none', 'pending'] as const) {
+    const data = { ...page, coverSource, members: [{ ...member, subject }] };
+    if (coverSource === 'owner' || coverSource === 'member') data.cover = ownCover;
+    if (coverSource === 'pending') delete data.cover;
+    const document = renderedDocument(await render(data));
     const artwork = document.querySelector('[data-collection-cover-source]')!;
     expect(document.body.innerHTML).toContain(member.subject.cover!.media);
     expect(artwork.innerHTML).not.toContain(member.subject.cover!.media);
+    expect(document.body.textContent).not.toContain('Member illustrator');
     const image = artwork.querySelector('img');
-    if (cover) {
-      expect(image?.getAttribute('src')).toContain(cover.media);
+    const credits = document.querySelectorAll('[data-cover-credit]');
+    if (data.cover) {
+      expect(credits).toHaveLength(1);
+      const sources = artwork.closest('article')!.lastElementChild!;
+      expect(sources.contains(credits[0]!)).toBe(true);
+      expect(sources.textContent).toContain(ownCover.credit.rightsHolder);
+      expect(image?.getAttribute('src')).toContain(ownCover.media);
       expect(image?.alt).toBe('');
     } else {
+      expect(credits).toHaveLength(0);
       expect(image).toBeNull();
       expect(artwork.textContent).toContain(page.title);
     }

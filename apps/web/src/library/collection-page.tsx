@@ -66,6 +66,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { CoverSources } from '../shell/cover-credit';
 import { useSession } from '../session';
 import {
   useCollectionCurrentAdmission,
@@ -2538,20 +2539,13 @@ function CollectionPageLifetime({
             id={pageLinksId}
             tabIndex={showPageJump ? -1 : undefined}
             aria-label={m.library_collection_members()}
-            aria-describedby={readMembers.length > 1 ? `${pageLinksId}-context` : undefined}
+            aria-description={
+              readMembers.length > 1
+                ? `${page.title} · ${collectionPositionScopeMessage(readPositionScope)}`
+                : undefined
+            }
             className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border pt-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {readMembers.length > 1 ? (
-              <div
-                id={`${pageLinksId}-context`}
-                className="min-w-0 basis-full text-sm wrap-anywhere md:flex-[1_1_14rem]"
-              >
-                <bdi className="line-clamp-2 font-medium">{page.title}</bdi>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {collectionPositionScopeMessage(readPositionScope)}
-                </p>
-              </div>
-            ) : null}
             {laterMembersPage ? (
               <a onClick={openPage} href={readingAddress(layout, undefined)} className={pageLinkClass}>
                 <ChevronsLeftIcon aria-hidden="true" />
@@ -2632,6 +2626,7 @@ function CollectionPageLifetime({
             laterPage={cursor !== undefined}
           />
         ) : null}
+        {!editing ? <CoverSources cover={page.cover} locale={getLocale()} /> : null}
       </article>
     </div>
   );

@@ -14,14 +14,8 @@ import type {
   CollectionPresentationData,
   CollectionTypeOption,
 } from '../collection-presentation';
-import {
-  draftCoverPreview,
-  loadedCoverOptions,
-  loadedCoverSubject,
-  presentationChanges,
-  presentationTypeChoice,
-} from './model';
-import { PresentationChangeSummary, TypeChoiceMeaning } from './choice-summary';
+import { draftCoverPreview, loadedCoverOptions, presentationChanges, presentationTypeChoice } from './model';
+import { TypeChoiceMeaning } from './choice-summary';
 import { CoverComparison, LoadedCoverGallery } from './cover-review';
 import { ReleasedTypeChoices } from './type-options';
 import { LoadedOccurrencePreview } from './loaded-preview';
@@ -126,14 +120,6 @@ export function CollectionPresentationFields({
     if (!disabled) onCoverChange?.(value);
   }
 
-  function coverLabel(id: string | null) {
-    if (id === null) return m.collection_choice_cover_automatic();
-    const subject = loadedCoverSubject(id, coverOptions);
-    return subject
-      ? pageText(libraryTitleValue(subject.label), getLocale()).text
-      : m.collection_choice_selected_cover_unavailable();
-  }
-
   const collectionKindOptions = [
     { value: null, label: m.library_collection_mixed_label() },
     ...(kind && !types?.some((type) => type.id === kind)
@@ -156,13 +142,12 @@ export function CollectionPresentationFields({
   ];
   return (
     <section className="min-w-0 space-y-4 [overflow-wrap:anywhere]" data-collection-presentation-fields>
-      <div className="space-y-2">
-        <h3 className="font-semibold">{m.collection_choice_heading()}</h3>
-        <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
-          {saveConfirmed ? m.collection_choice_confirmed_read_pending() : m.collection_choice_draft_help()}
+      {saveConfirmed ? (
+        <p role="status" className="max-w-3xl text-sm text-muted-foreground">
+          {m.collection_choice_confirmed_read_pending()}
         </p>
-      </div>
-      <div className="grid max-w-3xl min-w-0 gap-4 sm:grid-cols-2">
+      ) : null}
+      <div className={onCoverChange ? 'grid max-w-3xl min-w-0 gap-4 sm:grid-cols-2' : 'min-w-0'}>
         <div className="min-w-0 space-y-2">
           <Field className="min-w-0 gap-2">
             <FieldLabel id={`${id}-type-label`} htmlFor={`${id}-type`}>
@@ -195,15 +180,18 @@ export function CollectionPresentationFields({
             </Select>
           </Field>
           <div id={`${id}-type-help`} className="space-y-2 text-sm text-muted-foreground">
-            <p>
-              {kind === null ? m.collection_choice_automatic_type_help() : m.collection_choice_explicit_type_help()}
-            </p>
             {types == null ? (
               <p role="status">{m.library_collection_types_unavailable()}</p>
             ) : types.length === 0 ? (
               <p>{m.collection_choice_no_released_types()}</p>
             ) : null}
-            {draftType.availability === 'unavailable' ? <p>{m.collection_choice_retained_type_help()}</p> : null}
+            {draftType.availability === 'unavailable' ? (
+              <p>{m.collection_choice_retained_type_help()}</p>
+            ) : (
+              <p>
+                {kind === null ? m.collection_choice_automatic_type_help() : m.collection_choice_explicit_type_help()}
+              </p>
+            )}
           </div>
           <div className="flex min-w-0 flex-wrap gap-2">
             <Button
@@ -215,7 +203,7 @@ export function CollectionPresentationFields({
             >
               {m.collection_choice_reset_type()}
             </Button>
-            {changes.type ? (
+            {changes.type && savedKind !== null ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -261,15 +249,19 @@ export function CollectionPresentationFields({
               </Select>
             </Field>
             <div id={`${id}-cover-help`} className="space-y-2 text-sm text-muted-foreground">
-              <p>{m.library_collection_cover_existing()}</p>
               {coverPreview.kind === 'unavailable' ? (
                 <p role="status">
                   {coverPreview.state === 'retained'
                     ? m.collection_choice_saved_cover_outside_page()
                     : m.collection_choice_draft_cover_outside_page()}
                 </p>
-              ) : null}
-              {coverMediaId === null ? <p>{m.collection_choice_automatic_cover_help()}</p> : null}
+              ) : (
+                <p>
+                  {coverMediaId === null
+                    ? m.collection_choice_automatic_cover_help()
+                    : m.library_collection_cover_existing()}
+                </p>
+              )}
             </div>
             <div className="flex min-w-0 flex-wrap gap-2">
               <Button
@@ -281,7 +273,7 @@ export function CollectionPresentationFields({
               >
                 {m.collection_choice_reset_cover()}
               </Button>
-              {changes.cover ? (
+              {changes.cover && savedCoverMediaId !== null ? (
                 <Button
                   type="button"
                   variant="ghost"
@@ -296,36 +288,30 @@ export function CollectionPresentationFields({
           </div>
         ) : null}
       </div>
-      <PresentationChangeSummary
-        savedType={savedType}
-        draftType={draftType}
-        coverChanged={changes.cover}
-        savedCoverLabel={coverLabel(savedCoverMediaId)}
-        draftCoverLabel={coverLabel(coverMediaId)}
-      />
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <Button
-          ref={trigger}
-          type="button"
-          variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal text-start"
-          aria-expanded={open}
-          aria-controls={`${id}-review`}
-          onClick={() => (open ? close() : review())}
-          data-presentation-review-trigger
-        >
-          {open ? m.collection_choice_close_review() : m.collection_choice_review()}
-        </Button>
-        <span className="text-sm text-muted-foreground" role="status" aria-live="polite">
-          {saveConfirmed
-            ? m.collection_choice_review_after_save()
-            : changes.type || changes.cover
-              ? m.collection_choice_unsaved_changes()
-              : m.collection_choice_no_presentation_changes()}
-        </span>
-      </div>
-      {disabled ? <p className="text-sm text-muted-foreground">{m.collection_choice_locked_help()}</p> : null}
-      {open ? (
+      {onCoverChange ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <Button
+            ref={trigger}
+            type="button"
+            variant="outline"
+            className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+            aria-expanded={open}
+            aria-controls={`${id}-review`}
+            onClick={() => (open ? close() : review())}
+            data-presentation-review-trigger
+          >
+            {open ? m.collection_choice_close_review() : m.collection_choice_review()}
+          </Button>
+          <span className="text-sm text-muted-foreground empty:hidden" role="status">
+            {disabled && !saveConfirmed
+              ? m.collection_choice_locked_help()
+              : !saveConfirmed && (changes.type || changes.cover)
+                ? m.collection_choice_unsaved_changes()
+                : null}
+          </span>
+        </div>
+      ) : null}
+      {open && onCoverChange ? (
         <section
           id={`${id}-review`}
           aria-labelledby={`${id}-review-heading`}
@@ -339,12 +325,9 @@ export function CollectionPresentationFields({
             }
           }}
         >
-          <div className="space-y-2">
-            <h3 ref={heading} id={`${id}-review-heading`} tabIndex={-1} className="font-semibold outline-none">
-              {m.collection_choice_review_heading()}
-            </h3>
-            <p className="text-sm text-muted-foreground">{m.collection_choice_preview_limits()}</p>
-          </div>
+          <h3 ref={heading} id={`${id}-review-heading`} tabIndex={-1} className="font-semibold outline-none">
+            {m.collection_choice_review_heading()}
+          </h3>
           <section className="min-w-0 space-y-4" aria-labelledby={`${id}-type-comparison`} data-type-comparison>
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <h4 id={`${id}-type-comparison`} className="min-w-0 font-semibold">
@@ -363,7 +346,7 @@ export function CollectionPresentationFields({
             </div>
             <div className="grid min-w-0 gap-x-6 gap-y-3 sm:grid-cols-2">
               <section
-                className="grid min-w-0 gap-y-3 sm:row-span-6 sm:grid-rows-subgrid"
+                className="grid min-w-0 gap-y-3 sm:row-span-4 sm:grid-rows-subgrid"
                 aria-labelledby={`${id}-saved-type`}
                 data-type-reading="saved"
               >
@@ -373,7 +356,7 @@ export function CollectionPresentationFields({
                 <TypeChoiceMeaning choice={savedType} />
               </section>
               <section
-                className="grid min-w-0 gap-y-3 border-t border-border pt-4 sm:row-span-6 sm:grid-rows-subgrid sm:border-t-0 sm:border-s sm:pt-0 sm:ps-6"
+                className="grid min-w-0 gap-y-3 border-t border-border pt-4 sm:row-span-4 sm:grid-rows-subgrid sm:border-t-0 sm:border-s sm:pt-0 sm:ps-6"
                 aria-labelledby={`${id}-draft-type`}
                 data-type-reading="draft"
               >
@@ -387,39 +370,33 @@ export function CollectionPresentationFields({
           <ReleasedTypeChoices
             types={types}
             kind={kind}
-            savedKind={savedKind}
-            members={members}
             listPresentations={listPresentations}
             disabled={disabled}
             onChange={changeKind}
             name={`${id}-type-gallery`}
           />
-          {onCoverChange ? (
-            <>
-              <CoverComparison
-                savedCover={savedCover}
-                savedCoverMediaId={savedCoverMediaId}
-                savedKind={savedKind}
-                draftKind={kind}
-                savedSource={savedCoverSource}
-                preview={coverPreview}
-                listPresentations={listPresentations}
-                scope={id}
-                disabled={disabled}
-                onCorrect={() => close('cover')}
-              />
-              <LoadedCoverGallery
-                options={coverOptions}
-                members={members}
-                selected={coverMediaId}
-                disabled={disabled}
-                onChange={changeCover}
-                listPresentations={listPresentations}
-                groupName={`${id}-cover-gallery`}
-                scope={id}
-              />
-            </>
-          ) : null}
+          <CoverComparison
+            savedCover={savedCover}
+            savedCoverMediaId={savedCoverMediaId}
+            savedKind={savedKind}
+            draftKind={kind}
+            savedSource={savedCoverSource}
+            preview={coverPreview}
+            listPresentations={listPresentations}
+            scope={id}
+            disabled={disabled}
+            onCorrect={() => close('cover')}
+          />
+          <LoadedCoverGallery
+            options={coverOptions}
+            members={members}
+            selected={coverMediaId}
+            disabled={disabled}
+            onChange={changeCover}
+            listPresentations={listPresentations}
+            groupName={`${id}-cover-gallery`}
+            scope={id}
+          />
           <LoadedOccurrencePreview
             members={members}
             types={types}
@@ -430,7 +407,6 @@ export function CollectionPresentationFields({
             firstPage={firstPage}
           />
           <div className="space-y-3 border-t border-border pt-4">
-            <p className="text-sm text-muted-foreground">{m.collection_choice_save_handoff_help()}</p>
             <div className="flex min-w-0 flex-wrap gap-2">
               <Button
                 type="button"

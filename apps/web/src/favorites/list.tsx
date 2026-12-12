@@ -93,6 +93,7 @@ export function FavoritesList({
   const fold = (value: string) => value.normalize().toLocaleLowerCase(getLocale());
   const needle = fold(filters.text.trim());
   const filtered = !!needle || filters.kind !== 'all';
+  const showControls = entries.length > 0 || hasPrevious || hasNext || filtered;
   const visible = entries.filter(({ id, target, note }) => {
     if (editing && editor === id) return true;
     const kind = !target ? 'unavailable' : target.postId ? 'post' : 'discussion';
@@ -202,23 +203,25 @@ export function FavoritesList({
             {m.rw_personal_private()}
           </p>
         </div>
-        <div className="flex max-w-full flex-wrap items-center gap-2 text-sm">
-          <label htmlFor={sortId}>{m.favorites_sort()}</label>
-          <NativeSelect
-            id={sortId}
-            value={sort}
-            className="max-w-full"
-            disabled={editing || updating || loading}
-            onChange={(event) => onSort(parseFavoriteSort(event.currentTarget.value))}
-          >
-            <NativeSelectOption value="manual">{m.favorites_order_manual()}</NativeSelectOption>
-            <NativeSelectOption value="newest">{m.favorites_order_newest()}</NativeSelectOption>
-            <NativeSelectOption value="oldest">{m.favorites_order_oldest()}</NativeSelectOption>
-          </NativeSelect>
-        </div>
+        {showControls && (
+          <div className="flex max-w-full flex-wrap items-center gap-2 text-sm">
+            <label htmlFor={sortId}>{m.favorites_sort()}</label>
+            <NativeSelect
+              id={sortId}
+              value={sort}
+              className="max-w-full"
+              disabled={editing || updating || loading}
+              onChange={(event) => onSort(parseFavoriteSort(event.currentTarget.value))}
+            >
+              <NativeSelectOption value="manual">{m.favorites_order_manual()}</NativeSelectOption>
+              <NativeSelectOption value="newest">{m.favorites_order_newest()}</NativeSelectOption>
+              <NativeSelectOption value="oldest">{m.favorites_order_oldest()}</NativeSelectOption>
+            </NativeSelect>
+          </div>
+        )}
       </div>
       {detached}
-      {entries.length || hasPrevious || hasNext || filtered ? (
+      {showControls ? (
         <fieldset disabled={editing || updating || loading} className="min-w-0 space-y-2 text-sm">
           <legend className="font-medium">{m.favorites_filter_page()}</legend>
           <div className="flex flex-wrap items-end gap-2">
@@ -268,7 +271,7 @@ export function FavoritesList({
               </Button>
             )}
           </div>
-          {filtered && !loading && (
+          {filtered && !loading && visible.length > 0 && (
             <p role="status" className="text-muted-foreground">
               {m.favorites_filter_count({ shown: visible.length, total: entries.length })}
             </p>
@@ -398,30 +401,34 @@ export function FavoritesList({
       )}
       {hasPrevious || hasNext ? (
         <div className="flex min-w-0 flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              moving.current = true;
-              onPrevious();
-            }}
-            disabled={!hasPrevious || updating || loading || editing}
-            className={controlClass}
-          >
-            {previousIsFirst ? m.footprint_first() : m.favorites_previous()}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              moving.current = true;
-              onNext();
-            }}
-            disabled={!hasNext || updating || loading || editing}
-            className={controlClass}
-          >
-            {m.favorites_next()}
-          </Button>
+          {hasPrevious && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                moving.current = true;
+                onPrevious();
+              }}
+              disabled={updating || loading || editing}
+              className={controlClass}
+            >
+              {previousIsFirst ? m.footprint_first() : m.favorites_previous()}
+            </Button>
+          )}
+          {hasNext && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                moving.current = true;
+                onNext();
+              }}
+              disabled={updating || loading || editing}
+              className={controlClass}
+            >
+              {m.favorites_next()}
+            </Button>
+          )}
         </div>
       ) : null}
     </div>
@@ -472,7 +479,6 @@ function FavoriteRow({
       if (document.activeElement === document.body) edit.current?.focus();
     }
   }, [busy, open]);
-  const selectId = useId();
   const noteId = useId();
   const note = draft?.trim() ? draft : null;
   useEffect(() => {
@@ -526,12 +532,14 @@ function FavoriteRow({
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             {selection && (
-              <div className="inline-flex items-center gap-2">
-                <Checkbox id={selectId} checked={selection.checked} disabled={busy} onCheckedChange={selection.toggle} />
-                <label htmlFor={selectId} className="inline-flex min-h-11 items-center text-sm sm:min-h-9">
-                  {m.favorites_batch_select({ number: selection.number })}
-                  <span className="sr-only"> {target ? title : m.favorites_content_unavailable()}</span>
-                </label>
+              <div className="inline-flex size-11 shrink-0 items-center justify-center">
+                <Checkbox
+                  className="after:-inset-3.5"
+                  aria-label={`${m.favorites_batch_select({ number: selection.number })} ${target ? title : m.favorites_content_unavailable()}`}
+                  checked={selection.checked}
+                  disabled={busy}
+                  onCheckedChange={selection.toggle}
+                />
               </div>
             )}
             {canUpdate ? (

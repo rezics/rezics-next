@@ -7,11 +7,7 @@ import { pageText } from '../features/pages/shared';
 import { collectionSharedMemberAddress } from '../subject/collection-return';
 import { subjectHref } from '../subject/subject-href';
 import { libraryTitleValue } from './title';
-import {
-  CollectionMemberDetails as CollectionSubjectDetails,
-  CollectionMemberViewerDetails,
-} from './collection-member-row';
-import { CoverCredit } from '../shell/cover-credit';
+import { CollectionMemberDetails as CollectionSubjectDetails } from './collection-member-row';
 import {
   collectionComparisonFacts,
   collectionComparisonHref,
@@ -20,7 +16,6 @@ import {
 import type { CollectionListPresentations } from './collection-presentation';
 import type { CollectionPositionScope } from './collection-public-reading/position';
 import type { CollectionMember } from './reads';
-import type { CollectionViewerProjection } from './collection-viewer/model';
 
 export type CollectionReadMember = {
   id?: string;
@@ -101,29 +96,6 @@ export function CollectionMemberNote({ note, heading: Heading = 'h4' }: { note: 
         {note}
       </p>
     </section>
-  );
-}
-
-export function CollectionMemberEvidence({
-  member,
-  viewerProjection,
-  collection,
-}: {
-  member: CollectionReadMember;
-  viewerProjection?: CollectionViewerProjection | undefined;
-  collection?: { builtinKind?: string | null } | undefined;
-}) {
-  return (
-    <>
-      {viewerProjection ? (
-        <CollectionMemberViewerDetails
-          member={member}
-          projection={viewerProjection}
-          liked={collection?.builtinKind === 'liked'}
-        />
-      ) : null}
-      <CoverCredit cover={member.subject?.cover} locale={getLocale()} />
-    </>
   );
 }
 

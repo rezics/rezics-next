@@ -66,7 +66,7 @@ test('Label-shelf table respects supported selected columns, assignment identity
       placeholder: { thumbhash: '3OcRJYB4d3h/iIeHeEh3eIhw+j3A', color: '#445566' },
       variants: [{ format: 'webp', width: 400 }],
       focalPoint: null,
-      credit: null,
+      credit: { rightsHolder: 'Shelf artist', license: 'CC-BY-4.0', obligations: ['cc:Attribution'] },
     },
   };
   const entries: LabelShelfEntry[] = [
@@ -174,8 +174,10 @@ test('Label-shelf table respects supported selected columns, assignment identity
       Array(2).fill(subjectHref({ id: subject.id, label: title }, 'en').href),
     );
 
-    for (const layout of ['list', 'grid'] as const) {
+    for (const layout of ['table', 'list', 'grid'] as const) {
       await render(entries, layout);
+      expect(host.textContent).not.toContain('Shelf artist');
+      expect(host.querySelector('[data-cover-credit]')).toBeNull();
       const titleLinks = [...host.querySelectorAll<HTMLAnchorElement>('a')].filter(
         (link) => link.textContent?.trim() === title,
       );

@@ -1,6 +1,5 @@
 import { fullDateTime } from '../threads/byline-time';
 import { Exposure } from '../kernel/exposure';
-import { RelativeTime } from './logs-relative-time';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -477,7 +476,6 @@ export function PublishedLogPageView({
           <span>
             {m.library_logs_session_state()} · {stateLabel(log.sessionState)}
           </span>
-          <RelativeTime value={log.publishedAt} />
         </div>
         {log.note ? (
           <div className="space-y-2 pt-2">
@@ -497,10 +495,9 @@ export function PublishedLogPageView({
           {log.completedAt ? <SnapshotTime label={m.library_logs_completed()} value={log.completedAt} /> : null}
           <SnapshotTime label={m.library_logs_published()} value={log.publishedAt} />
         </dl>
-        <p className="max-w-prose text-sm text-muted-foreground">{m.library_history_published_snapshot()}</p>
-        {isOwner ? (
-          <p className="max-w-prose text-sm text-muted-foreground">{m.library_journal_public_boundary()}</p>
-        ) : null}
+        <p className="max-w-prose text-sm text-muted-foreground">
+          {isOwner ? m.library_journal_public_boundary() : m.library_logs_description()}
+        </p>
       </section>
       {deleted ? (
         <section

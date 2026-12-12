@@ -140,7 +140,6 @@ function PublishLog({
         </h2>
       </LibraryDisclosureSummary>
       <p className="max-w-prose text-sm text-muted-foreground">{m.library_journal_public_boundary()}</p>
-      <p className="max-w-prose text-sm text-muted-foreground">{m.library_logs_description()}</p>
       {lifetime.publishedId ? (
         <p role="status">
           <Link

@@ -486,7 +486,7 @@ test('the mounted default Following composition retires viewer, cursor and row l
     const deniedA = loaded('A', null, 'A private title');
     deniedA.page = { signedIn: true, forbidden: true, follows: [], next: null };
     await settle(reads[0]!, deniedA);
-    expect(host.textContent).toContain(m.library_my_ratings_denied());
+    expect(host.textContent).toContain(m.public_account_denied());
     expect(host.textContent).not.toContain('A private title');
     expect(host.querySelector('[data-slot="list-row"], [data-slot="follow-control"]')).toBeNull();
     expect(
@@ -499,7 +499,7 @@ test('the mounted default Following composition retires viewer, cursor and row l
     await refresh();
     await settle(reads[1]!, loaded('A', null, 'A private title restored'));
     expect(host.textContent).toContain('A private title restored');
-    expect(host.textContent).not.toContain(m.library_my_ratings_denied());
+    expect(host.textContent).not.toContain(m.public_account_denied());
     await remove();
     const aRetry = writes[1]!;
     expect(aRetry.input).toBe(aRemoval.input);
@@ -853,7 +853,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
       await admitCurrentViewer();
       await tick();
     });
-    expect(host.textContent).toContain(m.library_my_ratings_denied());
+    expect(host.textContent).toContain(m.public_account_denied());
     await act(async () => {
       [...host.querySelectorAll<HTMLButtonElement>('button')]
         .find((button) => button.textContent === m.following_reading_refresh())!
@@ -861,7 +861,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
       await tick();
     });
     expect(reads).toHaveLength(1);
-    expect(host.textContent).toContain(m.library_my_ratings_denied());
+    expect(host.textContent).toContain(m.public_account_denied());
     expect(host.querySelector('[data-slot="empty-state"], [data-slot="follow-control"]')).toBeNull();
     const kindNavigation = [...host.querySelectorAll('nav')].find(
       (nav) => nav.getAttribute('aria-label') === m.following_kind_label(),
@@ -882,7 +882,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     });
     await refetch('A', 'terminal/page+');
     await settle(reads.at(-1)!, initialDenied);
-    expect(host.textContent).toContain(m.library_my_ratings_denied());
+    expect(host.textContent).toContain(m.public_account_denied());
     expect(host.textContent).not.toContain('Last visible row');
     expect(
       host.querySelector(
@@ -898,7 +898,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
       await tick();
     });
     await settle(reads.at(-1)!, initial);
-    expect(host.textContent).not.toContain(m.library_my_ratings_denied());
+    expect(host.textContent).not.toContain(m.public_account_denied());
     expect(host.textContent).toContain('Last visible row');
     const beforeRemoval = reads.length;
     await remove();
@@ -959,7 +959,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     expect(reads).toHaveLength(beforeRetirement + 1);
     const bRead = reads.at(-1)!;
     await settle(oldRead, { ...reset, page: initialDenied.page });
-    expect(host.textContent).not.toContain(m.library_my_ratings_denied());
+    expect(host.textContent).not.toContain(m.public_account_denied());
     await settle(oldRemoval, { ok: true, following: false });
     expectRetired();
     await settle(bRead, reset); // A reset is presentation metadata, never authority for another viewer.

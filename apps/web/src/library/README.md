@@ -57,7 +57,7 @@ have their own status and recovery. An owned collection window filled with saved
 through the owner directory.
 
 On a multi-item reading page with a first or next page link, **Page links** moves focus to the members navigation.
-It repeats the Collection title and explains which page the item positions refer to. Tab reaches the existing links
+Its accessible description gives the title and position scope. Tab reaches the existing links
 first, then **Back to list controls** returns to the first enabled reading control. Neither jump changes the address,
 selection, item return, sort or filter. Empty pages keep their existing recovery links without a skip control.
 
@@ -214,6 +214,11 @@ Collection shortcuts have their own loading and failure feedback. Retry reads on
 current viewer and address, keeping the shelf and pins in place. Show the Collection count only when both
 the shortcut read and summary are available.
 
+Personal and label shelves keep work creators beside the title across grid, list and table layouts. The linked
+Subject page owns the cover credit. A label shelf names the selection in its heading. Layout controls appear
+only when there are entries. First use puts guidance beside Browse and imports. Empty filtered shelves put
+the clear action beside the result.
+
 Continue follows the shelf. Layout and column changes retain the installed page, cursor and selection. Shared
 shelf primitives keep their existing interfaces. A shelf row omits absent progress, unknown type and missing
 personal scores. Keep a real zero on the same numeric scale as the Book page. A supplied progress session
@@ -341,9 +346,10 @@ cover the exact handoff, update and return, failure recovery, and viewer retirem
 
 # Library selection review
 
-The private shelf selects only the currently supplied rows, in visible selection order, up to the native UI cap of 100. The shared SelectionBar shows the exact count, keeps Review and Clear reachable, and places secondary actions in
-its phone menu. The review lists each selected title and exact subject identity, explains unavailable status access,
-and offers only status choices shared by the current selected profiles. Opening or returning from review retains the
+The private shelf selects only the currently supplied rows, in visible order, up to 100. The Select page button
+stays in place for keyboard focus. The shared SelectionBar announces the count, keeps Review and Clear reachable
+and places secondary actions in its phone menu. The review lists each selected title and exact subject identity,
+explains unavailable status access and offers only status choices shared by the selected profiles. Review retains the
 still-current selection and returns focus to its live launcher; a changed row identity, state, selection, session or
 route invalidates the review and suppresses focus restoration into a retired visit.
 
@@ -729,8 +735,10 @@ sign-out erasure before React publishes the replacement; returning to the same a
 ## Progress, reported periods and corrections
 
 A work can have several sessions on the same or different editions. Keep the supplied work, edition, current
-position and recording limits together. Starting another session leaves previous ones intact. Opening a change for
-review captures that session's operands and revision. Cancel from history returns to the change that opened review.
+position and recording limits together. Show missing historical meaning once alongside the recorded value.
+Details expose the exact mode and unit and explain restricted actions. Starting another session leaves previous
+ones intact. Opening a change for review captures that session's operands and revision. Cancel from history
+returns to the change that opened review.
 Cancel from the recording form restores the draft. The [October 31, 2026 BookWyrm study](../../../../docs/research/library-progress-structure-journey.md)
 informs the separate session and edition identities and the choice to publish a snapshot explicitly.
 

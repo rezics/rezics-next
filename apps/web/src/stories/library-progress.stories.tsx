@@ -227,7 +227,7 @@ export const UnknownUnitLongTitles: Story = {
     await canvas.findAllByText(m.library_progress_unit_unspecified());
     const details = canvasElement.querySelector<HTMLDetailsElement>('ol > li details')!;
     expect(details).not.toHaveAttribute('open');
-    expect(within(details).getByText(m.library_history_unavailable())).not.toBeVisible();
+    expect(within(details).getByText(m.library_progress_unit_unspecified())).not.toBeVisible();
     expect(details.querySelector('code')).not.toBeVisible();
     expect(details.querySelector('dt')?.textContent).toBe(
       `${m.library_progress_mode()} / ${m.library_progress_unit()}`,
@@ -245,7 +245,7 @@ export const UnknownUnitDetailsOpen: Story = {
     await userEvent.keyboard('{Enter}');
     expect(details).toHaveAttribute('open');
     expect(details.querySelector('code')).toBeVisible();
-    expect(within(details).getByText(m.library_history_unavailable())).toBeVisible();
+    expect(within(details).getByText(m.library_progress_unit_unspecified())).toBeVisible();
     expect(details.querySelector('code')?.textContent).toBe('cursor_position / chapter');
   },
 };

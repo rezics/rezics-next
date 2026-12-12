@@ -4,7 +4,6 @@ import { useConsolidationSelection } from './label-consolidation/selection';
 import { ShelfWorkContextView } from './shelf-work-context/view';
 import { Exposure, useOperation } from '../kernel/exposure';
 import { EntryRemoveForm } from './entry-undo';
-import { CoverCredit } from '../shell/cover-credit';
 import { CoverCard, CoverGrid, type CoverDensity } from '@rezics/ui/cover-card';
 import { ProgressRow } from '@rezics/ui/progress-row';
 import { Tombstone } from '@rezics/ui/tombstone';
@@ -334,13 +333,7 @@ function ShelfSelectionBar({
             {m.library_selection_page()}
           </Button>
         ) : null}
-        {!count ? (
-          <BulkLibraryRemovalAction controller={bulkRemoval} pending={controls.pending} />
-        ) : (
-          <span className="text-sm text-muted-foreground" role="status">
-            {m.library_selection_count({ count })}
-          </span>
-        )}
+        {!count ? <BulkLibraryRemovalAction controller={bulkRemoval} pending={controls.pending} /> : null}
       </div>
       {count ? (
         <SharedSelectionBar
@@ -367,11 +360,6 @@ function ShelfSelectionBar({
           }
           actions={
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              {eligible ? (
-                <Button variant="ghost" disabled={controls.selectionPending} onClick={controls.selectPage}>
-                  {m.library_selection_page()}
-                </Button>
-              ) : null}
               {pageOnly ? (
                 <>
                   <BulkLibraryRemovalAction controller={bulkRemoval} pending={controls.pending} />
@@ -495,7 +483,6 @@ function ShelfEntryIdentity({
       {includeType && entry.subject?.typeLabel && controls.type !== entry.subject.type ? (
         <span>{entry.subject.typeLabel}</span>
       ) : null}
-      <CoverCredit cover={entry.subject?.cover} locale={controls.locale} />
       <ShelfWorkContextView entry={entry} locale={controls.locale} isCurrent={controls.isCurrent} />
       <LibraryOwnScore
         subjectId={entry.subjectId}
@@ -1207,7 +1194,6 @@ function LabelShelfTiles({
                   <>
                     <ShelfSelectionControl label={title.text} selection={selectionForEntry} className="mx-auto w-fit" />
                     <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
-                    <CoverCredit cover={entry.subject?.cover} locale={locale} />
                   </>
                 }
                 {...(progress ? { progress } : {})}
@@ -1269,7 +1255,6 @@ function LabelShelfTiles({
                   <span>{entry.subject.typeLabel}</span>
                   {readingTrigger(entry)}
                   <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
-                  <CoverCredit cover={entry.subject?.cover} locale={locale} />
                 </>
               }
               {...(entry.state ? { status: entry.stateLabel ?? m.library_other() } : {})}
@@ -1330,7 +1315,6 @@ function LabelShelfTiles({
             {entryTitle.text}
           </a>
           <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
-          <CoverCredit cover={entry.subject?.cover} locale={locale} />
           {readingTrigger(entry)}
         </div>
       ) : (
