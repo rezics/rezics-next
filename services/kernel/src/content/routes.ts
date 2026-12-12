@@ -10,6 +10,8 @@ import {
   moderationDirectoryPageIssues,
 } from './moderation-directory-schemas.ts';
 import { locateThreadPost } from './post-location.ts';
+import { readDiscussionLists, setDiscussionList } from './discussion-lists.ts';
+import { DiscussionListCommandSchema, DiscussionListsSchema } from './discussion-list-schemas.ts';
 import { locateReplyTail } from './reply-tail.ts';
 import { FRONTIER_PAGE_SIZE, listThreadFrontiers, readThreadFrontier, setThreadFrontier } from './thread-read-frontier.ts';
 import { ThreadFrontierItemSchema, ThreadReadFrontierCommandSchema, ThreadReadFrontierSchema } from './thread-read-frontier-schemas.ts';
@@ -2092,6 +2094,68 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         );
         for (const anchor of page.anchors) session.record(sessionComponent(anchor));
         return page.value;
+      },
+    )
+    .get(
+      '/v1/me/discussion-lists',
+      {
+        query: t.Object({ slot: t.Optional(t.String({ pattern: '^[1-8]$' })) }, { additionalProperties: false }),
+        transform: ({ request }) => {
+          const slots = new URL(request.url).searchParams.getAll('slot');
+          if (slots.length > 1 || slots.some((value) => !/^[1-8]$/u.test(value)))
+            throw new ProblemError('invalid_request');
+        },
+        response: {
+          ...readFailures(),
+          200: withHeaders(DiscussionListsSchema, sessionHeader()),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+        },
+        detail: {
+          operationId: 'discussion_list.list',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'account:read',
+          security: writeSecurity,
+        },
+      },
+      async ({ query, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const slot = query.slot === undefined ? undefined : Number(query.slot);
+        const page = await contentOperation(() =>
+          admission.run('normal', job, () => readDiscussionLists(dependencies, actor, slot, job.deadline)),
+        );
+        session.record(sessionComponent(page.anchor));
+        return page.value;
+      },
+    )
+    .put(
+      '/v1/me/discussion-lists',
+      {
+        headers: commandHeaders(),
+        body: strictContentSchema(DiscussionListCommandSchema),
+        response: {
+          ...writeFailures(),
+          204: withHeaders(t.Void(), sessionHeader()),
+          409: problemSchema('conflict'),
+        },
+        detail: {
+          operationId: 'discussion_list.set',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'account:update',
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ body, actor, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const result = await contentOperation(() =>
+          admission.run('normal', job, () =>
+            setDiscussionList(dependencies, actor, body, requestContext(request, job.deadline, dependencies)),
+          ),
+        );
+        session.record(result);
+        set.status = 204;
       },
     )
     .get(

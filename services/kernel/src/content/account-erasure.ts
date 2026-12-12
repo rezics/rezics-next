@@ -160,6 +160,7 @@ async function assertFinalProof(pool: Pool, storage: MediaStorage, accountId: st
           EXISTS(SELECT 1 FROM content.favorite WHERE route=$1 AND account_id=$2) OR
           EXISTS(SELECT 1 FROM content.thread_reading_position WHERE route=$1 AND account_id=$2) OR
           EXISTS(SELECT 1 FROM content.thread_read_frontier WHERE route=$1 AND account_id=$2) OR
+          EXISTS(SELECT 1 FROM content.discussion_list WHERE route=$1 AND account_id=$2) OR
           EXISTS(SELECT 1 FROM content.party_locator WHERE route=$1 AND account_id=$2 AND kind <> 'decision')
           AS found`,
         [home, accountId],

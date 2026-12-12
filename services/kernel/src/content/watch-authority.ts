@@ -118,7 +118,7 @@ export function watchReceipt(actor: Actor, kind: string, key: string, input: unk
 /** Enroll private receipt/event copies in the existing account erasure protocol. */
 export async function declareWatchHistory(
   tx: CommandTransaction,
-  kind: 'content.board.watch' | 'content.watch.remove' | 'content.thread.read_frontier.set',
+  kind: 'content.board.watch' | 'content.watch.remove' | 'content.thread.read_frontier.set' | 'content.discussion_list.set',
   owner: ReturnType<typeof watchOwner>,
   changed: boolean,
 ) {

@@ -91,7 +91,10 @@ async function selectRanges(deps: WatchDependencies, rows: readonly ReadingRow[]
         const partition = anchors.get(partitionOf(marks[i]!.route))!;
         const keys = selected.rows.filter((item) => item.thread_id === threadId);
         const nextKey = keys.length > windowSize ? keys[windowSize - 1]! : null;
-        const ids = keys.slice(0, windowSize).filter((item) => item.id !== item.opening).map((item) => item.id);
+        const ids = keys
+          .slice(0, windowSize)
+          .filter((item) => item.id !== item.opening)
+          .map((item) => item.id);
         return { threadId, epoch: partition.epoch, ids, nextKey, row };
       });
     },
@@ -165,33 +168,49 @@ export async function listThreadFrontiers(
   let epoch: number | undefined;
   if (cursor !== undefined) {
     const decoded = await decodeListCursor(deps.tokens, binding, cursor, deps.clock());
-    if (!decoded.ok || decoded.after.length !== 1 || typeof decoded.after[0] !== 'string' || routeOf(decoded.after[0]) === null)
+    if (
+      !decoded.ok ||
+      decoded.after.length !== 1 ||
+      typeof decoded.after[0] !== 'string' ||
+      routeOf(decoded.after[0]) === null
+    )
       throw new ProblemError('invalid_cursor');
     after = decoded.after[0];
     epoch = decoded.epoch;
   }
-  const select = () => snapshot(deps, owner.id, { deadline }, async (client) => {
-    const result = await client.query<ReadingRow>(
-      `SELECT thread_id, post_id, include_post, version FROM content.thread_read_frontier
+  const select = () =>
+    snapshot(deps, owner.id, { deadline }, async (client) => {
+      const result = await client.query<ReadingRow>(
+        `SELECT thread_id, post_id, include_post, version FROM content.thread_read_frontier
         WHERE route=$1 AND account_id=$2 AND thread_id>$3::uuid
         ORDER BY thread_id LIMIT $4`,
-      [owner.route, owner.id, after, FRONTIER_PAGE_SIZE + 1],
-    );
-    return result.rows;
-  });
+        [owner.route, owner.id, after, FRONTIER_PAGE_SIZE + 1],
+      );
+      return result.rows;
+    });
   const initial = await select();
   if (epoch !== undefined && initial.anchor.epoch !== epoch) throw new ProblemError('invalid_cursor');
   const page = initial.value.slice(0, FRONTIER_PAGE_SIZE);
   const { items, anchors } = await locate(deps, page, { actor, deadline });
   const final = await select();
   if (initial.anchor.epoch !== final.anchor.epoch) throw new ProblemError('partition_unavailable');
-  if (initial.value.length !== final.value.length || initial.value.some((row, index) => {
-    const now = final.value[index];
-    return row.thread_id !== now?.thread_id || row.version !== now.version;
-  })) throw new ProblemError('dependency_unavailable');
-  const next = final.value.length > FRONTIER_PAGE_SIZE
-    ? await encodeListCursor(deps.tokens, binding, { epoch: final.anchor.epoch, after: [page.at(-1)!.thread_id] }, deps.clock())
-    : null;
+  if (
+    initial.value.length !== final.value.length ||
+    initial.value.some((row, index) => {
+      const now = final.value[index];
+      return row.thread_id !== now?.thread_id || row.version !== now.version;
+    })
+  )
+    throw new ProblemError('dependency_unavailable');
+  const next =
+    final.value.length > FRONTIER_PAGE_SIZE
+      ? await encodeListCursor(
+          deps.tokens,
+          binding,
+          { epoch: final.anchor.epoch, after: [page.at(-1)!.thread_id] },
+          deps.clock(),
+        )
+      : null;
   await requireWatchOwner(deps, actor, deadline, owner.id);
   await requireCurrentWatchSession(deps, actor, owner.route, owner.id, deadline);
   return { value: { items, next }, anchors: [final.anchor, ...anchors] };
@@ -272,7 +291,10 @@ export async function setThreadFrontier(
       await declareWatchHistory(tx, kind, owner, changed);
       if (!changed) return noEffect(null);
       if (!mark) {
-        await tx.query('DELETE FROM content.thread_read_frontier WHERE route=$1 AND account_id=$2 AND thread_id=$3', key);
+        await tx.query(
+          'DELETE FROM content.thread_read_frontier WHERE route=$1 AND account_id=$2 AND thread_id=$3',
+          key,
+        );
       } else {
         await tx.query(
           `INSERT INTO content.thread_read_frontier (route, account_id, thread_id, post_id, include_post, version)

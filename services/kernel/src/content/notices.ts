@@ -550,7 +550,17 @@ export async function eraseAccountNoticesPage(
         [route, accountId, 50 - positions],
       );
       const removed = positions + (frontiers.rowCount ?? 0);
-      const found = removed + (await deleteAccountConversationMutes(client, route, accountId, 50 - removed));
+      const lists = await client.query(
+        `WITH page AS MATERIALIZED (
+          SELECT slot FROM content.discussion_list
+          WHERE route=$1 AND account_id=$2 ORDER BY slot LIMIT $3 FOR UPDATE
+        )
+        DELETE FROM content.discussion_list AS list USING page
+        WHERE list.route=$1 AND list.account_id=$2 AND list.slot=page.slot`,
+        [route, accountId, 50 - removed],
+      );
+      const total = removed + (lists.rowCount ?? 0);
+      const found = total + (await deleteAccountConversationMutes(client, route, accountId, 50 - total));
       return { found, pending: found === 50 ? 1 : 0, next: found === 50 ? JSON.stringify(cursor) : null };
     }
     if (cursor.stage === 'board-watches') {
