@@ -16,6 +16,7 @@ import {
   factChanged,
   factHolder,
   factLocked,
+  includedChanges,
   sealFacts,
   sendFacts,
   type ChangedSetReview,
@@ -23,9 +24,8 @@ import {
   type FactsCurrent,
   type FactsTransport,
 } from './subject-facts';
-import { type EditorRead, type StatementInput } from './statement-editor';
+import { correctionProposalAvailability, type EditorRead, type StatementInput } from './statement-editor';
 import {
-  beginClassificationDraftReturn,
   claimClassificationReturn,
   classificationCreateHref,
   classificationCreatedTypeAdmitted,
@@ -36,7 +36,6 @@ import {
   createClassificationCreateHandoff,
   currentEditorReturnPath,
   discardClassificationCreateHandoff,
-  readClassificationCreateHandoff,
   restoreClassificationDrafts,
   snapshotClassificationDrafts,
   type CreatedClassificationIdentity,
@@ -100,6 +99,7 @@ export type CharacterClassificationProps = {
   onDraft?: (draft: FactDraft | undefined) => void;
   parentBusy?: boolean;
   reviewChangedSet?: boolean;
+  requireProfileAdvice?: boolean;
   onReuse?: (index: number) => void;
   focusReference?: { index: number; nonce: number } | undefined;
   onReadCurrent?: () => void;
@@ -152,6 +152,7 @@ const CharacterClassificationSet = catalogueEditor(CharacterClassificationSetLiv
 function CharacterClassificationSetLive({
   properties,
   read,
+  requireProfileAdvice,
   locale,
   search,
   transport,
@@ -229,6 +230,8 @@ function CharacterClassificationSetLive({
   }, [handoffToken, handoffReader, handoffReaderLive, lifetime, subjectId]);
   const current: FactsCurrent = overlay && overlay.ok ? overlay : read;
   const readFailed = overlay != null && !overlay.ok;
+  const proposal = requireProfileAdvice ? correctionProposalAvailability(current.actions) : 'allowed';
+  const blocked = proposal !== 'allowed' && includedChanges(drafts).some((draft) => !draft.command);
   const admitted = new Set(properties.filter((property) => classificationAdmitted(current, property)));
   const fingerprint = changedSetFingerprint(drafts);
   const nextReview = advanceChangedSetReview(changedReview, fingerprint);
@@ -249,6 +252,7 @@ function CharacterClassificationSetLive({
     wasVisible.current = visible;
     running.current = false;
     setBusy(false);
+    if (!visible && requireProfileAdvice) setOverlay(null);
     if (!visible)
       setDrafts((previous) =>
         previous.map((draft) =>
@@ -283,7 +287,7 @@ function CharacterClassificationSetLive({
     if (focusable) openHolder(focusable);
   }
   async function confirm() {
-    if (!lifetime.active() || running.current) return;
+    if (!lifetime.active() || running.current || blocked) return;
     if (
       !classificationConfirmable({
         drafts,
@@ -482,6 +486,7 @@ function CharacterClassificationSetLive({
       })}
       <ClassificationReviewWorkspace
         drafts={drafts}
+        proposalBlocked={blocked ? proposal : undefined}
         read={current}
         locale={locale}
         changedReview={changedReview}

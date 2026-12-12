@@ -196,23 +196,20 @@ function FavoriteRow({
   const [removing, setRemoving] = useState(false);
   const remove = useRef<HTMLButtonElement>(null);
   const edit = useRef<HTMLButtonElement>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  const open = canUpdate && draft !== null;
   const saved = useRef(false);
   useEffect(() => {
-    if (!busy && saved.current) {
+    if (!busy && !open && saved.current) {
       saved.current = false;
       if (document.activeElement === document.body) edit.current?.focus();
     }
-  }, [busy, entry.note]);
+  }, [busy, open]);
   const noteId = useId();
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(entry.note ?? '');
-  const note = draft.trim() ? draft : null;
+  const note = draft?.trim() ? draft : null;
   useEffect(() => {
     if (!canRemove) setRemoving(false);
-    if (!canUpdate) {
-      setOpen(false);
-      setDraft('');
-    }
+    if (!canUpdate) setDraft(null);
   }, [canUpdate, canRemove]);
   const target = entry.target;
   const Icon = !target ? Unlink : target.postId ? MessageCircle : MessagesSquare;
@@ -246,19 +243,16 @@ function FavoriteRow({
           {!manual && ' UTC'}
         </p>
       </div>
-      {entry.note === null || (open && canUpdate) ? null : (
+      {entry.note === null || open ? null : (
         <p className="ms-7 border-s-2 ps-3 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">{entry.note}</p>
       )}
       {(canUpdate || canRemove) && (
         <Collapsible
           className="sm:ms-5"
-          open={open && canUpdate}
+          open={open}
           onOpenChange={(next) => {
-            if (next) {
-              setDraft(entry.note ?? '');
-              setRemoving(false);
-            }
-            setOpen(next);
+            if (next) setRemoving(false);
+            setDraft(next ? (entry.note ?? '') : null);
           }}
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -328,7 +322,8 @@ function FavoriteRow({
               </Button>
             </div>
           )}
-          {canUpdate ? (
+          {/* Retire the draft with the edit session, before the saved note returns to the row. */}
+          {open ? (
             <CollapsibleContent className="pt-3">
               <form
                 className="max-w-xl space-y-2"
@@ -337,7 +332,7 @@ function FavoriteRow({
                   if (busy) return;
                   onCommand({ kind: 'annotate', id: entry.id, note }, () => {
                     saved.current = true;
-                    setOpen(false);
+                    setDraft(null);
                   });
                 }}
               >
@@ -361,7 +356,7 @@ function FavoriteRow({
                   disabled={busy}
                   className={controlClass}
                   onClick={() => {
-                    setOpen(false);
+                    setDraft(null);
                     edit.current?.focus();
                   }}
                 >

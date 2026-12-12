@@ -1,6 +1,5 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import type { FilterDocument } from '@rezics/filter';
 import {
   collectionFacetRequest,
   loadCollectionFacetValues,
@@ -23,6 +22,8 @@ import { readSavedFilterReview, type SavedFilterReviewPage } from './read';
 import { Button } from '@rezics/ui/shadcn/button';
 
 export type SavedFilterReviewScope = {
+  /** Supplied only when this result page admits rule editing. */
+  editResultsHref?: string | undefined;
   id: string;
   title: string;
   ownerId: string;
@@ -307,7 +308,7 @@ export function SavedFilterReviewPanel({
   }
 
   async function loadValues(page: Extract<SavedFilterReviewPage, { state: 'ready' }>, origin: HTMLElement) {
-    if (!authorized) return;
+    if (!authorized || !page.rule.filter) return;
     captureInteractionIntent('read', 'values', origin);
     const sequence = ++valueSequence.current;
     const labels = emptyLabels();
@@ -491,6 +492,7 @@ export function SavedFilterReviewPanel({
           ) : null}
           {shown.phase === 'ready' ? (
             <ReviewContent
+              editResultsHref={authorized ? scope.editResultsHref : undefined}
               page={shown.page}
               labels={shownValues.labels}
               values={shownValues}
@@ -506,6 +508,7 @@ export function SavedFilterReviewPanel({
 }
 
 function ReviewContent({
+  editResultsHref,
   page,
   labels,
   values,
@@ -513,6 +516,7 @@ function ReviewContent({
   onRefresh,
   valueStatusRef,
 }: {
+  editResultsHref: string | undefined;
   page: Extract<SavedFilterReviewPage, { state: 'ready' }>;
   labels: Record<string, Record<string, Record<string, string>>>;
   values: ValueState;
@@ -521,8 +525,9 @@ function ReviewContent({
   valueStatusRef: Ref<HTMLDivElement>;
 }) {
   const locale = getLocale();
-  const tree = savedFilterReviewTree(page.rule.filter, page.accepted, page.current, locale);
-  const valueType = savedFilterFacetType(page.rule.filter, page.accepted.metadata);
+  const { filter, geo, sort } = page.rule;
+  const tree = filter ? savedFilterReviewTree(filter, page.accepted, page.current, locale) : null;
+  const valueType = filter && savedFilterFacetType(filter, page.accepted.metadata);
   const valueButtonLabel =
     values.phase === 'idle' || values.phase === 'no-scope'
       ? m.saved_filter_review_value_labels()
@@ -530,10 +535,18 @@ function ReviewContent({
   return (
     <div className="min-w-0 space-y-4">
       <div className="min-w-0 space-y-4">
-        <div className="min-w-0 space-y-3">
-          <h4 className="font-semibold">{m.saved_filter_review_operands()}</h4>
-          <ul className="min-w-0 space-y-3">{renderReviewTree(tree, labels, locale)}</ul>
-        </div>
+        {geo ? (
+          <div className="min-w-0 space-y-2">
+            <h4 className="font-semibold">{m.search_input_field_geo()}</h4>
+            <p>{sort === 'distance' ? m.library_rule_sort_distance() : m.library_rule_sort()}</p>
+          </div>
+        ) : null}
+        {tree ? (
+          <div className="min-w-0 space-y-3">
+            <h4 className="font-semibold">{m.saved_filter_review_operands()}</h4>
+            <ul className="min-w-0 space-y-3">{renderReviewTree(tree, labels, locale)}</ul>
+          </div>
+        ) : null}
         {page.accepted.state !== 'ready' ? (
           <div role="status" className="space-y-2">
             <p>{m.saved_filter_review_accepted_unavailable()}</p>
@@ -570,31 +583,36 @@ function ReviewContent({
           ) : null}
         </dl>
         <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-xs">
-          {JSON.stringify(page.rule.filter, null, 2)}
+          {JSON.stringify(geo ? { filter, geo, sort } : filter, null, 2)}
         </pre>
       </details>
-      <div className="min-w-0 space-y-2 border-t border-border pt-3">
-        <p className="text-sm text-muted-foreground">{m.saved_filter_review_value_help()}</p>
-        {!valueType ? <p role="status">{m.saved_filter_review_value_labels_no_scope()}</p> : null}
-        <Button
-          type="button"
-          variant="outline"
-          className={reviewButtonClass}
-          disabled={values.phase === 'loading' || !valueType || page.current.state !== 'ready'}
-          onClick={(event) => onReadValues(event.currentTarget)}
-        >
-          {values.phase === 'loading' ? m.saved_filter_review_value_labels_loading() : valueButtonLabel}
-        </Button>
-        <ValueStatus values={values} targetRef={valueStatusRef} />
-      </div>
-      <div className="space-y-2 border-t border-border pt-3">
-        <p className="text-sm text-muted-foreground">{m.saved_filter_review_edit_help()}</p>
-        <RuleEditLink
-          collection={{ id: page.id, curatorAccountId: page.viewerId, membershipKind: 'dynamic' }}
-          viewerId={page.viewerId}
-          allowed
-        />
-      </div>
+      {filter ? (
+        <div className="min-w-0 space-y-2 border-t border-border pt-3">
+          <p className="text-sm text-muted-foreground">{m.saved_filter_review_value_help()}</p>
+          {!valueType ? <p role="status">{m.saved_filter_review_value_labels_no_scope()}</p> : null}
+          <Button
+            type="button"
+            variant="outline"
+            className={reviewButtonClass}
+            disabled={values.phase === 'loading' || !valueType || page.current.state !== 'ready'}
+            onClick={(event) => onReadValues(event.currentTarget)}
+          >
+            {values.phase === 'loading' ? m.saved_filter_review_value_labels_loading() : valueButtonLabel}
+          </Button>
+          <ValueStatus values={values} targetRef={valueStatusRef} />
+        </div>
+      ) : null}
+      {editResultsHref ? (
+        <div className="space-y-2 border-t border-border pt-3">
+          <p className="text-sm text-muted-foreground">{m.saved_filter_review_edit_help()}</p>
+          <RuleEditLink
+            collection={{ id: page.id, curatorAccountId: page.viewerId, membershipKind: 'dynamic' }}
+            viewerId={page.viewerId}
+            allowed
+            resultsHref={editResultsHref}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

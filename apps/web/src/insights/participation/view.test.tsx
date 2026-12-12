@@ -56,6 +56,21 @@ test('the selected period opens only its exact discussions and retains the valid
   expect(show(page, filters, true)).toContain(row.title);
 });
 
+test('comparison bars share one scale and never imply a total for missing dates or partial pages', () => {
+  const second = { ...row, id: '01934567-80ac-7e78-9161-000000000113', pinned: false };
+  const earlier = { ...second, id: '01934567-80ac-7e78-9161-000000000114', publishedAt: '2026-12-01T10:00:00Z' };
+  const complete = { ...page, discussions: [row, second, earlier] };
+  const widths = (result: Observation, period = filters) =>
+    [...show(result, period).matchAll(/style="width:(\d+)%"/g)].map((match) => match[1]);
+  expect(widths(complete)).toEqual(['100', '50']);
+  expect(widths(complete, { ...filters, window: 'previous' })).toEqual(['100', '50']);
+  expect(widths(complete, { ...filters, days: '28' })).toEqual(['100', '0']);
+  expect(widths({ ...complete, discussions: [] })).toEqual([]);
+  expect(widths({ ...complete, missingDates: true })).toEqual([]);
+  expect(widths({ ...complete, next: 'more' })).toEqual([]);
+  expect(widths({ ...complete, selection: { ...selection, cursor: 'more' } })).toEqual([]);
+});
+
 test('sparse, empty, undated and final continuation pages never confuse lower bounds with a complete count', () => {
   const sparse = show({ ...page, discussions: [], next: 'more' });
   expect(sparse).toContain(m.rw_activity_partial());

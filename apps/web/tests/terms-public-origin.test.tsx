@@ -264,6 +264,21 @@ test('mounted public entry and menu gate the production Terms session until a de
     expect(termsReads).toHaveLength(readsAfterA);
     await navigate(directHref);
     await waitFor(() => expect(termsReads.length).toBeGreaterThan(readsAfterA));
+
+    await act(async () => {
+      client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
+    });
+    const signIn = await within(host).findByRole('link', { name: m.account_sign_in() });
+    const resume = new URL(signIn.getAttribute('href')!, window.location.origin).searchParams.get('return_to');
+    expect(resume).toBeTruthy();
+    const destination = new URL(resume!, window.location.origin);
+    expect(destination.pathname).toContain(`/subjects/${id}/`);
+    expect(destination.pathname.endsWith('/terms')).toBe(true);
+    expect(parseTermsPublicVisit(destination.search, id, locale)).toEqual({ kind: 'origin', origin: observed });
+    expect(host.querySelector<HTMLButtonElement>('form button[type="submit"]')?.disabled).toBe(true);
+    expect(within(host).getByRole('textbox', { name: m.catalogue_terms_new_language() }).hasAttribute('disabled')).toBe(
+      true,
+    );
   } finally {
     await act(async () => root.unmount());
     client.clear();

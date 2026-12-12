@@ -49,6 +49,8 @@ function render(
 
 async function collectionsReady(context: { canvasElement: HTMLElement }) {
   await libraryHeadingReady(context, m.library_collections_heading);
+  const main = within(context.canvasElement).getByRole('main');
+  await waitFor(() => expect(main.querySelector('[data-collections-list-region]')).toBeVisible());
   await openPinManager(context.canvasElement);
 }
 
@@ -78,11 +80,13 @@ export const NoCollections: Story = {
   render: () => render('none'),
   play: async (context) => {
     await collectionsReady(context);
-    await expect(within(context.canvasElement).getByText(m.library_collections_empty())).toBeVisible();
-    await expect(await within(context.canvasElement).findByText(m.library_collections_start())).toBeVisible();
-    await expect(
-      await within(context.canvasElement).findByRole('link', { name: m.library_collection_new() }),
-    ).toHaveAttribute('href', `/${getLocale()}/collections/new`);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    await expect(main.getByRole('heading', { name: m.library_collections_empty() })).toBeVisible();
+    await expect(await main.findByText(m.library_collections_start())).toBeVisible();
+    await expect(main.queryByRole('combobox', { name: m.library_layout() })).toBeNull();
+    const create = main.getByRole('link', { name: m.library_collection_new() });
+    await expect(create).toBeVisible();
+    await expect(create).toHaveAttribute('href', `/${getLocale()}/collections/new`);
   },
 };
 
@@ -471,9 +475,22 @@ export const SelectorOpen: Story = {
     render('many', pagePaths['library-entries'], { pinCount: 1, builtins: 'everything-liked', collectionCount: 2 }),
   play: async (context) => {
     await pageReady(context);
+    await waitFor(() =>
+      expect(
+        context.canvasElement.querySelector('[data-library-navigation][data-collections-state="loaded"]'),
+      ).toBeVisible(),
+    );
     const menu = await openLibraryMenu(context.canvasElement, m.library_nav_tracked_entries());
-    await expect(await within(menu).findByRole('link', { name: 'Books I come back to' })).toBeVisible();
+    const target = collectionRecording.collection;
+    const destination = await within(menu).findByRole('link', { name: target.title });
+    await expect(destination).toBeVisible();
+    await expect(destination).toHaveAttribute('href', `/${getLocale()}/collections/${target.id}`);
     const shortcuts = phoneLibrary() ? menu : context.canvasElement;
+    const pin = collectionsRecording.collections[0]!;
+    await expect(within(shortcuts).getByRole('link', { name: pin.title })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/collections/${pin.id}`,
+    );
     await expect(within(shortcuts).getByRole('link', { name: m.library_dynamic_everything() })).toBeVisible();
     await expect(within(shortcuts).getByRole('link', { name: m.library_dynamic_liked() })).toBeVisible();
   },
@@ -614,9 +631,9 @@ export const HealthyPinsCollectionsRecovery: Story = {
       collectionsUnavailable: true,
     }),
   play: async (context) => {
-    await collectionsReady(context);
+    await libraryHeadingReady(context, m.library_collections_heading);
     const main = within(within(context.canvasElement).getByRole('main'));
-    await expect(main.getAllByText(m.library_collections_unavailable(), { exact: true })).toHaveLength(1);
+    await expect(await main.findAllByText(m.library_collections_unavailable(), { exact: true })).toHaveLength(1);
     await expect(main.queryByText(m.library_pin_read_failed())).toBeNull();
     const retry = main.getByRole('button', { name: m.library_collections_retry() });
     const navigation = await libraryShortcuts(context.canvasElement, m.library_nav_all_collections());

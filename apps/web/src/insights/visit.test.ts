@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { QueryClient } from '@tanstack/react-query';
 import { privateReaderFingerprint } from '../moderation/private-reader-origin';
-import { observeInsights } from './visit';
+import { observeInsights, sameInsightsSource } from './visit';
 import type { Response, Scope, Version } from './contract';
 
 const account = '01934567-80ac-7e78-9161-000000000111';
@@ -52,4 +52,20 @@ test('a discarded route cannot recover a late opaque page', async () => {
   const response = observeInsights(client, scope, async () => ({ readerOrigin, result }), controller.signal);
   controller.abort();
   await expect(response).rejects.toThrow();
+});
+
+test('period navigation keeps the visit while a different book, version or Realm retires it', () => {
+  const studio = { pathname: '/insights/studio', searchStr: '?catalogueId=' + book };
+  const longer = { ...studio, searchStr: '?days=28&catalogueId=' + book };
+  const realm = { pathname: '/insights/realms/' + account, searchStr: '?days=7' };
+  expect(sameInsightsSource(studio, longer)).toBe(true);
+  expect(sameInsightsSource(longer, studio)).toBe(true);
+  expect(sameInsightsSource(realm, { ...realm, searchStr: '?days=28' })).toBe(true);
+  expect(sameInsightsSource(realm, { ...realm, pathname: '/insights/realms/' + book })).toBe(false);
+  expect(sameInsightsSource(studio, { ...studio, searchStr: '?catalogueId=' + account })).toBe(false);
+  expect(sameInsightsSource(studio, { ...studio, searchStr: studio.searchStr + '&revisionId=' + revision })).toBe(
+    false,
+  );
+  expect(sameInsightsSource(studio, realm)).toBe(false);
+  expect(sameInsightsSource(undefined, studio)).toBe(false);
 });

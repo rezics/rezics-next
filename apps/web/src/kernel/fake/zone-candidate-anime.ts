@@ -130,21 +130,21 @@ function searchHit(item: AnimeCandidateSubject) {
     facts.push({
       property: 'schema:duration',
       label: { en: 'Runtime' },
-      value: { kind: 'quantity', amount: item.minutes, unit: 'min' },
+      value: { kind: 'quantity', amount: String(item.minutes), unit: 'min' },
       source,
     });
   } else if (item.state !== 'upcoming') {
     facts.push({
       property: 'schema:numberOfEpisodes',
       label: { en: item.state === 'airing' ? 'Aired' : 'Episodes' },
-      value: { kind: 'quantity', amount: item.episodes, unit: 'episodes' },
+      value: { kind: 'quantity', amount: String(item.episodes), unit: 'episodes' },
       source,
     });
     if (item.state === 'airing' && item.scheduledEpisodes !== undefined) {
       facts.push({
         property: 'schema:numberOfEpisodes',
         label: { en: 'Scheduled' },
-        value: { kind: 'quantity', amount: item.scheduledEpisodes, unit: 'episodes' },
+        value: { kind: 'quantity', amount: String(item.scheduledEpisodes), unit: 'episodes' },
         source,
       });
     }

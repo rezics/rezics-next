@@ -45,7 +45,7 @@ test('case references preserve their exact scoped report queue', () => {
   expect(workbenchCaseHref(report.id, input)).toContain('boardId=board%2Fone');
   expect(workbenchCaseHref(report.id, input)).toContain('thread=thread-1');
   expect(workbenchCaseQueueHref(input)).toBe(
-    '/moderation/workbench?queue=reports&board=board%2Fone&targetKind=post&order=oldest&cursor=cursor+one',
+    '/moderation/workbench?queue=reports&place=board%2Fone&targetKind=post&order=oldest&cursor=cursor+one',
   );
   expect(parseWorkbenchCaseSearch({ boardId: 'board-1', targetKind: 'subject' })).toBeNull();
 });
@@ -65,7 +65,8 @@ test('one board case shows the report, exact revision, current target and native
       report: result.report,
       target: result.target,
       revision: result.revision,
-      queueHref: '/moderation/workbench?queue=reports&board=board-1',
+      actionAdvice: { dismiss: true, takeDown: false },
+      queueHref: '/moderation/workbench?queue=reports&place=board-1',
       isCurrent: () => true,
       register: () => () => {},
       onAction: async () => ({ ok: true }),
@@ -76,9 +77,16 @@ test('one board case shows the report, exact revision, current target and native
   expect(markup).toContain(m.moderation_current_target_label());
   expect(markup).toContain('Independently readable current target.');
   expect(markup).toContain('Reporter evidence available to this case.');
-  expect(markup).toContain('href="/moderation/workbench?queue=reports&amp;board=board-1"');
+  expect(markup).toContain('href="/moderation/workbench?queue=reports&amp;place=board-1"');
   expect(markup).toContain('report-1');
   expect(markup).toContain(m.moderation_queue_post());
+  expect(markup).toContain(m.moderation_queue_review());
+  expect(markup).not.toContain('<textarea');
+  expect(markup.indexOf(report.evidence!)).toBeLessThan(markup.indexOf('The exact reported revision.'));
+  expect(markup.indexOf('Independently readable current target.')).toBeLessThan(
+    markup.indexOf(m.moderation_queue_review()),
+  );
+  expect(markup.split(m.moderation_current_target_label())).toHaveLength(2);
 });
 
 test('a missing or subject report cannot be shown as a board target case', () => {
@@ -88,3 +96,28 @@ test('a missing or subject report cannot be shown as a board target case', () =>
   const subject = { ...report, target: { kind: 'subject', id: 'subject-1' } } as unknown as Report;
   expect(workbenchCaseFromPage({ ...base, reports: [subject] }, subject.id).state).toBe('unavailable');
 });
+
+test.each([undefined, { dismiss: false, takeDown: false }])(
+  'a withheld body stays absent and no review is granted by %j',
+  (advice) => {
+    const markup = renderToStaticMarkup(
+      createElement(WorkbenchCaseDetail, {
+        report,
+        target: { ...target, value: null },
+        revision,
+        reportedRevisionState: 'withheld',
+        currentState: 'taken-down',
+        ...(advice ? { actionAdvice: advice } : {}),
+        queueHref: '/moderation/workbench?place=board-1',
+        isCurrent: () => true,
+        register: () => () => {},
+        onAction: async () => ({ ok: true }),
+      }),
+    );
+    expect(markup).toContain(m.moderation_target_withheld());
+    expect(markup).toContain(m.moderation_target_taken_down());
+    expect(markup).not.toContain('The exact reported revision.');
+    expect(markup).not.toContain(m.moderation_queue_review());
+    expect(markup).not.toContain('<textarea');
+  },
+);

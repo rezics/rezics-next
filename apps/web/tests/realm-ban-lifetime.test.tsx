@@ -191,6 +191,7 @@ const click = (label: string) =>
 async function edit(tag: 'input' | 'textarea', value: string) {
   const element = host.querySelector(tag)!;
   expect(element).not.toBeNull();
+  element.closest('details')!.open = true;
   await act(async () => {
     const prototype = tag === 'input' ? window.HTMLInputElement.prototype : window.HTMLTextAreaElement.prototype;
     Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(element, value);
@@ -596,8 +597,11 @@ test('Default Realm ban management retains original reader and command lifetime 
   expect(writes.at(-1)!.request.method).toBe('DELETE');
   await settle(writes.at(-1)!, new Response(null, { status: 204 }));
   await list(lists.at(-1), [], null);
-  expect(host.textContent).toContain(m.realm_bans_lifted());
-  expect(host.textContent).not.toContain(m.realm_bans_removal_pending());
+  expect(host.textContent).toContain(m.realm_bans_empty());
+  expect(host.textContent).toContain(m.realm_bans_details_lifted_heading());
+  expect(host.textContent).not.toContain(m.realm_bans_lifted());
+  expect(host.textContent).toContain(m.realm_bans_removal_pending());
+  expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]')).toHaveLength(2);
 
   // Current native permission results remain authoritative, including role-required409.
   for (const denial of ['role-required', 'forbidden', 'closed', 'signed-out'] as const) {
@@ -626,7 +630,13 @@ test('Default Realm ban management retains original reader and command lifetime 
             : m.realm_bans_signed_out();
     expect(host.textContent).toContain(text);
     if (denial === 'role-required') expect(host.querySelector('input')?.value).toBe('@river');
-    else expect(host.querySelector('textarea')).toBeNull();
+    else {
+      expect(host.querySelector('form, summary, textarea, [data-slot="realm-ban-outcome"]')).toBeNull();
+      expect(host.querySelector('[role="alert"]')?.textContent).toBe(text);
+      expect(host.textContent?.split(text)).toHaveLength(2);
+      expect(host.textContent).not.toContain(account.displayName);
+      expect(host.textContent).not.toContain('Private command reason');
+    }
     expect(host.textContent).not.toContain(m.realm_bans_write_unavailable());
   }
 

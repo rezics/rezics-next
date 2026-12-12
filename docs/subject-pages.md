@@ -1085,6 +1085,13 @@ companion page starts reads after browser session preparation. It follows the na
 opaque continuation unchanged, including an empty page with another continuation. The current public subject
 read supplies its identity, title and return address; it is independent of the authorized revisions read.
 
+The adoption filter sits above the revisions it affects. A single explanation follows its revision in reading
+order and sits alongside it when space allows. Filtering out the selected revision hides its explanation. Clearing
+the filter restores that selection without another request. A return from correction, Terms or candidate review
+uses the saved revision and bounded history once, for the same Subject, reader and locale. The handoff must match
+the current operation and its exact operands. A missing return explains the lost context without granting access
+to history or preselecting an assertion.
+
 Choosing a revision clears any previous detail and asks the same session BFF for its safe explanation. A failed
 detail read preserves the revision list and selection and offers an exact retry. Missing or concealed detail has
 one neutral state. A current subject refusal clears the page. No historical value, source input or current value
@@ -1121,8 +1128,19 @@ The Character and Work visits use only their selected current native windows. Re
 
 The subject header and compact view frame offer **Edit facts** at
 `/{locale}/subjects/{id}/{slug}/edit`. Without a selected `property`, this is the multi-field catalogue workspace.
-A property/statement address still opens the existing single-field correction form. Both keep the canonical subject
-identity and its current released Type. This workspace is catalogue data, separate from Puck presentation editing.
+A property and statement together open the single-assertion correction form. A property alone, including a
+Changes handoff, opens just that released field in the workspace and requires the usual current selection or
+addition. A recorded change never supplies a draft value. An incomplete or malformed statement address refuses
+entry. Both forms keep the canonical Subject identity and its current released Type. This workspace is catalogue
+data, separate from Puck presentation editing.
+
+Follow the [statement and reference study](research/catalogue-editorial-journey-design.md#claims-references-ranks-and-collision-handling)
+when moving between Sources, Why this value and correction. Keep each assertion beside its qualifiers and citations
+even when two assertions display the same text. Show selection and decision evidence separately. On wide screens
+compare original and proposed values side by side. On phones keep them together in reading order. The local field
+index on longer pages moves within the reading without resetting drafts. Review focuses the current comparison.
+Returning from it to an included field requires another review before sending new proposals. Language edits
+pair each original with its explicit action, and consent remains a separate decision about one addressed candidate.
 
 The private session BFF starts the ordinary public subject and active-definition reads together, then resolves the
 immutable release. Effective emitted Type properties determine the field inventory and order; scalar datatypes
@@ -1141,7 +1159,33 @@ Character classification uses one profile-level Stay/Leave decision across all h
 Character and StoryArc classification keyboard Edit/Add focuses the new private draft's entity picker; pointer activation, refused staging and read refresh stay quiet, and moved focus or retired holder, reading or admission cancels the opening intent.
 Classification correction feedback links unknown or withdrawn pointers to the nearest rendered labelled statement group; unknown statement-level pointers link to the labelled correction-fields group.
 
-Generic fact corrections protect pathname and search-address departure and browser unload for all changed private drafts, including excluded drafts and drafts retained during read recovery, and pending or unknown proposals; Stay preserves exact retries and siblings, while Leave retires local recovery without undoing sent proposals. Confirmed results alone do not block departure, and their inline candidate review remains available without leaving the workspace.
+Generic fact, identifier and single-assertion corrections protect pathname and search-address departure and browser unload for all changed private drafts, including excluded drafts and drafts retained during read recovery, and pending or unknown proposals; Stay preserves exact retries and siblings, while Leave retires local recovery without undoing sent proposals. Confirmed results alone do not block departure, and their inline candidate review remains available without leaving the workspace.
+
+### Screen, game, add-on and file companions
+
+The [2026-10-31 product comparison](research/subject-page-ia-current.md#comparative-product-evidence) informs
+the reading order. Bangumi gives episodes their own place alongside credits. Steam keeps key facts near the
+work identity. VNDB's API distinguishes the work from its releases. Here the Screen reader keeps each episode's
+native position with its title, and the Game reader previews disclosed platform, date and language beside the
+specific edition. Opening evidence preserves its holder and source. A returned selection opens once per visit
+and can be closed or replaced. Keyboard dismissal returns to the surviving trigger.
+
+On the four specialist routes, keep the current Subject title and immediate return above the reading. Show
+selected facts with their qualifiers and grouped sources. Collect unfilled Screen and Game fields in a separate
+disclosure. On an add-on, distinguish the selected base from the supplied work even when both are present.
+Each admitted correction task opens in place and retains its independent draft and review when folded. An
+admitted review handoff opens its task. Folding never changes authority, refresh or departure rules. Guests
+keep the public reading where available and can sign in with the routed return address. File correction still
+requires the private session.
+
+For a file association, the current readable row must identify both the exact statement and its opposite endpoint.
+A forward row leads to its value and an inverse row to its holder. An unrelated qualifier, historical statement,
+concealed endpoint or mismatched summary supplies no destination, inspection or correction action. Inspecting
+a repeated destination expands only the chosen assertion. Pending optional reads keep the last admitted list
+in place. No speculative lookup or additional stream is needed.
+
+At phone and desktop widths, verify long names, exact hash strings and citations wrap without clipping. Exercise
+keyboard inspection, close and return, a draft folded across another task, refusal after refresh and a guest visit.
 
 ### Facts correction public origin and return
 
@@ -1872,8 +1916,11 @@ Decision: render the existing composition-owned header and primary actions once 
    When a subject has no summary, About shows its short description instead, and the header never shows one.
    Long summaries start with a plain excerpt of at most 420 characters and two paragraphs, excluding spoiler-marked
    text. A native Read more / Show less disclosure preserves the complete rich document, links and inline spoiler
-   controls without clipping focusable content. An unavailable document keeps its actual unavailable state; a short
-   description may accompany it. The first eight template-selected fact groups show at most three values each, with
+   controls without clipping focusable content. While other sections load, the same reader keeps the selected
+   synopsis, disclosure state and keyboard focus for the same supplied response. Its evidence link returns to that
+   exact selection and expansion. A replacement response starts a new reading unless an exact return applies.
+   Keep the unavailable state when a document cannot be read. A short description may accompany it.
+   The first eight template-selected fact groups show at most three values each, with
    up to six ordinary tags and six spoiler-gated tags. Link shortened fact rows to the complete Details, including all
    additional values, qualifiers, references and tags. Spoiler buttons name their current Show / Hide action.
 3. **Parts.** For types with parts: the next part for this reader, then the ordered list preview.
@@ -2852,6 +2899,34 @@ the corresponding truncated page instead of accumulating history. Local origin a
 notice add zero native requests. A chosen Global graph visit or public Subject return performs only its existing
 bounded current reads. Missing native bounds stay unavailable. Growth acceptance is
 `apps/web/tests/subject-graph-browser.test.tsx`.
+
+## Specialist reading and correction
+
+The [2026-10-31 comparison](research/subject-page-ia-current.md#comparative-product-evidence) and
+[2026-12-12 browser review](../ref/web/reference-structure.md#outside-references) inform these routes.
+Goodreads keeps the work identifiable while readers open separate details. Douban puts compact facts near
+the work and gives quotations their own destination. Keep the released title, type and way back in reach.
+Put source details beside the assertion they explain. Let long names and citations wrap on phones.
+
+- Literary and manga corrections separate bibliography, membership and credits from relation and authored
+  work. A literary inspection still requires a fresh match for the selected assertion. A story arc has its
+  own facts, classifications and relations. The selected work owns its order.
+- Section buttons focus the current heading or disclosure without changing history, loading a closed editor
+  or resetting drafts. They retire with the owning reading. A private recovery holder supplies no navigation,
+  permission or public identity.
+- A recipe keeps each current occurrence with its qualifiers and citations inside the same spoiler boundary.
+  Selecting a correction keeps that occurrence distinct from equal values. Review pairs current and proposed
+  details side by side when both fit and in reading order on narrow screens.
+- A concept separates direct genre and keyword memberships from filtered discovery. Each membership keeps
+  its own continuation and distinguishes exact zero, unknown totals, hidden works and partial pages. Return
+  focuses a matching work link only when unique, otherwise the list heading. Search keeps controls with the
+  results. During continuation or recoverable failure only public rows from the same selection can remain.
+- Quotation comparison uses two versions already supplied for one selected quotation. Each retains its own
+  language, availability, spoiler gate, attribution and inspection. Following an inspection from either version
+  resumes that exact statement through the existing one-use return. Comparison and reveals expire on reread.
+
+Section focus, version comparison and citation disclosure add no requests or stored route payloads. All
+correction actions retain the applicable reader, Context, current observation and proposal checks.
 
 ## Read an admitted quotation
 
