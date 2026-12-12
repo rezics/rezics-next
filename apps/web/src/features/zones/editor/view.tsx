@@ -375,7 +375,6 @@ export function ZoneConfigurationEditor({
       <ZoneNavigationGuard session={session} generation={state.generation} dirty={dirty} busy={state.busy} />
       <header className="space-y-3">
         <PageHeading>{m.zone_editor_heading()}</PageHeading>
-        <p className="max-w-3xl text-muted-foreground">{m.zone_editor_live_note()}</p>
         {saved ? (
           <ZoneLifecycleControls
             locale={locale}
@@ -413,13 +412,9 @@ export function ZoneConfigurationEditor({
         </>
       ) : (
         <>
-          <p role="status">
-            {loading
-              ? m.zone_editor_loading()
-              : dirty
-                ? m.zone_editor_dirty()
-                : m.zone_editor_saved_head({ revision: saved.zone.revision })}
-          </p>
+          {loading || dirty ? (
+            <p role="status">{loading ? m.zone_editor_loading() : m.zone_editor_dirty()}</p>
+          ) : null}
           {!loaded.permissions.available ? (
             <div className="space-y-2">
               <p role="alert">{m.zone_editor_actions_unavailable()}</p>
@@ -590,31 +585,24 @@ export function ZoneConfigurationEditor({
                   </SharedSelect.SelectContent>
                 </SharedSelect.Select>
               </Field>
-              {page ? (
-                <div role="status" aria-live="polite" aria-atomic="true" className="min-w-0">
-                  <p className="text-sm text-muted-foreground">{m.zone_editor_page()}</p>
-                  <p className="break-all text-lg font-semibold">{route || m.zone_home()}</p>
-                </div>
-              ) : null}
-              {page ? (
+              {page && route ? (
                 <div className="flex flex-wrap items-end gap-3">
                   <Field className="min-w-0 flex-1" data-invalid={invalid('zone-route')}>
                     <FieldLabel htmlFor="zone-route">{m.zone_editor_route()}</FieldLabel>
                     <Input
                       id="zone-route"
                       value={route}
-                      disabled={editDisabled || route === ''}
+                      disabled={editDisabled}
                       onChange={(event) => changeRoute(event.target.value)}
                       maxLength={255}
                       aria-invalid={invalid('zone-route')}
                       aria-describedby={['zone-route-help', descriptions['zone-route']].filter(Boolean).join(' ')}
                     />
-                    <FieldDescription id="zone-route-help">{m.zone_editor_route_help()}</FieldDescription>
                   </Field>
                   <Button
                     className={actionButtonClass}
                     variant="outline"
-                    disabled={editDisabled || route === ''}
+                    disabled={editDisabled}
                     onClick={() => {
                       if (!canEdit()) return;
                       session.edit({
@@ -637,6 +625,7 @@ export function ZoneConfigurationEditor({
                   <FieldLabel htmlFor="zone-new-route">{m.zone_editor_new_route()}</FieldLabel>
                   <Input
                     id="zone-new-route"
+                    aria-describedby="zone-route-help"
                     value={newRoute}
                     onChange={(event) => {
                       if (current()) setNewRoute(event.target.value);
@@ -669,7 +658,7 @@ export function ZoneConfigurationEditor({
                   {m.zone_editor_add()}
                 </Button>
               </div>
-              <p className="text-sm text-muted-foreground">{m.zone_editor_composition_note()}</p>
+              <FieldDescription id="zone-route-help">{m.zone_editor_route_help()}</FieldDescription>
               <Button
                 className={actionButtonClass}
                 variant="outline"
@@ -695,6 +684,7 @@ export function ZoneConfigurationEditor({
                   inert={editDisabled}
                   className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] rounded-lg border border-border bg-background p-3 focus-visible:outline-2 focus-visible:outline-ring sm:p-4"
                 >
+                  <p className="mb-3 text-sm text-muted-foreground">{m.zone_editor_composition_note()}</p>
                   <Suspense fallback={<EditorLoading />}>
                     <CompositionEditor
                       key={`${state.generation}:${selected}:${route}:${locale}`}
@@ -720,7 +710,6 @@ export function ZoneConfigurationEditor({
               <h2 id="zone-sources-heading" className="text-xl font-semibold">
                 {m.zone_editor_sources()}
               </h2>
-              <p className="max-w-3xl text-sm text-muted-foreground">{m.zone_editor_source_note()}</p>
               <fieldset
                 id="zone-scopes"
                 tabIndex={-1}
@@ -731,14 +720,10 @@ export function ZoneConfigurationEditor({
                 className="space-y-3"
               >
                 <legend className="font-semibold">{m.zone_editor_scopes()}</legend>
-                {scopeOptions.kind === 'failure' ? (
-                  <EditorFailure failure={scopeOptions} locale={locale} />
-                ) : (
-                  <p className="break-all text-sm text-muted-foreground">
-                    {m.zone_editor_release({ release: scopeOptions.value.release })}
-                  </p>
-                )}
-                {scopeOptions.kind === 'ready' && scopeOptions.value.ids.length === 0 ? (
+                {scopeOptions.kind === 'failure' ? <EditorFailure failure={scopeOptions} locale={locale} /> : null}
+                {scopeOptions.kind === 'ready' &&
+                !scopeOptions.value.ids.length &&
+                !draft.configuration.scope.length ? (
                   <p>{m.zone_editor_no_options()}</p>
                 ) : null}
                 {[
@@ -777,7 +762,10 @@ export function ZoneConfigurationEditor({
               >
                 <legend className="font-semibold">{m.zone_editor_mounts()}</legend>
                 {mountOptions.kind === 'failure' ? <EditorFailure failure={mountOptions} locale={locale} /> : null}
-                {mountOptions.kind === 'ready' && !mountOptions.value.items.length ? (
+                {mountOptions.kind === 'ready' &&
+                !mountOptions.value.items.length &&
+                !mountOptions.value.next &&
+                !draft.mounts.length ? (
                   <p>{m.zone_editor_no_options()}</p>
                 ) : null}
                 {[
@@ -828,6 +816,11 @@ export function ZoneConfigurationEditor({
               <h2 id="zone-head-actions-heading" className="text-xl font-semibold">
                 {m.zone_editor_saved_head({ revision: saved.zone.revision })}
               </h2>
+              {loaded.permissions.configure || loaded.permissions.publish ? (
+                <p id="zone-live-note" className="max-w-3xl text-sm text-muted-foreground">
+                  {m.zone_editor_live_note()}
+                </p>
+              ) : null}
               {state.conflict ? (
                 <section
                   className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4"
@@ -873,6 +866,7 @@ export function ZoneConfigurationEditor({
                 <div role="group" aria-label={m.zone_editor_save()} className="flex min-w-0 flex-col items-start gap-3">
                   <Button
                     className={actionButtonClass}
+                    aria-describedby={loaded.permissions.configure ? 'zone-live-note' : undefined}
                     disabled={editDisabled || !writeEnabled || !dirty || uploads.size > 0}
                     onClick={() => {
                       if (currentDraft()) {
@@ -934,6 +928,7 @@ export function ZoneConfigurationEditor({
                   <Button
                     className={actionButtonClass}
                     variant="outline"
+                    aria-describedby={loaded.permissions.publish ? 'zone-live-note' : undefined}
                     disabled={
                       disabled ||
                       !writeEnabled ||
@@ -984,16 +979,16 @@ export function ZoneConfigurationEditor({
                 {m.rwzonehandoff_return()}
               </Button>
             </div>
-            <p className="max-w-3xl text-sm text-muted-foreground">
-              {m.zone_editor_saved_head({ revision: saved.zone.revision })} · {m.zone_editor_preview_note()}
-            </p>
             {href ? (
-              <p className="text-sm wrap-anywhere">{href}</p>
+              <p className="text-sm wrap-anywhere select-text">{href}</p>
             ) : (
               <p role="status" className="text-sm text-muted-foreground">
                 {m.rwzonehandoff_unsaved()}
               </p>
             )}
+            {href && dirty ? (
+              <p className="max-w-3xl text-sm text-muted-foreground">{m.zone_editor_preview_note()}</p>
+            ) : null}
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 className={actionButtonClass}

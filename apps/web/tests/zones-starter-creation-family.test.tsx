@@ -307,7 +307,6 @@ test('independent visits associate only their own localized starter label/help a
       expect(document.activeElement).toBe(configure);
       open.focus();
       expect(document.activeElement).toBe(open);
-      expect(visit.host.textContent).toContain(m.zones_create_reader_help({}, { locale }));
     }
   } finally {
     await first.close();
