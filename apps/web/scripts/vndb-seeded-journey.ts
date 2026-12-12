@@ -1,4 +1,6 @@
 /** Actual Subject → Global discussion → thread → author contribution walk, inside dev-stack.ts walk. */
+import { parseEnv } from 'node:util';
+import { walkWebsiteIdentity } from './walk-website.ts';
 import { walkAcceptanceId } from '../../../scripts/stack-run.ts';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -8,7 +10,6 @@ import type { CrossMediaSeedResult } from '../../../services/importer/src/dev-fi
 import type { DevelopmentShowcaseReport } from '../../../scripts/datasets/cross-media-seed.ts';
 import { releaseWalkFileCache, walkIssuerForward } from '../../../scripts/walk-stack.ts';
 import { issuerPublicJwksUrl } from '../../../services/auth/scripts/dev-stack.ts';
-import { websiteAccessToken } from './semantic-first-public-native.ts';
 
 const root = resolve(import.meta.dir, '../../..');
 const evidence = resolve(root, '.temp/vndb-journey');
@@ -44,15 +45,6 @@ function requiredOrigin(name: string): string {
   assert.equal(url.protocol, 'http:');
   assert.equal(url.hostname, '127.0.0.1');
   return url.origin;
-}
-
-async function envFile(path: string): Promise<Record<string, string>> {
-  return Object.fromEntries(
-    (await readFile(path, 'utf8')).split('\n').flatMap((line) => {
-      const match = /^([A-Z0-9_]+)=(.*)$/.exec(line);
-      return match ? [[match[1]!, match[2]!.replace(/^'(.*)'$/, '$1')]] : [];
-    }),
-  );
 }
 
 async function run(command: string[], env = process.env): Promise<void> {
@@ -120,16 +112,6 @@ async function withFrontends<T>(run: () => Promise<T>): Promise<T> {
 function data<T>(response: { data: T | null; error: unknown; status: number }, label: string): T {
   assert(!response.error && response.data !== null, `${label}: HTTP ${response.status}`);
   return response.data;
-}
-
-async function websiteBearer(password: string): Promise<string> {
-  const binding = await envFile(resolve(root, 'apps/web/.dev.vars'));
-  return websiteAccessToken(stack.issuer, {
-    email: 'developer@rezics.test',
-    password,
-    clientId: binding.WEBSITE_CLIENT_ID ?? 'rezics-website',
-    ...(binding.WEBSITE_SCOPES === undefined ? {} : { scope: binding.WEBSITE_SCOPES }),
-  });
 }
 
 async function capture(page: Page, name: string): Promise<void> {
@@ -216,7 +198,7 @@ try {
     assert(issuerJwks.ok, `Issuer JWKS through native Auth must answer before seed: HTTP ${issuerJwks.status}`);
     await run([...bun, 'scripts/datasets/cross-media-seed.ts', '--dev'], {
       ...process.env,
-      ...(await envFile(resolve(root, '.temp/local-stack/seed.env'))),
+      ...parseEnv(await readFile(resolve(root, '.temp/local-stack/seed.env'), 'utf8')),
       AUTH_ORIGIN: stack.native,
       REZICS_LOCAL_STACK_ISSUER_ORIGIN: stack.issuer,
       KERNEL_ORIGIN: stack.kernel,
@@ -315,7 +297,10 @@ try {
         await page.getByRole('button', { name: 'Send', exact: true }).click();
         await page.waitForURL(/\/threads\/[0-9a-f-]{36}\//);
         const threadId = /\/threads\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
-        const bearer = await websiteBearer(keys.password);
+        const { bearer } = await walkWebsiteIdentity(stack, {
+          email: 'developer@rezics.test',
+          password: keys.password,
+        });
         const headers = { authorization: `Bearer ${bearer}` };
         const created = data(await client.threads({ id: threadId }).get({ headers }), 'independent created thread');
         assert.equal(created.thread.placeId, placeId);

@@ -3,6 +3,8 @@
  * Records secret-free native and page observations for the six inventory rows.
  * Authenticated Search/publication is attempted only when a real bearer is issued.
  */
+import { parseEnv } from 'node:util';
+import { walkWebsiteIdentity } from './walk-website.ts';
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -122,15 +124,6 @@ async function child(command: string[], name: string, env: NodeJS.ProcessEnv = p
   if (code !== 0) throw new Error(`${name} exited ${code}; see ${join(evidenceDir, `${name}.log`)}`);
 }
 
-async function parseEnv(path: string): Promise<Record<string, string>> {
-  const values: Record<string, string> = {};
-  for (const line of (await readFile(path, 'utf8')).split('\n')) {
-    const match = /^(?<name>[A-Z0-9_]+)=(?<value>.*)$/.exec(line);
-    if (match?.groups) values[match.groups.name!] = match.groups.value!.replace(/^'(.*)'$/, '$1');
-  }
-  return values;
-}
-
 async function kernel(
   stack: Stack,
   method: string,
@@ -144,7 +137,7 @@ async function kernel(
     signal: AbortSignal.timeout(60_000),
     headers: {
       ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
-      ...(method === 'GET' ? {} : { 'idempotency-key': crypto.randomUUID() }),
+      ...(method === 'GET' ? {} : { 'idempotency-key': JSON.stringify(crypto.randomUUID()) }),
       ...(options.bearer ? { authorization: `Bearer ${options.bearer}` } : {}),
       'accept-language': 'en',
     },
@@ -286,37 +279,6 @@ async function readShowcase(): Promise<Showcase> {
   return { ...(workId === undefined ? {} : { workId }), collections };
 }
 
-async function accessToken(stack: Stack, email: string, password: string): Promise<string> {
-  const bindings = await parseEnv(join(root, 'apps/web/.dev.vars'));
-  const signin = await fetch(`${stack.issuer}/signin`, {
-    method: 'POST',
-    headers: { origin: stack.issuer, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      email,
-      password,
-      client_id: bindings.WEBSITE_CLIENT_ID ?? 'rezics-website',
-      scope: bindings.WEBSITE_SCOPES,
-    }),
-  });
-  if (!signin.ok) throw new Error(`website sign-in failed: HTTP ${signin.status}`);
-  const token = await fetch(`${stack.issuer}/token`, {
-    method: 'POST',
-    headers: {
-      origin: stack.issuer,
-      'content-type': 'application/json',
-      cookie: signin.headers
-        .getSetCookie()
-        .map((cookie) => cookie.split(';')[0])
-        .join('; '),
-    },
-    body: '{}',
-  });
-  if (!token.ok) throw new Error(`token failed: HTTP ${token.status}`);
-  const body = (await token.json()) as { access_token?: string };
-  if (!body.access_token) throw new Error('token omitted access_token');
-  return body.access_token;
-}
-
 async function writeEvidence(body: Json): Promise<void> {
   await mkdir(evidenceDir, { recursive: true, mode: 0o700 });
   await writeFile(join(evidenceDir, 'evidence.json'), `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600 });
@@ -418,7 +380,7 @@ try {
   });
 
   await setupStep('seed', async () => {
-    const seedEnv = { ...process.env, ...(await parseEnv(join(root, '.temp/local-stack/seed.env'))) };
+    const seedEnv = { ...process.env, ...parseEnv(await readFile(join(root, '.temp/local-stack/seed.env'), 'utf8')) };
     await child(['bun', 'scripts/datasets/cross-media-seed.ts', '--dev'], 'seed', seedEnv);
     showcase = await readShowcase();
     return { workId: showcase.workId, collections: showcase.collections.length };
@@ -432,7 +394,7 @@ try {
     const keysPath = join(root, '.temp/local-stack/keys.json');
     const keys = JSON.parse(await readFile(keysPath, 'utf8')) as { password?: string };
     if (keys.password) {
-      bearer = await accessToken(stack, 'developer@rezics.test', keys.password);
+      bearer = (await walkWebsiteIdentity(stack, { email: 'developer@rezics.test', password: keys.password })).bearer;
       bearerIssued = bearer.length > 0;
       setup.push({ step: 'developer-bearer', issued: bearerIssued });
     }

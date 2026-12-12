@@ -3,6 +3,8 @@
  * origins. The walk creates a public visual-novel Realm, publishes a discussion about an imported Subject and
  * follows the anonymous, ordinary-member and Realm-member journeys through the Realm.
  */
+import { parseEnv } from 'node:util';
+import { walkWebsiteIdentity } from './walk-website.ts';
 import { walkAcceptanceId } from '../../../scripts/stack-run.ts';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -68,16 +70,6 @@ function publicFields(value: unknown): unknown {
   return output;
 }
 
-async function parseEnv(path: string): Promise<Record<string, string>> {
-  const values: Record<string, string> = {};
-  for (const line of (await readFile(path, 'utf8')).split('\n')) {
-    const match = /^(?<name>[A-Z0-9_]+)=(?<value>.*)$/.exec(line);
-    if (!match?.groups) continue;
-    values[match.groups.name!] = match.groups.value!.replace(/^'(.*)'$/, '$1');
-  }
-  return values;
-}
-
 async function run(
   command: string[],
   options: { allowFailure?: boolean; env?: NodeJS.ProcessEnv } = {},
@@ -130,34 +122,7 @@ function asId(value: unknown, label: string): string {
 
 async function websiteToken(stack: Origins): Promise<string> {
   const keys = JSON.parse(await readFile(join(root, '.temp/local-stack/keys.json'), 'utf8')) as { password: string };
-  const bindings = await parseEnv(join(root, 'apps/web/.dev.vars'));
-  const signin = await fetch(`${stack.issuer}/signin`, {
-    method: 'POST',
-    headers: { origin: stack.issuer, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      email: 'developer@rezics.test',
-      password: keys.password,
-      client_id: bindings.WEBSITE_CLIENT_ID ?? 'rezics-website',
-      scope: bindings.WEBSITE_SCOPES,
-    }),
-  });
-  if (!signin.ok) throw new Error(`Developer website sign-in failed: ${signin.status} ${await signin.text()}`);
-  const token = await fetch(`${stack.issuer}/token`, {
-    method: 'POST',
-    headers: {
-      origin: stack.issuer,
-      'content-type': 'application/json',
-      cookie: signin.headers
-        .getSetCookie()
-        .map((cookie) => cookie.split(';')[0])
-        .join('; '),
-    },
-    body: '{}',
-  });
-  if (!token.ok) throw new Error(`Developer website token failed: ${token.status}`);
-  const body = (await token.json()) as { access_token?: string };
-  if (!body.access_token) throw new Error('Developer website token omitted access_token');
-  return body.access_token;
+  return (await walkWebsiteIdentity(stack, { email: 'developer@rezics.test', password: keys.password })).bearer;
 }
 
 function selectedWorks(seed: Json): Work[] {
@@ -445,7 +410,7 @@ await run(['bun', 'services/auth/scripts/dev-stack.ts', 'persona']);
 evidence.sequence.push('persona');
 const seedEnv = {
   ...process.env,
-  ...(await parseEnv(join(root, '.temp/local-stack/seed.env'))),
+  ...parseEnv(await readFile(join(root, '.temp/local-stack/seed.env'), 'utf8')),
   AUTH_ORIGIN: stack.issuer,
   KERNEL_ORIGIN: stack.kernel,
 };

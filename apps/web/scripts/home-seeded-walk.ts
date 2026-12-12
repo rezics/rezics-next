@@ -4,6 +4,8 @@
  * anonymous, reader and replacement sessions are walked through Web's own pages. Every write is an ordinary native
  * command with a fresh idempotency key. Evidence contains identities, routes and visible facts, never secrets.
  */
+import { parseEnv } from 'node:util';
+import { walkWebsiteIdentity } from './walk-website.ts';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -55,15 +57,6 @@ async function child(command: string[], name: string, env: NodeJS.ProcessEnv = p
   if (code !== 0) throw new Error(`${name} exited ${code}; see .temp/home-walk/${name}.log`);
 }
 
-async function parseEnv(path: string): Promise<Record<string, string>> {
-  const values: Record<string, string> = {};
-  for (const line of (await readFile(path, 'utf8')).split('\n')) {
-    const match = /^(?<name>[A-Z0-9_]+)=(?<value>.*)$/.exec(line);
-    if (match?.groups) values[match.groups.name!] = match.groups.value!.replace(/^'(.*)'$/, '$1');
-  }
-  return values;
-}
-
 async function kernel(
   stack: Stack,
   method: string,
@@ -77,7 +70,7 @@ async function kernel(
     signal: AbortSignal.timeout(60_000),
     headers: {
       ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
-      ...(method === 'GET' ? {} : { 'idempotency-key': crypto.randomUUID() }),
+      ...(method === 'GET' ? {} : { 'idempotency-key': JSON.stringify(crypto.randomUUID()) }),
       ...(options.ifMatch ? { 'if-match': JSON.stringify(options.ifMatch) } : {}),
       ...(options.bearer ? { authorization: `Bearer ${options.bearer}` } : {}),
       'accept-language': 'en',
@@ -92,38 +85,6 @@ function requireOk(result: { status: number; value: Json }, label: string, expec
   if (result.status !== expected)
     throw new Error(`${label} returned HTTP ${result.status}: ${JSON.stringify(result.value).slice(0, 600)}`);
   return result.value;
-}
-
-/** Ordinary website sign-in for API tokens, the same path Web's session bridge uses. */
-async function accessToken(stack: Stack, email: string, password: string): Promise<string> {
-  const bindings = await parseEnv(join(root, 'apps/web/.dev.vars'));
-  const signin = await fetch(`${stack.issuer}/signin`, {
-    method: 'POST',
-    headers: { origin: stack.issuer, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      email,
-      password,
-      client_id: bindings.WEBSITE_CLIENT_ID ?? 'rezics-website',
-      scope: bindings.WEBSITE_SCOPES,
-    }),
-  });
-  if (!signin.ok) throw new Error(`website sign-in for ${email} failed: HTTP ${signin.status}`);
-  const token = await fetch(`${stack.issuer}/token`, {
-    method: 'POST',
-    headers: {
-      origin: stack.issuer,
-      'content-type': 'application/json',
-      cookie: signin.headers
-        .getSetCookie()
-        .map((cookie) => cookie.split(';')[0])
-        .join('; '),
-    },
-    body: '{}',
-  });
-  if (!token.ok) throw new Error(`token for ${email} failed: HTTP ${token.status}`);
-  const body = (await token.json()) as { access_token?: string };
-  if (!body.access_token) throw new Error(`token for ${email} omitted access_token`);
-  return body.access_token;
 }
 
 type Showcase = {
@@ -253,7 +214,7 @@ async function main() {
   const steps: Step[] = [];
 
   await child(['bun', 'services/auth/scripts/dev-stack.ts', 'persona'], 'persona');
-  const seedEnv = { ...process.env, ...(await parseEnv(join(root, '.temp/local-stack/seed.env'))) };
+  const seedEnv = { ...process.env, ...parseEnv(await readFile(join(root, '.temp/local-stack/seed.env'), 'utf8')) };
   await child(['bun', 'scripts/datasets/cross-media-seed.ts', '--dev'], 'seed', seedEnv);
   // Auth pages and Web start after the seed, as an admitted stack requires; `stop` runs before evidence is written.
   const observed = await withWalkResources(async (own) => {
@@ -266,7 +227,7 @@ async function main() {
     });
 
     const keys = JSON.parse(await readFile(join(root, '.temp/local-stack/keys.json'), 'utf8')) as { password: string };
-    const developer = await accessToken(stack, 'developer@rezics.test', keys.password);
+    const developer = await walkWebsiteIdentity(stack, { email: 'developer@rezics.test', password: keys.password });
     const collection = showcase.collections.find((row) => row.memberIds.length > 0);
     if (!collection) throw new Error('the seed published no Collection with members');
     const reader = {
@@ -291,7 +252,8 @@ async function main() {
     await signUp(signupPage, stack, reader);
     steps.push({ name: 'reader signup', observed: { handle: reader.handle } });
 
-    const readerToken = await accessToken(stack, reader.email, reader.password);
+    const { bearer: readerToken, accountId: readerId } = await walkWebsiteIdentity(stack, reader);
+    if (readerId === developer.accountId) throw new Error('Home needs independent reader and replacement accounts');
     const written = await kernel(stack, 'PUT', `/v1/libraryEntries/${showcase.workId}`, {
       bearer: readerToken,
       body: { state: 'reading' },
@@ -378,7 +340,7 @@ async function main() {
       .waitFor({ timeout: 180_000 });
     if (await work.locator('[data-slot="home-work-library-score"]').filter({ hasText: '7 / 10' }).count())
       throw new Error('developer session displayed the reader score');
-    steps.push({ name: 'replacement session', observed: { developer: Boolean(developer) } });
+    steps.push({ name: 'replacement session', observed: { independent: readerId !== developer.accountId } });
     return { collection: collection.id, work: showcase.workId, thread: showcase.threadId };
   });
   await writeFile(join(evidenceDir, 'evidence.json'), JSON.stringify({ stack, steps, ...observed }, null, 2) + '\n', {

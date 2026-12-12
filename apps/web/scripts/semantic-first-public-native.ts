@@ -35,50 +35,12 @@ export function walkReadinessUrls(stack: Pick<WalkStackOrigins, 'native' | 'kern
   };
 }
 
-export function websiteCredentialUrls(issuer: string) {
-  const origin = issuer.replace(/\/$/, '');
-  return { signin: `${origin}/signin`, token: `${origin}/token` };
-}
-
-export function websiteCredentialHeaders(issuer: string, cookie?: string): Record<string, string> {
+function nativeCredentialHeaders(issuer: string, cookie?: string): Record<string, string> {
   return {
     origin: issuer,
     'content-type': 'application/json',
     ...(cookie === undefined || cookie.length === 0 ? {} : { cookie }),
   };
-}
-
-/** Ordinary website sign-in: POST the issuer Origin, the same form Home and VN-realm walks use. */
-export async function websiteAccessToken(
-  issuer: string,
-  input: { email: string; password: string; clientId: string; scope?: string },
-  fetchImpl: typeof fetch = fetch,
-): Promise<string> {
-  const urls = websiteCredentialUrls(issuer);
-  const signin = await fetchImpl(urls.signin, {
-    method: 'POST',
-    headers: websiteCredentialHeaders(issuer),
-    body: JSON.stringify({
-      email: input.email,
-      password: input.password,
-      client_id: input.clientId,
-      ...(input.scope === undefined ? {} : { scope: input.scope }),
-    }),
-  });
-  if (!signin.ok) throw new Error(`website sign-in for ${input.email} failed: HTTP ${signin.status}`);
-  const cookie = signin.headers
-    .getSetCookie()
-    .map((entry) => entry.split(';')[0])
-    .join('; ');
-  const issued = await fetchImpl(urls.token, {
-    method: 'POST',
-    headers: websiteCredentialHeaders(issuer, cookie),
-    body: '{}',
-  });
-  if (!issued.ok) throw new Error(`token for ${input.email} failed: HTTP ${issued.status}`);
-  const token = (await issued.json()) as { access_token?: string };
-  if (!token.access_token) throw new Error(`token for ${input.email} omitted access_token`);
-  return token.access_token;
 }
 
 /** JSON sign-in uses a native first-party client; issuer identity stays in the Origin header. */
@@ -89,7 +51,7 @@ export async function nativeWalkAccessToken(
 ): Promise<string> {
   const signin = await fetchImpl(`${stack.native}/signin`, {
     method: 'POST',
-    headers: websiteCredentialHeaders(stack.issuer),
+    headers: nativeCredentialHeaders(stack.issuer),
     body: JSON.stringify({
       email: input.email,
       password: input.password,
@@ -104,7 +66,7 @@ export async function nativeWalkAccessToken(
     .join('; ');
   const issued = await fetchImpl(`${stack.native}/token`, {
     method: 'POST',
-    headers: websiteCredentialHeaders(stack.issuer, cookie),
+    headers: nativeCredentialHeaders(stack.issuer, cookie),
     body: '{}',
   });
   if (!issued.ok) throw new Error(`native persona token failed: HTTP ${issued.status}`);

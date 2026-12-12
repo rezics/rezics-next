@@ -10,6 +10,8 @@
  * sign-in mismatch is a page failure except anonymous private pages, which
  * must leave the member shell.
  */
+import { parseEnv } from 'node:util';
+import { walkWebsiteIdentity } from '../../scripts/walk-website.ts';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -189,46 +191,6 @@ async function waitUntilIdentityCaughtUp(): Promise<void> {
   await waitUntilIdentityBootstrapRemainingZero(() => identityEpochBootstrapRemaining(databaseUrl));
 }
 
-async function parseEnv(path: string): Promise<Record<string, string>> {
-  const values: Record<string, string> = {};
-  for (const line of (await readFile(path, 'utf8')).split('\n')) {
-    const match = /^(?<name>[A-Z0-9_]+)=(?<value>.*)$/.exec(line);
-    if (match?.groups) values[match.groups.name!] = match.groups.value!.replace(/^'(.*)'$/, '$1');
-  }
-  return values;
-}
-
-async function accessToken(stack: Stack, email: string, password: string): Promise<string> {
-  const bindings = await parseEnv(join(root, 'apps/web/.dev.vars'));
-  const signin = await fetch(`${stack.issuer}/signin`, {
-    method: 'POST',
-    headers: { origin: stack.issuer, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      email,
-      password,
-      client_id: bindings.WEBSITE_CLIENT_ID ?? 'rezics-website',
-      scope: bindings.WEBSITE_SCOPES,
-    }),
-  });
-  if (!signin.ok) throw new Error(`website sign-in for ${email} failed: HTTP ${signin.status}`);
-  const token = await fetch(`${stack.issuer}/token`, {
-    method: 'POST',
-    headers: {
-      origin: stack.issuer,
-      'content-type': 'application/json',
-      cookie: signin.headers
-        .getSetCookie()
-        .map((cookie) => cookie.split(';')[0])
-        .join('; '),
-    },
-    body: '{}',
-  });
-  if (!token.ok) throw new Error(`token for ${email} failed: HTTP ${token.status}`);
-  const body = (await token.json()) as { access_token?: string };
-  if (!body.access_token) throw new Error(`token for ${email} omitted access_token`);
-  return body.access_token;
-}
-
 function sourceRevision(): string {
   return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 }
@@ -252,18 +214,6 @@ async function readShowcase(): Promise<{ workId: string; collectionId?: string; 
     ...(collection?.public?.id ? { collectionId: requireId(collection.public.id, 'seeded Collection') } : {}),
     ...(offer?.state === 'created' && offer.offerId ? { offerId: requireId(offer.offerId, 'seeded offer') } : {}),
   };
-}
-
-function accountFromBearer(bearer: string): string | undefined {
-  const payload = bearer.split('.')[1];
-  if (!payload) return undefined;
-  try {
-    const json = JSON.parse(Buffer.from(payload, 'base64url').toString()) as Json;
-    const id = json.sub ?? json.accountId;
-    return typeof id === 'string' && uuid.test(id) ? id : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 async function hydrated(page: Page): Promise<void> {
@@ -420,7 +370,7 @@ function assignedEnv(env: NodeJS.ProcessEnv): Record<string, string> {
 async function seedEnv(stack: Stack): Promise<Record<string, string>> {
   return assignedEnv({
     ...process.env,
-    ...(await parseEnv(join(root, '.temp/local-stack/seed.env'))),
+    ...parseEnv(await readFile(join(root, '.temp/local-stack/seed.env'), 'utf8')),
     KERNEL_ORIGIN: stack.kernel,
     AUTH_ORIGIN: stack.issuer,
     KERNEL_PORT: new URL(stack.kernel).port,
@@ -570,11 +520,10 @@ async function main() {
       await anonymousPage.close();
     }
 
-    const ownerToken = await accessToken(stack, 'developer@rezics.test', keys.password);
+    const developer = await walkWebsiteIdentity(stack, { email: 'developer@rezics.test', password: keys.password });
     const kernel = createWalkKernel(stack.kernel);
     const owner: WalkAccount = {
-      bearer: ownerToken,
-      accountId: accountFromBearer(ownerToken),
+      ...developer,
       handle: 'developer',
     };
     const member = {
@@ -600,19 +549,20 @@ async function main() {
     await signIn(memberPage, stack, member);
     await signIn(otherPage, stack, otherAccount);
     await developerPage.close();
-    const memberToken = await accessToken(stack, member.email, member.password);
-    const otherToken = await accessToken(stack, otherAccount.email, otherAccount.password);
+    const memberIdentity = await walkWebsiteIdentity(stack, member);
+    const otherIdentity = await walkWebsiteIdentity(stack, otherAccount);
+    if (new Set([developer.accountId, memberIdentity.accountId, otherIdentity.accountId]).size !== 3)
+      throw new Error('Commerce requires three separate accounts');
     const ctx = {
       kernel,
       revision,
       owner,
-      other: { bearer: otherToken, accountId: accountFromBearer(otherToken), handle: otherAccount.handle },
+      other: { ...otherIdentity, handle: otherAccount.handle },
       identities,
     };
     const memberCtx = {
       ...ctx,
-      owner: { bearer: memberToken, accountId: accountFromBearer(memberToken), handle: member.handle },
-      other: { bearer: otherToken, accountId: accountFromBearer(otherToken), handle: otherAccount.handle },
+      owner: { ...memberIdentity, handle: member.handle },
     };
     const viewers: Record<Viewer, BrowserContext> = {
       owner: memberContext,
