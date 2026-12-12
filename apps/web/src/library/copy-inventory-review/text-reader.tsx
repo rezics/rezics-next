@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
 import { Button } from '@rezics/ui/shadcn/button';
 
@@ -22,27 +22,49 @@ export function CopyTextReader({
 }) {
   const id = useId();
   const [expanded, setExpanded] = useState(false);
+  const [truncated, setTruncated] = useState(true);
+  const text = useRef<HTMLParagraphElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  function measure() {
+    const node = text.current;
+    // Hidden comparison panels and unmeasured text still need a way to open the full value.
+    if (!node || !node.clientHeight || node.ownerDocument.activeElement === toggle.current) return;
+    setTruncated(node.scrollHeight > node.clientHeight);
+  }
+  useLayoutEffect(() => {
+    if (expanded || !text.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(text.current);
+    return () => observer.disconnect();
+  }, [expanded, value]);
   return (
     <div role="group" aria-labelledby={`${id}-label`} className="min-w-0 max-w-full text-sm text-muted-foreground">
-      <p id={`${id}-label`} className="font-medium">
+      <p id={`${id}-label`} className="font-medium text-foreground">
         {label}
       </p>
       <p
+        ref={text}
         id={id}
         className={`min-w-0 max-w-full whitespace-break-spaces [overflow-wrap:anywhere] ${expanded ? '' : 'line-clamp-2'}`}
       >
         {value}
       </p>
-      <Button
-        type="button"
-        aria-expanded={expanded}
-        aria-controls={id}
-        variant="outline"
-        className="h-auto min-h-7 max-w-full text-left whitespace-normal [overflow-wrap:anywhere]"
-        onClick={() => setExpanded((value) => !value)}
-      >
-        {expanded ? collapseLabel : expandLabel}
-      </Button>
+      {truncated || expanded ? (
+        <Button
+          ref={toggle}
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={id}
+          variant="link"
+          className="h-auto min-h-11 max-w-full px-0 text-start whitespace-normal [overflow-wrap:anywhere]"
+          onBlur={() => {
+            if (!expanded) measure();
+          }}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? collapseLabel : expandLabel}
+        </Button>
+      ) : null}
     </div>
   );
 }

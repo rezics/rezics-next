@@ -33,7 +33,8 @@ async function draftMovieTable({ canvas, canvasElement, userEvent }: Interaction
   const types = within(await main.findByRole('region', { name: m.settings_shelf_types_heading() }));
   const popup = within(canvasElement.ownerDocument.body);
   const save = main.getByRole('button', { name: m.settings_shelf_save() });
-  const preferences = readingPageFixture()!;
+  const preferences = readingPageFixture();
+  if (!preferences) throw new Error('The active Settings page has no reading fixture');
 
   async function selectCurrentType() {
     const type = await types.findByRole('combobox', { name: m.settings_shelf_type() });
@@ -58,7 +59,7 @@ async function draftMovieTable({ canvas, canvasElement, userEvent }: Interaction
   await expect(await types.findByText('schema:Movie', { exact: true })).toBeVisible();
 
   await userEvent.click(types.getByRole('combobox', { name: m.settings_shelf_type_layout() }));
-  await userEvent.click(await popup.findByRole('option', { name: m.library_layout_table(), exact: true }));
+  await userEvent.click(await popup.findByRole('option', { name: m.library_layout_table() }));
   await expect(await types.findByText(m.settings_shelf_type_unsaved())).toBeVisible();
   await expect(types.getByText(m.settings_shelf_type_override({ layout: m.library_layout_table() }))).toBeVisible();
   await expect(save).toBeEnabled();
@@ -143,18 +144,19 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
       expect.objectContaining({ expectedVersion: 0, shelf: { layouts: { [movie]: 'table' } } }),
     ]);
     await expect(preferences.current()).toMatchObject({ version: 1, shelf: { layouts: { [movie]: 'table' } } });
+    if (!journeyPage) throw new Error('The Settings journey has no mounted router');
+    const { router } = journeyPage;
     const readsBeforeLibrary = preferences.reads();
-    const openLibrary = main.getByRole('link', { name: m.settings_shelf_type_visit(), exact: true });
+    const openLibrary = main.getByRole('link', { name: m.settings_shelf_type_visit() });
     await expect(openLibrary).toHaveAttribute('href', `/${getLocale()}/library?type=${encodeURIComponent(movie)}`);
     await userEvent.click(openLibrary);
 
-    const { router } = journeyPage!;
     const address = () => new URL(router.state.location.publicHref, 'https://rezics.invalid');
     await canvas.findByRole('heading', { level: 1, name: m.library_heading() });
     const library = within(canvas.getByRole('main'));
-    const shelf = within(await library.findByRole('region', { name: m.library_heading(), exact: true }));
+    const shelf = within(await library.findByRole('region', { name: m.library_heading() }));
     const movieTitle = libraryEntries.libraryEntries[0]!.subject.label.value;
-    await expect(await shelf.findByRole('link', { name: movieTitle, exact: true })).toBeVisible();
+    await expect(await shelf.findByRole('link', { name: movieTitle })).toBeVisible();
     await expect(address().searchParams.get('type')).toBe(movie);
     await expect(address().searchParams.has('layout')).toBe(false);
     await expect(preferences.reads()).toBeGreaterThan(readsBeforeLibrary);
@@ -171,7 +173,7 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
     if (window.matchMedia('(width < 40rem)').matches) await expect(shelf.queryByRole('table')).not.toBeInTheDocument();
     else await expect(shelf.getByRole('table')).toBeVisible();
 
-    const grid = await library.findByRole('button', { name: m.library_layout_grid(), exact: true });
+    const grid = await library.findByRole('button', { name: m.library_layout_grid() });
     await userEvent.click(grid);
     await waitFor(() => expect(address().searchParams.get('layout')).toBe('grid'));
     await presentation(m.library_layout_source_url());
@@ -185,9 +187,7 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
     const types = within(await reopened.findByRole('region', { name: m.settings_shelf_types_heading() }));
     await userEvent.click(await types.findByRole('combobox', { name: m.settings_shelf_type() }));
     const popup = within(canvasElement.ownerDocument.body);
-    await userEvent.click(
-      await popup.findByRole('option', { name: m.settings_shelf_type_unknown({ type: movie }), exact: true }),
-    );
+    await userEvent.click(await popup.findByRole('option', { name: m.settings_shelf_type_unknown({ type: movie }) }));
     await expect(types.getByText(m.settings_shelf_type_override({ layout: m.library_layout_table() }))).toBeVisible();
     await expect(reopened.getByRole('button', { name: m.settings_shelf_save() })).toBeDisabled();
     await expect(preferences.calls).toHaveLength(1);

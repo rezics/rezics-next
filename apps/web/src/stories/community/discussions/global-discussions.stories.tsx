@@ -144,10 +144,23 @@ export const DiscussionMenuInteraction: Story = {
     const more = pins.getByRole('button', { name: m.report_more() });
     more.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(await screen.findByText(m.report_copy())).toBeVisible();
+    const sheet = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+    const menu = await screen.findByRole(sheet ? 'dialog' : 'menu', { name: m.report_more() });
+    const actions = within(menu);
+    const copy = await actions.findByRole(sheet ? 'button' : 'menuitem', { name: m.report_copy() });
+    await waitFor(() => expect(copy).toBeVisible());
     await expect(screen.queryByText(m.thread_content_edit())).toBeNull();
+    if (sheet) {
+      // The shared sheet ignores dismissals during its two opening animation frames.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    } else {
+      await waitFor(() => expect(copy).toHaveFocus());
+    }
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(more).toHaveFocus());
+    await waitFor(() => {
+      expect(menu).not.toBeInTheDocument();
+      expect(pins.getByRole('button', { name: m.report_more() })).toHaveFocus();
+    });
     await expect(pins.getByRole('link', { name: conversationDiscussion.title! })).toBeVisible();
   },
 };
@@ -218,7 +231,10 @@ export const SortAndReturnInteraction: Story = {
         otherAuthorsQuestionThread.title!,
       ),
     );
-    await userEvent.click(canvas.getByRole('link', { name: m.board_directory_next(), exact: true }));
+    const pages = within(canvas.getByRole('navigation', { name: m.rw_discussion_pages() }));
+    const next = pages.getByRole('link', { name: m.board_directory_next() });
+    next.focus();
+    await userEvent.keyboard('{Enter}');
     const question = await canvas.findByRole('link', { name: questionThread.title! });
     const origin = discussionWindowHref(getLocale(), { sort: 'hot', cursor: hotCursor });
     await expect(question).toHaveAttribute(
@@ -226,7 +242,10 @@ export const SortAndReturnInteraction: Story = {
       threadLocation(getLocale(), questionThread, undefined, undefined, undefined, origin),
     );
     await expect(canvas.queryByRole('region', { name: m.board_pin_section_heading() })).toBeNull();
-    await userEvent.click(question);
+    await waitFor(() => expect(canvas.getByRole('region', { name: m.board_directory_discussion() })).toHaveFocus());
+    await userEvent.tab();
+    await expect(question).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
     await canvas.findByRole('heading', { level: 1, name: questionThread.title! });
     const breadcrumb = within(canvasElement.querySelector<HTMLElement>('[data-slot="conversation-navigation"]')!);
     const back = breadcrumb.getByRole('link', { name: m.board_directory_global() });

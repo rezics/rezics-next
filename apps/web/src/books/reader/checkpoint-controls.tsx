@@ -1,6 +1,6 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useRef, type MouseEvent, type ReactNode, type Ref } from 'react';
-import { Bookmark } from 'lucide-react';
+import { ChevronDown, MapPin } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -94,10 +94,10 @@ export function HostedBookCheckpointControls({
     <section
       ref={controlsRef}
       aria-label={m.book_reader_checkpoint_title({}, options)}
-      className="min-w-0 border-y bg-background/95 px-1 py-2"
+      className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2"
     >
       <h2 className="sr-only">{m.book_reader_checkpoint_title({}, options)}</h2>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" aria-busy={busy}>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1" aria-busy={busy}>
         {resume ? (
           <a
             href={resume.href}
@@ -122,16 +122,17 @@ export function HostedBookCheckpointControls({
         ) : null}
         {save ? (
           <Button variant="outline" className={`${control} gap-2`} disabled={blocked} onClick={activate(save)}>
-            <Bookmark aria-hidden="true" className="size-4 shrink-0" />
+            <MapPin aria-hidden="true" className="size-4 shrink-0" />
             {m.book_reader_checkpoint_save({}, options)}
           </Button>
         ) : null}
         {saved ? (
-          <details className="min-w-0 max-w-full text-sm">
+          <details className="group/checkpoint min-w-0 max-w-full text-sm open:basis-full">
             <NativeDisclosureSummary
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-md px-2 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${control}`}
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-md px-2 no-underline text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${control}`}
             >
               {m.book_reader_checkpoint_details({}, options)}
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/checkpoint:rotate-180" />
             </NativeDisclosureSummary>
             <div className="grid min-w-0 justify-items-start gap-2 border-s ps-3 pb-2 [overflow-wrap:anywhere]">
               {resume ? (

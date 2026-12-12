@@ -14,12 +14,14 @@ export function RealmHomeHeader({
   realm,
   participation,
   renderName,
+  current = false,
   about,
   management,
   showDetails = true,
 }: {
   realm: RealmHome;
   participation?: ReactNode;
+  current?: boolean;
   renderName?: ((name: string) => ReactNode) | undefined;
   about?: ReactNode;
   management?: ReactNode;
@@ -50,7 +52,11 @@ export function RealmHomeHeader({
             <CommunityAvatar avatar={avatar} name={name} realmId={realm.id} />
           </div>
           <div className="min-w-0">
-            <h1 id={headingId} className="text-xl leading-tight font-semibold tracking-tight sm:text-3xl">
+            <h1
+              id={headingId}
+              aria-current={current ? 'page' : undefined}
+              className="text-xl leading-tight font-semibold tracking-tight sm:text-3xl"
+            >
               {renderName ? renderName(name) : name}
             </h1>
             <div className="flex min-w-0 flex-wrap items-center gap-x-4">

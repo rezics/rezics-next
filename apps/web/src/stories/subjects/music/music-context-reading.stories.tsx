@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
+import { chooseSelectOptionByName } from '../../select-option';
 import type { SubjectRead } from '@rezics/client';
 import { MusicContextProfile } from '../../../features/pages/music-context-profile';
 import { catalogueEntries } from '../../../features/catalogue/catalogue-entry';
@@ -171,7 +174,24 @@ function ReadingStory({
           initial={initial}
           initialStream={state === 'removed' ? 'schema:removed' : 'schema:location'}
           transport={{
-            read: async () => successful('populated', hasContext ? selectedContext : candidateContext),
+            read: async ({ cursor, stream }) => {
+              const reading = successful('populated', hasContext ? selectedContext : candidateContext);
+              if (stream === 'wdt:P8000') return { ...reading, stream, links: [], next: null };
+              if (!cursor) return reading;
+              return {
+                ...reading,
+                links: [
+                  {
+                    id: event,
+                    label: 'Night music at Harbor Stage — riverbank concert series · ' + '夏の夜の音楽祭'.repeat(12),
+                    property: 'schema:location',
+                    position: 1,
+                    targetKind: 'event' as const,
+                  },
+                ],
+                next: null,
+              };
+            },
           }}
         />
       </AppShell>
@@ -196,12 +216,43 @@ const meta = {
 } satisfies Meta<typeof ReadingStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Populated: Story = {};
+export const Populated: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const source = await canvas.findByRole('link', { name: m.music_context_return_source() });
+    const next = canvas.getByRole('button', { name: m.music_context_next_page() });
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    const event = await canvas.findByRole('link', { name: /Night music at Harbor Stage/ });
+    await expect(event.closest('ol')).toHaveFocus();
+    const list = event.closest('ol')!;
+    await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth + 1);
+    await userEvent.click(canvas.getByRole('button', { name: m.music_context_previous_page() }));
+    await canvas.findByRole('link', { name: 'Harbor Hall' });
+    await chooseSelectOptionByName(
+      canvas.getByRole('combobox', { name: m.music_context_stream_label() }),
+      'Other related events',
+    );
+    await canvas.findByText(m.music_context_empty_page());
+    await expect(source).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: 'Harbor Hall' })).toBeNull();
+  },
+};
 export const Empty: Story = { args: { state: 'empty' } };
 export const Failed: Story = { args: { state: 'failed' } };
 export const RemovedStream: Story = { args: { state: 'removed' } };
 export const SelectedContext: Story = { args: { state: 'selected' } };
-export const SelectedContextReleaseReturn: Story = { args: { state: 'selected-release-return' } };
+export const SelectedContextReleaseReturn: Story = {
+  args: { state: 'selected-release-return' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const source = await canvas.findByRole('link', { name: m.music_context_return_source() });
+    await expect(source).toHaveAttribute('href', expect.stringContaining('/release?context=' + selectedContext));
+    await expect(source).toHaveAttribute('href', expect.stringContaining('#release-reading?visit='));
+    await expect(canvas.queryByRole('link', { name: m.music_context_correct() })).toBeNull();
+    await expect(canvas.getByText(m.music_context_unreadable_endpoint()).closest('li')!.querySelector('a')).toBeNull();
+  },
+};
 export const SelectedContextQuotationsReturn: Story = { args: { state: 'selected-quotations-return' } };
 export const UnsupportedRealm: Story = { args: { state: 'realm' } };
 export const UnavailableReturn: Story = { args: { state: 'unavailable-return' } };

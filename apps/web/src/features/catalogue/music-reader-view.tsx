@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSubjectCommunityReading } from '../pages/subject-community-lifetime';
+import { ListRow, ListRowLink } from '@rezics/ui/list-row';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -266,20 +267,37 @@ function EditionList({
       ) : !editions?.ok ? null : !editions.admitted ? (
         <p role="status">{m.album_tracks_unconfigured({}, o)}</p>
       ) : editions.rows.length ? (
-        <ul className="min-w-0 space-y-2">
+        <ul className="min-w-0 divide-y divide-border">
           {editions.rows.map((row) => {
-            const label = row.summary?.label?.value ?? row.label ?? row.subject;
+            const label =
+              row.summary?.label?.value || row.label || (row.summary ? m.subject_value_unlabelled({}, o) : undefined);
             return (
-              <li key={`${row.subject}:${row.statement}`}>
-                <a
-                  href={subjectHref({ id: row.subject, label }, locale).href}
-                  className={`${linkClass} ${linkColor} inline-flex max-w-full items-center [overflow-wrap:anywhere]`}
-                  target="_blank"
-                  rel="noopener"
-                >
-                  {label}
-                </a>
-              </li>
+              <ListRow
+                key={`${row.subject}:${row.statement}`}
+                className="flex min-h-12 min-w-0 items-center justify-between gap-3 py-3 [overflow-wrap:anywhere]"
+              >
+                {label ? (
+                  <>
+                    <ListRowLink
+                      href={subjectHref({ id: row.subject, label }, locale).href}
+                      className="inset-0"
+                      target="_blank"
+                      rel="noopener"
+                      lang={row.summary?.label?.language}
+                    >
+                      {label}
+                    </ListRowLink>
+                    <span className="font-medium" aria-hidden="true" lang={row.summary?.label?.language}>
+                      {label}
+                    </span>
+                    <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+                      ↗
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">{m.work_parts_unresolved({}, o)}</span>
+                )}
+              </ListRow>
             );
           })}
         </ul>
@@ -302,7 +320,7 @@ function EditionList({
           <Button
             type="button"
             variant="outline"
-            className={actionClass}
+            className={`${actionClass} min-h-11 sm:min-h-9`}
             disabled={pending || !navigation.window.history.length}
             onClick={(event) => navigation.move('previous', event.detail === 0 ? event.currentTarget : undefined)}
           >
@@ -311,7 +329,7 @@ function EditionList({
           <Button
             type="button"
             variant="outline"
-            className={actionClass}
+            className={`${actionClass} min-h-11 sm:min-h-9`}
             disabled={pending || !!failure || !editions?.ok || !editions.admitted || !editions.next}
             onClick={(event) => navigation.move('next', event.detail === 0 ? event.currentTarget : undefined)}
           >
@@ -320,7 +338,7 @@ function EditionList({
           <Button
             type="button"
             variant="outline"
-            className={actionClass}
+            className={`${actionClass} min-h-11 sm:min-h-9`}
             disabled={pending || failure?.reason !== 'unavailable'}
             onClick={(event) => navigation.move('retry', event.detail === 0 ? event.currentTarget : undefined)}
           >
@@ -372,12 +390,11 @@ export function MusicAlbumReader({
   });
   const o = options(locale);
   return (
-    <article data-slot="music-album-reader" className="min-w-0 space-y-6">
+    <article data-slot="music-album-reader" className="min-w-0 space-y-6 [overflow-wrap:anywhere]">
       <header className="min-w-0 space-y-2">
         <ContentItemHeading level={2} className="text-xl font-semibold">
           <span lang={visit.grain.lang ?? undefined}>{visit.grain.text}</span>
         </ContentItemHeading>
-        <p className="text-muted-foreground">{m.album_grain({}, o)}</p>
         <ProfileLibraryNote library={visit.library} unpublished={visit.unpublished} locale={locale} kind="music" />
       </header>
       {visit.state !== 'ready' && visit.state !== 'empty' ? (
@@ -389,6 +406,14 @@ export function MusicAlbumReader({
           {m.correction_retry({}, o)}
         </Button>
       ) : null}
+      {visit.state === 'ready' || visit.state === 'empty' ? (
+        <EditionList
+          editions={visit.editions}
+          locale={locale}
+          {...(onEditionRetry ? { onRetry: onEditionRetry } : {})}
+          {...(editionNavigation ? { navigation: editionNavigation } : {})}
+        />
+      ) : null}
       {publicRead && visit.state === 'ready' ? (
         <ProfileReaderGroups
           groups={visit.groups}
@@ -396,14 +421,6 @@ export function MusicAlbumReader({
           locale={locale}
           link={link}
           titles={(id) => groupTitle(id, locale)}
-        />
-      ) : null}
-      {visit.state === 'ready' || visit.state === 'empty' ? (
-        <EditionList
-          editions={visit.editions}
-          locale={locale}
-          {...(onEditionRetry ? { onRetry: onEditionRetry } : {})}
-          {...(editionNavigation ? { navigation: editionNavigation } : {})}
         />
       ) : null}
       <ProfileBoundNotes bounds={visit.bounds} locale={locale} />

@@ -16,6 +16,17 @@ history entry. Both use one current response index for supplied node and forward
 statement identity in the adjacent inspector, and keep native sparse continuations explicit. Content-sized HTML
 controls determine diagram geometry. Unknown relation names remain unavailable.
 
+The table leads with each directed statement. Its source and target are the node controls. Only isolated nodes
+need a separate list. An omitted endpoint has no node action or drawn connection. In the diagram, focus or
+pointer inspection highlights the connected paths. Right from a node reaches its first statement. Left and
+Right from a statement reach its source and target. Up and Down on statements move focus. These moves cost
+no reads. Up and Down on nodes retain the existing explicit selection behavior.
+
+The inspector follows the reading order on phones and sits beside the same controls on wide screens.
+Return focuses the current occurrence, or the matching visible control after a display change. Filter requests
+keep the previous table with its applied labels during the wait. Confirmed refusal retires the read.
+A route carrying multiple admitted properties retains that set when changing direction or depth.
+
 Focused source regressions cover projection, exact selection, sparse retry and current-read retirement. Mounted
 native journeys and eight-locale phone/desktop review remain separate verifier acceptance.
 

@@ -1,7 +1,63 @@
 @import '@fontsource-variable/manrope';
 @import '@rezics/ui/styles.css';
-@source '../../../../packages/ui/src/shadcn/{alert,alert-dialog,aspect-ratio,badge,button,checkbox,combobox,empty,field,input,input-group,kbd,label,progress,select,separator,spinner,tabs}.tsx';
-@source '../../../../packages/ui/src/components/{cover,empty-state,entity-picker}.tsx';
+@source '../../../../packages/ui/src/shadcn/*.tsx';
+@source '../../../../packages/ui/src/components/{cover,empty-state,entity-picker,loading-feedback,meta-line}.tsx';
+@source '../../../../packages/ui/src/patterns/native-disclosure.tsx';
+
+.welcome {
+  min-block-size: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 32px 24px;
+}
+.welcome > section {
+  width: min(100%, 24rem);
+  display: grid;
+  gap: 12px;
+  text-align: center;
+  text-wrap: balance;
+}
+.welcome img {
+  margin: 0 auto 6px;
+}
+.welcome h1 {
+  font-size: clamp(26px, 5vw, 36px);
+}
+.welcome p {
+  color: var(--muted-foreground);
+}
+.welcome-choices {
+  display: grid;
+  gap: 10px;
+  margin: 12px auto 4px;
+  width: min(100%, 18rem);
+}
+.welcome-choices button {
+  min-block-size: 42px;
+}
+.launcher-account {
+  display: grid;
+  gap: 6px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--sidebar-border);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.launcher-account [role='status'] {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 650;
+}
+.launcher-account [role='status'] svg {
+  width: 16px;
+  height: 16px;
+}
+.launcher-account button {
+  height: auto;
+  min-block-size: 30px;
+  white-space: normal;
+}
 
 .desktop {
   min-height: 100vh;
@@ -183,6 +239,7 @@
 }
 .installed-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 9px 18px;
   justify-content: space-between;
@@ -190,7 +247,7 @@
 }
 .installed-search {
   position: relative;
-  flex: 1;
+  flex: 1 1 13rem;
   min-width: 0;
   max-width: 30rem;
 }
@@ -217,6 +274,36 @@
 .library-grid li {
   min-width: 0;
   border-block-end: 1px solid var(--border);
+}
+.library-grid .library-group {
+  grid-column: 1 / -1;
+  padding: 20px 0 8px;
+}
+.library-grid:not([data-layout='grid']) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.library-grid[data-layout='compact'] .game-card {
+  padding-block: 5px;
+  min-height: 42px;
+  align-items: center;
+}
+.library-grid[data-layout='compact'] .game-symbol {
+  width: 26px;
+  height: 26px;
+}
+.library-grid[data-layout='compact'] .game-symbol svg {
+  width: 15px;
+  height: 15px;
+}
+.library-grid[data-layout='compact'] .game-description {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+}
+.library-grid[data-layout='compact'] .game-description strong {
+  flex: 1 1 12rem;
 }
 .game-card {
   display: flex;
@@ -456,5 +543,35 @@
   }
   .content {
     padding-top: 25px;
+  }
+}
+
+@media (max-width: 640px) {
+  .desktop {
+    display: block;
+  }
+  .rail {
+    position: static;
+    height: auto;
+    padding: 16px;
+    gap: 12px;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--sidebar-border);
+  }
+  .rail nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rail-activity:empty {
+    display: none;
+  }
+  .launcher-account {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-block-start: 10px;
+  }
+  .launcher-account [role='status'] {
+    margin-inline-end: auto;
   }
 }
