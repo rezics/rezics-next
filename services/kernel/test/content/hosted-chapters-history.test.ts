@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { SESSION_HEADER } from '@rezics/operations/protocol';
-import { nativeGrantor } from './support/native-system.ts';
+import { nativeOperator } from './support/native-system.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import type { HostedHistoryItem } from '../../src/content/hosted-chapters-history-model.ts';
 import * as reads from '../../src/content/reads.ts';
@@ -215,7 +215,7 @@ test('history denies public and non-author traversal and rechecks revoked author
     new Request('https://content.test/v1/roleGrants:revoke', {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${nativeGrantor(f.native.system).bearer}`,
+        authorization: `Bearer ${nativeOperator(f.native.system).bearer}`,
         'content-type': 'application/json',
         'idempotency-key': JSON.stringify(crypto.randomUUID()),
       },

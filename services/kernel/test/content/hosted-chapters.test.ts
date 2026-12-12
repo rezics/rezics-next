@@ -6,7 +6,7 @@ import readChain from '../../src/content/read-chain.sql';
 import { routeOf } from '../../src/route/route.ts';
 import { observeSql, type SqlExecution } from './support/sql-observer.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
-import { nativeGrantor } from './support/native-system.ts';
+import { nativeOperator } from './support/native-system.ts';
 
 setDefaultTimeout(180_000);
 let f: Awaited<ReturnType<typeof hostedChaptersFixture>>;
@@ -493,7 +493,7 @@ test('slow attachment admission leaves fresh write authority and rechecks a revo
       new Request('https://content.test/v1/roleGrants:revoke', {
         method: 'POST',
         headers: {
-          authorization: `Bearer ${nativeGrantor(f.native.system).bearer}`,
+          authorization: `Bearer ${nativeOperator(f.native.system).bearer}`,
           'content-type': 'application/json',
           'idempotency-key': JSON.stringify(crypto.randomUUID()),
         },
@@ -505,21 +505,20 @@ test('slow attachment admission leaves fresh write authority and rechecks a revo
         }),
       }),
     );
-    expect(response.status, await response.text()).toBe(200);
+    return { status: response.status, body: await response.text() };
   }
 
   const nativeRead = reads.readPostMetadata;
   let phase = 0;
   let delayedPhase = -1;
-  let ownerRevoked = false;
+  let revocation: Awaited<ReturnType<typeof revokeOwner>> | undefined;
   const retained = spyOn(reads, 'readPostMetadata').mockImplementation(async (...args) => {
     const result = await nativeRead(...args);
     if (args[2] === target.postId && delayedPhase !== phase) {
       delayedPhase = phase;
       await new Promise((resolve) => setTimeout(resolve, 1_100));
       if (phase === 1) {
-        await revokeOwner();
-        ownerRevoked = true;
+        revocation = await revokeOwner();
       }
     }
     return result;
@@ -536,8 +535,8 @@ test('slow attachment admission leaves fresh write authority and rechecks a revo
       expectedRevisionId: admitted.value.revisionId,
       placements: [{ ...placement, title: 'Revised chapter' }],
     });
+    expect(revocation?.status, revocation?.body).toBe(200);
     expect([403, 404]).toContain(denied.status);
-    expect(ownerRevoked).toBe(true);
     expect((await f.native.call('GET', `${path}?kind=structure`)).value.revisionId).toBe(admitted.value.revisionId);
   } finally {
     retained.mockRestore();
