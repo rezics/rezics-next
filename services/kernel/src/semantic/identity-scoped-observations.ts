@@ -552,7 +552,7 @@ async function proofCurrent(
   measured: Work,
   retained = false,
   budget?: NativeCollectionWork,
-  nativeOutput?: NativePublicOutputPort,
+  nativeOutput?: () => NativePublicOutputPort,
 ): Promise<boolean> {
   if (!same(key.source, row.source) || !(await ownerCurrent(tx, key))) return false;
   if (row.capture.kind === 'public-locator') return verifyPublicIdentitySourceCaptureLocator(tx, row.capture);
@@ -569,7 +569,7 @@ async function proofCurrent(
           deadline: currentCommandResources(tx).deadline,
           allowance,
         },
-        nativeOutput,
+        nativeOutput(),
         retained,
       ),
     );
@@ -1450,7 +1450,7 @@ export function createIdentityScopedObservations(
       if (key.source.kind === 'public') {
         const prior = row;
         const nativeAssociation1 = prepayIdentityScopeNativeAssociation(pool, deadline);
-        await withSingleCommandAttempt(() =>
+        const committed = await withSingleCommandAttempt(() =>
           runCommand(pool, { partition: k.partition, deadline: nativeAssociation1.deadline }, async (tx) => {
             bindIdentityScopeNativeAssociation(tx, nativeAssociation1);
             const locked = await head(tx, key, measured, true);
@@ -1491,7 +1491,7 @@ export function createIdentityScopedObservations(
             };
           }),
         );
-        return { status: 'pending', work: measured };
+        return { status: 'pending', progressTransaction: committed.transactionId, work: measured };
       }
       if (!allowance && row.capture.kind === 'library')
         allowance = { ...row.capture.allowance, reservationId: randomUUID() };
@@ -1679,7 +1679,7 @@ export function createIdentityScopedObservations(
               locked.state === 'retired' ||
               locked.registration !== row!.registration ||
               !locked.scan_complete ||
-              !(await proofCurrent(tx, key, locked, measured, true, undefined, nativePublicOutput()))
+              !(await proofCurrent(tx, key, locked, measured, true, undefined, nativePublicOutput))
             )
               return noEffect(fail('source_unready', measured));
             if (locked.active !== 0) return noEffect(fail('pending_claim', measured));
@@ -2036,7 +2036,7 @@ export function createIdentityScopedObservations(
             ).rows[0];
             if ((saved?.version ?? null) !== (progress?.version ?? null)) return noEffect(pending());
             // Revalidate retained custody, not a newly manufactured capture or effect receipt.
-            if (!(await proofCurrent(tx, input.key, locked, measured, true, budget, nativePublicOutput())))
+            if (!(await proofCurrent(tx, input.key, locked, measured, true, budget, nativePublicOutput)))
               return noEffect(fail('source_unready', measured));
             if (
               (page.exhausted || foreignClaim) &&
@@ -2583,14 +2583,14 @@ export function createIdentityScopedObservations(
             if (
               !row ||
               row.state === 'retired' ||
-              !(await proofCurrent(tx, input.key, row, measured, true, undefined, nativePublicOutput()))
+              !(await proofCurrent(tx, input.key, row, measured, true, undefined, nativePublicOutput))
             )
-              return { value: fail('source_unready', measured), events: [] };
+              return noEffect(fail('source_unready', measured));
             // Post-admission delivery reconciles the native pre-arm obligation; it never creates one late.
             const active = await attemptAt(tx, input.key, row, input.job, measured);
             if (!active || active.state !== 'active' || !same(active.attempt, input.attempt))
-              return { value: fail('custody_missing', measured), events: [] };
-            return { value: { status: 'armed', scope: input.key, job: input.job, work: measured }, events: [] };
+              return noEffect(fail('custody_missing', measured));
+            return noEffect({ status: 'armed' as const, scope: input.key, job: input.job, work: measured });
           },
         )
       ).value;

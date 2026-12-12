@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { bundledRelease } from '../src/bundled.ts';
+import { readInventory } from './support/inventory.ts';
 
 // Full field union (including nested statistics) from all rows of the eight named files in
 // https://github.com/bangumi/Archive/releases/download/archive/dump-2026-10-20.210332Z.zip
@@ -259,9 +259,7 @@ type Inventory = {
   vocabulary: Decision[];
 };
 
-const inventory = Bun.YAML.parse(
-  readFileSync(new URL('../sources/bangumi.yaml', import.meta.url), 'utf8'),
-) as Inventory;
+const inventory = readInventory<Inventory>('bangumi');
 
 const subjectRelations = inventory.enumerations.filter(({ id }) =>
   ['relation.1', 'relation.2', 'relation.4'].includes(id),

@@ -429,9 +429,26 @@ function ConceptPicker({
       focusIntent.current = undefined;
       return;
     }
-    if (currentReferenceView.result.status === 'ready' && currentReferenceView.result.schemes.length)
-      schemeSelect.current?.focus();
-    else referenceStatusElement.current?.focus();
+    if (currentReferenceView.result.status === 'ready' && currentReferenceView.result.schemes.length) {
+      const control = schemeSelect.current;
+      // Base UI enables its trigger in a separate commit. Keep the original
+      // request and focus owner through that commit, including removed Retry.
+      if (control?.disabled) {
+        const frame = requestAnimationFrame(() => {
+          if (focusIntent.current !== intent) return;
+          focusIntent.current = undefined;
+          if (
+            control === schemeSelect.current &&
+            control.isConnected &&
+            !control.disabled &&
+            ownsFocusOrLostTrigger(intent.from)
+          )
+            control.focus();
+        });
+        return () => cancelAnimationFrame(frame);
+      }
+      control?.focus();
+    } else referenceStatusElement.current?.focus();
     focusIntent.current = undefined;
   }, [open, visitEpoch, nextSearchOwner, nextReferenceOwner, currentSearchView, currentReferenceView]);
 
@@ -593,7 +610,9 @@ function ConceptPicker({
                   disabled={disabled || !readyReference}
                 >
                   <SelectTrigger ref={schemeSelect} id={schemeSelectId} className="w-full min-w-0">
-                    <SelectValue />
+                    <SelectValue>
+                      {scheme ? selectedScheme?.label || scheme : m.condition_concept_choose_scheme({}, options)}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
@@ -623,7 +642,13 @@ function ConceptPicker({
                   disabled={disabled}
                 >
                   <SelectTrigger id={modeSelectId} className="w-full min-w-0">
-                    <SelectValue />
+                    <SelectValue>
+                      {mode === 'exact'
+                        ? m.condition_concept_exact({}, options)
+                        : mode === 'descendants'
+                          ? m.condition_concept_descendants({}, options)
+                          : m.condition_concept_choose_match({}, options)}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>

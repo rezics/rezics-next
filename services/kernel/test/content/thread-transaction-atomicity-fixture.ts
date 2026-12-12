@@ -1,3 +1,4 @@
+import { provisionNativeDiscussionPlace } from './support/native-board-host.ts';
 import canonicalize from 'canonicalize';
 import { fromPlainText, normalizeDocument, type DocumentSnapshot } from '@rezics/document';
 import { createHash, randomUUID } from 'node:crypto';
@@ -40,6 +41,7 @@ export type ContentThread = {
 };
 
 export type ContentBoard = {
+  readonly placeId: string;
   readonly id: string;
   readonly route: number;
   readonly visibility: string;
@@ -100,15 +102,6 @@ export async function createThreadAtomicityWorld(namespace: string): Promise<Thr
     await bootstrapRelease(system.database.pool, bundledRelease);
     const governance = await contentGovernanceCredential(system);
 
-    // Global board creation is delegated by governance. The test contract permits
-    // fixture grants; board, thread and post content below still use HTTP commands.
-    await system.database.pool.query(
-      `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-       VALUES (0,$1,$2,'board:create','(,)'::tstzrange,$3)
-       ON CONFLICT DO NOTHING`,
-      [GLOBAL_CONTEXT, governance.actor.accountId, newId(0)],
-    );
-
     const concept = await call<SubjectResponse>(kernel, system.actors.author, 'POST', '/v1/subjects', {
       type: 'skos:Concept',
       labels: { en: `Atomic thread subject ${namespace}` },
@@ -116,8 +109,8 @@ export async function createThreadAtomicityWorld(namespace: string): Promise<Thr
     requireStatus(concept, 201, 'create fixture concept');
     const conceptId = concept.body.subject.id;
 
-    const board = await createGlobalBoard(system, kernel, governance, system.actors.author, conceptId, {
-      title: `Atomicity public board ${namespace}`,
+    const board = await createDiscussionPlace(system, kernel, system.actors.author, {
+      title: `Atomicity public place ${namespace}`,
       visibility: 'published',
     });
     const threadKey = routeIndependentThreadKey(system, system.actors.author.actor.accountId, board.route, namespace);
@@ -131,7 +124,8 @@ export async function createThreadAtomicityWorld(namespace: string): Promise<Thr
         body: fromPlainText(`Opening post for ${namespace}: 測試內容`),
         licence: 'CC-BY-4.0',
         subjectIds: [conceptId],
-        boardId: board.id,
+        placeId: board.placeId,
+        kind: 'discussion',
         visibility: 'published',
       },
       threadKey,
@@ -154,32 +148,26 @@ export async function createThreadAtomicityWorld(namespace: string): Promise<Thr
 }
 
 type SubjectResponse = { readonly subject: { readonly id: string } };
-type BoardResponse = { readonly board: ContentBoard };
 type ThreadResponse = { readonly thread: ContentThread };
 type PostResponse = { readonly post: ContentItem };
 
-export async function createGlobalBoard(
+export async function createDiscussionPlace(
   system: ContentSystem,
   kernel: ReturnType<typeof createKernel>,
-  governance: ContentCredential,
   creator: ContentCredential,
-  conceptId: string,
   input: { readonly title: string; readonly visibility: 'published' | 'protected' },
 ): Promise<ContentBoard> {
-  await grantByHttp(kernel, governance, GLOBAL_CONTEXT_RESOURCE, creator.actor.accountId, ['board:create']);
-  const created = await call<BoardResponse>(kernel, creator, 'POST', '/v1/audiences', {
-    conceptId,
-    title: input.title,
-    purpose: 'discussion',
-    visibility: input.visibility,
+  const { realmId, policyId } = await provisionNativeDiscussionPlace(kernel, system.database.pool, creator, {
+    label: input.title,
+    realmVisibility: input.visibility === 'protected' ? 'protected' : 'public',
   });
-  requireStatus(created, 201, 'create fixture board');
-  const board = created.body.board;
-  await fixtureGrant(system, { route: board.route, id: board.id }, creator.actor.accountId, [
-    'board:read',
-    'thread:create',
-  ]);
-  return board;
+  return {
+    id: policyId,
+    route: routeOf(policyId)!,
+    placeId: realmId,
+    visibility: input.visibility,
+    purpose: 'discussion',
+  };
 }
 
 export const GLOBAL_CONTEXT_RESOURCE: Resource = Object.freeze({ route: 0, id: GLOBAL_CONTEXT });
@@ -200,7 +188,6 @@ export async function createReply(
     body: body.body,
     licence: body.licence,
     subjectIds: [...body.subjectIds],
-    boardId: thread.boardId,
     ...(body.parentId === undefined ? {} : { parentId: body.parentId }),
   });
   requireStatus(created, 201, 'create fixture reply');
@@ -227,7 +214,8 @@ export async function createSameRouteThread(
       body: fromPlainText(`Unrelated growth anchor: ${namespace} 東京`),
       licence: 'MIT',
       subjectIds: [conceptId],
-      boardId: board.id,
+      placeId: board.placeId,
+      kind: 'discussion',
       visibility: 'published',
     },
     key,

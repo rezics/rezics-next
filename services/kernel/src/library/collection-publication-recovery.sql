@@ -12,7 +12,8 @@ JOIN library.collection_publication_episode e
  ON e.route=s.route AND e.publication_id=s.publication_id AND e.collection_id=s.collection_id
  AND e.owner_account_id=s.account_id AND e.phase='complete'
 WHERE c.route=$1 AND c.collection_id=$2 AND c.curator_account_id=$3
- AND c.state='active' AND c.visibility IN ('public','unlisted') AND c.builtin_kind IN ('everything','state')
+ AND c.state='active' AND c.visibility IN ('public','unlisted') AND c.membership_kind='dynamic'
+ AND (c.builtin_kind IS NULL OR c.builtin_kind IN ('everything','state'))
  AND NOT EXISTS (
    SELECT 1 FROM semantic.identity_public_output_seal q
    WHERE q.partition_no=(h.route >> 4) AND q.capture_id=h.generation

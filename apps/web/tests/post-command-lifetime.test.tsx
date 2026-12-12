@@ -31,45 +31,46 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-test('Actual ThreadReadingPost edit delete restore Undo commands retain original caller authority and uncertain intent', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({
-    url: `https://site.test/en/threads/${threadId}/a-close-reading`,
-    width: 1280,
-    height: 900,
-  });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    location: window.location,
-    HTMLElement: window.HTMLElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLFormElement: window.HTMLFormElement,
-    HTMLInputElement: window.HTMLInputElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    DOMParser: window.DOMParser,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    FormData: window.FormData,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    matchMedia: window.matchMedia.bind(window),
-    createImageBitmap: async () => ({ width: 1, height: 1, close() {} }),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(
-    [...Object.keys(globals), 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const { Window } = await import(
+  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+);
+const window = new Window({
+  url: `https://site.test/en/threads/${threadId}/a-close-reading`,
+  width: 1280,
+  height: 900,
+});
+const globals = {
+  window,
+  scrollTo: window.scrollTo.bind(window),
+  document: window.document,
+  navigator: window.navigator,
+  location: window.location,
+  HTMLElement: window.HTMLElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  HTMLFormElement: window.HTMLFormElement,
+  HTMLInputElement: window.HTMLInputElement,
+  Element: window.Element,
+  Node: window.Node,
+  Document: window.Document,
+  DocumentFragment: window.DocumentFragment,
+  DOMParser: window.DOMParser,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  FormData: window.FormData,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  matchMedia: window.matchMedia.bind(window),
+  createImageBitmap: async () => ({ width: 1, height: 1, close() {} }),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const previous = new Map(
+  [...Object.keys(globals), 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+);
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 
+test('Actual ThreadReadingPost edit delete restore Undo commands retain original caller authority and uncertain intent', async () => {
   const { fromMarkdown, fromPlainText } = await import('@rezics/document');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -303,7 +304,7 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
     );
   const button = (label: string, index = 0) => {
     const found = buttons(label)[index];
-    expect(found).toBeDefined();
+    expect(found, label).toBeDefined();
     return found!;
   };
   const click = async (label: string, index = 0) => act(async () => user.click(button(label, index)));
@@ -311,7 +312,7 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
     const found = [...window.document.querySelectorAll<HTMLElement>('[role="menuitem"],button')].find(
       (item) => item.textContent?.trim() === label,
     );
-    expect(found).toBeDefined();
+    expect(found, label).toBeDefined();
     await act(async () => user.click(found!));
   };
   const openMenu = async () => click(m.thread_content_more_actions());
@@ -358,7 +359,7 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
     expect(edits[0]!.csrf).toBe(originalSession.csrfToken);
     await act(async () => edits[0]!.gate.reject(new Error('Revision response was lost')));
     await settle(() => host.textContent?.includes(m.thread_edit_unavailable()) === true);
-    await click(m.thread_write_retry());
+    await click(m.thread_recovery_retry_original());
     await settle(() => edits.length === 2);
     expect(edits[1]!.data).toEqual(exactEdit);
     expect(edits[1]!.csrf).toBe(originalSession.csrfToken);
@@ -423,11 +424,12 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
     expect(erasures[0]!.data.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
     expect(erasures[0]!.csrf).toBe('csrf-rotated');
     await act(async () => erasures[0]!.gate.resolve({ ok: true }));
+    await settle(() => pageReads.length === 1);
+    await act(async () => pageReads[0]!.reject(new Error('Current post read failed after applied delete')));
     await settle(() => changes.length === 1 && pageReads.length === 1 && buttons(m.thread_post_undo()).length === 1);
     expect(changes[0]!.availability).toBe('erased');
     expect(openingChanges).toEqual([false]);
-    expect(host.querySelector<HTMLElement>(`#post-${postId}`)?.style.minHeight).toBe('0px');
-    await act(async () => pageReads[0]!.reject(new Error('Current post read failed after applied delete')));
+    expect(parseFloat(host.querySelector<HTMLElement>(`#post-${postId}`)!.style.minHeight)).toBe(0);
     await settle(() => host.textContent?.includes(m.thread_post_delete_read_failure()) === true);
     expect(erasures).toHaveLength(1); // An applied delete is not repeated after its page read fails.
 
@@ -453,7 +455,8 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
     expect(pageReads).toHaveLength(2); // one delete refresh and one uncertain-restore reconciliation
     applyRefreshPost = true;
     await act(async () => restorations[1]!.gate.resolve({ ok: true }));
-    await settle(() => pageReads.length === 3 && state.post.availability === 'available');
+    await settle(() => pageReads.length === 3);
+    expect(state.post.availability).toBe('erased');
     await act(async () => pageReads[2]!.resolve(restoreAvailable(availablePost(), 'A restored reading')));
     await settle(() => host.querySelector(`#post-${postId}`)?.textContent?.includes('Original post body.') === true);
     expect(state.title).toBe('A restored reading');
@@ -466,12 +469,13 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
     await confirmDeleteTwice();
     await settle(() => erasures.length === 2);
     await act(async () => erasures[1]!.gate.resolve({ ok: true }));
+    await settle(() => pageReads.length === 4);
+    await act(async () => pageReads[3]!.resolve(undefined));
     await settle(() => changes.length === 2 && pageReads.length === 4 && buttons(m.thread_post_undo()).length === 1);
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
       client.setQueryData(sessionQuery.queryKey, { ...originalSession, csrfToken: 'csrf-rotated' });
     });
-    await act(async () => pageReads[3]!.resolve(undefined));
     const beforeStaleUndoReads = pageReads.length;
     await click(m.thread_post_undo());
     await Promise.resolve();
@@ -493,7 +497,7 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
     await act(async () => updateState((previous) => ({ ...previous, post: erasedPost(restoreExpired) })));
     await settle(() => buttons(m.thread_post_restore()).length === 0);
     await act(async () => updateState((previous) => ({ ...previous, post: withheldPost() })));
-    await settle(() => host.querySelector('[data-slot="tombstone"]') !== null);
+    await settle(() => host.textContent?.includes(m.thread_post_withheld()) === true);
     expect(buttons(m.thread_post_restore())).toHaveLength(0);
     await act(async () => {
       updateState((previous) => ({
@@ -557,8 +561,9 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
     await confirmDeleteTwice();
     await settle(() => erasures.length === 3);
     await act(async () => erasures[2]!.gate.resolve({ ok: true }));
-    await settle(() => pageReads.length === 6 && buttons(m.thread_post_undo()).length === 1);
+    await settle(() => pageReads.length === 6);
     await act(async () => pageReads[5]!.resolve(undefined));
+    await settle(() => pageReads.length === 6 && buttons(m.thread_post_undo()).length === 1);
     const oldUndo = button(m.thread_post_undo());
     await act(async () => updateState((previous) => ({ ...previous, visible: false })));
     await act(async () => {
@@ -578,7 +583,7 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
     await settle(() => erasures.length === 4);
     const lostDelete = structuredClone(erasures[3]!.data);
     await act(async () => erasures[3]!.gate.reject(new Error('Delete response was lost')));
-    await settle(() => host.textContent?.includes('Delete response was lost') === true);
+    await settle(() => window.document.body.textContent?.includes('Delete response was lost') === true);
     await click(m.thread_delete_confirm());
     await settle(() => erasures.length === 5);
     expect(erasures[4]!.data).toEqual(lostDelete);

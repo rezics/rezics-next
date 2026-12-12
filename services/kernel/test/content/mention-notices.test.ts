@@ -7,6 +7,8 @@ import type { CloudEvent } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 import { createContentNotificationDriver } from './notification-driver.ts';
+import { seedDiscussionPlace } from './support/discussion-place-seed.ts';
+import type { NativeDiscussionPlace } from './support/native-board-host.ts';
 
 let fixture: Awaited<ReturnType<typeof standingFixture>>;
 beforeAll(async () => {
@@ -37,6 +39,7 @@ function event(
   postId: string,
   revisionId: string,
   actorId: string,
+  placeId: string,
   type = 'com.rezics.content.post.published.v1',
 ): CloudEvent {
   const route = routeOf(threadId)!;
@@ -54,7 +57,7 @@ function event(
       itemId: postId,
       revisionId,
       actorId,
-      placeId: newId(0x4567),
+      placeId,
       kind: 'discussion',
       subjectIds: [],
       activityAt: '2026-10-30T00:00:00.000Z',
@@ -62,38 +65,15 @@ function event(
   } as CloudEvent;
 }
 
-async function publicRealm() {
-  const route = 0x1234;
-  const realm = newId(route),
-
-    realmRevision = newId(route);
-  await fixture.reader.query('BEGIN');
-  await fixture.reader.query(
-    `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
-     VALUES($1,$2,'active','public',$3,$4,clock_timestamp(),$5)`,
-    [route, realm,  newId(route), realmRevision, fixture.recipient],
-  );
-  await fixture.reader.query(
-    `INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author)
-     SELECT route,realm_id,head_revision_id,'Mention Realm','','public',context_id,clock_timestamp(),creator
-     FROM community.realm WHERE route=$1 AND realm_id=$2`,
-    [route, realm],
-  );
-  await fixture.reader.query('COMMIT');
-  return realm;
-}
-
 async function postWithMentions(
   ids: string[],
-  options: { replyRecipient?: string; boardVisibility?: string; realmId?: string } = {},
+  options: { replyRecipient?: string; place?: NativeDiscussionPlace } = {},
 ) {
   const route = 0x1234;
   const actor = fixture.actor;
-  const board = newId(route),
-    thread = newId(route),
+  const thread = newId(route),
     post = newId(route),
-    revision = newId(route),
-    subject = newId(route);
+    revision = newId(route);
   const opening = options.replyRecipient ? newId(route) : post;
   const doc = normalizeDocument({
     version: 'rezics-document-v1',
@@ -112,16 +92,12 @@ async function postWithMentions(
   const body = Buffer.from(serializeDocument(doc));
   const digest = createHash('sha256').update(body).digest();
   await fixture.reader.query('BEGIN');
+  const place = options.place ?? (await seedDiscussionPlace(fixture.reader, route, actor));
+  const { policyId: board, realmId } = place;
   await fixture.reader.query(
-    `INSERT INTO content.board(route,board_id,subject_id,title,realm_id,visibility,security_revision,recorded_transaction_id)
-    VALUES ($1,$2,$3,'Mentions',$4,$5,1,$2)`,
-    [route, board, subject, options.realmId ?? null, options.boardVisibility ?? 'published'],
-  );
-  await fixture.reader.query(
-    `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
-     VALUES ($1,$2,$3,$4,'Mentions','published',1,$2,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-    [route, thread, actor, board, opening],
+    `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id)
+     VALUES ($1,$2,$3,$4,'Mentions','published',1,$2,$5,$6)`,
+    [route, thread, actor, board, opening, realmId],
   );
   if (options.replyRecipient) {
     const openingRevision = newId(route);
@@ -157,7 +133,7 @@ async function postWithMentions(
     [route, thread, post, revision, body, digest, board],
   );
   await fixture.reader.query('COMMIT');
-  return { thread, post, revision, board, opening, actor };
+  return { thread, post, place, opening, source: event(thread, post, revision, actor, realmId) };
 }
 
 async function grantRead(accountId: string, action: string, resourceId: string) {
@@ -193,13 +169,14 @@ test("a mention in a post's first published revision notifies each mentioned acc
       `INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES($1,$2,'actor','active',$2)`,
       [routeOf(accountId), accountId],
     );
-  const { thread, post, revision } = await postWithMentions([recipient, ...more, recipient, actor, fixture.principal]);
+  const { thread, post, source: created, place } = await postWithMentions([
+    recipient, ...more, recipient, actor, fixture.principal,
+  ]);
   const effect = registeredMentionEffect();
-  const created = event(thread, post, revision, actor);
   await effect.run(created);
   await effect.run({ ...created, id: randomUUID() });
   expect((await notices()).map((row) => row.recipient_id).sort()).toEqual([recipient, ...more.slice(0, 9)].sort());
-  const revised = event(thread, post, newId(0x1234), actor, 'com.rezics.content.revision.created.v1');
+  const revised = event(thread, post, newId(0x1234), actor, place.realmId, 'com.rezics.content.revision.created.v1');
   expect(effect.types).not.toContain(revised.type);
   expect((await notices()).map((row) => row.post_id)).toEqual(Array.from({ length: 10 }, () => post));
 });
@@ -217,16 +194,17 @@ test("a mentioned account who cannot read the post, turned mentions off, is dele
     `INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES($1,$2,'actor','deleted',$2)`,
     [routeOf(deleted), deleted],
   );
-  const { thread, post, revision, board, opening } = await postWithMentions(
+  const place = await seedDiscussionPlace(fixture.reader, 0x1234, actor, 'protected');
+  const { thread, post, source, opening } = await postWithMentions(
     [actor, fixture.recipient, fixture.principal, unreadable, deleted],
     {
       replyRecipient: fixture.principal,
-      boardVisibility: 'protected',
+      place,
     },
   );
   for (const accountId of [actor, fixture.recipient, fixture.principal, deleted])
     for (const [action, resourceId] of [
-      ['board:read', board],
+      ['realm:read', place.realmId],
       ['thread:read', thread],
       ['post:read', post],
       ['post:read', opening],
@@ -239,18 +217,18 @@ test("a mentioned account who cannot read the post, turned mentions off, is dele
     [routeOf(fixture.recipient), fixture.recipient],
   );
   const effect = registeredMentionEffect();
-  await effect.run(event(thread, post, revision, actor));
+  await effect.run(source);
   expect(await notices()).toEqual([]);
 });
 
 test('replayed post events add no second notice', async () => {
   await fixture.reader.query('TRUNCATE content.notice_ack, content.notice');
   await clearMentionPreference(fixture.recipient);
-  const { thread, post, revision, actor } = await postWithMentions([fixture.recipient]);
-  const source = event(thread, post, revision, actor);
+  const { source, post } = await postWithMentions([fixture.recipient]);
   const effect = registeredMentionEffect();
   await effect.run(source);
   const first = await notices();
+  expect(first.map((row) => row.post_id)).toEqual([post]);
   await effect.run(source);
   expect(await notices()).toEqual(first);
 });
@@ -258,7 +236,7 @@ test('replayed post events add no second notice', async () => {
 test('mention effects accept only the closed first-publication source payload', async () => {
   const effect = registeredMentionEffect();
   expect(effect.types).toEqual(['com.rezics.content.post.published.v1']);
-  const source = event(newId(0x1234), newId(0x1234), newId(0x1234), fixture.actor);
+  const source = event(newId(0x1234), newId(0x1234), newId(0x1234), fixture.actor, newId(0x4567));
   for (const type of ['thread.created', 'post.created', 'revision.created'])
     await expect(effect.run({ ...source, type: `com.rezics.content.${type}.v1` })).rejects.toThrow(
       'Invalid mention source event',
@@ -271,41 +249,38 @@ test('mention effects accept only the closed first-publication source payload', 
 test('mention notices use public Realm eligibility and withhold sends after Realm read authority is denied', async () => {
   await fixture.reader.query('TRUNCATE content.notice_ack, content.notice');
   const recipient = fixture.principal;
-  const realmId = await publicRealm();
   const effect = registeredMentionEffect();
 
-  const readable = await postWithMentions([recipient], { realmId });
-  await effect.run(event(readable.thread, readable.post, readable.revision, readable.actor));
+  const readable = await postWithMentions([recipient]);
+  await effect.run(readable.source);
   expect((await notices()).map((row) => row.post_id)).toEqual([readable.post]);
 
-  const denied = await postWithMentions([recipient], { realmId });
+  const denied = await postWithMentions([recipient], { place: readable.place });
   await fixture.reader.query(
     `INSERT INTO access.resource_denial(route,resource_id,subject_id,action,reason,valid,transaction_id)
      VALUES($1,$2,$3,'realm:read','resource','(,)',$3)`,
-    [0x1234, realmId, recipient],
+    [0x1234, readable.place.realmId, recipient],
   );
-  await effect.run(event(denied.thread, denied.post, denied.revision, denied.actor));
+  await effect.run(denied.source);
   expect((await notices()).map((row) => row.post_id)).toEqual([readable.post]);
 });
 
 test('mention notices withhold a protected Realm post after its recipient is banned', async () => {
   await fixture.reader.query('TRUNCATE content.notice_ack, content.notice');
   await clearMentionPreference(fixture.recipient);
-  const realmId = await publicRealm();
-  const protectedPost = await postWithMentions([fixture.recipient], {
-    realmId,
-    boardVisibility: 'protected',
-  });
-  for (const [action, resourceId] of [
-    ['realm:read', realmId],
-    ['board:read', protectedPost.board],
-    ['thread:read', protectedPost.thread],
-    ['post:read', protectedPost.post],
-  ] as const)
-    await grantRead(fixture.recipient, action, resourceId);
+  const place = await seedDiscussionPlace(fixture.reader, 0x1234, fixture.actor, 'protected');
+  const { realmId } = place;
+  await grantRead(fixture.recipient, 'realm:read', realmId);
+  const readablePost = async () => {
+    const target = await postWithMentions([fixture.recipient], { place });
+    await grantRead(fixture.recipient, 'thread:read', target.thread);
+    await grantRead(fixture.recipient, 'post:read', target.post);
+    return target;
+  };
+  const protectedPost = await readablePost();
   const effect = registeredMentionEffect();
 
-  await effect.run(event(protectedPost.thread, protectedPost.post, protectedPost.revision, protectedPost.actor));
+  await effect.run(protectedPost.source);
   expect((await notices()).map((row) => row.post_id)).toEqual([protectedPost.post]);
 
   await fixture.reader.query(
@@ -313,33 +288,22 @@ test('mention notices withhold a protected Realm post after its recipient is ban
      VALUES($1,$2,$3,tstzrange(clock_timestamp(),NULL,'[)'),'Mention notice test',$4,$4)`,
     [routeOf(realmId), realmId, fixture.recipient, fixture.actor],
   );
-  const afterBan = await postWithMentions([fixture.recipient], {
-    realmId,
-    boardVisibility: 'protected',
-  });
-  for (const [action, resourceId] of [
-    ['realm:read', realmId],
-    ['board:read', afterBan.board],
-    ['thread:read', afterBan.thread],
-    ['post:read', afterBan.post],
-  ] as const)
-    await grantRead(fixture.recipient, action, resourceId);
-  await effect.run(event(afterBan.thread, afterBan.post, afterBan.revision, afterBan.actor));
+  const afterBan = await readablePost();
+  await effect.run(afterBan.source);
   expect((await notices()).map((row) => row.post_id)).toEqual([protectedPost.post]);
 });
 
-test('mention notices recheck current board and every post ancestor before sending', async () => {
+test('mention notices recheck current Realm and every post ancestor before sending', async () => {
   await fixture.reader.query('TRUNCATE content.notice_ack, content.notice');
   await clearMentionPreference(fixture.recipient);
   const effect = registeredMentionEffect();
 
-  const boardChanged = await postWithMentions([fixture.recipient]);
+  const realmChanged = await postWithMentions([fixture.recipient]);
   await fixture.reader.query(
-    `UPDATE content.board SET visibility='protected',security_revision=security_revision+1
-     WHERE route=$1 AND board_id=$2`,
-    [routeOf(boardChanged.board), boardChanged.board],
+    `UPDATE community.realm SET visibility='protected' WHERE route=$1 AND realm_id=$2`,
+    [routeOf(realmChanged.place.realmId), realmChanged.place.realmId],
   );
-  await effect.run(event(boardChanged.thread, boardChanged.post, boardChanged.revision, boardChanged.actor));
+  await effect.run(realmChanged.source);
 
   const ancestorChanged = await postWithMentions([fixture.recipient], { replyRecipient: fixture.principal });
   await fixture.reader.query(
@@ -347,13 +311,11 @@ test('mention notices recheck current board and every post ancestor before sendi
      WHERE route=$1 AND post_id=(SELECT first_post_id FROM content.thread WHERE route=$1 AND thread_id=$2)`,
     [routeOf(ancestorChanged.thread), ancestorChanged.thread],
   );
-  await effect.run(
-    event(ancestorChanged.thread, ancestorChanged.post, ancestorChanged.revision, ancestorChanged.actor),
-  );
+  await effect.run(ancestorChanged.source);
   expect(await notices()).toEqual([]);
 });
 
-test('a native first-publication mention reads the independent board anchor and reaches its recipient', async () => {
+test('a native first-publication mention reads the independent Realm anchor and reaches its recipient', async () => {
   const driver = await createContentNotificationDriver();
   try {
     const people = await driver.provision();
@@ -377,7 +339,7 @@ test('a native first-publication mention reads the independent board anchor and 
             },
           },
         },
-        { actor: people.author, key: JSON.stringify(`independent-board-mention-${attempt}`) },
+        { actor: people.author, key: JSON.stringify(`independent-realm-mention-${attempt}`) },
       );
       expect(result.response.status).toBe(201);
       if (routeOf(result.value!.id) !== routeOf(people.publicPlaceId)) {

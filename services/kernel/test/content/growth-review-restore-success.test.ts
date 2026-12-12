@@ -11,6 +11,7 @@ import {
   createRevisionHistory,
   ensureSelectedReviewRestoredForWarmup,
   growRetainedRevisionHistory,
+  liveReviewSlot,
   originalTitle,
   restoreBody,
   restoreBodyBytes,
@@ -20,6 +21,7 @@ import {
   unrelatedReviewPopulation,
   type RestoreScenario,
 } from './support/growth-review-restore-success-fixture.ts';
+import { globalPolicyId } from './support/global-publication-policy.ts';
 import { requestKey } from './review-native-lifecycle-fixture.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
@@ -30,18 +32,6 @@ async function openGrowth(scenario: RestoreScenario): Promise<GrowthDatabase> {
   const connectionString = scenario.fixture.system.database.pool.options.connectionString;
   if (typeof connectionString !== 'string') throw new Error('Native content pool has no connection string');
   return openGrowthDatabase(connectionString);
-}
-
-async function liveSlot(scenario: RestoreScenario) {
-  const { fixture, original } = scenario;
-  const route = routeOf(fixture.author.accountId)!;
-  return fixture.admin.query<{ thread_id: string }>(
-    `SELECT thread_id
-     FROM content.thread
-     WHERE route = $1 AND author_account_id = $2 AND board_id = $3 AND review_subject_id = $4
-       AND kind = 'review' AND review_live AND availability = 'available' AND visibility <> 'taken_down'`,
-    [route, fixture.author.accountId, fixture.boardId, original.subjectId],
-  );
 }
 
 async function reviewSnapshot(scenario: RestoreScenario) {
@@ -56,7 +46,7 @@ async function reviewSnapshot(scenario: RestoreScenario) {
     ),
     fixture.admin.query('SELECT count(*)::integer AS count FROM core.outbox WHERE partition_no = $1', [partition]),
     fixture.admin.query(
-      'SELECT thread_id, author_account_id, board_id, review_subject_id, review_live, availability, visibility FROM content.thread WHERE route = $1 AND thread_id = $2',
+      'SELECT thread_id, author_account_id, publication_place_id, board_id, review_subject_id, review_live, availability, visibility FROM content.thread WHERE route = $1 AND thread_id = $2',
       [route, original.threadId],
     ),
     fixture.admin.query(
@@ -71,7 +61,7 @@ async function reviewSnapshot(scenario: RestoreScenario) {
       'SELECT question_id, target_id, units, revision FROM rating.vote WHERE route = $1 AND voter_id = $2 AND question_id = $3 AND target_id = $4',
       [route, fixture.author.accountId, STANDARD_QUESTION_ID, original.subjectId],
     ),
-    liveSlot(scenario),
+    liveReviewSlot(fixture, original.subjectId),
   ]);
   return {
     position: position.rows,
@@ -101,8 +91,10 @@ async function assertHiddenBeforeRestore(scenario: RestoreScenario): Promise<voi
   expect(
     (await fixture.call('GET', `/v1/posts/${original.postId}/revisions/${original.revisionId}`)).response.status,
   ).toBe(404);
-  expect((await fixture.call('GET', `/v1/audiences/${fixture.boardId}`)).response.status).toBe(200);
-  expect((await liveSlot(scenario)).rows).toEqual([]);
+  const place = await fixture.call('GET', `/v1/publication-places/${fixture.placeId}/threads?kind=review`);
+  expect(place.response.status).toBe(200);
+  expect(place.value.placeId).toBe(fixture.placeId);
+  expect((await liveReviewSlot(fixture, original.subjectId)).rows).toEqual([]);
 }
 
 async function assertRestoredDisclosure(scenario: RestoreScenario): Promise<void> {
@@ -115,6 +107,7 @@ async function assertRestoredDisclosure(scenario: RestoreScenario): Promise<void
     route,
     authorId: fixture.author.accountId,
     kind: 'review',
+    placeId: fixture.placeId,
     boardId: fixture.boardId,
     subjectIds: [original.subjectId],
     title: originalTitle,
@@ -146,12 +139,8 @@ async function assertRestoredDisclosure(scenario: RestoreScenario): Promise<void
   );
   expect(currentVote.response.status).toBe(200);
   expect(currentVote.value).toMatchObject({ units: 12, revision: 2 });
-  expect((await fixture.call('GET', `/v1/audiences/${fixture.boardId}`)).value.board).toMatchObject({
-    purpose: 'reviews',
-    visibility: 'published',
-    realmId: null,
-  });
-  expect((await liveSlot(scenario)).rows).toEqual([{ thread_id: original.threadId }]);
+  expect(await globalPolicyId(fixture.system.database.pool, 'review')).toBe(fixture.boardId);
+  expect((await liveReviewSlot(fixture, original.subjectId)).rows).toEqual([{ thread_id: original.threadId }]);
 
   const stored = await fixture.admin.query(
     'SELECT body, body_sha256, licence, subject_ids, board_id, vote_citation FROM content.revision WHERE route = $1 AND revision_id = $2',

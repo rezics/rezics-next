@@ -812,8 +812,10 @@ scope guard. A sparse unfinished scan returns readiness, not a short successful 
 serialized into work; background capture work holds only native structural locators.
 
 `scope-execution.ts` shares one root allowance across source, alias, metadata, leaf, refusal, replay and lookahead
-work. Candidate keys and native dimensions remain independent; leaf calls use at most 101 remaining keys, and
-witness revalidation uses the original `LeafOptions`. Partial facts never prove absence. Native progress keeps the
+work. Candidate keys and native dimensions remain independent. A native leaf selects at most 101 remaining
+candidate keys. A signed-in reader's inverse and grant lookups draw from the same root's identity metadata
+allowance, including on revalidation. Both use the shared point, witness, row, byte and empty-seek limits.
+Witness revalidation uses the original `LeafOptions`. Partial facts never prove absence. Native progress keeps the
 exact subject, leaf ordinal, composite basis and separate retained native leaf basis; unfinished native membership
 keeps its own `CollectionAliasProgress`. Both resume through their original producers. The resolved engine transport
 also consumes actual UTF-8 request/response bytes and the same absolute deadline from this root. There is no copied private fact store,
@@ -2232,6 +2234,8 @@ Both prefix checks use the current cross-home term reader when its contract cove
 They preserve the distinction between an omitted language preference, which returns every label, and
 an explicit preference list. Context hydration and its final currentness check remain independently owned.
 Its PIT-only versioned `subjects-suggest-v2` template keeps the released v1 bool-prefix behavior and fields.
+The template embeds its scalar `pit` parameter at `pit.id`. Supply that parameter as a JSON string literal
+because the native Mustache serializer emits scalar values verbatim.
 Actual engine completion, incarnation, retained plan, execution start and original/terminal own rows are checked.
 The complete bounded native window is retained against that exact execution, observation and live lease before
 final Source observation. Global v2 windows carry no refill permission because the template supplies no sort tuples;
@@ -2264,6 +2268,12 @@ the retained population locator advances to the current digest and fences older 
 publication job is retained, preparation keeps that original consumer and lets it reach its native outcome.
 Search readiness still requires a useful current native capture; a changed digest or completed scheduling step
 does not establish readiness.
+
+The [scoped Search worker](scope-preparation.ts) retains public capture progress independently from
+publication. A foreground call may commit a structural page. Only a scheduled Source turn can fund
+registration. Each delivery can dispatch up to sixteen steps. A changed structural frontier or a fresh
+native registration transaction permits the next dispatch. A stale revision, unchanged refusal or
+expired scope stops the chain. Only two matching current observations can settle the final registration.
 
 The default maintenance worker composes the sole [bounded publication port](#bounded-generation-publication).
 Its `preparePublication` adapter resolves the native full-population binding and registers native custody,

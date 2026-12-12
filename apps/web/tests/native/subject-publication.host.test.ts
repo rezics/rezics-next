@@ -1,11 +1,11 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import { startSubjectPublicationFixture, type SubjectPublicationFixture } from './subject-publication-fixture.ts';
 
 let fixture: SubjectPublicationFixture;
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 300_000, testMs: 900_000 }, async () => {
   fixture = await startSubjectPublicationFixture();
-}, 300_000);
-afterAll(async () => fixture && fixture.close(), 180_000);
+});
 
 describe('native subject publication', () => {
   test('released subject data reaches the anonymously served page, source credit, and subject sitemap', async () => {

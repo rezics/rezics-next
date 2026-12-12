@@ -45,6 +45,13 @@ deleted Collections may leave history after their curator header is gone. Logs, 
 backups also lack a complete custody inventory. The workflow records `pending` with exact blockers and does not
 call `acknowledgeErasure`. Empty local probes never establish those missing roles or custody.
 
+For Follow, replaying an old activity after local erasure must leave the source absent and the count
+unchanged. The account fence and an empty local graph cover only that replay. The command receipt,
+outbox event, `library_follow_activity` delivery and `library.followActivityBackfill` continuations each
+need an exact role locator and terminal disposition under [shared history](../../../../docs/deletion.md#shared-history-participant).
+Keep the participant pending while any copy lacks this evidence. Deleting the event before delivery
+settles would remove the evidence needed to verify the consumer.
+
 Each local page checks the current native tombstone in its account-partition command, touches at most 100 raw
 keys, and uses the native 5,000ms deadline. Receipts atomically store page results with deletes/events. A crash
 after commit but before the DBOS checkpoint replays the same receipt; a crash before commit repeats unchanged

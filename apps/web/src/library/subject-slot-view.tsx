@@ -118,7 +118,6 @@ type SubjectLabelOperationCustody = {
   step?: SubjectLabelStep;
   seed: string;
   originKey: string;
-  lifetime: SlotLifetime;
   csrfToken: string;
   send: typeof mutateSubjectLabelAction;
   label?: LibraryLabelSummary | SubjectLabel;
@@ -483,14 +482,14 @@ function SubjectLibrarySlotView({
     data.provenance?.csrfToken ?? null,
     labelLifetime.seed,
   ]);
+  // Review belongs to one private read. Once submitted, an exact retry can survive
+  // a fresh read of that same viewer, visit and label admission using the original credentials.
   const labelCommandOrigin = JSON.stringify([
     subject.id,
     subject.type,
     subject.label,
     locale,
     data.provenance?.viewer ?? null,
-    data.provenance?.csrfToken ?? null,
-    data.provenance?.readId ?? null,
     labelLifetime.seed,
   ]);
   const [labelDisclosureSource, setLabelDisclosureSource] = useState(labelDisclosureOrigin);
@@ -546,7 +545,6 @@ function SubjectLibrarySlotView({
   const labelRetryCurrent =
     !!labelOperation &&
     labelOperation.originKey === labelCommandOrigin &&
-    labelOperation.lifetime === labelLifetime &&
     labelCommandAllowed(labelOperation.input, labelOperation);
   const labelWritePendingElsewhere = !!labelOperation && !labelRetryCurrent;
   const labelActionBlocked = labelPending || !!labelOperation;
@@ -1420,17 +1418,12 @@ function SubjectLibrarySlotView({
 
   async function performLabel(command: SubjectLabelMutationInput, label?: LibraryLabelSummary | SubjectLabel) {
     if (uncertainLabel.current && command !== uncertainLabel.current.input) return;
-    if (
-      uncertainLabel.current &&
-      (uncertainLabel.current.originKey !== labelCommandOrigin || uncertainLabel.current.lifetime !== labelLifetime)
-    )
-      return;
+    if (uncertainLabel.current && uncertainLabel.current.originKey !== labelCommandOrigin) return;
     if (!uncertainLabel.current && !data.csrfToken) return;
     const operation: NonNullable<typeof uncertainLabel.current> = uncertainLabel.current ?? {
       input: command,
       seed: labelLifetime.seed,
       originKey: labelCommandOrigin,
-      lifetime: labelLifetime,
       csrfToken: data.csrfToken!,
       send: mutateSubjectLabelAction,
       ...(label ? { label } : {}),
@@ -1476,13 +1469,7 @@ function SubjectLibrarySlotView({
             token: response.step.token,
           };
           operation.response = undefined;
-          if (
-            !operation.lifetime.current() ||
-            operation.originKey !== labelCommandOrigin ||
-            operation.lifetime !== labelLifetime ||
-            !allowed()
-          )
-            return;
+          if (uncertainLabel.current !== operation || !labelLifetime.current() || !allowed()) return;
           continue;
         }
         break;
@@ -1702,13 +1689,13 @@ function SubjectLibrarySlotView({
         assignment.id === label.id && assignment.labelId === label.labelId && assignment.revision === label.revision,
     );
     if (!received) return;
-    const review = captureSubjectLabelReview(subject, locale, received, labelCommandOrigin, labelLifetime);
+    const review = captureSubjectLabelReview(subject, locale, received, labelUnassignmentOrigin, labelLifetime);
     if (
       !subjectLabelUnassignmentIsCurrent(review, {
         subject,
         locale,
         assignments: labels,
-        originKey: labelCommandOrigin,
+        originKey: labelUnassignmentOrigin,
         lifetime: labelLifetime,
       })
     )
@@ -1726,7 +1713,7 @@ function SubjectLibrarySlotView({
         subject,
         locale,
         assignments: labels,
-        originKey: labelCommandOrigin,
+        originKey: labelUnassignmentOrigin,
         lifetime: labelLifetime,
       });
     focusLabelUnassignmentAction.current = false;
@@ -1743,7 +1730,7 @@ function SubjectLibrarySlotView({
         subject,
         locale,
         assignments: labels,
-        originKey: labelCommandOrigin,
+        originKey: labelUnassignmentOrigin,
         lifetime: labelLifetime,
       })
     ) {
@@ -2443,7 +2430,8 @@ function SubjectLibrarySlotView({
                 className={labelButtonClass}
                 disabled={labelPending}
                 onClick={() => {
-                  if (labelRetryCurrent) void performLabel(labelOperation.input);
+                  if (labelRetryCurrent && uncertainLabel.current === labelOperation)
+                    void performLabel(labelOperation.input);
                 }}
               >
                 {m.library_subject_label_retry_original()}

@@ -54,20 +54,14 @@ test('current exact openings disclose aligned discussion and review evidence, ne
   try {
     const target = world.mainTarget;
     await link(world, target);
-    const reviews = await world.command('POST', `/v1/realms/${target.realmId}/audiences`, {
-      conceptId: world.conceptId,
-      title: 'Native reviews',
-      purpose: 'reviews',
-      visibility: 'published',
-    });
     const review = await world.command('POST', '/v1/threads', {
       title: 'Native review',
       kind: 'review',
-      boardId: reviews.board.id,
+      placeId: target.realmId,
+      subjectId: world.conceptId,
       visibility: 'published',
       body: fromPlainText('Review opening'),
       licence: 'CC0-1.0',
-      subjectIds: [world.conceptId],
     });
     const keys = [
       candidate(world, target),
@@ -110,12 +104,18 @@ test('protected grants and public Realm bans apply before and at final disclosur
     expect(await (await prepare(world, target)).disclosure.finish()).toEqual([{ state: 'withheld' }]);
     expect((await (await prepare(world, target, world.author.bearer)).disclosure.finish())[0]?.state).toBe('positive');
     const grant = {
-      resource: { route: target.boardRoute, id: target.boardId },
+      resource: { route: target.threadRoute, id: target.threadId },
       subject: { kind: 'account', id: world.other.accountId },
-      actions: ['board:read'],
+      actions: ['thread:read'],
       valid: '(,)',
     };
     await world.command('POST', '/v1/grants', grant);
+    expect(await (await prepare(world, target, world.other.bearer)).disclosure.finish()).toEqual([{ state: 'withheld' }]);
+    await world.command('POST', '/v1/grants', {
+      ...grant,
+      resource: { route: target.postRoute, id: target.postId },
+      actions: ['post:read'],
+    });
     expect((await (await prepare(world, target, world.other.bearer)).disclosure.finish())[0]?.state).toBe('positive');
     const pending = await prepare(world, target, world.other.bearer);
     await world.command('POST', '/v1/grants:revoke', grant, { expectedStatus: 200 });
@@ -149,13 +149,13 @@ test('final source changes suppress old evidence and unavailable work never beco
     await link(world, target);
     const beforeHide = await prepare(world, target);
     await world.system.database.pool.query(
-      "UPDATE content.board SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-      [target.boardRoute, target.boardId],
+      "UPDATE content.thread SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND thread_id=$2",
+      [target.threadRoute, target.threadId],
     );
     expect(await beforeHide.disclosure.finish()).toEqual([{ state: 'withheld' }]);
     await world.system.database.pool.query(
-      "UPDATE content.board SET visibility='published',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-      [target.boardRoute, target.boardId],
+      "UPDATE content.thread SET visibility='published',security_revision=security_revision+1 WHERE route=$1 AND thread_id=$2",
+      [target.threadRoute, target.threadId],
     );
     expect((await (await prepare(world, target)).disclosure.finish())[0]?.state).toBe('positive');
     const beforeSubject = await prepare(world, target);

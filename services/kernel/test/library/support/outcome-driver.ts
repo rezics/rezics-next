@@ -324,7 +324,16 @@ export async function createLibraryDriver(options: NativeConformanceOptions = {}
         if (running.exitCode === null) running.disconnect();
       });
       await attempt(() => running.kill('SIGTERM'));
-      await attempt(() => running.exited);
+      // A terminal workflow can stay pending on a different owner's acknowledgement.
+      // Only the fixture's own child is disposable once the observations are complete.
+      const stop = setTimeout(() => {
+        if (running.exitCode === null) running.kill('SIGKILL');
+      }, 10_000);
+      try {
+        await attempt(() => running.exited);
+      } finally {
+        clearTimeout(stop);
+      }
       child = undefined;
     }
     if (restorePoolInstrumentation) await attempt(() => restorePoolInstrumentation!());
@@ -546,7 +555,7 @@ export async function createLibraryDriver(options: NativeConformanceOptions = {}
     // db.admin is outside statement capture; the measured pool stays out of fixture setup.
     await bootstrapGovernance(db.admin, governor.id);
 
-    const release = await compileLibraryOutcomeRelease();
+    const release = await compileLibraryOutcomeRelease(options.personLibraryProfile);
     const digest = releaseDigest(release);
     // Definitions owns initial activation on the disposable fixture database.
     if ((await bootstrapRelease(db.admin, release)) !== digest)

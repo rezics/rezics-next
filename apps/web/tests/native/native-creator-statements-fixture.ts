@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { GLOBAL_CONTEXT_RESOURCE } from '../../../../services/kernel/src/semantic/contract/global-context.ts';
 import { routeOf } from '../../../../services/kernel/src/route/route.ts';
-import { startFakeStripe } from '../../../../services/kernel/test/commerce/support/fake-stripe.ts';
+import { startNativeStripe } from './native-stripe.ts';
 import { createNativeEditionFixture } from '../../../../services/kernel/test/commerce/support/native-edition-fixture.ts';
 import { statementHref, statementsHref } from '../../src/checkout/creator-statements-page.tsx';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
@@ -62,7 +62,7 @@ type NativePaidAttestation = {
 export type NativeCreatorStatementsFixture = {
   stack: NativeWebStack;
   auth: NativeAuthStack;
-  stripe: ReturnType<typeof startFakeStripe>;
+  stripe: ReturnType<typeof startNativeStripe>['stripe'];
   accounts: {
     creator: string;
     otherCreator: string;
@@ -120,12 +120,12 @@ function query(path: string, values: Record<string, string | undefined>): string
 }
 
 export async function startNativeCreatorStatementsFixture(): Promise<NativeCreatorStatementsFixture> {
-  const stripe = startFakeStripe();
+  const { stripe, stopStripe } = startNativeStripe();
   let stack: NativeWebStack | undefined;
   let auth: NativeAuthStack | undefined;
   async function stopFixture(): Promise<unknown[]> {
     const errors: unknown[] = [];
-    for (const stop of [() => auth?.stop(), () => stack?.stop(), () => stripe.stop()]) {
+    for (const stop of [() => auth?.stop(), () => stack?.stop(), stopStripe]) {
       try {
         await stop();
       } catch (error) {

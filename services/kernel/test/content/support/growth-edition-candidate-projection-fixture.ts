@@ -6,6 +6,7 @@ import { threadTarget } from '../../../src/content/commands.ts';
 import { effectWorkflowId } from '../../../src/events/effects.ts';
 import type { Envelope } from '../../../src/events/log.ts';
 import { testRouteKey } from '../../support/test-kernel.ts';
+import { installRealmMember } from './native-board-host.ts';
 import { mediaRealmDownloadFixture } from '../media-realm-download-fixture.ts';
 import { composeNativeCollectionRuntime, createMediaObjectStore } from '../media-native-collection-fixture.ts';
 
@@ -52,35 +53,26 @@ export async function growthEditionCandidateProjectionFixture() {
     const creator = native.outsider;
     const creatorRoute = routeOf(creator.accountId);
     if (creatorRoute === null) throw new Error('Native creator has no route');
-    await native.grant(creator.accountId, native.publicRealm.realmId, ['realm:read', 'realm:participate']);
-    await native.grant(creator.accountId, native.publicRealm.boardId, ['board:read', 'thread:create']);
-
-    const scheme = (
-      await native.checked('POST', '/v1/subjects', {
-        type: 'skos:ConceptScheme',
-        labels: { en: 'Growth edition candidate scheme' },
-      })
-    ).subject as { id: string };
-    const concept = (
-      await native.checked('POST', '/v1/subjects', {
-        type: 'skos:Concept',
-        labels: { en: 'Growth edition candidate source' },
-        statements: {
-          'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-        },
-      })
-    ).subject as { id: string };
-
+    const { realmId, boardId } = native.publicRealm;
+    await installRealmMember(native.db.pool, realmId, creator.accountId);
+    await native.allowGrantor(realmId, ['realm:read']);
+    await native.grant(creator.accountId, realmId, ['realm:read', 'realm:participate', 'thread:create']);
+    await native.grant(creator.accountId, boardId, ['board:read']);
+    const subjectId = await native.createSubject();
     const routeKey = testRouteKey();
-    const boardRoute = routeOf(native.publicRealm.boardId);
+    const boardRoute = routeOf(boardId);
     if (boardRoute === null) throw new Error('Native source board has no route');
     let threadRequestId = randomUUID();
     let target = threadTarget(routeKey, creator.accountId, threadRequestId);
-    for (let attempt = 0; attempt < 100 && (target.route === creatorRoute || target.route === boardRoute); attempt++) {
+    for (
+      let attempt = 0;
+      attempt < 100 && (partitionOf(target.route) === partitionOf(creatorRoute) || target.route === boardRoute);
+      attempt++
+    ) {
       threadRequestId = randomUUID();
       target = threadTarget(routeKey, creator.accountId, threadRequestId);
     }
-    if (target.route === creatorRoute || target.route === boardRoute)
+    if (partitionOf(target.route) === partitionOf(creatorRoute) || target.route === boardRoute)
       throw new Error('Could not separate the source, board, and creator homes');
     const body = fromPlainText('A fixed authored edition body for projection growth.');
     const created = (
@@ -91,8 +83,8 @@ export async function growthEditionCandidateProjectionFixture() {
           title: 'Growth edition source',
           body,
           licence: 'CC0-1.0',
-          subjectIds: [concept.id],
-          boardId: native.publicRealm.boardId,
+          subjectIds: [subjectId],
+          placeId: realmId,
           visibility: 'published',
         },
         201,
@@ -203,7 +195,7 @@ export async function growthEditionCandidateProjectionFixture() {
         {
           postId: created.firstPost.id,
           revisionId: created.firstPost.revisionId,
-          targetSubjectId: concept.id,
+          targetSubjectId: subjectId,
         },
         201,
         { bearer: creator.bearer, key },
@@ -308,7 +300,7 @@ export async function growthEditionCandidateProjectionFixture() {
         postId: created.firstPost.id,
         revisionId: created.firstPost.revisionId,
         sha256: created.firstPost.sha256,
-        targetSubjectId: concept.id,
+        targetSubjectId: subjectId,
         body,
       },
       createEdition,

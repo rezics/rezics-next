@@ -151,6 +151,7 @@ export async function createOwnerFilterFixture(
         ),
         201,
       );
+    await native.prepareCollectionSource('alice', collectionId);
     const leaves = {
       presence: { owner: { presence: true } },
       state: { owner: { state: { profileId: profileId!, stateSetId: stateSet!.id, in: [state!.id] } } },

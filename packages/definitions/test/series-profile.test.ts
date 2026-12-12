@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '../src/bundled.ts';
 import { validateRelease } from '../src/index.ts';
+import { readInventory } from './support/inventory.ts';
 
 const filterable = ['wikibase-item', 'time', 'quantity'];
 
@@ -12,26 +13,6 @@ type Decision = {
   reason?: string;
   sources?: string[];
 };
-
-const bangumi = () =>
-  Bun.YAML.parse(readFileSync(new URL('../sources/bangumi.yaml', import.meta.url), 'utf8')) as {
-    vocabulary: Decision[];
-    files: { id: string; fields: { id: string; mapping: Decision }[] }[];
-    infobox: { id: string; fields: { id: string; mapping: Decision }[] }[];
-    enumerations: { id: string; values: { id: string | number; mapping: Decision }[] }[];
-  };
-
-const vndb = () =>
-  Bun.YAML.parse(readFileSync(new URL('../sources/vndb.yaml', import.meta.url), 'utf8')) as {
-    tables: {
-      name: string;
-      columns: {
-        name: string;
-        qualifies?: string;
-        values?: { value: string; term?: string; mapping?: string; status?: string; reason?: string }[];
-      }[];
-    }[];
-  };
 
 function expectBundled(mapping: Decision, term: string, on: string) {
   expect(mapping).toMatchObject({ status: 'existing', term, on });
@@ -138,7 +119,12 @@ test('the current series release is a new digest and previous pinned releases st
 });
 
 test('VNDB and Bangumi series fields are bundled or omitted with a reason', () => {
-  const data = bangumi();
+  const data = readInventory<{
+    vocabulary: Decision[];
+    files: { id: string; fields: { id: string; mapping: Decision }[] }[];
+    infobox: { id: string; fields: { id: string; mapping: Decision }[] }[];
+    enumerations: { id: string; values: { id: string | number; mapping: Decision }[] }[];
+  }>('bangumi');
   const cited = (page: string) => data.vocabulary.find((entry) => entry.sources?.includes(page));
   expectBundled(cited('https://schema.org/BookSeries')!, 'schema:BookSeries', 'schema:BookSeries');
   expectOmitted(cited('https://schema.org/CreativeWorkSeries')!);
@@ -172,7 +158,16 @@ test('VNDB and Bangumi series fields are bundled or omitted with a reason', () =
   expectBundled(relation('1002'), 'wdt:P179', 'schema:Book');
   expectOmitted(relation('1003'));
 
-  const ser = vndb()
+  const ser = readInventory<{
+    tables: {
+      name: string;
+      columns: {
+        name: string;
+        qualifies?: string;
+        values?: { value: string; term?: string; mapping?: string; status?: string; reason?: string }[];
+      }[];
+    }[];
+  }>('vndb')
     .tables.find((table) => table.name === 'vn_relations')!
     .columns.find((column) => column.name === 'relation')!
     .values!.find((value) => value.value === 'ser')!;

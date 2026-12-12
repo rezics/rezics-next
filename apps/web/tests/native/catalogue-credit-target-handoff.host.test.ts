@@ -1,6 +1,7 @@
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import { candidateContext } from '../../src/subject/candidates.ts';
@@ -12,10 +13,9 @@ import {
   type NativeCatalogueRelationsFixture,
 } from './catalogue-relations-fixture.ts';
 
-setDefaultTimeout(900_000);
 let fixture: NativeCatalogueRelationsFixture;
 
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 300_000, testMs: 900_000 }, async () => {
   fixture = await createNativeCatalogueRelationsFixture();
   const alice = await fixture.stack.authPersona('alice');
   const grant = await fixture.stack.kernel(
@@ -34,9 +34,7 @@ beforeAll(async () => {
   );
   if (grant.status !== 201 && grant.status !== 409)
     throw new Error(`Granting relation selection authority to Alice: HTTP ${grant.status} ${await grant.text()}`);
-}, 300_000);
-
-afterAll(async () => fixture?.close(), 180_000);
+});
 
 const voiceCredit = 'wdt:P725';
 const citation = 'https://example.org/created-credit-identity';

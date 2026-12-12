@@ -18,6 +18,8 @@ import { type Access, type AccountActor } from '../../src/request/access.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase, type Population } from '../support/growth.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
+import { seedDiscussionPlaces } from './support/discussion-place-seed.ts';
+import { insertDeletionThread } from './support/post-deletion.ts';
 
 let db: GrowthDatabase;
 type Statement = { connection: PoolClient; text: string; values?: unknown[] };
@@ -156,25 +158,41 @@ async function fixture() {
      VALUES ($1,$2,'actor','active',$2)`,
     [actorRoute, accountId],
   );
-  await db.admin.query(
-    `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-     VALUES ($1,$2,$3,$4,'thread','published',1,$2,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-    [route, threadId, accountId, newId(route)],
-  );
   const upperPostId = newId(route);
-  for (const [post, at] of [
-    [postId, '2000-01-01'],
-    [upperPostId, '2020-01-01'],
-  ])
-    await db.admin.query(
-      `WITH p AS (
-       INSERT INTO content.post(route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id,created_at)
-       VALUES ($1,$2,$3,$4,$5,'published',1,$2,$6) RETURNING *
-       ) INSERT INTO content.revision(route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
-       SELECT route,thread_id,post_id,head_revision_id,'private',sha256('private'::bytea),'private','CC0-1.0','{}',$2,'available',$2 FROM p`,
-      [route, threadId, post, accountId, newId(route), at],
+  const setup = await db.admin.connect();
+  let policyId: string;
+  try {
+    await setup.query('BEGIN');
+    policyId = await insertDeletionThread(setup, route, accountId, threadId, postId);
+    await setup.query(
+      `WITH posts AS (
+         INSERT INTO content.post(route,thread_id,post_id,author_account_id,head_revision_id,visibility,
+                                  security_revision,recorded_transaction_id,created_at)
+         SELECT $1,$2,id,$3,revision,'published',1,$2,created_at
+         FROM unnest($4::uuid[],$5::uuid[],$6::timestamptz[]) AS p(id,revision,created_at)
+         RETURNING route,thread_id,post_id,head_revision_id
+       )
+       INSERT INTO content.revision(route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,
+                                    subject_ids,board_id,availability,recorded_transaction_id)
+       SELECT route,thread_id,post_id,head_revision_id,'private',sha256('private'::bytea),'private',
+              'CC0-1.0','{}',$7,'available',$2 FROM posts`,
+      [
+        route,
+        threadId,
+        accountId,
+        [postId, upperPostId],
+        [newId(route), newId(route)],
+        ['2000-01-01', '2020-01-01'],
+        policyId,
+      ],
     );
+    await setup.query('COMMIT');
+  } catch (error) {
+    await setup.query('ROLLBACK');
+    throw error;
+  } finally {
+    setup.release();
+  }
   await db.admin.query(
     `INSERT INTO content.media(route,media_id,container_id,uploader_id,reservation_request_id,purpose,media_type,byte_count,state,key,transaction_id)
      VALUES ($1,$2::uuid,$3,$4,$2::text,'post-image','image/png',1,'reserved','m/'||$2::text||'/original',$3)`,
@@ -225,6 +243,7 @@ async function fixture() {
   return {
     accountId,
     threadId,
+    policyId,
     postId,
     upperPostId,
     mediaId,
@@ -411,6 +430,7 @@ test('shared admission and native point/author commands stay bounded at three po
   const targets: Fixture[] = [];
   for (let run = 0; run < 12; run++) targets.push(await fixture());
   const f = targets[0]!;
+  const places: { realmId: string; policyId: string }[] = [];
   const population: Population = {
     name: 'point-command-admission',
     hotPartition: partitionOf(route),
@@ -466,20 +486,13 @@ test('shared admission and native point/author commands stay bounded at three po
           valid: '(,)',
           transaction_id: id,
         });
-        add('content.board', {
-          route,
-          board_id: id,
-          subject_id: id,
-          title: 'filler',
-          visibility: 'published',
-          security_revision: 1,
-          recorded_transaction_id: id,
-        });
+        const place = places[2 * ordinal + offset]!;
         add('content.thread', {
           route,
           thread_id: id,
           author_account_id: target.accountId,
-          board_id: id,
+          board_id: place.policyId,
+          publication_place_id: place.realmId,
           title: 'filler',
           visibility: 'published',
           security_revision: 1,
@@ -506,7 +519,7 @@ test('shared admission and native point/author commands stay bounded at three po
           search_text: 'private',
           licence: 'CC0-1.0',
           subject_ids: [],
-          board_id: id,
+          board_id: target.policyId,
           availability: 'available',
           recorded_transaction_id: id,
         });
@@ -551,6 +564,10 @@ test('shared admission and native point/author commands stay bounded at three po
     bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
     repetitions: 3,
     async grow(database, scale, previous) {
+      // Preserve two distinct policy and thread distractors per ordinal on the hot route.
+      const policyIds = Array.from({ length: 2 * (scale - previous) }, () => newId(route));
+      const realmIds = await seedDiscussionPlaces(database.admin, f.accountId, policyIds);
+      for (const [index, policyId] of policyIds.entries()) places.push({ policyId, realmId: realmIds[index]! });
       await seed(database, population, { from: previous, to: scale });
     },
     async operation(_database, _scale, repetition) {

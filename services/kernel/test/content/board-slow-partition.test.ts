@@ -20,11 +20,14 @@ const policySql = /\bcontent\.publication_slow_(?:mode|actor|permit)\b/i;
 const ticketSql = /\bcontent\.publication_slow_ticket\b/i;
 const contentWrite = /\b(?:INSERT INTO|UPDATE|DELETE FROM)\s+content\.(?:post|thread|revision)\b/i;
 
+// Document nodes receive fresh IDs. Replay the original body for the original key.
+const reply = fromPlainText('A cross-home reply');
+
 async function post(threadId: string, requestKey: string) {
   return f.call(
     'POST',
     `/v1/threads/${threadId}/posts`,
-    { body: fromPlainText('A cross-home reply'), licence: 'MIT' },
+    { body: reply, licence: 'MIT' },
     { key: requestKey },
   );
 }
@@ -65,7 +68,7 @@ function assertPostingTransaction(records: readonly SqlExecution[], threadId: st
     if (tx.some((r) => policySql.test(r.statement))) {
       expect(tx.some((r) => ticketSql.test(r.statement) || contentWrite.test(r.statement))).toBe(false);
     }
-    if (tx.some((r) => r.statement === insertPost.sql) && statement.trim() === 'COMMIT') committed.push(tx);
+    if (tx.some((r) => r.statement === insertPost['~standard'].query.text) && statement.trim() === 'COMMIT') committed.push(tx);
   }
   expect(committed).toHaveLength(1);
   const tx = committed[0]!;
@@ -74,10 +77,10 @@ function assertPostingTransaction(records: readonly SqlExecution[], threadId: st
     expect(matches).toHaveLength(1);
     return matches[0]!.parameters;
   };
-  const created = one((sql) => sql === insertPost.sql);
-  const revision = one((sql) => sql === insertRevision.sql);
+  const created = one((sql) => sql === insertPost['~standard'].query.text);
+  const revision = one((sql) => sql === insertRevision['~standard'].query.text);
   const ticket = one((sql) => sql.includes("UPDATE content.publication_slow_ticket SET state='committed'"));
-  const command = one((sql) => sql === fence.sql);
+  const command = one((sql) => sql === fence['~standard'].query.text);
   const route = routeOf(threadId)!;
   for (const row of tx) {
     if (contentWrite.test(row.statement)) expect(Number(row.parameters[0])).toBe(route);
@@ -189,7 +192,7 @@ test('uncertain commit replays its receipt and missed finalization recovers the 
   try {
     const threadId = threads[1]!.id;
     const requestKey = key();
-    const barrier = observer.hold({ statement: fence.sql }, 'after');
+    const barrier = observer.hold({ statement: fence['~standard'].query.text }, 'after');
     const pending = post(threadId, requestKey);
     try {
       const held = await Promise.race([barrier.entered, pending.then(unexpectedResponse)]);

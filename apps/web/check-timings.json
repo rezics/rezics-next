@@ -256,9 +256,6 @@
     "tests/library-collection-editing.test.ts": {
       "wall": 212.7948
     },
-    "tests/legacy-imports.test.ts": {
-      "wall": 0.1676
-    },
     "tests/subject-view-frame.test.ts": {
       "wall": 0.775
     },

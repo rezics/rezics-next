@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
+import { createBoardEffect } from '../../src/content/board-projection.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
 import { processBoardWatchNoticePage } from '../../src/content/board-watch-notices.ts';
 import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
@@ -39,27 +40,32 @@ test('a Realm owns its publication pins, slow mode and opening watches', async (
     await world.checked('GET', `${watch}&audienceId=${policyId}`, undefined, 400, readerOptions);
     await world.checked('GET', `${watch}&kind=review`, undefined, 400, readerOptions);
 
-    async function recordedEvent(type: string, subject: string) {
-      let publication: CloudEvent | undefined;
+    async function recordedEvents(subject: string, ...types: string[]) {
+      const found = new Map<string, CloudEvent>();
       const partition = partitionOf(routeOf(subject)!);
       const consumer = `place_watch_${crypto.randomUUID().replaceAll('-', '')}`;
-      while (!publication) {
+      while (found.size < types.length) {
         const batch = await readBatch(world.db.pool, {
           consumer,
           partition,
           async apply(envelopes) {
-            publication =
-              envelopes
-                .flatMap(({ events }) => events)
-                .find((event) => event?.type === type && event.subject === subject) ?? undefined;
+            for (const { events } of envelopes) {
+              for (const event of events) {
+                if (event?.subject === subject && types.includes(event.type)) found.set(event.type, event);
+              }
+            }
           },
         });
         if (batch.status !== 'read' || batch.envelopes === 0) break;
       }
-      if (!publication) throw new Error(`Missing event: ${type}`);
-      return publication;
+      return types.map((type) => {
+        const event = found.get(type);
+        if (!event) throw new Error(`Missing event: ${type}`);
+        return event;
+      });
     }
 
+    const discussionIndex = createBoardEffect(world.db.pool);
     async function opening(text: string) {
       const { thread } = await world.checked('POST', '/v1/threads', {
         placeId,
@@ -70,8 +76,14 @@ test('a Realm owns its publication pins, slow mode and opening watches', async (
         licence: 'MIT',
         visibility: 'published',
       });
-      const publication = await recordedEvent('com.rezics.content.post.published.v1', thread.firstPost.id);
-      await processBoardWatchNoticePage(world.db.pool, world.kernel.testAccess, publication);
+      // The creation and first publication both name the opening Post as their subject.
+      const [created, publication] = await recordedEvents(
+        thread.firstPost.id,
+        'com.rezics.content.thread.created.v1',
+        'com.rezics.content.post.published.v1',
+      );
+      await discussionIndex.run(created!);
+      await processBoardWatchNoticePage(world.db.pool, world.kernel.testAccess, publication!);
       return thread;
     }
 
@@ -114,8 +126,8 @@ test('a Realm owns its publication pins, slow mode and opening watches', async (
     await seedGovernanceAuthority(world.db.pool, routeOf(second.id)!, second.id, world.owner.accountId, [
       'moderation:read_reports',
     ]);
-    const reported = await recordedEvent('com.rezics.content.report.created.v1', report.reportId);
-    await createReportEffect(world.db.pool).run(reported);
+    const [reported] = await recordedEvents(report.reportId, 'com.rezics.content.report.created.v1');
+    await createReportEffect(world.db.pool).run(reported!);
     await world.checked('GET', `${base}/reports${selection}`, undefined, 404, readerOptions);
     const queue = await world.checked('GET', `${base}/reports${selection}`, undefined, 200);
     expect(queue.reports).toMatchObject([{ id: report.reportId, target: { kind: 'thread', id: second.id } }]);
@@ -128,22 +140,69 @@ test('a Realm owns its publication pins, slow mode and opening watches', async (
       pinned: true,
       pinPosition: 1,
     });
-    const advice = await world.checked(
-      'POST',
-      `${base}/pin-advice${selection}`,
-      { selected: [{ placeId, threadId: first.id, sourceRevisionId: first.firstPost.revisionId }] },
-      200,
-    );
-    expect(advice).toMatchObject({ placeId, threads: [{ threadId: first.id, pinned: true, actions: ['unpin'] }] });
-    expect(advice).not.toHaveProperty('boardId');
-    const home = await world.checked('GET', `/v1/realms/${placeId}/home`, undefined, 200);
-    expect(home.discussions).toMatchObject({
-      pinRevision: advice.pinRevision,
+    const homePath = `/v1/realms/${placeId}/home`;
+    const { discussions } = await world.checked('GET', homePath, undefined, 200);
+    expect(discussions).toMatchObject({
+      state: 'current',
+      pinRevision: '1',
       threads: [
         { thread: { id: first.id }, pinned: true },
         { thread: { id: second.id }, pinned: false },
       ],
     });
+    const advicePath = `${base}/pin-advice${selection}`;
+    const selected = discussions.threads.map(
+      ({ thread }: { thread: { id: string; firstPost: { revisionId: string } } }) => ({
+        placeId,
+        threadId: thread.id,
+        sourceRevisionId: thread.firstPost.revisionId,
+      }),
+    );
+    const input = { selected, pinRevision: discussions.pinRevision };
+    const advice = await world.checked('POST', advicePath, input, 200);
+    expect(advice).toMatchObject({
+      state: 'ready',
+      placeId,
+      viewer: { kind: 'account', id: world.owner.accountId },
+      pinRevision: '1',
+      management: 'allowed',
+      threads: [
+        { threadId: first.id, pinned: true, actions: ['unpin'] },
+        { threadId: second.id, pinned: false, actions: ['pin'] },
+      ],
+    });
+    expect(advice).not.toHaveProperty('boardId');
+
+    // A grant on one Thread exposes its reports without giving the reader any curation authority.
+    await seedGovernanceAuthority(world.db.pool, routeOf(first.id)!, first.id, reader.accountId, [
+      'moderation:read_reports',
+    ]);
+    const inspected = await world.checked('POST', advicePath, input, 200, readerOptions);
+    expect(inspected).toMatchObject({
+      state: 'ready',
+      management: 'denied',
+      viewer: { kind: 'account', id: reader.accountId },
+    });
+    expect(inspected.threads).toEqual([
+      { threadId: first.id, pinned: true, actions: [], reportsReadable: true },
+      { threadId: second.id, pinned: false, actions: [] },
+    ]);
+    const readingPath = `/v1/threads/${first.id}/reading-page`;
+    const reading = await world.checked('GET', readingPath, undefined, 200);
+    expect(reading.thread.id).toBe(first.id);
+    expect(reading.thread.firstPost.id).toBe(first.firstPost.id);
+    expect(reading.thread.firstPost.body).toBeDefined();
+    expect(reading.documentMedia).toMatchObject({ state: 'available' });
+    expect(reading).toHaveProperty('mentions');
+    expect(reading).toHaveProperty('conversationActivity');
+    expect(reading).not.toHaveProperty('reviewContext');
+
+    await world.checked('PUT', `${pin}${selection}`, { pinned: false }, 200);
+    const after = await world.checked('GET', homePath, undefined, 200);
+    expect(after.discussions).toMatchObject({ pinRevision: '2', threads: [{ pinned: false }, { pinned: false }] });
+    expect(await world.checked('POST', advicePath, input, 200)).toEqual({ state: 'stale' });
+    const reopened = await world.checked('GET', readingPath, undefined, 200);
+    expect(reopened.thread.firstPost.id).toBe(first.firstPost.id);
 
     await world.checked('PUT', slow, { intervalSeconds: 45 }, 403, readerOptions);
     await seedGovernanceAuthority(world.db.pool, routeOf(placeId)!, placeId, reader.accountId, ['moderation:takedown']);

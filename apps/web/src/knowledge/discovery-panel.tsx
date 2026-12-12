@@ -295,7 +295,7 @@ export function KnowledgeDiscoveryPanel({
       ? 'sparse-continuation'
       : empty
         ? 'empty-terminal'
-        : exhausted
+        : atEnd
           ? 'nonempty-exhaustion'
           : 'results';
   } else {

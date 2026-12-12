@@ -184,7 +184,8 @@ function FollowAreaVisit() {
 }
 
 function mapReturn(canvas: ReturnType<typeof within>) {
-  const link = canvas.getByRole<HTMLAnchorElement>('link', { name: m.geography_view_map() });
+  const link = canvas.getByRole('link', { name: m.geography_view_map() });
+  if (!(link instanceof HTMLAnchorElement)) throw new Error('Expected a map link');
   expect(link.closest('form')).toBeNull();
   const url = new URL(link.href);
   expect(url.pathname).toMatch(/\/geography$/u);

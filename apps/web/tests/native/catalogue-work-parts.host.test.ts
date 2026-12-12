@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
+import { describe, expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import { subjectHref } from '../../src/subject/subject-href.ts';
@@ -12,14 +13,11 @@ import {
 } from './catalogue-work-parts-fixture.ts';
 import { hydrate } from './catalogue-relations-fixture.ts';
 
-setDefaultTimeout(900_000);
 let fixture: NativeCatalogueWorkPartsFixture;
 
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 600_000, testMs: 900_000 }, async () => {
   fixture = await createNativeCatalogueWorkPartsFixture();
-}, 600_000);
-
-afterAll(async () => fixture?.close(), 180_000);
+});
 
 async function openWorkParts(page: Page, subject: WorkPartsSubject): Promise<void> {
   const navigation = await page.goto(`${fixture.stack.web}${subjectHref(subject, 'en').href}`, {

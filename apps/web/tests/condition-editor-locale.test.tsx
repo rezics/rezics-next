@@ -48,7 +48,7 @@ test('condition editor labels and errors follow the explicit reader locale while
     const range = renderToStaticMarkup(
       createElement(ConditionRangeInput, {
         value: 12,
-        draft: { current: { raw: '1e+', value: 12 } },
+        draft: { current: { raw: '1e+', value: '12' } },
         datatype: 'quantity',
         label: m.refinement_lower({}, options),
         locale,

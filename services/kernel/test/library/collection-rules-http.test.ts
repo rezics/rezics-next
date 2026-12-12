@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { createAccess } from '../../src/access/index.ts';
 import { createCollectionCommands } from '../../src/library/collections.ts';
 import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -24,14 +23,10 @@ afterAll(async () => {
 test('a curator creates and edits a saved rule with native CAS, exact replay and real useful members', async () => {
   const subjectId = await f.subject('Saved rule matching Book');
   // A copy is a Library fact without an entry state.
-  const copy = await f.send('POST', '/v1/copies', {
-    subjectId,
-    status: 'owned',
-    location: 'Shelf',
-    source: 'Personal purchase',
-    acquiredOn: '2026-11-03',
-    disposedOn: null,
-  });
+  const kind = f.profile.copies?.kinds[0];
+  const status = kind?.statuses[0];
+  if (!kind || !status) throw new Error('Released Book copy kind and status required');
+  const copy = await f.send('POST', '/v1/copies', { subjectId, kind: kind.id, status: status.id });
   expect(copy.status).toBe(201);
   const key = randomUUID();
   const input = draft();
@@ -126,8 +121,8 @@ test('clear and Undo change actual saved membership without changing its retaine
 }, 120_000);
 
 test('public saved execution is explicitly unavailable without the complete Publication provider', async () => {
-  const access = createAccess(f.runtime.identity.accessConfig);
-  const actor = await access.authenticate(f.owner, { pool: f.database.pool, deadline: performance.now() + 30_000 });
+  const access = f.runtime.identity.access;
+  const actor = await access.authenticate(f.owner, { pool: f.database.pool, deadline: Date.now() + 30_000 });
   const commands = createCollectionCommands({ pool: f.database.pool, access });
   await expect(
     commands.createCollection(

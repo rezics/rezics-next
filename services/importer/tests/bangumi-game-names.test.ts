@@ -1,17 +1,11 @@
 import { expect, test } from 'bun:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
-import {
-  CrossMediaDumpFiles,
-  crossMediaAliases,
-  planCrossMediaSeed,
-  seedCrossMedia,
-  type CrossMediaTables,
-} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { crossMediaAliases, seedCrossMedia } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { crossMediaBangumiRevision, createSourceRegistration } from '../src/providers/source-registry.ts';
-import { bangumiNamePort, nameCommands } from './support/cross-media.ts';
+import { bangumiSubjectPort, nameCommands, planBangumiSubjects } from './support/cross-media.ts';
 
 const gameId = '990321';
 const neighborId = '990322';
@@ -32,24 +26,7 @@ async function records(changed = false): Promise<Record<string, unknown>[]> {
 }
 
 async function buildPlan(directory: string, changed = false) {
-  await writeFile(
-    join(directory, 'subject.jsonlines'),
-    (await records(changed)).map((row) => JSON.stringify(row)).join('\n') + '\n',
-  );
-  const dump = new CrossMediaDumpFiles(directory, directory);
-  const vnIds = ['v101', 'v102', 'v103'];
-  const titles = ['STEINS;GATE', 'CLANNAD', 'Fate/stay night'];
-  const tables: CrossMediaTables = {
-    async *rows(provider, table) {
-      if (provider === 'bangumi' && table === 'subject') yield* dump.rows(provider, table);
-      if (provider === 'vndb' && table === 'vn_titles')
-        yield* vnIds.map((id, index) => ({ id, lang: 'ja', official: 't', title: titles[index]!, latin: null }));
-      if (provider === 'vndb' && table === 'vn') yield* vnIds.map((id) => ({ id, olang: 'ja', alias: null }));
-      if (provider === 'vndb' && table === 'entry_meta')
-        yield* vnIds.map((id) => ({ id, revision: '1', lastmod: '2026-10-25 00:00:00+00' }));
-    },
-  };
-  return planCrossMediaSeed(tables);
+  return planBangumiSubjects(directory, await records(changed));
 }
 
 test('selected-family Game rows use the Bangumi converter and retain only bounded Game names', async () => {
@@ -59,7 +36,7 @@ test('selected-family Game rows use the Bangumi converter and retain only bounde
   const sent: BatchCommand[] = [];
   const identities = new Map<string, string>();
   const created: string[] = [];
-  const api = bangumiNamePort(sent, identities, created);
+  const api = bangumiSubjectPort(sent, identities, created);
   const run = (input: Awaited<ReturnType<typeof buildPlan>>) =>
     seedCrossMedia(input, state, api, undefined, { providers: ['bangumi'], mediaDeadlineMs: 0 });
   try {

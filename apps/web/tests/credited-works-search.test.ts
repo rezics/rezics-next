@@ -117,7 +117,7 @@ test('a credited work shows the matched name, language and role, and links the c
   expect(credit.textContent).toContain('別名');
   expect(credit.closest('[lang]')?.getAttribute('lang')).toBe('ja');
   expect(text).toContain('Credited as');
-  expect(text).toContain('Role: Lead');
+  expect(credit.closest('[data-slot="discovery-credit-match"]')?.textContent).toContain('別名 · Lead');
   expect(render([creditedHit]).text).not.toContain(role);
   const plain = render([plainHit]).text;
   expect(plain).toContain('作品');

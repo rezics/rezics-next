@@ -232,7 +232,25 @@ test('unknown write retries original target/method/owner; failed status recovery
   await click(m.thread_watch_check_again());
   expect(host.textContent).toContain(m.thread_watch_watching());
   expect(host.textContent).not.toContain(m.thread_watch_confirm_started());
+  // A point read is not a command receipt and cannot authorize a new inverse action.
+  expect(host.textContent).toContain(m.thread_watch_outcome_unknown());
+  expect(button(m.thread_watch_stop())).toBeUndefined();
+  response = () => new Response(null, { status: 204 });
+  await click(m.thread_watch_retry_exact());
+  expect(calls.map((call) => call.method)).toEqual(['GET', 'PUT', 'GET', 'PUT', 'GET', 'PUT']);
+  expect(host.textContent).toContain(m.thread_watch_confirm_started());
   expect(button(m.thread_watch_retry_exact())).toBeUndefined();
+  expect(button(m.thread_watch_stop())).toBeDefined();
+});
+
+test('an HTTP 503 is a native refusal, unlike a lost response', async () => {
+  render();
+  await settle();
+  response = () => Response.json({ code: 'unavailable' }, { status: 503 });
+  await click(m.thread_watch_watch());
+  expect(host.textContent).toContain(m.thread_watch_unavailable());
+  expect(button(m.thread_watch_retry_exact())).toBeUndefined();
+  expect(calls.map((call) => call.method)).toEqual(['GET', 'PUT']);
 });
 
 test('malformed status, native refusal and access loss never fabricate a confirmed setting', async () => {

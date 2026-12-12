@@ -87,6 +87,7 @@ export class ScopeWork {
     this.consume({
       ...zeroScopeWork(),
       candidateKeys: used.keys,
+      identityMetadataRows: used.authorityKeys ?? 0,
       nativePoints: used.points,
       witnessKeys: used.witnesses,
       nativeRows: used.rows,
@@ -104,6 +105,8 @@ export class ScopeWork {
       bytes: r.bytes,
       emptySeeks: r.emptySeeks,
     };
-    return Object.values(budget).every((value) => value > 0) ? budget : null;
+    return Object.values(budget).every((value) => value > 0)
+      ? { ...budget, authorityKeys: r.identityMetadataRows }
+      : null;
   }
 }

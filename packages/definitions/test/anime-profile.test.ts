@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { bundledRelease } from '../src/bundled.ts';
+import { readInventory } from './support/inventory.ts';
 
 type Mapping = {
   status: 'existing' | 'proposed' | 'omitted';
@@ -15,9 +15,6 @@ type Inventory = {
   infobox: { id: string; fields: Field[] }[];
   enumerations: { id: string; values: Field[] }[];
 };
-
-const inventory = () =>
-  Bun.YAML.parse(readFileSync(new URL('../sources/bangumi.yaml', import.meta.url), 'utf8')) as Inventory;
 
 function expectBundledOrOmitted(mapping: Mapping) {
   if (mapping.status === 'omitted') {
@@ -43,40 +40,22 @@ test('an anime work, its seasons, episodes and releases are catalogue profiles',
   expect(types['schema:TVSeason']).toBeDefined();
   expect(types['schema:Episode']).toBeDefined();
   expect(types['schema:Movie']!.properties).toEqual(
-    expect.arrayContaining(['wdt:P5732', 'schema:url', 'schema:datePublished', 'schema:duration']),
+    expect.arrayContaining(['schema:url', 'schema:datePublished', 'schema:duration']),
   );
   expect(types['schema:TVSeason']!.properties).toEqual(
-    expect.arrayContaining(['wdt:P5732', 'schema:url', 'schema:name', 'schema:datePublished']),
+    expect.arrayContaining(['schema:url', 'schema:name', 'schema:datePublished']),
   );
 
   for (const type of ['schema:TVSeries', 'schema:Movie', 'schema:TVSeason']) {
-    expect(types[type]!.properties).toContain('wdt:P5732');
-    expect(types[type]!.properties).toEqual(expect.arrayContaining(['schema:genre', 'schema:keywords', 'wdt:P179']));
+    expect(types[type]!.properties).toEqual(
+      expect.arrayContaining(['wdt:P5732', 'schema:genre', 'schema:keywords', 'wdt:P179']),
+    );
+    expect(types[type]!.facets).toEqual(
+      expect.arrayContaining(['wdt:P7937', 'schema:genre', 'schema:keywords', 'schema:datePublished']),
+    );
+    if (type !== 'schema:Movie') expect(types[type]!.facets).toContain('schema:numberOfEpisodes');
+    expect(types[type]!.facets.length).toBeLessThanOrEqual(16);
   }
-  expect(types['schema:TVSeries']!.facets).toEqual(
-    expect.arrayContaining([
-      'wdt:P7937',
-      'schema:genre',
-      'schema:keywords',
-      'schema:datePublished',
-      'schema:numberOfEpisodes',
-    ]),
-  );
-  expect(types['schema:TVSeries']!.facets.length).toBeLessThanOrEqual(16);
-  expect(types['schema:Movie']!.facets).toEqual(
-    expect.arrayContaining(['wdt:P7937', 'schema:genre', 'schema:keywords', 'schema:datePublished']),
-  );
-  expect(types['schema:Movie']!.facets.length).toBeLessThanOrEqual(16);
-  expect(types['schema:TVSeason']!.facets).toEqual(
-    expect.arrayContaining([
-      'wdt:P7937',
-      'schema:genre',
-      'schema:keywords',
-      'schema:datePublished',
-      'schema:numberOfEpisodes',
-    ]),
-  );
-  expect(types['schema:TVSeason']!.facets.length).toBeLessThanOrEqual(16);
   expect(types['schema:Episode']!.properties).toEqual(
     expect.arrayContaining(['schema:url', 'schema:name', 'schema:datePublished', 'schema:episodeNumber']),
   );
@@ -96,7 +75,7 @@ test('an anime work, its seasons, episodes and releases are catalogue profiles',
 });
 
 test('Bangumi anime subject and episode fields are bundled or omitted with a reason', () => {
-  const data = inventory();
+  const data = readInventory<Inventory>('bangumi');
   const animeSubjectType = data.enumerations
     .find(({ id }) => id === 'subject.type')!
     .values.find(({ id }) => String(id) === '2')!.mapping;

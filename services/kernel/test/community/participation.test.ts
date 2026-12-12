@@ -1,3 +1,4 @@
+import { ProblemError } from '../../src/http/problem.ts';
 import { realmRequests, realmTokens, grantPlatform } from './support/realm-http.ts';
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
@@ -579,11 +580,18 @@ test.serial('native participation preparation uses one bounded connection and th
         ),
       );
     } catch (error) {
+      if (person === bannedMember && error instanceof ProblemError && error.code === 'not_found') {
+        // A current ban conceals the Realm even with an independent read grant.
+        expect(commandAt).toBeString();
+        expect(observed.map((entry) => entry.action)).toEqual(['realm:participate', 'realm:read']);
+        expect(observed.every((entry) => entry.at === commandAt)).toBe(true);
+        return { proof, committed, commandAt, concealed: true };
+      }
       if (!(error instanceof ParticipationDenied)) throw error;
     }
     if (!proof || !commandAt) throw new Error('Native participation preparation did not produce a command proof');
     expect(observed.map((entry) => entry.action)).toEqual(
-      proof.readable === true ? ['realm:participate'] : ['realm:participate', 'realm:read'],
+      realmId === publicRealm.realmId ? ['realm:participate'] : ['realm:participate', 'realm:read'],
     );
     expect(observed.every((entry) => entry.at === commandAt)).toBe(true);
     expect(singlePool.waitingCount).toBe(0);
@@ -619,7 +627,7 @@ test.serial('native participation preparation uses one bounded connection and th
     );
     expect(retainedRead.rows[0]?.count).toBe(1);
     const bannedResult = await evaluate(bannedMember, protectedRealm.realmId);
-    expect(bannedResult.proof).toEqual({ realmId: protectedRealm.realmId, allowed: false, readable: false });
+    expect(bannedResult).toMatchObject({ concealed: true, proof: undefined });
     expect(bannedResult.committed).toBe(false);
 
     expect(peak).toBe(1);
@@ -629,7 +637,7 @@ test.serial('native participation preparation uses one bounded connection and th
   } finally {
     singlePool.removeListener('acquire', acquire);
     singlePool.removeListener('release', release);
-    await singlePool.end();
+    // The growth database owns every pool returned by openPool.
   }
 });
 
@@ -890,6 +898,17 @@ test.serial('Realm participation stays bounded as Realms, members and grants gro
             author: owner.accountId,
           },
         ],
+        'community.realm_ban': [
+          {
+            route,
+            realm_id: realmId,
+            account_id: newId(route),
+            valid: '[2020-01-01 00:00:00+00,infinity)',
+            reason: 'Independent ban',
+            actor: owner.accountId,
+            transaction_id: transactionId,
+          },
+        ],
         'community.realm_member': [
           {
             route,
@@ -944,7 +963,7 @@ test.serial('Realm participation stays bounded as Realms, members and grants gro
   for (const sample of report.samples) {
     for (const [name, cost] of Object.entries(sample.cost.relations ?? {})) {
       if (name.startsWith('community.') || name === 'access.resource_role_grant') {
-        expect(cost.sequentialScans).toBe(0);
+        expect(cost.sequentialScans, `${name} at ${sample.scale}`).toBe(0);
       }
     }
   }

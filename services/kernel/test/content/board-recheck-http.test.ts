@@ -7,7 +7,7 @@ import { createAccess } from '../../src/access/index.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
-import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { seedDiscussionPlace } from './support/discussion-place-seed.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
 
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
@@ -17,7 +17,7 @@ let moderator: string;
 let readerToken: string;
 let moderatorToken: string;
 let issueToken: (id: string, requestedBy?: string) => Promise<string>;
-let pause: { postId: string; entered: () => void; released: Promise<void> } | undefined;
+let pause: { postId: string; subjectThreadId?: string; entered: () => void; released: Promise<void> } | undefined;
 const boardRoute = 0x4321;
 const threadRoute = 0x1234;
 const subjectRoute = 0x6789;
@@ -41,6 +41,16 @@ beforeAll(async () => {
     }),
     routeKey: new Uint8Array(32).fill(7),
     tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(8)]]) },
+    content: {
+      // Subject lists authorize batches without preparing individual opening posts.
+      async disclosureBarrier({ threadId }) {
+        if (pause?.subjectThreadId !== threadId) return;
+        const held = pause;
+        pause = undefined;
+        held.entered();
+        await held.released;
+      },
+    },
     access(config) {
       const access = createAccess({
         ...config,
@@ -62,7 +72,6 @@ beforeAll(async () => {
     },
   });
   app.compile();
-  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(app), 'fetch')!.get!.call(app);
   reader = newId(0x3456);
   moderator = newId(0x3456);
   for (const accountId of [reader, moderator]) {
@@ -76,7 +85,9 @@ beforeAll(async () => {
     return new SignJWT({
       client_id: 'web',
       ...(requestedBy ? { requested_by: requestedBy } : {}),
-      scope: 'thread:read post:read board:read realm:read subject:read moderation:takedown access:grant realm:ban',
+      scope:
+        'account:read realm:manage realm:restore context:read thread:read post:read board:read ' +
+        'realm:read subject:read moderation:takedown access:grant realm:ban',
       authn_epoch: 1,
       auth_time: Math.floor(Date.now() / 1000),
       amr: ['pwd'],
@@ -96,11 +107,12 @@ afterAll(async () => {
   await db?.close();
 });
 
-async function call(method: string, path: string, token?: string, body?: unknown) {
+async function call(method: string, path: string, token?: string, body?: unknown, head?: string) {
   const response = await app.handle(
     new Request('https://kernel.test' + path, {
       method,
       headers: {
+        ...(head ? { 'if-match': JSON.stringify(head) } : {}),
         ...(token ? { authorization: 'Bearer ' + token } : {}),
         ...(body === undefined
           ? {}
@@ -112,29 +124,19 @@ async function call(method: string, path: string, token?: string, body?: unknown
   const text = await response.text();
   return { status: response.status, text, value: text ? JSON.parse(text) : null };
 }
-async function grant(resourceId: string, accountId: string, action: string) {
-  await db.admin.query(
-    `INSERT INTO access.resource_grant(route,resource_id,subject_id,subject_role,action,valid,transaction_id)
-     VALUES ($1,$2,$3,'',$4,'(,)',$5) ON CONFLICT DO NOTHING`,
-    [routeOf(resourceId), resourceId, accountId, action, newId(routeOf(resourceId)!)],
-  );
-}
 
-async function fixture(
-  protectedBoard = false,
-  realmVisibility: 'public' | 'protected' = 'public',
-  existingRealm?: string,
-) {
-  const realm = existingRealm ?? newId(boardRoute),
-    realmRevision = newId(boardRoute),
-    space = newId(boardRoute);
-  const board = newId(boardRoute),
-    subject = newId(subjectRoute),
-    thread = newId(threadRoute);
+async function fixture(protectedRealm = false) {
+  const { realmId: realm, policyId: board } = await seedDiscussionPlace(
+    db.admin,
+    boardRoute,
+    moderator,
+    protectedRealm ? 'protected' : 'public',
+  );
+  const subject = newId(subjectRoute);
+  const thread = newId(threadRoute);
   const post = newId(threadRoute),
     revision = newId(threadRoute),
     author = newId(0x9abc);
-  const at = '2026-10-01T00:00:00.000Z';
   const reply = newId(threadRoute),
     replyRevision = newId(threadRoute);
   const client = await db.admin.connect();
@@ -145,34 +147,21 @@ async function fixture(
     VALUES ($1,$2,'actor','active',$2)`,
       [routeOf(author), author],
     );
-    if (!existingRealm) {
-
-      await client.query(
-        `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
-    VALUES ($1,$2,'active',$3,$4,$5,$6,$7)`,
-        [boardRoute, realm,  realmVisibility, GLOBAL_CONTEXT, realmRevision, at, moderator],
-      );
-      await client.query(
-        `INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author)
-    VALUES ($1,$2,$3,'Read Realm','',$4,$5,$6,$7)`,
-        [boardRoute, realm, realmRevision, realmVisibility, GLOBAL_CONTEXT, at, moderator],
-      );
-    }
+    await client.query(
+      `INSERT INTO access.resource_role_grant(route,resource_id,subject_id,grant_role,valid,transaction_id)
+       VALUES ($1,$2,$3,'community.realm.owner','(,)',$2)`,
+      [boardRoute, realm, moderator],
+    );
     await client.query(
       `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,visibility,security_revision)
     VALUES ($1,$2,'schema:Book',$2,'visible',1)`,
       [subjectRoute, subject],
     );
     await client.query(
-      `INSERT INTO content.board(route,board_id,realm_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-    VALUES ($1,$2,$3,$4,'Read board',$5,1,$2)`,
-      [boardRoute, board, realm, subject, protectedBoard ? 'protected' : 'published'],
-    );
-    await client.query(
-      `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
-    VALUES ($1,$2,$3,$4,'Private title','published',1,$2,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [threadRoute, thread, author, board, post],
+      `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,
+                                  recorded_transaction_id,first_post_id,publication_place_id,published_at)
+       VALUES ($1,$2,$3,$4,'Private title','published',1,$2,$5,$6,now())`,
+      [threadRoute, thread, author, board, post, realm],
     );
     await client.query(
       `INSERT INTO content.post(route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id)
@@ -216,41 +205,39 @@ async function fixture(
   } finally {
     client.release();
   }
-  await grant(board, moderator, 'moderation:takedown');
-  await grant(board, moderator, 'access:grant');
-  await grant(board, moderator, 'board:read');
-  await grant(realm, moderator, 'realm:ban');
-  if (realmVisibility === 'protected') await grant(realm, reader, 'realm:read');
-  if (protectedBoard) {
-    const created = await call('POST', '/v1/grants', moderatorToken, grantBody(board));
+  if (protectedRealm) {
+    const created = await call('POST', '/v1/grants', moderatorToken, grantBody(realm));
     expect(created).toMatchObject({ status: 201 });
   }
-  return { board, realm, subject, thread, post, revision, reply, replyRevision, author };
+  return { realm, subject, thread, post, revision, reply, replyRevision, author };
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
-function grantBody(board: string) {
+function grantBody(realm: string) {
   return {
-    resource: { route: boardRoute, id: board },
+    resource: { route: boardRoute, id: realm },
     subject: { kind: 'account', id: reader },
-    actions: ['board:read'],
+    actions: ['realm:read'],
     valid: '(,)',
   };
+}
+function subjectPath(f: Fixture) {
+  return `/v1/subjects/${f.subject}/threads?place=${f.realm}&kind=discussion`;
 }
 function surfaces(f: Fixture) {
   return [
     `/v1/threads/${f.thread}`,
     `/v1/posts/${f.post}`,
     `/v1/posts/${f.post}/revisions/${f.revision}`,
-    `/v1/subjects/${f.subject}/threads?place=${f.realm}&kind=discussion`,
+    subjectPath(f),
     `/v1/accounts/${f.author}/threads`,
     `/v1/accounts/${f.author}/posts`,
   ];
 }
-async function hidden(path: string, f: Fixture, result: Awaited<ReturnType<typeof call>>) {
-  // Collection resources remain readable and filter concealed item candidates.
-  if (path.includes('?') || path.includes('/accounts/')) {
+async function hidden(path: string, f: Fixture, result: Awaited<ReturnType<typeof call>>, realmVisible = false) {
+  // Author pages filter candidates. A Subject list also requires its requested Realm.
+  if (path.includes('/accounts/') || realmVisible) {
     expect(result.status).toBe(200);
-    expect(result.value.items ?? result.value.threads ?? result.value.posts).toEqual([]);
+    expect(path.endsWith('/posts') ? result.value.posts : result.value.threads).toEqual([]);
   } else expect(result.status).toBe(404);
   for (const value of [secret, digest, 'Private title', f.thread, f.post, f.revision, f.reply, f.replyRevision])
     expect(result.text).not.toContain(value);
@@ -258,7 +245,12 @@ async function hidden(path: string, f: Fixture, result: Awaited<ReturnType<typeo
 async function heldRead(path: string, f: Fixture, change: () => Promise<void>) {
   const entered = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();
-  pause = { postId: f.post, entered: () => entered.resolve(), released: released.promise };
+  pause = {
+    postId: f.post,
+    ...(path.includes('/subjects/') ? { subjectThreadId: f.thread } : {}),
+    entered: () => entered.resolve(),
+    released: released.promise,
+  };
   const response = call('GET', path, readerToken);
   try {
     await Promise.race([
@@ -275,25 +267,17 @@ async function heldRead(path: string, f: Fixture, change: () => Promise<void>) {
   return response;
 }
 
-test('a board taken down after its check and before post preparation discloses no thread, post, revision or bytes', async () => {
+test('a Realm removed during disclosure discloses no thread, post, revision or bytes', async () => {
   for (let index = 0; index < 6; index++) {
     const f = await fixture();
     const path = surfaces(f)[index]!;
     const result = await heldRead(path, f, async () => {
-      expect(
-        await call('POST', `/v1/audiences/${f.board}:takeDown`, moderatorToken, { reason: 'Privacy reduced' }),
-      ).toMatchObject({ status: 200 });
-    });
-    await hidden(path, f, result);
-  }
-}, 120_000);
-
-test('a protected board read grant revoked in the same window discloses nothing through any item read', async () => {
-  for (let index = 0; index < 6; index++) {
-    const f = await fixture(true, 'protected');
-    const path = surfaces(f)[index]!;
-    const result = await heldRead(path, f, async () => {
-      expect(await call('POST', '/v1/grants:revoke', moderatorToken, grantBody(f.board))).toMatchObject({
+      const realmPath = `/v1/realms/${f.realm}`;
+      const lifecycle = await call('GET', `${realmPath}/lifecycle`, moderatorToken);
+      expect(lifecycle.status).toBe(200);
+      const { version, headRevisionId } = lifecycle.value.container;
+      const body = { expectedVersion: version, reason: 'Privacy reduced' };
+      expect(await call('POST', `${realmPath}/removal`, moderatorToken, body, headRevisionId)).toMatchObject({
         status: 200,
       });
     });
@@ -301,8 +285,31 @@ test('a protected board read grant revoked in the same window discloses nothing 
   }
 }, 120_000);
 
-test('an unchanged board still discloses the item after the recheck', async () => {
-  const f = await fixture(true, 'protected');
+test('a still-readable Subject list filters a thread taken down during disclosure', async () => {
+  const f = await fixture();
+  const path = subjectPath(f);
+  const result = await heldRead(path, f, async () => {
+    expect(await call('POST', `/v1/threads/${f.thread}:takeDown`, moderatorToken, { reason: 'Privacy reduced' }))
+      .toMatchObject({ status: 200 });
+  });
+  await hidden(path, f, result, true);
+}, 120_000);
+
+test('a protected Realm read grant revoked in the same window discloses nothing through any item read', async () => {
+  for (let index = 0; index < 6; index++) {
+    const f = await fixture(true);
+    const path = surfaces(f)[index]!;
+    const result = await heldRead(path, f, async () => {
+      expect(await call('POST', '/v1/grants:revoke', moderatorToken, grantBody(f.realm))).toMatchObject({
+        status: 200,
+      });
+    });
+    await hidden(path, f, result);
+  }
+}, 120_000);
+
+test('an unchanged Realm still discloses the item after the recheck', async () => {
+  const f = await fixture(true);
   for (const path of surfaces(f)) {
     const result = await heldRead(path, f, async () => {});
     expect(result.status).toBe(200);
@@ -310,7 +317,7 @@ test('an unchanged board still discloses the item after the recheck', async () =
   }
 }, 120_000);
 
-test("a banned account holding an independent read grant cannot read a non-public board's threads or posts in a public Realm", async () => {
+test('a Realm ban overrides independent protected reads and delegation but preserves public reads', async () => {
   const f = await fixture(true);
   const request = newId(routeOf(reader)!);
   await db.admin.query(
@@ -334,8 +341,13 @@ test("a banned account holding an independent read grant cannot read a non-publi
     await hidden(path, f, await call('GET', path, readerToken));
     await hidden(path, f, await call('GET', path, delegated));
   }
-  const publicSibling = await fixture(false, 'public', f.realm);
-  for (const path of surfaces(publicSibling)) {
+  // The same ban remains active when the Realm becomes public.
+  const realmPath = `/v1/realms/${f.realm}`;
+  const current = await call('GET', realmPath, moderatorToken);
+  expect(current.status).toBe(200);
+  const head = current.value.realm.headRevisionId;
+  expect(await call('PATCH', realmPath, moderatorToken, { visibility: 'public' }, head)).toMatchObject({ status: 200 });
+  for (const path of surfaces(f)) {
     const anonymous = await call('GET', path);
     const banned = await call('GET', path, readerToken);
     expect(anonymous.status).toBe(200);

@@ -1,4 +1,6 @@
+import './support/ensure-document.ts';
 import { installLayoutGlobals } from './support/dom-globals.ts';
+
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -11,7 +13,6 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 afterAll(() => mock.restore());
 
-// UNRUN: composed actual-UI assertions; native, browser and visual acceptance remain deferred.
 test('Pinned Collection items preserve unavailable targets and independent unpin controls', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -31,19 +32,21 @@ test('Pinned Collection items preserve unavailable targets and independent unpin
   });
 
   const { createRoot } = await import('react-dom/client');
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { QueryClient } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
     await import('@tanstack/react-router');
-  const { sessionQuery, exposureQuery } = await import('../src/session/query');
+  const { LibraryQueryProvider } = await import('./helpers/library-query');
+  const { sessionQuery } = await import('../src/session/query');
   const { MineCollectionsPageView } = await import('../src/library/mine-collections-page');
   const actions = await import('../src/library/pins-actions');
   const { m } = await import('../src/paraglide/messages.js');
-  const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
-  const previousLocale = getLocale();
-  setLocale('zh-Hant', { reload: false });
+  const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
+  const previousLocale = getLocale;
+  overwriteGetLocale(() => 'zh-Hant');
   const collectionId = 'reading /?#%';
   const unavailableId = 'unavailable /?#%';
   const pins: LibraryPinsRead = {
+    origin: { sessionSubject: 'owner', credentialAgrees: true, requestedLimit: 100 },
     state: 'loaded',
     canRemove: true,
     revision: 7,
@@ -59,7 +62,15 @@ test('Pinned Collection items preserve unavailable targets and independent unpin
   };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'owner', csrfToken: 'current-csrf' });
-  client.setQueryData(exposureQuery.queryKey, ['personal_library', 'collections']);
+  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const lifetime = viewerExposureLifetime(client);
+  const stop = lifetime.subscribe(() => {});
+  const current = lifetime.getSnapshot();
+  if (current.state !== 'signed-in') throw new Error('Expected owner');
+  client.setQueryData(viewerExposureQuery(current.observation).queryKey, {
+    subject: 'owner',
+    admitted: ['personal_library', 'collections'],
+  });
   const router = createRouter({
     routeTree: createRootRoute(),
     history: createMemoryHistory({ initialEntries: ['/library/collections'] }),
@@ -86,11 +97,16 @@ test('Pinned Collection items preserve unavailable targets and independent unpin
     await router.load();
     await act(async () => {
       root.render(
-        <QueryClientProvider client={client}>
+        <LibraryQueryProvider client={client}>
           <RouterContextProvider router={router}>
-            <MineCollectionsPageView page={{ signedIn: true, collections: [], next: null }} pins={pins} />
+            <MineCollectionsPageView
+              page={{ signedIn: true, collections: [], next: null }}
+              pins={pins}
+              viewerId="owner"
+              pinsOrigin={{ lifetime: {}, isCurrent: () => true }}
+            />
           </RouterContextProvider>
-        </QueryClientProvider>,
+        </LibraryQueryProvider>,
       );
     });
     const manager = host.querySelector('[data-library-pin-manager]')!;
@@ -132,11 +148,12 @@ test('Pinned Collection items preserve unavailable targets and independent unpin
     expect(router.state.location.href).toBe('/library/collections');
   } finally {
     await act(async () => root.unmount());
+    stop();
     client.clear();
     unpin.mockRestore();
     invalidate.mockRestore();
     host.remove();
-    setLocale(previousLocale, { reload: false });
+    overwriteGetLocale(previousLocale);
     await window.happyDOM.close();
     restoreDomGlobals();
   }

@@ -101,7 +101,9 @@ test('retained publication inspection honors its own native deadline across visi
     expect(buttonDisabled(html(), m.curation_reload_head())).toBe(true);
     now = 17_000;
     expect(readCalls).toEqual([2_000, 12_000]);
-    expect(buttonDisabled(html(), m.curation_reload_head())).toBe(false);
+    // Static markup must stay disabled until hydration samples the clock.
+    // The active visit below proves that the deadline permits the manual read.
+    expect(buttonDisabled(html(), m.curation_reload_head())).toBe(true);
     await resumed.inspect();
     expect(readCalls).toEqual([2_000, 12_000, 17_000]);
     expect(publication.getSnapshot().active).toEqual(active);

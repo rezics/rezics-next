@@ -1311,7 +1311,10 @@ together. The existing maintenance queue revisits one pending scope per selected
 cursors so an unavailable scope does not prevent another scope's repair. Each scheduled turn opens the existing
 Source maintenance frame for that scope's native association and seal revalidation. Its Library plan and page
 keep their separate declared step allowance. Public structural capture is owned by `identity-scoped-public-source.ts`;
-the opaque handle only locates its committed native records.
+the opaque handle only locates its committed native records. Commands that open, export, advance or complete
+the capture emit only the capture ID, version and phase. Replaying a committed page is read-only. The public
+Source locator checks the current home and native commit without acquiring the Library output adapter.
+An actual Library output still requires that adapter and its own budget.
 
 Library completion pages the original `library/identity-scope-effects.ts` native expected selections, one
 bounded page per step. Caller `records`/`receiving` arrays are optional lookup hints. Each selected committed
@@ -1423,6 +1426,12 @@ EVERY planned home against delayed/uncertain acquire; job-home CAS selects admit
 follows strictly ordered waits, not leases or try/unwind timing. See the contract for costs and required schedules.
 
 ### Library canonical publication participant
+
+The [seeded reviewed Person journey](../../test/semantic/journey-identity-merge-seeded-journey.test.ts)
+currently reaches committed mapping and Search acknowledgments. The installed Library participant refuses
+the unresolved owner handoff. Personal originals remain intact. A public redirect and survivor read can
+already succeed, while the authorized operation remains pending and other callers lack the result.
+Successful publication still requires the [Library effects seal](../../../../docs/library-and-collections.md#native-foreign-listing-delivery).
 
 The SAME version-1 `library-private-follow-counts` identity participant covers ALL six member/entry/label/session/
 copy/output canonical drivers, directory/candidates/support, first apply, follows/totals, OLD withdrawal/NEW add,

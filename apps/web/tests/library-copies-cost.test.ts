@@ -106,7 +106,7 @@ test('copies stay within their bound as the copy list grows', async () => {
                   next: null,
                 });
               }
-              expect(request.headers.get('idempotency-key')).toBe(idempotencyKey);
+              expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
               if (operation === 'create') {
                 expect(request.method).toBe('POST');
                 expect(url.pathname).toBe('/v1/copies');

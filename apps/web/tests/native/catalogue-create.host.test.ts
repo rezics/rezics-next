@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { expect } from 'bun:test';
 import { m } from '../../src/paraglide/messages.js';
 import type { Page } from 'playwright';
 import {
@@ -8,21 +8,9 @@ import {
   expectExactCreationRetry,
   loseCreationResponse,
 } from './catalogue-creation-fixture.ts';
-import { startAuthStack } from './auth-stack.ts';
-import { startNativeWebStack } from './stack.ts';
+import { catalogueCreationSuite } from './catalogue-creation-suite.ts';
 
-let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
-let auth: Awaited<ReturnType<typeof startAuthStack>>;
-
-beforeAll(async () => {
-  stack = await startNativeWebStack();
-  auth = await startAuthStack(stack);
-}, 300_000);
-
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
+const suite = catalogueCreationSuite('catalogue-create');
 
 async function fillTerms(page: Page, token: string) {
   const en = {
@@ -52,7 +40,7 @@ async function fillTerms(page: Page, token: string) {
 }
 
 async function publicSubjectIds(label: string) {
-  const response = await stack.kernel('/v1/subject-pages?limit=1000');
+  const response = await suite.stack.kernel('/v1/subject-pages?limit=1000');
   expect(response.status).toBe(200);
   const body = (await response.json()) as {
     subjectPages: { id: string; labels: { language: string; value: string }[] }[];
@@ -62,7 +50,7 @@ async function publicSubjectIds(label: string) {
     .map((subject) => subject.id);
 }
 
-test('signed-in generic creation uses the native subject POST, exact uncertain retry, and retained-ID read retry', async () => {
+suite.test('signed-in generic creation uses the native subject POST, exact uncertain retry, and retained-ID read retry', async ({ stack, auth }) => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/new' });
   expect(journey.url).toBe(`${stack.web}/en/catalogue/new`);
   expect((await journey.response()).status()).toBe(200);
@@ -135,4 +123,4 @@ test('signed-in generic creation uses the native subject POST, exact uncertain r
   expect(allBrowserHeaders.every((headers) => !headers.has('authorization'))).toBe(true);
   expect(browserFunctionBodies.every((body) => !body.includes('Bearer '))).toBe(true);
   expect(allFunctionResponses.every((body) => !body.includes('Bearer '))).toBe(true);
-}, 900_000);
+});

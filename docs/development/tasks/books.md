@@ -10,8 +10,9 @@ the genre returned one. The owner opened that Book, returned to its focused row,
 On `e8357fac0881a`, an independently admitted visitor [returned to Works after withdrawal](../continuous-improvement.md#bd--browse-and-return-in-books--p1).
 The shared keyword stayed selected, both surviving Books remained and focus moved to the section.
 The old continuation disclosed neither the removed work nor its genre shortcut. The original link
-returned 404. Public source admission stays unchanged. The separate Editions route still needs a
-bounded read of its pinned scope union.
+returned 404. Public source admission stays unchanged. The [native starter case](../../../services/kernel/test/zones/book-page.test.ts)
+also opens Editions through a complete NAME page of the pinned saved union. Browser acceptance of
+that separate route remains open.
 
 | Owner and write boundary | Prerequisite and smallest decisive observation |
 | --- | --- |

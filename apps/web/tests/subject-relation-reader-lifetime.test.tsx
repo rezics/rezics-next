@@ -78,6 +78,7 @@ function installWindow(window: InstanceType<typeof import('happy-dom').Window>) 
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
     Event: window.Event,
+    EventTarget: window.EventTarget,
     MouseEvent: window.MouseEvent,
     KeyboardEvent: window.KeyboardEvent,
     getComputedStyle: window.getComputedStyle.bind(window),
@@ -863,7 +864,8 @@ test('private unmount cannot bless borrowed relation rows after unobserved sessi
       expect(heldRelations).toHaveLength(requestsBeforeProviderCallback);
       await settle();
       expect(window.document.activeElement).toBe(outside());
-      expect(stream('side-stories').textContent).not.toContain('Fresh A after recreation');
+      expect(stream('side-stories').querySelector('[data-layout="cover-grid"]')).toBeNull();
+      expect(stream('side-stories').querySelector('[role="alert"]')).not.toBeNull();
       expect(clientB.getQueryCache().find({ queryKey: providerKey, exact: true })).toBeUndefined();
       providerRequest.response.resolve(continuation(providerRequest.request, 'Retired continuation row', null));
       await settle();
@@ -964,7 +966,7 @@ test('private unmount cannot bless borrowed relation rows after unobserved sessi
       await settle();
       expect(window.document.activeElement).toBe(outside());
       expect(invalidations).toBe(0);
-      const afterRoute = makeReading({ ...currentPrimary.spec, label: 'Fresh after route' }, h);
+      const afterRoute = makeReading({ ...baseSpec, label: 'Fresh after route' }, h);
       await replaceWith(afterRoute);
       expect(stream(afterRoute.node).textContent).toContain('Fresh after route');
       void routeAction;
@@ -1027,6 +1029,8 @@ test('private unmount cannot bless borrowed relation rows after unobserved sessi
       void duplicateAction;
 
       // Unmount cancels and removes the last owner key; a late response cannot repopulate it.
+      await act(async () => replaceSecondary(makeReading({ ...secondSpec, label: 'Current route adaptations' }, h)));
+      await settle();
       const unmountAction = await startMore(currentSecondary.node);
       const unmountRequest = heldRelations.at(-1)!;
       const unmountKey = assertPendingKey(clientC, unmountRequest);
@@ -1167,6 +1171,7 @@ test('work region return focuses its actual inspection control once and retires 
             page: source,
             selection: region,
             reading: subjectBody(source)!,
+            readerSpoiler: reader.spoilerLevel,
             definitions,
             locale: 'en',
             returnTo: base,
@@ -1198,7 +1203,7 @@ test('work region return focuses its actual inspection control once and retires 
     href = workFranchiseReturnHref(base, base, 'en', { ...focus, statement: id(979) });
     await draw();
     expect(browser.document.activeElement?.tagName).toBe('H2');
-    expect(host.textContent).toContain('Restart');
+    expect(host.textContent).toContain('Start again');
     expect(host.textContent).not.toContain(id(979));
     href = workFranchiseReturnHref(base, base, 'en', { ...focus, revision: 2 });
     await draw();
@@ -1253,7 +1258,8 @@ test('a press on a terminal public appearance survives an unchanged render but n
     const { createRoot } = await import('react-dom/client');
     const { useState } = await import('react');
     const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-    const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
+    const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } =
+      await import('@tanstack/react-router');
     const { planReads, platformRegistry } = await import('@rezics/composition');
     const { PageData } = await import('../src/features/pages/data');
     const { Appearances } = await import('../src/features/pages/overview');

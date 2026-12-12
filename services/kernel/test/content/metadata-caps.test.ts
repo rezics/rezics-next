@@ -1,3 +1,4 @@
+import { seedDiscussionPlace } from './support/discussion-place-seed.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
@@ -58,22 +59,26 @@ test('PostgreSQL accepts every metadata cap and rejects one character or byte be
   const client = await pool.connect();
   await client.query('BEGIN');
   try {
-    const board = newId(route);
+    const author = newId(route);
+    const { policyId: board, realmId } = await seedDiscussionPlace(client, route, author);
     const thread = newId(route);
-    const subject = newId(route);
+    await client.query('UPDATE content.publication_policy SET title=$3 WHERE route=$1 AND board_id=$2', [
+      route,
+      board,
+      title,
+    ]);
     await client.query(
-      `INSERT INTO content.board (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-       VALUES ($1, $2, $3, $4, 'published', 1, $5)`,
-      [route, board, subject, title, transaction],
-    );
-    await client.query(
-      `INSERT INTO content.thread (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, publication_place_id, publication_audience_id)
-       VALUES ($1, $2, $3, $4, $5, 'published', 1, $6,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [route, thread, newId(route), board, title, transaction],
+      `INSERT INTO content.thread (route, thread_id, author_account_id, board_id, title, visibility, security_revision,
+          recorded_transaction_id, publication_place_id,published_at)
+       VALUES ($1, $2, $3, $4, $5, 'published', 1, $6, $7, transaction_timestamp())`,
+      [route, thread, author, board, title, transaction, realmId],
     );
     await rejected(client, () =>
-      client.query('UPDATE content.board SET title=$3 WHERE route=$1 AND board_id=$2', [route, board, `${title}x`]),
+      client.query('UPDATE content.publication_policy SET title=$3 WHERE route=$1 AND board_id=$2', [
+        route,
+        board,
+        `${title}x`,
+      ]),
     );
     await rejected(client, () =>
       client.query('UPDATE content.thread SET title=$3 WHERE route=$1 AND thread_id=$2', [route, thread, `${title}x`]),

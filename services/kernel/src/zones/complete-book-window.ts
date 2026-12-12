@@ -1,5 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { FilterDocument } from '@rezics/filter';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { admitFilter, FilterError, parseFilter, type FilterDocument } from '@rezics/filter';
+import { verifiedBaseReleaseBody } from '../semantic/definition-release-read.ts';
 import { readCompleteBookWindow } from '../search/service-scope.ts';
 import { evaluateZoneCatalogue } from '../search/zone-catalogue-membership.ts';
 import {
@@ -183,6 +185,64 @@ export async function prepareCompleteBookWindow(
           return zoneCursorFailure('stale');
         return zoneUnavailable();
       }
+      await work.run(async (allowance) => ({ work: await window.confirm(allowance) }));
+    },
+  };
+}
+
+/** A fixed Edition type intersected with the saved union is exactly that type
+ * when one admitted disjunct proves every Edition. Saved names are not evidence.
+ * The actual active digest and head must still agree on both native rank reads. */
+export function coversEditionList(sources: Base['sources'], filter: FilterDocument): boolean {
+  if (
+    sources.mounts.length ||
+    !sources.scopes.length ||
+    sources.scopes.length > 16 ||
+    !isDeepStrictEqual(filter, { type: { in: ['bf:Instance'] } })
+  )
+    return false;
+  const { releaseDigest } = sources;
+  const release =
+    verifiedBaseReleaseBody(releaseDigest) ?? (releaseDigest === bundledDigest ? bundledRelease : undefined);
+  if (!release) return false;
+  const scopes = sources.scopes.map((saved) => ({ saved }));
+  try {
+    const union = admitFilter(parseFilter(scopes.length === 1 ? scopes[0]! : { or: scopes }), release);
+    return ('or' in union ? union.or : [union]).some((term) => isDeepStrictEqual(term, filter));
+  } catch (error) {
+    if (error instanceof FilterError) return false;
+    throw error;
+  }
+}
+
+/** One exhausted NAME page only. Every original must be hydrated, individually
+ * authorized and revalidated by the page's own Subject summary observation. */
+export async function prepareCompleteEditionWindow(
+  dependencies: ZoneSourceDependencies,
+  input: Base & { pageSize: number; filter: FilterDocument },
+) {
+  const { search, access, routeKey } = dependencies;
+  const { sources, work, actor, at, deadline, pageSize, filter } = input;
+  if (!search || !coversEditionList(sources, filter)) return;
+  const window = await work.run((allowance) =>
+    readCompleteBookWindow(
+      search,
+      { actor, nativeT: at, deadline, access, routeKey },
+      sources.releaseDigest,
+      pageSize,
+      allowance,
+      'bf:Instance',
+    ),
+  );
+  if (!('rows' in window)) return;
+  work.orderedCost(1);
+  const ids = window.rows.map(({ id }) => id);
+  if (ids.length > pageSize || new Set(ids).size !== ids.length) return zoneUnavailable();
+  const rows = window.rows.map(({ id, key }) => ({ id, key, source: 0 }));
+  return {
+    list: windowMembership(input, zoneDigest({ sources, filter, window: window.basis, ids }), 'name', rows),
+    ids,
+    async confirm() {
       await work.run(async (allowance) => ({ work: await window.confirm(allowance) }));
     },
   };

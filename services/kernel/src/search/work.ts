@@ -432,7 +432,7 @@ export function createSearchWorkModule(
       const scopeStore = createScopePreparationStore(context.pool, searchConfig.prefix, context.client);
       const scopeStep = DBOS.registerStep(
         async (scopeId: string, revision: string) => {
-          return (await activeGates.scope.ready()).run(scopeId, revision);
+          return (await activeGates.scope.ready()).run(scopeId, revision, context.env);
         },
         { name: 'search.scopePreparationStep', ...COMMAND_STEP_RETRIES },
       );

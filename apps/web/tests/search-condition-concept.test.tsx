@@ -1,3 +1,5 @@
+import { chooseSelect, selectTrigger, selectValue } from './support/select';
+import { m } from '../src/paraglide/messages.js';
 import { describe, expect, it } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement, useState, type FormEvent, type ReactNode } from 'react';
@@ -99,6 +101,11 @@ async function mountedConceptForm(
     HTMLElement: window.HTMLElement,
     Element: window.Element,
     Node: window.Node,
+    Document: window.Document,
+    DocumentFragment: window.DocumentFragment,
+    MutationObserver: window.MutationObserver,
+    ResizeObserver: window.ResizeObserver,
+    getComputedStyle: window.getComputedStyle.bind(window),
     Event: window.Event,
     KeyboardEvent: window.KeyboardEvent,
     HTMLInputElement: window.HTMLInputElement,
@@ -168,14 +175,6 @@ async function changeInput(host: HTMLElement, value: string) {
     const view = host.ownerDocument.defaultView!;
     Object.getOwnPropertyDescriptor(view.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
     input.dispatchEvent(new view.Event('input', { bubbles: true }));
-  });
-}
-
-async function changeSelect(host: HTMLElement, select: HTMLSelectElement, value: string) {
-  await act(async () => {
-    const view = host.ownerDocument.defaultView!;
-    Object.getOwnPropertyDescriptor(view.HTMLSelectElement.prototype, 'value')!.set!.call(select, value);
-    select.dispatchEvent(new view.Event('change', { bubbles: true }));
   });
 }
 
@@ -373,7 +372,7 @@ describe('Search Concept conditions', () => {
       await changeInput(host, 'drama');
       await settle(host);
       expect(queryReads).toBe(1);
-      expect(host.textContent).toContain('Concept suggestions are preparing; your query stays unchanged.');
+      expect(host.textContent).toContain(m.condition_concept_search_preparing());
       await clickButton(host, 'Retry Concept search');
       await settle(host);
       expect(queryReads).toBe(2);
@@ -396,22 +395,29 @@ describe('Search Concept conditions', () => {
       await settle(host);
       expect(referenceReads).toBe(1);
       expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toContain(conceptId);
-      const [scheme, match] = Array.from(host.querySelectorAll('select'));
-      expect(scheme!.disabled).toBe(true);
-      expect(match!.disabled).toBe(false);
-      await changeSelect(host, match!, 'descendants');
+      const [scheme, match] = [selectTrigger(host, 0), selectTrigger(host, 1)] as const;
+      expect(scheme.disabled).toBe(true);
+      expect(match.disabled).toBe(false);
+      await chooseSelect(match, m.condition_concept_descendants());
       const apply = controlButton(host, 'Apply Concept filter');
       expect(apply.disabled).toBe(true);
-      await clickButton(host, 'Retry Concept read');
+      await clickButton(host, m.condition_concept_retry_reference());
       await settle(host);
       expect(referenceReads).toBe(2);
       expect(input.value).toBe('drama');
       expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toContain(conceptId);
+      await act(
+        async () =>
+          new Promise<void>((resolve) => host.ownerDocument.defaultView!.requestAnimationFrame(() => resolve())),
+      );
       expect(host.ownerDocument.activeElement === scheme).toBe(true);
       expect(apply.disabled).toBe(true);
-      expect(host.querySelector(`label[for="${scheme!.id}"]`)).toBeTruthy();
-      expect(host.querySelector(`label[for="${match!.id}"]`)).toBeTruthy();
-      await changeSelect(host, scheme!, schemeId);
+      expect(host.querySelector(`label[for="${scheme.id}"]`)).toBeTruthy();
+      expect(host.querySelector(`label[for="${match.id}"]`)).toBeTruthy();
+      await chooseSelect(scheme, 'Film');
+      expect(selectValue(scheme)).toBe(schemeId);
+      expect(scheme.textContent).toContain('Film');
+      expect(match.textContent).toContain(m.condition_concept_descendants());
       expect(apply.disabled).toBe(false);
       expect(apply.type).toBe('button');
       await clickButton(host, 'Apply Concept filter');
@@ -426,6 +432,37 @@ describe('Search Concept conditions', () => {
       expect(parseFilter(applied!)).toEqual(applied);
       expect(submissions).toBe(0);
       expect(host.ownerDocument.activeElement === controlButton(host, 'Change Concept tag')).toBe(true);
+    });
+  });
+
+  it('does not take focus back when the current Concept resolves after the reader moved on', async () => {
+    let finish!: (response: Response) => void;
+    const fetcher: typeof fetch = (input) => {
+      if (new URL(String(input), 'https://search.test').searchParams.has('q')) return Promise.resolve(suggestionPage());
+      return new Promise<Response>((resolve) => {
+        finish = resolve;
+      });
+    };
+    await mountedConceptForm(fetcher, async (host, render) => {
+      await render(createElement(ConceptForm, { onApplied() {}, onSubmit() {} }));
+      await clickButton(host, 'Add Concept');
+      await changeInput(host, 'drama');
+      await settle(host);
+      await clickButton(host, 'Drama');
+      await settle(host);
+      const input = host.querySelector<HTMLInputElement>('input')!;
+      input.focus();
+      await act(async () =>
+        finish(
+          Response.json({ status: 'ready', id: conceptId, label: 'Drama', schemes: [{ id: schemeId, label: 'Film' }] }),
+        ),
+      );
+      await act(
+        async () =>
+          new Promise<void>((resolve) => host.ownerDocument.defaultView!.requestAnimationFrame(() => resolve())),
+      );
+      expect(selectTrigger(host).disabled).toBe(false);
+      expect(host.ownerDocument.activeElement === input).toBe(true);
     });
   });
 
@@ -456,12 +493,12 @@ describe('Search Concept conditions', () => {
       await act(async () => pending[0]!(Response.json({ status: 'unavailable', id: conceptId })));
       await settle(host);
       const candidate = controlButton(host, 'Drama');
-      const [, match] = Array.from(host.querySelectorAll('select'));
-      await changeSelect(host, match!, 'descendants');
-      await clickButton(host, 'Retry Concept read');
+      const match = selectTrigger(host, 1);
+      await chooseSelect(match, m.condition_concept_descendants());
+      await clickButton(host, m.condition_concept_retry_reference());
       await settle(host);
       expect(pending).toHaveLength(2);
-      expect(controlButton(host, 'Retry Concept read').getAttribute('aria-disabled')).toBe('true');
+      expect(controlButton(host, m.condition_concept_retry_reference()).getAttribute('aria-disabled')).toBe('true');
       expect(controlButton(host, 'Apply Concept filter').disabled).toBe(true);
       await act(async () => {
         candidate.focus();
@@ -470,7 +507,7 @@ describe('Search Concept conditions', () => {
       await settle(host);
       expect(pending).toHaveLength(3);
       expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toContain(conceptId);
-      expect(match!.value).toBe('descendants');
+      expect(selectValue(match)).toBe('descendants');
 
       await act(async () =>
         pending[2]!(
@@ -478,15 +515,26 @@ describe('Search Concept conditions', () => {
         ),
       );
       await settle(host);
-      const [scheme] = Array.from(host.querySelectorAll('select'));
+      const scheme = selectTrigger(host);
+      await act(
+        async () =>
+          new Promise<void>((resolve) => host.ownerDocument.defaultView!.requestAnimationFrame(() => resolve())),
+      );
       expect(host.ownerDocument.activeElement === scheme).toBe(true);
-      await changeSelect(host, scheme!, schemeId);
+      await chooseSelect(scheme, 'Film');
+      expect(selectValue(scheme)).toBe(schemeId);
+      expect(scheme.textContent).toContain('Film');
+      expect(match.textContent).toContain(m.condition_concept_descendants());
       expect(controlButton(host, 'Apply Concept filter').disabled).toBe(false);
 
       await act(async () => pending[1]!(Response.json({ status: 'unavailable', id: conceptId })));
       await settle(host);
-      expect(host.textContent).not.toContain('Concept labels are unavailable');
+      expect(host.textContent).not.toContain(m.condition_concept_unavailable());
       expect(controlButton(host, 'Apply Concept filter').disabled).toBe(false);
+      await act(
+        async () =>
+          new Promise<void>((resolve) => host.ownerDocument.defaultView!.requestAnimationFrame(() => resolve())),
+      );
       expect(host.ownerDocument.activeElement === scheme).toBe(true);
       await clickButton(host, 'Apply Concept filter');
       expect(applied).toMatchObject({

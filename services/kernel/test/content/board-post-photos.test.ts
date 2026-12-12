@@ -4,12 +4,14 @@ import { createSubjectThreadEffect } from '../../src/content/subject-thread-inde
 import { readBatch, type CloudEvent } from '../../src/events/log.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { discussionThreadsPath } from './support/discussion-place-seed.ts';
 import { mediaRealmDownloadFixture } from './media-realm-download-fixture.ts';
 
-test('Board and Subject cards admit real thread-owned images attached to the exact opening post', async () => {
+test('Place and Subject listings bind thread-owned images to the exact opening post', async () => {
   const world = await mediaRealmDownloadFixture();
   try {
-    const { threadId, boardId } = world.globalImage;
+    const { threadId } = world.globalImage;
+    const subjectId = await world.createSubject();
     const reading = await world.call('GET', `/v1/threads/${threadId}/reading-page`);
     expect(reading.response.status).toBe(200);
     const post = reading.value.thread.firstPost;
@@ -36,19 +38,20 @@ test('Board and Subject cards admit real thread-owned images attached to the exa
       {
         body: withPhotos,
         licence: 'MIT',
-        subjectIds: [world.conceptId],
+        subjectIds: [subjectId],
         mediaIds: ids,
       },
       200,
       { headers: { 'if-match': JSON.stringify(post.revisionId) } },
     );
 
-    const board = await world.call('GET', `/v1/audiences/${boardId}/page?sort=new`, { bearer: null });
-    expect(board.response.status, JSON.stringify(board.value)).toBe(200);
-    const opening = board.value.threads.find((card: { thread: { id: string } }) => card.thread.id === threadId);
-    expect(opening?.media.state).toBe('available');
-    expect(opening.media.images.map((image: { id: string }) => image.id)).toEqual(ids);
-    expect(opening.media.images.every((image: { containerId: string }) => image.containerId === threadId)).toBe(true);
+    const place = await world.call('GET', discussionThreadsPath({ realmId: GLOBAL_CONTEXT }, { sort: 'newest' }), {
+      bearer: null,
+    });
+    expect(place.response.status, JSON.stringify(place.value)).toBe(200);
+    const opening = place.value.threads.find((thread: { id: string }) => thread.id === threadId)?.firstPost;
+    expect(opening).toMatchObject({ id: post.id, mediaIds: ids });
+    expect(opening.mediaIds).not.toContain(world.globalImage.id);
     const effect = createSubjectThreadEffect(world.db.pool);
     for (;;) {
       const events: CloudEvent[] = [];
@@ -65,14 +68,16 @@ test('Board and Subject cards admit real thread-owned images attached to the exa
     }
     const subject = await world.call(
       'GET',
-      `/v1/subjects/${world.conceptId}/threads?place=${GLOBAL_CONTEXT}&kind=discussion`,
+      `/v1/subjects/${subjectId}/threads?place=${GLOBAL_CONTEXT}&kind=discussion`,
       { bearer: null },
     );
     expect(subject.response.status, JSON.stringify(subject.value)).toBe(200);
     const discussion = subject.value.threads.find((entry: { id: string }) => entry.id === threadId);
     expect(discussion?.card?.media.state).toBe('available');
     expect(discussion.card.media.images.map((image: { id: string }) => image.id)).toEqual(ids);
-    expect(opening.media.images.map((image: { id: string }) => image.id)).not.toContain(world.globalImage.id);
+    expect(discussion.card.media.images.every((image: { containerId: string }) => image.containerId === threadId)).toBe(
+      true,
+    );
   } finally {
     await world.close();
   }

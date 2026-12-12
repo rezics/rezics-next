@@ -29,6 +29,7 @@ import { accountDeletionRuntime, deletePersona } from '../support/account-deleti
 import { workerTestEnv } from '../support/worker-env.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
+import { installRealmMember } from './support/native-board-host.ts';
 import { seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
 
 type PublishedEvent = CloudEvent & { subject: string };
@@ -79,11 +80,11 @@ test('measure the UTC boundary gap in native Board publication frequency review'
   try {
     const scenarios = [];
     for (const cohort of cohorts) {
-      const boardId =
+      const { boardId, realmId } =
         cohort.name === 'aligned'
-          ? base.mainBoardId
-          : (await base.createRealmTarget(`Frequency comparison ${cohort.name}`, 'public')).boardId;
-      scenarios.push({ ...cohort, boardId, events: [] as PublishedEvent[] });
+          ? base.mainTarget
+          : await base.createRealmTarget(`Frequency comparison ${cohort.name}`, 'public');
+      scenarios.push({ ...cohort, boardId, realmId, events: [] as PublishedEvent[] });
     }
     // Interleave native writes by time to keep all scenarios inside the same Auth credential lifetime.
     const origin = Math.ceil(Date.now() / 60_000) * 60_000;
@@ -111,7 +112,7 @@ test('measure the UTC boundary gap in native Board publication frequency review'
 
     const cohortsObserved: Record<string, { distinct: number; spanMs: number; buckets: number[] }> = {};
     for (const cohort of scenarios) {
-      const { boardId, events } = cohort;
+      const { boardId, realmId, events } = cohort;
       const distinct = new Set(events.map((event) => event.subject)).size;
       const times = events.map((event) => Date.parse(event.time!));
       const first = Math.min(...times);
@@ -136,9 +137,9 @@ test('measure the UTC boundary gap in native Board publication frequency review'
         `INSERT INTO access.resource_grant
          (route,resource_id,subject_id,action,valid,transaction_id)
          VALUES ($1,$2,$3,'moderation:read_reports',tstzrange(NULL,NULL),$4)`,
-        [routeOf(boardId), boardId, base.other.accountId, crypto.randomUUID()],
+        [routeOf(realmId), realmId, base.other.accountId, crypto.randomUUID()],
       );
-      const list = await base.call('GET', `/v1/audiences/${boardId}/moderation/publicationSignals`, {
+      const list = await base.call('GET', `/v1/publication-places/${realmId}/moderation/publicationSignals?kind=discussion`, {
         bearer: base.other.bearer,
       });
       expect(list.response.status).toBe(200);
@@ -251,6 +252,7 @@ test('settles exact Board shadow observations without changing the human signal 
       name,
       offsets,
       boardId: '',
+      realmId: '',
       events: [] as PublishedEvent[],
     });
     const crossing = cohort('cross-minute', [47e6, 52e6, 58e6, 62e6, 67e6, 71e6, 71e6]);
@@ -261,7 +263,9 @@ test('settles exact Board shadow observations without changing the human signal 
     const age = cohort('admission-age', [0, 1, 120e6, 120e6 + 1]);
     const scenarios = [crossing, under, exact, withdrawn, overflow, age];
     for (const scenario of scenarios) {
-      scenario.boardId = (await base.createRealmTarget(`Shadow ${scenario.name}`, 'public')).boardId;
+      const target = await base.createRealmTarget(`Shadow ${scenario.name}`, 'public');
+      scenario.boardId = target.boardId;
+      scenario.realmId = target.realmId;
     }
 
     // Use a complete UTC minute in the past so a new worker can settle the retained work immediately.
@@ -398,9 +402,9 @@ test('settles exact Board shadow observations without changing the human signal 
       `INSERT INTO access.resource_grant
        (route,resource_id,subject_id,action,valid,transaction_id)
        VALUES ($1,$2,$3,'moderation:read_reports',tstzrange(NULL,NULL),$4)`,
-      [routeOf(crossing.boardId), crossing.boardId, base.other.accountId, crypto.randomUUID()],
+      [routeOf(crossing.realmId), crossing.realmId, base.other.accountId, crypto.randomUUID()],
     );
-    const path = `/v1/audiences/${crossing.boardId}/moderation/publicationSignals`;
+    const path = `/v1/publication-places/${crossing.realmId}/moderation/publicationSignals?kind=discussion`;
     const queue = await base.call('GET', path, { bearer: base.other.bearer });
     expect(queue.response.status).toBe(200);
     expect(queue.value).toEqual({ state: 'pending', items: [], nextCursor: null, viewer: { markReviewed: 'denied' } });
@@ -439,7 +443,8 @@ test('the Content erasure participant drains the Board shadow while a previous p
     while (partitionOf(routeOf(author.accountId)!) === partitionOf(boardRoute)) author = await auth.person();
     const authorRoute = routeOf(author.accountId)!;
     expect(partitionOf(authorRoute)).not.toBe(partitionOf(boardRoute));
-    await seedGovernanceAuthority(pool, boardRoute, boardId, author.accountId, ['thread:create', 'board:read']);
+    await installRealmMember(pool, base.mainTarget.realmId, author.accountId);
+    await seedGovernanceAuthority(pool, boardRoute, base.mainTarget.realmId, author.accountId, ['thread:create']);
 
     const origin = Math.floor(Date.now() / 60_000) * 60_000 - 4 * 60_000;
     const events: CloudEvent[] = [];
@@ -463,7 +468,7 @@ test('the Content erasure participant drains the Board shadow while a previous p
             body: fromPlainText('A genuine first publication on this Board'),
             licence: 'CC0-1.0',
             subjectIds: [],
-            boardId,
+            placeId: base.mainTarget.realmId,
             visibility: 'published',
           },
           { bearer: author.bearer, key },
@@ -604,8 +609,9 @@ test('rapid first publication is idempotent and separately visible to a current 
   const base = await createReactionRelayBase();
   try {
     const { pool } = base.system.database;
-    const { mainBoardId: boardId } = base;
-    const path = `/v1/audiences/${boardId}/moderation/publicationSignals`;
+    const { boardId, realmId } = base.mainTarget;
+    const signals = `/v1/publication-places/${realmId}/moderation/publicationSignals`;
+    const path = `${signals}?kind=discussion`;
     const clock = Math.ceil(Date.now() / 60_000) * 60_000 + 500;
     expect((await base.call('GET', path)).response.status).toBe(401);
     expect((await base.call('GET', path, { bearer: base.other.bearer })).response.status).toBe(404);
@@ -626,7 +632,7 @@ test('rapid first publication is idempotent and separately visible to a current 
     let last: CloudEvent | undefined;
     let target: Awaited<ReturnType<typeof base.createThread>> | undefined;
     for (let count = 1; count <= 7; count++) {
-      base.system.clock.setCommandTime(new Date(clock + count).toISOString());
+      await base.system.clock.setCommandTime(new Date(clock + count).toISOString());
       target = await base.createThread(boardId, 'Publication frequency control');
       const event = await publishedEvent(pool, target.postId);
       if (count === 6) {
@@ -648,7 +654,7 @@ test('rapid first publication is idempotent and separately visible to a current 
       `INSERT INTO access.resource_grant
        (route,resource_id,subject_id,action,valid,transaction_id)
        VALUES ($1,$2,$3,'moderation:read_reports',tstzrange(NULL,NULL),$4)`,
-      [routeOf(boardId), boardId, base.other.accountId, crypto.randomUUID()],
+      [routeOf(realmId), realmId, base.other.accountId, crypto.randomUUID()],
     );
     const visible = await base.call('GET', path, { bearer: base.other.bearer });
     expect(visible.response.status).toBe(200);
@@ -658,7 +664,7 @@ test('rapid first publication is idempotent and separately visible to a current 
       items: [
         {
           id: last.id,
-          boardId,
+          placeId: realmId,
           postId: last.subject,
           threadId: (last.data as { threadId: string }).threadId,
           revisionId: (last.data as { revisionId: string }).revisionId,
@@ -675,23 +681,24 @@ test('rapid first publication is idempotent and separately visible to a current 
     expect(visible.text).not.toContain(base.author.accountId);
     expect(visible.text).not.toContain('Publication frequency control');
     expect(visible.text).not.toContain(target?.postId ?? '');
-    expect((await base.call('GET', `${path}?cursor=forged`, { bearer: base.other.bearer })).response.status).toBe(400);
+    expect((await base.call('GET', `${path}&cursor=forged`, { bearer: base.other.bearer })).response.status).toBe(400);
 
     const reviewKey = crypto.randomUUID();
     const readAsReviewer = async (query = '') => base.call('GET', path + query, { bearer: base.other.bearer });
-    const markPath = `${path}/${last.id}:markReviewed`;
+    const reviewPath = (id: string) => `${signals}/${id}:markReviewed?kind=discussion`;
+    const markPath = reviewPath(last.id);
     const mark = async (key = reviewKey, address = markPath) =>
       base.call('POST', address, { bearer: base.other.bearer, body: {}, key });
     expect((await base.call('POST', markPath, { body: {}, key: reviewKey })).response.status).toBe(401);
     expect((await mark()).response.status).toBe(403);
-    expect((await readAsReviewer('?state=reviewed')).value).toEqual({
+    expect((await readAsReviewer('&state=reviewed')).value).toEqual({
       state: 'reviewed',
       items: [],
       nextCursor: null,
       viewer: { markReviewed: 'denied' },
     });
 
-    const writeGrant = [routeOf(boardId), boardId, base.other.accountId, crypto.randomUUID()];
+    const writeGrant = [routeOf(realmId), realmId, base.other.accountId, crypto.randomUUID()];
     const grantWrite = () =>
       pool.query(
         `INSERT INTO access.resource_grant
@@ -701,15 +708,15 @@ test('rapid first publication is idempotent and separately visible to a current 
       );
     await grantWrite();
     expect((await readAsReviewer()).value?.viewer).toEqual({ markReviewed: 'permitted' });
-    expect((await mark(reviewKey, `${path}/${Bun.randomUUIDv7()}:markReviewed`)).response.status).toBe(404);
+    expect((await mark(reviewKey, reviewPath(Bun.randomUUIDv7()))).response.status).toBe(404);
     const saved = await mark();
     expect(saved.response.status).toBe(200);
     expect(saved.response.headers.get('cache-control')).toBe('private, no-store');
-    expect(saved.value).toEqual({ boardId, signalId: last.id, reviewedAt: expect.any(String) });
+    expect(saved.value).toEqual({ placeId: realmId, signalId: last.id, reviewedAt: expect.any(String) });
     expect((await mark()).value).toEqual(saved.value);
     expect((await mark(crypto.randomUUID())).response.status).toBe(409);
     expect((await readAsReviewer()).value?.items).toEqual([]);
-    expect((await readAsReviewer('?state=reviewed')).value?.items).toEqual([
+    expect((await readAsReviewer('&state=reviewed')).value?.items).toEqual([
       { ...visible.value!.items[0], reviewedAt: saved.value!.reviewedAt },
     ]);
 
@@ -722,13 +729,13 @@ test('rapid first publication is idempotent and separately visible to a current 
        WHERE route=$1 AND board_id=$2 AND signal_id=$3`,
       [routeOf(boardId), boardId, last.id, otherSignalIds],
     );
-    expect((await mark(reviewKey, `${path}/${otherSignalIds[0]}:markReviewed`)).response.status).toBe(422);
-    const pending = await readAsReviewer('?state=pending');
+    expect((await mark(reviewKey, reviewPath(otherSignalIds[0]!))).response.status).toBe(422);
+    const pending = await readAsReviewer('&state=pending');
     expect(pending.value?.items).toHaveLength(10);
     expect(pending.value?.nextCursor).toEqual(expect.any(String));
     const cursor = encodeURIComponent(pending.value!.nextCursor);
-    expect((await readAsReviewer(`?state=reviewed&cursor=${cursor}`)).response.status).toBe(400);
-    expect((await readAsReviewer(`?state=pending&cursor=${cursor}`)).value?.items).toHaveLength(1);
+    expect((await readAsReviewer(`&state=reviewed&cursor=${cursor}`)).response.status).toBe(400);
+    expect((await readAsReviewer(`&state=pending&cursor=${cursor}`)).value?.items).toHaveLength(1);
 
     await pool.query(
       `DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3
@@ -736,12 +743,12 @@ test('rapid first publication is idempotent and separately visible to a current 
       writeGrant.slice(0, 3),
     );
     expect((await mark()).response.status).toBe(403);
-    expect((await readAsReviewer('?state=reviewed')).value?.viewer).toEqual({ markReviewed: 'denied' });
+    expect((await readAsReviewer('&state=reviewed')).value?.viewer).toEqual({ markReviewed: 'denied' });
     await grantWrite();
     await pool.query(
       `DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3
       AND action='moderation:read_reports'`,
-      [routeOf(boardId), boardId, base.other.accountId],
+      [routeOf(realmId), realmId, base.other.accountId],
     );
     expect((await base.call('GET', path, { bearer: base.other.bearer })).response.status).toBe(404);
     expect((await mark()).response.status).toBe(404);
@@ -840,7 +847,7 @@ test('the native worker returns public classification to the board moderator and
     for (const boardId of [publicBoard, protectedTarget.boardId]) {
       let last: CloudEvent | undefined;
       for (let count = 1; count <= 6; count++) {
-        base.system.clock.setCommandTime(new Date(clock + count).toISOString());
+        await base.system.clock.setCommandTime(new Date(clock + count).toISOString());
         const target = await base.createThread(boardId, 'Triage sample');
         last = await publishedEvent(pool, target.postId);
         await frequency.run(last);
@@ -855,9 +862,9 @@ test('the native worker returns public classification to the board moderator and
       `INSERT INTO access.resource_grant
        (route,resource_id,subject_id,action,valid,transaction_id)
        VALUES ($1,$2,$3,'moderation:read_reports',tstzrange(NULL,NULL),$4)`,
-      [routeOf(publicBoard), publicBoard, base.other.accountId, crypto.randomUUID()],
+      [routeOf(base.mainTarget.realmId), base.mainTarget.realmId, base.other.accountId, crypto.randomUUID()],
     );
-    const visible = await base.call('GET', `/v1/audiences/${publicBoard}/moderation/publicationSignals`, {
+    const visible = await base.call('GET', `/v1/publication-places/${base.mainTarget.realmId}/moderation/publicationSignals?kind=discussion`, {
       bearer: base.other.bearer,
     });
     expect(visible.response.status).toBe(200);

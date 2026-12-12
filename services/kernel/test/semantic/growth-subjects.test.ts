@@ -9,6 +9,7 @@ import {
   type GrowthDatabase,
   type Population,
 } from '../support/growth.ts';
+import { populationPosition } from './support/growth-positions.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { createSubject, readLabels, readSubject, subjectTarget } from '../../src/semantic/subject.ts';
 import { runCommand } from '../../src/command/command.ts';
@@ -46,6 +47,7 @@ function projectSubject(id: string, facts: ReturnType<typeof itemFacts>) {
   });
 }
 function subjectPopulation(hotPartition: number, name = 'semantic-subject-growth'): Population {
+  const positionOf = populationPosition(name);
   return {
     name,
     hotPartition,
@@ -65,8 +67,8 @@ function subjectPopulation(hotPartition: number, name = 'semantic-subject-growth
       const id = newId(route);
       const tx = randomUUID();
       const facts = itemFacts(id, { labels: { en: `Seed ${ordinal}` } });
-      const position =
-        1_000_000_000 + createHash('sha256').update(name).digest().readUIntBE(0, 3) * 2_100_000 + ordinal * 128;
+      const position = positionOf(ordinal);
+      const response = projectSubject(id, facts);
       const receiptRows = Array.from({ length: 4 }, (_, index) => ({
         partition_no: route >>> 4,
         principal_kind: 'account',
@@ -77,7 +79,7 @@ function subjectPopulation(hotPartition: number, name = 'semantic-subject-growth
         epoch: 1,
         position: position + index,
         transaction_id: randomUUID(),
-        response: projectSubject(id, facts),
+        response,
       }));
       const outboxRows = Array.from({ length: 4 }, (_, index) => ({
         partition_no: route >>> 4,

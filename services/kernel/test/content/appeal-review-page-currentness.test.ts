@@ -24,7 +24,7 @@ async function selected(label: string, resolved = false) {
     { bearer: people.author.bearer, expectedStatus: 201 },
   );
   const { record } = await fixture.submitAppeal(boardId, { ...thread, postId: reply.body.post.id }, true, 'post');
-  await fixture.grant(boardId, people.reviewer.accountId, ['moderation:read_reports']);
+  await fixture.grantQueue(boardId);
   if (resolved) {
     const resolution = await fixture.command(
       'POST',
@@ -35,7 +35,7 @@ async function selected(label: string, resolved = false) {
     await fixture.completeRegisteredCommand(people.reviewer.accountId, resolution.key, 'content.resolve-appeal');
   }
   await fixture.grant(thread.threadId, people.decider.accountId, ['moderation:takedown']);
-  return { boardId, thread, record, path: `/v1/audiences/${boardId}/appeals?limit=2` };
+  return { boardId, thread, record, path: fixture.appealPath(boardId) };
 }
 
 for (const resolved of [false, true]) {
@@ -56,7 +56,7 @@ for (const resolved of [false, true]) {
     const barrier = fixture.observer.hold({ statement: identities.sql, occurrence: 2 }, 'before');
     const pending = read();
     try {
-      await barrier.entered;
+      await fixture.waitForSource(barrier, pending);
       await fixture.command(
         'POST',
         `/v1/threads/${item.thread.threadId}:takeDown`,
@@ -92,7 +92,7 @@ test('a current identity deletion and failed final target read never restore ear
   });
   const pending = fixture.call('GET', path, { bearer: fixture.people.reviewer.bearer });
   try {
-    await barrier.entered;
+    await fixture.waitForSource(barrier, pending);
     await fixture.deleteAppellant();
   } finally {
     barrier.release();

@@ -1,11 +1,10 @@
-import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
+import { describe, expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import type { Page } from 'playwright';
 import {
   startNativeCreatorStatementsFixture,
   type NativeCreatorStatementsFixture,
 } from './native-creator-statements-fixture.ts';
-
-setDefaultTimeout(600_000);
 
 let fixture: NativeCreatorStatementsFixture;
 
@@ -20,13 +19,9 @@ async function openStatement(page: Page, address: URL) {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 }
 
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 600_000, testMs: 600_000 }, async () => {
   fixture = await startNativeCreatorStatementsFixture();
-}, 600_000);
-
-afterAll(async () => {
-  await fixture?.close();
-}, 180_000);
+});
 
 describe('native creator statements', () => {
   test('binds admitted provider records, owner reads, independent continuations, and served routes', async () => {

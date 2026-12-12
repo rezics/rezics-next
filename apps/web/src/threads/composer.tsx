@@ -230,32 +230,48 @@ function useComposerLifetime() {
   const client = useContext(QueryClientContext);
   const latestClient = useRef(client);
   latestClient.current = client;
-  const [, renderRetired] = useState(false);
+  type Retirement = 'locale' | 'private' | 'rotation';
+  const [, renderRetired] = useState<Retirement>();
   const [lifetime] = useState(() => {
     const identity = () => {
       const session = client?.getQueryData<BrowserSession>(sessionQueryKey);
-      return JSON.stringify([
-        session?.state ?? 'unknown',
-        session?.subject ?? null,
-        session?.csrfToken ?? null,
-        getLocale(),
-      ]);
+      return JSON.stringify([session?.state ?? 'unknown', session?.subject ?? null, session?.csrfToken ?? null]);
     };
     const owner = identity();
+    const session = client?.getQueryData<BrowserSession>(sessionQueryKey);
+    const viewer = session?.state === 'signed-in' && session.csrfToken ? session.subject : null;
+    const locale = getLocale();
     const state: {
       controller: AbortController;
       retired: boolean;
-      retire: () => void;
+      reason?: Retirement;
+      retire: (reason?: Retirement) => void;
       current: (signal?: AbortSignal) => boolean;
     } = {
       controller: new AbortController(),
       retired: false,
-      retire() {
+      retire(reason = 'private') {
+        state.reason = reason;
         state.retired = true;
-        state.controller.abort();
+        // Locale retirement can be detected during render. Revoke immediately and notify inspection subscribers after render.
+        if (reason === 'locale') queueMicrotask(() => state.controller.abort());
+        else state.controller.abort();
       },
       current(signal = state.controller.signal) {
-        if (latestClient.current !== client || identity() !== owner) state.retire();
+        if (latestClient.current !== client) state.retire();
+        else if (identity() !== owner || state.reason === 'rotation') {
+          const live = client?.getQueryData<BrowserSession>(sessionQueryKey);
+          if (
+            !viewer ||
+            live?.state !== 'signed-in' ||
+            live.subject !== viewer ||
+            !live.csrfToken ||
+            locale !== getLocale() ||
+            state.reason === 'locale'
+          )
+            state.retire();
+          else if (!state.retired) state.retire('rotation');
+        } else if (!state.retired && locale !== getLocale()) state.retire('locale');
         return !state.retired && !signal.aborted && signal === state.controller.signal;
       },
     };
@@ -265,7 +281,7 @@ function useComposerLifetime() {
     // Strict Effects may reconnect the mounted editor; old operation signals remain aborted.
     if (!lifetime.retired && lifetime.controller.signal.aborted) lifetime.controller = new AbortController();
     const observe = () => {
-      if (!lifetime.current()) renderRetired(true);
+      if (!lifetime.current()) renderRetired(lifetime.reason);
     };
     const unsubscribe = client?.getQueryCache().subscribe(observe);
     const signingOut = (event: SubmitEvent) => {
@@ -274,7 +290,7 @@ function useComposerLifetime() {
       const action = new URL(form.action, window.location.href);
       if (action.origin === window.location.origin && action.pathname === '/auth/sign-out') {
         lifetime.retire();
-        renderRetired(true);
+        renderRetired('private');
       }
     };
     document.addEventListener('submit', signingOut);
@@ -286,7 +302,7 @@ function useComposerLifetime() {
     };
   }, [client, lifetime]);
   useLayoutEffect(() => {
-    if (!lifetime.current()) renderRetired(true);
+    if (!lifetime.current()) renderRetired(lifetime.reason);
   });
   return lifetime;
 }
@@ -711,6 +727,7 @@ type PostComposerProps<T, Context> = {
   renderTitleSuggestions?: ((title: string, focusTitle: () => void) => ReactNode) | undefined;
   localDraft?: boolean;
   canSubmit?: boolean;
+  suspendedReply?: boolean;
   /** Current advice gates new drafts without retiring an immutable uncertain command. */
   canStart?: boolean;
   containerId?: string;
@@ -723,6 +740,7 @@ type PostComposerProps<T, Context> = {
     recovery: WritingScope | null;
     hasPollDraft: boolean;
     accountDraft?: boolean;
+    retainedDraft?: boolean;
     admitted: boolean;
   };
   slowModeScopeKey?: string;
@@ -760,6 +778,7 @@ function PostComposerContent<T, Context = undefined>({
   renderTitleSuggestions,
   localDraft = true,
   canSubmit = true,
+  suspendedReply = false,
   canStart = true,
   containerId,
   boardId,
@@ -1455,7 +1474,14 @@ function PostComposerContent<T, Context = undefined>({
     }
   }
 
-  if (!lifetime.current())
+  // The parent keeps retained commands hidden and inert. Retirement never restores dispatch authority.
+  const currentLifetime = lifetime.current();
+  const retainCommand =
+    suspendedReply &&
+    lifetime.reason === 'rotation' &&
+    request.current?.action === 'reply' &&
+    replyIntent.current.unresolved;
+  if (!currentLifetime && !(opening?.retainedDraft && lifetime.reason === 'locale') && !retainCommand)
     return (
       <p className="min-w-0 [overflow-wrap:anywhere]" role="alert">
         {m.thread_authoring_session_changed()}

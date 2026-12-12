@@ -3,8 +3,9 @@ import type { ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { PageAuthor } from '../src/identity/read';
 import { m } from '../src/paraglide/messages.js';
-import { getLocale, setLocale } from '../src/paraglide/runtime.js';
+import { getLocale } from '../src/paraglide/runtime.js';
 import { Byline, fullDateTime, timeText } from '../src/threads/byline';
+import { initials } from '../src/threads/initials';
 import { renderedDocument } from './support/rendered-document';
 
 const createdAt = '2026-11-02T11:00:00.000Z';
@@ -42,26 +43,34 @@ function render(props: Partial<ComponentProps<typeof Byline>> = {}) {
 }
 
 describe('Complete readable author bylines', () => {
+  test('byline initials respect the visible name and script', () => {
+    expect(initials('Alice Brown')).toBe('AB');
+    expect(initials('alice')).toBe('A');
+    expect(initials('élodie')).toBe('É');
+    expect(initials('陈丹尼')).toBe('陈');
+    expect(initials('김민지')).toBe('김');
+    expect(initials('Daniel Chen 陈丹尼')).toBe('DC');
+    expect(initials('Daniel 陈丹尼')).toBe('D');
+    expect(initials('Lin·Mei')).toBe('LM');
+    expect(initials('  ')).toBe('?');
+    expect(initials('@@')).toBe('?');
+    expect(initials('42')).toBe('4');
+  });
+
   test('long admitted names and handles link to the correct localized profile', () => {
-    const previous = getLocale();
     const displayName = `Readers 共讀 العربية ${'UnbrokenSuppliedName'.repeat(6)} <ordinary text>`;
     const handle = `carol_${'x'.repeat(58)}`;
-    try {
-      for (const locale of ['en', 'ja', 'fr'] as const) {
-        setLocale(locale, { reload: false });
-        for (const name of [displayName, null]) {
-          const { body } = render({ author: { ...carol, displayName: name, handle } });
-          expect(body.textContent).toContain(name ? `${name} @${handle}` : `@${handle}`);
-          const links = [...body.querySelectorAll('a')];
-          expect(links).toHaveLength(1);
-          expect(links[0]!.getAttribute('href')).toBe(`/${locale}/@${encodeURIComponent(handle)}`);
-          expect(links[0]!.textContent).toBe(name ?? `@${handle}`);
-          expect(body.querySelector('ordinary, a a, button, [tabindex]')).toBeNull();
-        }
-        expect(render().body.querySelector('a')?.getAttribute('href')).toBe(`/${locale}/@carol`);
+    for (const locale of ['en', 'ja', 'fr'] as const) {
+      for (const name of [displayName, null]) {
+        const { body } = render({ locale, author: { ...carol, displayName: name, handle } });
+        expect(body.textContent).toContain(name ? `${name} @${handle}` : `@${handle}`);
+        const links = [...body.querySelectorAll('a')];
+        expect(links).toHaveLength(1);
+        expect(links[0]!.getAttribute('href')).toBe(`/${locale}/@${encodeURIComponent(handle)}`);
+        expect(links[0]!.textContent).toBe(name ?? `@${handle}`);
+        expect(body.querySelector('ordinary, a a, button, [tabindex]')).toBeNull();
       }
-    } finally {
-      setLocale(previous, { reload: false });
+      expect(render({ locale }).body.querySelector('a')?.getAttribute('href')).toBe(`/${locale}/@carol`);
     }
   });
 
@@ -142,38 +151,32 @@ describe('Complete readable author bylines', () => {
   });
 
   test('relative, full and older dates keep the native rounding, seven-day boundary and UTC formatting', () => {
-    const previous = getLocale();
-    try {
-      for (const locale of ['en', 'ja', 'fr'] as const) {
-        setLocale(locale, { reload: false });
-        for (const [date, unit, value] of [
-          ['2026-11-02T11:59:45.000Z', 'second', -15],
-          ['2026-11-02T11:30:00.000Z', 'minute', -30],
-          [createdAt, 'hour', -1],
-          ['2026-10-26T12:00:00.000Z', 'day', -7],
-          ['2026-11-03T12:00:00.000Z', 'day', 1],
-        ] as const) {
-          expect(timeText(date, now, locale)).toBe(
-            new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(value, unit),
-          );
-        }
-        const older = '2026-10-26T11:59:59.999Z';
-        const { body } = render({ createdAt: older });
-        const date = body.querySelector('time')!;
-        expect(date.textContent).toBe(
-          new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(older)),
+    for (const locale of ['en', 'ja', 'fr'] as const) {
+      for (const [date, unit, value] of [
+        ['2026-11-02T11:59:45.000Z', 'second', -15],
+        ['2026-11-02T11:30:00.000Z', 'minute', -30],
+        [createdAt, 'hour', -1],
+        ['2026-10-26T12:00:00.000Z', 'day', -7],
+        ['2026-11-03T12:00:00.000Z', 'day', 1],
+      ] as const) {
+        expect(timeText(date, now, locale)).toBe(
+          new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(value, unit),
         );
-        const full = new Intl.DateTimeFormat(locale, {
-          dateStyle: 'full',
-          timeStyle: 'long',
-          timeZone: 'UTC',
-        }).format(new Date(older));
-        expect(date.getAttribute('datetime')).toBe(older);
-        expect(date.getAttribute('title')).toBe(full);
-        expect(fullDateTime(older, locale)).toBe(full);
       }
-    } finally {
-      setLocale(previous, { reload: false });
+      const older = '2026-10-26T11:59:59.999Z';
+      const { body } = render({ locale, createdAt: older });
+      const date = body.querySelector('time')!;
+      expect(date.textContent).toBe(
+        new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(older)),
+      );
+      const full = new Intl.DateTimeFormat(locale, {
+        dateStyle: 'full',
+        timeStyle: 'long',
+        timeZone: 'UTC',
+      }).format(new Date(older));
+      expect(date.getAttribute('datetime')).toBe(older);
+      expect(date.getAttribute('title')).toBe(full);
+      expect(fullDateTime(older, locale)).toBe(full);
     }
   });
 });

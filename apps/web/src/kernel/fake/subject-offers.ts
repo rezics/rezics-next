@@ -10,7 +10,7 @@ import { recordedStripeUnit } from './creator-offers';
 export function fixedOfferTerms(currency: string) {
   return {
     revision: 3,
-    moneyUnit: currency === 'jpy' ? { ...recordedStripeUnit, exponent: 0 } : recordedStripeUnit,
+    moneyUnit: currency === 'jpy' ? { ...recordedStripeUnit, exponent: 0 as const } : recordedStripeUnit,
     taxBehavior: 'exclusive',
     contentEdition: fixedEditionTerms,
     contentPost: null,

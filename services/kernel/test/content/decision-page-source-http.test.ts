@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { CommandUnavailableError } from '../../src/command/command.ts';
+import { CommandUnavailableError, runCommand } from '../../src/command/command.ts';
+import insertDecision from '../../src/content/insert-moderation-decision.sql';
+import { createModerationDecisionEffect } from '../../src/content/moderation-decisions.ts';
 import source from '../../src/content/decision-page-source.sql';
 import postHeaders from '../../src/content/read-post-batch.sql';
 import { SESSION_HEADER } from '../../src/http/request.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
-import { createNativePointFixture, type NativePointFixture } from './moderation-native-point-fixture.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { capturePointEvent, createNativePointFixture, type NativePointFixture } from './moderation-native-point-fixture.ts';
 import { observeSql } from './support/sql-observer.ts';
 
 let fixture: NativePointFixture;
@@ -277,29 +279,55 @@ test('failure of the final exact source withholds the retained response and its 
   }
 }, 120_000);
 
-test('a board decision has no affected author or appeal deadline', async () => {
-  const target = await fixture.createRealmTarget('Decision board advice', 'public');
-  await fixture.grant(target.boardId, ['moderation:takedown']);
-  await fixture.command(
-    'POST',
-    `/v1/audiences/${target.boardId}:takeDown`,
-    { reason: 'Board decision' },
-    {
-      bearer: fixture.moderator.bearer,
-      expectedStatus: 200,
-    },
+test('a retained board decision has no affected author, notice or appeal deadline', async () => {
+  const { boardId, boardRoute } = fixture.mainTarget;
+  await fixture.grant(boardId, ['moderation:takedown']);
+  const pool = fixture.system.database.pool;
+  const decisionId = newId(boardRoute);
+  const readEvent = await capturePointEvent(pool, boardId);
+  // Policy takedown is no longer mounted. Exercise the retained source and its projector directly.
+  await runCommand(pool, { partition: partitionOf(boardRoute) }, async (tx, { transactionId }) => {
+    await insertDecision.run(tx, {
+      route: boardRoute,
+      decision_id: decisionId,
+      target_kind: 'board',
+      target_id: boardId,
+      board_id: boardId,
+      statement: 'Board decision',
+      revision_id: null,
+      prior_visibility: null,
+      decider_account_id: fixture.moderator.actor.accountId,
+      security_revision: '1',
+      recorded_transaction_id: transactionId,
+      decided_at: new Date().toISOString(),
+    });
+    return {
+      value: null,
+      events: [
+        {
+          type: 'com.rezics.content.moderation.takedown.v1',
+          data: { targetKind: 'board', targetId: boardId, securityRevision: '1' },
+        },
+      ],
+    };
+  });
+  const event = (await readEvent()).events[0]!;
+  const effect = createModerationDecisionEffect(pool);
+  await effect.run(event);
+  await effect.run(event);
+  expect((await pool.query('SELECT 1 FROM content.notice WHERE decision_id=$1', [decisionId])).rowCount).toBe(0);
+  const projected = await pool.query(
+    'SELECT 1 FROM content.moderation_decision_board WHERE route=$1 AND board_id=$2 AND decision_id=$3',
+    [boardRoute, boardId, decisionId],
   );
-  const { rows } = await fixture.system.database.pool.query<{ decision_id: string }>(
-    'SELECT decision_id FROM content.moderation_decision WHERE route=$1 AND target_id=$2',
-    [target.boardRoute, target.boardId],
-  );
-  expect(rows).toHaveLength(1);
-  const path = `/v1/moderation-decisions/${rows[0]!.decision_id}`;
+  expect(projected.rowCount).toBe(1);
+  const path = `/v1/moderation-decisions/${decisionId}`;
   const result = await fixture.call('GET', path, { bearer: fixture.moderator.bearer });
   expect(result.response.status).toBe(200);
   expect(result.value).toMatchObject({
     targetKind: 'board',
-    targetId: target.boardId,
+    targetId: boardId,
+    statement: 'Board decision',
     appealDeadline: null,
     appeal: null,
     viewer: { affectedAuthor: false, appeal: { state: 'unsupported', reason: 'board' } },

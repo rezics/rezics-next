@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
+import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll } from './lifecycle.ts';
 import type { Page } from 'playwright';
 import { expect as pageExpect } from 'playwright/test';
 import { m } from '../../src/paraglide/messages.js';
@@ -6,10 +7,11 @@ import { candidateContext } from '../../src/subject/candidates.ts';
 import { startCatalogueChangesFixture, type CatalogueChangesFixture } from './catalogue-changes-fixture.ts';
 
 let fixture: CatalogueChangesFixture;
-beforeAll(async () => {
+const lifecycle = new NativeTestLifecycle(import.meta.filename);
+nativeBeforeAll(lifecycle, 300_000, async () => {
   fixture = await startCatalogueChangesFixture({ multipleSelection: true });
-}, 300_000);
-afterAll(async () => fixture && fixture.close(), 180_000);
+});
+nativeAfterAll(lifecycle, 180_000);
 
 async function hydrate(page: Page): Promise<void> {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });

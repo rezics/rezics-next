@@ -7,7 +7,7 @@ import { m } from '../src/paraglide/messages.js';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { LabelShelfPage } = await import('../src/library/entries-page');
 
-test('a genuinely empty label shelf has one empty message and keeps its name and display controls', () => {
+test('a genuinely empty label shelf has one empty message and keeps its name and library navigation', () => {
   const page: LabelShelfPageData = {
     state: 'loaded',
     label: { id: '0192f3a0-6c1e-7b2a-9d4e-000000000832', name: 'Empty label', revision: 1 },
@@ -21,9 +21,11 @@ test('a genuinely empty label shelf has one empty message and keeps its name and
     );
     expect(html.split(m.library_label_shelf_empty())).toHaveLength(2);
     expect(html).toContain('role="status"');
-    expect(html).toContain('data-slot="empty"');
+    expect(html).toContain('data-slot="empty-state"');
     expect(html).toContain('Empty label');
-    expect(html).toContain('aria-label="Layout"');
+    expect(html).toContain(`aria-label="${m.library_shelf_filters()}"`);
+    expect(html).toContain('href="/en/library');
+    expect(html).not.toContain('aria-label="Layout"');
     expect(html).not.toContain('data-slot="cover-card"');
     expect(html).not.toContain('data-slot="tombstone"');
   }
@@ -35,6 +37,6 @@ test('preparation, denied, unavailable, closed and signed-out shelves never rend
       createElement(LabelShelfPage, { page: { state }, locale: 'en', display: { layout: 'grid', size: 'm' } }),
     );
     expect(html).not.toContain(m.library_label_shelf_empty());
-    expect(html).not.toContain('data-slot="empty"');
+    expect(html).not.toContain('data-slot="empty-state"');
   }
 });

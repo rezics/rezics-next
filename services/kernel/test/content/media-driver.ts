@@ -12,7 +12,9 @@ import type {
   CollectionRun,
 } from '../../../../specs/content-media-driver.ts';
 import permissionRead from '../../src/access/permission-check.sql';
-import { CommandUnavailableError } from '../../src/command/command.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
+import { encodeReceiptKey, receiptKeysFor } from '../../src/command/receipt-key.ts';
+import { CommandUnavailableError, principalCommandIdentity } from '../../src/command/command.ts';
 import commandFence from '../../src/command/fence.sql';
 import claimMedia from '../../src/content/claim-media.sql';
 import fenceCollection from '../../src/content/fence-collection.sql';
@@ -31,11 +33,7 @@ type OpenApiResponse = {
   content?: Record<string, { schema?: { properties?: { code?: { const?: unknown; enum?: unknown[] } } } }>;
 };
 type OpenApiOperation = { responses?: Record<string, OpenApiResponse> };
-type OpenApiPaths = Record<string, Record<string, unknown>>;
-const openApiDocument = (await Bun.file(new URL('../../../../contracts/openapi.json', import.meta.url)).json()) as {
-  paths: OpenApiPaths;
-};
-const documentedOutcomeRoutes = Object.entries(openApiDocument.paths).flatMap(([path, operations]) =>
+const documentedOutcomeRoutes = Object.entries(committedOpenApi().paths).flatMap(([path, operations]) =>
   Object.entries(operations).flatMap(([method, candidate]) => {
     if (!candidate || typeof candidate !== 'object' || !('responses' in candidate)) return [];
     const responses = candidate.responses as OpenApiOperation['responses'];
@@ -303,18 +301,9 @@ async function createMediaDriver(withPostContainers: boolean): Promise<ContentMe
   const bytes = createMediaStorage();
   const namespace = crypto.randomUUID();
   const mediaIds = new Set<string>();
-  const requestIdToWire = new Map<string, string>();
-  const wireToRequestId = new Map<string, string>();
-  const wireRequestId = (requestId: string) => {
-    let wire = requestIdToWire.get(requestId);
-    if (!wire) {
-      wire = `${namespace}:${requestId}`;
-      requestIdToWire.set(requestId, wire);
-      wireToRequestId.set(wire, requestId);
-    }
-    return wire;
-  };
-  const visibleRequestId = (requestId: string) => wireToRequestId.get(requestId) ?? requestId;
+  const wireRequestId = (id: string) => `${namespace}:${id}`;
+  const receiptIds = new Map<string, string>();
+  const visibleRequestId = (key: string) => receiptIds.get(key) ?? key;
   const verified = new Map<string, AccountActor>();
   const captureAuthentication = (bearer: string, actor: AccountActor) => verified.set(bearer, actor);
   shared.onAuthentication = captureAuthentication;
@@ -390,14 +379,21 @@ async function createMediaDriver(withPostContainers: boolean): Promise<ContentMe
       as: Persona,
       method: string,
       path: string,
-      requestId?: string,
+      command?: { id: string; kind: string },
       body?: Record<string, unknown>,
       extra?: Record<string, string>,
     ): Promise<Response> {
       const credential = as === 'anonymous' || as === 'job' ? undefined : credentials[as];
       const headers = new Headers(extra);
       if (credential) headers.set('authorization', `Bearer ${credential.bearer}`);
-      if (requestId) headers.set('idempotency-key', JSON.stringify(wireRequestId(requestId)));
+      if (command) {
+        const wire = wireRequestId(command.id);
+        headers.set('idempotency-key', JSON.stringify(wire));
+        if (credential) {
+          const { principal } = principalCommandIdentity(credential.actor);
+          receiptIds.set(encodeReceiptKey(receiptKeysFor(pool), command.kind, principal, wire), command.id);
+        }
+      }
       if (body) headers.set('content-type', 'application/json');
       const { response } = await system.transport.capture(
         new Request(`https://content.test${path}`, {
@@ -406,9 +402,9 @@ async function createMediaDriver(withPostContainers: boolean): Promise<ContentMe
           ...(body ? { body: JSON.stringify(body) } : {}),
         }),
       );
-      if (credential && requestId) {
+      if (credential && command) {
         const actor = verified.get(credential.bearer);
-        if (actor) authEvidence.set(`${as}:${requestId}`, actor);
+        if (actor) authEvidence.set(`${as}:${command.id}`, actor);
       }
       if (!response.ok) {
         const bodyText = await response.clone().text();
@@ -482,7 +478,7 @@ async function createMediaDriver(withPostContainers: boolean): Promise<ContentMe
           as,
           'POST',
           captured.path,
-          input.requestId,
+          { id: input.requestId, kind: input.kind === 'post' ? 'content.post.create' : 'content.post.revise' },
           captured.body,
           captured.match ? { 'if-match': captured.match } : undefined,
         ),
@@ -525,13 +521,19 @@ async function createMediaDriver(withPostContainers: boolean): Promise<ContentMe
       close,
       async reserve(as, input) {
         const mark = observer.records.length;
-        const response = await send(as, 'POST', '/v1/media', input.requestId, {
-          containerId: routed(input.containerId),
-          purpose: input.purpose,
-          mediaType: input.type,
-          byteCount: input.length,
-          ...(input.sha256 === undefined ? {} : { sha256: input.sha256 }),
-        });
+        const response = await send(
+          as,
+          'POST',
+          '/v1/media',
+          { id: input.requestId, kind: 'content.media.reserve' },
+          {
+            containerId: routed(input.containerId),
+            purpose: input.purpose,
+            mediaType: input.type,
+            byteCount: input.length,
+            ...(input.sha256 === undefined ? {} : { sha256: input.sha256 }),
+          },
+        );
         reservationTraces.set(input.requestId, observer.records.slice(mark));
         const result = await classifyMediaOutcome(response, 'POST', '/v1/media', true);
         if (result !== 'permitted') return { outcome: result };
@@ -591,12 +593,18 @@ async function createMediaDriver(withPostContainers: boolean): Promise<ContentMe
         // The HTTP schema takes uploader identity and completion scope only from the bearer token.
         const path = `/v1/media/${target}:complete`;
         return classifyMediaOutcome(
-          await send(as, 'POST', path, input.requestId, {
-            containerId: container,
-            reservationRequestId: wireRequestId(input.reservationRequestId),
-            byteCount: input.byteCount,
-            sha256: input.sha256,
-          }),
+          await send(
+            as,
+            'POST',
+            path,
+            { id: input.requestId, kind: 'content.media.complete' },
+            {
+              containerId: container,
+              reservationRequestId: wireRequestId(input.reservationRequestId),
+              byteCount: input.byteCount,
+              sha256: input.sha256,
+            },
+          ),
           'POST',
           path,
         );
@@ -791,7 +799,10 @@ async function createMediaDriver(withPostContainers: boolean): Promise<ContentMe
         );
       },
       async erase(objectId) {
-        const response = await send('author', 'DELETE', `/v1/media/${objectId}`, crypto.randomUUID());
+        const response = await send('author', 'DELETE', `/v1/media/${objectId}`, {
+          id: crypto.randomUUID(),
+          kind: 'content.media:erase',
+        });
         if (response.status !== 204)
           throw new Error(`Media erasure failed (${response.status}): ${await response.text()}`);
         await erasure.purgeObject(objectId);

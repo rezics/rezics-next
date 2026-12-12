@@ -22,7 +22,7 @@ export async function realmBoardWorld() {
       overrides: JSON.stringify({ 'new-account': { write: { maximum: 100000, seconds: 86400 } } }),
     }),
   });
-  const scopes = [...new Set([...actionCatalogue(kernel).keys(), 'gate:any', 'gate:subject_identity'])].filter(
+  const scopes = [...new Set([...actionCatalogue(kernel).keys(), 'gate:any'])].filter(
     (scope) => scope !== 'media:complete',
   );
   const clientId = 'board_reference_' + crypto.randomUUID();
@@ -74,26 +74,12 @@ export async function realmBoardWorld() {
     }).toEqual({ status });
     return result.value;
   }
-  for (const action of [
-    'subject:create',
-
-    'realm:create',
-    'context:adopt',
-    'context:accept',
-    'statement:propose',
-    'moderation:hide',
-    'subject:batch_write',
-    'source_fence:takedown',
-    'subject:merge',
-    'gate:subject_identity',
-  ]) {
-    await checked('POST', '/v1/grants', {
-      resource: PLATFORM_RESOURCE,
-      subject: { kind: 'account', id: owner.accountId },
-      actions: [action],
-      valid: '(,)',
-    });
-  }
+  await checked('POST', '/v1/grants', {
+    resource: PLATFORM_RESOURCE,
+    subject: { kind: 'account', id: owner.accountId },
+    actions: ['subject:create', 'realm:create', 'context:adopt', 'context:accept', 'statement:propose', 'moderation:hide'],
+    valid: '(,)',
+  });
   async function subject(type: string, scheme?: string) {
     const result = await checked('POST', '/v1/subjects', {
       type,
@@ -119,14 +105,6 @@ export async function realmBoardWorld() {
     })
   ).realm;
   db.pool.options.max = 1;
-  async function board(id = conceptId, key = crypto.randomUUID(), bearer = owner.bearer) {
-    return call(
-      'POST',
-      `/v1/realms/${realm.realmId}/audiences`,
-      { conceptId: id, title: 'Native Concept board', visibility: 'published' },
-      { key, bearer },
-    );
-  }
   return {
     person,
     db,
@@ -138,7 +116,6 @@ export async function realmBoardWorld() {
     call,
     checked,
     subject,
-    board,
     routeKey: testRouteKey(),
     async close() {
       try {

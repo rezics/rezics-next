@@ -1,9 +1,8 @@
+import { browserIssuer, json } from './support/browser-issuer';
 import { afterAll, expect, test } from 'bun:test';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
-import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { chromium, type Browser, type Page } from 'playwright';
 import { closeAccountMenu, openAccountMenu } from './support/account-menu';
 
@@ -16,181 +15,47 @@ import { download } from '../src/media/download.ts';
 import type { MediaEnv } from '../src/media/index.ts';
 import { securityHeaders } from '../src/security/headers.ts';
 
-type Messages = Record<string, string>;
-
 const app = join(import.meta.dir, '..');
 const timeout = 300_000;
-const clientId = 'rezics-website';
 const sessionCookie = '__Host-rezics_session';
-const loginCookie = '__Host-rezics_login';
-// The API's RFC 8707 resource identifier in tests; production uses https://api.rezics.com.
-const resource = 'https://api.rezics.test';
-const scopes = ['media:create', 'media:read_reservation', 'media:read', 'media:complete', 'media:erase'];
-// The website client's key, which only the Worker holds, and the issuer's signing key.
-const clientKeys = await generateKeyPair('ES256', { extractable: true });
-const clientJwk = { ...(await exportJWK(clientKeys.privateKey)), alg: 'ES256', kid: 'website-1' };
-const issuerKeys = await generateKeyPair('ES256', { extractable: true });
-const issuerJwk = { ...(await exportJWK(issuerKeys.publicKey)), alg: 'ES256', kid: 'issuer-1', use: 'sig' };
-
-type Grant = { challenge: string; nonce: string; redirectUri: string };
-const codes = new Map<string, Grant>();
-const liveRefreshTokens = new Set<string>();
-const signInRefreshTokens: string[] = [];
-const idTokens: string[] = [];
-const revoked: string[] = [];
-const endSessions: URLSearchParams[] = [];
-let authRequests = 0;
-let stalled = false;
-let expiresIn = 3600;
-let counter = 0;
-
-const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
-
 const hostile = '<script>window.__x=1</script>';
 const subjectId = fixtures.subjects[0]!.id;
 let hostileLabel = false;
 const kernel = createFakeKernelFetch(fixtures);
 const recorded = createStoryRecordedKernelFetch();
 
-// Auth as it serves the website client. The person is already signed in there, so authorization answers at once.
-const fake = Bun.serve({
-  port: 0,
-  hostname: '127.0.0.1',
-  async fetch(request) {
-    authRequests += 1;
-    // While stalled, Auth accepts connections and never answers.
-    if (stalled) return new Promise<Response>(() => {});
-    const url = new URL(request.url);
-    const issuer = `${url.origin}/auth`;
-    const authenticated = async (form: URLSearchParams) => {
-      try {
-        await jwtVerify(form.get('client_assertion') ?? '', clientKeys.publicKey, {
-          issuer: clientId,
-          subject: clientId,
-          audience: issuer,
-          algorithms: ['ES256'],
-          maxTokenAge: '120s',
-        });
-        return true;
-      } catch {
-        return false;
-      }
-    };
-
-    if (url.pathname === '/auth/.well-known/openid-configuration')
-      return json({
-        issuer,
-        authorization_endpoint: `${issuer}/authorize`,
-        token_endpoint: `${issuer}/token`,
-        jwks_uri: `${issuer}/jwks`,
-        revocation_endpoint: `${issuer}/revoke`,
-        end_session_endpoint: `${issuer}/logout`,
-        response_types_supported: ['code'],
-        code_challenge_methods_supported: ['S256'],
-        id_token_signing_alg_values_supported: ['ES256'],
-        token_endpoint_auth_methods_supported: ['private_key_jwt'],
-        token_endpoint_auth_signing_alg_values_supported: ['ES256'],
-      });
-    if (url.pathname === '/auth/jwks') return json({ keys: [issuerJwk] });
-    if (url.pathname === '/auth/authorize') {
-      const params = url.searchParams;
-      const code = `code-${randomUUID()}`;
-      codes.set(code, {
-        challenge: params.get('code_challenge')!,
-        nonce: params.get('nonce')!,
-        redirectUri: params.get('redirect_uri')!,
-      });
-      const back = new URL(params.get('redirect_uri')!);
-      back.searchParams.set('code', code);
-      back.searchParams.set('state', params.get('state')!);
-      return new Response(null, { status: 302, headers: { location: back.href } });
-    }
-    if (url.pathname === '/auth/token' && request.method === 'POST') {
-      const form = new URLSearchParams(await request.text());
-      if (!(await authenticated(form))) return json({ error: 'invalid_client' }, 401);
-      counter += 1;
-      const tokens: Record<string, unknown> = {
-        access_token: `access-${counter}`,
-        token_type: 'Bearer',
-        expires_in: expiresIn,
-        refresh_token: `refresh-${counter}`,
-        scope: ['openid', 'offline_access', ...scopes].join(' '),
+const { fake, clientEnv } = await browserIssuer(async (request, url) => {
+  if (url.pathname.startsWith('/v1/threads/') || url.pathname === '/v1/subjects:search') return recorded(request);
+  if (url.pathname.includes(':authorizeDownload'))
+    return json({
+      allowed: true,
+      key: 'media',
+      sha256: 'a'.repeat(64),
+      mediaType: 'text/plain',
+      byteCount: 5,
+      publicCache: false,
+      cacheControl: 'private, no-store',
+    });
+  const response = await kernel(request);
+  if (hostileLabel && url.pathname === `/v1/subjects/${subjectId}`) {
+    const body = await response.json();
+    body.subject.labels.en = hostile;
+    return json(body);
+  }
+  if (hostileLabel && request.method === 'POST' && url.pathname === '/v1/pages:read') {
+    const requestBody = (await request.clone().json()) as { target?: { subject?: unknown } };
+    if (requestBody.target?.subject === subjectId) {
+      const body = (await response.json()) as {
+        reads?: Record<string, { body?: { subject?: { id?: unknown; labels?: Record<string, string> } } }>;
       };
-      if (form.get('grant_type') === 'authorization_code') {
-        const grant = codes.get(form.get('code') ?? '');
-        codes.delete(form.get('code') ?? '');
-        if (
-          !grant ||
-          form.get('redirect_uri') !== grant.redirectUri ||
-          createHash('sha256')
-            .update(form.get('code_verifier') ?? '')
-            .digest('base64url') !== grant.challenge
-        )
-          return json({ error: 'invalid_grant' }, 400);
-        tokens.id_token = await new SignJWT({ nonce: grant.nonce })
-          .setProtectedHeader({ alg: 'ES256', kid: 'issuer-1' })
-          .setIssuer(issuer)
-          .setSubject('alice')
-          .setAudience(clientId)
-          .setIssuedAt()
-          .setExpirationTime('5m')
-          .sign(issuerKeys.privateKey);
-        idTokens.push(tokens.id_token as string);
-        signInRefreshTokens.push(tokens.refresh_token as string);
-      } else if (
-        form.get('grant_type') !== 'refresh_token' ||
-        !liveRefreshTokens.delete(form.get('refresh_token') ?? '')
-      )
-        return json({ error: 'invalid_grant' }, 400);
-      liveRefreshTokens.add(tokens.refresh_token as string);
-      return json(tokens);
-    }
-    if (url.pathname === '/auth/revoke' && request.method === 'POST') {
-      const form = new URLSearchParams(await request.text());
-      if (!(await authenticated(form))) return json({ error: 'invalid_client' }, 401);
-      revoked.push(form.get('token') ?? '');
-      liveRefreshTokens.delete(form.get('token') ?? '');
-      return new Response(null, { status: 200 });
-    }
-    if (url.pathname === '/auth/logout') {
-      endSessions.push(url.searchParams);
-      return new Response(null, {
-        status: 302,
-        headers: { location: url.searchParams.get('post_logout_redirect_uri') ?? issuer },
-      });
-    }
-    if (url.pathname.startsWith('/v1/threads/') || url.pathname === '/v1/subjects:search') return recorded(request);
-    if (url.pathname.includes(':authorizeDownload'))
-      return json({
-        allowed: true,
-        key: 'media',
-        sha256: 'a'.repeat(64),
-        mediaType: 'text/plain',
-        byteCount: 5,
-        publicCache: false,
-        cacheControl: 'private, no-store',
-      });
-    const response = await kernel(request);
-    if (hostileLabel && url.pathname === `/v1/subjects/${subjectId}`) {
-      const body = await response.json();
-      body.subject.labels.en = hostile;
+      for (const read of Object.values(body.reads ?? {})) {
+        const subject = read.body?.subject;
+        if (subject?.id === subjectId && subject.labels) subject.labels.en = hostile;
+      }
       return json(body);
     }
-    if (hostileLabel && request.method === 'POST' && url.pathname === '/v1/pages:read') {
-      const requestBody = (await request.clone().json()) as { target?: { subject?: unknown } };
-      if (requestBody.target?.subject === subjectId) {
-        const body = (await response.json()) as {
-          reads?: Record<string, { body?: { subject?: { id?: unknown; labels?: Record<string, string> } } }>;
-        };
-        for (const read of Object.values(body.reads ?? {})) {
-          const subject = read.body?.subject;
-          if (subject?.id === subjectId && subject.labels) subject.labels.en = hostile;
-        }
-        return json(body);
-      }
-    }
-    return response;
-  },
+  }
+  return response;
 });
 
 function freePort(): Promise<number> {
@@ -221,10 +86,7 @@ function site(): Promise<string> {
       NODE_ENV: 'production',
       KERNEL_ORIGIN: fake.url.origin,
       AUTH_ISSUER: `${fake.url.origin}/auth`,
-      WEBSITE_CLIENT_ID: clientId,
-      WEBSITE_CLIENT_KEY: JSON.stringify(clientJwk),
-      API_RESOURCE: resource,
-      WEBSITE_SCOPES: scopes.join(' '),
+      ...clientEnv,
     };
     const build = spawn('bun', ['run', 'build'], { cwd: app, env, stdio: ['ignore', 'pipe', 'pipe'] });
     build.stdout!.on('data', keep);
@@ -298,37 +160,6 @@ afterAll(async () => {
       process.kill(-child.pid, 'SIGTERM');
     } catch {}
 });
-
-const signInLink = (page: Page, own: Messages) => page.getByRole('link', { name: own.account_sign_in!, exact: true });
-const signOutButton = (page: Page, own: Messages) =>
-  page.getByRole('button', { name: own.account_sign_out!, exact: true });
-const homeLink = (page: Page, own: Messages) =>
-  page
-    .getByRole('navigation', { name: own.shell_navigation!, exact: true })
-    .getByRole('link', { name: own.nav_home!, exact: true });
-
-// Follows the page's sign-in link through Auth and back to the page it was opened from.
-async function signIn(page: Page, own: Messages, javaScriptEnabled = true) {
-  const origin = await site();
-  const from = page.url();
-  await Promise.all([
-    page.waitForResponse((response) => response.url().startsWith(`${origin}/auth/callback`)),
-    signInLink(page, own).click(),
-  ]);
-  await page.waitForURL(from);
-  await page.waitForLoadState('networkidle');
-  if (javaScriptEnabled) await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
-}
-
-async function eventually(read: () => Promise<string | null>, expected: string): Promise<void> {
-  const deadline = Date.now() + 5_000;
-  let value = await read();
-  while (value !== expected && Date.now() < deadline) {
-    await Bun.sleep(100);
-    value = await read();
-  }
-  expect(value).toBe(expected);
-}
 
 test(
   "the built site's pages hydrate under a nonce-based content security policy with no violations",

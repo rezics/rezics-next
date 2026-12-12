@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
 import { m } from '../../src/paraglide/messages.js';
 import type { Page } from 'playwright';
 import {
+  creationJson,
   creationPosts,
   creationReadStatuses,
   expectExactCreationRetry,
@@ -9,29 +10,10 @@ import {
   loseCreationResponse,
   withCreationRevoked,
 } from './catalogue-creation-fixture.ts';
-import { startAuthStack } from './auth-stack.ts';
+import { catalogueCreationSuite } from './catalogue-creation-suite.ts';
 import { createSubject, hydrate } from './catalogue-relations-fixture.ts';
-import { startNativeWebStack } from './stack.ts';
 
-setDefaultTimeout(900_000);
-let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
-let auth: Awaited<ReturnType<typeof startAuthStack>>;
-
-beforeAll(async () => {
-  stack = await startNativeWebStack();
-  auth = await startAuthStack(stack);
-}, 300_000);
-
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
-
-async function json<T>(response: Response, action: string): Promise<T> {
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${action} returned ${response.status}: ${text}`);
-  return (text ? JSON.parse(text) : {}) as T;
-}
+const suite = catalogueCreationSuite('catalogue-character-create');
 
 async function characterForm(page: Page) {
   await hydrate(page);
@@ -40,7 +22,7 @@ async function characterForm(page: Page) {
   return form;
 }
 
-test('guest, missing grant, unavailable observation, and missing work stay distinct', async () => {
+suite.test('guest, missing grant, unavailable observation, and missing work stay distinct', async ({ stack, auth }) => {
   const guest = await (await auth.context('anonymous')).newPage();
   guest.setDefaultTimeout(30_000);
   await guest.goto(`${stack.web}/en/catalogue/character`, { waitUntil: 'domcontentloaded' });
@@ -93,7 +75,7 @@ test('guest, missing grant, unavailable observation, and missing work stay disti
   expect(requests.some((request) => request.method === 'POST' && request.url === '/v1/subjects')).toBe(false);
 }, 300_000);
 
-test('eligible Character create from a work context retries unknown delivery and failed readback', async () => {
+suite.test('eligible Character create from a work context retries unknown delivery and failed readback', async ({ stack, auth }) => {
   const work = await createSubject(stack, 'schema:Movie', `Character work ${crypto.randomUUID().slice(0, 8)}`);
   const journey = await auth.signIn('alice', { returnTo: `/en/catalogue/character?work=${work.id}` });
   const page = journey.context.pages().at(-1)!;
@@ -131,10 +113,10 @@ test('eligible Character create from a work context retries unknown delivery and
   expect(await open.getAttribute('href')).toContain(`/subjects/${createdId}/`);
   expect(await creationPosts(stack, label)).toHaveLength(2);
   expect(await creationReadStatuses(stack, createdId)).toEqual([200, 503, 200]);
-  const native = await json<{ subject: { id: string; type: string } }>(
+  const native = await creationJson<{ subject: { id: string; type: string } }>(
     await stack.kernel(`/v1/subjects/${createdId}`),
     'read created Character',
   );
   expect(native.subject.id).toBe(createdId);
   expect(native.subject.type).toBe('wd:Q95074');
-}, 900_000);
+});

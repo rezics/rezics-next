@@ -34,7 +34,11 @@ test('an ordinary edit inherits a non-default licence and preserves document/blo
   const kernel = client(async (call) => {
     // A protected post is readable by this author, never by an anonymous recovery read.
     expect(call.headers.get('authorization')).toBe('Bearer author');
-    if (call.method === 'GET') return Response.json({ post: { body, licence } }, { headers: { etag: `"${id(8)}"` } });
+    if (call.method === 'GET')
+      return Response.json(
+        { post: { id: id(1), threadId: id(9), availability: 'available', body, licence } },
+        { headers: { etag: `"${id(8)}"` } },
+      );
     const payload = await call.json();
     sent.push({ body: payload, headers: call.headers });
     if (new URL(call.url).pathname === '/v1/threads') return Response.json({ thread: { id: id(9) } });
@@ -107,7 +111,7 @@ test('two revisions retain their references/citations after a vote change; only 
     expect(votes).toEqual({});
     expect(markup(0, votes)).toContain('First edition');
     expect(markup(1, votes)).toContain(id(21));
-    expect(markup(1, votes)).not.toContain('<a');
+    expect(markup(1, votes)).not.toMatch(/<a\b/u);
     expect(markup(0, votes)).not.toContain(m.thread_provenance_current_vote());
   }
   expect(reads.filter((call) => call.url.endsWith('/vote'))).toHaveLength(0);

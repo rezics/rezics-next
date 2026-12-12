@@ -1,3 +1,4 @@
+import { installIdentityGrants } from '../support/trusted-grants.ts';
 import { afterEach, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
@@ -409,10 +410,13 @@ test('Ratings and reviews: native vote citations remain immutable through review
   const decoy = await createReview(f, f.other, raceSubject, 'Other author race decoy');
   const raceOtherBefore = await snapshot(f, f.other, raceSubject);
   await vote(f, f.author, raceSubject, 9);
+  // The governance author needs explicit authority for the concurrent attempts to reach
+  // the unique review slot. Otherwise the ordinary in-flight posting permit serializes them.
+  await installIdentityGrants(f.system.database.pool, f.placeId, f.author.accountId, ['moderation:takedown']);
   const raceKeys = [requestKey('race-review-left'), requestKey('race-review-right')] as const;
   const observer = observeSql(f.system.database.pool);
-  const firstGate = observer.hold({ statement: readPolicy.sql, occurrence: 1 }, 'before');
-  const secondGate = observer.hold({ statement: readPolicy.sql, occurrence: 2 }, 'before');
+  const firstGate = observer.hold({ statement: readPolicy['~standard'].query.text, occurrence: 1 }, 'before');
+  const secondGate = observer.hold({ statement: readPolicy['~standard'].query.text, occurrence: 2 }, 'before');
   const raceInputs = raceKeys.map((key, index) => ({
     bearer: f.author.bearer,
     key,
@@ -441,7 +445,13 @@ test('Ratings and reviews: native vote citations remain immutable through review
     secondGate.release();
     await observer.close();
   }
-  expect(raced.map(({ response }) => response.status).sort()).toEqual([201, 409]);
+  expect(
+    raced.map(({ response }) => response.status).sort(),
+    raced
+      .filter(({ response }) => response.status !== 201)
+      .map((r) => r.text)
+      .join(', '),
+  ).toEqual([201, 409]);
   const winnerIndex = raced.findIndex(({ response }) => response.status === 201);
   const loserIndex = 1 - winnerIndex;
   const winnerThread = raced[winnerIndex]!.value.thread;
@@ -502,12 +512,16 @@ test('Ratings and reviews: native vote citations remain immutable through review
     raceOtherBefore.outbox.filter((row: { subject: string }) => row.subject === decoy.threadId),
   );
 
+  // Use an ordinary author here. A platform governor retains independent authority
+  // to erase content after an ownership role is revoked.
+  const ordinary = f.other;
+  const outsider = f.system.actors.author;
   const revokedSubject = await f.subject('Review owner revocation subject');
-  const revokedReview = await createReview(f, f.author, revokedSubject, 'Review with revoked owner grant');
+  const revokedReview = await createReview(f, ordinary, revokedSubject, 'Review with revoked owner grant');
   const revokedDeleteKey = requestKey('revoked-owner-delete');
   expectStatus(
     await f.call('DELETE', `/v1/posts/${revokedReview.postId}`, {
-      bearer: f.author.bearer,
+      bearer: ordinary.bearer,
       key: revokedDeleteKey,
     }),
     204,
@@ -515,52 +529,67 @@ test('Ratings and reviews: native vote citations remain immutable through review
   const ownerGrant = await f.admin.query<{ valid: string }>(
     `SELECT valid::text FROM access.resource_role_grant
      WHERE route = $1 AND resource_id = $2 AND subject_id = $3 AND grant_role = 'content.post.owner'`,
-    [routeOf(revokedReview.postId), revokedReview.postId, f.author.accountId],
+    [routeOf(revokedReview.postId), revokedReview.postId, ordinary.accountId],
   );
   expect(ownerGrant.rows).toHaveLength(1);
+  await installIdentityGrants(f.system.database.pool, revokedReview.postId, f.governance.accountId, [
+    'access:grant',
+    'post:read',
+    'post:revise',
+    'post:sell',
+    'post:erase',
+    'media:create',
+  ]);
   const revoke = await f.call('POST', '/v1/roleGrants:revoke', {
     bearer: f.governance.bearer,
     key: requestKey('revoke-review-owner'),
     body: {
       resource: { route: routeOf(revokedReview.postId), id: revokedReview.postId },
-      subject: { kind: 'account', id: f.author.accountId },
+      subject: { kind: 'account', id: ordinary.accountId },
       role: 'content.post.owner',
       valid: ownerGrant.rows[0]!.valid,
     },
   });
   expectStatus(revoke, 200);
-  const afterRevoke = await snapshot(f, f.author, revokedSubject);
+  const afterRevoke = await snapshot(f, ordinary, revokedSubject);
+  // The self-account permission allows only the already committed soft deletion receipt.
+  const replay = await f.call('DELETE', `/v1/posts/${revokedReview.postId}`, {
+    bearer: ordinary.bearer,
+    key: revokedDeleteKey,
+  });
+  expectStatus(replay, 204);
+  expect(await snapshot(f, ordinary, revokedSubject)).toEqual(afterRevoke);
   const denied = await Promise.all([
     f.call('DELETE', `/v1/posts/${revokedReview.postId}`, {
-      bearer: f.author.bearer,
-      key: revokedDeleteKey,
+      bearer: ordinary.bearer,
+      key: requestKey('new-revoked-owner-delete'),
     }),
     f.call('POST', `/v1/posts/${revokedReview.postId}:restore`, {
-      bearer: f.author.bearer,
+      bearer: ordinary.bearer,
       key: requestKey('revoked-author-restore'),
     }),
     f.call('POST', `/v1/posts/${revokedReview.postId}:restore`, {
-      bearer: f.other.bearer,
+      bearer: outsider.bearer,
       key: requestKey('other-author-restore'),
     }),
     f.call('POST', `/v1/posts/${revokedReview.postId}:restore`, {
       key: requestKey('anonymous-restore'),
     }),
     f.call('DELETE', `/v1/posts/${revokedReview.postId}`, {
-      bearer: f.other.bearer,
+      bearer: outsider.bearer,
       key: requestKey('other-author-delete'),
     }),
     f.call('DELETE', `/v1/posts/${revokedReview.postId}`, {
       key: requestKey('anonymous-delete'),
     }),
     f.call('POST', `/v1/posts/${revokedReview.postId}/revisions`, {
-      bearer: f.author.bearer,
+      bearer: ordinary.bearer,
       key: requestKey('revoked-author-revise'),
       ifMatch: revokedReview.revisionId,
       body: { body: fromPlainText('This unauthorized revision must not be written.') },
     }),
     f.call('POST', `/v1/posts/${revokedReview.postId}/revisions`, {
-      bearer: f.other.bearer,
+      bearer: outsider.bearer,
       key: requestKey('other-author-revise'),
       ifMatch: revokedReview.revisionId,
       body: { body: fromPlainText('This other-author revision must not be written.') },
@@ -571,15 +600,21 @@ test('Ratings and reviews: native vote citations remain immutable through review
       body: { body: fromPlainText('This anonymous revision must not be written.') },
     }),
   ]);
-  expect(denied.map(({ response }) => response.status)).toEqual([403, 404, 404, 401, 404, 401, 403, 404, 401]);
+  expect(denied.map(({ response }) => response.status)).toEqual([403, 404, 404, 404, 403, 401, 403, 404, 401]);
   expect(denied.slice(0, 3).map(({ value }) => value.code)).toEqual(['forbidden', 'not_found', 'not_found']);
+  const unknownDelete = await f.call('DELETE', `/v1/posts/${Bun.randomUUIDv7()}`, {
+    bearer: outsider.bearer,
+    key: requestKey('unknown-equivalent-delete'),
+  });
+  expect(unknownDelete.response.status).toBe(denied[4]!.response.status);
+  expect({ ...unknownDelete.value, request_id: null }).toEqual({ ...denied[4]!.value, request_id: null });
   const unknownRestore = await f.call('POST', `/v1/posts/${Bun.randomUUIDv7()}:restore`, {
-    bearer: f.other.bearer,
+    bearer: outsider.bearer,
     key: requestKey('unknown-equivalent-restore'),
   });
   expect(unknownRestore.response.status).toBe(404);
   expect({ ...unknownRestore.value, request_id: null }).toEqual({ ...denied[2]!.value, request_id: null });
-  expect(await snapshot(f, f.author, revokedSubject)).toEqual(afterRevoke);
+  expect(await snapshot(f, ordinary, revokedSubject)).toEqual(afterRevoke);
 }, 120_000);
 
 test('review gate admission records empty source progress and delivers existing and concurrently arriving reviews', async () => {

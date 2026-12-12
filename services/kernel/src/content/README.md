@@ -1646,23 +1646,19 @@ The exact reader also withholds an erased decider's expired statement even if th
 decision metadata remains readable with an empty statement. This guard does not expire other retained reasons.
 Responses are private/no-store and the history is not a public feed or search source.
 
-### Cost: board action and command replay
+### Cost: thread and post actions and command replay
 
-- Touches: `moderationRoutes` → `takedown` → `mutateContentPoint` → `prepareAuthorizedPoint` /
-  `mutateAuthorizedPoint`; shared `accessCommandAuthorization` executes before the native receipt lookup.
-  `prepareDiscoveryMutation`, `discoveryMutationAuthorization`, `lockDiscoveryMutation` and
-  `applyDiscoveryMutation` remain the actual Realm discovery fence callsites. No interface or new collaborator
-  is introduced. `registerContent` registers `contentEffects`, including `createModerationDecisionEffect`;
-  the shared effects relay owns durable enqueue/checkpoint/retry, not the HTTP caller.
-- Bound: the authorized source body adds one point `read-erasure-scope`, one board UPDATE, one decision INSERT
-  and one registered takedown event. The inserted decision stores the live `currentCommand(tx).transactionId`;
-  native command completion, receipt and outbox share its transaction. Replay has the same current authorization
-  and scope probe, one exact receipt lookup and no second action/decision/event. Realm discovery adds its existing
-  finite preparation/fence/source commands; it does not synchronously enumerate affected threads. Their command
-  controls, source-fence witnesses and original-history writes belong to the existing command/discovery bound,
-  not a constant inferred from observed test totals. No board lift or downstream Search completion is claimed.
-- Growth check: `test/content/moderation-board-decision.test.ts` executes action and replay in the same native
-  three-scale journey as projection and inspection. Runtime success requires this test on the integrated source.
+- `moderationRoutes` sends a thread or post takedown through `takedown` and `mutateContentPoint`.
+  `prepareAuthorizedPoint` and `mutateAuthorizedPoint` check current authority before receipt lookup.
+  A fresh action locks the discovery fence, updates the target, records one decision with the command
+  transaction ID and emits one takedown event. The registered relay projects the decision asynchronously.
+- A replay checks current authority and the receipt without another mutation, decision or event. A supplied
+  revision adds an exact head check. Discovery preparation, source witnesses, fences and command completion
+  retain their own bounds. No request enumerates the discussions in a Realm.
+- `test/content/growth-moderation-native-point.test.ts` covers thread and post commands at 32, 256 and 2,048
+  history entries with 64 same-route distractors per scale unit. `test/content/moderation-board-decision.test.ts`
+  covers a post action, authorized replay, projection and inspection with 256, 1,024 and 4,096 newer thread
+  decisions withheld from the reviewer. Retained board decisions have separate disclosure coverage.
 
 ### Cost: history projection
 
@@ -2067,6 +2063,11 @@ limit-bound cursor resumes the directory when the bounded source window includes
 existing Thread remains the voting and closing destination.
 
 ### Cost for the Realm poll directory
+
+A disclosure change resolves the immutable opening Post ID from one Thread key. The directory refresh reads
+that exact Post key and updates at most one poll. Indexed work stays logarithmic in relation size even for
+discussions without polls. `test/content/moderation.test.ts` grows sibling Posts at three scales.
+`test/content/community-poll-directory-http.test.ts` checks removal, restoration and Thread visibility changes.
 
 - Touches: one Realm-scoped poll-index range, current opening and Board disclosure for the bounded candidate page,
   and current Realm and platform authority.
@@ -3096,8 +3097,9 @@ this change adds no deletion path.
 - Bound: API limit 1–100 (default 20 on HTTP, Web fixed at 20); O(limit) point reads and O(limit × log R)
   indexed work, using descending or reverse ascending traversal. Filtered rows consume the same bound and
   advance the last examined position. No refill, total, private allow-bit index or whole-queue scan.
-- Growth check: deferred to controller integration; existing report growth regressions remain applicable and
-  selected current-status/sparse-cursor HTTP regressions are authored but unrun in this source delivery.
+- `test/content/growth-report-candidate-queues.test.ts` grows unrelated candidates and retained history
+  independently at 32, 256 and 2,048. It checks first, deep, resolved, sparse and terminal pages, initial
+  denial and loss of authority before the response.
 
 #### Subject reaction merge page
 
@@ -3923,7 +3925,7 @@ populations, routes and schema triggers stay in force.
 | Report storage                                                                | Insert one report and its event through the report-home command.                                                                                                                                                                                                                                                                                                                                                                                                        | Constant rows/statements; logarithmic blocks in report and command history.                                                                                                                                                                                                                                                                                                                 | `test/content/reports.test.ts`: “checkGrowth proves the declared three-scale machine-independent bound”                                                                                                                                                                      |
 | Report read and target listing                                                | Owner read checks the exact report reference, native `account:read` on the reporter's account, the exact report record and current owner/authority again. Moderators retain the target Access check. Listing uses the target-index keyset page and selected report rows, bounded by the fixed page limit.                                                                                                                                                               | Constant rows/statements for a point read; linear rows in page limit for listing; logarithmic blocks in indexed history.                                                                                                                                                                                                                                                                    | `test/content/reports.test.ts`: “checkGrowth proves the declared three-scale machine-independent bound”                                                                                                                                                                      |
 | Report inspection HTTP admission                                              | Authenticate and read the target partition, Access grant and report state for each inspection request.                                                                                                                                                                                                                                                                                                                                                                  | Constant rows/statements; logarithmic blocks in grant and report history.                                                                                                                                                                                                                                                                                                                   | `test/content/reports-http.test.ts`: “checkGrowth proves constant report HTTP work with unrelated and hot-partition growth at three scales”                                                                                                                                  |
-| Report effect projection                                                      | Read one committed report source reference and run one target-partition reverse-index command.                                                                                                                                                                                                                                                                                                                                                                          | Constant rows/statements per report event; logarithmic blocks in source and target histories.                                                                                                                                                                                                                                                                                               | Missing: no native projection growth check covers source and target history.                                                                                                                                                                                                 |
+| Report effect projection                                                      | Read one committed report source reference and run one target-partition reverse-index command.                                                                                                                                                                                                                                                                                                                                                                          | Constant rows/statements per report event; logarithmic blocks in source and target histories.                                                                                                                                                                                                                                                                                               | `test/content/growth-report-effect.test.ts` covers projection and replay for a thread with source and reverse-index histories at 32, 256 and 2,048.                                                                                                                                                                                                 |
 | Thread/post reaction slot                                                     | Actor-target slot read/update and command; post targets add bounded ancestry. Current check measures thread set at 64/512/4096.                                                                                                                                                                                                                                                                                                                                         | Constant rows/statements, logarithmic blocks for measured set branch; known defect, owner fix pending for clear/post branches.                                                                                                                                                                                                                                                              | `test/content/growth-reactions.test.ts`: “Reaction slot”                                                                                                                                                                                                                     |
 | Subject reaction slot                                                         | Global `reaction:set` key probe and actor-subject slot read/update; current slot check measures set only.                                                                                                                                                                                                                                                                                                                                                               | Constant rows/statements; logarithmic blocks in Global grants for set; clear bound pending.                                                                                                                                                                                                                                                                                                 | `test/content/growth-reactions.test.ts`: “Subject reaction slot”; `test/content/subject-reaction-standing.test.ts`: “a subject reaction's Global standing probe stays within its bound as Global grants to other accounts grow”                                              |
 | Reaction count aggregation                                                    | Apply fixed event changes to totals and relay projections.                                                                                                                                                                                                                                                                                                                                                                                                              | Constant rows/statements for fixed changes; logarithmic blocks.                                                                                                                                                                                                                                                                                                                             | `test/content/reaction-projection.test.ts`: “aggregation cost is O(changes) as reactions and targets grow”                                                                                                                                                                   |
@@ -4385,6 +4387,10 @@ Changing an interval advances the security episode, retiring stale preparations.
 interval change from overtaking its commit. No foreign checkout is held with the thread transaction and no
 application lock is introduced.
 
+A rejected write leaves the key available for a corrected request only after its permit and target ticket
+are cancelled. Reusing that permit advances the generation. Activation and ticket claims require the matching
+generation and request digest, so a delayed attempt cannot activate or consume a replacement permit.
+
 Receipts remain the replay authority. If transport fails after commit, a retry of the same authorized immutable
 command returns the one stored post; it does not issue a new post. Recovery uses the ticket and the exact revision's
 `recorded_transaction_id`, never a new command. The posting journey has no separate Web writer, and service
@@ -4641,7 +4647,10 @@ Concealed or unknown sources return 404. An admitted missing watch state returns
 - **Growth check:** `board-watch-page-journey.test.ts` independently grows unrelated account watches, Board
   subscribers, tombstones/rewatches, publications and Access/Accounts history at 256/1024/4096. It asserts the
   initial/final Board and selected-watch reads, nested Access preparations/evaluations, retained DTO, copy and
-  serialized bytes, and indexed physical work. Its measured result is deferred to integrated acceptance.
+  serialized bytes, and indexed physical work. The Access and Accounts fixture makes 15 indexed account
+  lookups and 136 indexed grant lookups (36 candidate and 100 final formula probes). The growth check counts
+  actual PostgreSQL index loops at each scale before allowing one additional level per descent. This allowance
+  applies only to that fixture's logarithmic block series. The row, statement and byte bounds stay constant.
 
 Publication watch PUT sets an explicit `watching` boolean with `expectedRevision`. Management requires
 `kind=thread|publication`, and an unavailable row retains only its personal removal identity and subscription metadata.

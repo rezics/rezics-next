@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
 import type { Locator, Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import { subjectHref } from '../../src/subject/subject-href.ts';
@@ -12,22 +12,15 @@ import {
   loseCreationResponse,
   withCreationRevoked,
 } from './catalogue-creation-fixture.ts';
+import { catalogueFixtureSuite } from './catalogue-creation-suite.ts';
 import { hydrate, readPublicStatements, readSlotCandidates, waitForSuggestion } from './catalogue-relations-fixture.ts';
-import { startCatalogueStoryArcFixture, type NativeStoryArcFixture } from './catalogue-story-arc-fixture.ts';
+import { startCatalogueStoryArcFixture } from './catalogue-story-arc-fixture.ts';
 import type { NativeKernelRequest } from './stack.ts';
-
-setDefaultTimeout(900_000);
 
 const storyArcType = 'wd:Q2620972';
 const storyArcProperty = 'rezics:storyArc';
 const citation = 'https://example.org/native-story-arc-range';
-let fixture: NativeStoryArcFixture;
-
-beforeAll(async () => {
-  fixture = await startCatalogueStoryArcFixture();
-}, 300_000);
-
-afterAll(async () => fixture?.close(), 180_000);
+const suite = catalogueFixtureSuite('catalogue-story-arc', startCatalogueStoryArcFixture);
 
 type CreatedInput = {
   type?: string;
@@ -48,7 +41,7 @@ type RelationProposal = {
 };
 
 function candidatePosts(id: string): NativeKernelRequest[] {
-  return fixture.stack
+  return suite.stack
     .kernelRequests()
     .filter(
       (request) =>
@@ -71,7 +64,7 @@ async function addQualifier(work: Locator, label: string, value: string) {
   await work.getByRole('textbox', { name: label, exact: true }).fill(value);
 }
 
-test('creating a story arc keeps parent linking, read recovery, and selection as separate native actions', async () => {
+suite.test('creating a story arc keeps parent linking, read recovery, and selection as separate native actions', async (fixture) => {
   const marker = crypto.randomUUID().slice(0, 8);
   const arcLabel = `Native narrative arc ${marker}`;
   const page = await fixture.alice.context.newPage();
@@ -210,7 +203,7 @@ test('creating a story arc keeps parent linking, read recovery, and selection as
   await page.close();
 });
 
-test('a Realm address stays unavailable, and a volume, season or release is not an arc', async () => {
+suite.test('a Realm address stays unavailable, and a volume, season or release is not an arc', async (fixture) => {
   const page = await fixture.alice.context.newPage();
   page.setDefaultTimeout(60_000);
   const realm = crypto.randomUUID();
@@ -247,7 +240,7 @@ test('a Realm address stays unavailable, and a volume, season or release is not 
   await page.close();
 });
 
-test('guest, unsigned grant, and unavailable observation keep work readable and do not create', async () => {
+suite.test('guest, unsigned grant, and unavailable observation keep work readable and do not create', async (fixture) => {
   const createPath = `/en/catalogue/story-arc?work=${fixture.parent.id}`;
   const guest = await (await fixture.auth.context('anonymous')).newPage();
   guest.setDefaultTimeout(30_000);
@@ -297,7 +290,7 @@ test('guest, unsigned grant, and unavailable observation keep work readable and 
   await page.close();
 }, 300_000);
 
-test('revoked Story Arc eligibility refuses a stale review, then exact-key recovery retries only the known read', async () => {
+suite.test('revoked Story Arc eligibility refuses a stale review, then exact-key recovery retries only the known read', async (fixture) => {
   const marker = crypto.randomUUID().slice(0, 8);
   const arcLabel = `Native eligibility arc ${marker}`;
   const page = await fixture.alice.context.newPage();

@@ -1,6 +1,6 @@
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import {
@@ -10,28 +10,19 @@ import {
   loseCreationResponse,
   reviewAndCreate,
 } from './catalogue-creation-fixture.ts';
-import {
-  createNativeCatalogueRelationsFixture,
-  type NativeCatalogueRelationsFixture,
-} from './catalogue-relations-fixture.ts';
+import { catalogueFixtureSuite } from './catalogue-creation-suite.ts';
+import { createNativeCatalogueRelationsFixture } from './catalogue-relations-fixture.ts';
 
-setDefaultTimeout(900_000);
-let fixture: NativeCatalogueRelationsFixture;
-
-beforeAll(async () => {
-  fixture = await createNativeCatalogueRelationsFixture();
-}, 300_000);
-
-afterAll(async () => fixture?.close(), 180_000);
+const suite = catalogueFixtureSuite('structured-creation-evidence', createNativeCatalogueRelationsFixture);
 
 async function open(page: Page, route: string) {
-  const response = await page.goto(`${fixture.stack.web}${route}`, { waitUntil: 'domcontentloaded' });
+  const response = await page.goto(`${suite.stack.web}${route}`, { waitUntil: 'domcontentloaded' });
   expect(response?.status()).toBe(200);
   await page.locator('#create-type').waitFor({ state: 'visible' });
 }
 
 async function readCreated(id: string) {
-  const response = await fixture.stack.kernel(`/v1/subjects/${id}`);
+  const response = await suite.stack.kernel(`/v1/subjects/${id}`);
   expect(response.status).toBe(200);
   const body = (await response.json()) as {
     subject: {
@@ -51,7 +42,7 @@ async function readCreated(id: string) {
   return body.subject;
 }
 
-test('Literary and Screen creation retain grouped evidence, addressed repair, and exact unknown retry', async () => {
+suite.test('Literary and Screen creation retain grouped evidence, addressed repair, and exact unknown retry', async (fixture) => {
   const token = crypto.randomUUID();
   const literaryLabel = `Structured literary work ${token}`;
   const literaryUrl = 'https://example.org/literary-source';
@@ -196,4 +187,4 @@ test('Literary and Screen creation retain grouped evidence, addressed repair, an
     'wdt:P648',
     'schema:inLanguage',
   ]);
-}, 900_000);
+});

@@ -1,11 +1,10 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-select.ts';
 import { failNextCreationCheck, loseCommandResponse, withCreationRevoked } from './catalogue-creation-fixture.ts';
-import { startAuthStack } from './auth-stack.ts';
-import { startNativeWebStack } from './stack.ts';
+import { catalogueCreationSuite } from './catalogue-creation-suite.ts';
 
 const minute = 'http://www.wikidata.org/entity/Q7727';
 const marker = `nativerecipe${crypto.randomUUID().replaceAll('-', '').replace(/[0-9]/g, 'a')}`;
@@ -26,25 +25,16 @@ type PublicRead = {
   };
 };
 
-let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
-let auth: Awaited<ReturnType<typeof startAuthStack>>;
 let dietId: string;
 let foodId: string;
 
-beforeAll(async () => {
-  stack = await startNativeWebStack();
-  auth = await startAuthStack(stack);
+const suite = catalogueCreationSuite('catalogue-recipe', {}, async () => {
   dietId = await createSubject('skos:Concept', names.diet);
   foodId = await createSubject('wd:Q2095', names.food);
-}, 300_000);
-
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
+});
 
 async function createSubject(type: string, label: string) {
-  const response = await stack.kernel(
+  const response = await suite.stack.kernel(
     '/v1/subjects',
     {
       method: 'POST',
@@ -58,13 +48,13 @@ async function createSubject(type: string, label: string) {
 }
 
 async function publicRead(id: string): Promise<PublicRead> {
-  const response = await stack.kernel(`/v1/subjects/${id}`);
+  const response = await suite.stack.kernel(`/v1/subjects/${id}`);
   expect(response.status).toBe(200);
   return (await response.json()) as PublicRead;
 }
 
 async function candidates(id: string, property: string) {
-  const response = await stack.kernel(
+  const response = await suite.stack.kernel(
     `/v1/subjects/${id}/candidates?property=${encodeURIComponent(property)}`,
     {},
     'alice',
@@ -76,8 +66,8 @@ async function candidates(id: string, property: string) {
 }
 
 async function recipePosts(label?: string) {
-  await stack.syncKernelRequests();
-  return stack.kernelRequests().filter((request) => {
+  await suite.stack.syncKernelRequests();
+  return suite.stack.kernelRequests().filter((request) => {
     if (request.method !== 'POST' || request.url !== '/v1/subjects' || request.fixtureRequest || !request.body)
       return false;
     const body = JSON.parse(request.body) as { type?: string; labels?: { en?: string } };
@@ -86,7 +76,7 @@ async function recipePosts(label?: string) {
 }
 
 function candidatePosts(id: string) {
-  return stack
+  return suite.stack
     .kernelRequests()
     .filter(
       (request) =>
@@ -113,7 +103,7 @@ async function addFact(page: Page, label: string) {
 async function waitForSuggestion(label: string, type: string) {
   const until = performance.now() + 30_000;
   while (performance.now() < until) {
-    const response = await stack.kernel(`/v1/subjects:suggest?q=${encodeURIComponent(label)}&languages=en`);
+    const response = await suite.stack.kernel(`/v1/subjects:suggest?q=${encodeURIComponent(label)}&languages=en`);
     if (response.status === 404 || response.status === 403) return null;
     if (response.status === 200) {
       const body = (await response.json()) as { subjects?: { id: string; type: string; labels?: { en?: string } }[] };
@@ -133,7 +123,7 @@ async function pickTarget(page: Page, section: ReturnType<typeof draft>, label: 
   await option.click();
 }
 
-test('native Recipe website creation selects structured facts; later per-field corrections stay unpublished until selection', async () => {
+suite.test('native Recipe website creation selects structured facts; later per-field corrections stay unpublished until selection', async ({ stack, auth }) => {
   const [dietHit, foodHit] = await Promise.all([
     waitForSuggestion(names.diet, 'skos:Concept'),
     waitForSuggestion(names.food, 'wd:Q2095'),
@@ -310,9 +300,9 @@ test('native Recipe website creation selects structured facts; later per-field c
 
   const allBrowserHeaders = await Promise.all(browserHeaders);
   expect(allBrowserHeaders.every((headers) => !headers.has('authorization'))).toBe(true);
-}, 900_000);
+});
 
-test('guest eligibility stays searchable and does not create a Recipe', async () => {
+suite.test('guest eligibility stays searchable and does not create a Recipe', async ({ stack, auth }) => {
   const before = await recipePosts();
   const page = await (await auth.context('anonymous')).newPage();
   page.setDefaultTimeout(30_000);
@@ -329,7 +319,7 @@ test('guest eligibility stays searchable and does not create a Recipe', async ()
   await page.close();
 }, 300_000);
 
-test('unavailable Recipe create observation keeps the draft; revoked authority does not create', async () => {
+suite.test('unavailable Recipe create observation keeps the draft; revoked authority does not create', async ({ stack, auth }) => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/recipe' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(30_000);
