@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -61,14 +62,10 @@ test('the mounted finished-books switch keeps numbering and resets with the curr
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://rezics.com/en/collections/list' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installReactGlobals(window, {
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     scrollTo: window.scrollTo.bind(window),
-    HTMLElement: window.HTMLElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLFormElement: window.HTMLFormElement,
     Document: window.Document,
@@ -80,16 +77,10 @@ test('the mounted finished-books switch keeps numbering and resets with the curr
     FocusEvent: window.FocusEvent,
     NodeFilter: window.NodeFilter,
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { within } = await import('@testing-library/dom');
   const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document });
@@ -141,10 +132,7 @@ test('the mounted finished-books switch keeps numbering and resets with the curr
   } finally {
     await act(() => root.unmount());
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     mock.restore();
   }
 });

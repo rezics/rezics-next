@@ -1,7 +1,7 @@
 import { testReceiptKeys } from '../support/receipt-keys.ts';
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import pg, { type PoolClient } from 'pg';
+import type { PoolClient } from 'pg';
 import { releaseDigest, valueSchema, type Release } from '@rezics/definitions';
 import {
   applyExtension,
@@ -11,9 +11,9 @@ import {
   type Extension,
 } from '@rezics/definitions/extension';
 import { runCommand } from '../../src/command/command.ts';
-import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
+import { withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { createRealAccess } from './real-access.ts';
 import { bundledDigest } from '@rezics/definitions/bundled';
@@ -31,15 +31,10 @@ import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from '../../src/semantic/con
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import globalReleaseHeads from '../../src/semantic/definitions-global-heads.sql';
 import type { KeyRing } from '../../src/tokens/seal.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
+import { key, semanticRequests } from './support/http.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
+const { pool, admin } = openSemanticTestDatabase();
 
 const accounts = {
   steward: '019a1b2c-3d4e-7f00-8a00-57e3a2d00001',
@@ -68,26 +63,7 @@ const kernel = createKernel({
   writeRate: realAccess.writeRate,
 });
 
-async function call(method: string, path: string, options: { token?: string; key?: string; body?: unknown } = {}) {
-  const headers: Record<string, string> = {};
-  if (options.token) {
-    const credential = Object.hasOwn(accounts, options.token)
-      ? realAccess.bearer(options.token as keyof typeof accounts)
-      : options.token;
-    headers.authorization = `Bearer ${credential}`;
-  }
-  if (options.key !== undefined) headers['idempotency-key'] = options.key;
-  if (options.body !== undefined) headers['content-type'] = 'application/json';
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    }),
-  );
-  return { response, body: (await response.json()) as Record<string, any> };
-}
-const key = () => `"${randomUUID()}"`;
+const call = semanticRequests(kernel, accounts, realAccess);
 const release = (version: string): Release => ({
   format: 'https://rezics.com/definitions/release/1',
   catalogue: { id: 'https://rezics.com/catalogue/test', version },
@@ -324,7 +300,7 @@ test('a mounted warm Definition head uses one exchange and metered observations 
 });
 
 test('the kernel contract documents the definition operations', () => {
-  const paths = openApiDocument(kernel).paths;
+  const paths = committedOpenApi().paths;
   expect(paths['/v1/definitions/releases']!.post).toMatchObject({
     operationId: 'definitions.publish',
     'x-action': 'definitions:publish',

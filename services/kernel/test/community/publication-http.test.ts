@@ -1,43 +1,15 @@
+import { openRealmHost, type RealmHost, type Person } from './support/realm-registration.ts';
+import { realmRequests, grantPlatform } from './support/realm-http.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { createAuthHost, type AuthService } from '@rezics/auth';
-import { exportJWK, generateKeyPair } from 'jose';
-import { Pool } from 'pg';
-import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
-import { createAuthBindings } from '../../src/access/auth-bindings.ts';
-import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
-import { createAccess } from '../../src/access/index.ts';
-import { createRegistrationPorts } from '../support/registration-ports.ts';
-import { createRegistrationProofBindings } from '../../src/access/registration-proof.ts';
-import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { createPool } from '../../src/database/pool.ts';
-import { createKernel } from '../../src/http/kernel.ts';
-import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
-import { bundledRelease } from '@rezics/definitions/bundled';
-import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
-import { dropTestDatabase } from '../support/drop-test-database.ts';
-import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 
-const issuer = 'https://publication-http.auth.test';
-const audience = 'https://publication-http.api.test';
-const password = 'publication http registration password with enough entropy';
-const routeKey = new Uint8Array(32).fill(93);
-const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(94)]]) };
-
-let admin: Pool;
-let pool: Pool;
-let authPool: Pool;
-let authDatabaseName = '';
-let host: Awaited<ReturnType<typeof createAuthHost>>;
-let service: AuthService;
-let kernel: ReturnType<typeof createKernel>;
+let system: RealmHost;
 let governance: Person;
 let owner: Person;
 let unrelated: Person;
 let moderator: Person;
 let classificationContext: { id: string; kind: string; labels: Record<string, string> };
 
-type Person = { accountId: string; bearer: string };
 type Realm = { realmId: string; headRevisionId: string };
 type Head = {
   realmId: string;
@@ -47,79 +19,10 @@ type Head = {
   subjectRevisionId: null;
   publishedAt: string;
 };
-type Call = { bearer?: string; body?: unknown; key?: string; headers?: Record<string, string> };
 
-async function issue(email: string, scope: string[]) {
-  const signed = await service.handler(
-    new Request(`${issuer}/signin`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password, client_id: 'publication-http-client', scope }),
-    }),
-  );
-  expect(signed.status).toBe(200);
-  const cookie = signed.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ');
-  const response = await service.handler(
-    new Request(`${issuer}/token`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json', cookie },
-      body: '{}',
-    }),
-  );
-  expect(response.status).toBe(200);
-  return ((await response.json()) as { access_token: string }).access_token;
-}
+const call = realmRequests(() => system.kernel, 'body');
 
-async function person(name: string, scope: string[]): Promise<Person> {
-  const result = await host.workflows.register({
-    key: name,
-    handle: name,
-    email: `${name}@publication.test`,
-    password,
-  });
-  return { accountId: result.accountId, bearer: await issue(`${name}@publication.test`, scope) };
-}
-
-async function call(method: string, path: string, options: Call = {}) {
-  const headers = new Headers(options.headers);
-  if (options.bearer) headers.set('authorization', `Bearer ${options.bearer}`);
-  if (options.body !== undefined) headers.set('content-type', 'application/json');
-  if (options.key !== undefined) headers.set(IDEMPOTENCY_HEADER, JSON.stringify(options.key));
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    }),
-  );
-  const text = await response.text();
-  let value: Record<string, unknown> = {};
-  try {
-    value = text ? (JSON.parse(text) as Record<string, unknown>) : {};
-  } catch {
-    // Keep missing-route failures readable while this contract is introduced.
-  }
-  return { response, value };
-}
-
-async function grant(accountId: string, actions: string[]) {
-  const body = {
-    resource: PLATFORM_RESOURCE,
-    subject: { kind: 'account' as const, id: accountId },
-    actions,
-    valid: '(,)',
-  };
-  const result = await call('POST', '/v1/grants', {
-    bearer: governance.bearer,
-    key: crypto.randomUUID(),
-    body,
-  });
-  expect(result.response.status).toBe(201);
-  expect(result.value).toEqual({ grant: body });
-}
+const grant = (accountId: string, actions: string[]) => grantPlatform(call, governance.bearer, accountId, actions);
 
 async function createRealm(
   visibility: 'public' | 'protected',
@@ -134,7 +37,7 @@ async function createRealm(
 }
 
 async function snapshot() {
-  const result = await admin.query(`SELECT
+  const result = await system.admin.query(`SELECT
     (SELECT count(*)::integer FROM community.publication) AS records,
     (SELECT jsonb_agg(p ORDER BY route, publication_id) FROM community.publication p) AS publications,
     (SELECT jsonb_agg(h ORDER BY realm_id, subject_id) FROM community.publication_head h) AS heads,
@@ -150,7 +53,7 @@ async function snapshot() {
 }
 
 async function accessSnapshot() {
-  const result = await admin.query(`SELECT
+  const result = await system.admin.query(`SELECT
     (SELECT jsonb_agg(g ORDER BY route, resource_id, subject_id, grant_role) FROM access.resource_role_grant g) AS roles,
     (SELECT jsonb_agg(g ORDER BY route, resource_id, subject_id, action) FROM access.resource_grant g) AS grants,
     (SELECT jsonb_agg(g ORDER BY route, resource_id) FROM access.resource_initialization g) AS initialized`);
@@ -196,79 +99,12 @@ function withoutRequest(value: Record<string, unknown>) {
 }
 
 beforeAll(async () => {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error('DATABASE_URL is required');
-  admin = new Pool({ connectionString: url });
-  pool = createPool(url);
-  configureTestReceiptKeys(pool);
-  pool.options.max = 1;
-  authDatabaseName = `publication_http_auth_${process.pid}`;
-  await admin.query(`CREATE DATABASE ${authDatabaseName}`);
-  const authUrl = new URL(url);
-  authUrl.pathname = `/${authDatabaseName}`;
-  migrateAuth(authUrl.href);
-  authPool = new Pool({ connectionString: authUrl.href });
-  const signingKey = {
-    ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-    kid: 'publication-http',
-  };
-  const limiter = createWriteRateLimiter({
-    secret: 'publication-http-private-write-rate-secret-32bytes',
-    overrides: JSON.stringify({
-      anonymous: { write: { maximum: 100000, seconds: 86400 } },
-      'new-account': { write: { maximum: 100000, seconds: 86400 } },
-    }),
-  });
-  kernel = createKernel({
-    pool,
-    routeKey,
-    tokens,
-    access: (config) =>
-      createAccess({
-        ...config,
-        auth: {
-          issuer,
-          audience,
-          jwksUrl: `${issuer}/.well-known/jwks.json`,
-          fetch: async () => service.handler(new Request(`${issuer}/.well-known/jwks.json`)),
-        },
-      }),
-    writeRate: limiter,
-  });
-  const scopes = [...actionCatalogue(kernel).keys()].filter((scope) => scope !== 'media:complete');
-  const registration = createRegistrationProofBindings({ pool, referenceKeys: tokens });
-  const { ports: registrationPorts } = createRegistrationPorts({
-    pool,
-    authPool,
-    routeKey,
-    referenceKeys: tokens,
-  });
-  host = await createAuthHost({
-    database: authPool,
-    systemDatabasePool: authPool,
-    issuer,
-    audience,
-    secret: 'publication-http-auth-persistent-secret-32bytes',
-    signing: { activeKid: signingKey.kid, privateKeys: [signingKey] },
-    trustedAccess: createAuthBindings({
-      pool,
-      ...registration,
-      verifyPendingIdentity: registration.verifyNativePendingIdentity,
-    }),
-    access: registrationPorts,
-    stagingKey: new Uint8Array(32).fill(95),
-    maintenanceSchedule: '0 0 1 1 *',
-    executorId: 'publication-http-executor',
-  });
-  service = host.service;
-  await service.internal.registerClient({ clientId: 'publication-http-client', firstParty: true, scopes });
-  await host.start();
-  governance = await person('publication_governance', scopes);
-  owner = await person('publication_owner', scopes);
-  unrelated = await person('publication_unrelated', scopes);
-  moderator = await person('publication_moderator', scopes);
-  await bootstrapGovernance(pool, governance.accountId);
-  await bootstrapRelease(pool, bundledRelease);
+  system = await openRealmHost({ name: 'publication-http', domain: 'publication', key: 93 });
+  governance = await system.person('publication_governance');
+  owner = await system.person('publication_owner');
+  unrelated = await system.person('publication_unrelated');
+  moderator = await system.person('publication_moderator');
+  await system.bootstrap(governance.accountId);
   await grant(owner.accountId, ['context:create', 'realm:create', 'subject:create']);
   const context = await call('POST', '/v1/contexts', {
     bearer: owner.bearer,
@@ -279,16 +115,7 @@ beforeAll(async () => {
   classificationContext = context.value.context as typeof classificationContext;
 }, 60_000);
 
-afterAll(async () => {
-  await host?.stop();
-  authPool?.on('error', (error) => {
-    if ('code' in error && error.code === '57P01') return;
-    throw error;
-  });
-  if (authDatabaseName) await dropTestDatabase(admin!, authDatabaseName);
-  await pool?.end();
-  await admin?.end();
-});
+afterAll(() => system?.close());
 
 test.serial('a Realm moderator publishes a subject, and anonymous lists and reads it in a public Realm', async () => {
   const f = await fixture();
@@ -564,8 +391,7 @@ test.serial(
 );
 
 test.serial('a suspended account cannot publish, withdraw or reject and writes nothing', async () => {
-  const scopes = [...actionCatalogue(kernel).keys()].filter((scope) => scope !== 'media:complete');
-  const suspended = await person('publication_suspended', scopes);
+  const suspended = await system.person('publication_suspended');
   const f = await fixture();
   await grantModerator(f.realm, suspended.accountId);
   const created = await call('POST', f.path, {

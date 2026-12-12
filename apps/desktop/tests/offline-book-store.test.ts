@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
+import { desktopProfile } from './profile-fixture';
 import { createHash } from 'node:crypto';
-import { chmod, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { chmod, readFile, rename, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { OfflineBookStore, type OfflineBookOwner } from '../src/offline-book-store';
 
@@ -10,14 +10,7 @@ const secondOwner = { ...firstOwner, account: 'b'.repeat(64) } satisfies Offline
 const anonymousOwner = { ...firstOwner, account: 'anonymous' } satisfies OfflineBookOwner;
 const otherOrigin = { ...firstOwner, origin: 'https://other.test' } satisfies OfflineBookOwner;
 
-async function withStore(run: (root: string) => Promise<void>) {
-  const directory = await mkdtemp(join(tmpdir(), 'rezics-desktop-downloads-'));
-  try {
-    await run(join(directory, 'offline'));
-  } finally {
-    await rm(directory, { force: true, recursive: true });
-  }
-}
+const withStore = desktopProfile('downloads-', 'offline');
 
 function sha256(value: string | Buffer): string {
   return createHash('sha256').update(value).digest('hex');

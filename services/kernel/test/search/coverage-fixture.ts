@@ -3,7 +3,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { admitFilter, parseFilter } from '@rezics/filter';
 import pg, { type Pool } from 'pg';
 import { createHash } from 'node:crypto';
-import type { WriteRateLimiter } from '../../src/access/write-rate.ts';
+import { createWriteRateLimiter, type WriteRateLimiter } from '../../src/access/write-rate.ts';
 import { accessCheck } from '../../src/request/access.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { mergeSubjects } from '../../src/semantic/merges.ts';
@@ -44,7 +44,36 @@ export type CoverageFixtureResources = {
 };
 
 /** Real baseline first; no missing export or stub can stand in for working commands/source/engine. */
-export async function createCoverageFixture(resources?: CoverageFixtureResources, writeRate?: WriteRateLimiter) {
+export function createCoverageFixture(resources?: CoverageFixtureResources, writeRate?: WriteRateLimiter) {
+  return createFixture('coverage', resources, writeRate);
+}
+
+/** Start with no unrelated books or Subject index when the test builds its own native population. */
+export function createSubjectFixture(writeRate?: WriteRateLimiter) {
+  return createFixture('subjects', undefined, writeRate);
+}
+
+export function createSubjectRelayFixture() {
+  return createSubjectFixture(
+    createWriteRateLimiter({
+      secret: 'subject-relay-fixture-write-rate-key',
+      overrides: JSON.stringify(
+        Object.fromEntries(
+          ['new-account', 'member', 'trusted', 'service'].map((kind) => [
+            kind,
+            { write: { maximum: 100, seconds: 60 } },
+          ]),
+        ),
+      ),
+    }),
+  );
+}
+
+async function createFixture(
+  kind: 'coverage' | 'subjects',
+  resources?: CoverageFixtureResources,
+  writeRate?: WriteRateLimiter,
+) {
   if (
     resources !== undefined &&
     (!resources || resources.pool === undefined || resources.admin === undefined || resources.search === undefined)
@@ -271,6 +300,8 @@ export async function createCoverageFixture(resources?: CoverageFixtureResources
         return coordinator.certify(incarnation, { deadline: Date.now() + 30_000 });
       },
     };
+
+    if (kind === 'subjects') return fixture;
 
     const ids = await books();
     const prefix = fresh();

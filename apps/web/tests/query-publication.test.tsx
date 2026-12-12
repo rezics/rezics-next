@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import './support/collection-publication-server-mock';
 import { createKernelClient } from '@rezics/client';
@@ -85,22 +86,12 @@ test('returning to publication retries an unacknowledged request, then resumes t
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/collections/test/publish' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installReactGlobals(window, {
     sessionStorage: window.sessionStorage,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
     Document: window.Document,
     DocumentFragment: window.DocumentFragment,
     MutationObserver: window.MutationObserver,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { QueryPublicationView } = await import('../src/library/saved-query-publication/query-view');
@@ -165,10 +156,7 @@ test('returning to publication retries an unacknowledged request, then resumes t
     expect(sessionStorage.length).toBe(0);
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

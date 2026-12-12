@@ -17,6 +17,7 @@ import {
 import { retentionCatalog } from '../src/ops/retention/retention.ts';
 import { RUN_TABLES, RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
+import { complete, snapshot, staged } from './support/retention-growth.ts';
 
 const source = 'wikidata';
 const unrelated = 'bangumi';
@@ -36,52 +37,6 @@ const linear: CountedCheck = {
     'sqlite returned rows': { absolute: 12, relative: 0.25 },
   },
 };
-
-function staged(recordSource: string, key: string, digest: string) {
-  return {
-    row: {
-      source: recordSource,
-      recordKey: key,
-      recordRevision: '1',
-      digest,
-      converter_revision: 'test@1',
-      state: 'present' as const,
-    },
-    projection: {
-      sourceKind: 'wikidata' as const,
-      normalizedRecord: { id: key },
-    } satisfies SourceProjection,
-  };
-}
-
-function finish(store: RunStore<SourceProjection>, run: Exclude<ReturnType<RunStore['begin']>, 'busy'>) {
-  let result = store.finalize(run, 100);
-  while (result === 'more') result = store.finalize(run, 100);
-  return result;
-}
-
-function complete(store: RunStore<SourceProjection>, recordSource: string, keys: readonly string[], salt: number) {
-  const run = store.begin(recordSource);
-  if (run === 'busy') throw new Error('busy');
-  for (const [index, key] of keys.entries())
-    store.stage(run, staged(recordSource, key, (salt + index).toString(16).padStart(64, '0')));
-  expect(store.seal(run, { complete: true }).status).toBe('ready');
-  for (const key of keys) {
-    store.classify(run, key, { commands: [] });
-    store.acknowledgeNoEffects(run, key, { reason: 'no-owned-candidates' });
-  }
-  expect(finish(store, run)).toBe('complete');
-  return run;
-}
-
-function snapshot(database: import('bun:sqlite').Database) {
-  return {
-    sources: database.query('SELECT source,sequence,generation,present_count FROM run_sources ORDER BY source').all(),
-    ack: database.query('SELECT source,record_key,row_json FROM run_acknowledged ORDER BY source,record_key').all(),
-    payloads: database.query('SELECT source,command_key,body FROM run_payloads ORDER BY source,command_key').all(),
-    bindings: database.query('SELECT source,external_id,state FROM binding_records ORDER BY source,external_id').all(),
-  };
-}
 
 test('staging retirement review, apply and restart stay indexed as selected rows and unrelated history grow', async () => {
   const reviewSamples: { scale: number; counted: ReturnType<typeof countedSample> }[] = [];

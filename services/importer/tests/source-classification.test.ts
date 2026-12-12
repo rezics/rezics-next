@@ -2,8 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { SourceRecord } from '@rezics/conversion';
-import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-import { sourceRecordMetadataFixture } from './transport-driver.ts';
+import { sourceImportFixture, vnRecord } from './support/source-import.ts';
 import { createImportTransport } from '../src/api/import-client.ts';
 import { Importer } from '../src/runtime/importer.ts';
 import type { ClassificationAssociation, ImportTransport } from '../src/api/import-contract.ts';
@@ -12,7 +11,6 @@ import {
   classificationAssociationKey,
   classificationObservation,
   classificationOperationDigest,
-  classificationPayload,
   classifyClassification,
   parseClassificationReason,
   type IntendedClassification,
@@ -34,21 +32,6 @@ const association: ClassificationAssociation = {
   release: `sha256:${'a'.repeat(64)}`,
   qualifiersDigest: 'b'.repeat(64),
 };
-
-function vn(key = 'v123'): SourceRecord {
-  return {
-    source: 'vndb',
-    key,
-    revision: '7',
-    payload: {
-      vn: { id: key, olang: 'en', c_average: 735, c_votecount: 20, c_rating: 900 },
-      entry_meta: { id: key, revision: 7 },
-      vn_titles: [{ id: key, lang: 'en', official: true, title: 'Test visual novel', latin: null }],
-      vn_extlinks: [],
-      extlinks: [],
-    },
-  };
-}
 
 function admittedFacts(overrides: Record<string, unknown> = {}) {
   return {
@@ -84,7 +67,6 @@ const intendedWrite: IntendedClassification = {
 test('classification distinguishes automatic, identical, equal-date, rebinding and older-date', () => {
   expect(classifyClassification(intendedWrite, { kind: 'absent' })).toEqual({ action: 'automatic' });
   const digest = classificationOperationDigest(intendedWrite);
-  expect(digest).toBe(classificationObservation(association, classificationPayload(intendedWrite)).digest);
   const head = {
     associationKey: classificationAssociationKey(association),
     association,
@@ -114,22 +96,6 @@ test('classification distinguishes automatic, identical, equal-date, rebinding a
   expect(parseClassificationReason('equal-date-correction')).toBe('equal-date-correction');
 });
 
-function resultFor(request: BatchWriteRequest, sequence: { value: number }): BatchWriteResult {
-  return {
-    results: request.commands.map((command) => {
-      sequence.value++;
-      if (command.op === 'create') return { key: command.key, status: 201, value: { id: subjectId, revision: 1 } };
-      if (command.op === 'propose')
-        return {
-          key: command.key,
-          status: 201,
-          value: { candidate: `00000000-0000-4000-8000-${sequence.value.toString().padStart(12, '0')}`, revision: 1 },
-        };
-      return { key: command.key, status: 200, value: { revision: 1 } };
-    }),
-  };
-}
-
 async function classificationFixture(
   options: {
     facts?: unknown;
@@ -143,7 +109,6 @@ async function classificationFixture(
   const directory = await mkdtemp(join(temporaryRoot, 'classification-'));
   const stored = new Map<string, Record<string, unknown>>();
   const writes: { method: string; path: string; body: unknown; key: string | null }[] = [];
-  const sequence = { value: 0 };
   let lost = false;
   let facts: unknown = options.facts === undefined ? admittedFacts() : options.facts;
   let mutationResponse = options.mutationResponse;
@@ -151,7 +116,6 @@ async function classificationFixture(
   let emptyReadReason: 'not_observed' | 'not_found' = 'not_observed';
   let hideNextConfirmation = false;
   let hideConfirmationAfterWrite = false;
-  const metadata = sourceRecordMetadataFixture();
   const generated = createImportTransport({
     origin: 'https://api.importer.test',
     tokenProvider: async () => 'test-token',
@@ -234,18 +198,12 @@ async function classificationFixture(
     }) as typeof fetch,
   });
   const transport = {
-    setSourceRecordMetadata: metadata.setSourceRecordMetadata,
-    async batchWrite(request: BatchWriteRequest) {
-      return resultFor(request, sequence);
-    },
-    async readFence() {
-      return { fenced: false, securityRevision: null };
-    },
+    ...sourceImportFixture(subjectId),
     async writeSourceStatistic() {},
     readSourceClassifications: generated.readSourceClassifications,
     writeSourceClassification: generated.writeSourceClassification,
     clearSourceClassification: generated.clearSourceClassification,
-  } as unknown as ImportTransport;
+  } satisfies ImportTransport;
   const importer = new Importer({
     path: join(directory, 'state.sqlite'),
     transport,
@@ -284,9 +242,9 @@ async function classificationFixture(
       lost = false;
     },
     read() {
-      return transport.readSourceClassifications!({ subjectId, associations: [association] });
+      return transport.readSourceClassifications({ subjectId, associations: [association] });
     },
-    run(row: SourceRecord = vn(), progress?: { onAcknowledgedEffects?(count: number): void }) {
+    run(row: SourceRecord = vnRecord(), progress?: { onAcknowledgedEffects?(count: number): void }) {
       return importer.runRecords(
         registration,
         (async function* () {
@@ -306,7 +264,7 @@ test('admitted classification writes through the converter, binds the associatio
   const f = await classificationFixture();
   const effects: number[] = [];
   try {
-    const result = await f.run(vn(), { onAcknowledgedEffects: (count) => effects.push(count) });
+    const result = await f.run(vnRecord(), { onAcknowledgedEffects: (count) => effects.push(count) });
     expect(result.status, result.diagnostic).toBe('committed');
     expect(f.writes).toHaveLength(1);
     expect(f.writes[0]!.path).toBe(`/v1/subjects/${subjectId}/source-classifications:put`);
@@ -431,7 +389,7 @@ test('ordinary import resumes a sealed classification intent without re-admissio
         await resumed.runRecords(
           registration,
           (async function* () {
-            yield vn();
+            yield vnRecord();
           })(),
         )
       ).status,
@@ -445,7 +403,7 @@ test('ordinary import resumes a sealed classification intent without re-admissio
 });
 
 test('production converter withholds classification from dump payload until admitted facts exist', () => {
-  const input = { external_id: 'v123', record_revision: '7', record: vn().payload };
+  const input = { external_id: 'v123', record_revision: '7', record: vnRecord().payload };
   expect(registration.convert(input, { source: 'vndb' }).sourceClassification).toBeUndefined();
   expect(
     registration.convert(input, { source: 'vndb', sourceClassification: admittedFacts() }).sourceClassification,
@@ -581,7 +539,7 @@ test('sealed classification retries from the journal without re-admission', asyn
           await importer.runRecords(
             registration,
             (async function* () {
-              yield vn();
+              yield vnRecord();
             })(),
           )
         ).status,

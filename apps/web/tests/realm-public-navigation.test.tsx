@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { realmVisit } from '../src/community/realm-community/views';
@@ -6,26 +7,7 @@ import type { RealmPageNavigation } from '../src/community/realm-community/view-
 
 const { Window } = await import(Bun.resolveSync('happy-dom', import.meta.dir));
 const window = new Window({ url: 'https://site.test/en/realms/by-address/readers' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  Node: window.Node,
-  Element: window.Element,
-  HTMLElement: window.HTMLElement,
-  HTMLButtonElement: window.HTMLButtonElement,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  ResizeObserver: window.ResizeObserver,
-  MutationObserver: window.MutationObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const original = new Map(Object.keys(globals).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-for (const [name, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+const restoreDomGlobals = installLayoutGlobals(window, { HTMLButtonElement: window.HTMLButtonElement });
 
 const navigate = mock((_destination: { href: string }) => undefined);
 let reader: object | undefined;
@@ -53,10 +35,7 @@ afterEach(async () => {
 
 afterAll(async () => {
   await window.happyDOM.abort();
-  for (const [name, descriptor] of original) {
-    if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-    else Reflect.deleteProperty(globalThis, name);
-  }
+  restoreDomGlobals();
 });
 
 async function render(navigation: RealmPageNavigation) {

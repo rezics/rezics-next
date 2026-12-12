@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
@@ -7,16 +8,10 @@ test('Progress drafts share one Stay/Discard choice and preserve the exact note 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/progress' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
     HTMLAnchorElement: window.HTMLAnchorElement,
-    Element: window.Element,
-    Node: window.Node,
     Document: window.Document,
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
@@ -24,11 +19,7 @@ test('Progress drafts share one Stay/Discard choice and preserve the exact note 
     matchMedia: window.matchMedia.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   const { PublicationNoteDraftNavigation, hasMeaningfulPublicationNote, usePublicationNoteDraftNavigation } =
     await import('../src/library/publication-note-draft-navigation');
@@ -171,9 +162,6 @@ test('Progress drafts share one Stay/Discard choice and preserve the exact note 
   } finally {
     await act(async () => root.unmount());
     window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

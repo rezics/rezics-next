@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
-import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
+import type { BatchWriteRequest } from '@rezics/definitions/bulk';
 import { runImportCli } from '../src/cli.ts';
 import { Importer } from '../src/runtime/importer.ts';
 import { ImportSession, importOwnerIsBusy, readImportProcessIdentity } from '../src/runtime/import-session.ts';
@@ -15,6 +15,8 @@ import {
   captureFileIdentity,
 } from '../src/runtime/staging-checkpoint.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
+import { stagingTransport } from './support/batch-transport.ts';
+import { observedSource } from './support/staging.ts';
 
 const types = [
   { id: 11, type: 1, name: 'Book one' },
@@ -55,53 +57,13 @@ function identityOf(bytes: string, extra: Partial<Parameters<typeof captureFileI
   });
 }
 
-function fake() {
-  const requests: BatchWriteRequest[] = [];
-  const transport = {
-    setSourceRecordMetadata: sourceRecordMetadataFixture().setSourceRecordMetadata,
-    async batchWrite(request: BatchWriteRequest): Promise<BatchWriteResult> {
-      requests.push(structuredClone(request));
-      return {
-        results: request.commands.map((command) => ({
-          key: command.key,
-          status: 200 as const,
-          value:
-            command.op === 'create'
-              ? { id: randomUUID(), revision: 1 }
-              : command.op === 'propose'
-                ? { candidate: randomUUID(), revision: 1 }
-                : { revision: 1 },
-        })),
-      };
-    },
-    async readFence() {
-      return { fenced: false, securityRevision: null };
-    },
-  };
-  return { transport, requests };
-}
-
-function wrap(convert: (n: number) => void) {
-  const inner = createSourceRegistration('bangumi');
-  let n = 0;
-  return {
-    registration: inner,
-    observer: {
-      onStagingConversion() {
-        convert(++n);
-      },
-    },
-    conversions: () => n,
-  };
-}
-
 async function* bytes(text: string) {
   yield new TextEncoder().encode(text);
 }
 
-async function interruptAfter(path: string, input: string, after: number, transport = fake().transport) {
+async function interruptAfter(path: string, input: string, after: number, transport = stagingTransport().transport) {
   const controller = new AbortController();
-  const first = wrap((n) => {
+  const first = observedSource('bangumi', (n) => {
     if (n === after + 1) {
       controller.abort(new DOMException('stop', 'AbortError'));
       throw controller.signal.reason;
@@ -118,7 +80,7 @@ async function interruptAfter(path: string, input: string, after: number, transp
 test('checkpointed Bangumi staging resumes the same generation for every admitted type without ratings or prefix reconversion', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'bangumi-staging-'));
   const input = dump();
-  const f = fake();
+  const f = stagingTransport();
   const { importer, interrupted, conversions } = await interruptAfter(`${dir}/state.sqlite`, input, 2, f.transport);
   try {
     expect(interrupted.status).toBe('interrupted');
@@ -136,7 +98,7 @@ test('checkpointed Bangumi staging resumes the same generation for every admitte
   } finally {
     await importer.close();
   }
-  const second = wrap(() => {});
+  const second = observedSource('bangumi', () => {});
   let verified = 0;
   let staged = 0;
   const resumed = new Importer({ path: `${dir}/state.sqlite`, transport: f.transport, observer: second.observer });
@@ -175,7 +137,7 @@ test('Bangumi checkpoint rejects changed suffix, kind, alias, converter, missing
   const dir = mkdtempSync(join(tmpdir(), 'bangumi-staging-fail-'));
   const input = dump();
   const identity = identityOf(input);
-  const f = fake();
+  const f = stagingTransport();
   const { importer, interrupted } = await interruptAfter(`${dir}/state.sqlite`, input, 2, f.transport);
   try {
     expect(interrupted.committedPrefix).toBe(2);
@@ -224,7 +186,7 @@ test('Bangumi checkpoint rejects changed suffix, kind, alias, converter, missing
 
 test('duplicate keys and a malformed trailing record cannot seal a shorter Bangumi catalogue', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'bangumi-staging-tail-'));
-  const f = fake();
+  const f = stagingTransport();
   const duplicated = dump([types[0]!, types[1]!, types[0]!]);
   const { importer, interrupted } = await interruptAfter(`${dir}/dup.sqlite`, duplicated, 2, f.transport);
   try {
@@ -301,7 +263,7 @@ test('CLI interrupt names the Bangumi generation and resume finishes without imp
   );
   await writeFile(dumpPath, input);
   const metadata = sourceRecordMetadataFixture();
-  const f = fake();
+  const f = stagingTransport();
   const bodies: string[] = [];
   const argv = (mode: 'checkpoint-staging' | 'resume-staging', generation = '1') => [
     '--source',

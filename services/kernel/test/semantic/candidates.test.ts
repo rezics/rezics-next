@@ -1,24 +1,16 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
-import pg from 'pg';
+import { beforeAll, expect, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { createRealAccess } from './real-access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
+import { key, semanticRequests } from './support/http.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
+const { pool, admin } = openSemanticTestDatabase();
 
 const tokens: KeyRing = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(3)]]) };
 const ACTIONS = ['subject:create', 'subject:read', 'statement:propose'];
@@ -57,26 +49,7 @@ async function catchUpLinks(id: string): Promise<void> {
   throw new Error('Semantic link projection did not catch up');
 }
 
-async function call(method: string, path: string, options: { token?: string; key?: string; body?: unknown } = {}) {
-  const headers: Record<string, string> = {};
-  if (options.token) {
-    const credential = Object.hasOwn(accounts, options.token)
-      ? realAccess.bearer(options.token as keyof typeof accounts)
-      : options.token;
-    headers.authorization = `Bearer ${credential}`;
-  }
-  if (options.key !== undefined) headers['idempotency-key'] = options.key;
-  if (options.body !== undefined) headers['content-type'] = 'application/json';
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    }),
-  );
-  return { response, body: (await response.json()) as Record<string, any> };
-}
-const key = () => `"${randomUUID()}"`;
+const call = semanticRequests(kernel, accounts, realAccess);
 const relationTargets = new Map<string, Set<string>>();
 const relationKey = (subject: string, property: string) => `${subject}\0${property}`;
 const relationGroups = new Set(['order', 'derivation', 'world', 'membership', 'association', 'credit', 'appearance']);
@@ -449,7 +422,7 @@ test('revisions and candidates page in order and every command is one revision o
 });
 
 test('the kernel contract documents proposals, candidates and revisions', () => {
-  const paths = openApiDocument(kernel).paths;
+  const paths = committedOpenApi().paths;
   expect(paths['/v1/subjects/{id}/candidates']!.post).toMatchObject({
     operationId: 'subject.propose',
     'x-resource-types': ['semantic.revision'],

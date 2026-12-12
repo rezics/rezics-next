@@ -25,13 +25,7 @@ test('native draft point writes replay receipts, reject stale heads, and preserv
     const path = `/v1/hostedCatalogues/${f.catalogueId}`;
     const source = await f.native.thread();
     const target = f.target(source);
-    const dependencies: HostedCommandDependencies = {
-      pool: f.native.pool,
-      access: f.native.system.access,
-      tokens: f.native.system.tokenKeys,
-      routeKey: f.native.system.routeKey,
-      clock: () => new Date(),
-    };
+    const dependencies: HostedCommandDependencies = f.commandDependencies();
     const context = () => ({
       idempotencyKey: crypto.randomUUID(),
       deadline: Date.now() + 120_000,

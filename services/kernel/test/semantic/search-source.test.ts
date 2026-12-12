@@ -1,8 +1,7 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
+import { withQueryAccounting } from '../../src/database/pool.ts';
 import { createRatedSubjectSource } from '../../src/search/rated-source.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -15,16 +14,10 @@ import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const source = subjectSource(pool);
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
 
 const tokens: KeyRing = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(3)]]) };
 const ACTIONS = [

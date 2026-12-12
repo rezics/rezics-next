@@ -1,21 +1,17 @@
 import { crc32, deflateSync } from 'node:zlib';
 import { afterEach, expect, test } from 'bun:test';
-import { link, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
-import { dirname, join, parse, resolve } from 'node:path';
+import { fixtureDirectories } from './fixtures/directories.ts';
+import { link, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { dirname, join, parse } from 'node:path';
 import { Instances } from '../src/instances.ts';
 import { createLibraryImport } from '../src/library-import.ts';
 
-const roots: string[] = [];
+const directories = fixtureDirectories('scan-games-');
+afterEach(directories.cleanup);
 const executable = (name: string) => (process.platform === 'win32' ? name + '.exe' : name + '.x86_64');
-afterEach(async () => {
-  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
-});
 
 async function fixture() {
-  const base = resolve(import.meta.dir, '../../../.temp');
-  await mkdir(base, { recursive: true });
-  const root = await mkdtemp(join(base, 'scan-games-'));
-  roots.push(root);
+  const root = await directories.create();
   const dataDir = join(root, 'storage');
   const folder = join(root, 'games');
   const steam = join(folder, 'steamapps');

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { createLifecycleInternals } from '../../src/access/lifecycle.ts';
+import { runCommand } from '../../src/command/command.ts';
 import { systemClock } from '../../src/clock.ts';
 import { composeSemanticAdapters } from '../../src/composition/semantic.ts';
 import { composeSearchNativePorts } from '../../src/composition/search-native.ts';
@@ -18,15 +19,16 @@ import { allocateDiscovery, advanceDiscovery, discoveryGenerations } from '../..
 import { discoveryDocumentId } from '../../src/search/discovery-documents.ts';
 import { discoveryIndexName, discoveryIndexUuid } from '../../src/search/indices.ts';
 import { readAccountDiscoveryBindings } from '../../src/search/native-bindings.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
 import type { IdentityJobRef, IdentityStepProgress } from '../../src/semantic/identity-epoch-contract.ts';
-import { identityEpochStore as store } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore as store, identityJobPartition } from '../../src/semantic/identity-epoch-store.ts';
 import { createSubjectIndex, subjectAlias, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
 import { subjectConsumer } from '../../src/search/runner.ts';
 import { subjectPartition } from '../../src/search/source.ts';
+import { createSearchIdentityEpochParticipant } from '../../src/search/identity-epoch-participant.ts';
 import { createSearchIdentityReceivingNative } from '../../src/search/identity-receiving-native.ts';
 import { createSearchWriterGuard } from '../../src/search/writer-guard.ts';
 import { digest, epochFixture, release, type EpochFixture } from '../semantic/support/identity-epoch.ts';
@@ -130,7 +132,7 @@ async function originals(route: number) {
   return { original, terminal };
 }
 
-async function admitted(original: string, terminal: string) {
+async function pendingAdmission(original: string, terminal: string, attempts = 128) {
   const actor = await f.actor();
   const key = randomUUID();
   const job = await store().prepareAdmission(
@@ -147,10 +149,17 @@ async function admitted(original: string, terminal: string) {
       },
     },
   );
-  for (let attempt = 0; attempt < 128; attempt++) {
-    if ((await stepIdentityEpochAdmission(f.pool, job)).state === 'pending') break;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const progress = await stepIdentityEpochAdmission(f.pool, job);
+    expect(progress.work.rows).toBeLessThanOrEqual(100);
+    if (progress.state === 'pending') break;
   }
   expect((await store().readJob(f.pool, job))?.state).toBe('pending');
+  return job;
+}
+
+async function admitted(original: string, terminal: string) {
+  const job = await pendingAdmission(original, terminal);
   for (let attempt = 0; attempt < 128; attempt++) {
     const progress = await stepIdentityEpochMapping(f.pool, job);
     if (progress.state === 'complete') {
@@ -162,14 +171,12 @@ async function admitted(original: string, terminal: string) {
   return job;
 }
 
+function receiving(engine: OpenSearch = search) {
+  return createSearchIdentityReceivingStep({ pool: f.pool, search: engine, prefix, routeKey, access: f.access });
+}
+
 async function complete(job: IdentityJobRef, engine = search): Promise<IdentityStepProgress> {
-  const step = createSearchIdentityReceivingStep({
-    pool: f.pool,
-    search: engine,
-    prefix,
-    routeKey,
-    access: f.access,
-  });
+  const step = receiving(engine);
   for (let attempt = 0; attempt < 128; attempt++) {
     const progress = await runSearchIdentityReceivingStep(f.pool, step, job);
     expect(progress.job).toEqual(job);
@@ -459,13 +466,7 @@ test('lost original dispatch remains draining after actual refresh and cannot pr
   expect(before.rows[0]?.writer_token).not.toBeNull();
   await search.request('POST', `/${index}/_refresh`);
   const job = await admitted(original, terminal);
-  const step = createSearchIdentityReceivingStep({
-    pool: f.pool,
-    search,
-    prefix,
-    routeKey,
-    access: f.access,
-  });
+  const step = receiving();
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       expect((await runSearchIdentityReceivingStep(f.pool, step, job)).state).toBe('more');
@@ -598,4 +599,65 @@ test('post-control release rollback retries through fresh terminal reconciliatio
       )
     ).rowCount,
   ).toBe(0);
+});
+
+test('Search rejects an unknown native job locator before any engine effect or completion receipt', async () => {
+  let engineCalls = 0;
+  const observed = new Proxy(search, {
+    get(target, key) {
+      const value = Reflect.get(target, key);
+      if (typeof value !== 'function') return value;
+      return (...args: unknown[]) => {
+        engineCalls++;
+        return Reflect.apply(value, target, args);
+      };
+    },
+  });
+  const job = { jobId: newId(0x7b10), epoch: 1n };
+  expect(await store().readJob(f.pool, job)).toBeNull();
+  await expect(runSearchIdentityReceivingStep(f.pool, receiving(observed), job)).rejects.toMatchObject({
+    code: 'identity_epoch_unavailable',
+  });
+  expect(engineCalls).toBe(0);
+  expect(await store().readJob(f.pool, job)).toBeNull();
+  const receipts = await f.admin.query(
+    `SELECT transaction_id FROM semantic.identity_epoch_step
+     WHERE partition_no=$1 AND job_id=$2 AND job_epoch=$3 AND step='search-canonical-index'`,
+    [identityJobPartition(job), job.jobId, job.epoch.toString()],
+  );
+  expect(receipts.rows).toEqual([]);
+});
+
+test('an admitted native job without authoritative mapping cannot complete Search or publish identity', async () => {
+  const original = (await f.create('Search pending original', 0x7b20)).id;
+  const terminal = (await f.create('Search pending terminal', 0x7b20)).id;
+  const job = await pendingAdmission(original, terminal, 20);
+  async function expectUnmapped() {
+    const saved = await store().readJob(f.pool, job);
+    expect(saved?.state).toBe('pending');
+    expect(saved?.mapping).toBeNull();
+    expect(saved?.participants['search-canonical-index']).toBeNull();
+    expect(saved?.participants['library-private-follow-counts']).toBeNull();
+  }
+
+  await expectUnmapped();
+  const unconfigured = createSearchIdentityEpochParticipant({ search, prefix, routeKey });
+  await expect(unconfigured(f.pool, job)).rejects.toMatchObject({ code: 'identity_epoch_unavailable' });
+  // An unavailable prerequisite may refuse the step or retain real bounded work;
+  // neither outcome is a Search completion or whole-publication certificate.
+  try {
+    const progress = await runSearchIdentityReceivingStep(f.pool, receiving(), job);
+    expect(progress.job).toEqual(job);
+    expect(progress.state).toBe('more');
+    expect(progress.work.rows).toBeLessThanOrEqual(100);
+    await expect(store().reconcileStepReceipt(f.pool, progress.receipt)).rejects.toMatchObject({
+      code: 'identity_step_receipt_invalid',
+    });
+  } catch (error) {
+    if (!(error instanceof Error) || !('code' in error) || error.code !== 'identity_epoch_unavailable') throw error;
+  }
+  await expectUnmapped();
+  await expect(
+    runCommand(f.pool, { partition: identityJobPartition(job) }, (tx) => store().publish(tx, job)),
+  ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
 });

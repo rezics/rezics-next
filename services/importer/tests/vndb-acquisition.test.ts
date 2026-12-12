@@ -5,11 +5,9 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { runImportCli } from '../src/cli.ts';
 import { Importer } from '../src/runtime/importer.ts';
 import { createSourceRegistration } from '../src/providers/source-registry.ts';
-import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import {
   VNDB_ACQUISITION_FAILED,
   VNDB_ACQUISITION_OLD_UNSUPPORTED,
@@ -23,6 +21,7 @@ import {
   DEFAULT_VNDB_ARCHIVE_ENTRIES,
   VndbTablesStore,
 } from '../src/providers/vndb/vndb-tables.ts';
+import { stagingTransport } from './support/batch-transport.ts';
 
 const names = ['vn.header', 'vn', 'vn_titles.header', 'vn_titles', 'entry_meta.header', 'entry_meta'];
 const encode = (value: string) => new TextEncoder().encode(value);
@@ -97,34 +96,9 @@ function archiveBytes(): Uint8Array {
   return Buffer.concat(parts);
 }
 
-function fake() {
-  const requests: BatchWriteRequest[] = [];
-  return {
-    requests,
-    transport: {
-      setSourceRecordMetadata: sourceRecordMetadataFixture().setSourceRecordMetadata,
-      async batchWrite(request: BatchWriteRequest): Promise<BatchWriteResult> {
-        requests.push(structuredClone(request));
-        return {
-          results: request.commands.map((command) => ({
-            key: command.key,
-            status: 200 as const,
-            value:
-              command.op === 'create'
-                ? { id: randomUUID(), revision: 1 }
-                : command.op === 'propose'
-                  ? { candidate: randomUUID(), revision: 1 }
-                  : { revision: 1 },
-          })),
-        };
-      },
-      async readFence() {
-        return { fenced: false, securityRevision: null };
-      },
-      async writeSourceStatistic() {},
-      async clearSourceStatistic() {},
-    },
-  };
+function acquisitionTransport() {
+  const { requests, transport } = stagingTransport();
+  return { requests, transport: { ...transport, async writeSourceStatistic() {}, async clearSourceStatistic() {} } };
 }
 
 async function keyFile(directory: string) {
@@ -308,7 +282,7 @@ test('CLI checkpointed VNDB acquisition resumes the same ID without native work 
   const dump = join(directory, 'vndb.tar');
   await writeFile(dump, archiveBytes());
   const keyPath = await keyFile(directory);
-  const f = fake();
+  const f = acquisitionTransport();
   const credentials = [
     '--source',
     'vndb',
@@ -376,7 +350,7 @@ test('ready table acquisition publishes once and zstd archives are admitted', as
   const dump = join(directory, 'vndb.tar.zst');
   await writeFile(dump, compressed);
   const keyPath = await keyFile(directory);
-  const f = fake();
+  const f = acquisitionTransport();
   const credentials = [
     '--source',
     'vndb',

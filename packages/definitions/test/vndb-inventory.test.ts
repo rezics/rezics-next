@@ -188,35 +188,33 @@ type Column = {
   }>;
 };
 type Table = { name: string; type: string; columns: Column[] };
-type Inventory = { source: string; snapshot: Record<string, unknown>; tables: Table[] };
+type Inventory = {
+  source: string;
+  snapshot: Record<string, unknown>;
+  tables: Table[];
+  enumerations: { vn_relation: NonNullable<Column['values']> };
+  table_types: Record<string, { term?: string; inverse?: true; mapping?: string }>;
+};
 
-function readInventory(): Inventory {
-  const source = readFileSync(new URL('../sources/vndb.yaml', import.meta.url), 'utf8');
-  return Bun.YAML.parse(source) as Inventory;
-}
+const inventory = Bun.YAML.parse(readFileSync(new URL('../sources/vndb.yaml', import.meta.url), 'utf8')) as Inventory;
 
 test('reverse VNDB relations are statements on the related subject', () => {
-  const source = Bun.YAML.parse(readFileSync(new URL('../sources/vndb.yaml', import.meta.url), 'utf8')) as {
-    enumerations: { vn_relation: NonNullable<Column['values']> };
-    table_types: Record<string, { term?: string; inverse?: true; mapping?: string }>;
-  };
   for (const [value, term, mapping] of [
     ['preq', 'wdt:P155', 'wdt:P156'],
     ['par', 'wdt:P144', 'wdt:P4969'],
     ['fan', 'rezics:spinOffOf', 'wdt:P2512'],
   ]) {
-    expect(source.enumerations.vn_relation.find((entry) => entry.value === value)).toMatchObject({
+    expect(inventory.enumerations.vn_relation.find((entry) => entry.value === value)).toMatchObject({
       term,
       inverse: true,
       mapping,
     });
-    expect(source.table_types[mapping!]).toMatchObject({ term, inverse: true, mapping });
+    expect(inventory.table_types[mapping!]).toMatchObject({ term, inverse: true, mapping });
     expect(bundledRelease.properties[term!]?.relation?.inverse).toBe(mapping);
   }
 });
 
 test('every table and column of the pinned VNDB dump is inventoried exactly once', () => {
-  const inventory = readInventory();
   expect(inventory.source).toBe('https://dl.vndb.org/dump/vndb-db-2026-10-25.tar.zst');
   expect(inventory.snapshot).toMatchObject({
     dump: 'https://dl.vndb.org/dump/vndb-db-2026-10-25.tar.zst',
@@ -238,7 +236,6 @@ test('every table and column of the pinned VNDB dump is inventoried exactly once
 });
 
 test('every inventoried term is bundled, proposed by the vocabulary rules, or omitted with a reason', () => {
-  const inventory = readInventory();
   const classes = bundledRelease.types;
   const properties = bundledRelease.properties;
   for (const table of inventory.tables) {
@@ -263,6 +260,7 @@ test('every inventoried term is bundled, proposed by the vocabulary rules, or om
           expect(classes[column.on!]?.properties).toContain(column.term);
         }
       } else if (column.status === 'proposed') {
+        expect(table.name, column.name).not.toMatch(/^(?:vn|releases|producers)(?:_|$)/u);
         expect(column.term).toMatch(/^(schema|wd|wdt|rezics):[A-Za-z0-9_]+$/u);
         expect(column.mapping).toMatch(/^(wd:Q[0-9]+|wdt:P[0-9]+)$/u);
         expect(column.meaning).toBeTruthy();

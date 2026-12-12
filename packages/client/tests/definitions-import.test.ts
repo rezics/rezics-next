@@ -1,5 +1,6 @@
 import { expect, expectTypeOf, test } from 'bun:test';
-import { createKernelClient, type ImportedPreview, type KernelClient } from '../src/index.ts';
+import { recordingClient } from './recording-client.ts';
+import type { ImportedPreview, KernelClient } from '../src/index.ts';
 
 type ImportPost = KernelClient['definitions'] extends { imports: { post: infer Post } } ? Post : never;
 expectTypeOf<ImportPost>().not.toBeNever();
@@ -56,24 +57,12 @@ const preview = {
 };
 
 test('the installed client posts definitions.import to /v1/definitions/imports', async () => {
-  const sent: string[] = [];
-  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    sent.push(`${init?.method ?? 'GET'} ${String(input instanceof Request ? input.url : input)}`);
-    return Response.json(preview);
-  }) as typeof globalThis.fetch;
-  const client = createKernelClient('http://kernel.test', { fetch });
+  const { client, sent } = recordingClient([Response.json(preview)]);
   const result = await client.definitions.imports.post({ document: { types: {} } });
-  expect(sent).toEqual(['POST http://kernel.test/v1/definitions/imports']);
+  expect(sent.map(({ method, url }) => [method, url])).toEqual([
+    ['POST', 'https://kernel.test/v1/definitions/imports'],
+  ]);
+  expect(await sent[0]!.json()).toEqual({ document: { types: {} } });
   expect(result.status).toBe(200);
-  const data = result.data as ImportedPreview;
-  expect(data.kind).toBe('invalid');
-  expect(data.identity).toBeNull();
-  expect(data.diagnostics).toEqual([]);
-  expect(data.comparison).toBeNull();
-  expect(data.types).toEqual([]);
-  expect(data.current).toBeNull();
-  expect(data.reconciliation).toBeNull();
-  expect(data.document).toBeNull();
-  expect(data.operations.grant).toBe('definition_publication');
-  expect(data.operations.admitted).toBe(true);
+  expect(result.data).toEqual(preview);
 });

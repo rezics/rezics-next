@@ -1,29 +1,22 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import pg from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createAccess, type AccessConfig } from '../../src/access/index.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { resourceRoleCatalogue } from '../../src/access/resource-roles.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { withConnection } from '../../src/database/pool.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
+import { createRealAccess } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
+import { key, semanticRequests } from './support/http.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
+const { pool, admin } = openSemanticTestDatabase();
 
 const tokens: KeyRing = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(3)]]) };
 const accounts = {
@@ -32,14 +25,8 @@ const accounts = {
 };
 const scopes = ['access:grant', 'context:create', 'context:read', 'context:accept', 'context:adopt'];
 let access: ReturnType<typeof createAccess>;
-let bearerTokens: Record<keyof typeof accounts, string>;
-let jwk: Record<string, unknown>;
-const auth = {
-  issuer: 'https://auth.example.test',
-  audience: 'https://api.rezics.test',
-  jwksUrl: 'https://auth.example.test/jwks',
-  fetch: async () => Response.json({ keys: [jwk] }),
-};
+const realAccess = await createRealAccess(admin, accounts, scopes);
+const { auth } = realAccess;
 const kernel = createKernel({
   pool,
   access: (config: AccessConfig) => (access ??= createAccess({ ...config, auth })),
@@ -50,72 +37,12 @@ const kernel = createKernel({
 
 beforeAll(async () => {
   await bootstrapRelease(pool, bundledRelease);
-  const signing = await generateKeyPair('ES256', { extractable: true });
-  jwk = { ...(await exportJWK(signing.publicKey)), kid: 'contexts', alg: 'ES256' };
   access = createAccess({ actions: actionCatalogue(kernel), auth });
-  bearerTokens = {
-    editor: await signedToken(accounts.editor, signing.privateKey),
-    outsider: await signedToken(accounts.outsider, signing.privateKey),
-  };
-  for (const id of Object.values(accounts))
-    await admin.query(
-      "INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES ($1,$2,'actor','active',$2)",
-      [routeOf(id), id],
-    );
-  const unrelated = newId(0);
-  await admin.query(
-    `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-     VALUES (0,$1,$2,'context:create','(,)',$2)`,
-    [GLOBAL_CONTEXT, accounts.editor],
-  );
-  await admin.query(
-    `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-     VALUES (0,$1,$2,'context:create','(,)',$2)`,
-    [unrelated, accounts.outsider],
-  );
+  await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'context:create');
+  await realAccess.grant({ route: 0, id: newId(0) }, 'outsider', 'context:create');
 });
 
-async function signedToken(accountId: string, key: Awaited<ReturnType<typeof generateKeyPair>>['privateKey']) {
-  return new SignJWT({
-    client_id: 'web',
-    scope: scopes.join(' '),
-    authn_epoch: 1,
-    auth_time: Math.floor(Date.now() / 1000),
-    amr: ['pwd'],
-  })
-    .setProtectedHeader({ alg: 'ES256', kid: 'contexts', typ: 'at+jwt' })
-    .setIssuer(auth.issuer)
-    .setAudience(auth.audience)
-    .setSubject(accountId)
-    .setIssuedAt()
-    .setExpirationTime('5m')
-    .sign(key);
-}
-
-async function call(
-  method: string,
-  path: string,
-  options: { token?: string | null; key?: string; body?: unknown } = {},
-) {
-  const headers: Record<string, string> = {};
-  if (options.token) {
-    const token = Object.hasOwn(bearerTokens, options.token)
-      ? bearerTokens[options.token as keyof typeof bearerTokens]
-      : options.token;
-    headers.authorization = `Bearer ${token}`;
-  }
-  if (options.key !== undefined) headers['idempotency-key'] = options.key;
-  if (options.body !== undefined) headers['content-type'] = 'application/json';
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    }),
-  );
-  return { response, body: (await response.json()) as Record<string, any> };
-}
-const key = () => `"${randomUUID()}"`;
+const call = semanticRequests(kernel, accounts, realAccess);
 const create = (body: unknown, token: string | null = 'editor', idempotency = key()) =>
   call('POST', '/v1/contexts', { ...(token ? { token } : {}), key: idempotency, body });
 async function communities(): Promise<number> {
@@ -125,7 +52,7 @@ async function communities(): Promise<number> {
 
 async function permission(account: keyof typeof accounts, action: string, resource: { route: number; id: string }) {
   const deadline = Date.now() + 5000;
-  const actor = await access.authenticate(bearerTokens[account], { pool, deadline });
+  const actor = await access.authenticate(realAccess.bearer(account), { pool, deadline });
   const evidence = await access.prepare?.(actor, action, resource, { pool, deadline });
   if (evidence === undefined) return false;
   return withConnection(pool, (client) => access.authorize(client, actor, action, resource, evidence));
@@ -185,7 +112,7 @@ test('Context creators receive the owner actions, while the moderator role grant
      VALUES ($1,$2,$3,'access:grant','(,)',$3)`,
     [resource.route, resource.id, accounts.editor],
   );
-  const actor = await access.authenticate(bearerTokens.editor, { pool, deadline: Date.now() + 5000 });
+  const actor = await access.authenticate(realAccess.bearer('editor'), { pool, deadline: Date.now() + 5000 });
   const grants = createGrantCommands({ pool, access, managementAction: 'access:grant' });
   await grants.createRole(
     { pool, actor, deadline: Date.now() + 5000 },
@@ -235,7 +162,7 @@ test('unknown and malformed Context ids are the same 404', async () => {
 });
 
 test('the kernel contract documents Context creation and reads', () => {
-  const paths = openApiDocument(kernel).paths;
+  const paths = committedOpenApi().paths;
   const creation = paths['/v1/contexts']!.post!;
   expect(creation.operationId).toBe('context.create');
   expect(Object.keys(creation.responses!).sort()).toEqual(['201', '400', '401', '403', '422', '503']);

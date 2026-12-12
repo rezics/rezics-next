@@ -1,11 +1,10 @@
 import { expect, test } from 'bun:test';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { DEFAULT_DECODED_DUMP_BYTES } from '../src/providers/dumps/compressed-dump.ts';
 import { Importer } from '../src/runtime/importer.ts';
 import { admitOpenLibraryDumpSet } from '../src/providers/open-library/open-library-dump-set.ts';
@@ -27,9 +26,10 @@ import {
   identitiesMatch,
   resumeStagingInvocation,
 } from '../src/runtime/staging-checkpoint.ts';
-import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import workSource from '../../../specs/fixtures/imports/open-library/work.json';
 import editionSource from '../../../specs/fixtures/imports/open-library/edition.json';
+import { stagingTransport } from './support/batch-transport.ts';
+import { observedSource } from './support/staging.ts';
 
 const fixture = JSON.parse(
   readFileSync(join(import.meta.dir, '../../../specs/fixtures/imports/ledger/wikidata.jsonl'), 'utf8').split('\n')[0]!,
@@ -60,48 +60,6 @@ function olLine(id: number, title: string) {
 
 function sha(bytes: string | Uint8Array) {
   return createHash('sha256').update(bytes).digest('hex');
-}
-
-function fake() {
-  const requests: BatchWriteRequest[] = [];
-  return {
-    requests,
-    transport: {
-      setSourceRecordMetadata: sourceRecordMetadataFixture().setSourceRecordMetadata,
-      async batchWrite(request: BatchWriteRequest): Promise<BatchWriteResult> {
-        requests.push(structuredClone(request));
-        return {
-          results: request.commands.map((command) => ({
-            key: command.key,
-            status: 200 as const,
-            value:
-              command.op === 'create'
-                ? { id: randomUUID(), revision: 1 }
-                : command.op === 'propose'
-                  ? { candidate: randomUUID(), revision: 1 }
-                  : { revision: 1 },
-          })),
-        };
-      },
-      async readFence() {
-        return { fenced: false, securityRevision: null };
-      },
-    },
-  };
-}
-
-function wrap(kind: 'wikidata' | 'openlibrary', convert: (n: number) => void) {
-  const inner = createSourceRegistration(kind);
-  let n = 0;
-  return {
-    registration: inner,
-    observer: {
-      onStagingConversion() {
-        convert(++n);
-      },
-    },
-    conversions: () => n,
-  };
 }
 
 async function* bytes(text: string) {
@@ -284,9 +242,9 @@ test('gzip Wikidata resume converts only the uncommitted suffix and a same-size 
     disappearanceThreshold: 0.2,
     compression: 'gzip',
   });
-  const f = fake();
+  const f = stagingTransport();
   const stop = new AbortController();
-  const first = wrap('wikidata', (n) => {
+  const first = observedSource('wikidata', (n) => {
     if (n === 3) {
       stop.abort(new DOMException('stop', 'AbortError'));
       throw stop.signal.reason;
@@ -324,7 +282,7 @@ test('gzip Wikidata resume converts only the uncommitted suffix and a same-size 
   } finally {
     await importer.close();
   }
-  const second = wrap('wikidata', () => {});
+  const second = observedSource('wikidata', () => {});
   const resumed = new Importer({ path: `${dir}/state.sqlite`, transport: f.transport, observer: second.observer });
   try {
     const result = await resumed.runDump(second.registration, bytes(dump), {
@@ -371,13 +329,13 @@ test('dump-set frames complete authors without records, resume skips the prefix,
     expect(frames.filter((event) => event.kind === 'record' && event.memberIndex === 0)).toEqual([]);
 
     const edgeStop = new AbortController();
-    const edgeWrap = wrap('openlibrary', (n) => {
+    const edgeWrap = observedSource('openlibrary', (n) => {
       if (n === 1) {
         edgeStop.abort(new DOMException('stop', 'AbortError'));
         throw edgeStop.signal.reason;
       }
     });
-    const edgeHost = fake();
+    const edgeHost = stagingTransport();
     const edge = new Importer({
       path: join(root, 'edge.sqlite'),
       transport: edgeHost.transport,
@@ -401,9 +359,9 @@ test('dump-set frames complete authors without records, resume skips the prefix,
       await edge.close();
     }
 
-    const f = fake();
+    const f = stagingTransport();
     const stop = new AbortController();
-    const first = wrap('openlibrary', (n) => {
+    const first = observedSource('openlibrary', (n) => {
       if (n === 2) {
         stop.abort(new DOMException('stop', 'AbortError'));
         throw stop.signal.reason;
@@ -428,7 +386,7 @@ test('dump-set frames complete authors without records, resume skips the prefix,
     } finally {
       await importer.close();
     }
-    const second = wrap('openlibrary', () => {});
+    const second = observedSource('openlibrary', () => {});
     const resumed = new Importer({
       path: join(root, 'state.sqlite'),
       transport: f.transport,
@@ -456,7 +414,7 @@ test('dump-set frames complete authors without records, resume skips the prefix,
       signal: new AbortController().signal,
       handleCount: handles,
     });
-    const late = fake();
+    const late = stagingTransport();
     const failing = new Importer({
       path: join(root, 'late.sqlite'),
       transport: late.transport,

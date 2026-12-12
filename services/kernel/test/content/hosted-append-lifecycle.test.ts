@@ -37,13 +37,7 @@ async function book(prefixLength = 2) {
         { occurrenceId: chapter, parentId: null, position: 1, title: 'Base chapter', kind: 'chapter', target },
       ])
     ).revisionId as string;
-    const deps: HostedCommandDependencies = {
-      pool: f.native.pool,
-      access: f.native.system.access,
-      tokens: f.native.system.tokenKeys,
-      routeKey: f.native.system.routeKey,
-      clock: () => new Date(),
-    };
+    const deps: HostedCommandDependencies = f.commandDependencies();
     const appended: string[] = [],
       drafts: string[] = [];
     const firstKey = crypto.randomUUID();

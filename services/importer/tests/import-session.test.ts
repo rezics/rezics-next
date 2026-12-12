@@ -1,73 +1,15 @@
-import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import { expect, test } from 'bun:test';
 import { existsSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { randomUUID } from 'node:crypto';
 import { Importer } from '../src/runtime/importer.ts';
 import { ImportSession } from '../src/runtime/import-session.ts';
 import { createSourceRegistration } from '../src/providers/source-registry.ts';
-import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-const fixture = JSON.parse(
-  readFileSync(join(import.meta.dir, '../../../specs/fixtures/imports/ledger/wikidata.jsonl'), 'utf8').split('\n')[0]!,
-);
+import { sessionTransport } from './support/batch-transport.ts';
+import { records, row } from './support/wikidata-ledger.ts';
+
 const registration = createSourceRegistration('wikidata');
-function row(id = 1, title = 'Target', aliases = 0) {
-  const r = structuredClone(fixture);
-  r.id = `Q${id}`;
-  r.labels.en.value = title;
-  r.aliases = { en: Array.from({ length: aliases }, (_, i) => ({ language: 'en', value: `Alias ${i}` })) };
-  for (const claims of Object.values(r.claims) as any[][])
-    for (const c of claims) c.id = c.id.replace(/^Q1\$/, `${r.id}$`);
-  return { source: 'wikidata' as const, key: r.id, revision: String(r.lastrevid), payload: r };
-}
-async function* records(...rows: ReturnType<typeof row>[]) {
-  yield* rows;
-}
-function fake() {
-  const receipts = new Map<string, { body: string; result: BatchWriteResult['results'][number] }>();
-  const requests: BatchWriteRequest[] = [];
-  let fenceCalls = 0;
-  const transport = {
-    setSourceRecordMetadata: sourceRecordMetadataFixture().setSourceRecordMetadata,
-    async batchWrite(request: BatchWriteRequest): Promise<BatchWriteResult> {
-      requests.push(structuredClone(request));
-      return {
-        results: request.commands.map((c) => {
-          const prior = receipts.get(c.key);
-          if (prior) {
-            expect(JSON.stringify(c)).toBe(prior.body);
-            return structuredClone(prior.result);
-          }
-          const result = {
-            key: c.key,
-            status: 200 as const,
-            value:
-              c.op === 'create'
-                ? { id: randomUUID(), revision: 1 }
-                : c.op === 'propose'
-                  ? { candidate: randomUUID(), revision: 1 }
-                  : { revision: 1 },
-          };
-          receipts.set(c.key, { body: JSON.stringify(c), result });
-          return result;
-        }),
-      };
-    },
-    async readFence() {
-      fenceCalls++;
-      return { fenced: false, securityRevision: null };
-    },
-  };
-  return {
-    transport,
-    requests,
-    receipts,
-    get fenceCalls() {
-      return fenceCalls;
-    },
-  };
-}
+
 function directory() {
   return mkdtempSync(join(tmpdir(), 'importer-local-'));
 }
@@ -79,7 +21,7 @@ function defer() {
 
 test('same-file live owners exclude another connection while independent sources proceed', async () => {
   const dir = directory(),
-    f = fake(),
+    f = sessionTransport(),
     entered = defer(),
     release = defer();
   let first = true;
@@ -125,7 +67,7 @@ test('same-file live owners exclude another connection while independent sources
 test('shared-session operations return a preadmitted owner intact after contention and cancellation', async () => {
   const path = ':memory:';
   const session = new ImportSession(path);
-  const f = fake();
+  const f = sessionTransport();
   const entered = defer();
   const release = defer();
   const cancel = new AbortController();
@@ -258,7 +200,7 @@ test('dead process owner recovers immediately with birth identity and no lease t
 
 test('uncertain run replays original source and command bodies before changed input is consumed', async () => {
   const dir = directory(),
-    f = fake();
+    f = sessionTransport();
   let fault = true;
   let importer = new Importer({
     path: `${dir}/state.sqlite`,
@@ -295,7 +237,7 @@ test('uncertain run replays original source and command bodies before changed in
 });
 
 test('real ignored conversion and vanished record without owned candidates use zero-effect authority', async () => {
-  const f = fake(),
+  const f = sessionTransport(),
     importer = new Importer({ path: ':memory:', transport: f.transport });
   const ignored = (id: number) => {
     const r = row(id);
@@ -321,7 +263,7 @@ test('unfenced media intent cannot acknowledge without resolver, while fenced co
   );
   const r = { source: 'bangumi' as const, key: String(raw.id), revision: null, payload: raw };
   const source = createSourceRegistration('bangumi'),
-    f = fake();
+    f = sessionTransport();
   const unresolved = new Importer({ path: ':memory:', transport: f.transport });
   try {
     expect(

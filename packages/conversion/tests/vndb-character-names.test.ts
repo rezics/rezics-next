@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { ConversionError } from '../src/index.ts';
+import { expectErrorAt } from './conversion-error.ts';
 import { convertCrossMediaEntity } from '../src/cross-media-entities.ts';
 
 const subjectId = '00000000-0000-4000-8000-000000000004';
@@ -46,16 +46,6 @@ function facts(
         ]
       : [],
   );
-}
-
-function expectInvalid(input: ReturnType<typeof record>, pointer: string) {
-  try {
-    convertCrossMediaEntity(input);
-    throw new Error('Expected conversion to reject the input');
-  } catch (error) {
-    expect(error).toBeInstanceOf(ConversionError);
-    expect((error as ConversionError).pointer).toBe(pointer);
-  }
 }
 
 test('VNDB character names retain language and romanization while aliases remain qualified', () => {
@@ -155,9 +145,15 @@ test('unrepresentable spoiler levels withhold the complete alias without leaking
 });
 
 test('malformed owner, language and oversized alias rows keep exact source diagnostics', () => {
-  expectInvalid(record('c1', [{ id: 'c2', lang: 'ja', name: 'Wrong owner', latin: null }], []), '/chars_names/0/id');
-  expectInvalid(
-    record('c1', [{ id: 'c1', lang: 'not a language', name: 'Bad language', latin: null }], []),
+  expectErrorAt(
+    () => convertCrossMediaEntity(record('c1', [{ id: 'c2', lang: 'ja', name: 'Wrong owner', latin: null }], [])),
+    '/chars_names/0/id',
+  );
+  expectErrorAt(
+    () =>
+      convertCrossMediaEntity(
+        record('c1', [{ id: 'c1', lang: 'not a language', name: 'Bad language', latin: null }], []),
+      ),
     '/chars_names/0/lang',
   );
   const aliases = Array.from({ length: 65 }, (_, index) => ({
@@ -166,5 +162,5 @@ test('malformed owner, language and oversized alias rows keep exact source diagn
     name: `Alias ${index}`,
     latin: null,
   }));
-  expectInvalid(record('c1', [], aliases), '/chars_alias');
+  expectErrorAt(() => convertCrossMediaEntity(record('c1', [], aliases)), '/chars_alias');
 });

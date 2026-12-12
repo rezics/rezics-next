@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import pg, { type Pool } from 'pg';
 import { lookupEventType } from '../../src/events/catalogue.ts';
@@ -7,7 +7,7 @@ import * as semanticSource from '../../src/semantic/search-source.ts';
 import { releaseDigest, valueSchema, type Release } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
+import { withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
@@ -24,6 +24,7 @@ import { subjectSource } from '../../src/semantic/search-source.ts';
 import { capture, costOf, withoutCatalogStatements, openGrowthDatabase } from '../support/growth.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
 // Missing production support fails availability assertions, never module loading or typechecking.
 type RelationFacetProbe = Pick<SharedRelationFacetProbe, 'subject' | 'property' | 'value'>;
@@ -33,10 +34,7 @@ type ExpectedPort = {
   matchRelationFacets?: (partition: number, probes: readonly Probe[]) => Promise<RelationFacetMatch[]>;
 };
 type SnapshotSubject = IndexedSubject & { relationFacetOverflow?: string[] };
-const url = process.env.DATABASE_URL;
-if (!url) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(url);
-const admin = new pg.Pool({ connectionString: url, max: 2 });
+const { pool, admin, databaseUrl: url } = openSemanticTestDatabase();
 const routeKey = new Uint8Array(32).fill(81);
 const source = subjectSource(pool, routeKey);
 const actions = [
@@ -113,10 +111,6 @@ const statement = (property: string, target: string, qualifiers: ReturnType<type
 beforeAll(async () => {
   for (const action of actions) await access.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', action);
   await bootstrapRelease(pool, release);
-});
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
 });
 async function post(path: string, body: unknown, key = randomUUID()) {
   const response = await kernel.handle(

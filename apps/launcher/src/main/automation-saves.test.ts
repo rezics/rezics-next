@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { hostCli } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { createLauncherHost } from './host';
@@ -29,31 +30,7 @@ test('the CLI shares the running host and restores only the reviewed world', asy
     await writeFile(join(first, 'level.dat'), 'backup');
     await writeFile(join(peer, 'level.dat'), 'peer');
 
-    const script = resolve(import.meta.dir, '../../scripts/host.ts');
-    async function cli(command: string, payload: unknown, outcome?: RegExp | 2) {
-      const file = join(dataDir, 'request.json');
-      if (typeof payload !== 'string') await writeFile(file, JSON.stringify(payload));
-      const child = Bun.spawn(
-        [process.execPath, script, '--data-dir', dataDir, command, typeof payload === 'string' ? payload : file],
-        {
-          stdout: 'pipe',
-          stderr: 'pipe',
-          signal: AbortSignal.timeout(8_000),
-        },
-      );
-      const [code, output, error] = await Promise.all([
-        child.exited,
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-      ]);
-      expect(code, error).toBe(outcome instanceof RegExp ? 1 : (outcome ?? 0));
-      if (outcome instanceof RegExp) {
-        expect(error).toMatch(outcome);
-        expect(output).toBe('');
-        return;
-      }
-      return JSON.parse(output);
-    }
+    const { cli } = hostCli(dataDir, { timeout: 8_000 });
 
     const worlds = await cli('list-worlds', instance.id);
     expect(worlds.map(({ id }: { id: string }) => id)).toEqual(['First world', 'Second world']);

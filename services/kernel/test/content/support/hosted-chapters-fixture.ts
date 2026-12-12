@@ -1,14 +1,24 @@
 import { expect } from 'bun:test';
+import type { PoolClient } from 'pg';
+import type { HostedCommandDependencies } from '../../../src/content/hosted-chapters-commands.ts';
 import { nativeGrantor } from './native-system.ts';
 import { fromPlainText } from '@rezics/document';
 import type { CloudEvent } from '../../../src/events/log.ts';
 import { createSubjectThreadEffect } from '../../../src/content/subject-thread-index.ts';
-import type { HostedPostTarget } from '../../../src/content/hosted-chapters-model.ts';
+import type { HostedDependencies, HostedPostTarget } from '../../../src/content/hosted-chapters-model.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import { postPublicationFixture, type PublicationPost } from './post-publication-fixture.ts';
 import { retainedHostedData } from './hosted-retained-data.ts';
 
 type ThreadPost = { id: string; firstPost: PublicationPost };
+
+export const hostedCommandContext = (idempotencyKey = crypto.randomUUID()) => ({
+  deadline: Date.now() + 120_000,
+  idempotencyKey,
+  requestId: crypto.randomUUID(),
+});
+
+type Transaction<T> = (client: PoolClient) => Promise<T>;
 
 /** Reuse ordinary Post creation and its real native Access/publication path. */
 export async function hostedChaptersFixture() {
@@ -120,8 +130,42 @@ export async function hostedChaptersFixture() {
         } as CloudEvent);
       }
     }
+    async function transact<T>(begin: string, work: Transaction<T>): Promise<T> {
+      const client = await native.pool.connect();
+      let discard = false;
+      try {
+        await client.query(begin);
+        const value = await work(client);
+        await client.query('COMMIT');
+        return value;
+      } catch (error) {
+        try {
+          await client.query('ROLLBACK');
+        } catch {
+          discard = true;
+        }
+        throw error;
+      } finally {
+        client.release(discard);
+      }
+    }
+    function readDependencies(): HostedDependencies {
+      return {
+        pool: native.pool,
+        access: native.system.access,
+        tokens: native.system.tokenKeys,
+        clock: () => new Date(),
+      };
+    }
     return {
       native,
+      readDependencies,
+      commandDependencies: (): HostedCommandDependencies => ({
+        ...readDependencies(),
+        routeKey: native.system.routeKey,
+      }),
+      transaction: <T>(work: Transaction<T>) => transact('BEGIN', work),
+      serializable: <T>(work: Transaction<T>) => transact('BEGIN ISOLATION LEVEL SERIALIZABLE', work),
       catalogueId: catalogue.firstPost.id,
       threadId: catalogue.id,
       retained: retainedHostedData({ native, catalogueId: catalogue.firstPost.id, threadId: catalogue.id }),

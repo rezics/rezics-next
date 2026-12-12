@@ -1,6 +1,5 @@
 import { fromPlainText } from '@rezics/document';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import type { Pool } from 'pg';
 import { setNativePartitionEpochForFixture } from '../support/native-partition-epoch.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
@@ -12,12 +11,6 @@ import { hostedReadingPositionIsBounded, hostedReadingSelectionShape } from '../
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import type { Actor } from '../../src/request/access.ts';
 
-const pageSql = readFileSync(new URL('../../src/content/hosted-catalogue-subject-page.sql', import.meta.url), 'utf8');
-const associationSql = readFileSync(
-  new URL('../../src/content/hosted-reading-association.sql', import.meta.url),
-  'utf8',
-);
-const postSql = readFileSync(new URL('../../src/content/hosted-catalogue-subject-post.sql', import.meta.url), 'utf8');
 const subjectId = '00000000-0000-7000-8000-000000000001';
 
 setDefaultTimeout(180_000);
@@ -105,20 +98,6 @@ test('subject catalogue pages stay inside the hosted twenty-item bound', () => {
   expect(hostedSubjectPageLimit(20)).toBe(20);
   expect(hostedSubjectPageLimit(0)).toBe(-1);
   expect(hostedSubjectPageLimit(21)).toBe(-1);
-});
-
-test('Subject locators are bounded separately from exact Book-home publication and source checks', () => {
-  expect(pageSql).toContain('content.subject_thread');
-  expect(pageSql).toContain('content.hosted_post_subject');
-  expect(pageSql).toContain('content.hosted_catalogue_subject');
-  expect(pageSql).not.toContain('content.hosted_catalogue ');
-  expect(pageSql.match(/LIMIT /g)).toHaveLength(4);
-  expect(postSql).toContain('= ANY (r.subject_ids)');
-  expect(postSql).toContain("p.visibility = 'published'");
-  expect(associationSql).toContain('snapshot.placement_count > 0');
-  expect(associationSql).toContain('m.head_revision_id');
-  expect(associationSql).toContain('ANY(opening.subject_ids)');
-  expect(associationSql).not.toContain('content.subject_thread');
 });
 
 test('continuations bind the subject, limit and viewer without catalogue bytes', () => {

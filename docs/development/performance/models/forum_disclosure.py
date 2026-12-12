@@ -44,10 +44,49 @@ def screen(costs):
                    scaled_median_if_free_ms=round(median * (1-bracket/elapsed), 3))
 
 
+def admission(costs):
+    """Account for both author seeks, both points and both retained Thread confirmations."""
+    record, = (r for r in (json.loads(line) for line in costs.read_text().splitlines())
+               if r['arm'] == 'both' and r['shape'] == 'member')
+    rows = sorted(record['times'], key=lambda row: row[1])
+    tags = record['tags']
+    elapsed = record['elapsedMs']
+    with Path(__file__).with_name('forum_visits.csv').open() as src:
+        solo, = (r for r in csv.DictReader(src) if r['arm'] == 'both' and r['shape'] == 'member')
+    with Path(__file__).with_name('forum_simultaneous.csv').open() as src:
+        joint, = (r for r in csv.DictReader(src) if r['arm'] == 'both' and r['shape'] == 'member')
+    if not (record['correct'] and int(solo['statements']) == len(rows) == 677
+            and round(elapsed, 3) == 289.041 and tags[11] == 'other content.post 6578231485073268509'
+            and tags[20].startswith('SELECT content.thread_watch ') and tags[18].startswith('buyer ')
+            and tags[32].startswith('other content.reaction ') and tags[33].startswith('other content.reaction_total ')):
+        raise ValueError('Expected the paired member page with two mounted Watch points')
+    pattern = [1, 2, 3, 3, 6, 3, 9, 10, 6, 8, 5, 9, 6, 3, 9, 3, 4, 5, 6, 7, 1, 2, 6, 8, 5, 9, 4]
+    ids = [row[0] for row in rows]
+    phases = [i for i in range(len(rows)) if ids[i:i+len(pattern)] == pattern]
+    if (phases != [24, 56, 271, 392, 424, 636] or ids.count(18) != 42
+            or [i for i, tag in enumerate(ids) if tag in (11, 20, 32, 33)] != [54, 298, 363, 364, 422, 451]
+            or [ids[i] for i in (54, 298, 363, 364, 422, 451)] != [11, 20, 32, 33, 11, 20]):
+        raise ValueError('Changed author, Thread or reaction observations')
+    spans = [(i, i + len(pattern)) for i in phases[1::3]]
+    for a, b in spans:
+        if max(row[2] for row in rows[:a]) > rows[a][1] or max(row[2] for row in rows[a:b]) > rows[b][1]:
+            raise ValueError('Other work overlaps this confirmation')
+    bracket = sum(rows[b][1]-rows[a][1] for a, b in spans)/1000
+    for offer, values in (('solo', solo), ('joint', joint)):
+        median = float(values['ms_p50'])
+        for fraction in (0, .5, 1):
+            yield dict(offer=offer, fraction=fraction, statements=len(rows), confirmations=len(phases),
+                       retained=len(phases)-len(spans), predicted_calls=len(rows)-sum(b-a for a, b in spans),
+                       traced_ms=round(elapsed, 3), bracket_ms=round(bracket, 3), measured_p50=median,
+                       scaled_p50=round(median*(1-fraction*bracket/elapsed), 3))
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('costs', type=Path)
-    results = list(screen(parser.parse_args().costs))
+    parser.add_argument('--admission', action='store_true', help='Price the subsequent paired forum control')
+    args = parser.parse_args()
+    results = list(admission(args.costs) if args.admission else screen(args.costs))
     writer = csv.DictWriter(sys.stdout, fieldnames=results[0], lineterminator='\n')
     writer.writeheader()
     writer.writerows(results)

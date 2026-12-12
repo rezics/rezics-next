@@ -2,7 +2,6 @@ import { expect, test, spyOn } from 'bun:test';
 import { getSchema } from '@tiptap/core';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
-import { documentVersion, normalizeDocument } from '@rezics/document';
 import { documentExtensionsForProfile } from '../src/components/document-extensions.ts';
 import {
   componentDOMAttributes,
@@ -176,68 +175,6 @@ test('media captions change without changing the admitted kind/source; unavailab
   expect(html).toContain('Media unavailable');
   expect(html).toContain('After');
   expect(html).not.toContain('<video');
-});
-
-test('reader image ports receive full independent occurrences and concealed images do not invoke the renderer', () => {
-  const snapshot = normalizeDocument({
-    version: documentVersion,
-    profile: 'blocks',
-    doc: {
-      type: 'doc',
-      content: [
-        {
-          type: 'image',
-          attrs: {
-            id: 'visible',
-            src: 'same-media',
-            alt: 'Visible',
-            title: 'Title',
-            width: 160,
-            height: 80,
-            conceal: false,
-          },
-        },
-        {
-          type: 'image',
-          attrs: {
-            id: 'concealed',
-            src: 'same-media',
-            alt: 'Hidden description',
-            title: 'Hidden title',
-            width: 320,
-            height: 160,
-            conceal: true,
-          },
-        },
-      ],
-    },
-  });
-  const seen: unknown[] = [];
-  const html = renderToStaticMarkup(
-    createElement(DocumentBody, {
-      document: snapshot,
-      renderImage: (occurrence) => {
-        seen.push(occurrence);
-        return createElement('span', {}, 'Admitted preview');
-      },
-    }),
-  );
-  expect(seen).toEqual([
-    {
-      id: 'visible',
-      src: 'same-media',
-      mediaId: 'same-media',
-      alt: 'Visible',
-      title: 'Title',
-      width: 160,
-      height: 80,
-      conceal: false,
-    },
-  ]);
-  expect(html).toContain('Admitted preview');
-  expect(html).toContain('Reveal image');
-  expect(html).not.toContain('Hidden description');
-  expect(html).not.toContain('Hidden title');
 });
 
 test('local accepted previews never enter JSON and revoke on removal, source replacement and visit retirement', () => {

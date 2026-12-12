@@ -2,7 +2,12 @@ import { expect, test } from 'bun:test';
 import { createLibraryAccessPorts } from '../../src/access/adapters/library.ts';
 import { createNativeHostedReadingPort } from '../../src/content/adapters/hosted-reading.ts';
 import { bindLibraryAccess } from '../../src/library/domain-binding.ts';
-import { createHostedReadingReads, withHostedReadingOwnerHome } from '../../src/library/hosted-reading.ts';
+import { ownedQueries } from '../../src/library/erasure-owned-queries.ts';
+import {
+  createHostedReadingReads,
+  readHostedReadingExportPage,
+  withHostedReadingOwnerHome,
+} from '../../src/library/hosted-reading.ts';
 import { newId } from '../../src/route/route.ts';
 import type { AccountActor } from '../../src/request/access.ts';
 import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
@@ -160,6 +165,15 @@ test('private resume holds one narrow account observation per visit as neighbour
       accountId,
     ]);
     await expect(reads.get(actor, subjectId, Date.now() + 10_000)).rejects.toMatchObject({ code: 'forbidden' });
+
+    // Reuse the two populated owners outside measurement. Their Subject keys coincide.
+    const exported = async (owner: string, after = 0) =>
+      (await readHostedReadingExportPage(pool, route, owner, neighbour(after), 2)).map((row) => row.subject_id);
+    expect(await exported(accountId, 99)).toEqual([neighbour(100), neighbour(101)]);
+    const removed = await ownedQueries().hosted_reading.run(pool, { route, account_id: accountId });
+    expect(removed).toHaveLength(100);
+    expect(await exported(accountId)).toEqual([neighbour(101), neighbour(102)]);
+    expect(await exported(tiedAccount)).toEqual([neighbour(1), neighbour(2)]);
   } finally {
     await db.close();
   }

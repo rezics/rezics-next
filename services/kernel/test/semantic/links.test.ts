@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { startRelays } from '../../src/events/relays.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { createRealAccess } from './real-access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -13,6 +12,7 @@ import { linksCaughtUp } from '../../src/semantic/link-freshness.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
 import { captureUnforcedIndexes } from './planner-fixtures.ts';
+import { key, semanticRequests } from './support/http.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -50,41 +50,14 @@ const kernel = createKernel({
 });
 
 const sessions: Record<string, string> = {};
-async function call(
-  method: string,
-  path: string,
-  options: { as?: string; key?: string; body?: unknown; kernel?: typeof kernel } = {},
-) {
-  const headers: Record<string, string> = {};
-  if (options.as) {
-    const credential = Object.hasOwn(accounts, options.as)
-      ? realAccess.bearer(options.as as keyof typeof accounts)
-      : options.as;
-    headers.authorization = `Bearer ${credential}`;
-    const session = sessions[options.as];
-    if (session) headers['rezics-session-token'] = session;
-  }
-  if (options.key !== undefined) headers['idempotency-key'] = options.key;
-  if (options.body !== undefined) headers['content-type'] = 'application/json';
-  const response = await (options.kernel ?? kernel).handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    }),
-  );
-  const session = response.headers.get('rezics-session-token');
-  if (options.as && session) sessions[options.as] = session;
-  return { response, body: (await response.json()) as Record<string, any> };
-}
-const key = () => `"${randomUUID()}"`;
+const call = semanticRequests(kernel, accounts, realAccess, sessions);
 const statement = (property: string, content: unknown) => ({
   property: { id: property },
   value: { type: 'value', content },
 });
 const reference = { parts: [statement('schema:url', 'https://www.aozora.gr.jp/cards/000148/card773.html')] };
 async function created(body: unknown, target = kernel): Promise<Record<string, any>> {
-  const answer = await call('POST', '/v1/subjects', { as: 'editor', key: key(), body, kernel: target });
+  const answer = await call('POST', '/v1/subjects', { token: 'editor', key: key(), body, kernel: target });
   expect(answer.response.status).toBe(201);
   return answer.body.subject;
 }
@@ -119,7 +92,7 @@ const linkOf = (source: Record<string, any>, property: string, includeLabels = t
 });
 const fresh = (caught_up: boolean) => ({ consistency: 'eventual', target_seconds: 10, caught_up });
 async function links(id: string, persona?: string, query = '') {
-  const answer = await call('GET', `/v1/subjects/${id}/links${query}`, persona ? { as: persona } : {});
+  const answer = await call('GET', `/v1/subjects/${id}/links${query}`, persona ? { token: persona } : {});
   expect(answer.response.status).toBe(200);
   return answer.body;
 }
@@ -200,7 +173,7 @@ test('a stale links read leaves at least half of the request deadline to authori
     );
     const started = performance.now();
     const stale = await call('GET', `/v1/subjects/${kokoro.id}/links`, {
-      as: 'editor',
+      token: 'editor',
       kernel: boundedKernel,
     });
     const elapsed = performance.now() - started;
@@ -219,7 +192,7 @@ test('a Global adoption is scoped to the target slot and replaying the whole log
   const original = linkOf(penguin, 'schema:exampleOfWork');
   expect((await links(kokoro.id, 'editor')).links).toEqual([original]);
   const proposal = await call('POST', `/v1/subjects/${penguin.id}/candidates`, {
-    as: 'editor',
+    token: 'editor',
     key: key(),
     body: { statement: { ...statement('schema:exampleOfWork', botchan.id), references: [reference] } },
   });
@@ -227,14 +200,14 @@ test('a Global adoption is scoped to the target slot and replaying the whole log
   const candidate = proposal.body.candidate as string;
   expect(await links(botchan.id, 'editor')).toEqual({ links: [], freshness: fresh(true), next: null });
   const accepted = await call('POST', `/v1/subjects/${penguin.id}/candidates/${candidate}:accept`, {
-    as: 'acceptor',
+    token: 'acceptor',
     key: key(),
     body: { context: GLOBAL_CONTEXT, expected_head: null },
   });
   expect(accepted.response.status).toBe(200);
   expect((await links(kokoro.id, 'acceptor')).links).toEqual([original]);
   const adopted = await call('POST', `/v1/subjects/${penguin.id}:adopt`, {
-    as: 'acceptor',
+    token: 'acceptor',
     key: key(),
     body: {
       context: GLOBAL_CONTEXT,
@@ -333,7 +306,7 @@ test('unknown and malformed subjects have the same links 404', async () => {
 });
 
 test('the kernel contract documents the links read', () => {
-  const operation = openApiDocument(kernel).paths['/v1/subjects/{id}/links']!.get!;
+  const operation = committedOpenApi().paths['/v1/subjects/{id}/links']!.get!;
   expect(operation.operationId).toBe('subject.links');
   expect(Object.keys(operation.responses!)).toEqual(expect.arrayContaining(['200', '400', '401', '404', '503']));
 });

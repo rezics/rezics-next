@@ -1,5 +1,4 @@
 import { expect, setDefaultTimeout, test } from 'bun:test';
-import { type HostedCommandDependencies } from '../../src/content/hosted-chapters-commands.ts';
 import { advanceHostedMigrationInput, captureHostedMigrationInput } from '../../src/content/hosted-migration-input.ts';
 import {
   applyHostedVersionBuilderPage,
@@ -8,49 +7,15 @@ import {
 } from '../../src/content/hosted-version-builder.ts';
 import { HostedVersionBuilderError } from '../../src/content/hosted-version-builder-model.ts';
 import { routeOf } from '../../src/route/route.ts';
-import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
+import { hostedChaptersFixture, hostedCommandContext as context } from './support/hosted-chapters-fixture.ts';
 
 setDefaultTimeout(360_000);
-
-const context = (idempotencyKey = crypto.randomUUID()) => ({
-  deadline: Date.now() + 120_000,
-  idempotencyKey,
-  requestId: crypto.randomUUID(),
-});
-
-function dependencies(fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>): HostedCommandDependencies {
-  return {
-    pool: fixture.native.pool,
-    access: fixture.native.system.access,
-    tokens: fixture.native.system.tokenKeys,
-    routeKey: fixture.native.system.routeKey,
-    clock: () => new Date(),
-  };
-}
 
 async function createStructure(
   fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>,
   placements: readonly unknown[],
 ): Promise<string> {
   return (await fixture.retained.structure(placements)).revisionId as string;
-}
-
-async function transaction<T>(
-  fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>,
-  work: (tx: any) => Promise<T>,
-) {
-  const tx = await fixture.native.pool.connect();
-  await tx.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
-  try {
-    const value = await work(tx);
-    await tx.query('COMMIT');
-    return value;
-  } catch (error) {
-    await tx.query('ROLLBACK');
-    throw error;
-  } finally {
-    tx.release();
-  }
 }
 
 test('resumes and replays 513 source entries in bounded pages without changing live pointers', async () => {
@@ -74,13 +39,13 @@ test('resumes and replays 513 source entries in bounded pages without changing l
     });
     const sourceRevisionId = appended.value.revisionId;
     const captured = await captureHostedMigrationInput(
-      dependencies(fixture),
+      fixture.commandDependencies(),
       fixture.native.author.actor,
       { catalogueId: fixture.catalogueId, expectedRevisionId: sourceRevisionId },
       context(),
     );
     expect(captured.value.source.expectedPlacementCount).toBe('513');
-    await transaction(fixture, (tx) => beginHostedVersionBuilder(tx, captured.value));
+    await fixture.serializable((tx) => beginHostedVersionBuilder(tx, captured.value));
 
     const before = await fixture.native.pool.query<{ head_revision_id: string; publication_id: string | null }>(
       `SELECT head_revision_id,publication_id FROM content.hosted_catalogue
@@ -93,7 +58,7 @@ test('resumes and replays 513 source entries in bounded pages without changing l
     let replayedFirstPage = false;
     while (finalPage === null) {
       const result = await advanceHostedMigrationInput(
-        dependencies(fixture),
+        fixture.commandDependencies(),
         fixture.native.author.actor,
         fixture.catalogueId,
         captured.value.inputId,
@@ -102,14 +67,14 @@ test('resumes and replays 513 source entries in bounded pages without changing l
       );
       expect(result.items.length).toBeLessThanOrEqual(20);
       const page = { inputId: captured.value.inputId, fromFrontier, result };
-      const applied = await transaction(fixture, (tx) => applyHostedVersionBuilderPage(tx, page));
+      const applied = await fixture.serializable((tx) => applyHostedVersionBuilderPage(tx, page));
       expect(applied.replayed).toBe(false);
       expect(applied.persistenceWork.sqlStatements).toBeGreaterThan(0);
       expect(applied.application?.logicalWork.pointFactsWritten).toBe(result.items.length);
 
       if (!replayedFirstPage) {
         replayedFirstPage = true;
-        const replay = await transaction(fixture, (tx) => applyHostedVersionBuilderPage(tx, page));
+        const replay = await fixture.serializable((tx) => applyHostedVersionBuilderPage(tx, page));
         expect(replay.replayed).toBe(true);
         expect(replay.application).toBeNull();
         const substitute = {
@@ -121,7 +86,7 @@ test('resumes and replays 513 source entries in bounded pages without changing l
           ),
         };
         await expect(
-          transaction(fixture, (tx) => applyHostedVersionBuilderPage(tx, { ...page, result: substitute })),
+          fixture.serializable((tx) => applyHostedVersionBuilderPage(tx, { ...page, result: substitute })),
         ).rejects.toMatchObject({ code: 'stale-frontier' });
       }
       fromFrontier = result.frontier;
@@ -130,7 +95,7 @@ test('resumes and replays 513 source entries in bounded pages without changing l
 
     if (finalPage === null) throw new Error('Hosted version source did not reach complete coverage');
     expect(finalPage.result.coverage).toEqual({ visited: '513', expected: '513', complete: true });
-    const sealed = await transaction(fixture, (tx) => sealHostedVersionBuilder(tx, finalPage!));
+    const sealed = await fixture.serializable((tx) => sealHostedVersionBuilder(tx, finalPage!));
     expect(sealed).toMatchObject({ placementCount: 513n, rootCount: 513n, chapterCount: 513n });
     const after = await fixture.native.pool.query<{ head_revision_id: string; publication_id: string | null }>(
       `SELECT head_revision_id,publication_id FROM content.hosted_catalogue
@@ -163,7 +128,7 @@ test('refuses incomplete coverage and a migration page whose captured head is st
       { occurrenceId: firstId, parentId: null, position: 0, title: 'One', kind: 'chapter', target },
       { occurrenceId: secondId, parentId: null, position: 1, title: 'Two', kind: 'chapter', target },
     ]);
-    const deps = dependencies(fixture);
+    const deps = fixture.commandDependencies();
     const actor = fixture.native.author.actor;
     const incompleteCapture = await captureHostedMigrationInput(
       deps,
@@ -171,7 +136,7 @@ test('refuses incomplete coverage and a migration page whose captured head is st
       { catalogueId: fixture.catalogueId, expectedRevisionId: baseRevisionId },
       context(),
     );
-    await transaction(fixture, (tx) => beginHostedVersionBuilder(tx, incompleteCapture.value));
+    await fixture.serializable((tx) => beginHostedVersionBuilder(tx, incompleteCapture.value));
     const first = await advanceHostedMigrationInput(
       deps,
       actor,
@@ -185,8 +150,8 @@ test('refuses incomplete coverage and a migration page whose captured head is st
       fromFrontier: incompleteCapture.value.frontier,
       result: first,
     };
-    await transaction(fixture, (tx) => applyHostedVersionBuilderPage(tx, incompletePage));
-    await expect(transaction(fixture, (tx) => sealHostedVersionBuilder(tx, incompletePage))).rejects.toMatchObject({
+    await fixture.serializable((tx) => applyHostedVersionBuilderPage(tx, incompletePage));
+    await expect(fixture.serializable((tx) => sealHostedVersionBuilder(tx, incompletePage))).rejects.toMatchObject({
       code: 'incomplete-source',
     } satisfies Partial<HostedVersionBuilderError>);
 
@@ -196,7 +161,7 @@ test('refuses incomplete coverage and a migration page whose captured head is st
       { catalogueId: fixture.catalogueId, expectedRevisionId: baseRevisionId },
       context(),
     );
-    await transaction(fixture, (tx) => beginHostedVersionBuilder(tx, staleCapture.value));
+    await fixture.serializable((tx) => beginHostedVersionBuilder(tx, staleCapture.value));
     await fixture.retained.append({
       expectedRevisionId: baseRevisionId,
       occurrenceId: fixture.newOccurrenceId(),
@@ -213,7 +178,7 @@ test('refuses incomplete coverage and a migration page whose captured head is st
     );
     expect(stale.sourceCurrent).toBe(false);
     await expect(
-      transaction(fixture, (tx) =>
+      fixture.serializable((tx) =>
         applyHostedVersionBuilderPage(tx, {
           inputId: staleCapture.value.inputId,
           fromFrontier: staleCapture.value.frontier,

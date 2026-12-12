@@ -1,38 +1,14 @@
+import { openRealmHost, type RealmHost, type Person } from './support/realm-registration.ts';
+import { realmRequests, grantPlatform } from './support/realm-http.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { createAuthHost, type AuthService } from '@rezics/auth';
-import { bundledRelease } from '@rezics/definitions/bundled';
-import { exportJWK, generateKeyPair } from 'jose';
-import { Pool } from 'pg';
-import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
-import { createAuthBindings } from '../../src/access/auth-bindings.ts';
-import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
-import { createAccess } from '../../src/access/index.ts';
-import { createRegistrationPorts } from '../support/registration-ports.ts';
-import { createRegistrationProofBindings } from '../../src/access/registration-proof.ts';
-import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { readRealmCategoryById, readRealmCategoryIdentity } from '../../src/community/realm-category-identity.ts';
-import { createPool } from '../../src/database/pool.ts';
-import { createKernel } from '../../src/http/kernel.ts';
-import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
+import { actionCatalogue } from '../../src/http/request.ts';
 import { derivedId, newId, routeOf } from '../../src/route/route.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { testReceiptKeys } from '../support/receipt-keys.ts';
-import { dropTestDatabase } from '../support/drop-test-database.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 
-const issuer = 'https://realm-http.auth.test';
-const audience = 'https://realm-http.api.test';
-const password = 'realm http registration password with enough entropy';
-const routeKey = new Uint8Array(32).fill(93);
-const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(94)]]) };
 const expectedCategoryKeys = ['characters', 'works', 'concepts'] as const;
 
-let admin: Pool;
-let pool: Pool;
-let authPool: Pool;
-let authDatabaseName = '';
-let host: Awaited<ReturnType<typeof createAuthHost>>;
-let service: AuthService;
-let kernel: ReturnType<typeof createKernel>;
+let system: RealmHost;
 let governance: Person;
 let owner: Person;
 let unrelated: Person;
@@ -40,7 +16,6 @@ let contextAuthor: Person;
 let classificationContext: { id: string; kind: string; labels: Record<string, string> };
 let protectedRealm: Realm;
 
-type Person = { accountId: string; bearer: string };
 type Realm = {
   realmId: string;
   address: string | null;
@@ -56,74 +31,10 @@ type Realm = {
   revisionCreatedAt: string;
   author: string;
 };
-type Call = { bearer?: string; body?: unknown; key?: string; headers?: Record<string, string> };
 
-async function issue(email: string, scope: string[]) {
-  const signed = await service.handler(
-    new Request(`${issuer}/signin`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password, client_id: 'realm-http-client', scope }),
-    }),
-  );
-  expect(signed.status).toBe(200);
-  const cookie = signed.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ');
-  const response = await service.handler(
-    new Request(`${issuer}/token`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json', cookie },
-      body: '{}',
-    }),
-  );
-  expect(response.status).toBe(200);
-  return ((await response.json()) as { access_token: string }).access_token;
-}
+const call = realmRequests(() => system.kernel, 'body');
 
-async function person(name: string, scope: string[]): Promise<Person> {
-  const result = await host.workflows.register({ key: name, handle: name, email: `${name}@realm.test`, password });
-  return { accountId: result.accountId, bearer: await issue(`${name}@realm.test`, scope) };
-}
-
-async function call(method: string, path: string, options: Call = {}) {
-  const headers = new Headers(options.headers);
-  if (options.bearer) headers.set('authorization', `Bearer ${options.bearer}`);
-  if (options.body !== undefined) headers.set('content-type', 'application/json');
-  if (options.key !== undefined) headers.set(IDEMPOTENCY_HEADER, JSON.stringify(options.key));
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    }),
-  );
-  const text = await response.text();
-  let value: Record<string, unknown> = {};
-  try {
-    value = text ? (JSON.parse(text) as Record<string, unknown>) : {};
-  } catch {
-    // Keep missing-route failures readable while this contract is introduced.
-  }
-  return { response, value };
-}
-
-async function grant(accountId: string, actions: string[]) {
-  const body = {
-    resource: PLATFORM_RESOURCE,
-    subject: { kind: 'account' as const, id: accountId },
-    actions,
-    valid: '(,)',
-  };
-  const result = await call('POST', '/v1/grants', {
-    bearer: governance.bearer,
-    key: crypto.randomUUID(),
-    body,
-  });
-  expect(result.response.status).toBe(201);
-  expect(result.value).toEqual({ grant: body });
-}
+const grant = (accountId: string, actions: string[]) => grantPlatform(call, governance.bearer, accountId, actions);
 
 async function createRealm(
   visibility: 'public' | 'protected',
@@ -138,7 +49,7 @@ async function createRealm(
 }
 
 async function categories(realmId: string) {
-  const result = await admin.query<{ category_key: string; category_id: string; created: string }>(
+  const result = await system.admin.query<{ category_key: string; category_id: string; created: string }>(
     `SELECT category_key, category_id, xmin::text AS created
      FROM community.realm_category WHERE realm_id=$1 ORDER BY category_key`,
     [realmId],
@@ -148,7 +59,7 @@ async function categories(realmId: string) {
 
 async function expectFirstCategories({ realmId, headRevisionId }: Realm) {
   const rows = await categories(realmId);
-  const head = await admin.query<{ created: string }>(
+  const head = await system.admin.query<{ created: string }>(
     'SELECT xmin::text AS created FROM community.realm_revision WHERE realm_id=$1 AND revision_id=$2',
     [realmId, headRevisionId],
   );
@@ -159,14 +70,14 @@ async function expectFirstCategories({ realmId, headRevisionId }: Realm) {
   for (const key of expectedCategoryKeys) {
     const id = derivedId(realmId, `realm-category:${key}`, routeOf(realmId)!);
     expect(rows).toContainEqual({ category_key: key, category_id: id, created: head.rows[0]!.created });
-    expect(await readRealmCategoryIdentity(pool, realmId, key, deadline)).toEqual({ id, realmId, key });
-    expect(await readRealmCategoryById(pool, id, deadline)).toEqual({ id, realmId, key });
+    expect(await readRealmCategoryIdentity(system.pool, realmId, key, deadline)).toEqual({ id, realmId, key });
+    expect(await readRealmCategoryById(system.pool, id, deadline)).toEqual({ id, realmId, key });
   }
   return rows;
 }
 
 async function snapshot() {
-  const result = await admin.query(`SELECT
+  const result = await system.admin.query(`SELECT
     (SELECT count(*)::integer FROM community.realm) AS realms,
     (SELECT count(*)::integer FROM community.realm_revision) AS revisions,
     (SELECT count(*)::integer FROM community.realm_category) AS categories,
@@ -187,99 +98,23 @@ function withoutRequest(value: Record<string, unknown>) {
 }
 
 beforeAll(async () => {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error('DATABASE_URL is required');
-  admin = new Pool({ connectionString: url });
-  pool = createPool(url, { connectionTimeoutMillis: 10_000 });
-  pool.options.max = 1;
-  authDatabaseName = `realm_http_auth_${process.pid}`;
-  await admin.query(`CREATE DATABASE ${authDatabaseName}`);
-  const authUrl = new URL(url);
-  authUrl.pathname = `/${authDatabaseName}`;
-  migrateAuth(authUrl.href);
-  authPool = new Pool({ connectionString: authUrl.href });
-  const signingKey = {
-    ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-    kid: 'realm-http',
-  };
-  const limiter = createWriteRateLimiter({
-    secret: 'realm-http-private-write-rate-secret-32bytes',
-    overrides: JSON.stringify({
-      anonymous: { write: { maximum: 100000, seconds: 86400 } },
-      'new-account': { write: { maximum: 100000, seconds: 86400 } },
-    }),
-  });
-  kernel = createKernel({
-    pool,
-    routeKey,
-    tokens,
-    receiptKeys: testReceiptKeys(),
-    access: (config) =>
-      createAccess({
-        ...config,
-        auth: {
-          issuer,
-          audience,
-          jwksUrl: `${issuer}/.well-known/jwks.json`,
-          fetch: async () => service.handler(new Request(`${issuer}/.well-known/jwks.json`)),
-        },
-      }),
-    writeRate: limiter,
-  });
-  const scopes = [...actionCatalogue(kernel).keys()].filter((scope) => scope !== 'media:complete');
-  const registration = createRegistrationProofBindings({ pool, referenceKeys: tokens });
-  const { ports: registrationPorts } = createRegistrationPorts({
-    pool,
-    authPool,
-    routeKey,
-    referenceKeys: tokens,
-  });
-  host = await createAuthHost({
-    database: authPool,
-    systemDatabasePool: authPool,
-    issuer,
-    audience,
-    secret: 'realm-http-auth-persistent-secret-32bytes',
-    signing: { activeKid: signingKey.kid, privateKeys: [signingKey] },
-    trustedAccess: createAuthBindings({
-      pool,
-      ...registration,
-      verifyPendingIdentity: registration.verifyNativePendingIdentity,
-    }),
-    access: registrationPorts,
-    stagingKey: new Uint8Array(32).fill(95),
-    maintenanceSchedule: '0 0 1 1 *',
-    executorId: 'realm-http-executor',
-  });
-  service = host.service;
-  await service.internal.registerClient({ clientId: 'realm-http-client', firstParty: true, scopes });
-  await host.start();
-  governance = await person('realm_governance', scopes);
-  owner = await person('realm_owner', scopes);
-  unrelated = await person('realm_unrelated', scopes);
-  contextAuthor = await person('realm_context_author', scopes);
-  await bootstrapGovernance(pool, governance.accountId);
-  await bootstrapRelease(pool, bundledRelease);
+  system = await openRealmHost({ name: 'realm-http', domain: 'realm', key: 93, connectionTimeoutMillis: 10_000 });
+  governance = await system.person('realm_governance');
+  owner = await system.person('realm_owner');
+  unrelated = await system.person('realm_unrelated');
+  contextAuthor = await system.person('realm_context_author');
+  await system.bootstrap(governance.accountId);
 }, 60_000);
 
-afterAll(async () => {
-  await host?.stop();
-  authPool?.on('error', (error) => {
-    if ('code' in error && error.code === '57P01') return;
-    throw error;
-  });
-  if (authDatabaseName) await dropTestDatabase(admin!, authDatabaseName);
-  await pool?.end();
-  await admin?.end();
-});
+afterAll(() => system?.close());
 
 test.serial(
   'an account granted realm:create creates a protected Realm with a classification Context and reads its head',
   async () => {
-    const actions = actionCatalogue(kernel);
+    const actions = actionCatalogue(system.kernel);
     expect(actions.has('realm:create')).toBe(true);
     expect(actions.has('space:create')).toBe(false);
-    expect(kernel.routes.some(({ path }) => path.startsWith('/v1/spaces'))).toBe(false);
+    expect(system.kernel.routes.some(({ path }) => path.startsWith('/v1/spaces'))).toBe(false);
     await grant(owner.accountId, ['realm:create']);
     await grant(contextAuthor.accountId, ['context:create']);
 
@@ -439,7 +274,7 @@ test.serial(
       call('PATCH', path, { bearer, body, key, headers: { 'if-match': JSON.stringify(head) } });
     const dependencies = async () =>
       (
-        await admin.query(
+        await system.admin.query(
           "SELECT dependency FROM community.realm_discovery_dependency WHERE realm_id=$1 AND dependency->>'kind'='context'",
           [id],
         )
@@ -457,12 +292,15 @@ test.serial(
       canManage: true,
     });
     expect(
-      (await admin.query('SELECT purpose FROM content.publication_policy WHERE realm_id=$1 ORDER BY purpose', [id]))
-        .rows,
+      (
+        await system.admin.query('SELECT purpose FROM content.publication_policy WHERE realm_id=$1 ORDER BY purpose', [
+          id,
+        ])
+      ).rows,
     ).toEqual([{ purpose: 'discussion' }, { purpose: 'reviews' }]);
     expect(await categories(id)).toEqual([]);
     for (const key of expectedCategoryKeys) {
-      expect(await readRealmCategoryIdentity(pool, id, key, Date.now() + 30_000)).toBeNull();
+      expect(await readRealmCategoryIdentity(system.pool, id, key, Date.now() + 30_000)).toBeNull();
     }
     expect(await dependencies()).toEqual([]);
 

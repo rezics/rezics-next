@@ -3,34 +3,36 @@ import { createHash, randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { PROFILE_FORMAT, type PresentationProfile } from '@rezics/composition';
 import type { Pool } from 'pg';
-import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
 import { createResourceCreationManifest, parentCreationAuthorization } from '../../src/access/index.ts';
 import { currentCommand, type CommandTransaction } from '../../src/command/command.ts';
 import { accountAgentId } from '../../src/semantic/agents.ts';
 import { revisionResource } from '../../src/semantic/authorship.ts';
 import { globalContextAnchor } from '../../src/semantic/context.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { bootstrapProfile } from '../../src/presentation/profiles.ts';
 import type { WorkClient } from '../../src/work/client.ts';
 import type { Resource } from '../../src/request/access.ts';
-import {
-  readAgentVerificationWorkflowRequest,
-  type AgentVerificationReversal,
-} from '../../src/access/agent-verification.ts';
+import type { AgentVerificationReversal } from '../../src/access/agent-verification.ts';
 import { applyAccountAgentEffect } from '../../src/access/account-agent-effect.ts';
-import { createLifecycleCommands, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
+import { createLifecycleCommands } from '../../src/access/lifecycle.ts';
 import { readBatch, type CloudEvent } from '../../src/events/log.ts';
 import { newId, routeOf, partitionOf } from '../../src/route/route.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
-import { accountToken, admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
+import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
 import { runAccountIdentityReversal, runAccountIdentityVerification } from '../support/account-identity-publication.ts';
 import { createIdentityRegistrar } from '../support/identity-registration.ts';
 import { startAccountIdentityPublication } from '../support/identity-work-process.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
 import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase, type Population } from '../support/growth.ts';
+import {
+  claimHandle,
+  grantManager,
+  verificationFixture,
+  verificationActions,
+  type Seeded,
+} from '../access/support/agent-verification-fixture.ts';
 
 // Each verification stage waits for the real identity publication of its original job, so one test can take longer
 // than the default budget.
@@ -42,12 +44,23 @@ const routeKey = new Uint8Array(32).fill(31);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(32)]]) };
 const receiptKeys = testReceiptKeys();
 const clock = () => new Date();
-const links = [{ label: 'Website', url: 'https://example.test/profile' }];
-type Seeded = { id: string; handle: string; kind: 'actor' | 'organization'; displayName: string };
 let db: GrowthDatabase;
 let pool: Pool;
 let access: ReturnType<typeof admittedAccess>;
 let kernel: ReturnType<typeof createKernel>;
+const {
+  seedAccount: seedRawAccount,
+  bearer,
+  request,
+  get,
+  post,
+  openVerification,
+  approveVerification,
+} = verificationFixture(
+  () => pool,
+  () => kernel,
+  accountRoute,
+);
 let staff: Seeded;
 let manager: Seeded;
 let registrar: ReturnType<typeof createIdentityRegistrar>;
@@ -88,90 +101,26 @@ async function drain() {
   throw new Error('Semantic link projection did not reach quiescence');
 }
 
-function key(): string {
-  return randomUUID();
-}
-
 async function seedAccount(
   handle: string,
   options: { kind?: 'actor' | 'organization'; automatedBy?: string } = {},
 ): Promise<Seeded> {
+  if (options.kind === 'organization' || options.automatedBy) {
+    // Page fixtures leave operator and organization creation to the corresponding command suites.
+    const account = await seedRawAccount(handle, options);
+    await claimHandle(pool, account);
+    return account;
+  }
+  // Register human accounts and their handle claims and self grants through production.
   const id = newId(accountRoute);
-  const kind = options.kind ?? 'actor';
   const displayName = handle.replaceAll('_', ' ');
-  if (kind === 'actor' && !options.automatedBy) {
-    // Human accounts and their claims come from production registration, which also installs their self grants.
-    await registrar.registerActor(handle, id);
-    await pool.query(`UPDATE access.account SET display_name=$3 WHERE route=$1 AND account_id=$2`, [
-      accountRoute,
-      id,
-      displayName,
-    ]);
-  } else {
-    // Operated automated accounts and organizations keep raw rows here: their creation belongs to the operator and
-    // organization commands, which these page fixtures do not drive.
-    await pool.query(
-      `INSERT INTO access.account
-      (route, account_id, kind, handle, display_name, state, operator_account_id, transaction_id)
-     VALUES ($1, $2, $3, $4, $5, 'active', $6, $2)`,
-      [accountRoute, id, kind, handle, displayName, options.automatedBy ?? null],
-    );
-    const handleRoute = createHash('sha256').update(handle).digest().readUInt16BE(0);
-    await pool.query(
-      `INSERT INTO access.handle_claim(route,normalized_handle,account_id,state,transaction_id)
-     VALUES($1,$2,$3,'active',$3)`,
-      [handleRoute, handle, id],
-    );
-    if (kind === 'actor')
-      await pool.query(
-        `INSERT INTO access.resource_grant(route, resource_id, subject_id, action, valid, transaction_id)
-       VALUES ($1, $2, $2, 'account:update', '(,)', $2),
-              ($1, $2, $2, 'account:read', '(,)', $2)`,
-        [accountRoute, id],
-      );
-  }
-  return { id, handle, kind, displayName };
-}
-
-async function bearer(
-  account: Seeded,
-  scopes = [...actionCatalogue(kernel).keys(), 'account:manage', 'gate:any'],
-): Promise<string> {
-  return accountToken({ accountId: account.id, clientId: 'agent-verification-test', scopes });
-}
-
-async function request(
-  account: Seeded,
-  subject: string,
-  token: string,
-  body: { statement?: string; links?: typeof links } = {},
-) {
-  return post(`/v1/accounts/${account.id}:requestVerification`, token, {
-    subject,
-    statement: body.statement ?? `I represent ${account.handle}`,
-    links: body.links ?? links,
-  });
-}
-
-async function get(path: string, token?: string) {
-  const response = await kernel.handle(
-    new Request(`https://kernel.test${path}`, {
-      ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
-    }),
-  );
-  return { response, body: (await response.json()) as Record<string, any> };
-}
-
-async function post(path: string, token: string | undefined, body?: unknown, idempotencyKey = key()) {
-  const headers: Record<string, string> = { [IDEMPOTENCY_HEADER]: JSON.stringify(idempotencyKey) };
-  if (token) headers.authorization = `Bearer ${token}`;
-  const init: RequestInit = { method: 'POST', headers };
-  if (body !== undefined) {
-    headers['content-type'] = 'application/json';
-    init.body = JSON.stringify(body);
-  }
-  const response = await kernel.handle(new Request(`https://kernel.test${path}`, init));
-  return { response, body: (await response.json()) as Record<string, any> };
+  await registrar.registerActor(handle, id);
+  await pool.query(`UPDATE access.account SET display_name=$3 WHERE route=$1 AND account_id=$2`, [
+    accountRoute,
+    id,
+    displayName,
+  ]);
+  return { id, handle, kind: 'actor', displayName };
 }
 
 async function catalogueSubject(type: 'schema:Person' | 'schema:Organization', label: string): Promise<string> {
@@ -253,8 +202,8 @@ async function ensureAgent(account: Seeded, kind: 'person' | 'organization'): Pr
   await createSubject(pool, {
     actor,
     target,
-    idempotencyKey: key(),
-    digest: createHash('sha256').update(key()).digest(),
+    idempotencyKey: randomUUID(),
+    digest: createHash('sha256').update(randomUUID()).digest(),
     item: {
       type: kind === 'person' ? 'schema:Person' : 'schema:Organization',
       labels: { en: account.displayName },
@@ -280,10 +229,6 @@ beforeAll(async () => {
   configureTestReceiptKeys(pool);
   await bootstrapRelease(pool, bundledRelease);
   await bootstrapProfile(pool, profile);
-  const initial = createKernel({ pool, routeKey, tokens, receiptKeys, clock });
-  const actions = new Map(actionCatalogue(initial));
-  for (const [action, value] of LIFECYCLE_ACTIONS) actions.set(action, value);
-  actions.set('account:manage', { anonymous: false });
   kernel = createKernel({
     pool,
     routeKey,
@@ -291,7 +236,7 @@ beforeAll(async () => {
     receiptKeys,
     clock,
     requestDeadlineMs: 30_000,
-    access: (config) => (access = admittedAccess({ ...config, actions })),
+    access: (config) => (access = admittedAccess({ ...config, actions: verificationActions(config.actions) })),
     writeRate: {
       async spend() {
         return { allowed: true };
@@ -314,14 +259,7 @@ beforeAll(async () => {
   registrar = createIdentityRegistrar(pool, routeKey);
   staff = await seedAccount('page_staff');
   manager = await seedAccount('page_manager');
-  await bootstrapGovernance(pool, staff.id);
-  await pool.query(
-    `INSERT INTO access.resource_grant(route, resource_id, subject_id, action, valid, transaction_id)
-     VALUES (0, $1, $2, 'subject:create', '(,)', $2)
-     ON CONFLICT DO NOTHING`,
-    [GLOBAL_CONTEXT, staff.id],
-  );
-  expect((await post('/v1/platform/exposure/agent_verification:open', await bearer(staff))).response.status).toBe(200);
+  await openVerification(staff);
 }, 240_000);
 
 afterAll(async () => {
@@ -331,31 +269,13 @@ afterAll(async () => {
 
 async function verified(kind: 'actor' | 'organization' = 'actor') {
   const account = await seedAccount(`page_${randomUUID().slice(0, 8)}`, { kind });
-  if (kind === 'organization')
-    await pool.query(
-      `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-     VALUES($1,$2,$3,'account:manage','(,)',$3)`,
-      [accountRoute, account.id, manager.id],
-    );
+  if (kind === 'organization') await grantManager(pool, accountRoute, account.id, manager.id);
   const token = await bearer(kind === 'organization' ? manager : account);
   await ensureAgent(account, kind === 'actor' ? 'person' : 'organization');
   const subject = await catalogueSubject(kind === 'actor' ? 'schema:Person' : 'schema:Organization', 'Catalogue');
-  const applied = await request(account, subject, token);
-  expect(applied.response.status).toBe(201);
-  const approved = await post(
-    `/v1/verification-requests/${applied.body.verificationRequest.id}:approve`,
-    await bearer(staff),
-    {},
-  );
-  expect(approved.response.status).toBe(200);
-  const decision = (await readAgentVerificationWorkflowRequest(pool, applied.body.verificationRequest.id))!;
-  // Production: approval enqueues the SDK receiver; the live identity executor finishes publication.
-  await runAccountIdentityVerification(
-    pool,
-    workClient,
-    applied.body.verificationRequest.id,
-    decision.decisionReceiptId!,
-  );
+  const workflow = await approveVerification(account, subject, token, staff);
+  // The live identity executor publishes through the original SDK receiver.
+  await runAccountIdentityVerification(pool, workClient, workflow.id, workflow.receiptId);
   expect((await get(`/v1/accounts?agent=${subject}`)).body.accounts).toHaveLength(1);
   await drain();
   return { account, subject, token };
@@ -483,7 +403,7 @@ test.serial(
     );
     await createLifecycleCommands({ pool, access, clock }).tombstone(
       { actor, deadline: Date.now() + 10_000 },
-      { accountId: account.id, key: key() },
+      { accountId: account.id, key: randomUUID() },
     );
     const immediate = await expectSubjectPage(subject);
     expect(JSON.stringify(immediate.body)).not.toContain(account.handle);

@@ -5,7 +5,6 @@ import { deriveAccess } from '../../src/access/derived-access.ts';
 import { approveRealmClaim } from '../../src/access/realm-claim.ts';
 import { requestRealmClaim } from '../../src/community/realm-continuity.ts';
 import { listRealmClaimRequests, type RealmClaimReviewPage } from '../../src/community/realm-claim-review.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import {
@@ -150,9 +149,6 @@ test('GET native pending Realm claim review, preserving sole Accounts approval',
   });
   expect(selected.next).toBe(review.next);
   expect(await grants()).toEqual(before);
-  const operation = openApiDocument(system.kernel).paths['/v1/realms/{realmId}/claimRequests']!.get!;
-  expect(operation).toMatchObject({ 'x-exposure': 'public', 'x-action': 'realm:approve_claim' });
-  expect(operation.parameters).toContainEqual(expect.objectContaining({ name: 'inspectRequestId' }));
   // Reading grants nothing. The pre-existing Accounts command is the only approval path.
   const approved = await approveRealmClaim(
     deps(),

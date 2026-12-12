@@ -13,7 +13,7 @@ import { resolveResourceRoles } from '../../src/access/resource-roles.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
 import type { ActionCatalogue } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -269,7 +269,7 @@ test.serial(
     const resolved = resolveResourceRoles(standingCatalogue(actions));
     expect(resolved.roles.get('content.thread.standing')).toContain('reaction:set');
     expect(resolved.roles.get('content.post.standing')).toContain('reaction:set');
-    const document = openApiDocument(kernel);
+    const document = committedOpenApi();
     expect(document.paths['/v1/threads/{id}/reaction']?.put?.operationId).toBe('thread.set_reaction');
     expect(document.paths['/v1/threads/{id}/reaction']?.delete?.operationId).toBe('thread.clear_reaction');
     expect(document.paths['/v1/posts/{id}/reaction']?.put?.operationId).toBe('post.set_reaction');

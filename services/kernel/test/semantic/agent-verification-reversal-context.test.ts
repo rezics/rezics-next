@@ -1,9 +1,7 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { CommandAuthorization } from '../../src/command/command.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';
 import { accessCheck, type AccountActor, type Resource } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -17,11 +15,9 @@ import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions
 import { linkProjection } from '../../src/semantic/links.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { createRealAccess } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const route = 0x3960;
 const catalogueRoute = route + 32;
 const bookRoute = route + 16;
@@ -119,10 +115,6 @@ beforeAll(async () => {
   const context = { pool: admin, deadline: deadlineFor(30_000) };
   owner = await access.authenticate(realAccess.bearer('owner'), context);
   other = await access.authenticate(realAccess.bearer('other'), context);
-});
-
-afterAll(async () => {
-  await Promise.all([pool.end(), admin.end()]);
 });
 
 test('verification reversal restores every Context row for a moved inbound link', async () => {

@@ -9,9 +9,8 @@ import { createRegistrationProofBindings } from '../../src/access/registration-p
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import { readAccount } from '../../src/access/account-data.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
@@ -27,19 +26,6 @@ import { createKernelClient } from '@rezics/client';
 import type { AccountActor, Access } from '../../src/request/access.ts';
 import type { ImportedFieldGroup } from '../../src/content/imported-contract.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
-
-const contractPool = createPool('postgres://kernel.invalid/source-fence-contract');
-afterAll(() => contractPool.end());
-
-test('generated custom route uses literal colon and shared rate stage', () => {
-  const app = createKernel({ pool: contractPool, routeKey: new Uint8Array(32) });
-  expect(app.routes.filter((route) => route.path === '/v1/sourceFences/$takedown')).toHaveLength(1);
-  const operation = openApiDocument(app).paths['/v1/sourceFences:takedown']?.post;
-  expect(operation?.['x-action']).toBe('source_fence:takedown');
-  expect(operation?.['x-rate-limit']).toEqual({ family: 'write', units: 1 });
-  expect(operation?.security).toEqual([{ bearerAuth: [] }]);
-  expect(actionCatalogue(app).get('source_fence:takedown')?.anonymous).toBe(false);
-});
 
 const action = 'source_fence:takedown';
 const platform = PLATFORM_RESOURCE;
@@ -256,6 +242,15 @@ afterAll(async () => {
   await authPool?.end();
   if (authDatabase) await dropTestDatabase(db.admin, authDatabase);
   await db?.close();
+});
+
+test('generated custom route uses literal colon and shared rate stage', () => {
+  expect(app.routes.filter((route) => route.path === '/v1/sourceFences/$takedown')).toHaveLength(1);
+  const operation = committedOpenApi().paths['/v1/sourceFences:takedown']?.post;
+  expect(operation?.['x-action']).toBe('source_fence:takedown');
+  expect(operation?.['x-rate-limit']).toEqual({ family: 'write', units: 1 });
+  expect(operation?.security).toEqual([{ bearerAuth: [] }]);
+  expect(actionCatalogue(app).get('source_fence:takedown')?.anonymous).toBe(false);
 });
 async function call(
   body: unknown = input(),

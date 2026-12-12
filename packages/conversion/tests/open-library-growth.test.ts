@@ -1,8 +1,5 @@
-import { expect, spyOn, test } from 'bun:test';
-import { Database } from 'bun:sqlite';
-import * as net from 'node:net';
-import * as http from 'node:http';
-import * as https from 'node:https';
+import { expect, test } from 'bun:test';
+import { withoutIO } from './growth.ts';
 import { checkBatchWrite } from '@rezics/definitions/bulk';
 import { ConversionError } from '../src/index.ts';
 import { convertOpenLibrary } from '../src/open-library.ts';
@@ -45,58 +42,22 @@ test('native relation caps preserve valid proposals', () => {
   );
 });
 
-test('fixed conversion touches zero SQL and network across unrelated catalogue and history growth', () => {
-  const attempts: string[] = [];
-  const guards: { mockRestore(): void }[] = [];
-  const guard = <T extends object>(target: T, key: keyof T) => {
-    guards.push(
-      spyOn(target, key as never).mockImplementation((() => {
-        attempts.push(String(key));
-        throw new Error('Unexpected source conversion I/O');
-      }) as never),
+test('a publication date adds only its native field to the normalized record without I/O', () => {
+  withoutIO(() => {
+    const dated = convertOpenLibrary(input(seed(8, '1853')), { subjectId });
+    const undated = convertOpenLibrary(input(seed(8)), { subjectId });
+    expect(dated.normalizedRecord).toEqual({ ...undated.normalizedRecord, first_publish_date: '1853' });
+    const dates = dated.proposals.filter(
+      (command) => command.op === 'propose' && command.statement.property.id === 'schema:datePublished',
     );
-  };
-  const record = seed(8, '1853');
-  const baseline = convertOpenLibrary(input(record), { subjectId });
-  const withoutDateRecord = { ...record };
-  delete withoutDateRecord.first_publish_date;
-  const withoutDate = convertOpenLibrary(input(withoutDateRecord), { subjectId });
-  expect(baseline.normalizedRecord.first_publish_date).toBe('1853');
-  expect(
-    Buffer.byteLength(JSON.stringify(baseline.normalizedRecord)) -
-      Buffer.byteLength(JSON.stringify(withoutDate.normalizedRecord)),
-  ).toBe(Buffer.byteLength(',"first_publish_date":"1853"'));
-  expect(
-    baseline.proposals.filter(
-      (command) =>
-        command.op === 'propose' &&
-        command.statement.property.id === 'schema:datePublished' &&
-        command.statement.value.type === 'value' &&
-        JSON.stringify(command.statement.value.content) ===
-          JSON.stringify({ time: '+1853-00-00T00:00:00Z', precision: 9, calendarmodel: calendar }),
-    ),
-  ).toHaveLength(1);
-  try {
-    guard(globalThis, 'fetch');
-    for (const key of ['query', 'prepare', 'run', 'exec'] as const) guard(Database.prototype, key);
-    for (const key of ['connect', 'createConnection'] as const) guard(net, key);
-    for (const key of ['request', 'get'] as const) {
-      guard(http, key);
-      guard(https, key);
-    }
-    for (const key of ['connect', 'listen', 'spawn', 'spawnSync'] as const) guard(Bun, key);
-    for (const scale of [1, 8, 64]) {
-      // These populations are deliberately inaccessible to the pure source function.
-      const catalogue = Array.from({ length: scale }, (_, n) => ({ key: `unrelated-${n}` }));
-      const history = Array.from({ length: scale }, () => Array.from({ length: scale }, () => 'old revision'));
-      expect(convertOpenLibrary(input(record), { subjectId })).toEqual(baseline);
-      expect(catalogue.length).toBe(scale);
-      expect(history.flat().length).toBe(scale * scale);
-    }
-  } finally {
-    guards.reverse().forEach((guard) => guard.mockRestore());
-  }
-  expect(attempts).toEqual([]);
+    expect(dates).toMatchObject([
+      {
+        statement: {
+          value: { type: 'value', content: { time: '+1853-00-00T00:00:00Z', precision: 9, calendarmodel: calendar } },
+        },
+      },
+    ]);
+  });
 });
 
 test('source scalar edits change the digest while private pollution and native binding do not', () => {

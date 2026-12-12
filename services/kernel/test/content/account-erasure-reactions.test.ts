@@ -13,8 +13,8 @@ import { createModerationDecisionEffect } from '../../src/content/moderation-dec
 import { setupContent } from '../../src/content/setup.ts';
 import { projectBatch } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { linkProjection } from '../../src/semantic/links.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { grantNativeCreationAuthority, provisionNativeDiscussionPlace } from './support/native-board-host.ts';
 import { nativeFixture, cookies, password } from '../access/native-account-bindings-fixture.ts';
 import { deletePersona, drainEffects } from '../support/account-deletion.ts';
 import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
@@ -29,9 +29,9 @@ let people: Awaited<ReturnType<typeof createPersonas>>;
 let reporter: Persona;
 let growthActor: Persona;
 let subjectId: string;
-let boardId: string;
+let placeId: string;
 
-async function call(method: string, path: string, person: Persona, body?: unknown, status = 200, head?: string) {
+async function call(method: string, path: string, person: Persona, body?: unknown, status = 200) {
   const response = await kernel.handle(
     new Request(`http://kernel.test${path}`, {
       method,
@@ -39,7 +39,6 @@ async function call(method: string, path: string, person: Persona, body?: unknow
         authorization: `Bearer ${person.bearer}`,
         'content-type': 'application/json',
         'idempotency-key': JSON.stringify(crypto.randomUUID()),
-        ...(head === undefined ? {} : { 'if-match': JSON.stringify(head) }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }),
@@ -97,83 +96,25 @@ beforeAll(async () => {
         labels: { en: 'Concept' },
         mappings: [],
         bases: [],
-        properties: ['skos:inScheme'],
-        facets: [],
-      },
-      'skos:ConceptScheme': {
-        iri: 'http://www.w3.org/2004/02/skos/core#ConceptScheme',
-        labels: { en: 'Concept Scheme' },
-        mappings: [],
-        bases: [],
         properties: [],
         facets: [],
       },
     },
-    properties: {
-      'skos:inScheme': {
-        iri: 'http://www.w3.org/2004/02/skos/core#inScheme',
-        labels: { en: 'In scheme' },
-        mappings: [],
-        datatype: 'wikibase-item',
-        multivalued: true,
-        qualifiers: [],
-        value: { type: 'string', pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' },
-        targets: ['skos:ConceptScheme'],
-      },
-    },
+    properties: {},
   };
   await bootstrapRelease(db.pool, release);
   await setupContent(db.pool);
-  const schemeId = (
-    await call(
-      'POST',
-      '/v1/subjects',
-      people.staff,
-      { type: 'skos:ConceptScheme', labels: { en: 'Erasure scheme' } },
-      201,
-    )
-  ).subject.id;
+  const origin = 'http://kernel.test';
+  await grantNativeCreationAuthority(kernel, people.staff, people.staff.accountId, origin);
   subjectId = (
-    await call(
-      'POST',
-      '/v1/subjects',
-      people.staff,
-      {
-        type: 'skos:Concept',
-        labels: { en: 'Erasure subject' },
-        statements: {
-          'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: schemeId } }],
-        },
-      },
-      201,
-    )
+    await call('POST', '/v1/subjects', people.staff, { type: 'skos:Concept', labels: { en: 'Erasure subject' } }, 201)
   ).subject.id;
-  const realm = (
-    await call(
-      'POST',
-      '/v1/realms',
-      people.staff,
-      {
-
-        title: 'Erasure realm',
-        visibility: 'public',
-        contextId: GLOBAL_CONTEXT,
-      },
-      201,
-    )
-  ).realm;
+  const place = await provisionNativeDiscussionPlace(kernel, db.pool, people.staff, {
+    origin,
+    label: 'Reaction erasure',
+  });
+  placeId = place.realmId;
   await settle();
-  await call('PUT', `/v1/realms/${realm.realmId}/boardScheme`, people.staff, { schemeId }, 200, realm.headRevisionId);
-  await settle();
-  boardId = (
-    await call(
-      'POST',
-      `/v1/realms/${realm.realmId}/audiences`,
-      people.staff,
-      { conceptId: subjectId, title: 'Erasure board', visibility: 'published', purpose: 'discussion' },
-      201,
-    )
-  ).board.id;
 }, 360000);
 
 afterAll(async () => {
@@ -191,7 +132,7 @@ async function thread() {
       '/v1/threads',
       people.staff,
       {
-        boardId,
+        placeId,
         title: 'Retained target',
         visibility: 'published',
         body: fromPlainText('Retained contribution'),
@@ -229,9 +170,7 @@ async function settle() {
         },
       });
       if (batch.status !== 'read') throw new Error('Effects partition unavailable');
-      const links = await linkProjection(db.pool).run(row.partition_no);
-      if (links.status !== 'read') throw new Error('Semantic links partition unavailable');
-      advanced = advanced || batch.envelopes > 0 || links.envelopes > 0;
+      advanced = advanced || batch.envelopes > 0;
     }
     if (!advanced) {
       for (const row of rows) await drainEffects(db.pool, row.partition_no);

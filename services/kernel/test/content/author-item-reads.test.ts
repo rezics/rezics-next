@@ -7,7 +7,6 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { decodeCursor, encodeCursor } from '../../src/tokens/cursor.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import {
@@ -318,7 +317,6 @@ test('author routes return board summaries and reply entries newest first with s
   for (const list of ['threads', 'posts']) {
     const page = await get(path(newId(authorRoute), list));
     expect(page).toEqual({ status: 200, body: { [list]: [], next: null } });
-    expect(openApiDocument(app).paths[`/v1/accounts/{accountId}/${list}`]?.get).toBeDefined();
   }
   await db.admin.query(
     "UPDATE content.post SET availability='erased',security_revision=2 WHERE route=$1 AND post_id=$2",

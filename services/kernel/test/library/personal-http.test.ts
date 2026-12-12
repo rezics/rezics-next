@@ -7,7 +7,7 @@ import { createAccess } from '../../src/access/index.ts';
 import { readAccount } from '../../src/access/account-data.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import * as collections from '../../src/library/collection-store.ts';
 import { bindCommandHistoryEvidence } from '../../src/history/application/index.ts';
 import { ACCOUNT_ROLE_BITS } from '../../src/history/contract/contracts.ts';
@@ -199,7 +199,7 @@ afterAll(async () => {
 });
 
 test('personal routes mount once and declare their gate in OpenAPI', () => {
-  const document = openApiDocument(app);
+  const document = committedOpenApi();
   const expected = {
     '/v1/libraryEntries': ['get'],
     '/v1/libraryEntries/{subjectId}': ['get', 'put', 'delete'],

@@ -1,7 +1,9 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { toOpenAPISchema, withHeaders } from '@elysia/openapi';
 import { Elysia, t } from 'elysia';
-import { resolve } from 'node:path';
+import { parseExposure } from '../src/access/gates/declaration.ts';
+import { MAX_BODY_LIMIT } from '../src/http/body.ts';
+import { expectClaimReview } from './community/realm-claim-review-openapi.ts';
 import type { OpenAPIV3_1 } from 'openapi-types';
 import { CONTRACT, kernelContract } from '../scripts/openapi.ts';
 import { createPool } from '../src/database/pool.ts';
@@ -212,51 +214,179 @@ test('the document is OpenAPI 3.1 with the bearer scheme and stable text', () =>
   expect(Object.keys(JSON.parse(text))).toEqual(['components', 'info', 'openapi', 'paths']);
 });
 
-test('the committed contract is the document generated from the kernel app', async () => {
-  expect(CONTRACT).toBe(resolve(import.meta.dir, '../../../contracts/openapi.json'));
-  const committed = await Bun.file(CONTRACT)
-    .text()
-    .catch(() => '');
-  const generated = await kernelContract();
-  if (committed !== generated)
-    throw new Error('contracts/openapi.json is stale; run `bun run --cwd services/kernel openapi`');
-
-  const { paths } = JSON.parse(generated);
-  for (const operation of [paths['/v1/copies'].post, paths['/v1/copies/{copyId}'].patch]) {
-    const fields = operation.requestBody.content['application/json'].schema.properties;
-    const values = [...COPY_CONDITION_CHOICES.map(({ id }) => id), null];
-    expect(fields.mediaCondition.enum).toEqual(values);
-    expect(fields.packagingCondition.enum).toEqual(values);
-  }
-});
-
-test('definitions.import publishes the mounted catalogue import contract', async () => {
-  const imported = JSON.parse(await kernelContract()).paths['/v1/definitions/imports']?.post;
-  expect(imported).toMatchObject({
-    operationId: 'definitions.import',
-    'x-action': 'definitions:publish',
-    'x-exposure': 'gate:definition_publication',
-    'x-rate-limit': { family: 'write', units: 1 },
-    'x-resource-types': ['semantic.context'],
-    security: [{ bearerAuth: [] }],
+describe('mounted Kernel OpenAPI', () => {
+  let generated: string;
+  let paths: Record<string, any>;
+  let operations: Record<string, unknown>[];
+  beforeAll(async () => {
+    generated = await kernelContract();
+    paths = JSON.parse(generated).paths;
+    operations = Object.values(paths).flatMap((path) => Object.values<Record<string, unknown>>(path));
   });
-  expect(typeof imported['x-body-limit']).toBe('number');
-  expect(imported.requestBody).toMatchObject({
-    required: true,
-    content: {
-      'application/json': {
-        schema: { type: 'object', additionalProperties: false, required: ['document'] },
+
+  test('the committed contract is the document generated from the kernel app', async () => {
+    if ((await Bun.file(CONTRACT).text()) !== generated)
+      throw new Error('contracts/openapi.json is stale; run `bun run --cwd services/kernel openapi`');
+  });
+
+  test('every published operation declares its exposure', () => {
+    const exposures = new Set(
+      operations.map((operation) => {
+        const exposure = parseExposure(operation);
+        return exposure.kind === 'public' ? 'public' : exposure.group;
+      }),
+    );
+    for (const group of ['public', 'personal_library', 'reading_progress', 'collections', 'agent_verification'])
+      expect(exposures).toContain(group);
+  });
+
+  test('Kernel publishes bounded and authority-aware Realm claim review contracts', () => expectClaimReview(paths));
+
+  test('both copy writes publish all allowed conditions', () => {
+    for (const operation of [paths['/v1/copies'].post, paths['/v1/copies/{copyId}'].patch]) {
+      const fields = operation.requestBody.content['application/json'].schema.properties;
+      const values = [...COPY_CONDITION_CHOICES.map(({ id }) => id), null];
+      expect(fields.mediaCondition.enum).toEqual(values);
+      expect(fields.packagingCondition.enum).toEqual(values);
+    }
+  });
+
+  test('definitions.import publishes the mounted catalogue import contract', () => {
+    const imported = paths['/v1/definitions/imports']?.post;
+    expect(imported).toMatchObject({
+      operationId: 'definitions.import',
+      'x-action': 'definitions:publish',
+      'x-exposure': 'gate:definition_publication',
+      'x-rate-limit': { family: 'write', units: 1 },
+      'x-resource-types': ['semantic.context'],
+      security: [{ bearerAuth: [] }],
+    });
+    expect(typeof imported['x-body-limit']).toBe('number');
+    expect(imported.requestBody).toMatchObject({
+      required: true,
+      content: {
+        'application/json': {
+          schema: { type: 'object', additionalProperties: false, required: ['document'] },
+        },
       },
-    },
+    });
+    expect(Object.keys(imported.requestBody.content['application/json'].schema.properties).sort()).toEqual([
+      'context',
+      'document',
+      'expected_head',
+    ]);
+    expect(Object.keys(imported.responses).sort()).toEqual(['200', '400', '401', '403', '404', '503']);
+    const operations = imported.responses['200'].content['application/json'].schema.properties.operations;
+    expect(operations).toMatchObject({ additionalProperties: false, type: 'object' });
+    expect(operations.properties.grant.const).toBe('definition_publication');
+    expect([...operations.required].sort()).toEqual(['activate', 'admitted', 'build', 'grant', 'publish']);
   });
-  expect(Object.keys(imported.requestBody.content['application/json'].schema.properties).sort()).toEqual([
-    'context',
-    'document',
-    'expected_head',
-  ]);
-  expect(Object.keys(imported.responses).sort()).toEqual(['200', '400', '401', '403', '404', '503']);
-  const operations = imported.responses['200'].content['application/json'].schema.properties.operations;
-  expect(operations).toMatchObject({ additionalProperties: false, type: 'object' });
-  expect(operations.properties.grant.const).toBe('definition_publication');
-  expect([...operations.required].sort()).toEqual(['activate', 'admitted', 'build', 'grant', 'publish']);
+
+  test('the actual kernel generation caller retains closed subject and typed JSON request schemas', () => {
+    const subject = paths['/v1/subjects'].post.requestBody.content;
+    expect(Object.keys(subject)).toEqual(['application/json']);
+    expect(subject['application/json'].schema).toEqual({
+      type: 'object',
+      additionalProperties: false,
+      required: ['type', 'labels'],
+      properties: {
+        type: { type: 'string' },
+        labels: { type: 'object', patternProperties: { '^.*$': {} } },
+        descriptions: { type: 'object', patternProperties: { '^.*$': {} } },
+        aliases: { type: 'object', patternProperties: { '^.*$': {} } },
+        statements: { type: 'object', patternProperties: { '^.*$': {} } },
+      },
+    });
+    const search = paths['/v1/subjects:search'].post.requestBody.content['application/json'].schema;
+    expect(search).toMatchObject({ additionalProperties: false, properties: { limit: { type: 'integer' } } });
+    expect(paths['/v1/definitions/releases'].post['x-body-limit']).toBe(MAX_BODY_LIMIT());
+    const record = operations.find((operation) => operation.operationId === 'progress_session.record');
+    const continued = operations.find((operation) => operation.operationId === 'library_continue.list');
+    const feed = operations.find((operation) => operation.operationId === 'feed_item.list');
+    expect(record).toMatchObject({
+      'x-action': 'progress_session:update',
+      'x-exposure': 'gate:reading_progress',
+      security: [{ bearerAuth: [] }],
+      'x-rate-limit': { family: 'write', units: 1 },
+    });
+    expect(continued).toMatchObject({
+      'x-action': 'library_entry:list',
+      'x-exposure': 'gate:personal_library',
+      security: [{ bearerAuth: [] }],
+    });
+    expect(feed).toMatchObject({
+      'x-action': 'feed_item:list',
+      'x-exposure': 'public',
+      security: [{}, { bearerAuth: [] }],
+    });
+  });
+
+  test('the mounted Kernel publishes closed review and immediate-parent context without losing reaction fields', () => {
+    expect(paths['/v1/libraryShelfScorePreparation'].post.operationId).toBe('library_shelf_score.prepare');
+    const page = paths['/v1/feedItems'].get.responses['200'].content['application/json'].schema;
+    const variant = (schema: any, state: string) => {
+      const match = schema.anyOf.find((entry: any) => entry.properties?.state?.const === state);
+      if (!match) throw new Error(`Missing feed variant for state ${state}`);
+      return match;
+    };
+    const state = (schema: any, name: string) => variant(schema, name).properties;
+    const personal = page.properties.viewerPersonalActions;
+    const current = variant(personal, 'current');
+    const rows = current.properties.rows;
+    expect(current.additionalProperties).toBe(false);
+    expect(rows.maxItems).toBe(100);
+    expect(state(rows.items.properties.actions, 'current').allowed.type).toBe('array');
+    expect(state(personal, 'unavailable').reason.enum).toContain('response_limit');
+    const variants = page.properties.feedItems.items.anyOf.map((schema: any) => schema.properties);
+    const collection = variants.find(
+      (variant: any) => variant.source.const === 'discovery' && variant.key.properties.kind.const === 'collection',
+    ).summary;
+    expect(collection.required).toContain('card');
+    const cards = collection.properties.card.anyOf;
+    expect(cards.map((card: any) => card.properties.membershipKind.const).sort()).toEqual(['curated', 'dynamic']);
+    for (const card of cards) {
+      expect(card.required).toContain('curator');
+      expect(card.required).toContain('preview');
+      expect(state(card.properties.curator, 'available')).toHaveProperty('destination');
+      expect(state(card.properties.preview, 'available')).toHaveProperty('partial');
+    }
+    const continued = variants.find((variant: any) => variant.source.const === 'continue').continue;
+    const libraryContinue = paths['/v1/libraryContinue'].get.responses['200'].content['application/json'].schema;
+    expect(continued).toEqual(libraryContinue.properties.subjects.items);
+    const subject = variants.filter((variant: any) => variant.summary.properties.subjectReactions);
+    expect(subject).toHaveLength(3);
+    for (const { summary } of subject) {
+      const projection = summary.properties.subjectReactions;
+      const counts = state(projection.properties.counts, 'available');
+      expect(projection.additionalProperties).toBe(false);
+      expect(projection.properties.target.properties.targetKind.const).toBe('subject');
+      expect(projection.properties.target.properties.targetId.format).toBe('uuid');
+      expect(Object.keys(counts.values.properties).sort()).toEqual(['insightful', 'laugh', 'like', 'love', 'sad']);
+      expect(projection.properties).toHaveProperty('viewer');
+    }
+    const content = variants.filter((variant: any) => variant.summary.properties.reviewContext);
+    const byKind = new Map<string, any>(content.map((variant: any) => [variant.key.properties.kind.const, variant]));
+    expect(content).toHaveLength(3);
+    expect(byKind.get('review').source.const).toBe('discovery');
+    for (const kind of ['thread', 'post']) expect(byKind.get(kind).source.const).toBe('following');
+    for (const { summary } of content) {
+      expect(summary.additionalProperties).toBe(false);
+      expect(summary.properties.reviewContext.additionalProperties).toBe(false);
+      expect(Object.keys(summary.properties)).toContain('viewerReaction');
+      expect(Object.keys(summary.properties)).toContain('reactions');
+    }
+    const review = byKind.get('review').summary.properties.reviewContext.properties;
+    const citation = review.citation.anyOf.find((entry: any) => entry.properties?.question).properties;
+    expect(citation.question.properties.revision.minimum).toBe(1);
+    expect(citation.units.type).toBe('integer');
+    expect(citation.voteRevision.minimum).toBe(1);
+    const contexts = byKind.get('post').summary.properties.parentContext.anyOf;
+    const parent = contexts.find((entry: any) => entry.properties.kind.const === 'reply').properties.parent;
+    const available = state(parent, 'available');
+    expect(available.excerpt.maxLength).toBe(160);
+    expect(available.revisionId.format).toBe('uuid');
+    for (const field of ['author', 'language', 'spoiler']) expect(available).toHaveProperty(field);
+    expect(Object.keys(state(parent, 'removed')).sort()).toEqual(['id', 'state']);
+    expect(Object.keys(state(parent, 'withheld'))).toEqual(['state']);
+  });
 });

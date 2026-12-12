@@ -3,7 +3,7 @@ import type { Kernel as ClientKernel } from '@rezics/client';
 import { Value } from 'typebox/value';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -26,7 +26,7 @@ const preciseResponse: Equal<Feed['response'][200], { subjectPages: ExpectedPage
 
 test('the subject page feed has a precise public HTTP contract', () => {
   expect([preciseQuery, preciseResponse]).toEqual([true, true]);
-  const operation = openApiDocument(kernel).paths['/v1/subject-pages']?.get;
+  const operation = committedOpenApi().paths['/v1/subject-pages']?.get;
   expect(operation).toMatchObject({
     operationId: 'subject_pages.list',
     'x-exposure': 'public',

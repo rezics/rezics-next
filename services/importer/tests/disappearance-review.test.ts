@@ -1,6 +1,5 @@
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
-import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { runImportCli } from '../src/cli.ts';
@@ -8,56 +7,10 @@ import {
   parseDisappearanceReviewArgs,
   runDisappearanceReviewCli,
 } from '../src/ops/planning/disappearance-review-cli.ts';
-import { RunStore, type Run, type SourceProjection } from '../src/runtime/run-store.ts';
+import { RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
+import { sealIgnored, stagedForReview, temporaryState } from './support/run-captures.ts';
 
 const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
-
-function digest(seed: string): string {
-  return createHash('sha256').update(seed).digest('hex');
-}
-
-function temporaryState() {
-  mkdirSync(temporaryRoot, { recursive: true });
-  const directory = mkdtempSync(join(temporaryRoot, 'disappearance-review-'));
-  const path = join(directory, 'state.sqlite');
-  const store = new RunStore<SourceProjection>(path, { projectionMode: 'source-record' });
-  return {
-    directory,
-    path,
-    store,
-    close() {
-      store.close();
-      rmSync(directory, { recursive: true, force: true });
-    },
-  };
-}
-
-function staged(source: string, key: string, kind: SourceProjection['sourceKind'] = 'wikidata') {
-  return {
-    row: {
-      source,
-      recordKey: key,
-      recordRevision: 'revision-1',
-      digest: digest(`${source}:${key}`),
-      converter_revision: 'test@1',
-      state: 'present' as const,
-    },
-    projection: { sourceKind: kind, normalizedRecord: { id: key } },
-  };
-}
-
-function complete(store: RunStore<SourceProjection>, run: Run, keys: string[]): void {
-  expect(store.seal(run, { complete: true }).status).toBe('ready');
-  for (const key of keys) {
-    store.classify(run, key, { commands: [] });
-    store.acknowledgeNoEffects(run, key, { reason: 'no-owned-candidates' });
-  }
-  while (true) {
-    const result = store.finalize(run, 100);
-    if (result === 'complete') return;
-    if (result === 'incomplete') throw new Error('Generation could not finalize');
-  }
-}
 
 function stopHalf(
   store: RunStore<SourceProjection>,
@@ -67,11 +20,12 @@ function stopHalf(
 ) {
   const baseline = store.begin(source);
   if (baseline === 'busy') throw new Error('baseline');
-  for (const key of keys) store.stage(baseline, staged(source, key, kind));
-  complete(store, baseline, keys);
+  for (const key of keys) store.stage(baseline, stagedForReview(source, key, kind));
+  sealIgnored(store, baseline, keys);
   const stopped = store.begin(source);
   if (stopped === 'busy') throw new Error('stopped');
-  for (const key of keys.slice(0, Math.ceil(keys.length * 0.6))) store.stage(stopped, staged(source, key, kind));
+  for (const key of keys.slice(0, Math.ceil(keys.length * 0.6)))
+    store.stage(stopped, stagedForReview(source, key, kind));
   expect(store.seal(stopped, { complete: true }).status).toBe('mass-disappearance');
   return { baseline: baseline.id, stopped: stopped.id };
 }
@@ -109,7 +63,7 @@ test('disappearance-review help is self-contained and rejects every import-only 
 });
 
 test('an operator pages exact missing identities, repairs locally, and is handed ordinary import', async () => {
-  const fixture = temporaryState();
+  const fixture = temporaryState('disappearance-review-');
   try {
     const sources: Array<{
       source: string;
@@ -262,8 +216,8 @@ test('older unsupported schema and malformed input stay honest', async () => {
     const source = 'wikidata';
     const baseline = store.begin(source);
     if (baseline === 'busy') throw new Error('baseline');
-    store.stage(baseline, staged(source, 'Q1'));
-    complete(store, baseline, ['Q1']);
+    store.stage(baseline, stagedForReview(source, 'Q1'));
+    sealIgnored(store, baseline, ['Q1']);
     const invalid = store.begin(source);
     if (invalid === 'busy') throw new Error('invalid');
     expect(store.seal(invalid, { complete: false, reason: 'truncated' }).status).toBe('invalid-input');

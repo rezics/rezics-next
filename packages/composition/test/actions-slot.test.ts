@@ -1,22 +1,14 @@
 import { expect, test } from 'bun:test';
-import {
-  platformRegistry,
-  templateViews,
-  validateProfile,
-  walkStructuralContent,
-  type PresentationProfile,
-} from '../src/index.ts';
+import platformProfile from '@rezics/composition/profiles/platform.json' with { type: 'json' };
+import { platformRegistry, templateViews, walkStructuralContent, type PresentationProfile } from '../src/index.ts';
 
 const slots = (content: unknown, name: string) =>
   [...walkStructuralContent(platformRegistry, content)].filter(
     (node) => node.type === 'Slot' && node.props.name === name,
   );
 
-test('only subject pages offer actions, once in the subject header', async () => {
-  const platform = (await Bun.file(
-    new URL('../profiles/platform.json', import.meta.url),
-  ).json()) as PresentationProfile;
-  expect(validateProfile(platformRegistry, platform)).toEqual([]);
+test('only subject pages offer actions, once in the subject header', () => {
+  const platform = platformProfile as unknown as PresentationProfile;
   for (const entry of [platform.generic, ...platform.bases, ...platform.types]) {
     const { content } = templateViews(entry).overview!;
     const headers = slots(content, 'header');

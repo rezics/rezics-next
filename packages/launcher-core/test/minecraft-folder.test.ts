@@ -1,17 +1,17 @@
 import { afterEach, expect, test } from 'bun:test';
+import { fixtureDirectories } from './fixtures/directories.ts';
 import type { MinecraftFolderChoice, MinecraftFolderPreview, MinecraftSelection } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
-import { link, mkdir, mkdtemp, readFile, readdir, rm, symlink, truncate, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, readdir, rm, symlink, truncate, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { gzipSync } from 'node:zlib';
+import { levelSavedIn } from './fixtures/minecraft-level.ts';
 import { Instances } from '../src/instances.ts';
 import { MinecraftVersions } from '../src/minecraft-versions.ts';
 import { MinecraftFolders } from '../src/plugins/minecraft-folder.ts';
 import { prismSelection, profileSelection } from '../src/plugins/minecraft-folder-layout.ts';
 
-const scratch = fileURLToPath(new URL('../../../.temp/', import.meta.url));
-const roots: string[] = [];
+const directories = fixtureDirectories('mc-folder-');
+afterEach(directories.cleanup);
 const builtIn = { version: '1.21.1', loader: 'fabric', fabricVersion: '0.16.14' } as const;
 const vanilla = { version: '1.21.1', loader: 'vanilla' } as const;
 const signal = new AbortController().signal;
@@ -26,9 +26,7 @@ const prism = {
 };
 
 async function fixture() {
-  await mkdir(scratch, { recursive: true });
-  const root = await mkdtemp(join(scratch, 'mc-folder-'));
-  roots.push(root);
+  const root = await directories.create();
   const data = join(root, 'launcher');
   const source = join(root, 'Isolated game');
   const instances = new Instances(data);
@@ -41,21 +39,11 @@ async function fixture() {
   return { root, data, source, instances, folders, requests };
 }
 
-afterEach(async () => {
-  for (const root of roots.splice(0)) await rm(root, { force: true, recursive: true });
-});
-
 async function put(dir: string, path: string, data: string | Buffer) {
   const target = join(dir, path);
   await mkdir(dirname(target), { recursive: true });
   await writeFile(target, data);
   return target;
-}
-
-function level(version: string) {
-  const release = Buffer.from(version);
-  const header = Buffer.from('\x0a\x00\x00\x0a\x00\x04Data\x0a\x00\x07Version\x01\x00\x08Snapshot\x00\x08\x00\x04Name');
-  return gzipSync(Buffer.concat([header, Buffer.from([0, release.length]), release, Buffer.alloc(3)]));
 }
 
 function choice(
@@ -76,7 +64,7 @@ test('a Prism player reviews files offline and imports an isolated selection wit
   const game = join(source, '.minecraft');
   const metadata = await put(source, 'mmc-pack.json', JSON.stringify(prism));
   await put(source, 'instance.cfg', 'PreLaunchCommand=never-run');
-  await put(game, 'saves/Island/level.dat', level('1.21.1'));
+  await put(game, 'saves/Island/level.dat', levelSavedIn('1.21.1'));
   const region = Buffer.alloc(525410, 7);
   const original = await put(game, 'saves/Island/region/r.0.0.mca', region);
   await put(game, 'saves/Island/session.lock', 'lock');
@@ -84,7 +72,7 @@ test('a Prism player reviews files offline and imports an isolated selection wit
   await put(game, 'saves/Island/stats/player.json', '{"minecraft:cookie":1}');
   await put(game, 'saves/Island/data.json', '{"refreshToken":"do not copy"}');
   await put(game, 'saves/Island/start.bat', 'unused');
-  await put(game, 'saves/Other/level.dat', level('1.21.5'));
+  await put(game, 'saves/Other/level.dat', levelSavedIn('1.21.5'));
   await put(game, 'mods/alpha.jar', 'opaque mod');
   await put(game, 'mods/beta.jar.disabled', 'opaque disabled mod');
   await put(game, 'mods/evil.js', 'unused');
@@ -192,7 +180,7 @@ test('a version profile pins the exact metadata and same-length content before t
 
 test('manual matching requires an official exact release and fresh selection, with explicit consent for newer worlds', async () => {
   const { source, folders, requests, instances } = await fixture();
-  await put(source, 'saves/Island/level.dat', level('1.21.7'));
+  await put(source, 'saves/Island/level.dat', levelSavedIn('1.21.7'));
   const review = await folders.inspect(source, signal);
   expect(review.selection).toBeUndefined();
   const options = { ...choice(review), confirmNewerWorlds: true };

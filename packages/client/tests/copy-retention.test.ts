@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
-import { createKernelClient, SESSION_HEADER } from '../src/index.ts';
+import { recordingClient } from './recording-client.ts';
+import { SESSION_HEADER } from '../src/index.ts';
 
 test('copy clear carries its CAS guard and exact receipt into the typed Undo request', async () => {
   const copyId = '019a1b2c-3d4e-7f00-8a00-000000000001';
   const deletionId = '019a1b2c-3d4e-7f00-8a00-000000000002';
-  const sent: Request[] = [];
   const copy = {
     id: copyId,
     subjectId: '019a1b2c-3d4e-7f00-8a00-000000000003',
@@ -17,16 +17,16 @@ test('copy clear carries its CAS guard and exact receipt into the typed Undo req
     disposedOn: null,
     note: 'private edition',
   };
-  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    sent.push(new Request(input, init));
-    return sent.length === 1
-      ? new Response(null, {
-          status: 204,
-          headers: { 'Library-Copy-Deletion-Id': deletionId, 'Library-Copy-Deletion-Revision': '8' },
-        })
-      : Response.json({ copy });
-  }) as typeof fetch;
-  const client = createKernelClient('https://kernel.test', { fetch: fetcher, session: 'viewer' });
+  const { client, sent } = recordingClient(
+    [
+      new Response(null, {
+        status: 204,
+        headers: { 'Library-Copy-Deletion-Id': deletionId, 'Library-Copy-Deletion-Revision': '8' },
+      }),
+      Response.json({ copy }),
+    ],
+    { session: 'viewer' },
+  );
   const holding = client.copies({ copyId });
   const cleared = await holding.delete(undefined, {
     query: { revision: 7 },

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { resolve } from 'node:path';
+import { runtimeImports } from '../support/runtime-imports.ts';
 import { EVENT_TYPES, lookupEventType } from '../../src/events/catalogue.ts';
 import {
   SEARCH_IDENTITY_WRITER_CHANGED,
@@ -341,22 +341,10 @@ test('Search writer notification has exact empty data and no subject while comma
   }
 });
 
-test('registry and codecs have no database dependency anywhere in their runtime import graph', async () => {
-  const visited = new Set<string>();
-  const scanner = new Bun.Transpiler({ loader: 'ts' });
-  async function visit(file: string): Promise<void> {
-    if (visited.has(file)) return;
-    visited.add(file);
-    for (const dependency of scanner.scanImports(await Bun.file(file).text())) {
-      if (dependency.path === 'node:crypto') continue;
-      expect(dependency.path.startsWith('.')).toBe(true);
-      expect(dependency.path.endsWith('.ts')).toBe(true);
-      await visit(resolve(file, '..', dependency.path));
-    }
-  }
-  await visit(resolve(import.meta.dir, '../../src/history/contract/contracts.ts'));
-  await visit(resolve(import.meta.dir, '../../src/history/contract/locator.ts'));
-  expect([...visited].map((file) => file.split('/src/')[1]).sort()).toEqual([
+test('registry and codecs have no database dependency anywhere in their runtime import graph', () => {
+  const { files, external } = runtimeImports(['history/contract/contracts.ts', 'history/contract/locator.ts']);
+  expect([...external].filter((path) => path !== 'node:crypto')).toEqual([]);
+  expect([...files].sort()).toEqual([
     'history/contract/contracts.ts',
     'history/contract/locator.ts',
     'route/contract.ts',

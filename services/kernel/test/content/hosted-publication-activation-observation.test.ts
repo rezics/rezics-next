@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
-import type { Pool } from 'pg';
 import type { AccountActor } from '../../src/request/access.ts';
 import * as activationEligibility from '../../src/content/hosted-publication-point-eligibility.ts';
 import {
@@ -11,7 +10,7 @@ import {
 import { issueRevisionDisclosure } from '../../src/content/revision-disclosure.ts';
 import type { HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
 import { routeOf } from '../../src/route/route.ts';
-import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
+import { hostedChaptersFixture, hostedCommandContext as commandContext } from './support/hosted-chapters-fixture.ts';
 import type { ContentCredential } from './support/system.ts';
 
 setDefaultTimeout(360_000);
@@ -26,12 +25,6 @@ afterAll(async () => {
   await f?.close();
 });
 
-const commandContext = () => ({
-  idempotencyKey: crypto.randomUUID(),
-  deadline: Date.now() + 120_000,
-  requestId: crypto.randomUUID(),
-});
-
 async function nativeRequest<T, Context extends { deadline: number }>(
   credential: ContentCredential,
   deps: HostedPublicationActivationDependencies,
@@ -43,16 +36,6 @@ async function nativeRequest<T, Context extends { deadline: number }>(
     deadline: context.deadline,
   });
   return operation(actor, context);
-}
-
-function dependencies(pool: Pool) {
-  return {
-    pool,
-    access: f.native.system.access,
-    tokens: f.native.system.tokenKeys,
-    routeKey: f.native.system.routeKey,
-    clock: () => new Date(),
-  } satisfies HostedPublicationActivationDependencies;
 }
 
 function startActivation(deps: HostedPublicationActivationDependencies, catalogueId: string, stageId: string) {
@@ -147,7 +130,7 @@ test('target observations run outside command checkout and stale pages cannot ad
     target,
   }));
   const revised = await f.native.command(`${path}:revise`, { expectedRevisionId: initial.revisionId, placements }, 200);
-  const deps = dependencies(f.native.pool);
+  const deps = f.commandDependencies();
   for (const target of ranked) {
     const context = commandContext();
     await nativeRequest(f.native.author, deps, context, (actor, request) =>

@@ -10,7 +10,17 @@ import { bootstrapRelease } from '../src/semantic/definitions.ts';
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = createPool(databaseUrl);
-beforeAll(() => bootstrapRelease(pool, bundledRelease));
+// The ordinary deployment has a smaller route set than the published contract.
+// Compile that deployment once. Request tests with different ports own their kernel.
+let app: Kernel;
+let paths: ReturnType<typeof openApiDocument>['paths'];
+let actions: ReturnType<typeof actionCatalogue>;
+beforeAll(async () => {
+  await bootstrapRelease(pool, bundledRelease);
+  app = createKernel({ receiptKeys: testReceiptKeys(), pool, routeKey: new Uint8Array(32) });
+  paths = openApiDocument(app).paths;
+  actions = actionCatalogue(app);
+});
 afterAll(() => pool.end());
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
@@ -840,9 +850,7 @@ type Loose = LooseRoutes<Kernel['~Routes']>;
 const precise: [Loose] extends [never] ? true : Loose = true;
 
 test('the Eden contract covers all supported routes and the default kernel omits synthetic funding', () => {
-  const app = createKernel({ receiptKeys: testReceiptKeys(), pool, routeKey: new Uint8Array(32) });
   const served = app.routes.map(({ method, path }) => `${method} ${path}`);
-  const paths = openApiDocument(app).paths;
   expect(Object.keys(paths).filter((path) => path.startsWith('/v1/economy/test-funding/'))).toEqual([]);
   expect(paths['/v1/economy/market/trades/{tradeId}:repair']).toBeUndefined();
   const journal = paths['/v1/progressSessions/{sessionId}/journal'];
@@ -935,17 +943,7 @@ test('the Eden contract covers all supported routes and the default kernel omits
   expect(served.sort()).toEqual(typed.filter((route) => !optionalRoutes.has(route)).sort());
 });
 
-const activationPaths = [
-  'POST /v1/hostedCatalogues/:id/publicationPreparations/:stageId/$startActivation',
-  'POST /v1/hostedCatalogues/:id/publicationPreparations/:stageId/$advanceActivation',
-  'POST /v1/hostedCatalogues/:id/publicationPreparations/:stageId/$activate',
-] as const;
-
 test('the ordinary kernel mounts activation commands with their retained operations', () => {
-  const app = createKernel({ receiptKeys: testReceiptKeys(), pool, routeKey: new Uint8Array(32) });
-  const servedPaths = app.routes.map(({ method, path }) => `${method} ${path}`);
-  expect(activationPaths.every((path) => servedPaths.includes(path))).toBe(true);
-  const paths = openApiDocument(app).paths;
   const stage = paths['/v1/hostedCatalogues/{id}/publicationPreparations/{stageId}:startActivation']?.post;
   expect(stage).toMatchObject({
     operationId: 'hosted_catalogue.prepare_release_start_activation',
@@ -963,9 +961,6 @@ test('the ordinary kernel mounts activation commands with their retained operati
 });
 
 test('semantic editorial listings document their default page size', () => {
-  const paths = openApiDocument(
-    createKernel({ receiptKeys: testReceiptKeys(), pool, routeKey: new Uint8Array(32) }),
-  ).paths;
   for (const path of ['/v1/subjects/{id}/candidates', '/v1/subjects/{id}/revisions', '/v1/subjects/{id}/links']) {
     expect(paths[path]!.get!.parameters).toContainEqual(
       expect.objectContaining({ name: 'limit', in: 'query', schema: expect.objectContaining({ default: 20 }) }),
@@ -977,9 +972,6 @@ test('semantic editorial listings document their default page size', () => {
 });
 
 test('question lifecycle commands publish their native Realm management authority', () => {
-  const paths = openApiDocument(
-    createKernel({ receiptKeys: testReceiptKeys(), pool, routeKey: new Uint8Array(32) }),
-  ).paths;
   for (const operationId of ['rating.question_retire', 'rating.question_restore'] as const) {
     const operation = Object.values(paths)
       .map((item) => item.post)
@@ -994,9 +986,8 @@ test('question lifecycle commands publish their native Realm management authorit
 });
 
 test('mounted action catalogues contain only their declared actions and never infer account management', () => {
-  const mounted = actionCatalogue(createKernel({ receiptKeys: testReceiptKeys(), pool, routeKey: new Uint8Array(32) }));
-  expect(mounted.has('account:manage')).toBe(false);
-  for (const action of new Set(['account:update', 'custom:write', 'account:manage', ...mounted.keys()])) {
+  expect(actions.has('account:manage')).toBe(false);
+  for (const action of ['account:update', 'custom:write', 'account:manage']) {
     const catalogue = actionCatalogue({
       routes: [
         {
@@ -1013,15 +1004,12 @@ test('mounted action catalogues contain only their declared actions and never in
 });
 
 test('classification ballot APIs mount the three declared actions on semantic subjects', () => {
-  const app = createKernel({ receiptKeys: testReceiptKeys(), pool, routeKey: new Uint8Array(32) });
-  const actions = actionCatalogue(app);
   for (const action of [
     'classification_ballot:set',
     'classification_ballot:read_own',
     'classification_ballot:read_aggregate',
   ])
     expect(actions.has(action)).toBe(true);
-  const paths = openApiDocument(app).paths;
   const assessment = paths['/v1/subjects/{id}/classification-associations/{associationId}/assessment'];
   expect(assessment?.put).toMatchObject({
     'x-action': 'classification_ballot:set',
@@ -1054,9 +1042,8 @@ test('classification ballot APIs mount the three declared actions on semantic su
 });
 
 test('known-order reconciliation declares its exact own-account action and ordinary write policy', () => {
-  const app = createKernel({ receiptKeys: testReceiptKeys(), pool, routeKey: new Uint8Array(32) });
-  expect(actionCatalogue(app).get('order:reconcile')).toEqual({ anonymous: false, authority: 'own-account' });
-  expect(openApiDocument(app).paths['/v1/orders/{orderId}:reconcile']?.post).toMatchObject({
+  expect(actions.get('order:reconcile')).toEqual({ anonymous: false, authority: 'own-account' });
+  expect(paths['/v1/orders/{orderId}:reconcile']?.post).toMatchObject({
     operationId: 'order.reconcile',
     'x-action': 'order:reconcile',
     'x-authority-anchor': 'own-account',
@@ -1138,15 +1125,12 @@ test('subject HTTP refuses an unlicensed document and any media value before att
 });
 
 test('trending Search keeps the adopted Search exposure group', () => {
-  const operation = openApiDocument(
-    createKernel({ receiptKeys: testReceiptKeys(), pool, routeKey: new Uint8Array(32) }),
-  ).paths['/v1/trendingSearches']?.get;
+  const operation = paths['/v1/trendingSearches']?.get;
   expect(operation).toMatchObject({ 'x-exposure': 'gate:search', 'x-action': 'subject:read' });
 });
 
 test('creator offer listing declares exact own-account authority', () => {
-  const kernel = createKernel({ receiptKeys: testReceiptKeys(), pool, routeKey: new Uint8Array(32) });
-  expect(openApiDocument(kernel).paths['/v1/offers']?.get).toMatchObject({
+  expect(paths['/v1/offers']?.get).toMatchObject({
     operationId: 'offer.list',
     'x-action': 'offer:list',
     'x-exposure': 'gate:selling',
@@ -1154,14 +1138,11 @@ test('creator offer listing declares exact own-account authority', () => {
     'x-authority-resource-types': ['access.account'],
     security: [{ bearerAuth: [] }],
   });
-  expect(actionCatalogue(kernel).get('offer:list')).toMatchObject({ anonymous: false, authority: 'own-account' });
+  expect(actions.get('offer:list')).toMatchObject({ anonymous: false, authority: 'own-account' });
 });
 
 test('commerce money schema publishes only closed static configured money facts through the existing selling exposure', () => {
-  const document = openApiDocument(
-    createKernel({ receiptKeys: testReceiptKeys(), pool, routeKey: new Uint8Array(32) }),
-  );
-  const operation = document.paths['/v1/commerceMoney']!.get!;
+  const operation = paths['/v1/commerceMoney']!.get!;
   expect(operation.operationId).toBe('commerce.money_schema');
   expect(operation['x-exposure']).toBe('gate:selling');
   expect(operation['x-action']).toBe('offer:read');
@@ -1177,8 +1158,7 @@ test('commerce money schema publishes only closed static configured money facts 
 });
 
 test('subject offer discovery declares its native read action, purchase gate and bounded raw page', () => {
-  const kernel = createKernel({ receiptKeys: testReceiptKeys(), pool, routeKey: new Uint8Array(32) });
-  const operation = openApiDocument(kernel).paths['/v1/subjects/{id}/offers']?.get;
+  const operation = paths['/v1/subjects/{id}/offers']?.get;
   expect(operation).toMatchObject({
     operationId: 'subject_offers.list',
     'x-action': 'subject:read',

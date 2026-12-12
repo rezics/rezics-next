@@ -10,12 +10,14 @@ import {
 
 test('the reader shares its extension schema but decodes each body and mark independently', () => {
   const reference = getSchema(documentReadingExtensions);
+  // One post and twenty replies share a schema, with distinct marks and content.
   const bodies = Array.from({ length: 21 }, (_, index) => {
+    const mark = index % 2 ? 'italic' : 'bold';
     const content = [
       {
         type: 'paragraph',
         attrs: { id: 'block-' + index, lang: 'fr' },
-        content: [{ type: 'text', text: 'Row ' + index, marks: [{ type: 'bold' }] }],
+        content: [{ type: 'text', text: 'Row ' + index, marks: [{ type: mark }] }],
       },
     ];
     const body = documentReadingNode(content);
@@ -43,7 +45,6 @@ test('the blocks editor exposes draggable top-level units and keeps parsing cont
 
   const paragraph = schema.nodes.paragraph!.createAndFill()!;
   const paragraphDOM = paragraph.type.spec.toDOM?.(paragraph);
-  expect(Array.isArray(paragraphDOM)).toBe(true);
   const attributes = Array.isArray(paragraphDOM) ? paragraphDOM[1] : undefined;
   expect(attributes).toMatchObject({ draggable: 'true' });
 

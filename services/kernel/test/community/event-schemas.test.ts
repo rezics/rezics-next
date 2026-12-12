@@ -1,23 +1,16 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { createAuthService } from '@rezics/auth';
 import { fromPlainText } from '@rezics/document';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { exportJWK, generateKeyPair } from 'jose';
 import { Pool } from 'pg';
 import { Value } from 'typebox/value';
-import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
-import type { AccountActor } from '../../src/request/access.ts';
-import { trustedAccessPorts } from '../support/trusted-access.ts';
-import { dropTestDatabase } from '../support/drop-test-database.ts';
 
 // The focused acceptance command also runs from the repository root.
 await import('reylo/register');
-const { productionActions } = await import('../support/production-actions.ts');
+const { realmActors } = await import('./support/realm-actors.ts');
 const { createPool } = await import('../../src/database/pool.ts');
 const { configureTestReceiptKeys } = await import('../support/receipt-keys.ts');
 const { readAccount } = await import('../../src/access/account-data.ts');
-const { createAccess } = await import('../../src/access/index.ts');
 const { createRealmMembership } = await import('../../src/community/membership.ts');
 const { publish, reject, withdraw } = await import('../../src/community/publication.ts');
 const { createRealm, updateRealm } = await import('../../src/community/realm.ts');
@@ -31,8 +24,6 @@ const { createSubject, subjectTarget } = await import('../../src/semantic/subjec
 
 const routeKey = new Uint8Array(32).fill(37);
 const root = { route: 0, id: GLOBAL_CONTEXT };
-const issuer = 'https://community-events.auth.test';
-const audience = 'https://community-events.api.test';
 const mounted = [
   'access:grant',
   'board:create',
@@ -78,120 +69,6 @@ const key = () => randomUUID();
 const context = () => ({ idempotencyKey: key(), deadline: Date.now() + 90_000 });
 const request = () => ({ ...context(), requestId: key() });
 
-type Fixture = {
-  access: ReturnType<typeof createAccess>;
-  actor: AccountActor;
-  grant: (id: string, target: { route: number; id: string }, action: string) => Promise<void>;
-  close: () => Promise<void>;
-};
-
-async function fixture(kernel: ReturnType<typeof createPool>, admin: Pool): Promise<Fixture> {
-  const url = new URL(process.env.DATABASE_URL!);
-  const database = `event_schema_auth_${process.pid}`;
-  await dropTestDatabase(admin, database);
-  await admin.query(`CREATE DATABASE ${database}`);
-  url.pathname = `/${database}`;
-  migrateAuth(url.href);
-  const authPool = new Pool({ connectionString: url.href });
-  const signingKey = {
-    ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-    kid: 'community-events',
-  };
-  const accountId = newId(0x1234);
-  const password = 'community event schema password with enough entropy';
-  const auth = await createAuthService({
-    database: authPool,
-    issuer,
-    audience,
-    secret: 'community-event-schema-secret-32-bytes',
-    signing: { activeKid: signingKey.kid, privateKeys: [signingKey] },
-    trustedAccess: trustedAccessPorts({
-      async readAccount(id) {
-        const row = await readAccount(admin, routeOf(id)!, id);
-        return (
-          row && {
-            accountId: row.accountId,
-            kind: row.kind,
-            state: row.state,
-            authnEpoch: Number(row.minimumAuthnEpoch),
-            automated: false,
-          }
-        );
-      },
-      async authorizeProvisioning(reference) {
-        if (reference !== accountId) throw new Error('Unknown fixture provisioning reference');
-        return { accountId: reference };
-      },
-    }),
-  });
-  await auth.internal.registerClient({ clientId: 'community-events', firstParty: true, scopes: mounted });
-  const access = createAccess({
-    actions: productionActions(),
-    auth: {
-      issuer,
-      audience,
-      jwksUrl: `${issuer}/.well-known/jwks.json`,
-      fetch: async (input, init) => auth.handler(new Request(input, init)),
-    },
-  });
-  await admin.query(
-    "INSERT INTO access.account (route, account_id, kind, state, transaction_id) VALUES ($1,$2,'actor','pending',$2)",
-    [routeOf(accountId), accountId],
-  );
-  await auth.internal.provisionPassword({
-    authorization: accountId,
-    email: `${accountId}@community-events.test`,
-    password,
-  });
-  await admin.query("UPDATE access.account SET state='active' WHERE route=$1 AND account_id=$2", [
-    routeOf(accountId),
-    accountId,
-  ]);
-  const signin = await auth.handler(
-    new Request(`${issuer}/signin`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        email: `${accountId}@community-events.test`,
-        password,
-        client_id: 'community-events',
-        scope: mounted,
-      }),
-    }),
-  );
-  expect(signin.status).toBe(200);
-  const cookie = signin.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ');
-  const issued = await auth.handler(
-    new Request(`${issuer}/token`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json', cookie },
-      body: '{}',
-    }),
-  );
-  expect(issued.status).toBe(200);
-  const token = ((await issued.json()) as { access_token: string }).access_token;
-  const actor = await access.authenticate(token, { pool: kernel, deadline: Date.now() + 600_000 });
-  if (actor.kind !== 'account') throw new Error('Auth did not issue an account actor');
-  async function grant(id: string, target: { route: number; id: string }, action: string) {
-    await admin.query(
-      "INSERT INTO access.resource_grant (route,resource_id,subject_id,action,valid,transaction_id) VALUES ($1,$2,$3,$4,'(,)'::tstzrange,$3) ON CONFLICT DO NOTHING",
-      [target.route, target.id, id, action],
-    );
-  }
-  return {
-    access,
-    actor,
-    grant,
-    async close() {
-      await authPool.end();
-      await dropTestDatabase(admin, database);
-    },
-  };
-}
-
 function describe(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
   const extra = error as Error & { code?: string; detail?: string };
@@ -226,7 +103,7 @@ function rejectsExtra(type: string, data: Record<string, unknown>) {
 
 let pool: ReturnType<typeof createPool>;
 let admin: Pool;
-let f: Fixture;
+let f: Awaited<ReturnType<typeof realmActors>>;
 
 beforeAll(async () => {
   const url = process.env.DATABASE_URL;
@@ -234,7 +111,7 @@ beforeAll(async () => {
   pool = createPool(url);
   configureTestReceiptKeys(pool);
   admin = new Pool({ connectionString: url });
-  f = await fixture(pool, admin);
+  f = await realmActors(pool, admin, mounted, { events: true });
 }, 60_000);
 
 afterAll(async () => {

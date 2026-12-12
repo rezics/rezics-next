@@ -1,0 +1,159 @@
+# When a performance model can decide the next change
+
+Use an exact work count to choose an implementation, a sensitivity to reject a weak idea, and a new
+matched observation for user latency. A successful work prediction cannot establish an interactive
+deadline. Preserve every original, including its time waiting to start, and record the resources used
+by background work and retries separately. The [journey ledger](journey-status.md) and
+[acceptance](../../goals/performance.md#workloads-and-scoring) track the wider outcomes.
+
+## Read a discussion
+
+On a page with 21 visible targets the earlier [signed trace](models/forum_disclosure.csv) predicted
+a saving of 312 submissions by using the outside disclosure pair, 100 by reusing the ordinary Thread
+disclosures around two private Watch points and 412 together. The later
+[A observation](posts-and-reactions.md#paired-reading-on-a) started four calls higher. It saved exactly
+312, 100 and 412. The final number was 677, against the initial absolute prediction of 673. All three
+buyer counts also match. This applies to the tested full interval. A sparse page has different work.
+
+Use the fraction of the original traced wall outside each removed region as a price. The original
+absolute both-change solo estimate was 347.283 ms against 277.549 measured. The older comparator
+itself was 477.773 ms against 392.956. To separate the change from this drift, multiply the later
+reference by the earlier fraction. The transfer to joint arrivals and tails below is retrospective.
+
+| Member visits | Change | Predicted / observed p50 ms | Observed minus predicted, omitting one release at a time, ms | Predicted / observed p95 ms |
+| --- | --- | ---: | ---: | ---: |
+| 12 solo | Interval | 323 / 332 | +2 to +37 | 458 / 458 |
+| 12 solo | Watch | 356 / 392 | +29 to +37 | 505 / 477 |
+| 12 solo | Both | 286 / 278 | −14 to −4 | 405 / 382 |
+| 32 in 8 releases | Interval | 526 / 490 | −40 to −31 | 653 / 570 |
+| 32 in 8 releases | Watch | 580 / 622 | +22 to +102 | 719 / 778 |
+| 32 in 8 releases | Both | 466 / 407 | −60 to −57 | 578 / 488 |
+
+Every joint release also had a guest. Keep those four members together during omission. The
+[comparison](models/forum_prediction.csv) shows that the sign of the error changes with the intervention.
+The magnitude of the p50 error relative to the observed time reached 14.29%, and p95 reached 18.27%.
+The omission ranges describe this sample only. The 12-visit p95 is the slowest observed visit.
+Measure the entire page and the actual browser interaction on any surviving proposal.
+
+### What could justify a freshness window?
+
+[Replaying public totals](posts-and-reactions.md#how-much-of-a-public-count-could-be-reused) gives a
+potential 144 of 288 hits at 500 ms without a different number in this sample. At one second there are
+192 potential hits and 72 different numbers. Neither is a safe lifetime for authorization or a promise
+of aggregate freshness. The full signed page already reads one batch of public totals.
+Even free public totals scarcely affect the slow member. Delay ranks, recommendations or counts only
+when their own costs and tolerable lag justify the change. Keep the post receipt, exact author readback,
+current withdrawal, personal vote and applicable actions independently verifiable.
+
+Let T be a joint quantile, W the 289.041 ms reference trace, D the 214.824 ms union of its SQL
+intervals, and f the fraction of that union that could disappear. At unchanged overlap and prices,
+the sensitivity is T × (1 − f × D/W). Reaching 250 ms from 488.369 ms at p95 needs **48.81% of the
+wall**, or **65.67% of the SQL union** if nothing else changes. The solo requirement is 46.39% of
+the union. The 250 ms deadline is a product experiment, distinct from the public-read control.
+
+| Hypothetical intervention alone | Joint p95 ms | With the earlier p95 error in either direction, ms |
+| --- | ---: | ---: |
+| Free public total | 487 | 412–596 |
+| Free general permission formula | 380 | 322–465 |
+| Remove half of SQL coverage | 307 | 259–375 |
+| Remove three quarters of SQL coverage | 216 | 183–264 |
+
+The [stress calculation](models/forum_budget.csv) divides each projection by 1 ± the largest relative
+p95 error above. This is a robustness check, without a confidence level. It uses a single signed
+trace. A different critical path, reduced contention or new queue can change the conclusion. The
+free rows identify limits for local changes. They do not authorize skipping permission checks.
+Pursue a change spanning multiple stages or a shorter route to the first readable text. Price the
+remaining action-ready time, private state and total work even if text appears earlier.
+
+Two apparently cheap shortcuts fail the product conditions.
+
+* Moving the two confirmations after author-erasure admission to the later page closes
+  [prices out](models/forum_admission.csv) at only 54 submissions and an optimistic 251 ms solo
+  median. It can miss a denial before a later grant, a withdrawn opening citation or concealment
+  before rejecting a continuation. Preserve both observations.
+* One entitlement snapshot for 21 Posts would conceal a refund between two checks made at a common
+  effective time. Preserve a live buyer observation per selected Post and the independent ancestor
+  check. See the [buyer contract](posts-and-reactions.md#direct-post-decisions-on-the-signed-page).
+
+## Mix posts, reference visits, reading and votes
+
+The [earlier B model](unified-capacity.md#a-check-against-separate-product-observations) is unusually
+accurate for SQL counts on its original fixtures. Its CPU predictor failed. Test both against the
+later [A listener comparison](shared-subject-journeys.md#preparing-the-first-reply). Retain four
+listeners in forward / forward / reverse / reverse order. Each supplies 48 solo originals to price
+the mix and 246 originals for the comparison, for a total of 1,176.
+
+* **Transferred SQL** uses the earlier four B prices. **Local SQL** adds the counts observed on
+  this listener's four solo phases at 12 arrivals per active lane. For each release add the same
+  earlier 2,529 submissions for the three writers. Do not give a predictor observed retries.
+* **Solo CPU** adds the measured solo charges for this listener. **Mixed CPU** first divides
+  total process CPU by foreground SQL in each workload class on the earlier
+  [onset offer](models/onset_costs.csv), then multiplies by local predicted SQL on the later
+  offer. **Repeat CPU** simply uses the earlier mean process CPU per phase of that class.
+  All three price the visit period. Keep worker and subsequent drain costs separate.
+* Evaluate absolute error divided by observed work, with the maximum across eight phases in
+  each row. The classes and comparisons were chosen retrospectively. No parameter uses a later
+  mixed outcome. See [all phase errors](models/mixed_prediction.csv).
+
+| A comparison | Timely / offered | Transferred SQL | Local SQL | Solo CPU | Mixed CPU | Repeat CPU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Forum and vote | 192 / 192 | 13.70% | 0.07% | 82.25% | 15.00% | 15.06% |
+| All four lanes | 384 / 384 | 7.56% | 0.74% | 116.27% | 14.31% | 14.62% |
+| All four and three writers | 317 / 408 | 13.23% | 7.88% | — | 27.33% | 24.05% |
+
+One release vote was unissued at saturation. Charge all 408 arrivals against the plan and compare
+work with the actual 407 completions. An unissued action represents no fabricated execution.
+The solo CPU sum has no price for the extra writers. Leave it blank. Keep local SQL for sizing and
+the simpler class mean as the CPU comparator. The small ordinary advantage of multiplying by
+predicted SQL reverses on release. A CPU price does not predict p95. Prioritize signed vote
+confirmation and chapter access at release over isolated wiki reads, preserving the actual visit.
+
+## Capacity and product scope
+
+Keep the [single-A Book control](unified-capacity.md#what-survives-the-native-paths) and
+[actual fixed-permit offers](shared-subject-journeys.md#process-count-at-fixed-total-resources)
+separate. At the explicit 4 / 6 / 20 exchange design and 2 ms mean exchange cost, the conditional
+ceiling is 901.67 originals/s. At 1,050/s the corresponding budget is 1.5073 ms before any additional
+constraint binds. Even that protocol needs replacement of existing interactions. No tested process
+count demonstrates the 750 / 150 / 100 useful outcome. More load generators cannot repair lost work.
+Require a design that addresses writer serialization, exact-ranked discovery and publication together.
+
+A [direct Character](character-journeys.md) kept its 18 calls across zero, one and two adoptions.
+Keep shared facts independent of Realm count. The directory cost on those examples fell from
+17 + 45r to 17 + 20r for r visible associations. Do not extrapolate that slope to every Realm.
+A corrected Global fact can change many pages while a pinned selection stays unchanged. Continue
+to measure visibility after source withdrawal separately from association withdrawal.
+
+## Reproduce the comparisons
+
+From this directory's models folder, supply the later A offer to
+`python3 forum_prediction.py PATH/f2-windows.jsonl` and the paired diagnostic to
+`python3 forum_disclosure.py PATH/f2-costs.jsonl --admission`.
+`python3 forum_budget.py` and `python3 mixed_prediction.py` use the retained summaries.
+All output is aggregate CSV. A missing or failed ledger cannot be substituted with successful samples.
+
+### Choose the limiting operation for each offer
+
+Use the original window and the target proportions. For counts D, S and C completed
+correctly by the end of a 20 s offer, the largest rate supported in all three
+proportions is min(D/15, S/3, C/2). Count a Search only after both pages and
+the linked Detail. Keep the actual sum of successes separately. For a generous
+outcome substitution give one operation every arrival at its original cost,
+holding the other two counts fixed. No resources move to a different operation.
+This identifies where results are missing. It cannot predict demand after a change.
+
+| Original offer/s | Supported in proportion/s | If every Search succeeds | Limiting outcome |
+| ---: | ---: | ---: | --- |
+| 20 | 16.00 | 20.00 | Search |
+| 60 | 16.33 | 52.00 | Search |
+| 120 | 21.50 | 21.50 | Create |
+| 1,000 in three full controls | 8.50–14.00 | 8.50–14.00 | Create |
+
+In the [30 observations](models/mix_limit.csv) all 19 at 60/s were limited by Search,
+including the four [newer enrollment observations](search-service.md#can-later-enrollment-protect-both-ranked-pages).
+At 1,000/s the separate fixed-permit process experiment had an exception. Search
+limited the first one-process arm and Create limited the other five. In the
+[actual 20 s mask](models/single_a_demand.csv) omitting Search entirely, Detail
+still delivered 4,809 of 15,000 in time and Create only 73 of 2,000. A cheaper Search
+alone is a poor bet for the full mix. Keep publication active and model the Create
+path independently. Run `python3 mix_limit.py` in the models directory.

@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createPool } from '../../src/database/pool.ts';
@@ -12,6 +11,7 @@ import { disclosedRelationStatement, linkProjection } from '../../src/semantic/l
 import { decodeSession } from '../../src/tokens/session.ts';
 import { linksCaughtUp } from '../../src/semantic/link-freshness.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
+import { key, semanticRequests } from './support/http.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -49,40 +49,13 @@ const kernel = createKernel({
 });
 
 const sessions: Record<string, string> = {};
-async function call(
-  method: string,
-  path: string,
-  options: { as?: string; key?: string; body?: unknown; kernel?: typeof kernel } = {},
-) {
-  const headers: Record<string, string> = {};
-  if (options.as) {
-    const credential = Object.hasOwn(accounts, options.as)
-      ? realAccess.bearer(options.as as keyof typeof accounts)
-      : options.as;
-    headers.authorization = `Bearer ${credential}`;
-    const session = sessions[options.as];
-    if (session) headers['rezics-session-token'] = session;
-  }
-  if (options.key !== undefined) headers['idempotency-key'] = options.key;
-  if (options.body !== undefined) headers['content-type'] = 'application/json';
-  const response = await (options.kernel ?? kernel).handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    }),
-  );
-  const session = response.headers.get('rezics-session-token');
-  if (options.as && session) sessions[options.as] = session;
-  return { response, body: (await response.json()) as Record<string, any> };
-}
-const key = () => `"${randomUUID()}"`;
+const call = semanticRequests(kernel, accounts, realAccess, sessions);
 const statement = (property: string, content: unknown) => ({
   property: { id: property },
   value: { type: 'value', content },
 });
 async function created(body: unknown, target = kernel): Promise<Record<string, any>> {
-  const answer = await call('POST', '/v1/subjects', { as: 'editor', key: key(), body, kernel: target });
+  const answer = await call('POST', '/v1/subjects', { token: 'editor', key: key(), body, kernel: target });
   expect(answer.response.status, JSON.stringify(answer.body)).toBe(201);
   return answer.body.subject;
 }
@@ -129,7 +102,7 @@ test('native links and relations preserve each credit qualifier and stored relea
     },
   });
   await waitForWrittenLinks(person.id);
-  const incoming = await call('GET', `/v1/subjects/${person.id}/links?property=schema:author`, { as: 'editor' });
+  const incoming = await call('GET', `/v1/subjects/${person.id}/links?property=schema:author`, { token: 'editor' });
   expect(incoming.response.status).toBe(200);
   expect(incoming.body.links).toHaveLength(2);
   const assertions = incoming.body.links.map((row: any) => row.assertion);
@@ -146,7 +119,9 @@ test('native links and relations preserve each credit qualifier and stored relea
     'wikibase-item',
   );
   expect(incoming.body.links[0].related[role.id].label.value).toBe('Narration');
-  const outgoing = await call('GET', `/v1/subjects/${source.id}/relations?property=schema:character`, { as: 'editor' });
+  const outgoing = await call('GET', `/v1/subjects/${source.id}/relations?property=schema:character`, {
+    token: 'editor',
+  });
   expect(outgoing.response.status).toBe(200);
   expect(outgoing.body.relations[0].statement.qualifiers.map((q: any) => q.property.id)).toEqual([
     'wdt:P3831',
