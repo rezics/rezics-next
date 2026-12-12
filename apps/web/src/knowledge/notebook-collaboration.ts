@@ -35,7 +35,9 @@ export function isKnowledgeCollaboratorRole(value: unknown): value is KnowledgeC
 
 export function normalizeKnowledgeCollaboratorHandle(value: string): string | null {
   const handle = value.trim().replace(/^@/, '');
-  return /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(handle) && !isKnowledgeId(handle) ? handle.toLowerCase() : null;
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(handle)) return null;
+  const normalized = handle.toLowerCase();
+  return isKnowledgeId(normalized) ? null : normalized;
 }
 
 export function collaborationReadFailure(status: number): Failure {

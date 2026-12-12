@@ -1,6 +1,6 @@
 import { chooseSelectValue } from '../../select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useMemo, useState } from 'react';
 import { pickText } from '@rezics/composition';
 import { PeopleProfileEditor } from '../../../features/catalogue/people-profile-view';
@@ -22,6 +22,8 @@ import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
 import { PageStory, PatternStory } from '../../page';
 import { CandidateReaderBoundary } from '../../../subject/candidate-lifetime';
+import { producerHistoryVisitReturn } from '../../../features/catalogue/producer-history/visit';
+import { candidateContext } from '../../../features/catalogue/candidate-context';
 
 const longPerson = `Mira 佐藤 미라 米拉 ميرا ${'PersonneSansEspaces'.repeat(12)}`;
 const longWork = `Lantern Songs 灯籠の歌 등불의노래 燈籠之歌 ${'WerkOhneLeerzeichen'.repeat(12)}`;
@@ -32,12 +34,14 @@ function ProfileStory({
   mode = 'create',
   signedOut = false,
   session = 'signed-in',
+  proposal = 'allowed',
   reference,
 }: {
   scenario?: PeopleScenario;
   mode?: PeopleMode;
   signedOut?: boolean;
   session?: 'signed-in' | 'signed-out' | 'unknown' | 'unavailable';
+  proposal?: 'allowed' | 'denied' | 'unavailable';
   reference?: WorkReference;
 }) {
   const locale = getLocale();
@@ -58,6 +62,23 @@ function ProfileStory({
         return read.ok
           ? {
               ...read,
+              ...(read.public && session === 'signed-in' && !signedOut && proposal !== 'unavailable'
+                ? {
+                    actions: {
+                      subject: {
+                        state: 'available' as const,
+                        actions: [{ action: 'subject:read', operations: ['subject.list_candidates'] }],
+                      },
+                      context: {
+                        state: 'available' as const,
+                        actions:
+                          proposal === 'allowed'
+                            ? [{ action: 'statement:propose', operations: ['subject.propose'] }]
+                            : [],
+                      },
+                    },
+                  }
+                : {}),
               ...(reference === 'missing' ? { work: null } : {}),
               ...(reference === 'no-credit' ? { credits: [] } : {}),
             }
@@ -65,9 +86,9 @@ function ProfileStory({
       },
     };
     return fixture;
-  }, [scenario, locale, mode, reference]);
+  }, [scenario, locale, mode, reference, proposal, signedOut, session]);
   return (
-    <PatternStory visitor={signedOut || session === 'signed-out' ? 'Signed Out' : 'Signed In'} path="/catalogue/people">
+    <PatternStory visitor={signedOut || session === 'signed-out' ? 'Signed Out' : 'Signed In'} path={profilePath(mode)}>
       <AppShell>
         <PeopleProfileEditor
           locale={locale}
@@ -106,16 +127,17 @@ function ProfileStory({
   );
 }
 
+function profilePath(mode: PeopleMode) {
+  return mode === 'create'
+    ? '/catalogue/people'
+    : mode === 'person'
+      ? `/subjects/${peoplePersonId}/mira-sato/people`
+      : `/subjects/${peopleOrganizationId}/paper-lantern-studio/people`;
+}
 function ProfileRoute({ mode }: { mode: PeopleMode }) {
   const locale = getLocale();
   useMemo(() => selectPeopleProfileStory('ready', locale, mode), [locale, mode]);
-  const path =
-    mode === 'create'
-      ? '/catalogue/people'
-      : mode === 'person'
-        ? `/subjects/${peoplePersonId}/mira-sato/people`
-        : `/subjects/${peopleOrganizationId}/paper-lantern-studio/people`;
-  return <PageStory visitor="Signed In" path={path} />;
+  return <PageStory visitor="Signed In" path={profilePath(mode)} />;
 }
 
 const meta = {
@@ -261,6 +283,8 @@ export const CorrectCitedFact: Story = {
     const input = field.getAllByRole('textbox', { name: m.correction_value() })[0]!;
     await userEvent.clear(input);
     await userEvent.type(input, 'https://example.org/corrected');
+    await expect(canvas.getByRole('button', { name: m.facts_submit() })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
     await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
     await expect(await field.findByText(m.correction_proposed())).toBeVisible();
     await expect(field.getByRole('link', { name: 'https://example.org/original' })).toBeVisible();
@@ -327,8 +351,58 @@ export const CreatedReadbackConcealed: Story = {
   },
 };
 export const CreateRoute: Story = { render: () => <ProfileRoute mode="create" /> };
-export const PersonRoute: Story = { render: () => <ProfileRoute mode="person" /> };
-export const OrganizationRoute: Story = { render: () => <ProfileRoute mode="organization" /> };
+async function jumpToSection(canvasElement: HTMLElement, name: string) {
+  const sections = await waitFor(() => {
+    const nav = canvasElement.querySelector<HTMLElement>('[data-slot="profile-sections"]');
+    if (!nav) throw new Error('Waiting for the profile');
+    return nav;
+  });
+  const control = within(sections).getByRole('button', { name });
+  const address = canvasElement.ownerDocument.location.href;
+  control.focus();
+  await userEvent.keyboard('{Enter}');
+  const target = canvasElement.ownerDocument.getElementById(control.getAttribute('aria-controls')!)!;
+  await expect(target).toHaveFocus();
+  await expect(canvasElement.ownerDocument.location.href).toEqual(address);
+  return target;
+}
+export const PersonRoute: Story = {
+  render: () => <ProfileRoute mode="person" />,
+  play: async ({ canvasElement }) => {
+    const occupations = await jumpToSection(canvasElement, m.people_occupations_title());
+    await expect(occupations).toHaveAttribute('data-slot', 'people-group-occupations');
+    await jumpToSection(canvasElement, m.facts_title());
+  },
+};
+export const OrganizationRoute: Story = {
+  render: () => <ProfileRoute mode="organization" />,
+  play: async ({ canvasElement }) => {
+    const history = await jumpToSection(canvasElement, m.producer_history_title());
+    const destination = new URL((within(history).getByRole('link') as HTMLAnchorElement).href);
+    await expect(destination.pathname).toContain('/producer');
+    const via = destination.searchParams.get('via');
+    await expect(
+      producerHistoryVisitReturn(via, { id: peopleOrganizationId, locale: getLocale(), context: candidateContext }),
+    ).toBe(via);
+    await expect(via).toContain('#connections');
+  },
+};
+export const ProposalDenied: Story = {
+  args: { mode: 'person', proposal: 'denied' },
+  play: async ({ canvasElement }) => {
+    const facts = within(await jumpToSection(canvasElement, m.facts_title()));
+    await expect(facts.getByText(m.correction_denied())).toBeVisible();
+    await expect(facts.getByRole('button', { name: m.facts_submit() })).toBeDisabled();
+  },
+};
+export const ProposalUnavailable: Story = {
+  args: { mode: 'person', proposal: 'unavailable' },
+  play: async ({ canvasElement }) => {
+    const facts = within(await jumpToSection(canvasElement, m.facts_title()));
+    await expect(facts.getByText(m.correction_actions_unavailable())).toBeVisible();
+    await expect(facts.getByRole('button', { name: m.correction_reload() })).toBeEnabled();
+  },
+};
 
 // UNRUN: production-composed presentation fixtures, including browser geometry and keyboard assertions.
 export const LongWorkReference: Story = {
@@ -384,10 +458,10 @@ export const ReferenceReloadFailure: Story = {
   args: { mode: 'person', reference: 'reload-failure' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('link', { name: 'Mira Sato' });
+    await canvas.findByRole('heading', { name: 'Mira Sato', level: 1 });
     await userEvent.click(canvas.getByRole('button', { name: m.correction_reload() }));
     await expect(canvas.findByText(m.correction_unavailable())).resolves.toBeVisible();
-    await expect(canvas.queryByRole('link', { name: 'Mira Sato' })).toBeNull();
+    await expect(canvas.queryByRole('heading', { name: 'Mira Sato', level: 1 })).toBeNull();
   },
 };
 
@@ -419,7 +493,7 @@ export const CurrentReadRetirement: Story = {
   render: () => <RetiringReference />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('link', { name: 'Mira Sato' });
+    await canvas.findByRole('heading', { name: 'Mira Sato', level: 1 });
     await userEvent.click(canvas.getByRole('button', { name: m.account_sign_out() }));
     await expect(canvas.findByText(m.correction_unavailable())).resolves.toBeVisible();
     await expect(canvasElement.textContent).not.toContain('Mira Sato');

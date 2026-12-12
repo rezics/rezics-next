@@ -6,6 +6,7 @@ import subjectRecording from '../recorded/subject.json';
 
 export type LibraryFollowingStoryMode =
   | 'recorded'
+  | 'account-attribution'
   | 'none'
   | 'inactive-page'
   | 'last-follow'
@@ -175,6 +176,20 @@ function list(request: Request) {
       null,
       targetType,
     );
+  }
+  if (mode === 'account-attribution') {
+    const result = page(base, null, targetType);
+    return {
+      ...result,
+      follows: result.follows.map((follow) =>
+        follow.targetId === followsRecording.follows[2]!.targetId
+          ? {
+              ...follow,
+              target: { id: '0192f3a0-6c1e-7b2a-9d4e-000000000022', kind: 'actor', displayName: 'Mina Chen · 陳敏' },
+            }
+          : follow,
+      ),
+    };
   }
   if (mode === 'none') return page([], null, targetType);
   if (mode === 'inactive-page')

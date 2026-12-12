@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { fn, expect, within } from 'storybook/test';
+import { PatternStory } from './page';
+import { m } from '../paraglide/messages.js';
 import { LibraryBulkOperationRecoveryView } from '../library/bulk-operation-recovery-view';
 import type { BulkOperation } from '../library/bulk-operation-recovery-native';
 import type { LibraryBulkOutcome, LibraryBulkRecoveryRead } from '../library/bulk-operation-recovery';
@@ -208,3 +210,36 @@ export const UncertainCancellation = fixture({
   },
   cancelState: 'uncertain',
 });
+
+export const RemovalReport: Story = {
+  render: () => (
+    <PatternStory path={`/library/operations/${operationId}`} visitor="Signed In">
+      <LibraryBulkOperationRecoveryView
+        addressOperationId={operationId}
+        authorized
+        read={{
+          state: 'available',
+          operation: { ...operation('completed_with_errors', mixedCounts), action: 'remove_from_library' },
+          next: null,
+          outcomes: [
+            outcome('applied', '0', '0192f3a0-6c1e-7b2a-9d4e-00000000aaaa'),
+            outcome('conflict', '1', '0192f3a0-6c1e-7b2a-9d4e-00000000bbbb'),
+            outcome('failed', '2', '0192f3a0-6c1e-7b2a-9d4e-00000000cccc'),
+          ],
+        }}
+        readAgain={fn()}
+        readMore={fn()}
+      />
+    </PatternStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: m.library_filtered_entry_remove_restore() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(`/library/operations/${operationId}/undo`),
+    );
+    await expect(canvas.queryByRole('button', { name: m.editor_undo() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_bulk_recovery_cancel() })).toBeNull();
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(3);
+  },
+};

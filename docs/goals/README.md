@@ -19,7 +19,7 @@ These tracked definitions follow [public scope](../scope.md), which controls whi
 - [Web and Auth interfaces](web.md)
 - [Complete editor product](editor.md) — shared editor, reading, preferences and host integration
 - [Performance](performance.md)
-- [Mature desktop Launcher](launcher.md)
+- [Extensible desktop game workbench](launcher.md) · [Capability acceptance](launcher.capabilities.md)
 
 The resident allocates [new assignments](../development/tasks/README.md) under phase ownership. Domain names
 identify contracts independently of session identities. Library delivery and release proceed independently of

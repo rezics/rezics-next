@@ -60,13 +60,24 @@ let uncertainReplayMatches = false;
 let uncertainAttempt = 0;
 
 function scenarioOperations(scenario: string): KnowledgePrivateOperations {
+  let currentHead = head;
+  let firstCreatedRead = scenario === 'create';
+  let wrongDocument = false;
   return {
     selectPublication: async () => ({ state: 'unavailable', status: 503 }),
     prepare: async (_subjectId) => ({ state: 'ready', viewer, csrfToken: session.csrfToken, credential }),
-    read: async () =>
-      scenario === 'retired'
-        ? { state: 'retired' }
-        : { state: 'ready', viewer, csrfToken: session.csrfToken, credential, head },
+    read: async () => {
+      if (scenario === 'retired') return { state: 'retired' };
+      if (firstCreatedRead) {
+        firstCreatedRead = false;
+        return { state: 'unavailable', status: 503 };
+      }
+      const selected = wrongDocument
+        ? { ...head, documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000088', title: 'Other private note' }
+        : currentHead;
+      wrongDocument = false;
+      return { state: 'ready', viewer, csrfToken: session.csrfToken, credential, head: selected };
+    },
     createNotebook: async () => ({
       state: 'acknowledged',
       receipt: { notebookId, structureRevisionId: knowledgeRevisionId },
@@ -87,13 +98,18 @@ function scenarioOperations(scenario: string): KnowledgePrivateOperations {
             },
           },
     revise: async (intent) => {
-      if (scenario === 'conflict') return { state: 'conflict', status: 412 };
+      if (scenario === 'conflict') {
+        currentHead = { ...head, revisionId: nextRevisionId, title: 'Updated field note' };
+        wrongDocument = true;
+        return { state: 'conflict', status: 412 };
+      }
       if (scenario === 'uncertain') {
         if (uncertainAttempt++ === 0) {
           uncertainReplay = structuredClone(intent);
           return { state: 'uncertain' };
         }
         uncertainReplayMatches = JSON.stringify(uncertainReplay) === JSON.stringify(intent);
+        currentHead = { ...head, revisionId: nextRevisionId, title: intent.title };
         return {
           state: 'acknowledged',
           receipt: { documentId: knowledgeDocumentId, revisionId: nextRevisionId },
@@ -206,14 +222,17 @@ export const SignedOutEntry: Story = {
 };
 
 export const Creation: Story = {
-  name: 'Create notebook, review and create document (illustrative)',
+  name: 'Create a document and retry its first read (illustrative)',
   args: { scenario: 'create' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const notebookTitle = await canvas.findByLabelText(m.knowledge_private_notebook_title());
     targetSize(notebookTitle);
+    await waitFor(() => expect(notebookTitle).toBeEnabled());
     await tabTo(notebookTitle);
-    await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_private_create_notebook() }));
+    const create = await canvas.findByRole('button', { name: m.knowledge_private_create_notebook() });
+    await waitFor(() => expect(create).toBeEnabled());
+    await userEvent.click(create);
     await expect(await canvas.findByText(m.knowledge_private_notebook_acknowledged())).toBeVisible();
     await expect(await revealExact(canvasElement, knowledgeSubjectId)).toBeVisible();
     const createDocument = canvas.getByRole('button', { name: m.knowledge_private_create_document() });
@@ -221,8 +240,12 @@ export const Creation: Story = {
     await userEvent.click(createDocument);
     await expect(await canvas.findByRole('link', { name: m.knowledge_private_open_document() })).toHaveAttribute(
       'href',
-      `/en/knowledge/notebooks/${notebookId}/documents/${knowledgeDocumentId}`,
+      `/${getLocale()}/knowledge/notebooks/${notebookId}/documents/${knowledgeDocumentId}`,
     );
+    await expect(await canvas.findByText(m.knowledge_private_document_acknowledged())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.knowledge_private_retry_exact() })).not.toBeInTheDocument();
+    await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_private_retry() }));
+    await expect(await canvas.findByRole('heading', { level: 1, name: head.title })).toBeVisible();
   },
 };
 
@@ -231,7 +254,9 @@ export const NotebookAcknowledgedDocumentFailure: Story = {
   args: { scenario: 'document-failure' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_private_create_notebook() }));
+    const create = await canvas.findByRole('button', { name: m.knowledge_private_create_notebook() });
+    await waitFor(() => expect(create).toBeEnabled());
+    await userEvent.click(create);
     await expect(await canvas.findByText(m.knowledge_private_notebook_acknowledged())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_create_document() }));
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.knowledge_private_unavailable());
@@ -263,8 +288,17 @@ export const ConflictRetainsDraft: Story = {
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.knowledge_private_conflict());
     await expect(title).toHaveValue('My retained draft');
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_reread() }));
-    await expect(await canvas.findByRole('heading', { name: m.knowledge_private_review_current_head() })).toBeVisible();
-    await expect(canvas.getByText('My retained draft')).toBeVisible();
+    await expect(await canvas.findByText(m.knowledge_private_unavailable())).toBeVisible();
+    await expect(canvas.queryByText('Other private note')).not.toBeInTheDocument();
+    await expect(
+      canvas.queryByRole('button', { name: m.knowledge_private_use_reviewed_head() }),
+    ).not.toBeInTheDocument();
+    await expect(title).toHaveValue('My retained draft');
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_reread() }));
+    const review = within(await canvas.findByRole('region', { name: m.knowledge_private_review_current_head() }));
+    await expect(review.getByRole('heading', { name: m.knowledge_private_review_current_head() })).toBeVisible();
+    await expect(review.getByText('Updated field note')).toBeVisible();
+    await expect(review.getByText('My retained draft')).toBeVisible();
   },
 };
 
@@ -278,8 +312,12 @@ export const UncertainExactReplay: Story = {
     await userEvent.type(title, 'Replay this exact draft');
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_save() }));
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.knowledge_private_uncertain());
+    await expect(title).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: m.knowledge_private_save() })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_retry_exact() }));
     await waitFor(() => expect(canvas.getByText(m.knowledge_private_saved_receipt())).toBeVisible());
+    await expect(await canvas.findByText(m.knowledge_private_readback_confirmed())).toBeVisible();
+    await expect(title).toBeEnabled();
     await expect(title).toHaveValue('Replay this exact draft');
     expect(uncertainReplay?.title).toBe('Replay this exact draft');
     expect(uncertainReplayMatches).toBe(true);

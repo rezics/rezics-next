@@ -212,12 +212,13 @@ function BookJourney({
   chapterTools,
   shortChapter = false,
 }: JourneyProps) {
+  const signedIn = !!chapterTools || checkpoint !== 'none';
   const [runtime] = useState(() => {
     const book = createIllustrativeHostedBook(state, !shortChapter);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     client.setQueryData(
       ['session'],
-      chapterTools
+      signedIn
         ? { state: 'signed-in', subject: storyReader, csrfToken: 'story-csrf-token' }
         : { state: 'signed-out', subject: null, csrfToken: null },
     );
@@ -254,30 +255,59 @@ function BookJourney({
     },
     [runtime],
   );
+  const renderCheckpoint: NonNullable<HostedBookReaderProps['renderCheckpoint']> = (page, current, position) => {
+    const chapter = chapterTools && page.kind === 'chapter' ? passageBookmarkChapterOf(page) : null;
+    return (
+      <>
+        <IllustrativeCheckpoint
+          page={page}
+          current={current}
+          initialState={checkpoint}
+          saved={saved}
+          setSaved={setSaved}
+          open={(target) => {
+            setFocusOnRead({ owner: document.activeElement, focus: { kind: 'heading' } });
+            setAddress(target);
+          }}
+        />
+        {chapter && page.kind === 'chapter' ? (
+          <>
+            <AccountPassageBookmarks
+              chapter={chapter}
+              transport={runtime.bookmarks}
+              viewer={storyReader}
+              locale={getLocale()}
+              isCurrent={current}
+              position={position}
+            />
+            <DevicePassageBookmarks
+              chapter={chapter}
+              page={page}
+              viewer={storyReader}
+              locale={getLocale()}
+              isCurrent={current}
+              position={position}
+              takeReopen={dismissDeviceReopen}
+              reopen={() => {
+                /* This fixture starts within the current exact chapter. */
+              }}
+            />
+          </>
+        ) : null}
+      </>
+    );
+  };
   return (
-    <PatternStory
-      visitor={chapterTools ? 'Signed In' : 'Signed Out'}
-      path={`/books/${illustrativeBookIds.catalogue}/read`}
-    >
+    <PatternStory visitor={signedIn ? 'Signed In' : 'Signed Out'} path={`/books/${illustrativeBookIds.catalogue}/read`}>
       <QueryClientProvider client={runtime.client}>
         <AppShell communities={null}>
           <div className="min-w-0">
-            <aside className="mx-auto grid max-w-[52rem] gap-2 px-4 pt-4 text-xs text-muted-foreground sm:px-8">
-              <p role="note">
-                Illustrative native-format Content responses through the actual mapper and shared reader. Checkpoint
-                controls use local examples of the installed contract. These are not native publication or save
-                acceptance. Review manually; set the readerJourney story parameter to run the retained interaction
-                assertions.
-              </p>
-              <Button className="justify-self-start" variant="ghost" onClick={() => runtime.book.replace()}>
-                Replace publication / target / viewer admission
-              </Button>
-            </aside>
             {address ? (
               <HostedBookReader
                 address={address}
                 source={runtime.source}
                 readingIdentity={runtime.book}
+                credentialMode={signedIn ? 'session' : 'anonymous'}
                 locale={getLocale()}
                 hrefForAddress={(target, origin) =>
                   hostedBookAddressHref(
@@ -318,48 +348,7 @@ function BookJourney({
                       ),
                     }
                   : {})}
-                renderCheckpoint={(page, current, position) => {
-                  const chapter = chapterTools && page.kind === 'chapter' ? passageBookmarkChapterOf(page) : null;
-                  return (
-                    <>
-                      <IllustrativeCheckpoint
-                        page={page}
-                        current={current}
-                        initialState={checkpoint}
-                        saved={saved}
-                        setSaved={setSaved}
-                        open={(target) => {
-                          setFocusOnRead({ owner: document.activeElement, focus: { kind: 'heading' } });
-                          setAddress(target);
-                        }}
-                      />
-                      {chapter && page.kind === 'chapter' ? (
-                        <>
-                          <AccountPassageBookmarks
-                            chapter={chapter}
-                            transport={runtime.bookmarks}
-                            viewer={storyReader}
-                            locale={getLocale()}
-                            isCurrent={current}
-                            position={position}
-                          />
-                          <DevicePassageBookmarks
-                            chapter={chapter}
-                            page={page}
-                            viewer={storyReader}
-                            locale={getLocale()}
-                            isCurrent={current}
-                            position={position}
-                            takeReopen={dismissDeviceReopen}
-                            reopen={() => {
-                              /* This fixture starts within the current exact chapter. */
-                            }}
-                          />
-                        </>
-                      ) : null}
-                    </>
-                  );
-                }}
+                {...(signedIn ? { renderCheckpoint } : {})}
               />
             ) : (
               <p role="status">{m.book_reader_loading()}</p>
@@ -381,7 +370,16 @@ const meta = {
   title: 'Book/Reader/Hosted Book Reader',
   id: 'interfaces-hosted-book-reader',
   component: BookJourney,
-  parameters: { layout: 'fullscreen', readerJourney: false },
+  parameters: {
+    layout: 'fullscreen',
+    readerJourney: false,
+    docs: {
+      description: {
+        component:
+          'The mounted reader uses illustrative native-format publications and local checkpoints. The installed reader stories also exercise the file route.',
+      },
+    },
+  },
   render: (args) => (
     <BookJourney
       key={`${args.state}:${args.chapter}:${args.direct}:${args.checkpoint}:${args.startAtRoot}:${args.chapterTools}:${args.shortChapter}`}
@@ -500,7 +498,17 @@ export const ChapterReadingTools: Story = {
     await canvas.findByRole('heading', { level: 1, name: 'Dawn / 黎明' });
     const article = canvas.getByRole('article');
     await expect(article).toHaveTextContent('Before leaving');
-    await expect(canvas.getByRole('button', { name: m.reader_find_open() })).toBeVisible();
+    const find = canvas.getByRole('button', { name: m.reader_find_open() });
+    await expect(find).toBeVisible();
+    find.focus();
+    await userEvent.keyboard('{Enter}');
+    const query = canvas.getByRole('searchbox', { name: m.reader_find_query() });
+    await expect(query).toHaveFocus();
+    await userEvent.type(query, 'notebook{Enter}');
+    await waitFor(() => expect(article.querySelector('[data-chapter-find-current]')).not.toBeNull());
+    await userEvent.keyboard('{Escape}');
+    await expect(find).toHaveFocus();
+    await expect(article.querySelector('[data-chapter-find-current]')).toBeNull();
     await expect(canvas.getByRole('button', { name: m.subject_discussion() })).toBeVisible();
 
     const settings = await summaryFor(canvasElement, m.book_reader_display_settings());
@@ -517,14 +525,16 @@ export const ChapterReadingTools: Story = {
     await userEvent.click(account);
     const accountPanel = within(account.parentElement!);
     const empty = await accountPanel.findByText(m.book_reader_bookmarks_empty());
+    await expect(accountPanel.getByText(m.rw_reader_account_scope())).toBeVisible();
     await waitFor(() => expect(empty).toBeVisible());
     await userEvent.click(account);
     await expect(account.parentElement).not.toHaveAttribute('open');
 
     await userEvent.click(device);
+    await expect(within(device.parentElement!).getByText(m.rw_reader_device_scope())).toBeVisible();
     const draft = within(device.parentElement!).getByRole('textbox', { name: m.book_reader_bookmarks_name() });
     await userEvent.type(draft, 'Light across the notebook');
-    await userEvent.click(device);
+    await userEvent.keyboard('{Escape}');
     await expect(device).toHaveFocus();
     await expect(draft).not.toBeVisible();
     await userEvent.click(device);
@@ -571,6 +581,7 @@ export const IndependentToolRecovery: Story = {
     await canvas.findByRole('heading', { level: 1, name: 'Les volets de l’observatoire' });
     const translation = canvas.getByRole('article');
     await expect(translation).toHaveAttribute('lang', 'fr');
+    await expect(await summaryFor(canvasElement, m.book_reader_language_heading())).toHaveTextContent('fr');
     await expect(translation).toHaveTextContent('Un trait de lumière a traversé le carnet.');
   },
 };

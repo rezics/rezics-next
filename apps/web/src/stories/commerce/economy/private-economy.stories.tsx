@@ -1,10 +1,11 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useId, useRef, useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { EconomyAdmission, PredictionViewData, SpotViewData } from '../../../economy/native';
 import { EconomyFrame, EconomyNotice } from '../../../economy/frame';
-import { SpotView } from '../../../economy/spot';
+import { storyViewerId } from '../../../kernel/fake/identities';
+import { preparePrivateRoute } from './private-route-fixture';
 import { SpotOrderForm } from '../../../economy/spot-order-form';
 import type { EconomyCommand } from '../../../economy/commands';
 import { PredictionView } from '../../../economy/prediction';
@@ -124,6 +125,13 @@ export const Wallet: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(walletFixtureLongOperation)).toBeVisible();
     await expect(canvas.getByRole('link', { name: walletFixtureLongAsset })).toBeVisible();
+    const page = canvas.getByRole('heading', { name: m.economy_wallet(), level: 1 }).closest('article')!;
+    await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth + 1);
+    await expect(canvas.getByRole('link', { name: m.payment_methods_back() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/settings#account`,
+    );
+    await expect(canvas.queryByRole('link', { name: m.economy_spot() })).toBeNull();
     for (const title of [m.economy_balances(), m.economy_statement_asset({ asset: 'TEST-CREDIT' })]) {
       await expect(within(canvas.getByRole('region', { name: title })).getAllByRole('listitem')).toHaveLength(12);
     }
@@ -136,7 +144,9 @@ export const WalletSparse: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText(formatEconomyAmount(getLocale(), '7125', 2))).toBeVisible();
+    const balances = within(await canvas.findByRole('region', { name: m.economy_balances() }));
+    await expect(balances.getByText(formatEconomyAmount(getLocale(), '7125', 2))).toBeVisible();
+    await expect(balances.getByRole('link', { name: 'TEST-CREDIT', current: 'page' })).toBeVisible();
     await expect(canvas.getByText(formatEconomyAmount(getLocale(), '1725', 2))).toBeVisible();
     await expect(canvas.getByText('example-fill-quote')).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.economy_next_page() })).toBeNull();
@@ -186,24 +196,62 @@ export const WalletPagination: Story = {
   },
 };
 
+function spotFixture(quote: NonNullable<SpotViewData['selected']>['quote'], canPlace = false) {
+  return () => {
+    let reads = 0;
+    return preparePrivateRoute(async (path, request) => {
+      if (path === '/v1/viewerActions' && request.method === 'POST') {
+        const resource = { type: 'access.account', id: storyViewerId };
+        if (JSON.stringify(await request.json()) !== JSON.stringify({ resources: [resource] })) return;
+        return Response.json({
+          resources: [
+            {
+              ...resource,
+              viewerActions: [
+                { action: 'spot:read', operations: ['spot.list_instruments'] },
+                { action: 'wallet:read', operations: ['wallet.list'] },
+                ...(canPlace ? [{ action: 'spot:place', operations: ['spot.place_order'] }] : []),
+              ],
+            },
+          ],
+        });
+      }
+      const base = '/v1/economy/spot';
+      if (request.method !== 'GET') return;
+      if (path === base) return Response.json(spot.directory);
+      const selected = base + '/' + instrument.instrumentId;
+      if (path === selected) return Response.json(instrument);
+      if (path === selected + '/orders') return Response.json(spot.selected.orders);
+      if (path === selected + '/trades') return Response.json(spot.selected.trades);
+      if (path === selected + '/quote') {
+        if (canPlace && ++reads > 1) {
+          await new Promise((resolve) => setTimeout(resolve, 350));
+          return Response.json({ ...quote, revision: '9' });
+        }
+        return Response.json(quote);
+      }
+      if (path === selected + '/orders/' + order.orderId) return Response.json(order);
+      if (path === selected + '/orders/' + order.orderId + '/fills') return Response.json(spot.selected.fills);
+    });
+  };
+}
+
+const partialFill = spotFixture(spot.selected.quote);
+const spotPath = `/economy/market?instrument=${instrument.instrumentId}`;
+
 export const PartialFill: Story = {
   render: () => (
-    <EconomyFrame current="spot" locale={getLocale()} admission={admission}>
-      <SpotView
-        data={spot}
-        search={{ instrument: instrument.instrumentId, order: order.orderId }}
-        locale={getLocale()}
-        subject="economy-story-spot"
-        admission={{ ...admission, place: false }}
-        submit={async () => ({ kind: 'uncertain' })}
-        refresh={() => undefined}
-        readAccepted={() => undefined}
-      />
-    </EconomyFrame>
+    <PageStory
+      visitor="Signed In"
+      path={`${spotPath}&order=${order.orderId}&orders=earlier`}
+      prepareFixture={partialFill}
+    />
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const depth = within(canvas.getByRole('region', { name: m.economy_spot_depth_heading() }));
+    const depth = within(await canvas.findByRole('region', { name: m.economy_spot_depth_heading() }));
+    await expect(canvas.queryByRole('region', { name: m.economy_new_order() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.economy_cancel_order() })).toBeNull();
     await expect(
       within(depth.getByRole('table', { name: m.economy_spot_depth_asks() })).getByText(m.economy_empty_ask()),
     ).toBeVisible();
@@ -214,6 +262,11 @@ export const PartialFill: Story = {
       'href',
       `/${getLocale()}/economy/wallet?asset=TEST-CREDIT&transaction=5446187a-6c17-426a-8e8f-4b9b2dd49411#wallet-statement`,
     );
+    const back = canvas.getByRole('link', { name: m.economy_your_orders() });
+    await expect(back).toHaveAttribute('href', `/${getLocale()}${spotPath}&orders=earlier#market-orders`);
+    await userEvent.click(back);
+    await waitFor(() => expect(canvas.getByRole('heading', { name: m.economy_your_orders() })).toHaveFocus());
+    await expect(canvas.queryByText(m.economy_your_fills())).toBeNull();
   },
 };
 
@@ -238,23 +291,12 @@ const populatedDepth = {
   latestTrade: trade,
 } satisfies NonNullable<SpotViewData['selected']>['quote'];
 
+const fullBook = spotFixture(populatedDepth, true);
+
 export const SpotDepth: Story = {
-  render: () => (
-    <EconomyFrame current="spot" locale={getLocale()} admission={admission}>
-      <SpotView
-        data={{ ...spot, selected: { ...spot.selected, quote: populatedDepth, order: null, fills: null } }}
-        search={{ instrument: instrument.instrumentId }}
-        locale={getLocale()}
-        subject="economy-story-depth"
-        admission={{ ...admission, place: false }}
-        submit={async () => ({ kind: 'uncertain' })}
-        refresh={() => undefined}
-        readAccepted={() => undefined}
-      />
-    </EconomyFrame>
-  ),
+  render: () => <PageStory visitor="Signed In" path={spotPath} prepareFixture={fullBook} />,
   play: async ({ canvasElement }) => {
-    const book = within(canvasElement).getByRole('region', { name: m.economy_spot_depth_heading() });
+    const book = await within(canvasElement).findByRole('region', { name: m.economy_spot_depth_heading() });
     const depth = within(book);
     const units = (amount: string) => formatEconomyAmount(getLocale(), amount);
     await expect(depth.getByText(m.economy_spot_depth_revision({ revision: units('8') }))).toBeVisible();
@@ -273,6 +315,23 @@ export const SpotDepth: Story = {
       await expect(cells).toEqual(levels.map(({ price, remainingLots }) => [units(price), units(remainingLots)]));
     }
     await expect(book.scrollWidth).toBeLessThanOrEqual(book.clientWidth + 1);
+    const canvas = within(canvasElement);
+    const form = within(canvas.getByRole('region', { name: m.economy_new_order() }));
+    const side = form.getByRole('combobox', { name: m.economy_side() });
+    await userEvent.click(side);
+    const options = within(await within(canvasElement.ownerDocument.body).findByRole('listbox'));
+    await userEvent.click(options.getByRole('option', { name: m.economy_sell() }));
+    const lots = form.getByRole('textbox', { name: m.economy_lots() });
+    await userEvent.type(lots, '7');
+    const refresh = canvas.getByRole('button', { name: m.economy_refresh() });
+    await userEvent.click(refresh);
+    await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'true'));
+    await expect(refresh).toHaveFocus();
+    await expect(lots).toBeVisible();
+    await expect(await depth.findByText(m.economy_spot_depth_revision({ revision: units('9') }))).toBeVisible();
+    await expect(refresh).toHaveAttribute('aria-busy', 'false');
+    await expect(side).toHaveTextContent(m.economy_sell());
+    await expect(lots).toHaveValue('7');
   },
 };
 
@@ -314,7 +373,7 @@ export const InterruptedOrder: Story = {
       ),
     ).toBeVisible();
     await userEvent.click(review.getByRole('button', { name: m.economy_spot_edit_order() }));
-    await expect(canvas.getByLabelText(m.economy_side())).toHaveFocus();
+    await expect(canvas.getByRole('combobox', { name: m.economy_side() })).toHaveFocus();
     await userEvent.click(reviewButton());
     await userEvent.click(canvas.getByRole('button', { name: m.economy_place_order() }));
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.economy_command_uncertain());
@@ -515,6 +574,13 @@ export const ItemPurchaseReview: Story = {
     await expect(
       current.getByText(m.economy_purchase_terms({ amount: sellerPrice, asset: sellerAssetId })),
     ).toBeVisible();
+    await expect(
+      current.getByText(m.economy_purchase_terms({ amount: sellerPrice, asset: sellerAssetId })),
+    ).toHaveFocus();
+    await userEvent.click(current.getByRole('button', { name: m.economy_back() }));
+    const review = current.getByRole('button', { name: m.economy_review_purchase() });
+    await expect(review).toHaveFocus();
+    await userEvent.click(review);
     await expect(itemPurchaseAttempts()).toEqual([]);
     await userEvent.click(current.getByRole('button', { name: m.economy_confirm_purchase() }));
 

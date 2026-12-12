@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import type { KeyboardEvent, ReactNode, Ref } from 'react';
 
 type ReaderWorkspaceProps = {
   rootRef: Ref<HTMLElement>;
@@ -19,7 +19,17 @@ type ReaderWorkspaceProps = {
   mobileToolsHidden: boolean;
 };
 
-/** A shared presentation frame for the Book identity, contents context and reading area. */
+/** Leave drafts and pending work mounted when a reader dismisses an open panel. */
+export function dismissReadingDisclosure(event: KeyboardEvent<HTMLElement>) {
+  if (event.defaultPrevented || event.nativeEvent.isComposing || event.key !== 'Escape') return;
+  const panel = event.target instanceof Element ? event.target.closest<HTMLDetailsElement>('details[open]') : null;
+  if (!panel || !event.currentTarget.contains(panel)) return;
+  event.preventDefault();
+  panel.open = false;
+  panel.querySelector<HTMLElement>(':scope > summary')?.focus();
+}
+
+/** Wide media can use the full canvas while the controls keep a single measure. */
 export function ReaderWorkspace({
   rootRef,
   headingId,
@@ -44,23 +54,23 @@ export function ReaderWorkspace({
       ref={rootRef}
       aria-labelledby={headingId}
       aria-busy={busy}
-      className="mx-auto grid w-full min-w-0 max-w-[68rem] grid-cols-1 gap-3 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3 sm:gap-5 sm:px-5 sm:pt-6"
+      className="mx-auto grid w-full min-w-0 max-w-[68rem] grid-cols-1 gap-2 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3 sm:gap-3 sm:px-5 sm:pt-5"
       lang={locale}
       data-slot="hosted-book-reader"
       data-reading-mode={readingMode}
       data-mobile-tools={mobileToolsHidden ? 'hidden' : 'visible'}
     >
-      <header className="grid min-w-0 grid-cols-1 gap-2 [overflow-wrap:anywhere]">
+      <header className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-1 wrap-anywhere">
         {identity}
         {contents}
-        <div className="grid min-w-0 grid-cols-1 gap-1">
+        <div className="grid min-w-0 grid-cols-1 gap-1 py-2 sm:py-4">
           {titleLabel}
           <h1
             ref={headingRef}
             id={headingId}
             aria-describedby={titleNoteId}
             tabIndex={-1}
-            className="min-w-0 max-w-[34ch] rounded-sm font-work-title text-2xl font-semibold leading-tight tracking-tight wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:text-4xl"
+            className="min-w-0 max-w-[34ch] scroll-mt-[var(--shell-header-height,0px)] rounded-sm font-work-title text-[1.75rem] text-balance font-semibold leading-tight tracking-tight wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:text-4xl"
           >
             {title}
           </h1>
@@ -76,8 +86,11 @@ export function ReaderWorkspace({
         <div
           data-slot="reading-position"
           data-pinned={pinReadingPosition}
-          className={`min-w-0 scroll-mt-[var(--shell-header-height,0px)] ${
-            pinReadingPosition ? 'sticky top-[var(--shell-header-height,0px)] z-20 self-start' : ''
+          onKeyDown={dismissReadingDisclosure}
+          className={`mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-start gap-x-3 border-b bg-background px-1 py-1 wrap-anywhere scroll-mt-[var(--shell-header-height,0px)] ${
+            pinReadingPosition
+              ? 'sticky top-[var(--shell-header-height,0px)] z-20 max-h-[42dvh] self-start overflow-y-auto'
+              : ''
           }`}
         >
           {readingPosition}

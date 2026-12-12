@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { m } from '../src/paraglide/messages.js';
 import { OwnClassificationsWorkspace } from '../src/ratings/own-classifications/page';
 import { classificationFrontier, classificationSearch } from '../src/ratings/own-classifications/inventory';
 import { accountId, associationId, classificationsPage, subjectId } from './own-classification-assessments-fixture';
@@ -21,9 +22,9 @@ test('sparse continuation preserves opaque bytes and selected binding without su
       onNext={() => {}}
     />,
   );
-  expect(html).toContain('More retained slots may follow.');
+  expect(html).toContain(m.own_classifications_sparse());
   expect(html).toContain('Next page');
-  expect(html).not.toContain('No retained assessments are disclosed on this page.');
+  expect(html).not.toContain(m.own_classifications_empty());
   expect(html).not.toContain(accountId);
   const contribution = libraryNavigation.find((entry) => entry.id === 'library.own-classifications')!;
   expect(contribution).toMatchObject({
@@ -52,4 +53,29 @@ test('revoked, moved-home, stale and dependency-unavailable never render previou
     expect(html).not.toContain('Next page');
     expect(html.includes('Retry this page')).toBe(state === 'unavailable');
   }
+});
+
+test('sign-in returns to the exact assessment pair and cursor while stale recovery drops only the cursor', () => {
+  const selected = { subjectId, associationId };
+  const cursor = ' raw +/?=& ';
+  const render = (state: 'signed-out' | 'stale-continuation' | 'invalid-address' | 'denied') =>
+    renderToStaticMarkup(
+      <OwnClassificationsWorkspace
+        state={state}
+        page={null}
+        locale="fr"
+        frontier={{ cursor, selected }}
+        isCurrent={() => false}
+        onRetry={async () => {}}
+        onNext={() => {}}
+      />,
+    );
+  const path = '/fr/library/classification-assessments';
+  const address = (value: string | null) =>
+    `${path}?${new URLSearchParams(classificationSearch({ cursor: value, selected }))}`;
+  expect(render('signed-out')).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(address(cursor))}"`);
+  expect(render('stale-continuation')).toContain(`href="${address(null).replaceAll('&', '&amp;')}"`);
+  expect(render('invalid-address')).toContain(`href="${path}"`);
+  expect(render('invalid-address')).not.toContain(subjectId);
+  expect(render('denied')).not.toContain('href=');
 });

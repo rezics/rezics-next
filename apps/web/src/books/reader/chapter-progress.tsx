@@ -1,4 +1,4 @@
-import { Progress } from '@rezics/ui/shadcn/progress';
+import { Progress, ProgressValue } from '@rezics/ui/shadcn/progress';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
 type ChapterProgressProps = {
@@ -55,8 +55,10 @@ export function ChapterProgress({ article, label, pinned }: ChapterProgressProps
         aria-label={label}
         aria-hidden={value === null}
         value={value ?? 0}
-        className="[&>[data-slot=progress-track]]:h-1 [&_[data-slot=progress-indicator]]:transition-none"
-      />
+        className="flex-nowrap items-center gap-2 pt-1 [&>[data-slot=progress-track]]:h-1 [&_[data-slot=progress-indicator]]:transition-none"
+      >
+        {value !== null ? <ProgressValue className="order-last ms-0 min-w-[5ch] text-end text-xs" /> : null}
+      </Progress>
     </div>
   );
 }
