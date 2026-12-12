@@ -5,8 +5,8 @@ import { REACTION_KINDS } from './events.ts';
 import type { RequestContext } from './model.ts';
 export { REACTION_KINDS };
 export type ReactionKind = (typeof REACTION_KINDS)[number];
-/** The mounted product enables voting on discussions; retained storage kinds remain readable. */
-export declare function isReactionSetEnabled(targetKind: ReactionTarget['targetKind'], kind: ReactionKind): boolean;
+/** The mounted product enables voting on discussions and Subjects; retained storage kinds remain readable. */
+export declare function isReactionSetEnabled(_targetKind: ReactionTarget['targetKind'], kind: ReactionKind): boolean;
 export type ReactionDependencies = Readonly<{
     pool: Pool;
     access: Access;

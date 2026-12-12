@@ -3,6 +3,7 @@ import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { readReporterStatus } from '../../moderation/reporter-status-read';
 import { prepareReporterStatusRead } from '../../moderation/reporter-status-read-model';
 import { bindPrivateReaderRoute, privateReaderRouteCoordinates } from '../../moderation/private-reader-navigation';
+import { routeHistoryCoordinates } from '../../moderation/reporter-history/coordinates';
 import { reporterHistoryFocusFor } from '../../moderation/reporter-history/focus';
 import { reporterHistoryQuery } from '../../moderation/reporter-history/model';
 import { reporterHistoryReturnHref, reporterHistoryStatusSearch } from '../../moderation/reporter-history/navigation';
@@ -24,7 +25,7 @@ export const Route = createFileRoute('/moderation/reports/$id')({
       (data) => readReporterStatus({ data }),
       abortController.signal,
     );
-    return { ...read, readNavigation: privateReaderRouteCoordinates(location) };
+    return { ...read, direct: location.searchStr === '', readNavigation: privateReaderRouteCoordinates(location) };
   },
   pendingMs: 0,
   pendingMinMs: 0,
@@ -39,6 +40,7 @@ export const Route = createFileRoute('/moderation/reports/$id')({
 
 function ReporterStatusRoute() {
   const initial = Route.useLoaderData();
+  const { queryClient } = Route.useRouteContext();
   const search = Route.useSearch();
   const router = useRouter();
   const focus = reporterHistoryFocusFor(router);
@@ -68,20 +70,32 @@ function ReporterStatusRoute() {
       },
     };
   }, [router, initial, focus]);
-  const returnPath = reporterHistoryReturnHref(search, initial.id) ?? '/moderation/reports';
   return (
     <ReporterStatusCurrent
       key={initial.generation}
       initial={initial}
       navigation={navigation}
       focus={focus}
-      onReturn={async () => {
-        focus.request(
-          reporterHistoryQuery(Object.fromEntries(new URL(returnPath, 'https://local.invalid').searchParams)),
-        );
-        await router.navigate({ href: returnPath, resetScroll: false });
+      historyReturn={(loadedReportId) => {
+        // Receipt and Inbox links have no history page. Only a live own read supplies their selection.
+        const selection = initial.direct && loadedReportId ? { historyReportId: loadedReportId } : search;
+        const returnPath = reporterHistoryReturnHref(selection, initial.id) ?? '/moderation/reports';
+        return {
+          returnHref: localizeHref(returnPath),
+          ...(initial.direct ? { returnLabel: m.reporter_history_heading() } : {}),
+          onReturn: async () => {
+            const query = reporterHistoryQuery(
+              Object.fromEntries(new URL(returnPath, 'https://local.invalid').searchParams),
+            );
+            if (initial.direct && query.reportId) {
+              const coordinates = routeHistoryCoordinates(queryClient);
+              if (coordinates.isRouter(router)) coordinates.stage(query, 'selection');
+            }
+            focus.request(query);
+            await router.navigate({ href: returnPath, resetScroll: initial.direct });
+          },
+        };
       }}
-      {...(returnPath ? { returnHref: localizeHref(returnPath) } : {})}
     />
   );
 }

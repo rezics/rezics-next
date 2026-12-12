@@ -355,7 +355,7 @@ function reactionKind() {
     t.Unsafe<ViewerReactionKind>(t.Union(REACTION_KINDS.map((kind) => t.Literal(kind)))),
   );
 }
-const subjectReactionKinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
+const subjectReactionKinds = REACTION_KINDS;
 const subjectReactionKind = t.Unsafe<(typeof subjectReactionKinds)[number]>(
   t.Union(subjectReactionKinds.map((kind) => t.Literal(kind))),
 );

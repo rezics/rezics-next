@@ -7,6 +7,7 @@ import { m } from '../paraglide/messages.js';
 import { AccountActionDialog } from '../session/account-action-dialog';
 import type { RealmHome } from './realm-page-model';
 import {
+  RealmAdmissionAccount,
   RealmJoinedAction,
   RealmParticipationView,
   type MembershipProblem,
@@ -64,6 +65,7 @@ export function RealmMembership({
   returnTo,
   memberLabel,
   admittedAction,
+  admissionReader,
   nativeObservation,
   sourceIdentity,
   onCompleted,
@@ -73,12 +75,17 @@ export function RealmMembership({
   returnTo: string;
   memberLabel?: string;
   admittedAction?: 'join' | 'leave' | 'sign-in' | null | undefined;
+  admissionReader?: string | null;
   nativeObservation?: NativeRealmHomeObservation;
   sourceIdentity?: string | null;
   onCompleted?: RealmCompleted<RealmMembershipCompletion>;
   compact?: boolean;
 }) {
   const { state: session, csrfToken, subject } = useSession();
+  const admissionAccountId =
+    realm.visibility === 'protected' && session === 'signed-in' && subject && subject === admissionReader
+      ? subject
+      : null;
   if (nativeObservation)
     return (
       <NativeMembership
@@ -86,6 +93,7 @@ export function RealmMembership({
         visibility={realm.visibility}
         returnTo={returnTo}
         observation={nativeObservation}
+        admissionAccountId={admissionAccountId}
         sourceIdentity={sourceIdentity ?? null}
         session={session}
         subject={subject ?? null}
@@ -121,6 +129,7 @@ export function RealmMembership({
     <PersonalMembership
       key={`${realm.id}:${subject}`}
       realm={realm}
+      admissionAccountId={admissionAccountId}
       subject={subject}
       csrfToken={csrfToken}
       memberLabel={memberLabel}
@@ -136,6 +145,7 @@ function NativeMembership({
   visibility,
   returnTo,
   observation,
+  admissionAccountId,
   sourceIdentity,
   session,
   subject,
@@ -147,6 +157,7 @@ function NativeMembership({
   visibility: RealmHome['visibility'] | 'unknown';
   returnTo: string;
   observation: NativeRealmHomeObservation;
+  admissionAccountId: string | null;
   sourceIdentity: string | null;
   session: ReturnType<typeof useSession>['state'];
   subject: string | null;
@@ -428,6 +439,14 @@ function NativeMembership({
             {admissionMessage}
           </p>
         ) : null}
+        {admissionAccountId &&
+        joinCandidate &&
+        !attempt &&
+        source.actions.participate === 'admitted' &&
+        caller.isCurrent() &&
+        current() ? (
+          <RealmAdmissionAccount key={`${caller.revision}:${admissionAccountId}`} accountId={admissionAccountId} />
+        ) : null}
         {operationMessage ? (
           <p role="status" className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             {operationMessage}
@@ -494,6 +513,7 @@ function NativeMembership({
 
 function PersonalMembership({
   realm,
+  admissionAccountId,
   subject,
   csrfToken,
   memberLabel,
@@ -502,6 +522,7 @@ function PersonalMembership({
   compact,
 }: {
   realm: Pick<RealmHome, 'id' | 'viewer'> & { visibility: RealmHome['visibility'] | 'unknown' };
+  admissionAccountId: string | null;
   subject: string;
   csrfToken: string | null;
   memberLabel?: string | undefined;
@@ -880,6 +901,11 @@ function PersonalMembership({
         compact={compact}
         memberLabel={memberLabel}
         admittedAction={admittedAction}
+        admissionAccountId={
+          caller.isCurrent() && (!lifetime || lifetime.current()) && !query.isError && !query.isFetching
+            ? admissionAccountId
+            : null
+        }
         leaveRecovery={!!currentRecovery}
         state={
           currentPending && !currentProblem

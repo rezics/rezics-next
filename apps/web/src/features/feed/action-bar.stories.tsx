@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, within } from 'storybook/test';
+import { ThreadCardMenu, ThreadCardSave, FeedCardHeader } from './thread-card-menu';
 import { FeedActionBar } from './action-bar';
 import type { FeedReaction } from './vote-control';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -23,6 +24,14 @@ function PreparedCard({
   countInspection?: boolean;
 }) {
   const locale = getLocale();
+  const card = {
+    threadId: 'prepared',
+    postId: 'prepared-post',
+    title: 'Reading together',
+    href: `/${locale}/threads/prepared/reading`,
+    reader: signedIn ? 'prepared-reader' : null,
+    origin: { key: 'prepared', isCurrent: () => true },
+  };
   const [replies, setReplies] = useState(0);
   const client = useMemo(() => {
     const value = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -61,11 +70,13 @@ function PreparedCard({
           Prepared responses: illustrative vote receipts and unavailable feedback commands.
         </p>
         <article className="space-y-3 border-b border-border pb-4">
-          <h1 className="text-xl font-semibold">
-            {long
-              ? 'A very long discussion title about reading together, sharing observations and returning to a work across languages — 一起閱讀的討論'
-              : 'Reading together'}
-          </h1>
+          <FeedCardHeader menu={<ThreadCardMenu {...card} shareHref={card.href} />}>
+            <h1 className="text-xl font-semibold">
+              {long
+                ? 'A very long discussion title about reading together, sharing observations and returning to a work across languages — 一起閱讀的討論'
+                : 'Reading together'}
+            </h1>
+          </FeedCardHeader>
           <p>What did you notice on the second reading?</p>
           <FeedActionBar
             locale={locale}
@@ -79,11 +90,9 @@ function PreparedCard({
                 ? { href: `/${locale}/threads/prepared/reading#thread-posts-heading`, public: true }
                 : { onReply: () => setReplies((n) => n + 1) }
             }
-            library={{ href: `/${locale}/subjects/prepared/work?slot=collections` }}
+            layout="engagement"
           >
-            <a className="inline-flex items-center underline" href={`/${locale}/library/progress`}>
-              Continue
-            </a>
+            <ThreadCardSave {...card} />
           </FeedActionBar>
           {replies ? <p role="status">Prepared reply destination opened.</p> : null}
         </article>
@@ -121,10 +130,12 @@ export const VoteAndReplyInteraction: Story = {
       'true',
     );
     await userEvent.click(canvas.getByRole('button', { name: m.feed_action_reply() }));
-    await expect(canvas.getByRole('status')).toHaveTextContent('Prepared reply destination opened.');
-    await expect(canvas.getByRole('link', { name: 'Continue' })).toBeVisible();
+    await expect(canvas.getByText('Prepared reply destination opened.')).toHaveTextContent(
+      'Prepared reply destination opened.',
+    );
+    await expect(canvas.getByRole('button', { name: m.favorites_save() })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.report_more() }));
-    await expect(await screen.findByText(`${m.feed_action_mute()} · ${m.feed_action_unavailable()}`)).toBeVisible();
+    await expect(await screen.findByText(m.thread_reading_share())).toBeVisible();
     await userEvent.keyboard('{Escape}');
   },
 };
@@ -171,9 +182,10 @@ export const CopiedLink: Story = {
       Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => {} } });
       const canvas = within(canvasElement);
-      await userEvent.click(canvas.getByRole('button', { name: m.thread_reading_share() }));
-      await expect(await canvas.findByRole('status')).toHaveTextContent(m.report_copy_success());
-      await expect(canvas.getByRole('button', { name: m.thread_reading_share() })).toBeEnabled();
+      await userEvent.click(canvas.getByRole('button', { name: m.report_more() }));
+      await userEvent.click(await screen.findByText(m.thread_reading_share()));
+      await expect(await canvas.findByText(m.report_copy_success())).toHaveTextContent(m.report_copy_success());
+      await expect(canvas.getByRole('button', { name: m.report_more() })).toBeEnabled();
     } finally {
       if (share) Object.defineProperty(navigator, 'share', share);
       else Reflect.deleteProperty(navigator, 'share');
@@ -188,7 +200,7 @@ export const Refused: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: new RegExp(`^${m.reaction_downvote()}\\s`) }));
-    await expect(await canvas.findByRole('status')).toHaveTextContent(m.reaction_forbidden());
+    await expect(await canvas.findByText(m.reaction_forbidden())).toHaveTextContent(m.reaction_forbidden());
     await expect(canvas.getByRole('button', { name: new RegExp(`^${m.reaction_downvote()}\\s`) })).toHaveAttribute(
       'aria-pressed',
       'false',

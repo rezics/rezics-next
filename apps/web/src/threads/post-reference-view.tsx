@@ -3,8 +3,9 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
+import { isExactRevisionCitation } from './exact-revision-href';
 import { copyPostReferenceDestination } from './post-reference-copy';
 import type { PostReferenceEntry, PostReferenceList } from './post-reference-list';
 import type { PostReadingPosition } from './post-reading-position';
@@ -30,13 +31,14 @@ export function PostReferenceView({
 }) {
   const [enhanced, setEnhanced] = useState(false);
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<PostReferenceEntry | null>(null);
+  const [selection, setSelected] = useState<PostReferenceEntry | null>(null);
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const [returning, setReturning] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
   const address = useRef<HTMLTextAreaElement>(null);
   const selectedRef = useRef<PostReferenceEntry | null>(null);
+  const pendingSource = useRef<PostReferenceEntry | null>(null);
   const copyAttempt = useRef(0);
   const activeDocument = useRef<Document | null>(null);
   const transferFocus = useRef(false);
@@ -47,8 +49,25 @@ export function PostReferenceView({
   const title = m.post_references_title({}, options);
   const closeLabel = m.post_references_close({}, options);
 
+  // Disclosures and resolved handles can change without replacing the document visit.
+  // Never retain an old address or silently switch to a replacement at the same position.
+  const current = selection && references.byPosition.get(selection.position);
+  const selected =
+    selection && current?.href === selection.href && current.label === selection.label ? selection : null;
+  const exactCitation = selected && isExactRevisionCitation(selected.href, window.location.origin);
+
+  useLayoutEffect(() => {
+    if (!selection || selected) return;
+    copyAttempt.current++;
+    selectedRef.current = null;
+    setCopyState('idle');
+    setSelected(null);
+    setUnavailable(open);
+  }, [selection, selected, open]);
+
   const closeOther = useCallback(() => {
     transferFocus.current = true;
+    pendingSource.current = null;
     position.cancel();
     copyAttempt.current++;
     setCopyState('idle');
@@ -59,11 +78,24 @@ export function PostReferenceView({
     setEnhanced(true);
     return () => {
       copyAttempt.current++;
+      pendingSource.current = null;
       const document = activeDocument.current;
       if (document && activeReferences.get(document) === closeOther) activeReferences.delete(document);
       position.cancel();
     };
   }, [position, closeOther]);
+
+  useLayoutEffect(() => {
+    if ((!open && !pendingSource.current) || references.entries.length) return;
+    if (pendingSource.current) setUnavailable(true);
+    pendingSource.current = null;
+    const document = activeDocument.current;
+    if (document && activeReferences.get(document) === closeOther) activeReferences.delete(document);
+    activeDocument.current = null;
+    position.cancel();
+    setOpen(false);
+    if (position.isCurrent()) position.fallbackFocus()?.focus({ preventScroll: true });
+  }, [open, references.entries.length, closeOther, position]);
 
   function retireCopy() {
     copyAttempt.current++;
@@ -74,6 +106,7 @@ export function PostReferenceView({
     if (!position.isCurrent()) return;
     if (next) {
       if (!position.open()) return;
+      pendingSource.current = null;
       const document = launcher.current?.ownerDocument;
       if (document) {
         const previous = activeReferences.get(document);
@@ -95,7 +128,19 @@ export function PostReferenceView({
   }
 
   function complete(next: boolean) {
-    if (next || !position.isCurrent()) return;
+    if (next) return;
+    const source = pendingSource.current;
+    pendingSource.current = null;
+    if (!position.isCurrent()) return;
+    if (source) {
+      const target = references.byPosition.get(source.position);
+      if (target?.href !== source.href || target.label !== source.label) {
+        position.cancel();
+        setUnavailable(true);
+        position.fallbackFocus()?.focus({ preventScroll: true });
+        return;
+      }
+    }
     const result = position.complete();
     if (!position.isCurrent()) return;
     setReturning(position.canReturn);
@@ -105,6 +150,7 @@ export function PostReferenceView({
 
   function choose(entry: PostReferenceEntry) {
     retireCopy();
+    setUnavailable(false);
     selectedRef.current = entry;
     setSelected(entry);
   }
@@ -117,6 +163,7 @@ export function PostReferenceView({
 
   function returnToSource() {
     if (!selected || !position.chooseReference(selected.position)) return;
+    pendingSource.current = selected;
     retireCopy();
     selectedRef.current = null;
     setSelected(null);
@@ -200,6 +247,16 @@ export function PostReferenceView({
             >
               {m.post_references_follow({}, options)}
             </Button>
+            {exactCitation ? (
+              <Button
+                nativeButton={false}
+                variant="outline"
+                className={control}
+                render={<a href={selected.href} target="_blank" rel="noopener noreferrer nofollow ugc" />}
+              >
+                {m.revision_history_open_exact({}, options)}
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="outline"
@@ -237,6 +294,7 @@ export function PostReferenceView({
         </section>
       ) : (
         <nav aria-label={title} className="min-w-0">
+          {unavailable ? <p role="status">{m.post_references_return_unavailable({}, options)}</p> : null}
           <p className="mb-3 text-sm text-muted-foreground">
             {m.post_references_count({ count: references.entries.length }, options)}
           </p>
@@ -282,7 +340,9 @@ export function PostReferenceView({
     </div>
   );
 
-  if (!enhanced || !references.entries.length) return null;
+  if (!enhanced) return null;
+  if (!references.entries.length)
+    return unavailable ? <p role="status">{m.post_references_return_unavailable({}, options)}</p> : null;
   return (
     <>
       <Button
@@ -302,7 +362,7 @@ export function PostReferenceView({
           {m.post_references_return_previous({}, options)}
         </Button>
       ) : null}
-      {unavailable ? (
+      {unavailable && !open ? (
         <p role="status" className="basis-full max-w-prose p-2 text-sm">
           {m.post_references_return_unavailable({}, options)}
         </p>

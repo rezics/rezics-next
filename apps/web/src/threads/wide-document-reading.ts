@@ -80,8 +80,11 @@ export function registerWideDocumentBlocks(
       let hidden = entry.hidden || node.attrs?.conceal === true;
       let unsupportedVisibility = entry.unsupportedVisibility;
       for (const mark of node.marks ?? []) {
-        if (mark.type === 'spoiler') hidden ||= !disclosedSpoilers.has(spoilerPosition++);
-        else if (!tableMarkTypes.has(mark.type)) unsupportedVisibility = true;
+        if (mark.type === 'spoiler') {
+          // Even a concealed ancestor must not shift the disclosure index of later blocks.
+          const position = spoilerPosition++;
+          hidden ||= !disclosedSpoilers.has(position);
+        } else if (!tableMarkTypes.has(mark.type)) unsupportedVisibility = true;
       }
 
       const occurrence =

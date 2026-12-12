@@ -7,7 +7,7 @@ const kinds = new Set(['upvote', 'downvote', 'like', 'love', 'laugh', 'insightfu
 
 export type ReactionKind = 'upvote' | 'downvote' | 'like' | 'love' | 'laugh' | 'insightful' | 'sad';
 
-/** A subject admits these kinds only; its score is its rating, so there is no upvote or downvote. */
+/** Retained emoji totals on read-only Subject headers. */
 export const subjectReactionKinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
 
 export type ChangeReactionInput = {
@@ -53,8 +53,6 @@ export function validateReaction(input: unknown): ChangeReactionInput {
     expectedReader !== undefined &&
     (typeof expectedReader !== 'string' || !expectedReader || expectedReader.length > 128)
   )
-    throw new Error('Invalid reaction');
-  if (input.target === 'subject' && (input.kind === 'upvote' || input.kind === 'downvote'))
     throw new Error('Invalid reaction');
   return {
     target: input.target,
@@ -158,6 +156,7 @@ export async function readReactionRequest(
       ).reaction.get({ headers });
       if (own.error) return refusal(own.status, own.headers, own.error.value);
       if (!counted.data) return { ok: false, reason: 'unavailable' };
+      reactionsAsOf = counted.data.watermark;
       counts = Object.fromEntries(counted.data.counts.map(({ kind, count }) => [kind, count]));
       value = own.data?.kind;
     } else {
@@ -175,7 +174,7 @@ export async function readReactionRequest(
       counts = target.reactions;
       value = target.viewerReaction;
     }
-    const allowed: readonly string[] = input.target === 'subject' ? subjectReactionKinds : [...kinds];
+    const allowed: readonly string[] = [...kinds];
     if (!(value === null || (typeof value === 'string' && allowed.includes(value))))
       return { ok: false, reason: 'unavailable' };
     if (

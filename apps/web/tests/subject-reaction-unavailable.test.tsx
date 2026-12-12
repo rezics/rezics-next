@@ -494,7 +494,7 @@ test('failed own-reaction reads stay unavailable while the actual Zone personal 
     new Error('native reaction read rejected'),
     { status: 200 },
     { status: 200, data: {} },
-    { status: 200, data: { kind: 'upvote' } },
+    { status: 200, data: { kind: 'unknown' } },
     { status: 200, data: { kind: 3 } },
     { status: 200, data: null },
   ];
@@ -503,6 +503,13 @@ test('failed own-reaction reads stay unavailable while the actual Zone personal 
     expect(await readOwnReaction(native, directRequest(), sessionEnv, subjectId, 'reader-one')).toBeNull();
   }
 
+  for (const kind of ['upvote', 'downvote']) {
+    queueNativeRead({ status: 200, data: { kind } });
+    expect(await readOwnReaction(native, directRequest(), sessionEnv, subjectId, 'reader-one')).toEqual({
+      reader: 'reader-one',
+      value: null,
+    });
+  }
   const readsBeforeMismatch = ownReads.length;
   preparedReader = 'reader-two';
   expect(await readOwnReaction(native, directRequest(), sessionEnv, subjectId, 'reader-one')).toBeNull();

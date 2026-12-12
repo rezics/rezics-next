@@ -5640,7 +5640,6 @@ CREATE TABLE content.reaction (
     CONSTRAINT reaction_check1 CHECK ((target_route = ((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)))),
     CONSTRAINT reaction_kind_check CHECK ((kind = ANY (ARRAY['upvote'::text, 'downvote'::text, 'like'::text, 'love'::text, 'laugh'::text, 'insightful'::text, 'sad'::text]))),
     CONSTRAINT reaction_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT reaction_subject_kind_check CHECK (((target_kind <> 'subject'::text) OR (kind = ANY (ARRAY['like'::text, 'love'::text, 'laugh'::text, 'insightful'::text, 'sad'::text])))),
     CONSTRAINT reaction_target_kind_check CHECK ((target_kind = ANY (ARRAY['thread'::text, 'post'::text, 'subject'::text]))),
     CONSTRAINT reaction_target_route_check CHECK (((target_route >= 0) AND (target_route <= 65535)))
 );
@@ -6406,7 +6405,7 @@ CREATE TABLE content.subject_reactor (
     actor_account_id uuid NOT NULL,
     kind text NOT NULL,
     CONSTRAINT subject_reactor_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
-    CONSTRAINT subject_reactor_kind_check CHECK ((kind = ANY (ARRAY['like'::text, 'love'::text, 'laugh'::text, 'insightful'::text, 'sad'::text]))),
+    CONSTRAINT subject_reactor_kind_check CHECK ((kind = ANY (ARRAY['upvote'::text, 'downvote'::text, 'like'::text, 'love'::text, 'laugh'::text, 'insightful'::text, 'sad'::text]))),
     CONSTRAINT subject_reactor_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 

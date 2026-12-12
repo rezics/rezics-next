@@ -17,7 +17,7 @@ import { reactionFixture } from './reactions.test.ts';
 import { observeSql } from './support/sql-observer.ts';
 
 const routeKey = new Uint8Array(32).fill(71);
-const subjectKinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
+const historicalKinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
 const accountRoute = 0x7131;
 const batchRoutes = [0x4200, 0x4220, 0x4240, 0x4260] as const;
 
@@ -108,7 +108,7 @@ async function setTotals(ids: readonly string[], count: number): Promise<void> {
      CROSS JOIN unnest($4::text[]) AS kinds(kind)
      ON CONFLICT (route,target_id,kind) DO UPDATE
        SET count=EXCLUDED.count,source_epoch=EXCLUDED.source_epoch,source_position=EXCLUDED.source_position`,
-    [routes, ids, count, [...subjectKinds]],
+    [routes, ids, count, ['upvote', 'downvote', ...historicalKinds]],
   );
 }
 
@@ -179,12 +179,12 @@ test('subject reaction HTTP routes are mounted with the thread write contract', 
   expect(subjectOperations?.delete?.['x-rate-limit']).toEqual(threadOperations?.delete?.['x-rate-limit']);
 });
 
-test('mounted Subject reactions refuse new sets and retain reads and clears of existing reactions', async () => {
+test('mounted Subject reactions accept votes and retain reads and clears of existing emoji reactions', async () => {
   const id = await subject('Subject reaction writes');
   const bearer = fixture.bearer();
   const path = reactionPath(id);
   const before = await fixture.effects();
-  for (const kind of subjectKinds) {
+  for (const kind of historicalKinds) {
     const disabled = await call('PUT', path, { bearer, body: { kind }, key: `subject-disabled-${kind}` });
     expect(disabled.response.status).toBe(403);
     expect(disabled.value).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
@@ -210,9 +210,9 @@ test('mounted Subject reactions refuse new sets and retain reads and clears of e
   expect(missingKey.response.status).toBe(400);
   expect(missingKey.value?.code).toBe('invalid_request');
   for (const kind of ['upvote', 'downvote']) {
-    const refused = await call('PUT', path, { bearer, body: { kind }, key: `subject-${kind}` });
-    expect(refused.response.status).toBe(400);
-    expect(refused.value?.code).toBe('invalid_request');
+    const vote = await call('PUT', path, { bearer, body: { kind }, key: `subject-${kind}` });
+    expect(vote.response.status).toBe(200);
+    expect((await call('GET', path, { bearer })).value).toEqual({ kind });
   }
 
   const cleared = await call('DELETE', path, { bearer, key: 'subject-clear' });
@@ -230,7 +230,7 @@ test('subject reaction reads return relayed counts and the own slot separately, 
   const id = await subject('Subject reaction reads');
   await setTotals([id], 0);
   await fixture.db.admin.query(
-    `UPDATE content.reaction_total SET count=CASE kind WHEN 'like' THEN 3 WHEN 'love' THEN 2 ELSE 0 END
+    `UPDATE content.reaction_total SET count=CASE kind WHEN 'like' THEN 3 WHEN 'love' THEN 2 WHEN 'upvote' THEN 4 WHEN 'downvote' THEN 1 ELSE 0 END
      WHERE route=$1 AND target_id=$2`,
     [routeOf(id), id],
   );
@@ -244,10 +244,16 @@ test('subject reaction reads return relayed counts and the own slot separately, 
   const anonymous = await call('GET', reactionsPath(id));
   await anonymousTrace.close();
   expect(anonymous.response.status).toBe(200);
-  expect(anonymous.value?.counts).toEqual([
+  const totals = [
+    { kind: 'downvote', count: 1 },
     { kind: 'like', count: 3 },
     { kind: 'love', count: 2 },
-  ]);
+    { kind: 'upvote', count: 4 },
+  ];
+  expect(anonymous.value?.counts).toHaveLength(totals.length);
+  expect(anonymous.value?.counts).toEqual(expect.arrayContaining(totals));
+  const batch = await readSubjectReactionCounts({ pool: fixture.db.pool }, [id]);
+  expect(batch.get(id)).toEqual(totals);
   expect(anonymous.value).not.toHaveProperty('viewer');
   expect(anonymous.value).toHaveProperty('watermark');
 
@@ -346,7 +352,7 @@ test('subject reaction read', async () => {
     report.samples[0]!.cost.statements,
     report.samples[0]!.cost.statements,
   ]);
-  expect(report.samples[2]!.cost.relations['content.reaction_total']?.rows).toBeLessThanOrEqual(5);
+  expect(report.samples[2]!.cost.relations['content.reaction_total']?.rows).toBeLessThanOrEqual(7);
 });
 
 test('subject own reaction read', async () => {
@@ -444,6 +450,6 @@ test('batched subject reaction counts', async () => {
     report.samples[0]!.cost.statements,
     report.samples[0]!.cost.statements,
   ]);
-  expect(report.samples[2]!.cost.relations['content.reaction_total']?.rows).toBeLessThanOrEqual(500);
+  expect(report.samples[2]!.cost.relations['content.reaction_total']?.rows).toBeLessThanOrEqual(700);
   expect(new Set(ids.map((id) => partitionOf(routeOf(id)!))).size).toBe(4);
 });
