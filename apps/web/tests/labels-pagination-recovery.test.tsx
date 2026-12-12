@@ -48,12 +48,16 @@ async function withDocument(run: (window: any) => Promise<void>) {
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
+    HTMLAnchorElement: window.HTMLAnchorElement,
+    HTMLFormElement: window.HTMLFormElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLButtonElement: window.HTMLButtonElement,
     Element: window.Element,
     Node: window.Node,
     Document: window.Document,
     DocumentFragment: window.DocumentFragment,
+    ShadowRoot: window.ShadowRoot,
+    matchMedia: window.matchMedia.bind(window),
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
     FormData: window.FormData,
@@ -209,9 +213,11 @@ test('A dirty later-cursor Previous waits for Leave; Stay preserves the exact ra
       );
       const input = host.querySelector('#new-label') as HTMLInputElement;
       await act(async () => {
+        input.focus();
         Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, draftValue);
         input.dispatchEvent(new window.Event('input', { bubbles: true }));
       });
+      previous().focus();
       await act(async () => previous().click());
       expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
       expect(moves).toEqual([]);

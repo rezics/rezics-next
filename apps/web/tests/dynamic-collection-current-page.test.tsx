@@ -47,6 +47,7 @@ const {
 } = await import('../src/library/saved-query-results-windows');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
+const { LibraryApplicationBoundary } = await import('../src/session/library-application');
 const { DynamicCollectionPage } = await import('../src/library/dynamic-collection-page');
 const { savedQueryResultsAddress, savedQueryRuleReturn, RuleEditLink } =
   await import('../src/library/saved-query-results');
@@ -172,16 +173,18 @@ async function mount() {
         <StrictMode>
           <QueryClientProvider client={client}>
             <RouterContextProvider router={router}>
-              {p ? (
-                <DynamicCollectionPage
-                  page={p}
-                  readMembers={readMembers}
-                  viewerId={viewerId}
-                  search={{ type: 'schema:Book' }}
-                  {...(readRule ? { readRule } : {})}
-                  {...(windowNavigation ? { windowNavigation } : {})}
-                />
-              ) : null}
+              <LibraryApplicationBoundary>
+                {p ? (
+                  <DynamicCollectionPage
+                    page={p}
+                    readMembers={readMembers}
+                    viewerId={viewerId}
+                    search={{ type: 'schema:Book' }}
+                    {...(readRule ? { readRule } : {})}
+                    {...(windowNavigation ? { windowNavigation } : {})}
+                  />
+                ) : null}
+              </LibraryApplicationBoundary>
               <CommitSnapshot
                 observe={() => {
                   commits.push(host.textContent ?? '');
@@ -703,6 +706,8 @@ test('Owner results join a current private rule basis and retire it on sign-out'
     await h.render(currentPage, h.reader('saved'), 'alice', readRule);
     await h.authorize('alice');
     expect(h.host.textContent).not.toContain('Alice private label');
+    await act(async () => h.host.querySelector<HTMLElement>('[data-saved-query-review] > summary')!.click());
+    expect(reads).toHaveLength(0);
     await h.click(m.library_rule_results_review());
     expect(reads).toHaveLength(1);
     expect(reads[0]!.id).toBe(id);
@@ -732,6 +737,7 @@ test('Owner results join a current private rule basis and retire it on sign-out'
     expect(h.host.textContent).not.toContain(m.library_rule_results_heading());
     await h.authorize('alice');
     await h.render(currentPage, h.reader('saved'), 'alice', readRule);
+    await act(async () => h.host.querySelector<HTMLElement>('[data-saved-query-review] > summary')!.click());
     await h.click(m.library_rule_results_review());
     const mismatched = { ...basis, viewerId: 'bob' };
     await act(async () => {
