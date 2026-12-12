@@ -1,16 +1,15 @@
 import { expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { BatchCommand, BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
+import type { BatchCommand } from '@rezics/definitions/bulk';
 import { converter_revision } from '@rezics/conversion/bangumi';
 import { converter_revision as entityRevision } from '@rezics/conversion/cross-media-entities';
 import { Importer } from '../src/runtime/importer.ts';
 import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import { crossMediaAliases } from '../src/dev-fixtures/seed/cross-media-seed.ts';
-import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import type { SourceRegistration } from '../src/api/import-contract.ts';
+import { bangumiTransport } from './support/batch-transport.ts';
 
 const gameId = 91041;
 const rangeInfobox = '{{Infobox Game\n|中文名=发条观测\n|游玩人数=1-4人\n|website=https://example.invalid/game\n}}';
@@ -27,44 +26,6 @@ function dump(infobox: string) {
 
 async function* bytes(text: string) {
   yield new TextEncoder().encode(text);
-}
-
-function transport(commands: BatchCommand[]) {
-  const receipts = new Map<string, { bytes: string; result: BatchWriteResult['results'][number] }>();
-  const subjects = new Map<string, string>();
-  return {
-    subjects,
-    commands,
-    setSourceRecordMetadata: sourceRecordMetadataFixture().setSourceRecordMetadata,
-    async readFence() {
-      return { fenced: false, securityRevision: null };
-    },
-    async batchWrite(request: BatchWriteRequest): Promise<BatchWriteResult> {
-      return {
-        results: request.commands.map((command) => {
-          commands.push(structuredClone(command));
-          const prior = receipts.get(command.key);
-          if (prior) {
-            expect(JSON.stringify(command)).toBe(prior.bytes);
-            return structuredClone(prior.result);
-          }
-          if (command.op === 'create') subjects.set(command.source.external_id, randomUUID());
-          const result = {
-            key: command.key,
-            status: 201 as const,
-            value:
-              command.op === 'create'
-                ? { id: subjects.get(command.source.external_id)!, revision: 1 }
-                : command.op === 'propose'
-                  ? { candidate: randomUUID(), revision: 1 }
-                  : { revision: 1 },
-          };
-          receipts.set(command.key, { bytes: JSON.stringify(command), result });
-          return result;
-        }),
-      };
-    },
-  };
 }
 
 function withoutPlayerCounts(registration: SourceRegistration): SourceRegistration {
@@ -93,7 +54,7 @@ test('ordinary and selected-family Game callers propose a stated range, withhold
   const directory = await mkdtemp(join(tmpdir(), 'bangumi-game-player-count-'));
   const path = join(directory, 'state.sqlite');
   const commands: BatchCommand[] = [];
-  const api = transport(commands);
+  const api = bangumiTransport(commands);
   const current = createSourceRegistration('bangumi');
   const previous = withoutPlayerCounts(createSourceRegistration('bangumi', { converterRevision: 'bangumi@8' }));
   expect(current.converter_revision).toBe(converter_revision);
