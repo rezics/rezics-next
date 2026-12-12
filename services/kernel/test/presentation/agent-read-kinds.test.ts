@@ -283,7 +283,9 @@ function assertAccountBounds(report: GrowthReport, limits: Record<string, number
     for (const [relation, limit] of Object.entries(limits)) {
       const label = `${report.name} at ${scale} on ${relation}`;
       const rows = cost.relations[relation]?.rows ?? 0;
-      if (relation === 'content.publication_policy') expect(rows, label).toBeGreaterThan(0);
+      // Global disclosure can use the place on the thread without a policy lookup.
+      if (relation === 'content.author_item' || relation === 'content.thread' || relation === 'content.revision')
+        expect(rows, label).toBeGreaterThan(0);
       expect(rows, label).toBeLessThanOrEqual(limit);
     }
   }
@@ -429,6 +431,8 @@ test.serial('an account page read resolves the account by handle and plans its l
   for (const list of [discussions, reviews, posts, collections]) expect(list.next).toBeString();
   expect(discussions.threads).toHaveLength(1);
   expect(reviews.threads).toHaveLength(1);
+  expect(discussions.threads[0]).toMatchObject({ placeId: GLOBAL_CONTEXT, boardId: policies.discussion });
+  expect(reviews.threads[0]).toMatchObject({ placeId: GLOBAL_CONTEXT, boardId: policies.review });
   expect(posts.posts).toHaveLength(1);
   expect(posts.posts[0].thread).toHaveProperty('id');
   expect(posts.posts[0].thread).toHaveProperty('title');
@@ -526,6 +530,10 @@ test.serial('account page read stays within its bound at 1, 10 and 100 threads',
       expect(answer.response.status).toBe(200);
       expect(answer.body.account).toBe(pageGrowthAccount.id);
       expect(answer.body.reads.r1.body.threads).toHaveLength(1);
+      expect(answer.body.reads.r1.body.threads[0]).toMatchObject({
+        placeId: GLOBAL_CONTEXT,
+        boardId: policies.discussion,
+      });
       if (scale > 1) expect(answer.body.reads.r1.body.next).toBeString();
       return answer.body;
     },
@@ -577,6 +585,7 @@ test.serial('account discussions read stays within its bound at 1, 10 and 100 th
     async operation(_database, scale) {
       const value = await getJson(`/v1/accounts/${threadGrowthAccount.id}/threads?kind=discussion&limit=1`);
       expect(value.threads).toHaveLength(1);
+      expect(value.threads[0]).toMatchObject({ placeId: GLOBAL_CONTEXT, boardId: policies.discussion });
       if (scale > 1) expect(value.next).toBeString();
       return value;
     },
@@ -602,6 +611,7 @@ test.serial('account replies read stays within its bound at 1, 10 and 100 replie
     async operation(_database, scale) {
       const value = await getJson(`/v1/accounts/${postGrowthAccount.id}/posts?limit=1`);
       expect(value.posts).toHaveLength(1);
+      expect(value.posts[0].boardId).toBe(policies.discussion);
       expect(value.posts[0].thread).toHaveProperty('id');
       expect(value.posts[0].thread).toHaveProperty('title');
       if (scale > 1) expect(value.next).toBeString();
