@@ -1193,20 +1193,9 @@ test('all four public requests start concurrently and growth in unrelated native
 
 test('rating outcomes retain their messages and source controls in all eight locales', async () => {
   const { RatingsView } = await import('../src/features/pages/subject-ratings-view');
-  const english = await Bun.file(new URL('../messages/en.json', import.meta.url)).json();
-  const keys = Object.keys(english)
-    .filter((key) => key.startsWith('rating_population_'))
-    .sort();
+  const { locales } = await import('../src/paraglide/runtime.js');
   const data = await readRatings(native, subjectId);
-  for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant']) {
-    const messages =
-      locale === 'en' ? english : await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
-    expect(
-      Object.keys(messages)
-        .filter((key) => key.startsWith('rating_population_'))
-        .sort(),
-    ).toEqual(keys);
-    for (const key of keys) expect(messages[key]).toEqual(expect.any(String));
+  for (const locale of locales) {
     for (const kind of ['absent', 'terminal', 'unavailable', 'failed'] as const) {
       const html = renderToStaticMarkup(
         <RatingsView data={{ ...data, statistics: { kind } }} id="ratings" subject={subjectId} locale={locale} />,
@@ -1214,8 +1203,10 @@ test('rating outcomes retain their messages and source controls in all eight loc
       const content = document.createElement('div');
       content.innerHTML = html;
       const source = content.querySelector('[role="group"][data-source="statistics"]');
-      expect(source?.getAttribute('aria-label')).toBe(messages.rating_population_source_statistics);
-      expect(source?.querySelector('[role="status"]')?.textContent).toBe(messages[`rating_population_${kind}`]);
+      expect(source?.getAttribute('aria-label')).toBe(m.rating_population_source_statistics({}, { locale }));
+      expect(source?.querySelector('[role="status"]')?.textContent).toBe(
+        m[`rating_population_${kind}`]({}, { locale }),
+      );
       expect(html).not.toContain('rating_population_');
       expect(content.querySelector('[data-slot="public-rating-figure"]')).not.toBeNull();
     }

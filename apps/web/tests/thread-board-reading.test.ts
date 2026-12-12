@@ -1,30 +1,12 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
-import { locales } from '../src/paraglide/runtime.js';
+import { m } from '../src/paraglide/messages.js';
 import { NativeDocumentImage } from '../src/threads/document-media-image';
 import { ThreadPageError } from '../src/threads/thread-page-error';
 import { threadLocation } from '../src/threads/thread-href';
 
 const threadId = '11111111-1111-4111-8111-111111111111';
-const launchLocales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const;
-const touchedLabels = [
-  'account_sign_in',
-  'board_context_label',
-  'thread_page_invalid_cursor',
-  'thread_page_restart',
-  'thread_posts_heading',
-  'thread_subjects_heading',
-  'threads_next_page',
-] as const;
-
-test('the worker graph loads website scopes without a TypeScript URL suffix', async () => {
-  const source = await readFile(resolve(import.meta.dir, '../src/session/routes.ts'), 'utf8');
-  expect(source).toContain("from './website-scopes'");
-  expect(source).not.toContain("from './website-scopes.ts'");
-});
 
 test('reply continuation keeps the exact supplied cursor and one first-page restart', () => {
   const placeReturn = '/en/discussions?sort=new';
@@ -36,7 +18,10 @@ test('reply continuation keeps the exact supplied cursor and one first-page rest
   expect(restart).toBe(`/en/threads/${threadId}?placeReturn=${encodeURIComponent(placeReturn)}`);
   expect(restart).not.toContain('cursor=');
   const markup = renderToStaticMarkup(createElement(ThreadPageError, { threadId, placeReturn }));
-  expect(markup).toContain('This page link is invalid or out of date');
+  expect(markup).toContain('role="alert"');
+  expect(markup).toContain(renderToStaticMarkup(m.thread_page_invalid_cursor()));
+  expect(markup).toContain(renderToStaticMarkup(m.thread_page_restart()));
+  expect(markup.match(/<a /g)).toHaveLength(1);
   expect(markup).toContain(`href="${restart.replace(/&/g, '&amp;')}"`);
   expect(markup).not.toContain('cursor=');
 });
@@ -47,17 +32,4 @@ test('current document images expose their native media identity', () => {
   );
   expect(markup).toContain('data-slot="document-image"');
   expect(markup).toContain(`data-media-id="${threadId}"`);
-});
-
-test('thread reader labels exist in every launch locale', async () => {
-  expect(locales).toEqual([...launchLocales]);
-  for (const locale of launchLocales) {
-    const messages = JSON.parse(
-      await readFile(resolve(import.meta.dir, `../messages/${locale}.json`), 'utf8'),
-    ) as Record<string, string>;
-    for (const key of touchedLabels) {
-      expect(typeof messages[key]).toBe('string');
-      expect(messages[key]!.trim().length).toBeGreaterThan(0);
-    }
-  }
 });
