@@ -7,22 +7,21 @@ invent queue counts.
 
 ## Rendered fields
 
-Each row keeps its selected-case link (`workbenchCaseHref`). Show the case type, target kind, reason,
+Each row keeps its selected-case link (`workbenchCaseHref`). The heading identifies the queue. Show the target kind, reason,
 resolution and UTC time once. Opening details replaces the three-line preview with the full submission
 and adds selectable references and the original timestamp. The reference list uses two columns from
 `xl` (1280px) and one column below that.
 
 | Field              | Report                                                                                         | Appeal                                        | Missing value                  |
 | ------------------ | ---------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------ |
-| Case type          | Report                                                                                         | Appeal                                        | —                              |
-| Target type        | board / thread / post / Subject                                                                | same                                          | —                              |
+| Target type        | board / thread / post / Realm / Subject                                                                | same                                          | —                              |
 | Target ID          | native                                                                                         | native                                        | —                              |
-| Created            | UTC readable time plus timezone name                                                           | same                                          | Time unavailable               |
+| Created            | UTC readable time plus timezone name                                                           | same                                          | omitted                        |
 | Exact native time  | `createdAt` string in details                                                                  | same                                          | omitted when unreadable        |
 | Reason             | localized `spam` / `illegal` / `inappropriate` / `off_topic` / `other`, else the supplied text | omitted                                       | Reason unavailable             |
 | Resolution         | Actioned, Dismissed, Withdrawn, or Pending review when `outcome` is null                       | omitted; never relabelled as a report outcome | Resolution outcome unavailable |
 | Report / appeal ID | report ID                                                                                      | appeal ID                                     | —                              |
-| Decision ID        | omitted                                                                                        | native decision reference                     | Decision reference unavailable |
+| Decision ID        | omitted                                                                                        | native decision reference                     | omitted                        |
 | Evidence           | submitted text                                                                                 | omitted                                       | omitted                        |
 | Appeal statement   | omitted                                                                                        | submitted text                                | omitted                        |
 

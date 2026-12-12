@@ -371,10 +371,7 @@ export function WorkbenchView({
         <div>{directoryReturn}</div>
       ) : null}
       {page.state === 'ready' && (scope.kind === 'none' || scope.kind === 'realm') ? (
-        <section
-          aria-label={m.moderation_directory_heading()}
-          className="grid min-w-0 gap-5 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.8fr)] lg:items-start"
-        >
+        <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.8fr)] lg:items-start">
           <div className="min-w-0">
             {scope.kind === 'realm' ? directoryReturn : null}
             <ManualModerationScope search={search} onSearch={onSearch} {...(isCurrent ? { isCurrent } : {})} />
@@ -388,7 +385,7 @@ export function WorkbenchView({
               {...(isCurrent ? { isCurrent } : {})}
             />
           </div>
-        </section>
+        </div>
       ) : null}
       {(admitted || (search.history && page.state !== 'ready')) && queueScope ? (
         <section className="min-w-0 space-y-5" aria-labelledby={headingId}>
