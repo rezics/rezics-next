@@ -1,87 +1,19 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { Pool } from 'pg';
-import { createAuthHost, type AuthService } from '@rezics/auth';
-import { exportJWK, generateKeyPair } from 'jose';
-import { cloneAuthDatabase } from '../support/auth-database.ts';
-import { createAccess } from '../../src/access/index.ts';
-import { createLifecycleInternals } from '../../src/access/lifecycle.ts';
-import { createRegistrationPorts } from '../support/registration-ports.ts';
-import { createAuthBindings } from '../../src/access/auth-bindings.ts';
-import { createRegistrationProofBindings } from '../../src/access/registration-proof.ts';
-import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
-import { capture, checkGrowth, openGrowthDatabase } from '../support/growth.ts';
-import { createKernel } from '../../src/http/kernel.ts';
-import { actionCatalogue } from '../../src/http/request.ts';
+import { routeOf } from '../../src/route/route.ts';
+import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
+import { capture, checkGrowth } from '../support/growth.ts';
+import { suspensionFixture } from './support/suspension-fixture.ts';
 
-const issuer = 'https://reinstatement-growth.auth.test';
-const audience = 'https://reinstatement-growth.api.test';
-const password = 'native grant routes registration password';
-const routeKey = new Uint8Array(32).fill(71);
-const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(72)]]) };
+const fixture = suspensionFixture('reinstatement-growth');
+const { person, call, refreshRoot, seedPendingAccounts } = fixture;
+type Resources = Awaited<ReturnType<typeof fixture.start>>;
+let db: Resources['db'];
+let root: Awaited<ReturnType<typeof person>>;
 const factor = 24;
-let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
-let authDatabase: Awaited<ReturnType<typeof cloneAuthDatabase>>;
-let authPool: Pool;
-let host: Awaited<ReturnType<typeof createAuthHost>>;
-let service: AuthService;
-let access: ReturnType<typeof createAccess>;
-let kernel: ReturnType<typeof createKernel>;
-let root: { accountId: string; bearer: string };
-let scopes: string[];
-let now = Date.now();
-let seedPool: Pool;
-let seedLifecycle: ReturnType<typeof createLifecycleInternals>;
 const subjects: { accountId: string }[] = [];
 let spare: { accountId: string };
 let cursor = 0;
 
-async function issue(email: string, scope = scopes) {
-  const signed = await service.handler(
-    new Request(`${issuer}/signin`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password, client_id: 'reinstatement-growth-client', scope }),
-    }),
-  );
-  expect(signed.status).toBe(200);
-  const cookie = signed.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ');
-  const response = await service.handler(
-    new Request(`${issuer}/token`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json', cookie },
-      body: '{}',
-    }),
-  );
-  expect(response.status).toBe(200);
-  return ((await response.json()) as { access_token: string }).access_token;
-}
-async function person(name: string) {
-  const result = await host.workflows.register({
-    key: name,
-    handle: name,
-    email: `${name}@reinstatement-growth.test`,
-    password,
-  });
-  return { accountId: result.accountId, bearer: await issue(`${name}@reinstatement-growth.test`) };
-}
-async function call(bearer: string, path: string, body: unknown, key = Bun.randomUUIDv7()) {
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${bearer}`,
-        'content-type': 'application/json',
-        'idempotency-key': JSON.stringify(key),
-      },
-      body: JSON.stringify(body),
-    }),
-  );
-  return { response, value: await response.json() };
-}
 async function suspend(accountId: string) {
   expect((await call(root.bearer, `/v1/accounts/${accountId}:suspend`, {})).response.status).toBe(200);
 }
@@ -92,88 +24,9 @@ async function reinstate(accountId: string) {
 }
 
 beforeAll(async () => {
-  db = await openGrowthDatabase();
-  db.pool.options.max = 1;
-  seedPool = new Pool({ connectionString: db.url, max: 8 });
-  seedLifecycle = createLifecycleInternals({
-    pool: seedPool,
-    routeKey,
-    provisioningEvidence: async () => null,
-    recoveryEvidence: async () => null,
-  });
-  const limiter = createWriteRateLimiter({
-    secret: 'reinstatement-growth-private-write-rate-secret-32b',
-    overrides: JSON.stringify({
-      'new-account': { write: { maximum: 100000, seconds: 86400 } },
-      member: { write: { maximum: 100000, seconds: 86400 } },
-    }),
-  });
-  kernel = createKernel({
-    pool: db.pool,
-    routeKey,
-    tokens,
-    clock: () => new Date(now),
-    access: (config) => {
-      expect([...config.actions]).toEqual([...actionCatalogue(kernel)]);
-      return access;
-    },
-    writeRate: {
-      async spend(...args) {
-        return limiter.spend(...args);
-      },
-    },
-  });
-  const actions = actionCatalogue(kernel);
-  scopes = [...actions.keys()].filter((action) => action !== 'media:complete');
-  authDatabase = await cloneAuthDatabase('growth_reinstate');
-  authPool = new Pool({ connectionString: authDatabase.url });
-  const signingKey = {
-    ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-    kid: 'reinstatement-growth',
-  };
-  access = createAccess({
-    actions,
-    auth: {
-      issuer,
-      audience,
-      jwksUrl: `${issuer}/.well-known/jwks.json`,
-      fetch: async () => service.handler(new Request(`${issuer}/.well-known/jwks.json`)),
-    },
-  });
-  const registration = createRegistrationProofBindings({ pool: db.pool, referenceKeys: tokens });
-  const { ports: registrationPorts } = createRegistrationPorts({
-    pool: db.pool,
-    authPool,
-    routeKey,
-    referenceKeys: tokens,
-  });
-  host = await createAuthHost({
-    database: authPool,
-    systemDatabasePool: authPool,
-    issuer,
-    audience,
-    secret: 'reinstatement-growth-auth-persistent-secret-32bytes',
-    signing: { activeKid: signingKey.kid, privateKeys: [signingKey] },
-    trustedAccess: createAuthBindings({
-      pool: db.pool,
-      ...registration,
-      verifyPendingIdentity: registration.verifyNativePendingIdentity,
-    }),
-    access: registrationPorts,
-    stagingKey: new Uint8Array(32).fill(73),
-    maintenanceSchedule: '0 0 1 1 *',
-    executorId: 'reinstatement-growth-executor',
-  });
-  service = host.service;
-  await service.internal.registerClient({ clientId: 'reinstatement-growth-client', firstParty: true, scopes });
-  await host.start();
+  db = (await fixture.start()).db;
   root = await person('grant_root');
-  const bootstrap = Bun.spawn(['bun', 'scripts/bootstrap-governance.ts', '--account', root.accountId], {
-    env: { ...process.env, DATABASE_URL: db.url },
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
-  expect(await bootstrap.exited).toBe(0);
+  await bootstrapGovernance(db.pool, root.accountId);
   spare = await person('spare_account');
   await suspend(spare.accountId);
   for (let i = 0; i < 15; i++) {
@@ -182,20 +35,14 @@ beforeAll(async () => {
     subjects.push(subject);
   }
 }, 180000);
-afterAll(async () => {
-  await host?.stop();
-  await authDatabase?.close();
-  await seedPool?.end();
-  await db?.close();
-});
+afterAll(fixture.close);
 
 test('reinstatement stays bounded as unrelated accounts and suspension history grow', async () => {
   const report = await checkGrowth(db, {
     name: 'account reinstatement',
     bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
     async grow(database, scale, previous) {
-      now = Date.now();
-      root.bearer = await issue('grant_root@reinstatement-growth.test');
+      root.bearer = await refreshRoot();
       const spareState = (
         await database.admin.query('SELECT state FROM access.account WHERE account_id=$1', [spare.accountId])
       ).rows[0]!.state;
@@ -215,26 +62,10 @@ test('reinstatement stays bounded as unrelated accounts and suspension history g
           );
         }
       }
-      for (let start = previous * factor; start < scale * factor; start += 8) {
-        await Promise.all(
-          Array.from({ length: Math.min(8, scale * factor - start) }, async (_, offset) => {
-            const i = start + offset;
-            const accountId = newId((i * 17) % 65536);
-            const handle = `noise_${i}`;
-            const reserved = await seedLifecycle.reserveHandle({ accountId, handle, key: `noise-reserve-${i}` });
-            await seedLifecycle.createPending({
-              accountId,
-              handle,
-              reservationId: reserved.value.reservationId,
-              key: `noise-create-${i}`,
-            });
-          }),
-        );
-      }
+      await seedPendingAccounts(previous * factor, scale * factor);
       for (const table of ['access.account', 'access.lifecycle_fence_receipt', 'core.receipt'])
         await database.admin.query(`VACUUM (ANALYZE) ${table}`);
-      now = Date.now();
-      root.bearer = await issue('grant_root@reinstatement-growth.test');
+      root.bearer = await refreshRoot();
     },
     async warmup() {
       await reinstate(spare.accountId);
