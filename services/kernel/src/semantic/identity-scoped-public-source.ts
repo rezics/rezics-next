@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import canonicalize from 'canonicalize';
 import type { CommandTransaction, AuthoritativeTime } from '../command/command.ts';
 import type { Pool } from 'pg';
@@ -6,7 +7,8 @@ import type {
   PublicOutputCommandContext,
   PublicOutputDispositionSelection,
 } from '../library/contract/native-public-output.ts';
-import { currentCommand, runCommand } from '../command/command.ts';
+import { IDENTITY_PUBLIC_CAPTURE_PROGRESS } from './events.ts';
+import { currentCommand, noEffect, runCommand } from '../command/command.ts';
 import { readPartition } from '../partition/partition.ts';
 import type {
   PublicFilterSourceFactory,
@@ -129,7 +131,10 @@ export const createPublicIdentitySourceCapture: CreatePublicIdentitySourceCaptur
       cost = add(cost, resolved.cost);
       if (resolved.status !== 'resolved') return { status: resolved.status, cost };
       const definition = resolved.definition;
-      if (digest(definition) !== digest(request.definition)) return { status: 'changed', cost };
+      // Both definitions come from native reads. Compare all fields, including
+      // omitted versus explicit selectors. A shared immutable release body needs
+      // no serialization here. Hash the current full definition once for storage.
+      if (!isDeepStrictEqual(definition, request.definition)) return { status: 'changed', cost };
       const d = digest(definition);
       let id: string;
       let expected: string | null = null;
@@ -147,9 +152,14 @@ export const createPublicIdentitySourceCapture: CreatePublicIdentitySourceCaptur
         if (request.retainedCaptureId && request.retainedCaptureId !== id) return { status: 'changed', cost };
       }
       const partition = definition.source.partition;
+      // Source positions reflect the committed structural step, never Subject IDs or read authority.
+      const progress = (phase: 'opened' | 'exported' | 'advanced' | 'completed', version: string) => ({
+        type: IDENTITY_PUBLIC_CAPTURE_PROGRESS,
+        data: { captureId: id, version, phase },
+      });
       if (expected === null) {
         await runCommand(config.pool, { partition, deadline: request.context.deadline }, async (tx) => {
-          await tx.query(
+          const inserted = await tx.query(
             `INSERT INTO semantic.identity_public_capture
             (partition_no,capture_id,source_id,source_epoch,configuration,read_definition,definition_digest)
             VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (partition_no,capture_id) DO NOTHING`,
@@ -163,7 +173,7 @@ export const createPublicIdentitySourceCapture: CreatePublicIdentitySourceCaptur
               d,
             ],
           );
-          return { value: null, events: [] };
+          return inserted.rowCount ? { value: null, events: [progress('opened', '1')] } : noEffect(null);
         });
         cost = { ...cost, frontierWrites: cost.frontierWrites + 1 };
       }
@@ -207,7 +217,7 @@ export const createPublicIdentitySourceCapture: CreatePublicIdentitySourceCaptur
               [head.home, id, head.version],
             )
           ).rows[0];
-          if (previous) return { value: previous.payload, events: [] };
+          if (previous) return noEffect(previous.payload);
           const owner = await readPartition(tx, head.home);
           if (!owner || owner.epoch !== eligible.epoch || owner.writeState !== 'active' || owner.movedTo !== null)
             throw unavailable();
@@ -258,7 +268,7 @@ export const createPublicIdentitySourceCapture: CreatePublicIdentitySourceCaptur
               currentCommand(tx).transactionId,
             ]);
             recordIdentityEpochNativeCommit(tx, 'identity-public-capture');
-            return { value: payload, events: [] };
+            return { value: payload, events: [progress('exported', head.version)] };
           }
           await tx.query(
             `INSERT INTO semantic.identity_public_capture_home(partition_no,capture_id,home,owner_epoch,writer_revision,complete)
@@ -280,7 +290,7 @@ export const createPublicIdentitySourceCapture: CreatePublicIdentitySourceCaptur
             currentCommand(tx).transactionId,
           ]);
           recordIdentityEpochNativeCommit(tx, 'identity-public-capture');
-          return { value: payload, events: [] };
+          return { value: payload, events: [progress('exported', head.version)] };
         },
       );
       // Resolve the committed native export after release. The payload is retained across lost replies.
@@ -335,7 +345,8 @@ export const createPublicIdentitySourceCapture: CreatePublicIdentitySourceCaptur
           ],
         );
         recordIdentityEpochNativeCommit(tx, 'identity-public-capture');
-        return { value: { completed, version: (BigInt(head.version) + 1n).toString() }, events: [] };
+        const version = (BigInt(head.version) + 1n).toString();
+        return { value: { completed, version }, events: [progress(completed ? 'completed' : 'advanced', version)] };
       });
       cost = {
         ...cost,
