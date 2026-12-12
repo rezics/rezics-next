@@ -92,11 +92,13 @@ mock.module('../src/library/progress-server', () => ({
   },
 }));
 const { createRoot } = await import('react-dom/client');
-const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { LibraryQueryProvider } = await import('./helpers/library-query');
+const { QueryClient } = await import('@tanstack/react-query');
 const { renderToString } = await import('react-dom/server');
 const { createBrowserHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
   await import('@tanstack/react-router');
-const { within, userEvent } = await import('storybook/test');
+const { within } = await import('@testing-library/dom');
+const { default: userEvent } = await import('@testing-library/user-event');
 const { ProgressSessionPage } = await import('../src/library/progress-session');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -197,9 +199,9 @@ async function mount(initial: LoadedPage, phone = false) {
   await router.load();
   const tree = () => (
     <StrictMode>
-      <QueryClientProvider client={client}>
+      <LibraryQueryProvider client={client}>
         <RouterProvider router={router} />
-      </QueryClientProvider>
+      </LibraryQueryProvider>
     </StrictMode>
   );
   await settle(() => root.render(tree()));
@@ -241,10 +243,7 @@ async function mount(initial: LoadedPage, phone = false) {
   };
   const start = async (kind: Kind) => {
     if (kind === 'finish') {
-      await click(m.library_collection_actions());
-      await act(async () => {
-        await user.click(body.getByRole('menuitem', { name: m.library_progress_complete(), exact: true }));
-      });
+      await click(m.library_progress_complete());
     } else {
       await click(m.library_progress_update());
       await fill(

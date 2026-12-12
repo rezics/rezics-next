@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
@@ -15,7 +16,10 @@ afterAll(() => mock.restore());
 
 test('served route and server reject malformed positions before any native read instead of opening an empty first page', async () => {
   const validate = Route.options.validateSearch as (search: Record<string, unknown>) => { cursor?: unknown };
-  const load = Route.options.loader as (context: { deps: { cursor?: unknown } }) => Promise<unknown>;
+  const load = Route.options.loader as (context: {
+    context: { queryClient: QueryClient };
+    deps: { cursor?: unknown };
+  }) => Promise<unknown>;
   const client = createKernelClient('https://kernel.test', {
     fetch: mock(() => {
       throw new Error('Unexpected read');
@@ -25,7 +29,10 @@ test('served route and server reject malformed positions before any native read 
     const input = validate({ cursor });
     expect(input.cursor).toEqual(cursor);
     const failure = { state: 'unavailable', reason: 'invalid-address' };
-    expect(await load({ deps: input })).toEqual({ address: continueAddress(input), result: failure });
+    expect(await load({ context: { queryClient: new QueryClient() }, deps: input })).toEqual({
+      address: continueAddress(input),
+      result: failure,
+    });
     expect(await readContinueEntries({ data: { cursor } })).toEqual(failure);
     expect(await loadContinueState(client, new Request('https://site.test'), {}, { cursor })).toEqual(failure);
   }
