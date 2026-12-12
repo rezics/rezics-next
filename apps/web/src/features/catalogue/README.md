@@ -34,7 +34,9 @@ Album, Character, People, Literary, Screen, Addon, publication and changed-fact 
 `statement-summary.tsx` directly within the catalogue UI boundary. Released property labels and identifiers
 remain visible for the main assertion, ordered qualifiers and each original reference group, including empty
 groups; `PartValue` owns value states, time precision, calendars and uncertainty. Missing labels retain their
-property identifiers. Consumers retain their profile headings, admission notices, related labels and exact
+property identifiers. Each reference value is labelled by its own citation number and disclosed field in
+that review. Only the caller's value renderer supplies links, even when a source title looks like a URL.
+Consumers retain their profile headings, admission notices, related labels and exact
 field-return controls. Album and Character still apply `creationStatement` before rendering; changed-fact
 review projects the current native rank separately so deprecated assertions remain deprecated without changing
 editable operands. Current and proposed assertions remain independent, with an explicit absent baseline.
