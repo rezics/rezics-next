@@ -321,7 +321,7 @@ advice.
 
 ## Watches
 
-`/settings#watches` is the existing private destination for a signed-in viewer. It reads one replaceable page for the selected `thread` or `board` kind through the generated `accounts({accountId}).watches.get` operation, with the exact opaque cursor and a limit of 20. The page supplies the current viewer, page-level remove advice and the command identity for each row. Available rows link through existing localized thread or board routes. A withheld row omits target identity, title and destination; removal still uses the owned subscription command when advice is available. Previous keeps up to eight exact addresses for the active kind and rereads only the selected address; switching kind or deliberately restarting from the first page clears them. A failed Previous or Next retains its exact kind and cursor for deliberate retry, with no prior page body or write authority retained.
+`/settings#watches` is the existing private destination for a signed-in viewer. It reads one replaceable page for the selected `thread` or `publication` kind through the generated `accounts({accountId}).watches.get` operation, with the exact opaque cursor and a limit of 20. The page supplies the current viewer, page-level remove advice and the command identity for each row. Available rows link through the current localized discussion or publication route. A withheld row omits target identity, title and destination; removal still uses the owned subscription command when advice is available. Previous keeps up to eight exact addresses for the active kind and rereads only the selected address; switching kind or deliberately restarting from the first page clears them. A failed Previous or Next retains its exact kind and cursor for deliberate retry, with no prior page body or write authority retained.
 
 Removal uses the generated watch ID delete operation with the owner-supplied kind, expected revision, JSON-string idempotency key and the caller authorization on that same DELETE. KernelClient default authorization remains the inventory credential; an injected client still receives the selected removal credential on the explicit request headers. A confirmed removal applies only to that subscription episode; creating a later watch has a new identity. An uncertain result retains the original command, credential, idempotency key, expected revision and kind, and retries that episode rather than authority from a later render, row, session or kind selection. A refused replay also retains that original and its response-time retry deadline, but withdraws the current page disclosure and advice. A later deliberate read can reacquire advice without settling the original, even when the row is absent, present or revised; only its validated receipt settles it. Transient read failures retry the same kind and cursor; an invalid or expired cursor offers a deliberate first-page restart. Denied advice and native problem metadata stay visible. Refresh may update the visible page but never claims the command succeeded. Original retry requires current native removal advice plus the current session and its captured Retry-After deadline; read recovery has a separate captured deadline. The existing dirty-departure recovery guards a pending removal. Session, account or route retirement clears rows, unresolved intent and callbacks before another visit can act.
 
@@ -336,9 +336,14 @@ at a time while the same viewer, credential, advice and visit remain current. St
 negative receipt. Show confirmed and unsent counts separately. Only the unresolved command can be retried,
 with its original key. Neither refresh nor retry resumes the remaining selection.
 
-Keep the existing thread watch toggle on the thread page. Settings does not add a second subscription inventory, board toggle, watcher census or producer.
+Selecting all while only part of the visible page is selected includes the remaining removable rows.
+A later page can return directly to the first page. If the original subscription was replaced, changed,
+or is no longer disclosed, the current page cannot stand in for the earlier subscription. A confirmed
+retry can settle the original removal while a newer subscription stays visible.
 
-**Decision:** Settings removes the exact current thread or board subscription, including when its target is withheld; opening, returning or starting a later subscription does not acknowledge or replay that removal. The credential selected for that episode travels on the DELETE itself; factory defaults cannot replace it, and retirement drops the unresolved intent before another viewer can retry it.
+Keep the existing thread watch toggle on the thread page.
+
+**Decision:** Settings removes the exact current thread or publication subscription, including when its target is withheld; opening, returning or starting a later subscription does not acknowledge or replay that removal. The credential selected for that episode travels on the DELETE itself; factory defaults cannot replace it, and retirement drops the unresolved intent before another viewer can retry it.
 
 **Decision:** A confirmed original removal clears only a displayed row matching its watch ID, kind and expected revision. A refreshed row with another revision stays current, and stopping it is a new command.
 
@@ -369,9 +374,11 @@ next and previous neighbors if that row is gone. A failed read offers Refresh at
 write. Moving focus elsewhere cancels the pending handoff. Denial, expired cursors and viewer retirement release it.
 
 Unmute submits one exact mute episode with the prepared Settings session and its CSRF token. The native receipt confirms
-the request and the panel rereads its current page. If the command response is lost, the panel reports that it could
-not confirm the result and refreshes separately. The observed account, its credential and all pending responses retire
-together. Content owns the delivery cutoff and which notification producers are affected by a conversation mute.
+the request and the panel rereads its current page. If the response is lost, the panel retains the original mute ID
+within that Settings visit and rereads the page without issuing a second write. The reader can retry that exact
+ID even if the row has left the window, or dismiss recovery. A new mute on the same discussion has a different
+ID and survives an earlier retry. Denied access or a change of owner clears recovery and retires pending
+responses. Content owns the delivery cutoff and which notification producers a conversation mute affects.
 
 ## Layout defaults by type
 

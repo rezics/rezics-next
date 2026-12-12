@@ -43,7 +43,9 @@ type FavoriteTarget = { threadId: string; postId: string | null };
 type FavoriteReference = FavoriteTarget & { id: string };
 type FavoriteRow = FavoriteReference & { note: string | null; createdAt: string; updatedAt: string; sortKey: string };
 type FavoritePresentation = FavoriteTarget & { title: string | null };
-type FavoriteUpdate = { note?: string | null; moveToFirst?: true };
+type FavoriteUpdate =
+  | { note: string | null; expectedNote: string | null; moveToFirst?: true }
+  | { moveToFirst: true; note?: never; expectedNote?: never };
 type RetainedMetadata = Parameters<RetainContentRead<NativePostMetadata>>[0];
 
 function validTarget({ threadId, postId }: FavoriteTarget): boolean {
@@ -360,6 +362,8 @@ async function applyFavoriteUpdate(tx: CommandTransaction, owner: FavoriteOwner,
   );
   const current = rows[0];
   if (!current) throw new ProblemError('not_found');
+  // This read is inside the owner fence and runs only for a new command, after replay resolution.
+  if (changes.note !== undefined && current.note !== changes.expectedNote) throw new ProblemError('conflict');
   const note = changes.note === undefined ? current.note : changes.note;
   const first = changes.moveToFirst ? await latestRank(tx, owner) : null;
   const rank = first && first.id !== id ? first.rank : null;
@@ -413,13 +417,15 @@ export function changeFavorite(
   context: FavoriteWriteContext,
 ) {
   const owner = favoriteOwner(actor);
-  if (
-    input.kind === 'update' &&
-    ((input.changes.note === undefined && !input.changes.moveToFirst) ||
-      (typeof input.changes.note === 'string' &&
-        (input.changes.note.includes('\0') || !input.changes.note.isWellFormed())))
-  )
-    throw new ProblemError('invalid_request');
+  if (input.kind === 'update') {
+    const { note, expectedNote, moveToFirst } = input.changes;
+    if ((note === undefined) !== (expectedNote === undefined) || (note === undefined && !moveToFirst))
+      throw new ProblemError('invalid_request');
+    for (const value of [note, expectedNote]) {
+      if (typeof value === 'string' && (value.includes('\0') || !value.isWellFormed()))
+        throw new ProblemError('invalid_request');
+    }
+  }
   const validateTarget =
     input.kind === 'save'
       ? async () => {

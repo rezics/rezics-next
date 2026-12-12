@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CircleHelp, Quote, UsersRound } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { subjectCompanionHref } from '../../subject/subject-href';
+import { DiscussionReplySearch } from '../../threads/discussion-reply-search';
 import { DiscussionRowActions } from '../../threads/discussion-row-actions';
 import type { VerificationConfig } from '../../report/turnstile';
 import { threadLocation } from '../../threads/thread-href';
@@ -325,6 +326,11 @@ export function SubjectDiscussionView({
       )
     : undefined;
   const returnHref = `${visitHref}#${feedAnchor}`;
+  function discussionReturn(item: DiscussionItem) {
+    if (item.kind !== 'question') return returnHref;
+    const anchor = subjectQuestionAnchor(item.thread.id);
+    return subjectCommunityVisitReturn(visitHref + '#' + anchor, locale) ?? returnHref;
+  }
   const section = useRef<HTMLElement>(null);
   const [missingFrom, setMissingFrom] = useState<string>();
   useEffect(() => {
@@ -480,7 +486,6 @@ export function SubjectDiscussionView({
             <FeedRows as="ol" key={JSON.stringify([locale, read.now, visitHref])}>
               {feed.items.map((item) => {
                 const anchor = item.kind === 'question' ? subjectQuestionAnchor(item.thread.id) : undefined;
-                const origin = anchor && subjectCommunityVisitReturn(`${visitHref}#${anchor}`, locale);
                 return (
                   <DiscussionRow
                     key={item.kind === 'quotation' ? item.id : item.thread.id}
@@ -490,7 +495,7 @@ export function SubjectDiscussionView({
                     now={read.now}
                     locale={locale}
                     questionAnchor={anchor}
-                    returnHref={origin ?? returnHref}
+                    returnHref={discussionReturn(item)}
                   />
                 );
               })}
@@ -507,6 +512,19 @@ export function SubjectDiscussionView({
             unavailable={m.subject_discussion_unavailable({}, options)}
             onRetry={onRetry}
           />
+          {feed.state === 'ready' && rowActions && (
+            <DiscussionReplySearch
+              key={rowActions.origin.key}
+              threads={feed.items.flatMap((item) =>
+                item.kind === 'quotation'
+                  ? []
+                  : [{ id: item.thread.id, title: item.thread.title, subjectReturn: discussionReturn(item) }],
+              )}
+              viewerId={rowActions.reader}
+              locale={locale}
+              isCurrent={rowActions.origin.isCurrent}
+            />
+          )}
         </section>
         {realms && (
           <section

@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient, SESSION_HEADER } from '@rezics/client';
 import { m } from '../src/paraglide/messages.js';
-import { routes as decisionFixtures } from '../src/kernel/fake/moderation-decisions';
+import { pendingDecisionId, routes as decisionFixtures } from '../src/kernel/fake/moderation-decisions';
 import { getLocale, locales, setLocale } from '../src/paraglide/runtime.js';
 import {
   decisionNow,
@@ -98,7 +98,7 @@ test('only native permitted advice and browser admission admit appeals regardles
 
 test('served decision fixtures retain readable concealed receipts with native advice and a final source header', async () => {
   for (const state of ['open', 'pending', 'expired']) {
-    const id = `decision-${state}`;
+    const id = state === 'pending' ? pendingDecisionId : `decision-${state}`;
     const client = createKernelClient('https://kernel.test', {
       fetch: async (url, init) => {
         const request = new Request(String(url), init);

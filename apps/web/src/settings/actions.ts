@@ -229,7 +229,14 @@ export const removeWatchSubscription = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<StopWatchResult> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
-    await prepareSession(request, env as Partial<SessionEnv>);
+    try {
+      await prepareSession(request, env as Partial<SessionEnv>);
+    } catch (error) {
+      const failure = settingsMediaFailure(error);
+      if (failure?.status === 401 || failure?.status === 403)
+        return { kind: 'denied', problem: { status: failure.status, code: null } };
+      throw error;
+    }
     const authorization = viewerCredential(request);
     const accountId = sessionSubject(request);
     if (!authorization || !accountId || accountId !== data.accountId || requestCsrfToken(request) !== data.csrfToken)

@@ -46,6 +46,7 @@ export function HostedSourceConsentView({
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const options = { locale };
   if (state.kind !== 'active') return null;
+  const reading = state.operation === 'lookup' || state.operation === 'recheck';
   const busy = state.phase === 'working';
   const unknown = state.phase === 'uncertain';
   return (
@@ -59,7 +60,7 @@ export function HostedSourceConsentView({
         {state.phase === 'unknown' ? <p role="status">{m.studio_source_consent_unknown({}, options)}</p> : null}
         {busy ? (
           <p role="status">
-            {state.operation === 'lookup'
+            {reading
               ? m.arc_point_consent_checking({}, options)
               : state.operation === 'revoke'
                 ? m.studio_source_consent_revoking({}, options)
@@ -69,7 +70,7 @@ export function HostedSourceConsentView({
         {state.phase === 'none' ? <p role="status">{m.arc_point_consent_none({}, options)}</p> : null}
         {state.phase === 'issued' ? (
           <p role="status">
-            {state.operation === 'lookup'
+            {reading
               ? m.arc_point_consent_existing({}, options)
               : m.studio_source_consent_issued({}, options)}
           </p>
@@ -87,7 +88,7 @@ export function HostedSourceConsentView({
           <p role="alert">
             {state.failure === 'stale'
               ? m.studio_source_consent_stale({}, options)
-              : state.operation === 'lookup' || state.failure === 'unavailable'
+              : reading || state.failure === 'unavailable'
                 ? m.studio_source_consent_unavailable({}, options)
                 : m.studio_source_consent_failed({}, options)}
           </p>

@@ -34,6 +34,7 @@ type Listing = Context & { catalogueId: string } & (
         documentId: string;
         pinned?: HostedDocumentTarget | undefined;
         head: ManuscriptView;
+        stale: boolean;
         observeHistoryHead: (head: ManuscriptView, revisionId: string) => void;
         copyVersion: (view: ManuscriptView) => void;
         copyBlocked: string | undefined;
@@ -102,6 +103,7 @@ export function ManuscriptList(props: Listing) {
   const copy = manuscriptCopy[locale];
   const documentId = props.kind === 'history' ? props.documentId : undefined;
   const head = props.kind === 'history' ? props.head : undefined;
+  const stale = props.kind === 'history' && props.stale;
   const observeHistoryHead = props.kind === 'history' ? props.observeHistoryHead : undefined;
   const [page, setPage] = useState<ManuscriptPage & { navigation: VersionNavigation }>();
   const [exact, setExact] = useState<ManuscriptView>();
@@ -118,6 +120,7 @@ export function ManuscriptList(props: Listing) {
   const [error, setError] = useState<StudioFailure>();
   const chapterButton = useRef<HTMLButtonElement>(null);
   const notice = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const preview = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const { navigation } = request;
@@ -214,7 +217,7 @@ export function ManuscriptList(props: Listing) {
   const title = documentId ? m.studio_workspace_versions({}, options) : copy.chapters;
   return (
     <section className="studio-stack border-t pt-3" aria-label={title} aria-busy={loading}>
-      <h3>{title}</h3>
+      <h3 ref={heading} tabIndex={-1}>{title}</h3>
       {props.kind === 'chapters' ? <p className="studio-help">{copy.listHelp}</p> : null}
       {props.kind === 'history' && props.pinned ? (
         <Button
@@ -256,6 +259,7 @@ export function ManuscriptList(props: Listing) {
         <div className="studio-stack rounded-md bg-muted/40 p-4" tabIndex={-1} ref={preview}>
           <p className="studio-help">{m.studio_book_history_readonly_help({}, options)}</p>
           {head &&
+          !stale &&
           head.authorId === viewer.accountId &&
           exact.authorId === viewer.accountId &&
           head.catalogueId === catalogueId &&
@@ -273,11 +277,11 @@ export function ManuscriptList(props: Listing) {
           exact.visibility === 'draft' &&
           exact.revisionId !== props.head.revisionId ? (
             <>
-              <ManuscriptVersions head={props.head} source={exact} locale={locale} />
-              {exact.headRevisionId !== props.head.revisionId ? (
+              {stale || exact.headRevisionId !== props.head.revisionId ? (
                 <p role="alert">{copy.stale}</p>
               ) : (
                 <>
+                  <ManuscriptVersions head={props.head} source={exact} locale={locale} />
                   <p className="studio-help">{props.copyBlocked ?? m.arc_author_copy_help({}, options)}</p>
                   <Button
                     type="button"
@@ -294,6 +298,12 @@ export function ManuscriptList(props: Listing) {
             type="button"
             variant="outline"
             onClick={() => {
+              // An unavailable exact read clears the headers. Retrying only restores the selected body.
+              if (!page) {
+                heading.current?.focus();
+                load({ navigation });
+                return;
+              }
               setExact(undefined);
               opener.current?.focus();
             }}

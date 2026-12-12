@@ -233,7 +233,7 @@ function NamedAccountViewRoute({
     throw redirect({ href: data.redirectTo, statusCode: 302, headers: { 'Cache-Control': 'private, no-store' } });
   }
   if (data.kind === 'state')
-    return <PublicAccountState page state={data.state} retry={() => void router.invalidate()} />;
+    return <PublicAccountState page state={data.state} retry={windows?.retry ?? (() => void router.invalidate())} />;
   return (
     <AccountCollectionWindowsScope value={windows}>
       <PublicProfilePage

@@ -149,17 +149,25 @@ export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies
         params,
         headers,
         body: strictContentSchema(
-          t.Object({ note: t.Optional(note), moveToFirst: t.Optional(t.Literal(true)) }, closed),
+          t.Union([
+            t.Object({ note, expectedNote: note, moveToFirst: t.Optional(t.Literal(true)) }, closed),
+            t.Object({ moveToFirst: t.Literal(true) }, closed),
+          ]),
         ),
-        response: { 200: withHeaders(idResult, sessionHeaders), ...writeFailures },
+        response: { 200: withHeaders(idResult, sessionHeaders), 409: problemSchema('conflict'), ...writeFailures },
         detail: detail('content_favorite.update', true, true),
       },
       async ({ actor, admission, job, body, params, headers, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
-        const changes = {
-          ...(body.note === undefined ? {} : { note: body.note }),
-          ...(body.moveToFirst === undefined ? {} : { moveToFirst: body.moveToFirst }),
-        };
+        // Fix the receipt input order independently of how the caller serialized the object.
+        const changes =
+          'note' in body
+            ? {
+                note: body.note,
+                expectedNote: body.expectedNote,
+                ...(body.moveToFirst ? { moveToFirst: true as const } : {}),
+              }
+            : { moveToFirst: true as const };
         const result = await admission.run('normal', job, () =>
           changeFavorite(
             deps,

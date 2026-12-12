@@ -6,6 +6,7 @@ import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareExpectedReader } from '../session/expected-reader';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
+import { settingsMediaFailure } from './adapters/content';
 import {
   clearNativeMutedDiscussion,
   mutedDiscussionCursor,
@@ -39,10 +40,17 @@ export const clearMutedDiscussion = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<ClearMutedDiscussion> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
-    const authorization = await prepareExpectedReader(request, env as Partial<SessionEnv>, {
-      expectedReader: data.accountId,
-      expectedCredential: data.csrfToken,
-    });
+    let authorization: string | null;
+    try {
+      authorization = await prepareExpectedReader(request, env as Partial<SessionEnv>, {
+        expectedReader: data.accountId,
+        expectedCredential: data.csrfToken,
+      });
+    } catch (error) {
+      const failure = settingsMediaFailure(error);
+      if (failure?.status === 401 || failure?.status === 403) return 'denied';
+      throw error;
+    }
     if (!authorization) return 'denied';
     return clearNativeMutedDiscussion(
       kernelClient(undefined, authorization),

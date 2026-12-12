@@ -69,8 +69,16 @@ export function useCollectionWindows(input: {
   }, [transfer, reading, input.cursor, input.revision]);
   if (!transfer) return null;
   const { visit } = transfer;
+  const retry = () => {
+    if (!visit.live || currentCollectionVisit(router) !== transfer) return;
+    // Invalidation keeps the existing URL, including the original query order and escaping.
+    const address = router.history.location.href;
+    transfer.arm(address, address);
+    input.retry();
+  };
   return {
     visit,
+    retry,
     search: input.search,
     hash: input.hash,
     cursor: input.cursor,
@@ -79,10 +87,10 @@ export function useCollectionWindows(input: {
       event.preventDefault();
       if (!visit.begin(movement, cursor, event.currentTarget)) return;
       render((revision) => revision + 1);
+      if (cursor === input.cursor) return retry();
       const href = collectionWindowHref(input.search, input.hash, cursor);
       transfer.arm(href, router.history.location.href);
-      if (cursor === input.cursor) input.retry();
-      else input.navigate(href);
+      input.navigate(href);
     },
   };
 }
@@ -113,18 +121,22 @@ export function CollectionWindowControls({
       {label}
     </a>
   );
+  if (!failed && visit.previous === undefined && visit.current === null && (!next || next.length > 4096)) return null;
   return (
     <nav aria-label={m.subject_collections({}, options)} className="flex flex-wrap gap-x-4 gap-y-2">
       {failed ? (
         invalid ? (
           action(m.public_account_start_again({}, options), 'first', null, 'restart')
         ) : (
-          action(
-            m.public_account_retry({}, options),
-            visit.target?.movement ?? 'next',
-            visit.target ? visit.target.cursor : navigation.cursor,
-            'retry',
-          )
+          <>
+            {action(
+              m.public_account_retry({}, options),
+              visit.target?.movement ?? 'next',
+              visit.target ? visit.target.cursor : navigation.cursor,
+              'retry',
+            )}
+            {navigation.cursor !== null && action(m.library_collections_first_page({}, options), 'first', null, 'first')}
+          </>
         )
       ) : (
         <>

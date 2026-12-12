@@ -21,7 +21,8 @@ can open them after the chapter.
 of the outline, including a chapter saved just before an interrupted placement. A page can be empty and still
 offer a continuation. Open a draft by title to edit its current saved version.
 Closing the editor reloads the page you came from and finds the same document, even if another
-chapter has the same title. If the page has expired, reload the first page to choose again.
+chapter has the same title. After a save or a detected conflict, Studio starts at the first page because
+recently updated drafts move to the top. If the page has expired, reload the first page to choose again.
 
 **Review append** shows the exact saved text, version, digest and proposed chapter title before adding a new
 occurrence at the end of the outline. The placement title can differ from the private working title. Reopen the
@@ -55,7 +56,9 @@ document. A published opening must be withdrawn before it can be edited.
 
 Expand the comparison to see changes to the title, blocks, licence and Subject references since the
 selected version. A short excerpt locates the first change in visible text and omits spoilers.
-The comparison uses the latest saved draft. Unsaved edits stay in the editor.
+The comparison uses the latest saved draft. Unsaved edits stay in the editor. If Studio detects a
+conflict, it hides the comparison until you reopen the draft. If a version was temporarily unavailable,
+closing its preview after a successful retry reloads the history page you came from.
 
 Compare **Current saved draft** and **Selected version**, then choose **Copy into working draft**. Studio checks
 the exact version and its private images again. The title, text, licence and Subject references become unsaved
@@ -73,7 +76,9 @@ that version and Book without granting access or preparing a release.
 
 Only the Post author can grant or revoke permission. Revoking can make that version unavailable to
 readers of this Book. It leaves the original Post and other Books unchanged. If the result is unknown,
-stay on the page and retry the same action. After leaving, reopen the exact version and check again.
+stay on the page and retry the same action. Once the retry succeeds, Studio checks the current permission
+for that version and Book again. Another tab may have revoked or replaced it since the original action.
+After leaving, reopen the exact version and check again.
 
 ## Opening visibility and publication
 

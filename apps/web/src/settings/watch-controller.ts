@@ -123,7 +123,7 @@ export type WatchState = Readonly<{
   writeRetryAt: number;
   command: StopWatchIntent | null;
   batch: Readonly<{ total: number; attempted: number; confirmed: number }> | null;
-  write: 'idle' | 'sending' | 'uncertain' | 'rejected' | 'removed' | 'removed_current' | 'conflict' | 'denied';
+  write: 'idle' | 'sending' | 'uncertain' | 'rejected' | 'removed' | 'removed_current' | 'removed_original' | 'conflict' | 'denied';
   returnOutcome: WatchReturnOutcome | null;
   returnFocus: (WatchReturnReceipt & { outcome: WatchReturnOutcome }) | null;
   retired: boolean;
@@ -223,11 +223,13 @@ export class WatchController {
     this.update({ ...initial, retired: true });
   };
   needsDecision = () => this.current() && this.state.command !== null;
+  ownsPage = (page: WatchState) => this.current() && this.state === page && page.read === 'ready';
   canWrite = () => this.current() && !!this.owner.credential();
   canRemove = () => this.canWrite() && this.state.actions?.remove === 'available' && !this.writeWaitActive();
   canRetryOriginal = () =>
     this.canWrite() &&
     this.state.command !== null &&
+    this.state.command.kind === this.state.kind &&
     this.state.write === 'uncertain' &&
     this.state.read === 'ready' &&
     this.state.actions?.remove === 'available' &&
@@ -338,10 +340,11 @@ export class WatchController {
     this.recovery = request;
     const generation = ++this.generation;
     this.request = new AbortController();
+    const finished = !this.state.command && (this.state.batch || this.state.write.startsWith('removed'));
     // A failed refresh cannot lend its previous rows current read or command authority.
     this.update({
       read: 'loading',
-      ...(this.state.batch && !this.state.command ? { batch: null, write: 'idle' as const, writeProblem: null } : {}),
+      ...(finished ? { batch: null, write: 'idle' as const, writeProblem: null } : {}),
       rows: [],
       cursor: request.cursor,
       next: null,
@@ -367,7 +370,12 @@ export class WatchController {
         this.ambient.timer,
       );
       if (!this.current() || generation !== this.generation) return;
-      if (result.kind === 'page' && this.validPage(result.page, request.kind)) {
+      const next = result.kind === 'page' ? result.page.next : null;
+      if (
+        result.kind === 'page' &&
+        this.validPage(result.page, request.kind) &&
+        (next === null || (next !== request.cursor && !request.previousAfter.some((item) => item.cursor === next)))
+      ) {
         let returnOutcome: WatchReturnOutcome | null = null;
         let returnFocus: (WatchReturnReceipt & { outcome: WatchReturnOutcome }) | null = null;
         if (request.returnReceipt) {
@@ -417,7 +425,7 @@ export class WatchController {
     const credential = this.owner.credential();
     if (!this.canRemove() || this.state.read !== 'ready' || this.state.command || !row || !credential) return;
     const command = this.intent(row.command, credential);
-    this.update({ command, batch: null, write: 'sending' });
+    this.update({ command, batch: null, write: 'sending', returnOutcome: null, returnFocus: null });
     await this.send(command, false);
   };
 
@@ -455,6 +463,8 @@ export class WatchController {
     this.update({
       command,
       batch: { total: selected.length, attempted: 1, confirmed: 0 },
+      returnOutcome: null,
+      returnFocus: null,
       write: 'sending',
       writeProblem: null,
     });
@@ -464,7 +474,7 @@ export class WatchController {
   retryOriginal = async () => {
     if (!this.canRetryOriginal()) return;
     const command = this.state.command!;
-    this.update({ write: 'sending' });
+    this.update({ write: 'sending', returnOutcome: null, returnFocus: null });
     await this.send(command, true);
   };
   private async send(command: StopWatchIntent, replay: boolean, sequence?: WatchSequence): Promise<void> {
@@ -509,13 +519,18 @@ export class WatchController {
           );
         if (this.state.retired) return;
         const pending = next && advance ? this.intent(next, command.credential) : null;
+        const settled = currentRevisionRemains
+          ? 'removed_current'
+          : replay && rows.length === this.state.rows.length
+            ? 'removed_original'
+            : 'removed';
         this.update({
           rows,
           command: pending,
           batch: batch
             ? { ...batch, confirmed: batch.confirmed + 1, attempted: batch.attempted + (pending ? 1 : 0) }
             : null,
-          write: pending ? 'sending' : currentRevisionRemains ? 'removed_current' : 'removed',
+          write: pending ? 'sending' : settled,
           writeProblem: null,
           writeRetryAt,
         });

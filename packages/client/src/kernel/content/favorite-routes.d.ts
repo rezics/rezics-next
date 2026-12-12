@@ -7660,8 +7660,11 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
             ":id": {
                 patch: {
                     body: {
-                        note?: string | null;
+                        note: string | null;
+                        expectedNote: string | null;
                         moveToFirst?: true;
+                    } | {
+                        moveToFirst: true;
                     };
                     params: {
                         id: string;
@@ -7708,6 +7711,17 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                             errors: unknown;
                         };
                         404: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        409: Response | {
                             type: unknown;
                             title: unknown;
                             status: number;

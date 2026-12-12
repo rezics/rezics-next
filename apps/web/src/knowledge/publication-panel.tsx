@@ -811,6 +811,7 @@ export function KnowledgePublicationPanel({
           ) : (
             <div className="min-w-0 max-w-prose border-t border-border pt-4">
               <KnowledgeReferenceBody
+                openInNewTab
                 document={currentReview.document.body}
                 references={currentReview.document.references}
                 locale={locale}
@@ -822,7 +823,7 @@ export function KnowledgePublicationPanel({
                 inspectable={false}
               />
               {currentReview.document.provenance ? (
-                <KnowledgeReuseProvenance provenance={currentReview.document.provenance} locale={locale} />
+                <KnowledgeReuseProvenance openInNewTab provenance={currentReview.document.provenance} locale={locale} />
               ) : null}
             </div>
           )}

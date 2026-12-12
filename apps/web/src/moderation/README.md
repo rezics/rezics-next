@@ -31,6 +31,12 @@ receipt through `GET /v1/moderation-appeals/{id}`. The response must match the d
 IDs and the original private reader before the current outcome is shown. The existing decision and Inbox routes
 remain the places to rediscover the appeal.
 
+Web confirms submission from the native creation receipt with an appeal ID and session header. When
+readback includes an appeal, its ID must match the receipt. An exact appeal check can update the outcome
+of a Thread, Post or manuscript appeal. The review text and current target require a fresh decision read.
+An explicit access refusal or reader replacement retires the private view. Temporary failures leave an
+unconfirmed command available for exact retry. A delayed response cannot write into a different visit.
+
 ### Cost
 
 - Touches: one selected composed decision read plus existing session preparation; one explicit appeal command and
@@ -266,6 +272,11 @@ own observed outcome and explanation, then presents timeline, submitted reason/e
 inspectable references as plain sections. Times use UTC. A missing review time on a resolved receipt is explicitly
 unavailable. The receipt retains the submitted target reference even when that exact response marks the target
 unavailable. History offers a separate target action only for a supplied public destination.
+
+History maps disclosed Thread, Subject and Realm resources to their localized Web readers. A Post opens
+the exact submitted revision when present. A Post ID alone provides no Web destination. No native API
+address appears as a reader link. After access loss or session replacement, the recovery link opens
+My Reports without a report ID or cursor. The original reader can still return to its admitted selection.
 
 An opening links to the localized opening Reader with the reported revision. A changed public introduction
 requires a separate action to open the new version. The link cannot retrieve a historical draft.

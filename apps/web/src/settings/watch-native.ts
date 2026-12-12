@@ -104,6 +104,7 @@ function writeFailure(
   headers?: HeadersInit,
 ): Exclude<StopWatchResult, { kind: 'removed' }> {
   const problem = watchProblem(status, body, headers);
+  if (status === 408) return { kind: 'uncertain', problem };
   if (status === 409 || problem.code === 'conflict') return { kind: 'conflict', problem };
   if (status !== null && [401, 403, 404, 410].includes(status)) return { kind: 'denied', problem };
   if (status !== null && status >= 400 && status < 500) return { kind: 'rejected', problem };
@@ -137,7 +138,7 @@ export async function readWatchInventoryNative(
   try {
     const result = await client.accounts({ accountId }).watches.get({
       query: { kind: input.kind, limit: input.limit, ...(input.cursor === null ? {} : { cursor: input.cursor }) },
-      ...(signal ? { fetch: { signal } } : {}),
+      fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
     });
     if (result.error || result.data === null || result.status !== 200)
       return readFailure(result.status, result.error?.value ?? result.data, result.headers);
@@ -168,6 +169,7 @@ export async function removeWatchNative(
         {
           query: { kind: input.kind },
           headers,
+          fetch: { cache: 'no-store', redirect: 'manual' },
         },
       );
     if (!result.error && result.status === 200 && result.data?.removed === true) return { kind: 'removed' };
@@ -290,7 +292,7 @@ export function decodeWatchPage(
     )
       throw new Error('Invalid native watch row');
     const place = decodePlace(item.place);
-    const title = item.title ?? m.threads_untitled();
+    const title = item.title?.trim() || m.threads_untitled();
     const href =
       kind === 'thread'
         ? threadHref(getLocale(), { id: item.resourceId, title: item.title as string | null })

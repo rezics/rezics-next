@@ -5,6 +5,7 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { QueryClientContext } from '@tanstack/react-query';
+import { readWithin } from '../kernel/read-deadline';
 import { createPrivateReaderLifetime, type PrivateReaderNavigation } from './private-reader-lifetime';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
@@ -74,9 +75,11 @@ export type DecisionPageProps = {
   accepts?: (page: DecisionPage) => Promise<boolean>;
 };
 const decisionControl = `${moderationControl} min-h-11 wrap-anywhere`;
-const sendAppeal: DecisionAppealAction = ({ credentials, ...data }) => appealDecision({ data, headers: credentials });
-const refreshDecision = (id: string) => readDecisionPage({ data: { id } });
-type Feedback = 'denied' | 'conflict' | 'uncertain' | 'invalid' | 'refused';
+const sendAppeal: DecisionAppealAction = ({ credentials, ...data }) =>
+  readWithin(() => appealDecision({ data, headers: credentials }), undefined, 15_000);
+const refreshDecision = (id: string) =>
+  readWithin((signal) => readDecisionPage({ data: { id }, signal }), undefined, 10_000);
+type Feedback = 'conflict' | 'uncertain' | 'invalid' | 'refused';
 
 /** No private content or native problem details appear in a loading/failed current read. */
 export function DecisionReadStatus({
@@ -314,7 +317,7 @@ function DecisionFreshRecovery({
 }
 
 function trackedAuthorAppeal(decision: DecisionPage['decision']) {
-  if (decision.targetKind !== 'post' && decision.targetKind !== 'manuscript') return null;
+  if (decision.targetKind === 'board') return null;
   if (!decision.viewer?.affectedAuthor || !decision.appeal) return null;
   const { id, outcome } = decision.appeal;
   return { id, outcome };
@@ -386,6 +389,16 @@ function DecisionVisit({
     setSending(false);
     setFeedback(null);
     redraw((value) => value + 1);
+  }
+  function closeReceipt() {
+    setCurrent(null);
+    setReadState('closed');
+    setConfirmedAppeal(null);
+    setAcknowledged(false);
+    setReadback(null);
+    setStatusVersion(++lifetime.current.statusVersion);
+    discard();
+    replace?.('closed');
   }
   const active = () => lifetime.current.active && !lifetime.current.retired && isCurrent();
   useEffect(() => {
@@ -459,12 +472,13 @@ function DecisionVisit({
   const advice = decision.viewer?.appeal;
   // A manuscript receipt can outlive the document. Discussion context never identifies it.
   const target = decision.targetContext;
-  const wrongPost =
-    decision.targetKind === 'post' &&
+  const wrongTarget =
     target?.state === 'available' &&
-    (target.kind !== 'thread' || target.postId !== decision.targetId);
-  const stalePost = decision.targetKind === 'post' && (refreshing || readback === 'unavailable');
-  const context = manuscript || wrongPost || needsDecisionRead || stalePost ? undefined : target;
+    ((decision.targetKind === 'post' && (target.kind !== 'thread' || target.postId !== decision.targetId)) ||
+      (decision.targetKind === 'thread' &&
+        (target.kind !== 'thread' || target.threadId !== decision.targetId || target.postId !== null)));
+  const staleTarget = refreshing || readback === 'unavailable';
+  const context = manuscript || wrongTarget || needsDecisionRead || staleTarget ? undefined : target;
   const allowed = advice?.state === 'permitted' && canCommand() && !acknowledged;
   const adviceMessage =
     advice?.state === 'unsupported'
@@ -489,15 +503,13 @@ function DecisionVisit({
           ? m.decision_status_pending()
           : originalStatus;
   const feedbackText =
-    feedback === 'denied'
-      ? m.decision_appeal_denied()
-      : feedback === 'conflict'
-        ? m.decision_appeal_conflict()
-        : feedback === 'uncertain'
-          ? m.decision_appeal_uncertain()
-          : feedback === 'invalid'
-            ? m.decision_appeal_too_long()
-            : m.decision_appeal_refused();
+    feedback === 'conflict'
+      ? m.decision_appeal_conflict()
+      : feedback === 'uncertain'
+        ? m.decision_appeal_uncertain()
+        : feedback === 'invalid'
+          ? m.decision_appeal_too_long()
+          : m.decision_appeal_refused();
   useEffect(() => {
     const pending = outcomeFocus.current;
     if (!pending) return;
@@ -546,7 +558,7 @@ function DecisionVisit({
 
   async function submit(retry = false, keyboardControl: HTMLButtonElement | null = null) {
     if (!active() || !canCommand() || pending.current || reading.current) return;
-    if (!retry && (locked || !allowed || count < 1 || count > 2000)) return;
+    if (!retry && (composition.unresolved || locked || !allowed || count < 1 || count > 2000)) return;
     if (retry && (feedback !== 'uncertain' || !composition.unresolved)) return;
     const token = ++lifetime.current.serial;
     const command = retry
@@ -565,6 +577,7 @@ function DecisionVisit({
       const result = await onAppeal(command);
       if (!active() || lifetime.current.serial !== token) return;
       if (composition.retry() !== command) return;
+      if (result.state === 'denied') return closeReceipt();
       if (result.state === 'acknowledged' || result.state === 'conflict') {
         setReadback(result.readback.state);
         if (
@@ -573,13 +586,7 @@ function DecisionVisit({
             !sameDecision(result.readback.decision, page.decision) ||
             !matchesAppeal(result.readback.decision))
         ) {
-          setCurrent(null);
-          setReadState('closed');
-          setAcknowledged(false);
-          setReadback(null);
-          discard();
-          replace?.('closed');
-          return;
+          return closeReceipt();
         }
         if (result.readback.state === 'available') {
           const refreshed = {
@@ -629,14 +636,7 @@ function DecisionVisit({
         !matchesAppeal(next.decision) ||
         (accepts ? !(await accepts(next)) : next.sessionEpoch !== page.sessionEpoch)
       ) {
-        setCurrent(null);
-        setReadState('closed');
-        setConfirmedAppeal(null);
-        setAcknowledged(false);
-        setReadback(null);
-        discard();
-        replace?.('closed');
-        return;
+        return closeReceipt();
       }
       if (!active() || lifetime.current.readSerial !== token) return;
       const admitted = {
@@ -838,6 +838,7 @@ function DecisionVisit({
                   readerOrigin={displayed.readerOrigin}
                   isCurrent={() => active() && statusVersion === lifetime.current.statusVersion}
                   knownOutcome={trackedAppeal ? reviewOutcome : null}
+                  onDenied={closeReceipt}
                   onResolved={(outcome) => {
                     if (!trackedAppeal || reviewOutcome) return;
                     setConfirmedAppeal({ id: trackedAppeal.id, outcome });

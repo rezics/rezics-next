@@ -6,27 +6,40 @@ import { kernelClient } from '../kernel/client';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from '../moderation/private-reader-origin';
 import type { SessionEnv } from '../session/client';
-import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { validateFavoriteRead, validateFavoriteWrite, type FavoritePage, type FavoriteStates } from './contract';
+import { discussionReaderSession } from '../threads/discussion-reader-session';
+import {
+  isFavoriteNote,
+  validateFavoriteRead,
+  validateFavoriteWrite,
+  type FavoritePage,
+  type FavoriteStates,
+} from './contract';
 
 type FavoriteFailure = { kind: 'closed' | 'missing' | 'unavailable' };
 type FavoriteResponse =
   | FavoriteFailure
   | { kind: 'list'; readerOrigin: PrivateReaderOrigin; page: FavoritePage }
   | { kind: 'states'; readerOrigin: PrivateReaderOrigin; states: FavoriteStates };
-type FavoriteWriteResponse = FavoriteFailure | { kind: 'saved'; readerOrigin: PrivateReaderOrigin };
+type FavoriteWriteResponse =
+  | FavoriteFailure
+  | { kind: 'rejected' }
+  | { kind: 'conflict' | 'saved'; readerOrigin: PrivateReaderOrigin };
 
 async function prepareReader(subject: string) {
   setResponseHeader('Cache-Control', 'private, no-store');
   const request = getRequest();
-  await prepareSession(request, env as Partial<SessionEnv>);
-  const authorization = viewerCredential(request);
-  if (!authorization || sessionSubject(request) !== subject) return null;
+  const session = await discussionReaderSession(request, env as Partial<SessionEnv>, subject);
+  if (session.kind !== 'ready') return { kind: session.kind === 'denied' ? 'closed' : 'unavailable' } as const;
+  const { authorization } = session;
   const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
-  if (!readerOrigin) return null;
+  if (!readerOrigin) return { kind: 'closed' } as const;
   return {
+    kind: 'ready' as const,
     readerOrigin,
-    options: { headers: { authorization }, fetch: { cache: 'no-store' as const, signal: request.signal } },
+    options: {
+      headers: { authorization },
+      fetch: { cache: 'no-store', redirect: 'manual', signal: request.signal } as const,
+    },
   };
 }
 
@@ -44,7 +57,7 @@ export const readFavorites = createServerFn({ method: 'GET' })
   .validator(validateFavoriteRead)
   .handler(async ({ data }): Promise<FavoriteResponse> => {
     const reader = await prepareReader(data.subject);
-    if (!reader) return { kind: 'closed' };
+    if (reader.kind !== 'ready') return reader;
     const { readerOrigin, options } = reader;
     const client = contentFavorites(kernelClient());
     try {
@@ -53,7 +66,11 @@ export const readFavorites = createServerFn({ method: 'GET' })
           ...options,
           query: { sort: data.sort, limit: 20, ...(data.cursor === undefined ? {} : { cursor: data.cursor }) },
         });
-        return result.status === 200 && result.data
+        return result.status === 200 &&
+          !result.error &&
+          result.data &&
+          Array.isArray(result.data.entries) &&
+          result.data.entries.every((entry) => isFavoriteNote(entry.note))
           ? { kind: 'list', readerOrigin, page: result.data }
           : failure(result.status);
       }
@@ -61,7 +78,7 @@ export const readFavorites = createServerFn({ method: 'GET' })
         ...options,
         query: { threadId: data.threadId, ...(data.postIds.length ? { postIds: data.postIds.join(',') } : {}) },
       });
-      return result.status === 200 && result.data?.available
+      return result.status === 200 && !result.error && result.data?.available && Array.isArray(result.data.posts)
         ? { kind: 'states', readerOrigin, states: result.data }
         : failure(result.status);
     } catch (error) {
@@ -73,7 +90,8 @@ export const writeFavorite = createServerFn({ method: 'POST' })
   .validator(validateFavoriteWrite)
   .handler(async ({ data }): Promise<FavoriteWriteResponse> => {
     const reader = await prepareReader(data.subject);
-    if (!reader || reader.readerOrigin.csrfFingerprint !== data.csrfFingerprint) return { kind: 'closed' };
+    if (reader.kind !== 'ready') return reader;
+    if (reader.readerOrigin.csrfFingerprint !== data.csrfFingerprint) return { kind: 'closed' };
     const { readerOrigin, options } = reader;
     const request = {
       ...options,
@@ -90,10 +108,21 @@ export const writeFavorite = createServerFn({ method: 'POST' })
           : data.kind === 'remove'
             ? await client({ id: data.id }).delete(undefined, request)
             : await client({ id: data.id }).patch(
-                data.kind === 'annotate' ? { note: data.note } : { moveToFirst: true },
+                data.kind === 'annotate' ? { note: data.note, expectedNote: data.expectedNote } : { moveToFirst: true },
                 request,
               );
-      return result.status === 200 && !result.error ? { kind: 'saved', readerOrigin } : failure(result.status);
+      const receipt = result.data;
+      if (data.kind === 'annotate' && result.status === 409) return { kind: 'conflict', readerOrigin };
+      if ([400, 410, 413, 422].includes(result.status)) return { kind: 'rejected' };
+      if (result.status !== 200 || result.error || !receipt || typeof receipt !== 'object' || Array.isArray(receipt))
+        return failure(result.status);
+      const confirmed =
+        data.kind === 'remove'
+          ? Object.keys(receipt).length === 0
+          : data.kind === 'save'
+            ? typeof receipt.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(receipt.id)
+            : receipt.id === data.id;
+      return confirmed ? { kind: 'saved', readerOrigin } : { kind: 'unavailable' };
     } catch (error) {
       return transportFailure(error);
     }

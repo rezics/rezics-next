@@ -70,7 +70,9 @@ export function AccountPassageBookmarks({
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [retryIntent, setRetryIntent] = useState<Intent | null>(null);
-  const [feedback, setFeedback] = useState<'unavailable' | 'limit' | 'position' | 'missing' | null>(null);
+  const [feedback, setFeedback] = useState<
+    'unavailable' | 'limit' | 'position' | 'missing' | 'unconfirmed' | null
+  >(null);
   const active = useRef(false);
   const running = useRef<AbortController | null>(null);
   const resolving = useRef<AbortController | null>(null);
@@ -126,7 +128,15 @@ export function AccountPassageBookmarks({
         setObservation(result.observation);
         setRetryIntent(null);
         if (result.state === 'limit') setFeedback('limit');
-        else if (intent.command.kind === 'save') setName('');
+        else if (intent.command.kind === 'save') {
+          // An idempotent replay or duplicate can succeed without retaining this name.
+          const { name, position } = intent.command;
+          const saved = result.observation.rows.some(
+            (row) => row.name === name && row.address.documentPosition.blockId === position.blockId,
+          );
+          if (saved) setName('');
+          else setFeedback('unconfirmed');
+        }
       } else {
         setObservation(null);
         setRetryIntent(result.state === 'uncertain' ? intent : null);
@@ -168,7 +178,7 @@ export function AccountPassageBookmarks({
     else setFeedback(null);
   }
 
-  async function openElsewhere(id: string) {
+  async function open(id: string, expected?: PassageBookmarkAddress) {
     if (!observation || !active.current || !isCurrent() || running.current) return;
     const controller = new AbortController();
     running.current = controller;
@@ -182,22 +192,47 @@ export function AccountPassageBookmarks({
     setBusy(true);
     setFeedback(null);
     try {
+      if (expected) {
+        // Refresh this chapter's positions and access together before moving within the mounted body.
+        const latest = await transport.read({ data: { viewer, locale, chapter }, signal: controller.signal });
+        if (!current() || !controls.current?.open) return;
+        if (latest.state !== 'ready') {
+          setObservation(null);
+          return setFeedback('unavailable');
+        }
+        setObservation(latest);
+        const saved = latest.rows.find((row) => row.id === id);
+        if (!saved) return setFeedback(latest.elsewhere.some((row) => row.id === id) ? 'missing' : 'position');
+        if (
+          !samePassageChapter(saved.address, chapter) ||
+          !samePassageChapter(saved.address, expected) ||
+          saved.address.documentPosition.blockId !== expected.documentPosition.blockId
+        )
+          return setFeedback('position');
+        return showPosition(saved.address);
+      }
       const result = await transport.resolve({
         data: { viewer, locale, chapter, id },
         headers: { 'X-CSRF-Token': observation.csrfToken },
         signal: controller.signal,
       });
       if (!current() || !controls.current?.open) return;
+      if (result.state === 'withheld') return setFeedback('missing');
       if (
         result.state !== 'ready' ||
         result.address.catalogueId !== chapter.catalogueId ||
         result.address.publicationRevisionId !== chapter.publicationRevisionId
-      )
-        return setFeedback('missing');
+      ) {
+        setObservation(null);
+        return setFeedback('unavailable');
+      }
       if (samePassageChapter(result.address, chapter)) showPosition(result.address);
       else reopen(result.address);
     } catch {
-      if (current()) setFeedback('missing');
+      if (current()) {
+        setObservation(null);
+        setFeedback('unavailable');
+      }
     } finally {
       window.removeEventListener('blur', cancel);
       document.removeEventListener('pointerdown', cancel, true);
@@ -221,7 +256,7 @@ export function AccountPassageBookmarks({
               size="sm"
               className="h-auto min-h-11 min-w-0 flex-wrap justify-start whitespace-normal wrap-anywhere text-start sm:min-h-8"
               disabled={busy}
-              onClick={() => (address ? showPosition(address) : void openElsewhere(id))}
+              onClick={() => void open(id, address)}
             >
               <bdi>{name}</bdi>
             </Button>
@@ -251,7 +286,9 @@ export function AccountPassageBookmarks({
           ? m.book_reader_bookmarks_limit({}, options)
           : feedback === 'unavailable'
             ? m.feed_action_unavailable({}, options)
-            : null;
+            : feedback === 'unconfirmed'
+              ? m.book_reader_bookmark_unconfirmed({}, options)
+              : null;
 
   return (
     <NativeDisclosure
@@ -278,6 +315,7 @@ export function AccountPassageBookmarks({
                 {m.book_reader_bookmarks_name({}, options)}
                 <Input
                   className="min-h-11 sm:min-h-9"
+                  readOnly={busy}
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   maxLength={passageBookmarkNameLimit}

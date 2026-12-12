@@ -3,12 +3,13 @@ import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/fiel
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { LockKeyholeIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import type { ReplyLock, ReplyLockCommand, ReplyLockRead, ReplyLockResult } from './reply-lock-actions';
 
-type Owner = { threadId: string; viewerId: string | null; csrfToken?: string };
+type Owner = { threadId: string; viewerId: string | null; csrfToken?: string; pageDenied?: boolean };
 type Reason = NonNullable<ReplyLock['reason']>;
-type Notice = 'stale' | 'changed';
+type Notice = 'stale' | 'changed' | 'failed';
 type Visit = {
   owner: Owner;
   controller: AbortController;
@@ -23,9 +24,12 @@ type View = {
   notice?: Notice | undefined;
   blocked: boolean;
   changing?: 'pending' | 'uncertain';
+  refreshing?: 'pending' | 'failed';
 };
 
 const reasons = ['off_topic', 'safety', 'concluded'] as const;
+const readTimeout = 10_000;
+const changeTimeout = 15_000;
 
 function explain(reason: Reason) {
   return { off_topic: m.gaplock_topic, safety: m.gaplock_safety, concluded: m.gaplock_concluded }[reason]();
@@ -115,7 +119,7 @@ function ManageReplies({ lock, send }: { lock: ReplyLock; send: (next: ReplyLock
 }
 
 /** One private observation per admitted reading visit. A recheck never grants permission to reply. */
-export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean, refreshPage: () => void) {
+export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean, refreshPage: () => Promise<unknown>) {
   const active = useRef<Visit | undefined>(undefined);
   const source = useRef({ owner, isCurrent });
   source.current = { owner, isCurrent };
@@ -133,10 +137,16 @@ export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean,
     setView({ visit, blocked: true, result: null, notice });
     let result: ReplyLockRead;
     try {
-      const { readReplyLock } = await import('./reply-lock-actions');
-      if (!owns(visit)) return;
-      const { threadId, viewerId } = visit.owner;
-      result = await readReplyLock({ data: { threadId, viewerId }, signal: visit.controller.signal });
+      result = await readWithin<ReplyLockRead>(
+        async (signal) => {
+          const { readReplyLock } = await import('./reply-lock-actions');
+          if (signal.aborted || !owns(visit)) return { state: 'unavailable' };
+          const { threadId, viewerId } = visit.owner;
+          return readReplyLock({ data: { threadId, viewerId }, signal });
+        },
+        visit.controller.signal,
+        readTimeout,
+      );
     } catch {
       result = { state: 'unavailable' };
     }
@@ -145,7 +155,7 @@ export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean,
     if (visit.refused) {
       // A reply refusal overtook this read. Only a subsequent observation can lift that refusal.
       visit.refused = false;
-      void read(visit, true);
+      void read(visit, true, notice);
       return;
     }
     if (result.state === 'current') visit.observed = result.lock;
@@ -184,8 +194,14 @@ export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean,
   const result = selected?.result;
   const lock = result?.state === 'current' ? result.lock : undefined;
   const blocked = !!owner && (selected?.blocked ?? true);
-  if (!selected || !result) return { blocked, refused, panel: null, locked: false };
-  const { visit, changing, notice } = selected;
+  if (!selected) return { blocked, refused, panel: null, locked: false };
+  const { visit, changing, notice, refreshing } = selected;
+  const feedback = !changing && notice ? (
+    <p role="status">
+      {notice === 'changed' ? m.gaplock_changed() : notice === 'stale' ? m.gaplock_stale() : m.gaplock_failed()}
+    </p>
+  ) : null;
+  if (!result) return { blocked, refused, panel: feedback, locked: false };
 
   async function send(command: ReplyLockCommand) {
     const { csrfToken } = visit.owner;
@@ -199,39 +215,81 @@ export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean,
       (visit.attempt && visit.attempt !== command)
     )
       return;
+    const retrying = !!visit.attempt;
     visit.attempt = command;
     visit.pending = true;
     setView({ ...selected, changing: 'pending', blocked: true });
     let outcome: ReplyLockResult;
+    let dispatched = false;
     try {
-      const { changeReplyLock } = await import('./reply-lock-actions');
-      if (!owns(visit)) return;
-      outcome = await changeReplyLock({ data: command, headers: { 'X-CSRF-Token': csrfToken } });
+      // Bound the wait, without cancelling a dispatched command or letting a late import start it.
+      outcome = await readWithin<ReplyLockResult>(
+        async (signal) => {
+          const { changeReplyLock } = await import('./reply-lock-actions');
+          if (signal.aborted || !owns(visit)) return 'unavailable';
+          dispatched = true;
+          return changeReplyLock({ data: command, headers: { 'X-CSRF-Token': csrfToken } });
+        },
+        visit.controller.signal,
+        changeTimeout,
+      );
     } catch {
-      outcome = 'uncertain';
+      outcome = dispatched ? 'uncertain' : 'unavailable';
     }
     if (!owns(visit)) return;
     visit.pending = false;
-    if (outcome === 'uncertain') {
+    // A failed replay can leave the first attempt unresolved.
+    if (outcome === 'uncertain' || (retrying && outcome === 'unavailable')) {
       setView({ ...selected, changing: 'uncertain', blocked: true });
       return;
     }
     delete visit.attempt;
     visit.refused = false;
-    if (outcome === 'denied') {
+    if (outcome === 'denied' || outcome === 'unavailable') {
       delete visit.observed;
-      setView({ visit, result: { state: 'denied' }, blocked: true });
+      setView({
+        visit,
+        result: { state: outcome },
+        blocked: true,
+        notice: outcome === 'unavailable' ? 'failed' : undefined,
+      });
       return;
     }
     void read(visit, true, outcome);
   }
 
+  async function refresh() {
+    if (!selected || !owns(visit) || visit.pending || visit.attempt || visit.observed !== lock) return;
+    if (!lock) {
+      void read(visit, blocked, notice === 'failed' ? undefined : notice);
+      return;
+    }
+    visit.pending = true;
+    setView({ ...selected, refreshing: 'pending' });
+    let failed = false;
+    try {
+      await readWithin(() => refreshPage(), visit.controller.signal, changeTimeout);
+    } catch {
+      failed = true;
+    }
+    if (!owns(visit)) return;
+    visit.pending = false;
+    if (visit.refused) {
+      visit.refused = false;
+      void read(visit, true, notice);
+    } else if (failed) setView({ ...selected, refreshing: 'failed' });
+    else setView({ visit, result: selected.result, blocked, notice });
+  }
+
   const manageable = lock?.canManage && visit.owner.viewerId && visit.owner.csrfToken;
+  // An earlier reading page can still deny replies after a moderator reopened this version.
+  const recheckPage = !!(lock && !lock.reason && lock.version && visit.owner.pageDenied);
+  const showRefresh = !lock || !!lock.reason || !!notice || recheckPage;
   const panel =
-    lock && !lock.reason && !manageable && !notice ? null : (
+    !showRefresh && !manageable ? null : (
       <div data-slot="discussion-reply-lock" className="min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]">
-        {notice ? <p role="status">{notice === 'changed' ? m.gaplock_changed() : m.gaplock_stale()}</p> : null}
-        {lock?.reason ? (
+        {feedback}
+        {lock?.reason && !changing ? (
           <div role="status" className="flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2">
             <LockKeyholeIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
             <p>
@@ -239,7 +297,9 @@ export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean,
             </p>
           </div>
         ) : null}
-        {changing ? (
+        {refreshing === 'pending' ? (
+          <p role="status">{m.thread_activity_refreshing()}</p>
+        ) : changing ? (
           changing === 'pending' ? (
             <p role="status">{m.gaplock_pending()}</p>
           ) : (
@@ -262,9 +322,16 @@ export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean,
           )
         ) : (
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {!lock ? <span role="status">{m.gaplock_unavailable()}</span> : null}
-            {lock && manageable ? (
+            {refreshing === 'failed' ? (
+              <span role="alert">{m.gaplock_refresh_failed()}</span>
+            ) : !lock && notice !== 'failed' ? (
+              <span role="status">{result.state === 'denied' ? m.gaplock_denied() : m.gaplock_unavailable()}</span>
+            ) : recheckPage && !notice ? (
+              <span role="status">{m.thread_reading_participation_unavailable()}</span>
+            ) : null}
+            {lock && manageable && !refreshing ? (
               <ManageReplies
+                key={lock.version ?? 'initial'}
                 lock={lock}
                 send={(reason) => {
                   const { threadId, viewerId } = visit.owner;
@@ -279,24 +346,20 @@ export function useReplyLock(owner: Owner | undefined, isCurrent: () => boolean,
                 }}
               />
             ) : null}
-            {!lock || lock.reason || notice ? (
+            {showRefresh ? (
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
                 className={actionClass}
-                onClick={() => {
-                  if (!owns(visit) || visit.pending || visit.attempt) return;
-                  if (lock) refreshPage();
-                  else void read(visit, blocked);
-                }}
+                onClick={() => void refresh()}
               >
-                {lock ? m.thread_post_refresh() : m.gaplock_refresh()}
+                {lock ? m.thread_answer_refresh() : m.gaplock_refresh()}
               </Button>
             ) : null}
           </div>
         )}
       </div>
     );
-  return { blocked, refused, panel, locked: !!lock?.reason };
+  return { blocked, refused, panel, locked: !changing && !!lock?.reason };
 }

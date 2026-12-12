@@ -14,7 +14,7 @@ export type SourceConsentState =
   | Readonly<{
       kind: 'active';
       phase: 'unknown' | 'none' | 'working' | 'uncertain' | 'issued' | 'revoked' | 'denied' | 'failed';
-      operation: 'lookup' | 'issue' | 'revoke' | null;
+      operation: 'lookup' | 'recheck' | 'issue' | 'revoke' | null;
       failure: StudioFailure['kind'] | null;
     }>;
 type Options = {
@@ -111,14 +111,15 @@ export class HostedSourceConsentVisit {
   get canLookup() {
     return this.options.native.lookup !== undefined;
   }
-  lookup = async () => {
+  lookup = () => this.observe('lookup');
+  private async observe(operation: 'lookup' | 'recheck') {
     const { lookup } = this.options.native;
     const selection = this.selection;
     if (!lookup || !this.current() || !selection || this.pending || this.request) return;
     const request = new AbortController();
     this.request = request;
     this.disclosureId = null;
-    this.update({ kind: 'active', phase: 'working', operation: 'lookup', failure: null });
+    this.update({ kind: 'active', phase: 'working', operation, failure: null });
     try {
       const result = await lookup(
         {
@@ -135,17 +136,17 @@ export class HostedSourceConsentVisit {
         this.update({
           kind: 'active',
           phase: failure === 'denied' ? 'denied' : 'failed',
-          operation: 'lookup',
+          operation,
           failure,
         });
         return;
       }
       if (result.value.state === 'issued') this.disclosureId = result.value.disclosureId;
-      this.update({ kind: 'active', phase: result.value.state, operation: 'lookup', failure: null });
+      this.update({ kind: 'active', phase: result.value.state, operation, failure: null });
     } finally {
       if (this.request === request) this.request = null;
     }
-  };
+  }
   issue = async () => {
     if (!this.current() || !this.selection || this.pending || this.request) return;
     // Renewal can replace a previously confirmed disclosure.
@@ -174,9 +175,9 @@ export class HostedSourceConsentVisit {
   };
   replay = async () => {
     if (this.state.kind !== 'active' || this.state.phase !== 'uncertain') return;
-    await this.send();
+    await this.send(true);
   };
-  private async send() {
+  private async send(replay = false) {
     if (!this.current() || !this.pending || this.request) return;
     const command = this.pending;
     const request = new AbortController();
@@ -185,13 +186,22 @@ export class HostedSourceConsentVisit {
     try {
       const result = await this.options.native(command, request.signal, this.options.csrfToken).catch(() => null);
       if (!this.current() || request.signal.aborted || this.request !== request || this.pending !== command) return;
-      if (!result || (!result.ok && result.error.kind === 'uncertain')) {
+      if (
+        !result ||
+        (!result.ok && (result.error.kind === 'uncertain' || (replay && result.error.kind === 'unavailable')))
+      ) {
         // A lost reply may already have committed. Only this exact command can resolve it.
         this.update({ kind: 'active', phase: 'uncertain', operation: command.kind, failure: 'uncertain' });
         return;
       }
       this.pending = null;
       if (result.ok) {
+        // Replay confirms the original command. Another tab may have replaced or revoked its grant.
+        if (replay && this.canLookup) {
+          this.request = null;
+          await this.observe('recheck');
+          return;
+        }
         this.disclosureId = command.kind === 'issue' ? result.value.disclosureId : null;
         this.update({ kind: 'active', phase: result.value.state, operation: command.kind, failure: null });
       } else {

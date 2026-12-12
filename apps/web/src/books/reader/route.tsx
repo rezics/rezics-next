@@ -77,11 +77,13 @@ export function createHostedBookNavigation() {
   let opening: { href: string; origin: OpeningOrigin } | undefined;
   let scope: { identity: string; preference: BookLanguagePreference | undefined } | null = null;
   let pendingFocus: HostedBookReaderProps['focusOnRead'];
+  let focusScope: string | undefined;
   let pendingChooserOpen = false;
   let catalogueFocus: { owner: Element | null; catalogueId: string | null } | undefined;
   let stopFocus: (() => void) | undefined;
   const cancelFocus = () => {
     pendingFocus = undefined;
+    focusScope = undefined;
     pendingChooserOpen = false;
     catalogueFocus = undefined;
     stopFocus?.();
@@ -144,10 +146,11 @@ export function createHostedBookNavigation() {
       scope = null;
       cancelFocus();
     },
-    captureFocus(focus: BookReaderFocus, fromChooser = false) {
+    captureFocus(focus: BookReaderFocus, fromChooser = false, destinationScope?: string) {
       passage.cancel();
       cancelFocus();
       if (!focus || typeof document === 'undefined') return;
+      focusScope = destinationScope;
       pendingChooserOpen = fromChooser;
       const owner = document.activeElement;
       pendingFocus = { owner, focus };
@@ -161,8 +164,10 @@ export function createHostedBookNavigation() {
       catalogueFocus = { owner, catalogueId };
       stopFocus = watchFocus(owner, cancelFocus);
     },
-    focusOnRead: (identity?: string) =>
-      scope === null || identity === undefined || scope.identity === identity ? pendingFocus : undefined,
+    focusOnRead(identity?: string) {
+      const expected = focusScope ?? scope?.identity;
+      return expected === undefined || identity === undefined || expected === identity ? pendingFocus : undefined;
+    },
     catalogueFocusOnRead: () => catalogueFocus,
     cancelFocus,
   };
@@ -309,13 +314,13 @@ export function HostedBookVisitView({
     visit.state === 'ready' && visit.admission.viewer.kind === 'session'
       ? JSON.stringify([visit.admission.publication.id, locale, visit.admission.viewer.subject, session.snapshot()])
       : null;
-  const readingScope = (() => {
+  const scopeForPublication = (atHead: boolean) => {
     if (visit.state !== 'ready') return null;
     const { publication, viewer, currentReleaseRevisionId, currentStructureRevisionId } = visit.admission;
     return JSON.stringify([
       publication.id,
-      publication.structureRevisionId,
-      publication.releaseRevisionId,
+      atHead ? currentStructureRevisionId : publication.structureRevisionId,
+      atHead ? currentReleaseRevisionId : publication.releaseRevisionId,
       currentReleaseRevisionId,
       currentStructureRevisionId,
       locale,
@@ -323,7 +328,10 @@ export function HostedBookVisitView({
       viewer.kind === 'session' ? viewer.subject : null,
       viewer.kind === 'anonymous' ? session.publicReadSnapshot() : session.snapshot(),
     ]);
-  })();
+  };
+  const readingScope = scopeForPublication(false);
+  // Only the observed head can receive keyboard focus across a release change.
+  const headScope = scopeForPublication(true) ?? undefined;
   const preference = visit.state === 'ready' ? visit.address.languagePreference : undefined;
   const prepareContentsScope = useCallback(
     () => (readingScope === null ? undefined : coordinates.bind(readingScope, preference)),
@@ -395,7 +403,9 @@ export function HostedBookVisitView({
   );
   const open = useCallback<BookReaderNavigation>(
     (address, contentsReturn, focus) => {
-      coordinates.captureFocus(focus);
+      const changesRelease =
+        visit.state === 'ready' && address.publication.releaseRevisionId !== visit.address.publication.releaseRevisionId;
+      coordinates.captureFocus(focus, false, changesRelease ? headScope : undefined);
       const href = withBookCatalogueReturn(
         hostedBookAddressHref(
           address,
@@ -408,7 +418,7 @@ export function HostedBookVisitView({
       );
       navigate(href);
     },
-    [locale, navigate, visit, coordinates, catalogueReturn, workReturn],
+    [locale, navigate, visit, coordinates, catalogueReturn, workReturn, headScope],
   );
   const focusOnRead = coordinates.focusOnRead(readingScope ?? undefined);
   const reread = (focus: BookReaderFocus = null) => {
@@ -781,6 +791,7 @@ export function HostedBookVisitView({
             onClick={(event) => {
               if (!ordinaryActivation(event)) return;
               event.preventDefault();
+              coordinates.captureFocus(event.detail === 0 ? { kind: 'heading' } : null, false, headScope);
               navigate(currentContentsHref);
             }}
           >

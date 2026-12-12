@@ -25,8 +25,12 @@ test('native private favorites preserve the owner’s notes and order through cu
     const get = (actor: string | null, path = favorites) => call(actor, 'GET', path);
     const save = (actor: string, body: { threadId: string; postId?: string }, key?: string) =>
       call(actor, 'PUT', `${favorites}/target`, body, key);
-    const change = (actor: string, id: string, body: { note?: string | null; moveToFirst?: true }, key?: string) =>
-      call(actor, 'PATCH', `${favorites}/${id}`, body, key);
+    const change = (
+      actor: string,
+      id: string,
+      body: { note?: string | null; expectedNote?: string | null; moveToFirst?: true },
+      key?: string,
+    ) => call(actor, 'PATCH', `${favorites}/${id}`, body, key);
     const remove = (actor: string, id: string, key?: string) =>
       call(actor, 'DELETE', `${favorites}/${id}`, undefined, key);
     const page = async (actor: string, query = ''): Promise<FavoritePage> => {
@@ -103,8 +107,8 @@ test('native private favorites preserve the owner’s notes and order through cu
     });
     expect(await page(peer)).toEqual({ entries: [], nextCursor: null });
     const absentId = newId(routeOf(peer)!);
-    const foreign = await change(peer, replyId, { note: 'Foreign change' });
-    const absent = await change(peer, absentId, { note: 'Foreign change' });
+    const foreign = await change(peer, replyId, { note: 'Foreign change', expectedNote: null });
+    const absent = await change(peer, absentId, { note: 'Foreign change', expectedNote: null });
     expect(foreign).toMatchObject({ status: 404, value: { code: 'not_found' } });
     expect(absent).toMatchObject({ status: foreign.status, value: { code: foreign.value.code } });
     for (const id of [replyId, absentId]) {
@@ -116,10 +120,20 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect((await page(owner)).entries.map(({ id }) => id)).toEqual([discussionId, replyId]);
     const note = 'My private reply note';
     const editKey = crypto.randomUUID();
-    expect(await change(owner, replyId, { note, moveToFirst: true }, editKey)).toMatchObject({
+    expect(await change(owner, replyId, { note, expectedNote: null, moveToFirst: true }, editKey)).toMatchObject({
       status: 200,
       value: { id: replyId },
     });
+    // Both clients opened the original blank note. A later stale edit cannot also reorder the list.
+    expect((await change(owner, replyId, { note: 'Missing basis' })).status).toBe(400);
+    expect((await change(owner, replyId, { expectedNote: note, moveToFirst: true })).status).toBe(400);
+    expect((await change(owner, discussionId, { moveToFirst: true })).status).toBe(200);
+    const beforeConflict = await page(owner);
+    const stale = await change(owner, replyId, { note: 'Stale replacement', expectedNote: null, moveToFirst: true });
+    expect(stale).toMatchObject({ status: 409, value: { code: 'conflict' } });
+    expect(JSON.stringify(stale.value)).not.toContain(note);
+    expect(await page(owner)).toEqual(beforeConflict);
+    expect((await change(owner, replyId, { moveToFirst: true })).status).toBe(200);
     const first = await page(owner, '?limit=1');
     expect(first.entries).toEqual([
       {
@@ -208,13 +222,20 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect((await save(owner, threadTarget, saveKey)).status).toBe(404);
     expect(await page(peer)).toEqual({ entries: [], nextCursor: null });
 
-    expect((await change(owner, replyId, { note: 'Updated after loss of access' })).status).toBe(200);
-    expect((await change(owner, replyId, { note, moveToFirst: true }, editKey)).status).toBe(200);
+    expect((await change(owner, replyId, { note: 'Updated after loss of access', expectedNote: note })).status).toBe(
+      200,
+    );
+    expect((await change(owner, replyId, { note, expectedNote: null, moveToFirst: true }, editKey)).status).toBe(200);
     expect((await page(owner)).entries[0]).toMatchObject({
       id: replyId,
       note: 'Updated after loss of access',
       target: null,
     });
+    expect((await change(owner, replyId, { note: null, expectedNote: note })).status).toBe(409);
+    expect((await change(owner, replyId, { note: null, expectedNote: 'Updated after loss of access' })).status).toBe(
+      200,
+    );
+    expect((await page(owner)).entries[0]?.note).toBeNull();
     const removeKey = crypto.randomUUID();
     expect(await remove(owner, replyId, removeKey)).toMatchObject({ status: 200, value: {} });
     expect(await remove(owner, replyId, removeKey)).toMatchObject({ status: 200, value: {} });

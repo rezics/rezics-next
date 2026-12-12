@@ -1,4 +1,4 @@
-import { SESSION_HEADER, type Kernel, type KernelClient } from '@rezics/client';
+import { isPlatformClosedError, SESSION_HEADER, type Kernel, type KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -27,17 +27,20 @@ function selection(value: unknown): AppealReceiptSelection {
 }
 
 /** Use the exact native owner receipt and admit only the outcome for this decision. */
-export async function loadOwnAppealStatus(
+async function readStatus(
   client: Pick<KernelClient, 'moderation-appeals'>,
   { id, decisionId }: AppealReceiptSelection,
   authorization: string,
-): Promise<OwnAppealStatus | null> {
+  signal?: AbortSignal,
+): Promise<OwnAppealStatus | 'denied' | null> {
   const result = await client['moderation-appeals']({ id }).get({
     headers: { authorization },
-    fetch: { cache: 'no-store' },
+    fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
   });
+  if ([401, 403, 404].includes(result.status)) return 'denied';
   const receipt = result.data;
   if (
+    result.status !== 200 ||
     result.error ||
     !result.response?.headers.get(SESSION_HEADER) ||
     !receipt ||
@@ -50,6 +53,15 @@ export async function loadOwnAppealStatus(
     : null;
 }
 
+export async function loadOwnAppealStatus(
+  client: Pick<KernelClient, 'moderation-appeals'>,
+  target: AppealReceiptSelection,
+  authorization: string,
+): Promise<OwnAppealStatus | null> {
+  const status = await readStatus(client, target, authorization);
+  return status === 'denied' ? null : status;
+}
+
 export const readOwnAppealReceipt = createServerFn({ method: 'GET' })
   .validator(selection)
   .handler(async ({ data }) => {
@@ -59,5 +71,11 @@ export const readOwnAppealReceipt = createServerFn({ method: 'GET' })
     const authorization = viewerCredential(request);
     const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
     if (!authorization || !readerOrigin) return { readerOrigin: null, status: null };
-    return { readerOrigin, status: await loadOwnAppealStatus(kernelClient(), data, authorization) };
+    try {
+      const status = await readStatus(kernelClient(), data, authorization, request.signal);
+      return status === 'denied' ? { readerOrigin: null, status: null } : { readerOrigin, status };
+    } catch (error) {
+      if (isPlatformClosedError(error)) return { readerOrigin: null, status: null };
+      return { readerOrigin, status: null };
+    }
   });

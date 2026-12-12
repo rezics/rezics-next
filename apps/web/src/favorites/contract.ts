@@ -10,7 +10,7 @@ export type FavoriteStatesRead = { subject: string; kind: 'states'; threadId: st
 export type FavoriteRead = FavoriteListRead | FavoriteStatesRead;
 export type FavoriteCommand =
   | { kind: 'save'; threadId: string; postId?: string }
-  | { kind: 'annotate'; id: string; note: string | null }
+  | { kind: 'annotate'; id: string; note: string | null; expectedNote: string | null }
   | { kind: 'move'; id: string }
   | { kind: 'remove'; id: string };
 export type FavoriteWrite = FavoriteCommand & {
@@ -34,6 +34,17 @@ function id(value: unknown): string {
   const result = string(value, 128);
   if (result.includes(',')) throw new Error('Invalid favorite ID');
   return result;
+}
+
+export function isFavoriteNote(value: unknown): value is string | null {
+  return (
+    value === null ||
+    (typeof value === 'string' &&
+      value.length <= favoriteNoteLimit * 2 &&
+      !value.includes('\0') &&
+      value.isWellFormed() &&
+      [...value].length <= favoriteNoteLimit)
+  );
 }
 
 export function parseFavoriteSort(value: unknown): FavoriteSort {
@@ -69,11 +80,16 @@ export function validateFavoriteWrite(value: unknown): FavoriteWrite {
       threadId: id(input.threadId),
       ...(input.postId === undefined ? {} : { postId: id(input.postId) }),
     };
+  if (input.kind === 'move' && ('expectedNote' in input || 'note' in input)) throw new Error('Invalid favorite move');
   if (input.kind === 'move' || input.kind === 'remove') return { ...owner, kind: input.kind, id: id(input.id) };
-  if (input.kind === 'annotate' && input.note === null)
-    return { ...owner, kind: 'annotate', id: id(input.id), note: null };
-  if (input.kind === 'annotate')
-    return { ...owner, kind: 'annotate', id: id(input.id), note: string(input.note, favoriteNoteLimit) };
+  if (input.kind === 'annotate' && isFavoriteNote(input.note) && isFavoriteNote(input.expectedNote))
+    return {
+      ...owner,
+      kind: 'annotate',
+      id: id(input.id),
+      note: input.note,
+      expectedNote: input.expectedNote,
+    };
   throw new Error('Invalid favorite write');
 }
 
