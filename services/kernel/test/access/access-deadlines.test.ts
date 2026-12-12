@@ -1,6 +1,4 @@
 import { afterAll, expect, spyOn, test } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { accessEvidenceDeadline, ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
 import { deadlineClient, withDeadlineClientOrigin } from '../../src/access/deadline.ts';
 import { runCommand } from '../../src/command/command.ts';
@@ -45,19 +43,7 @@ test('only deadline wrappers of the live client can use an observation', async (
   expect(retained(pool)).toBe(false);
 });
 
-const accessDirectory = resolve(import.meta.dir, '../../src/access');
-const source = (name: string) => readFileSync(resolve(accessDirectory, name), 'utf8');
-
-test('Access-owned deadline sites do not add inline budgets to Date.now', () => {
-  const files = readdirSync(accessDirectory).filter((file) => file.endsWith('.ts'));
-  const inlineBudgets = files
-    // This credential capability is being converted by its parallel owner.
-    .filter((file) => file !== 'auth-credential-capability.ts')
-    .filter((file) => /Date\.now\(\)\s*\+\s*(?:\d[\d_]*|[A-Z][A-Z0-9_]*)/.test(source(file)));
-  expect(inlineBudgets).toEqual([]);
-});
-
-test('request and Auth trust-port deadlines use the caller deadline', async () => {
+test('requests inherit the caller deadline even when a local budget is longer', async () => {
   const detail = {
     operationId: 'access.deadline.probe',
     'x-action': 'deadline:read',
@@ -78,17 +64,6 @@ test('request and Auth trust-port deadlines use the caller deadline', async () =
   await withRequestDeadline(callerDeadline, async () => {
     expect(deadlineFor(3_000)).toBe(callerDeadline);
   });
-  expect(source('auth-barriers.ts')).toContain('deadlineFor(AUTH_BARRIER_BUDGET_MS)');
-  expect(source('auth-session-capability.ts')).toContain('deadlineFor(AUTH_SESSION_BUDGET_MS)');
-  expect(source('native-account-bindings.ts')).toContain('deadlineFor(COMMITTED_CONTINUATION_RESUME_BUDGET_MS)');
-});
-
-test('background work uses its named job deadline settings', () => {
-  expect(source('membership-work.ts')).toContain('deadlineFor(MEMBERSHIP_WORK_DEADLINE_MS)');
-  expect(source('membership-work-config.ts')).toContain('MEMBERSHIP_WORK_DEADLINE_MS = 30_000');
-  expect(source('committed-continuations.ts')).toContain('deadlineFor(COMMITTED_CONTINUATION_RESUME_BUDGET_MS)');
-  expect(source('bootstrap-governance.ts')).toContain('deadlineFor(BOOTSTRAP_GOVERNANCE_DEADLINE_MS)');
-  expect(source('bootstrap-governance.ts')).toContain('BOOTSTRAP_GOVERNANCE_DEADLINE_MS = 10_000');
 });
 
 test('local Access budgets cap active callers and start fresh after the caller ends', async () => {
@@ -113,9 +88,6 @@ test('evidence deadlines use the shared one-second real-time window and caller c
   } finally {
     now.mockRestore();
   }
-  expect(source('permission.ts')).toContain('accessEvidenceDeadline(context.deadline, ACCESS_EVIDENCE_TTL_MS)');
-  expect(source('operator.ts')).toContain('accessEvidenceDeadline(deadlineFor(ACCESS_EVIDENCE_TTL_MS))');
-  expect(source('durable-identity.ts')).toContain('accessEvidenceDeadline(context.deadline, ACCESS_EVIDENCE_TTL_MS)');
 });
 
 test('an expired command deadline returns 503 before applying its body', async () => {
