@@ -32,6 +32,8 @@ function ownerRequest(request: Request) {
 function ownerPage({ request }: { request: Request }) {
   const params = new URL(request.url).searchParams;
   if (!ownerRequest(request) || params.get('curatorAccountId') !== 'story-viewer') return;
+  // Library owns FULL directory and navigation reads, including previews with the same 20-row limit.
+  if (params.get('view') === 'FULL') return;
   if (params.get('limit') !== '20' || params.has('cursor')) return { status: 400, code: 'invalid_request' };
   return {
     status: 200,
