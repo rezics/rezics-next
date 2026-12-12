@@ -15267,6 +15267,7 @@
   "thread_provenance_subjects": "이 수정본의 Subject",
   "thread_provenance_unscored": "인용된 평가 없음",
   "thread_provenance_vote": "{units} 단위 · 질문 {questionId} · 투표 수정본 {revision}",
+  "thread_question_back_list": "토론 목록으로 돌아가기",
   "thread_question_write": "질문하기",
   "thread_reading_about": "커뮤니티 소개",
   "thread_reading_empty_page": "이 페이지에는 읽을 수 있는 게시물이 없습니다. 다음 페이지로 이동해 주세요.",

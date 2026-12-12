@@ -15267,6 +15267,7 @@
   "thread_provenance_subjects": "此修訂的主題",
   "thread_provenance_unscored": "未引用評分",
   "thread_provenance_vote": "{units} 單位 · 問題 {questionId} · 投票修訂 {revision}",
+  "thread_question_back_list": "返回討論清單",
   "thread_question_write": "提問",
   "thread_reading_about": "關於此社群",
   "thread_reading_empty_page": "此頁沒有可閱讀的貼文，請繼續前往下一頁。",

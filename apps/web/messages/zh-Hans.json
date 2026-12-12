@@ -15267,6 +15267,7 @@
   "thread_provenance_subjects": "此修订中的条目",
   "thread_provenance_unscored": "未引用评分",
   "thread_provenance_vote": "{units} 单位 · 问题 {questionId} · 投票修订 {revision}",
+  "thread_question_back_list": "返回讨论列表",
   "thread_question_write": "提问",
   "thread_reading_about": "关于此社群",
   "thread_reading_empty_page": "此页没有可阅读的帖子，请继续前往下一页。",

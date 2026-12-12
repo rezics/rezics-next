@@ -15267,6 +15267,7 @@
   "thread_provenance_subjects": "Themen dieser Revision",
   "thread_provenance_unscored": "Keine Bewertung zitiert",
   "thread_provenance_vote": "{units} Einheiten · Frage {questionId} · Bewertungsrevision {revision}",
+  "thread_question_back_list": "Zurück zur Diskussionsliste",
   "thread_question_write": "Eine Frage stellen",
   "thread_reading_about": "Über diese Community",
   "thread_reading_empty_page": "Auf dieser Seite gibt es keine lesbaren Beiträge. Weiter zur nächsten Seite.",

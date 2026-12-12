@@ -15267,6 +15267,7 @@
   "thread_provenance_subjects": "この改訂の対象",
   "thread_provenance_unscored": "評価の引用なし",
   "thread_provenance_vote": "{units} 単位 · 質問 {questionId} · 投票の改訂 {revision}",
+  "thread_question_back_list": "ディスカッション一覧に戻る",
   "thread_question_write": "質問する",
   "thread_reading_about": "このコミュニティについて",
   "thread_reading_empty_page": "このページに閲覧できる投稿はありません。次のページに進んでください。",

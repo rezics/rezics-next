@@ -15267,6 +15267,7 @@
   "thread_provenance_subjects": "Sujets de cette révision",
   "thread_provenance_unscored": "Aucune note citée",
   "thread_provenance_vote": "{units} unités · question {questionId} · révision du vote {revision}",
+  "thread_question_back_list": "Retour à la liste des discussions",
   "thread_question_write": "Poser une question",
   "thread_reading_about": "À propos de cette communauté",
   "thread_reading_empty_page": "Aucune publication lisible sur cette page. Passez à la page suivante.",
