@@ -152,7 +152,7 @@ test('a buyer benefit cannot disclose a hard restricted exact Post revision thro
   ]);
   await restrictPostRevision(
     { pool: f.native.database.pool, access: f.native.access, routeKey: f.native.routeKey, clock: () => new Date() },
-    moderator.actor,
+    await f.currentActor(moderator),
     {
       postId: f.post.id,
       revisionId: revised.post.revisionId,
@@ -196,7 +196,7 @@ test('current creator revocation, terminal unpublication and native source erasu
   const otherBase = `/v1/contentEditions/${other.editionId}`;
   await value(wire(f.token, `${otherBase}:publish`, 'POST', {}, '1'), 200);
   await value(wire(f.token, `${otherBase}/revision`), 200);
-  await value(wire(f.token, `/v1/posts/${otherSource.post.id}`, 'DELETE'), 200);
+  expect((await wire(f.token, `/v1/posts/${otherSource.post.id}`, 'DELETE')).status).toBe(204);
   expect(
     (await wire(f.token, `${otherBase}/revision`, 'GET', undefined, undefined, randomUUID(), { 'if-none-match': '*' }))
       .status,
@@ -423,7 +423,7 @@ for (const state of ['hidden', 'taken_down', 'redirected', 'denied'] as const) {
   test(`default exact identity withholds a ${state} subject without replacing its pinned ID`, async () => {
     const f = await fixture();
     if (state === 'redirected') {
-      await f.native.database.admin.query(
+      await f.native.database.pool.query(
         'INSERT INTO semantic.redirect(route,subject_id,sequence,target,recorded_transaction_id) VALUES ($1,$2,1,$3,$2)',
         [routeOf(f.targetSubjectId), f.targetSubjectId, f.unassociatedSubjectId],
       );
@@ -436,7 +436,7 @@ for (const state of ['hidden', 'taken_down', 'redirected', 'denied'] as const) {
         ['subject:read'],
       );
     } else {
-      await f.native.database.admin.query(
+      await f.native.database.pool.query(
         'UPDATE semantic.subject SET visibility=$3,security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2',
         [routeOf(f.targetSubjectId), f.targetSubjectId, state],
       );
@@ -455,7 +455,7 @@ test('default exact identity distinguishes an unlabelled subject and a deleted s
   const subject = newId(routeOf(f.targetSubjectId)!);
   // A bare native subject has no contributions or label; deletion leaves the exact
   // authored revision's reference intact. This setup grants no read permission.
-  await f.native.database.admin.query(
+  await f.native.database.pool.query(
     "INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id) VALUES ($1,$2,'schema:Book',$2)",
     [routeOf(subject), subject],
   );
@@ -473,10 +473,20 @@ test('default exact identity distinguishes an unlabelled subject and a deleted s
   expect((await value<ExactIdentityResponse>(wire(f.token, path), 200)).editionIdentity.subjects).toEqual([
     { id: subject, kind: 'missing', label: null },
   ]);
-  await f.native.database.admin.query('DELETE FROM semantic.subject WHERE route=$1 AND subject_id=$2', [
-    routeOf(subject),
-    subject,
-  ]);
+  const cleanup = await f.native.database.pool.connect();
+  try {
+    await cleanup.query('BEGIN');
+    await cleanup.query("SET LOCAL semantic.erasure_cleanup='on'");
+    const key = [routeOf(subject), subject];
+    await cleanup.query('DELETE FROM semantic.search_selection_state WHERE route=$1 AND subject_id=$2', key);
+    await cleanup.query('DELETE FROM semantic.subject WHERE route=$1 AND subject_id=$2', key);
+    await cleanup.query('COMMIT');
+  } catch (error) {
+    await cleanup.query('ROLLBACK');
+    throw error;
+  } finally {
+    cleanup.release();
+  }
   expect((await value<ExactIdentityResponse>(wire(f.token, path), 200)).editionIdentity.subjects).toEqual([
     { id: subject, kind: 'withheld', label: null },
   ]);
@@ -491,8 +501,8 @@ for (const change of ['subject denial', 'source denial', 'subject redirect'] as 
     try {
       await Promise.race([
         barrier.entered,
-        pending.then(async (response) => {
-          throw new Error(`Expected identity label boundary, received ${response.status}: ${await response.text()}`);
+        pending.then((response) => {
+          throw new Error(`Expected identity label boundary, received ${response.status}`);
         }),
       ]);
       if (change === 'subject denial') {
@@ -506,7 +516,7 @@ for (const change of ['subject denial', 'source denial', 'subject redirect'] as 
       } else if (change === 'source denial') {
         await seedResourceDenial(f.native.database.pool, f.route, f.post.id, f.author.actor.accountId, ['post:read']);
       } else {
-        await f.native.database.admin.query(
+        await f.native.database.pool.query(
           'INSERT INTO semantic.redirect(route,subject_id,sequence,target,recorded_transaction_id) VALUES ($1,$2,1,$3,$2)',
           [routeOf(f.targetSubjectId), f.targetSubjectId, f.unassociatedSubjectId],
         );
@@ -533,7 +543,7 @@ test('default edition opt-ins refuse erased sources while ordinary exact reads r
   const path = `${exactPath(f)}?editionIdentity=true`;
   expect((await wire(f.token, path)).status).toBe(200);
   await seedGovernanceAuthority(f.native.database.pool, f.route, f.post.id, f.author.actor.accountId, ['post:read']);
-  await value(wire(f.token, `/v1/posts/${f.post.id}`, 'DELETE'), 200);
+  expect((await wire(f.token, `/v1/posts/${f.post.id}`, 'DELETE')).status).toBe(204);
   const ordinary = await value<{ post: { availability: string; body: null; sha256: null } }>(
     wire(f.token, exactPath(f)),
     200,
@@ -562,11 +572,14 @@ for (const change of ['label edit', 'source denial', 'subject hide', 'edition de
     try {
       await Promise.race([
         barrier.entered,
-        pending.then(async (response) => {
-          throw new Error(`Expected identity label boundary, received ${response.status}: ${await response.text()}`);
+        pending.then((response) => {
+          throw new Error(`Expected identity label boundary, received ${response.status}`);
         }),
       ]);
       if (change === 'label edit') {
+        await seedGovernanceAuthority(f.native.database.pool, 0, GLOBAL_CONTEXT, f.author.actor.accountId, [
+          'statement:propose',
+        ]);
         await value(
           wire(
             f.token,
@@ -578,7 +591,7 @@ for (const change of ['label edit', 'source denial', 'subject hide', 'edition de
           200,
         );
       } else if (change === 'subject hide') {
-        await f.native.database.admin.query(
+        await f.native.database.pool.query(
           "UPDATE semantic.subject SET visibility='hidden',security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2",
           [routeOf(f.targetSubjectId), f.targetSubjectId],
         );
@@ -621,11 +634,11 @@ test('default exact identity returns the final native post envelope after source
   try {
     await Promise.race([
       barrier.entered,
-      pending.then(async (response) => {
-        throw new Error(`Expected identity label boundary, received ${response.status}: ${await response.text()}`);
+      pending.then((response) => {
+        throw new Error(`Expected identity label boundary, received ${response.status}`);
       }),
     ]);
-    const changed = await f.native.database.admin.query<{ security_revision: string }>(
+    const changed = await f.native.database.pool.query<{ security_revision: string }>(
       `UPDATE content.post SET visibility='published',security_revision=security_revision+1
        WHERE route=$1 AND post_id=$2 RETURNING security_revision::text`,
       [f.route, f.post.id],
