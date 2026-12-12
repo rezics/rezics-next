@@ -44,7 +44,7 @@ export function ReleaseSelectedDetail({
   detail?: SubjectRead | undefined;
   onRetry: (event: MouseEvent<HTMLButtonElement>) => void;
   onClose: () => void;
-  onCorrect?: () => void;
+  onCorrect?: (event: MouseEvent<HTMLButtonElement>) => void;
   canCorrect: boolean;
   disabled?: boolean | undefined;
   headingRef: Ref<HTMLHeadingElement>;
