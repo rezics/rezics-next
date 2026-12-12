@@ -49,8 +49,10 @@ and deferred until executed; generated declarations and Web fixtures do not esta
 
 The [December 12 reference review](../../../../../ref/web/reference-structure.md#outside-references) found
 that Goodreads kept the Book beside its question entry and GitHub Discussions kept the chosen category visible.
-Here the signed-in composer names the kind, place and required Subject before the title. Realm rules remain
-available beside writing on desktop and in flow on a phone. Optional Subjects, polls and review citations follow
+Here the signed-in composer names the kind, place and required Subject before the title. A matching Realm
+name links directly from that line. A distinct community keeps its own label. Both the Realm link and return
+link respect the same unsaved writing decision. Show available rules beside writing on desktop and in flow
+on a phone. Keep missing or unavailable rules inline without reserving a second column. Optional Subjects, polls and review citations follow
 the body. The direct preview shows the supplied writing and destination first. Return restores the editor
 selection when the same writing is still current.
 
@@ -66,12 +68,17 @@ the native command can publish.
 
 On `/drafts` each row names the destination, kind, title and save time. Keep the current page visible during
 movement, suspend selection until admission and withdraw it immediately on denial. A valid resume action opens
-the private comparison. Only an admitted discussion opening offers the Studio shortcut. On phones a shortcut
+the private comparison. Only an admitted discussion opening offers a native Studio link. Its localized address
+carries the Post ID and current page cursor. Studio rechecks the current head against the account selection.
+A browser copy cannot supply this link or replace the server selection. Escape closes the writing preview
+and restores the editor before an edit can be discarded. On phones a shortcut
 moves focus past a long server body to the independent browser source. Read-only visits can inspect both.
 The explicit source choice focuses the selected source, Cancel returns to its chooser and leaving returns to
 the original row. An acknowledgement retires old rows and offers a fresh read without claiming a request failed.
 
-Check the routed **Composition Destination** and **Server-saved Drafts** stories at 390 and 1440 pixels.
+Check the routed **Composition Destination** and **Server-saved Drafts** stories at 390 and 1366 pixels.
+Follow the Studio link by keyboard, check the selected title and body, then return to the metadata-only list.
+Start a thread from the Realm, stay on the named place link, then leave through the original return link.
 Exercise a Subject question through preview and return, a review without a poll, a partial poll through Stay,
 and an edited server draft through Stay and Leave. Check that a changed viewer loses the entire row and
 that the private preview never becomes a published read or a second submission.

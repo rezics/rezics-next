@@ -1,6 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import {
   sameCompositionRulesIdentity,
@@ -52,28 +51,14 @@ export function CompositionDestinationPanel({
   return (
     <section
       aria-labelledby={headingId}
-      className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-3 wrap-anywhere lg:block lg:space-y-3 lg:pt-5"
+      className={
+        available ? 'min-w-0 space-y-3 border-t border-border pt-3 wrap-anywhere lg:pt-5' : 'min-w-0 wrap-anywhere'
+      }
       data-slot="composition-destination"
     >
-      <h2 id={headingId} className="sr-only lg:not-sr-only lg:text-base lg:font-semibold">
-        {m.composition_destination_heading()}
+      <h2 id={headingId} className={available ? 'sr-only lg:not-sr-only lg:text-base lg:font-semibold' : 'sr-only'}>
+        {m.board_community_rules()}
       </h2>
-      <dl className="min-w-0 space-y-3 text-sm">
-        {community.state === 'available' ? (
-          <div className="min-w-0">
-            <dt className="sr-only">{m.composition_destination_community_label()}</dt>
-            <dd className="min-w-0 break-words font-medium [overflow-wrap:anywhere]">
-              <a
-                href={`/${getLocale()}/realms/${community.realmId}`}
-                className="text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                {community.name}
-              </a>
-            </dd>
-          </div>
-        ) : null}
-      </dl>
-
       {community.state === 'global' ? (
         <p className="text-sm leading-relaxed text-muted-foreground">{m.board_community_global()}</p>
       ) : community.state === 'unavailable' ? (

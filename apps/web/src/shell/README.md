@@ -174,6 +174,8 @@ an animation frame. A standalone declaration renders the same labelled local reg
 hosted declaration waits for its admitted host even when the rail is collapsed or the phone Menu is closed.
 Replacing or retiring the active route/reader owner dismisses its stale Menu; the shell passes the same lifetime as
 Menu's `navigationScope` to cancel any queued opener return even after the physical panel has closed.
+A selected destination takes focus immediately. The phone sheet retires its focus trap on selection, before
+the new page can receive input. Ordinary dismissal still restores the actual opener.
 
 Coverage: Studio's shared `open` path covers BookOrganizer chapters, Book draft inventory, Column/article inventory
 and the hosted draft picker. Selecting the current document reaches its canvas; dirty, snapshot-pending or uploading
