@@ -16,7 +16,10 @@ const address = v.pipe(v.string(), v.minLength(1), v.maxLength(128));
 export function suppliedDestination(follow: MineFollow, title: string, locale: string): FollowingDestination | null {
   if (!follow.target) return null;
   if (follow.targetType === 'subject')
-    return { kind: 'subject', href: subjectHref({ id: follow.target.id, label: title }, locale).href };
+    return {
+      kind: 'subject',
+      href: subjectHref({ id: follow.target.id, label: follow.target.accountKind ? '' : title }, locale).href,
+    };
   if (follow.targetType === 'collection')
     return {
       kind: 'collection',

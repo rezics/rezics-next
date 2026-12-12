@@ -61,6 +61,9 @@ test('publication hands keyboard focus to admitted results and cancels supersede
     outside.focus();
     const fixture = await mount();
     expect(document.activeElement).toBe(outside);
+    await press(m.rw_editions_go_to_actions());
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(m.edition_publication_heading());
+    expect(fixture.calls.some((call) => call.method === 'POST')).toBe(false);
     await press(m.edition_publication_create());
     expect(focused()).toBe(m.edition_publication_draft_heading());
     outside.focus();

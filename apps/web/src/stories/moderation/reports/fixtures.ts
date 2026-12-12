@@ -1,3 +1,6 @@
+import { SESSION_HEADER } from '@rezics/client';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import type { ReporterStatus } from '../../../moderation/reporter-status-model';
 
 export const submittedReport: ReporterStatus = {
@@ -17,3 +20,28 @@ export const reporterStatusViewports = {
   phone390: { name: 'Phone 390', styles: { width: '390px', height: '844px' } },
   desktop1280: { name: 'Desktop 1280', styles: { width: '1280px', height: '900px' } },
 };
+
+/** Supply only the selected private report reads. Every route still prepares its own signed-in visit. */
+export function prepareReportReads(read: (url: URL) => object | undefined) {
+  return () => {
+    const release = prepareStoryServerRequests();
+    const previous = globalThis.fetch;
+    async function fetcher(...[input, init]: Parameters<typeof fetch>) {
+      const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+      if (url.origin !== storyKernelOrigin || !url.pathname.startsWith('/v1/reports/')) return previous(input, init);
+      const request = new Request(input, init);
+      if (request.method !== 'GET' || !request.headers.has('authorization')) return new Response(null, { status: 403 });
+      const body = read(url);
+      return body
+        ? Response.json(body, {
+            headers: { [SESSION_HEADER]: 'story-casework-source', 'cache-control': 'private, no-store' },
+          })
+        : new Response(null, { status: 404 });
+    }
+    globalThis.fetch = Object.assign(fetcher, { preconnect: previous.preconnect });
+    return () => {
+      if (globalThis.fetch === fetcher) globalThis.fetch = previous;
+      release();
+    };
+  };
+}

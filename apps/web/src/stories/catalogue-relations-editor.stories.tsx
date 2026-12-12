@@ -12,10 +12,11 @@ import {
   relationRole,
   type RelationScenario,
 } from '../kernel/fake/catalogue-relations';
-import { pagePaths, PatternStory } from './page';
+import { PatternStory } from './page';
 import { AppShell } from '../shell/shell';
-import { SubjectFrame } from '../features/pages/subject-frame';
-import { subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
+import { RelationSubject } from '../features/catalogue/relation-visit';
+import { subjectHref } from '../subject/subject-href';
+import { subjectPageMessages } from '../features/pages/route-support';
 import { SubjectPage, type SubjectPageData } from '../features/pages/subject';
 import { getLocale } from '../paraglide/runtime';
 import { m } from '../paraglide/messages.js';
@@ -33,23 +34,12 @@ function RelationStory({
   const [reader, setReader] = useState<SubjectPageData>();
   const labels = fixture.publicRead.subject.labels;
   const title = pickText(labels, locale);
+  const href = subjectHref({ id: fixture.id, label: title.text }, locale).href;
   return (
-    <PatternStory visitor="Signed In" path={pagePaths.subject}>
+    <PatternStory visitor="Signed In" path={`${href}/relation-edit`}>
       <AppShell>
         <article className="mx-auto w-full max-w-4xl space-y-8 p-4 sm:p-8">
-          <SubjectFrame
-            frame={{
-              id: fixture.id,
-              type: fixture.publicRead.subject.type,
-              title: { text: title.text, ...(title.lang ? { lang: title.lang } : {}) },
-              summary: null,
-            }}
-            locale={locale}
-            unlabelled={m.subject_value_unlabelled()}
-            tabs={[]}
-            tabLabels={viewTabLabels()}
-            view="overview"
-          />
+          <RelationSubject title={title.text} lang={title.lang ?? undefined} href={href} />
           <RelationEditor
             key={`${scenario}:${locale}`}
             id={fixture.id}
@@ -364,8 +354,9 @@ function IndependentRelationStory({
       }),
     [locale, consent, accepted],
   );
+  const href = subjectHref({ id: fixture.id, label: title.text }, locale).href;
   return (
-    <PatternStory visitor="Signed In" path={pagePaths.subject}>
+    <PatternStory visitor="Signed In" path={`${href}/relation-edit`}>
       <AppShell>
         <article dir={rtl ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-4xl space-y-10 p-4 sm:p-8">
           {fixtures.slice(0, consent ? 2 : 3).map((fixture, index) => (
@@ -596,5 +587,14 @@ export const IndependentAdoptionControls: Story = {
     await chooseSelectValue(within(regions[0]!).getByRole('combobox', { name: m.relation_rank() }), 'preferred');
     for (const region of regions.slice(1))
       await expectSelectValue(within(region).getByRole('combobox', { name: m.relation_rank() }), 'normal');
+  },
+};
+
+export const ReviewAndReturnToDraft: Story = {
+  play: async ({ canvasElement }) => {
+    const view = await review(canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.rw_relations_back_draft() }));
+    await expect(view.getByRole('group', { name: m.relation_draft() })).toHaveFocus();
+    await expect(view.getByRole('heading', { name: m.relation_review_slot() })).toBeVisible();
   },
 };

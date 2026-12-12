@@ -2,13 +2,15 @@
 
 Browser review on 2026-12-12. The REZICS observations use English Storybook fixtures at 1440 × 900 and
 390 × 844. The source comparison uses `53fd26db2d778`. The deployed build revision, live account permissions
-and native data were not verified. See the [proposal](rezics-structure.md) for the target journeys and checks.
+and native data were not verified. These observations describe the starting point.
+See the [workspace guide](rezics-structure.md) for current decisions and the
+[journey inventory](route-inventory.md) for regression checks.
 
 At this revision, 194 TypeScript files under `apps/web/src/routes` match `create(File|LazyFile)Route\(`.
 There are 590 `*.stories.tsx` files under `apps/web/src`. Neither count measures unique pages or completed
 journeys. One route can serve several tasks and several stories can exercise the same page.
 
-## Observed pages
+## Observed pages before the rebuild
 
 | Entry and viewer | What comes first | What the next step exposes |
 | --- | --- | --- |

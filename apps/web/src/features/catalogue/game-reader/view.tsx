@@ -10,7 +10,7 @@ import {
   type MouseEvent,
 } from 'react';
 import { pickText } from '@rezics/composition';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref, subjectUrlForView } from '../../../subject/load-subject';
@@ -437,44 +437,60 @@ function GameWindow({
                   );
                   const body = (
                     <>
-                      {summary && title?.value && statement && page.editionTypes.includes(summary.type) ? (
-                        <>
-                          <GameDestination
-                            href={contextHref(subjectHref({ id: summary.id, label: title.value }, locale).href, realm)}
-                            lang={title.language}
-                            target="_blank"
-                            rel="noopener"
-                            onClick={focus.navigate}
-                          >
-                            {title.value}
-                          </GameDestination>
-                          <Link
-                            href={subjectUrlForView(
-                              subjectHref({ id: summary.id, label: title.value }, locale),
-                              'release',
-                            )}
-                          >
-                            {m.game_reader_release_detail({}, o)}
-                          </Link>
-                        </>
-                      ) : (
-                        <p className="text-sm text-muted-foreground">{m.work_parts_unresolved({}, o)}</p>
-                      )}
-                      <button
-                        type="button"
-                        className={cn(buttonVariants({ variant: 'outline' }), action)}
-                        onClick={(event) => {
-                          if (current())
-                            setSelected({
-                              page,
-                              row,
-                              opener: event.currentTarget,
-                              keyboard: event.detail === 0,
-                            });
-                        }}
-                      >
-                        {m.game_reader_inspect({}, o)}
-                      </button>
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+                        {summary &&
+                        title?.value &&
+                        statement &&
+                        summary.id === row.subject &&
+                        page.editionTypes.includes(summary.type) ? (
+                          <>
+                            <GameDestination
+                              className="w-full text-base text-foreground [overflow-wrap:anywhere] sm:w-auto sm:flex-1"
+                              href={contextHref(
+                                subjectHref({ id: summary.id, label: title.value }, locale).href,
+                                realm,
+                              )}
+                              lang={title.language}
+                              target="_blank"
+                              rel="noopener"
+                              onClick={focus.navigate}
+                            >
+                              {title.value}
+                            </GameDestination>
+                            <Link
+                              href={subjectUrlForView(
+                                subjectHref({ id: summary.id, label: title.value }, locale),
+                                'release',
+                              )}
+                            >
+                              {m.game_reader_release_detail({}, o)}
+                            </Link>
+                          </>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">{m.work_parts_unresolved({}, o)}</p>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-expanded={selected?.page === page && selected.row === row}
+                          className={cn(action, 'pointer-coarse:min-h-11')}
+                          onClick={(event) => {
+                            if (current())
+                              setSelected({
+                                page,
+                                row,
+                                opener: event.currentTarget,
+                                keyboard: event.detail === 0,
+                              });
+                          }}
+                        >
+                          {m.game_reader_inspect({}, o)}
+                        </Button>
+                      </div>
+                      {card ? (
+                        <WorkReleaseComparison card={card} page={page} locale={locale} link={Link} spoiler={spoiler} />
+                      ) : null}
                       {statement ? (
                         <GameEvidence statement={statement} page={page} related={related} locale={locale} link={Link} />
                       ) : (
@@ -490,7 +506,6 @@ function GameWindow({
                           close={() => setSelected(undefined)}
                         />
                       ) : null}
-                      {card ? <WorkReleaseComparison card={card} page={page} locale={locale} link={Link} /> : null}
                     </>
                   );
                   return (

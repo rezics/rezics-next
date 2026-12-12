@@ -185,12 +185,16 @@ test('Game source admission preserves Realm, refuses contradictory intent, and n
       name: m.game_visit_inspect_assertion({ property: 'genre' }),
     });
     expect(admittedInspectors).toHaveLength(2);
+    const firstButton = host.querySelector<HTMLButtonElement>(`[data-game-inspect-assertion="${firstAssertion}"]`)!;
+    firstButton.focus();
     await act(async () => {
       host
         .querySelector<HTMLElement>(`[data-game-inspect-assertion="${firstAssertion}"]`)!
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     });
     const chosenFirst = within(host).getByRole('heading', { name: m.game_visit_inspection_title() });
+    expect(window.document.activeElement).toBe(chosenFirst);
+    expect(firstButton.getAttribute('aria-expanded')).toBe('true');
     expect(chosenFirst.parentElement!.parentElement!.getAttribute('data-game-inspected-assertion')).toBe(
       firstAssertion,
     );
@@ -204,6 +208,8 @@ test('Game source admission preserves Realm, refuses contradictory intent, and n
     await waitFor(() =>
       expect(within(host).queryByRole('heading', { name: m.game_visit_inspection_title() })).toBeNull(),
     );
+    expect(window.document.activeElement).toBe(firstButton);
+    expect(firstButton.getAttribute('aria-expanded')).toBe('false');
     await act(async () => {
       within(host)
         .getByRole('button', { name: m.game_profile_refresh() })

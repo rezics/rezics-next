@@ -1,6 +1,6 @@
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { CopyEditionPicker } from '../copy-edition-picker';
 import { m } from '../../paraglide/messages.js';
 import { actionClass } from '../private-export/controls';
@@ -32,9 +32,12 @@ function Coverage({ page }: { page: RecoveryCollectionsPage }) {
       {page.manifest ? (
         <p className="text-sm">{m.library_archive_recovery_manifest_rows({ rows: page.manifest.rows })}</p>
       ) : null}
-      <ul className="grid gap-2">
+      <ul className="divide-y border-y">
         {page.coverage.map((item) => (
-          <li key={item.section} className="grid gap-1 rounded-md bg-muted/40 p-3 text-sm">
+          <li
+            key={item.section}
+            className="grid min-w-0 gap-x-6 gap-y-1 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+          >
             <span className="font-medium">{sectionLabel(item.section)}</span>
             <span>
               {item.capture === 'empty'
@@ -397,8 +400,9 @@ export function ArchiveRecoveryReview({
   onApply: () => void;
 }) {
   const sources = subjectSources(selected);
-  const [confirmed, setConfirmed] = useState(false);
-  useEffect(() => setConfirmed(false), [review?.review?.reviewId]);
+  const [approval, setApproval] = useState<RecoveryReview['review']>(null);
+  const seal = review?.review ?? null;
+  const confirmed = seal !== null && approval === seal;
   return (
     <section className="grid gap-6" aria-labelledby="recovery-review-title">
       <div className="grid gap-3">
@@ -501,7 +505,7 @@ export function ArchiveRecoveryReview({
       </section>
 
       {review ? (
-        <div className="grid gap-3 rounded-xl border border-primary/40 p-4" role="status">
+        <div className="grid min-w-0 gap-3 border-t pt-5">
           <h3 className="font-semibold">{m.library_archive_recovery_native_review_title()}</h3>
           {review.review ? <SealedPresentationChoice choice={review.review.presentation} /> : null}
           <p>
@@ -545,24 +549,44 @@ export function ArchiveRecoveryReview({
           <p>{m.library_archive_recovery_destination_private()}</p>
           <p>{m.library_archive_recovery_note_choice_help()}</p>
           <EvidenceDetails value={review} title={m.library_archive_progress_exact()} />
-          <label className="flex items-start gap-3 rounded-md bg-muted/40 p-3">
-            <NativeCheckbox
-              className="mt-1 shrink-0"
-              checked={confirmed}
-              disabled={busy}
-              onChange={(event) => setConfirmed(event.currentTarget.checked)}
-            />
-            <span>{m.library_archive_recovery_confirm_private()}</span>
-          </label>
-          <Button
-            type="button"
-            variant="outline"
-            className={actionClass}
-            disabled={busy || !confirmed}
-            onClick={onApply}
-          >
-            {busy ? m.library_archive_recovery_applying() : m.library_archive_recovery_apply_action()}
-          </Button>
+          {seal ? (
+            <>
+              <label className="flex min-h-11 items-start gap-3 py-2">
+                <NativeCheckbox
+                  className="mt-1 shrink-0"
+                  checked={confirmed}
+                  disabled={busy}
+                  onChange={(event) => setApproval(event.currentTarget.checked ? seal : null)}
+                />
+                <span>{m.library_archive_recovery_confirm_private()}</span>
+              </label>
+              <Button
+                type="button"
+                className={actionClass + ' justify-self-start'}
+                disabled={busy || !confirmed}
+                onClick={() => {
+                  if (!confirmed || busy) return;
+                  setApproval(null);
+                  onApply();
+                }}
+              >
+                {busy ? m.library_archive_recovery_applying() : m.library_archive_recovery_apply_action()}
+              </Button>
+            </>
+          ) : (
+            <div className="space-y-2">
+              <p role="status">{m.rw_portability_preview_only()}</p>
+              <Button
+                type="button"
+                variant="outline"
+                className={actionClass}
+                disabled={busy || !selected.size}
+                onClick={onSubmit}
+              >
+                {m.library_archive_recovery_review_action()}
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         <Button

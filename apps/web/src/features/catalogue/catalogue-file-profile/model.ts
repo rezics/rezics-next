@@ -1,3 +1,4 @@
+import type { FileRow } from './read';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import type { SubjectRead } from '@rezics/client';
@@ -122,15 +123,56 @@ export function fileScalarFields(release: Definitions, type: string): string[] {
   );
 }
 
+function fileKind(release: Definitions, candidate: string): FileStream['kind'] | undefined {
+  if (candidate === 'schema:Episode' || isA(release, candidate, 'schema:Episode')) return 'episode';
+  if (isReleaseType(release, candidate) || releaseTypesIncludes(candidate)) return 'release';
+  if (isCatalogueFileType(release, candidate)) return 'file';
+  if (isReleaseGroupType(release, candidate)) return 'group';
+}
+
+/** The inverse row's holder is the destination. Qualifiers and other related entities are never detail operands. */
+export function fileAssociationTarget(
+  release: Definitions,
+  current: string,
+  stream: FileStream | undefined,
+  row: FileRow,
+): string | undefined {
+  if (
+    !stream ||
+    !row.statement ||
+    row.historical ||
+    row.readability !== 'readable' ||
+    row.statement.property.data_type !== 'wikibase-item' ||
+    row.statement.property.id !== stream.property ||
+    row.statement.id !== row.statementId
+  )
+    return;
+  const value = relatedTarget(row.statement);
+  const inverse = stream.direction === 'inverse';
+  if ((inverse ? value : row.holder) !== current) return;
+  const target = inverse ? row.holder : value;
+  if (
+    !target ||
+    target === current ||
+    !fileUuid.test(target) ||
+    row.summary?.id !== target ||
+    !row.summary.label?.value.trim() ||
+    !release.types[row.summary.type] ||
+    row.related[target]?.type !== row.summary.type ||
+    !(inverse
+      ? admittedProperty(release, row.summary.type, stream.property)
+      : release.properties[stream.property]?.targets?.some((base) => isA(release, row.summary!.type, base))) ||
+    fileKind(release, row.summary.type) !== stream.kind ||
+    relatedReadable(row.related, target) !== 'readable'
+  )
+    return;
+  return target;
+}
+
 export function fileStreams(release: Definitions, type: string, locale: string): FileStream[] {
   if (!isFileOrGroupType(release, type)) return [];
   const streams: FileStream[] = [];
-  const kindOf = (candidate: string): FileStream['kind'] | undefined => {
-    if (candidate === 'schema:Episode' || isA(release, candidate, 'schema:Episode')) return 'episode';
-    if (isReleaseType(release, candidate) || releaseTypesIncludes(candidate)) return 'release';
-    if (isCatalogueFileType(release, candidate)) return 'file';
-    if (isReleaseGroupType(release, candidate)) return 'group';
-  };
+  const kindOf = (type: string) => fileKind(release, type);
   for (const [id, property] of Object.entries(release.properties)) {
     const relation = property.relation;
     if (!relation || property.datatype !== 'wikibase-item') continue;
@@ -198,7 +240,7 @@ export function quantityDisplay(statement: Statement, related: SubjectRead['rela
   if (typeof content.amount !== 'string') return;
   const unitId = typeof content.unit === 'string' ? content.unit : undefined;
   const unit = unitId ? pickText(related[unitId]?.labels ?? {}, locale).text : undefined;
-  return { amount: content.amount, unit: unit ?? unitId, raw: content.amount };
+  return { amount: content.amount, unit: unit || unitId, raw: content.amount };
 }
 
 export { historicalStatement, relatedReadable, relatedTarget, selectedStatements };

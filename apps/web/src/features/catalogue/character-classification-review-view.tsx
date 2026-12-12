@@ -175,6 +175,7 @@ export function RemovedClassificationDiagnostics({
 
 export function ClassificationReviewWorkspace({
   drafts,
+  proposalBlocked,
   read,
   locale,
   changedReview,
@@ -200,6 +201,7 @@ export function ClassificationReviewWorkspace({
   busy: boolean;
   success: number;
   readFailed: boolean;
+  proposalBlocked?: 'denied' | 'unavailable' | undefined;
   reuse: {
     source: ReuseSource;
     selected: string[];
@@ -254,6 +256,11 @@ export function ClassificationReviewWorkspace({
         <p className="text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
         <p className="text-sm text-muted-foreground">{m.classification_review_native({}, o)}</p>
         {!!success && <p role="status">{m.facts_results({ count: success }, o)}</p>}
+        {proposalBlocked && (
+          <p role="status">
+            {proposalBlocked === 'denied' ? m.correction_denied({}, o) : m.correction_actions_unavailable({}, o)}
+          </p>
+        )}
         {busy && <p role="status">{m.correction_saving({}, o)}</p>}
         <div className="flex min-w-0 flex-wrap gap-2">
           <Button
@@ -265,7 +272,12 @@ export function ClassificationReviewWorkspace({
           >
             {m.facts_review({}, o)}
           </Button>
-          <Button type="button" className={wrap} disabled={busy || !confirmable} onClick={onConfirm}>
+          <Button
+            type="button"
+            className={wrap}
+            disabled={busy || !!proposalBlocked || !confirmable}
+            onClick={onConfirm}
+          >
             {m.facts_submit({}, o)}
           </Button>
           <Button type="button" variant="outline" className={wrap} disabled={busy} onClick={onReadCurrent}>

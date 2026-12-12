@@ -143,7 +143,7 @@ function Association({
   const { public: read, locale } = reading;
   const o = { locale: locale as never };
   const content = (
-    <div className="space-y-2" data-slot="concept-association">
+    <div className="min-w-0 space-y-2 wrap-anywhere [&>details]:text-sm" data-slot="concept-association">
       {children}
       {!!statement.qualifiers.length && (
         <section aria-label={m.correction_qualifiers({}, o)}>
@@ -182,7 +182,7 @@ function Association({
       <FactInspectionEntry statement={statement} reading={reading} />
       <details>
         <DisclosureSummary className={linkClass}>{m.concept_visit_assertion({}, o)}</DisclosureSummary>
-        <dl className="space-y-1">
+        <dl className="grid min-w-0 gap-y-1 py-3 [&>dt]:mt-2 [&>dt]:text-muted-foreground">
           <dt>{m.concept_visit_holder({}, o)}</dt>
           <dd>
             <code>{read.subject.id}</code>
@@ -266,12 +266,16 @@ export function ConceptAssociations({
   return (
     <>
       {groups.map((group) => (
-        <section key={group.key} className="space-y-3" aria-labelledby={`concept-${group.key}-heading`}>
+        <section
+          key={group.key}
+          className="min-w-0 space-y-3 border-t border-border pt-4"
+          aria-labelledby={`concept-${group.key}-heading`}
+        >
           <h2 id={`concept-${group.key}-heading`} tabIndex={-1} className="font-sans text-lg font-semibold">
             {group.title({}, o)}
           </h2>
           {group.statements.length ? (
-            <ul className="space-y-4">
+            <ul className="min-w-0 divide-y divide-border [&>li]:py-2">
               {group.statements.map((statement) => (
                 <li key={statement.id} data-concept-association-row={statement.id}>
                   <Association

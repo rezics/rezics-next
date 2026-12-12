@@ -1,3 +1,4 @@
+import { subjectViewHref } from '../../../subject/subject-href';
 import { chooseSelectValue, expectSelectValue, readSelectValue } from '../../select-option';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -44,7 +45,14 @@ function WorkPartsExample({ scenario }: { scenario: PartsScenario }) {
     return supplied;
   }, [fixture, scenario]);
   return (
-    <PatternStory visitor="Signed In">
+    <PatternStory
+      visitor="Signed In"
+      path={subjectViewHref(
+        { id: fixture.id, label: initial.ok ? pickText(initial.public.subject.labels, locale).text : '' },
+        locale,
+        'work-parts',
+      )}
+    >
       <AppShell>
         <WorkPartsPage
           key={`${scenario}:${locale}`}
@@ -455,5 +463,19 @@ export const IndependentMounts: Story = {
     await expect(articles[1]!.querySelector(':scope > div > section > details > summary')).toBeNull();
     expect(fixtures[0]!.calls).toHaveLength(calls);
     expect(fixtures[1]!.calls).toHaveLength(2);
+  },
+};
+
+export const NavigatePartsAndDraft: Story = {
+  args: { scenario: 'partial' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.work_parts_add() }));
+    await expect(canvas.getByRole('heading', { name: m.work_parts_add() })).toHaveFocus();
+    await userEvent.click(canvas.getByRole('button', { name: m.work_parts_correct() }));
+    const name = m.rw_relations_draft({ number: '1' });
+    await userEvent.click(await canvas.findByRole('button', { name }));
+    await expect(canvas.getByRole('region', { name })).toHaveFocus();
+    await expect(canvas.getByRole('link', { name: 'Volume Two' })).toBeVisible();
   },
 };
