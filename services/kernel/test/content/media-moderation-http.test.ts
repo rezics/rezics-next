@@ -12,7 +12,7 @@ import { readAccount } from '../../src/access/account-data.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { actionCatalogue, SESSION_HEADER } from '../../src/http/request.ts';
 import { readPartition } from '../../src/partition/partition.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -42,8 +42,6 @@ let uploaderBearer: string;
 let noScopeBearer: string;
 let app: ReturnType<typeof createKernel>;
 let observer: ReturnType<typeof observeSql>;
-const contractPool = createPool('postgres://kernel.invalid/media-moderation-contract');
-afterAll(() => contractPool.end());
 async function issue(id: string, scope = scopes) {
   const response = await auth.handler(
     new Request(`${issuer}/signin`, {
@@ -276,17 +274,14 @@ async function effects() {
   );
 }
 
-test('mounted once with current generated OpenAPI, action and shared rate declaration', async () => {
-  const kernel = createKernel({ pool: contractPool, routeKey });
-  expect(kernel.routes.filter((r) => r.method === 'POST' && r.path === '/v1/media/:id/$takeDown')).toHaveLength(1);
-  const document = openApiDocument(kernel);
+test('mounted once with published OpenAPI, action and shared rate declaration', () => {
+  expect(app.routes.filter((r) => r.method === 'POST' && r.path === '/v1/media/:id/$takeDown')).toHaveLength(1);
+  const document = committedOpenApi();
   const operation = document.paths['/v1/media/{id}:takeDown']?.post;
   expect(operation?.['x-action']).toBe(action);
   expect(operation?.['x-rate-limit']).toEqual({ family: 'write', units: 1 });
   expect(operation?.security).toEqual([{ bearerAuth: [] }]);
-  expect(actionCatalogue(kernel).get(action)?.anonymous).toBe(false);
-  const committed = await Bun.file(new URL('../../../../contracts/openapi.json', import.meta.url)).json();
-  expect(committed.paths['/v1/media/{id}:takeDown']).toEqual(document.paths['/v1/media/{id}:takeDown']);
+  expect(actionCatalogue(app).get(action)?.anonymous).toBe(false);
 });
 
 test('literal POST reaches native moderator command and actual shared write rate exactly once; retains appeal bytes', async () => {

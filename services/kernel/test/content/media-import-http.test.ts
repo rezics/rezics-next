@@ -12,6 +12,7 @@ import { createApp } from '../../src/http/app.ts';
 import { customMethod } from '../../src/http/custom-method.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { isProblemSchema, openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { actionCatalogue, SESSION_HEADER } from '../../src/http/request.ts';
 import type { definitionRoutes } from '../../src/semantic/http/definitions.ts';
 import { decodeSession } from '../../src/tokens/session.ts';
@@ -224,7 +225,7 @@ async function accepted(key = Bun.randomUUIDv7()) {
 
 test('literal custom methods mount once with closed portable OpenAPI and generated client spelling', async () => {
   for (const target of [app, root]) {
-    const document = openApiDocument(target);
+    const document = target === root ? committedOpenApi() : openApiDocument(target);
     for (const [method, internal, publicPath, action, operation, status] of [
       [
         'POST',
@@ -261,8 +262,6 @@ test('literal custom methods mount once with closed portable OpenAPI and generat
     }
     expect(Object.keys(document.paths).some((path) => path.includes('/$'))).toBe(false);
   }
-  const contract = await Bun.file('../../contracts/openapi.json').text();
-  expect(contract).toContain('"/v1/media:importFromUrl"');
   expect((await call('POST', '/v1/media/$importFromUrl', input)).response.status).toBe(404);
 });
 

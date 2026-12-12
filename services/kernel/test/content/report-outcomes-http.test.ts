@@ -6,7 +6,7 @@ import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { threadTarget } from '../../src/content/commands.ts';
 import { createReportOutcomeEffect } from '../../src/content/report-outcomes.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import resourceRoles from '../../src/access/resource-roles.json';
 import { resourceRoleCatalogue } from '../../src/access/resource-roles.ts';
@@ -254,7 +254,7 @@ describe('report outcomes through HTTP and committed effects', () => {
     await expect(
       db.admin.query("UPDATE content.report SET outcome='actioned' WHERE route=$1 AND report_id=$2", [routeOf(id), id]),
     ).rejects.toThrow();
-    const operation = openApiDocument(app).paths?.['/v1/reports/{id}:dismiss']?.post;
+    const operation = committedOpenApi().paths?.['/v1/reports/{id}:dismiss']?.post;
     expect(operation?.operationId).toBe('report.dismiss');
   });
   test('only the current reporter with write authority can withdraw their exact pending report', async () => {

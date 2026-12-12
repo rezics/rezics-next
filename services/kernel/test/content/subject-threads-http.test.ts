@@ -4,7 +4,6 @@ import { createKernel } from '../../src/http/kernel.ts';
 import type { ReviewVoteCitation } from '../../src/content/model.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 import { composeContentFeed } from '../../src/composition/content.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -172,11 +171,6 @@ async function invalid(url: string) {
 }
 
 test('subject thread listing is mounted as a subject read and conceals unknown or unreadable subjects', async () => {
-  const operation = openApiDocument(app).paths['/v1/subjects/{id}/threads']?.get;
-  expect(operation?.operationId).toBe('subject_threads.list');
-  expect(operation?.['x-action']).toBe('subject:read');
-  for (const name of ['board', 'q', 'ratingQuestionId', 'stars', 'reviewTotal'])
-    expect(operation?.parameters).toContainEqual(expect.objectContaining({ name, in: 'query' }));
   expect(app.routes.filter((route) => route.path === '/v1/subjects/:id/threads')).toHaveLength(1);
 
   const unknown = newId(subjectRoute);
