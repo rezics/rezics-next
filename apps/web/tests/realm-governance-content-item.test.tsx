@@ -32,6 +32,13 @@ const claimRow: RealmClaimReviewRequest = {
   realmId,
   requestId,
   claimantAccountId: claimantId,
+  claimant: { label: 'River Chen', href: '/@river' },
+  approvalAdvice: {
+    method: 'POST',
+    destination: `/v1/realms/${realmId}/claimRequests/${requestId}:approve`,
+    requiredAction: 'realm:approve_claim',
+    requiredHeader: 'Idempotency-Key',
+  },
   state: 'pending',
   orphanedAt,
   claimEligibleAt: '2026-10-01T10:00:00.000Z',
@@ -105,10 +112,7 @@ test('Realm governance views compose shared rows and case frames without truncat
     }),
   );
   expect(review.match(/<h1\b/gu)).toHaveLength(1);
-  expect(review).toMatch(/<ul\b[^>]*>[\s\S]*?<li\b[^>]*data-slot="list-row"/u);
-  expect(review.match(/<h3\b[^>]*data-content-item-slot="title"[^>]*>([^<]*)<\/h3>/u)?.[1]).toBe(
-    m.realm_review_details_request_heading(),
-  );
+  expect(review).toMatch(/<ul\b[^>]*>[\s\S]*?<li\b[^>]*>[\s\S]*?<h3\b[^>]*>[\s\S]*?River Chen<\/bdi>/u);
   expect(review).toContain(m.realm_review_claimant());
   expect(review).toContain(m.realm_review_pending());
   for (const value of [orphanedAt, claimRow.claimEligibleAt, requestedAt])
@@ -277,8 +281,24 @@ test('claim approval and ban target forms keep confirmation, uncertain retry and
   let reviewPage: RealmClaimReviewPage = { claimRequests: [], next: 'claim-page-1' };
   let firstClaimReply = true;
   const reviewAdapter: RealmClaimReviewAdapter = {
-    read: async ({ cursor }) => {
+    read: async ({ cursor, inspectRequestId }) => {
       reviewReads.push(cursor);
+      if (inspectRequestId) {
+        const { realmId: _realmId, ...request } = claimRow;
+        return {
+          kind: 'ready',
+          page: {
+            ...reviewPage,
+            realmPresentation: { state: 'unavailable' },
+            selectedRequest: {
+              ...request,
+              claimant: claimRow.claimant!,
+              approvalAdvice: claimRow.approvalAdvice!,
+              currentEpisode: true,
+            },
+          },
+        };
+      }
       if (cursor === 'claim-page-1') return { kind: 'ready', page: { claimRequests: [], next: 'claim-page-2' } };
       if (cursor === 'claim-page-2') reviewPage = { claimRequests: [claimRow], next: null };
       return { kind: 'ready', page: reviewPage };
@@ -324,6 +344,7 @@ test('claim approval and ban target forms keep confirmation, uncertain retry and
     expect(button(m.realm_review_cancel())).toBeTruthy();
     await click(m.realm_review_confirm());
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.realm_review_uncertain());
+    await click(m.realm_review_inspect_original());
     expect(button(m.realm_review_retry())).toBeTruthy();
     await click(m.realm_review_retry());
     expect(reviewCalls).toHaveLength(2);

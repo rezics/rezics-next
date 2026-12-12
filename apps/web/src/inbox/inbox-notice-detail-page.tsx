@@ -108,7 +108,7 @@ function ViewerNoticeDetail({
     };
   }, []);
 
-  const result = query.data;
+  const result = write === 'withdrawn' ? undefined : query.data;
   const notice =
     result?.signedIn &&
     result.state === 'ready' &&
@@ -173,7 +173,8 @@ function ViewerNoticeDetail({
         if (noticeWithdrawn(failure)) {
           recovery.current = null;
           updateWrite('withdrawn');
-          client.setQueryData<InboxNoticeDetail>(queryKey, { signedIn: true, state: 'unavailable', failure });
+          const withdrawn: InboxNoticeDetail = { signedIn: true, state: 'unavailable', failure };
+          client.setQueryData<InboxNoticeDetail>(queryKey, withdrawn);
         } else {
           recovery.current = inboxAcknowledgementRecovery(attempt, failure, now());
           updateWrite('failed');

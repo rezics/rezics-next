@@ -142,3 +142,27 @@ export function walletFundingHref(locale: string, search: WalletSearch, intent?:
     `#${walletFundingSectionId}`
   );
 }
+
+export type MarketPage =
+  | 'instruments'
+  | 'orders'
+  | 'fills'
+  | 'trades'
+  | 'listings'
+  | 'receipts'
+  | 'auctionOffers'
+  | 'auctionReceipts';
+
+/** Page only one list. A detail stays bound to its instrument or listing while other lists move. */
+export function marketPages(search: MarketSearch, name: MarketPage, nextCursor: string | null) {
+  const { [name]: current, ...first } = search;
+  return {
+    first: current ? { kind: 'market' as const, search: first } : undefined,
+    next: nextCursor ? { kind: 'market' as const, search: { ...search, [name]: nextCursor } } : undefined,
+  };
+}
+
+export function spotOrdersHref(locale: string, search: MarketSearch, instrument: string) {
+  const { order: _order, fills: _fills, ...directory } = search;
+  return economyHref(locale, { kind: 'market', search: { ...directory, instrument } }) + '#market-orders';
+}

@@ -222,7 +222,7 @@ test('late recovery or point reads cannot replace a newer source, episode, denia
   const statusLate = deferred<RealmClaimStatusRead>();
   const status = createRealmClaimStatus({ realmId, requestId }, own, { read: () => statusLate.promise });
   const pendingRead = status.refresh();
-  expect(status.getSnapshot().read.kind).toBe('unavailable');
+  expect(status.getSnapshot()).toMatchObject({ read: own, busy: true });
   status.observe({ kind: 'denied' });
   statusLate.resolve(own);
   await pendingRead;
@@ -415,7 +415,7 @@ test('caller retirement withholds the original status and suppresses its late po
     lifetime,
   );
   const refreshing = control.refresh();
-  expect(control.getSnapshot().read.kind).toBe('unavailable');
+  expect(control.getSnapshot()).toMatchObject({ read: own, busy: true });
   expect(reads).toBe(1);
   current = false;
   lifetime.current();
