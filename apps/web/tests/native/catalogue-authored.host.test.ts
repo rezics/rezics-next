@@ -143,6 +143,13 @@ test('a contributor submits, retries, reviews and selects an original abstract t
     const original = form.getByRole('checkbox', { name: m.authored_original() });
     await original.click();
     await expect(original).toBeChecked();
+    await form.getByRole('button', { name: m.authored_preview_draft() }).click();
+    const preview = page.getByRole('region', { name: m.authored_preview_step(), exact: true });
+    await expect(preview).toContainText(replacementText);
+    await expect(selectedRegion).toContainText(currentText);
+    await preview.getByRole('button', { name: m.authored_continue_review() }).click();
+    const contribution = page.getByRole('region', { name: m.authored_continue_review(), exact: true });
+    await expect(contribution).toContainText(replacementText);
 
     const candidatePath = `/v1/subjects/${subjectId}/candidates`;
     const observedFrom = stack.kernelRequests().length;
@@ -161,7 +168,7 @@ test('a contributor submits, retries, reviews and selects an original abstract t
       await route.continue();
     };
     await page.route('**/_serverFn/**', dropFirstProposalResponse);
-    await form.getByRole('button', { name: m.correction_submit() }).click();
+    await contribution.getByRole('button', { name: m.authored_submit_contribution() }).click();
     const retry = page.getByRole('button', { name: m.correction_retry() });
     await expect(retry).toBeVisible();
     await expect(selectedRegion).toContainText(currentText);

@@ -284,7 +284,9 @@ nativeTest(
   300_000,
   async () => {
     const discussionThread = new StageJournal();
-    const control = await createPrepublishedReaderControl(stack);
+    const control = await createPrepublishedReaderControl(stack, undefined, {
+      publicationTitle: 'Reader discussion entry',
+    });
     const directPost = await control.member.posts({ id: control.chapter.postId }).get();
     expect(directPost.status, 'The member can read this chapter only through its Book').toBe(404);
     const unrelated = await control.author.subjects.post(
