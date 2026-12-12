@@ -1,12 +1,8 @@
+import { downloadLocalBlob } from '../shell/local-download';
 import { useLayoutEffect, useId, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import {
-  collectionPublicDocument,
-  type CollectionPublicContext,
-  type CollectionPublicPage,
-} from './collection-public-document';
-
+import type { CollectionPublicContext } from './collection-public-document';
 import { collectionRenderPolicy, type CollectionPageResult } from './collection-load';
 import {
   captureCollectionExport,
@@ -28,43 +24,6 @@ const nativeExportRequest: ExportRequest = async (capture, context, format) => {
   return readCollectionExport({ data: { capture, context, format } });
 };
 
-export function downloadCollectionItemList(
-  page: CollectionPublicPage,
-  context: CollectionPublicContext,
-  laterPage = false,
-) {
-  const file = collectionPublicDocument(page, context, laterPage);
-  if (!file) return false;
-  return downloadFile(file);
-}
-
-function downloadFile(file: CollectionExportFile) {
-  const anchor = document.createElement('a');
-  const url = URL.createObjectURL(new Blob([file.text], { type: file.mediaType }));
-  try {
-    anchor.href = url;
-    anchor.download = file.filename;
-    document.body.appendChild(anchor);
-    anchor.click();
-  } finally {
-    anchor.remove();
-    // Let the browser consume the download before releasing this short-lived, local URL.
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-  return true;
-}
-
-export async function copyCollectionItemList(
-  page: CollectionPublicPage,
-  context: CollectionPublicContext,
-  laterPage = false,
-) {
-  const file = collectionPublicDocument(page, context, laterPage);
-  if (!file) return false;
-  await navigator.clipboard.writeText(file.text);
-  return true;
-}
-
 /** The public document controls require an admitted native request before browser delivery. */
 export function CollectionExport({
   page,
@@ -73,16 +32,16 @@ export function CollectionExport({
   laterPage = false,
   request = nativeExportRequest,
 }: {
-  page: CollectionPublicPage;
-  publicPage?: CollectionPublicPage;
+  page: CollectionPageResult;
+  publicPage?: CollectionPageResult;
   context: CollectionPublicContext;
   laterPage?: boolean;
   request?: ExportRequest;
 }) {
   const { origin, locale } = context;
-  const capture = captureCollectionExport(page as CollectionPageResult);
+  const capture = collectionRenderPolicy(page, laterPage).completeItemList ? captureCollectionExport(page) : null;
   const captures: ExportCaptures = {
-    'item-list': collectionRenderPolicy(page, laterPage).completeItemList ? capture : null,
+    'item-list': capture,
     markdown:
       publicPage.id === page.id &&
       publicPage.provenance?.mode === 'anonymous' &&
@@ -90,7 +49,7 @@ export function CollectionExport({
       collectionRenderPolicy(publicPage, laterPage).completeItemList
         ? publicPage === page
           ? capture
-          : captureCollectionExport(publicPage as CollectionPageResult)
+          : captureCollectionExport(publicPage)
         : null,
   };
   const signature = JSON.stringify(captures);
@@ -121,7 +80,8 @@ function CollectionExportActions({
   context: CollectionPublicContext;
   request: ExportRequest;
 }) {
-  const descriptionId = useId();
+  const itemListDescription = useId();
+  const markdownDescription = useId();
   const [attempts] = useState(() => ({
     'item-list': captures['item-list'] ? new CollectionExportAttempt(captures['item-list']) : null,
     markdown: captures.markdown ? new CollectionExportAttempt(captures.markdown) : null,
@@ -174,7 +134,7 @@ function CollectionExportActions({
         prepared.current[format] = file;
       }
       delivering = true;
-      if (kind === 'download') downloadFile(file);
+      if (kind === 'download') downloadLocalBlob(new Blob([file.text], { type: file.mediaType }), file.filename);
       else {
         await navigator.clipboard.writeText(file.text);
         if (markdown && inFlight.current === operation) delete prepared.current.markdown;
@@ -198,8 +158,17 @@ function CollectionExportActions({
   const buttonClass = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
   return (
     <div role="group" aria-label={m.library_collection_export_label({}, messageOptions)} className="max-w-sm space-y-2">
-      <p id={descriptionId} className="text-sm text-muted-foreground">
-        {m.library_collection_export_note({}, messageOptions)}
+      <p className="text-sm text-muted-foreground">
+        {attempts['item-list'] && (
+          <span className="block" id={itemListDescription}>
+            {m.library_collection_export_note({}, messageOptions)}
+          </span>
+        )}
+        {attempts.markdown && (
+          <span className="block" id={markdownDescription}>
+            {m.library_collection_export_markdown_note({}, messageOptions)}
+          </span>
+        )}
       </p>
       <div className="flex flex-wrap gap-2">
         {attempts['item-list'] ? (
@@ -209,7 +178,7 @@ function CollectionExportActions({
               variant="outline"
               className={buttonClass}
               disabled={pending}
-              aria-describedby={descriptionId}
+              aria-describedby={itemListDescription}
               onClick={() => void perform('download')}
             >
               {m.library_collection_export_download({}, messageOptions)}
@@ -219,7 +188,7 @@ function CollectionExportActions({
               variant="outline"
               className={buttonClass}
               disabled={pending}
-              aria-describedby={descriptionId}
+              aria-describedby={itemListDescription}
               onClick={() => void perform('copy')}
             >
               {m.library_collection_export_copy({}, messageOptions)}
@@ -232,7 +201,7 @@ function CollectionExportActions({
             variant="outline"
             className={buttonClass}
             disabled={pending}
-            aria-describedby={descriptionId}
+            aria-describedby={markdownDescription}
             onClick={() => void perform('copy', 'markdown')}
           >
             {m.library_collection_export_markdown_copy({}, messageOptions)}

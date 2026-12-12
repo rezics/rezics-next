@@ -1,3 +1,4 @@
+import { downloadLocalBlob } from '../shell/local-download';
 import * as v from 'valibot';
 import { readReadingSchedule, type ReadingScheduleEntry } from './reading-schedule';
 
@@ -39,7 +40,10 @@ function fold(line: string) {
 }
 
 export function downloadAgenda({ realmId, meetings }: NonNullable<ReturnType<typeof calendarSelection>>) {
-  const created = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const created = new Date()
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}Z$/, 'Z');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//REZICS//Reading Club//EN'];
   for (const { id, date, title, reading } of meetings) {
     lines.push(
@@ -56,15 +60,5 @@ export function downloadAgenda({ realmId, meetings }: NonNullable<ReturnType<typ
   }
   lines.push('END:VCALENDAR', '');
   const file = new Blob([lines.map(fold).join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-  const link = document.createElement('a');
-  const url = URL.createObjectURL(file);
-  try {
-    link.href = url;
-    link.download = 'reading-agenda.ics';
-    document.body.appendChild(link);
-    link.click();
-  } finally {
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  downloadLocalBlob(file, 'reading-agenda.ics');
 }

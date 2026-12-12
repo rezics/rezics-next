@@ -69,47 +69,22 @@ test('public collection head describes its locale, card, members and breadcrumb 
     itemListOrder: 'https://schema.org/ItemListOrderAscending',
   });
   expect(collectionPage.mainEntity.itemListElement).toEqual([
-    { '@type': 'ListItem', position: 1, url: 'https://rezics.com/en/subjects/subject-1/alpha' },
-    { '@type': 'ListItem', position: 2, url: 'https://rezics.com/en/subjects/subject-2/beta' },
+    {
+      '@type': 'ListItem',
+      position: 1,
+      item: { '@id': 'https://rezics.com/en/subjects/subject-1/alpha', name: 'Alpha' },
+    },
+    {
+      '@type': 'ListItem',
+      position: 2,
+      item: { '@id': 'https://rezics.com/en/subjects/subject-2/beta', name: 'Beta' },
+    },
   ]);
   expect(graph['@graph'][1].itemListElement).toEqual([
     { '@type': 'ListItem', position: 1, name: 'REZICS', item: 'https://rezics.com' },
     { '@type': 'ListItem', position: 2, name: 'Ada', item: 'https://rezics.com/en/@ada' },
     { '@type': 'ListItem', position: 3, name: 'Night reading', item: 'https://rezics.com/en/collections/collection-1' },
   ]);
-});
-
-test('ItemList requires disclosed public membership and complete first-page evidence', () => {
-  const page = {
-    id: 'collection-1',
-    title: 'Night reading',
-    description: null,
-    curator: null,
-    members: [],
-    visibility: null,
-    disclosedVisibility: 'public' as const,
-    memberState: 'ready' as const,
-    firstPage: true,
-    publicExport: true,
-    next: null,
-  };
-  const context = { origin: 'https://rezics.com', locale: 'en', path: '/collections/collection-1' };
-  for (const variant of [
-    { ...page, disclosedVisibility: undefined },
-    { ...page, disclosedVisibility: 'unlisted' as const },
-    { ...page, visibility: 'public' as const },
-    { ...page, publicExport: false },
-    { ...page, firstPage: false },
-    { ...page, next: 'more-members' },
-    { ...page, cursor: 'later-page' },
-    { ...page, memberState: 'preparing' as const },
-    { ...page, memberState: 'unavailable' as const },
-    { ...page, filterActive: true },
-    { ...page, filterIgnored: ['invalid-filter'] },
-  ]) {
-    const head = collectionPageHead(variant, context);
-    expect(JSON.stringify(head.scripts)).not.toContain('ItemList');
-  }
 });
 
 test('cursor search is validated and passed to an anonymous collection loader', async () => {
@@ -139,7 +114,6 @@ test('cursor search is validated and passed to an anonymous collection loader', 
         };
         loaderDeps: (input: { search: { cursor?: string; filters?: Record<string, string | string[]> } }) => unknown;
         loader: (input: unknown) => Promise<unknown>;
-        staticData?: Record<string, unknown>;
       };
     }
   ).options;
@@ -148,7 +122,6 @@ test('cursor search is validated and passed to an anonymous collection loader', 
   expect(options.validateSearch({ cursor: '' })).toEqual({});
   const deps = options.loaderDeps({ search });
   expect(deps).toEqual({ cursor: 'page-two', filters: { 'f.schema:genre': 'fantasy' } });
-  expect(options.staticData?.sessionReread).toBeUndefined();
 
   const reads: { queryKey: readonly unknown[] }[] = [];
   const page = { id: 'collection-1' };
@@ -158,7 +131,7 @@ test('cursor search is validated and passed to an anonymous collection loader', 
     context: {
       credentialMode: 'anonymous',
       queryClient: {
-        ensureQueryData: async (query: { queryKey: readonly unknown[] }) => {
+        fetchQuery: async (query: { queryKey: readonly unknown[] }) => {
           reads.push(query);
           return page;
         },

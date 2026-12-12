@@ -1,3 +1,4 @@
+import { downloadLocalBlob } from '../shell/local-download';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -5,20 +6,6 @@ import type { WalletViewData } from './native';
 import { walletStatementCsv } from './wallet-statement-csv';
 
 export type ReadStatementForExport = (signal: AbortSignal) => Promise<WalletViewData | null>;
-
-function download(csv: string) {
-  const anchor = document.createElement('a');
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  try {
-    anchor.href = url;
-    anchor.download = 'wallet-statement.csv';
-    document.body.appendChild(anchor);
-    anchor.click();
-  } finally {
-    anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-}
 
 export function WalletStatementDownload({
   data,
@@ -48,7 +35,7 @@ export function WalletStatementDownload({
       if (controller.signal.aborted) return;
       if (!current) setNotice('failed');
       else if (walletStatementCsv(current) !== visible) setNotice('changed');
-      else download(visible);
+      else downloadLocalBlob(new Blob([visible], { type: 'text/csv;charset=utf-8' }), 'wallet-statement.csv');
     } catch {
       if (!controller.signal.aborted) setNotice('failed');
     } finally {

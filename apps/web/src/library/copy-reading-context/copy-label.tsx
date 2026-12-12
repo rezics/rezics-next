@@ -1,19 +1,10 @@
+import { downloadLocalBlob } from '../../shell/local-download';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 
 function downloadCopyLabel(copyId: string, identifier: string, title?: string) {
   const text = [title, identifier].filter(Boolean).join('\n') + '\n';
-  const link = document.createElement('a');
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
-  try {
-    link.href = url;
-    link.download = `copy-${copyId}.txt`;
-    document.body.appendChild(link);
-    link.click();
-  } finally {
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  downloadLocalBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), `copy-${copyId}.txt`);
 }
 
 export function CopyLabel({
