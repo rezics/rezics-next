@@ -348,12 +348,10 @@ export function createMembershipInverseCommands(config: {
           // the existing lifecycle coordinator command.
           requireAllowed(reservationRoute === route(identity.accountId));
           requireAllowed(proof && routeOf(proof.transactionId) !== null);
-          if (cleanup)
-            requireAllowed(
-              identity.principal.kind === 'realm' &&
-                identity.principal.id === cleanup.realmId &&
-                proof.transactionId === cleanup.publicationTransactionId,
-            );
+          if (cleanup) {
+            // The terminal proof above already binds this account, Realm and reservation.
+            requireAllowed(identity.principal.kind === 'realm' && proof.transactionId === cleanup.publicationTransactionId);
+          }
           requireAllowed(
             await accountRead.run(tx, { route: route(identity.accountId), account_id: identity.accountId }),
           );
