@@ -279,7 +279,7 @@ export function LiteraryCurrentAssertionInspection({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere"
+          className="ui-control"
           disabled={!currentChoice || busy}
           onClick={(event) => void inspect(event.currentTarget, event.detail)}
         >

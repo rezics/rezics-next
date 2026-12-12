@@ -263,7 +263,7 @@ export function HomeFeed({
             auth: (
               <a
                 href={websiteSignInHref(`/${locale}`)}
-                className={`${buttonVariants()} h-auto min-h-7 max-w-full whitespace-normal`}
+                className={buttonVariants({ className: 'ui-control' })}
               >
                 {m.account_sign_in({}, options)}
               </a>
@@ -345,7 +345,7 @@ export function HomeFeed({
             page?.next && onNext ? (
               <Button
                 variant="outline"
-                className="h-auto min-h-11 w-full max-w-full whitespace-normal"
+                className="ui-control w-full"
                 disabled={busy || !page.next}
                 onClick={() => {
                   if (busy || advancing.current || !page.next) return;
@@ -361,12 +361,13 @@ export function HomeFeed({
           emptyActions={
             <>
               {emptyContext === 'continuation' && !page?.next && onRestart ? (
-                <Button variant="outline" disabled={busy} onClick={onRestart}>
+                <Button className="ui-control" variant="outline" disabled={busy} onClick={onRestart}>
                   {m.home_feed_restart({}, options)}
                 </Button>
               ) : null}
               {emptyContext === 'filtered' && hasFilters ? (
                 <Button
+                  className="ui-control"
                   variant="outline"
                   aria-controls={filterId}
                   aria-expanded={filtersOpen}
@@ -382,13 +383,13 @@ export function HomeFeed({
                 <>
                   <a
                     href={`/${locale}/books`}
-                    className={`${buttonVariants()} h-auto min-h-7 max-w-full whitespace-normal`}
+                    className={buttonVariants({ className: 'ui-control' })}
                   >
                     {m.books_catalogue_browse({}, options)}
                   </a>
                   <a
                     href={publicCollectionDirectoryHref(locale, { presentationKind: 'schema:Book' })}
-                    className={`${buttonVariants({ variant: 'outline' })} h-auto min-h-7 max-w-full whitespace-normal`}
+                    className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
                   >
                     {m.collection_discovery_heading({}, options)}
                   </a>
@@ -396,12 +397,12 @@ export function HomeFeed({
               ) : null}
               <a
                 href={`/${locale}/search`}
-                className={`${buttonVariants({ variant: 'link' })} h-auto min-h-7 max-w-full whitespace-normal`}
+                className={buttonVariants({ variant: 'link', className: 'ui-control' })}
               >
                 {m.search_heading({}, options)}
               </a>
               {stream === 'following' && onSelect ? (
-                <Button variant="outline" disabled={busy} onClick={() => onSelect('home')}>
+                <Button className="ui-control" variant="outline" disabled={busy} onClick={() => onSelect('home')}>
                   {m.home_feed_discovery({}, options)}
                 </Button>
               ) : null}

@@ -23,8 +23,7 @@ import {
   type OrderingReview,
 } from './work-parts-ordering';
 
-const wrap =
-  'h-auto min-h-8 max-w-full whitespace-normal [overflow-wrap:anywhere] py-1.5 max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11';
+const wrap = 'ui-control';
 
 function identityLabel(draft: OrderingDraft, locale: string) {
   return draft.summary?.label?.value || m.subject_value_unlabelled({}, { locale: locale as never });
@@ -241,7 +240,7 @@ export function WorkPartsOrderingBoard({
                   )}
                   <AssertionReadout draft={draft} labels={labels} locale={locale} />
                   <div className="flex flex-wrap gap-2">
-                    <Button type="button" className={wrap} variant="outline" onClick={() => onJump(draft.key)}>
+                    <Button type="button" size="sm" className="ui-control-sm" variant="outline" onClick={() => onJump(draft.key)}>
                       {m.work_parts_order_repair({}, o)}
                     </Button>
                   </div>
@@ -395,7 +394,7 @@ export function WorkPartsOrderingReview({
                 </p>
               </div>
               <AssertionReadout draft={item} labels={labels} locale={locale} />
-              <Button type="button" className={wrap} variant="outline" onClick={() => onJump(item.key)}>
+              <Button type="button" size="sm" className="ui-control-sm" variant="outline" onClick={() => onJump(item.key)}>
                 {m.work_parts_order_repair({}, o)}
               </Button>
             </ContentItemFrame>

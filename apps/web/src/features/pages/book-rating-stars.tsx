@@ -166,7 +166,7 @@ export function BookRatingStars({
                   : bookRatingText(score, locale)}
           </p>
           {state.kind === 'ready' && state.units !== null && onClear && (
-            <Button type="button" variant="link" size="sm" disabled={locked} onClick={onClear}>
+            <Button className="ui-control-sm" type="button" variant="link" size="sm" disabled={locked} onClick={onClear}>
               {m.subject_rating_control_clear({}, options)}
             </Button>
           )}

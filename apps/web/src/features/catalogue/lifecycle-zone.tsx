@@ -27,16 +27,16 @@ export function ZoneLifecycleControls(props: {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {props.deleted ? (
-        <Button type="button" disabled={props.busy} onClick={props.onRestore}>
+        <Button className="ui-control" type="button" disabled={props.busy} onClick={props.onRestore}>
           {m.zone_lifecycle_restore({}, options)}
         </Button>
       ) : (
-        <Button type="button" disabled={props.busy} onClick={props.onDelete}>
+        <Button className="ui-control" type="button" disabled={props.busy} onClick={props.onDelete}>
           {m.zone_lifecycle_delete({}, options)}
         </Button>
       )}
       {props.withheld && props.onRelease ? (
-        <Button type="button" disabled={props.busy} onClick={props.onRelease}>
+        <Button className="ui-control" type="button" disabled={props.busy} onClick={props.onRelease}>
           {m.zone_lifecycle_release_takedown({}, options)}
         </Button>
       ) : null}

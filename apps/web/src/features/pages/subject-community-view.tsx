@@ -354,8 +354,8 @@ export function BookWriteReviewLink({
       href={guest ? websiteSignInHref(composer) : composer}
       aria-label={guest ? m.thread_review_sign_in({}, options) : undefined}
       className={cn(
-        buttonVariants(),
-        'h-auto min-h-11 max-w-full rounded-full bg-foreground px-7 py-3 text-base font-semibold whitespace-normal text-background wrap-anywhere hover:bg-foreground/85',
+        buttonVariants({ size: 'lg' }),
+        'ui-control-lg px-7 text-base font-semibold',
       )}
       onClick={(event) => {
         if (!current()) event.preventDefault();
@@ -463,7 +463,7 @@ function BookReviewSearch({
             defaultValue={active?.q ?? ''}
             className="min-w-0 flex-1"
           />
-          <Button type="submit" variant="outline">
+          <Button type="submit" variant="outline" className="ui-control">
             {m.search_submit({}, options)}
           </Button>
           {active?.q && (
@@ -474,7 +474,7 @@ function BookReviewSearch({
         </form>
         {request && (
           <details className="min-w-0 max-w-full">
-            <DisclosureSummary className={cn(buttonVariants({ variant: 'outline' }), 'cursor-pointer')}>
+            <DisclosureSummary className={cn(buttonVariants({ variant: 'outline' }), 'ui-control cursor-pointer')}>
               <SlidersHorizontal aria-hidden="true" />
               {m.search_filters({}, options)}
             </DisclosureSummary>

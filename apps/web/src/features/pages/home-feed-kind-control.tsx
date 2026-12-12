@@ -91,7 +91,7 @@ export function HomeFeedKindControl({
           </SharedSelect.SelectContent>
         </SharedSelect.Select>
         <Button
-          className="whitespace-normal"
+          className="ui-control"
           variant="outline"
           disabled={snapshot.status === 'loading' || (snapshot.status === 'ready' && !snapshot.kinds?.next)}
           onClick={() => void choices.load(failure ? choices.retryCursor() : (snapshot.kinds?.next ?? undefined))}

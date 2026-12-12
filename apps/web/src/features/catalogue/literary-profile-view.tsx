@@ -67,7 +67,7 @@ const keyboardFocus = 'focus-visible:outline-2 focus-visible:outline-offset-2 fo
 const touchAction = 'max-md:w-full pointer-coarse:w-full';
 const disclosureSummary = `min-h-7 min-w-0 cursor-pointer break-words text-xl font-semibold ${keyboardFocus} [overflow-wrap:anywhere]`;
 
-const initialAction = `h-auto min-h-7 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] ${keyboardFocus} max-md:w-full pointer-coarse:w-full`;
+const initialAction = `ui-control ${keyboardFocus} max-md:w-full pointer-coarse:w-full`;
 const initialPropertySelect = `w-full min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] [&:focus-visible]:outline-2 [&:focus-visible]:outline-offset-2 [&:focus-visible]:outline-ring`;
 
 /** Resolve native ordinals once; retained feedback must never follow a removed row's neighbour. */
@@ -702,6 +702,7 @@ function LiteraryProfileLive({
         )}
         {(!query.isPending || creationRetry) && (
           <Button
+            className="ui-control"
             ref={creationOpener}
             variant="outline"
             aria-disabled={creationPending}

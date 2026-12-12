@@ -73,7 +73,7 @@ export function BookRealmSameHome({
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+        className="ui-control"
         disabled={locked || result === 'reading'}
         focusableWhenDisabled={!locked}
         onClick={() => void refresh()}
@@ -92,7 +92,7 @@ export function BookRealmSameHome({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                  className="ui-control"
                   disabled={locked}
                   onClick={() => open(realmId)}
                 >

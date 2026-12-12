@@ -78,7 +78,7 @@ export function CreateTermsReview({
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere] sm:max-w-48"
+                            className="ui-control-sm text-start sm:max-w-48"
                             disabled={!edit}
                             onClick={edit}
                             aria-describedby={languageId}

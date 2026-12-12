@@ -25,7 +25,7 @@ type WriteState =
   | { kind: 'sending'; attempt: Attempt; replay: boolean }
   | { kind: 'unavailable'; attempt: Attempt };
 
-const control = 'h-auto min-h-11 max-w-full text-start whitespace-normal wrap-anywhere';
+const control = 'ui-control text-start';
 const focusTarget =
   'scroll-mt-28 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
@@ -181,7 +181,6 @@ export function SourceUpdateReports({ locale, read, write }: SourceUpdateReports
                 ref={url}
                 type="url"
                 dir="ltr"
-                className="min-h-11"
                 value={evidenceUrl}
                 onChange={(event) => {
                   if (pending) return;
@@ -199,7 +198,6 @@ export function SourceUpdateReports({ locale, read, write }: SourceUpdateReports
               <Input
                 ref={date}
                 type="date"
-                className="min-h-11"
                 value={sourceModifiedOn}
                 onChange={(event) => {
                   if (pending) return;
@@ -290,7 +288,7 @@ export function SourceUpdateReports({ locale, read, write }: SourceUpdateReports
                   ref={recorded === report ? proof : undefined}
                   href={report.evidenceUrl}
                   rel="noreferrer"
-                  className={`${focusTarget} inline-flex min-h-11 min-w-0 items-center break-all text-primary underline underline-offset-4 md:col-start-1 md:row-start-2`}
+                  className={`${focusTarget} inline-flex ui-touch-target min-h-9 min-w-0 items-center break-all text-primary underline underline-offset-4 md:col-start-1 md:row-start-2`}
                 >
                   <bdi dir="ltr" className="min-w-0">
                     {report.evidenceUrl}

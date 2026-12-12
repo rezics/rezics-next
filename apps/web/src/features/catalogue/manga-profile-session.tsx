@@ -134,7 +134,7 @@ function MangaAuthoredSession({ id, locale }: { id: string; locale: string }) {
   return (
     <div className="space-y-4">
       {visible && (
-        <Button variant="outline" onClick={() => candidateWork.live() && active() && setOpen(true)}>
+        <Button className="ui-control" variant="outline" onClick={() => candidateWork.live() && active() && setOpen(true)}>
           {m.authored_title({}, o)}
         </Button>
       )}
@@ -142,7 +142,7 @@ function MangaAuthoredSession({ id, locale }: { id: string; locale: string }) {
       {visible && open && query.isError && (
         <>
           <EditorFailure locale={locale} reason="unavailable" />
-          <Button onClick={() => candidateWork.live() && active() && void query.refetch()}>
+          <Button className="ui-control" onClick={() => candidateWork.live() && active() && void query.refetch()}>
             {m.correction_reload({}, o)}
           </Button>
         </>

@@ -66,12 +66,12 @@ export function CreatorEditionOriginPanel({
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         {isCurrent && onReturn ? (
-          <Button variant="outline" onClick={onReturn} type="button">
+          <Button className="ui-control" variant="outline" onClick={onReturn} type="button">
             {m.creator_edition_origin_return()}
           </Button>
         ) : null}
         {onRestart ? (
-          <Button variant="ghost" onClick={onRestart} type="button">
+          <Button className="ui-control" variant="ghost" onClick={onRestart} type="button">
             {m.creator_edition_origin_restart()}
           </Button>
         ) : null}

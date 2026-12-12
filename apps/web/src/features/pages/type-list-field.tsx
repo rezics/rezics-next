@@ -25,6 +25,7 @@ const TypeListValue: CustomField<string>['render'] = ({ field, name, value, onCh
       <div className="flex flex-wrap gap-1">
         {shortcuts.map((shortcut) => (
           <Button
+            className="ui-control-sm"
             key={shortcut.value}
             type="button"
             size="sm"

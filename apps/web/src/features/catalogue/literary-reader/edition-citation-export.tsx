@@ -62,11 +62,11 @@ export function EditionCitationExport({
     <div className="space-y-1">
       <div className="flex flex-wrap gap-2">
         {isEdition && (
-          <Button type="button" size="sm" variant="outline" onClick={copy}>
+          <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={copy}>
             {m.literary_reader_citation_copy_zotero({}, options)}
           </Button>
         )}
-        <Button type="button" size="sm" variant="outline" onClick={download}>
+        <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={download}>
           {m.literary_reader_citation_download({}, options)}
         </Button>
       </div>

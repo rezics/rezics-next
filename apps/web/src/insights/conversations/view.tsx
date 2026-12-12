@@ -24,7 +24,7 @@ type Props = {
 };
 
 const path = '/insights/conversations';
-const control = 'h-auto min-h-11 min-w-0 max-w-full px-3 py-2 text-start whitespace-normal wrap-anywhere';
+const control = 'ui-control min-w-0 px-3 text-start';
 const outline = buttonVariants({ variant: 'outline', className: control });
 const quiet = buttonVariants({ variant: 'ghost', className: control });
 

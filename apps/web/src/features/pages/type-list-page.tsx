@@ -293,6 +293,7 @@ export function ConfiguredList({ list, page, cursor, locale, initialData }: Conf
       </p>
       {unavailable ? (
         <Button
+          className="ui-control"
           ref={focus.retryRef}
           variant="outline"
           disabled={retrying || retryWaiting}

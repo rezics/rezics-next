@@ -35,7 +35,7 @@ export function PeopleCurrentVisitView({
         <h1 className="text-2xl font-semibold">{m.people_profile_title({}, o)}</h1>
         <p role="status">{m.people_current_visit_unsupported({}, o)}</p>
         <a
-          className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          className={buttonVariants({ className: 'ui-control-sm', variant: 'outline', size: 'sm' })}
           href={peopleCurrentVisitGlobalHref(pathname, visit.origin)}
         >
           {m.people_current_visit_choose_global({}, o)}

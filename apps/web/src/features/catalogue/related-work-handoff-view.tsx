@@ -299,6 +299,7 @@ export function RelatedWorkCreate({
       {returnedIdentity && (
         <div className="flex flex-wrap gap-3">
           <Button
+            className="ui-control"
             ref={returnButton}
             type="button"
             variant="outline"
@@ -307,14 +308,14 @@ export function RelatedWorkCreate({
             {m.related_work_return_to_draft({}, options)}
           </Button>
           {restoredId && (
-            <a className={buttonVariants({ variant: 'outline' })} href={subjectHref(returnedIdentity, locale).href}>
+            <a className={buttonVariants({ className: 'ui-control', variant: 'outline' })} href={subjectHref(returnedIdentity, locale).href}>
               {m.catalogue_create_open({}, options)}
             </a>
           )}
         </div>
       )}
       {visibleHandoff && visibleHandoff.phase === 'creating' && !visibleHandoff.createdId && (
-        <Button type="button" variant="outline" onClick={() => setConfirmLeave(true)}>
+        <Button className="ui-control" type="button" variant="outline" onClick={() => setConfirmLeave(true)}>
           {m.related_work_cancel({}, options)}
         </Button>
       )}
@@ -325,8 +326,8 @@ export function RelatedWorkCreate({
             <AlertDialogDescription>{m.related_work_cancel_confirm({}, options)}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{m.thread_authoring_stay({}, options)}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={returnDraft}>
+            <AlertDialogCancel className="ui-control">{m.thread_authoring_stay({}, options)}</AlertDialogCancel>
+            <AlertDialogAction className="ui-control" variant="destructive" onClick={returnDraft}>
               {m.related_work_cancel({}, options)}
             </AlertDialogAction>
           </AlertDialogFooter>

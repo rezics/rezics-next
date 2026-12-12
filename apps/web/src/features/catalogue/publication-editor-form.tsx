@@ -50,10 +50,10 @@ import { emptyCreationStatement, type StatementInput } from './statement-editor'
 import { publicationEditorHref } from './publication-editor-address';
 import type { StatementFieldsRead } from './statement-editor-view';
 
-const actionClassName = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center';
+const actionClassName = 'ui-control text-center';
 const recoveryFocusClassName = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const selectClassName =
-  'min-h-11 w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:min-w-0';
+  'w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:min-w-0';
 const labelClassName = 'min-w-0 max-w-full flex-wrap [overflow-wrap:anywhere]';
 const linkClassName = 'inline-flex max-w-full items-center underline [overflow-wrap:anywhere]';
 const actionLinkClassName = cn(buttonVariants(), actionClassName);
@@ -584,8 +584,8 @@ function PublicationEditorLive({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel ref={stay}>{m.thread_authoring_stay({}, o)}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => navigation.proceed?.()}>
+            <AlertDialogCancel className="ui-control" ref={stay}>{m.thread_authoring_stay({}, o)}</AlertDialogCancel>
+            <AlertDialogAction className="ui-control" variant="destructive" onClick={() => navigation.proceed?.()}>
               {m.thread_authoring_leave({}, o)}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -1044,7 +1044,7 @@ function PublicationEditorLive({
                   </Button>
                 )}
                 <Button
-                  className={actionClassName}
+                  className="ui-control-lg"
                   type="submit"
                   size="lg"
                   disabled={

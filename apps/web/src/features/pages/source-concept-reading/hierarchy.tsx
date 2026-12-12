@@ -7,10 +7,9 @@ import { validConceptCursor, type ConceptHierarchyRow } from '../../catalogue/so
 import { conceptVisitHistoryLimit } from './navigation';
 import type { ConceptVisit } from './visit';
 
-export const actionClass =
-  'h-auto min-h-11 md:pointer-fine:min-h-8 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+export const actionClass = 'ui-control';
 export const linkClass =
-  'inline-flex min-h-11 md:pointer-fine:min-h-8 max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex ui-touch-target min-h-9 max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export function HierarchyLinks({
   rows,

@@ -35,8 +35,8 @@ import { encyclopediaSearchHref, lookupEntries } from './encyclopedia-lookup';
 type Locale = (typeof locales)[number];
 
 const action =
-  'inline-flex min-h-11 min-w-0 max-w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm font-medium wrap-anywhere whitespace-normal hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&_svg]:size-4 [&_svg]:shrink-0';
-const primary = cn(buttonVariants({ size: 'sm' }), 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere');
+  'inline-flex ui-touch-target min-h-9 min-w-0 max-w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm font-medium wrap-anywhere whitespace-normal hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&_svg]:size-4 [&_svg]:shrink-0';
+const primary = cn(buttonVariants({ size: 'sm' }), 'ui-control-sm');
 
 function EntryLookup({
   locale,

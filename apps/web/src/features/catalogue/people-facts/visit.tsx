@@ -23,7 +23,7 @@ import { admitFacts, factAddress, factFieldAnchor, sameFactReading, type FactPro
 
 export const factControl = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-10 max-w-full justify-start whitespace-normal px-0 py-1 text-start [overflow-wrap:anywhere]',
+  'ui-control justify-start px-0 text-start',
   'underline',
 );
 type Visit = { statement: PersonStatement; source: HTMLAnchorElement; field: string };
@@ -167,7 +167,7 @@ function FactVisit({
           <Button
             variant="outline"
             type="button"
-            className="h-auto min-h-10 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]"
+            className="ui-control justify-start py-1 text-start"
             onClick={close}
           >
             {m.people_facts_return({}, o)}

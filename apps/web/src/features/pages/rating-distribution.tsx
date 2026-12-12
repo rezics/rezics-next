@@ -43,7 +43,7 @@ export function RatingDistribution({
   const maximum = histogram.reduce((max, count) => Math.max(max, count), 0) || 1;
   return (
     <details data-slot="rating-distribution">
-      <DisclosureSummary className="hitbox-y-[8px] min-h-7 max-w-full py-1 text-start text-sm font-medium whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <DisclosureSummary className="ui-touch-target min-h-8 max-w-full py-1 text-start text-sm font-medium whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {m.subject_ratings_distribution({}, options)}
       </DisclosureSummary>
       <ol

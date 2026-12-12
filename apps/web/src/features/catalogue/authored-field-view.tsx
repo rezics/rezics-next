@@ -59,10 +59,10 @@ import { ProfileSections, profileTarget } from './profile-sections';
 import type { StatementInput } from './statement-editor';
 
 // Match the caller-level phone targets while retaining dense fine-pointer desktop controls.
-const actionClassName = 'h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
-const inputClassName = 'min-h-11 min-w-0';
+const actionClassName = 'ui-control text-start';
+const inputClassName = 'min-w-0';
 // Keep the shared Select trigger at the same phone target size as its neighboring fields.
-const selectClassName = 'h-auto min-h-11 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const selectClassName = 'h-auto min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const labelClassName = 'min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const linkClassName =
   'inline-flex max-w-full items-center whitespace-normal text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';

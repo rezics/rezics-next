@@ -64,7 +64,7 @@ export function HomeFeedFilterSummary({
             <Button
               type="button"
               variant="ghost"
-              className="absolute inset-0 h-full w-full items-center justify-end rounded-lg px-2 hover:bg-transparent"
+              className="ui-control absolute inset-0 h-full w-full items-center justify-end rounded-lg px-2 hover:bg-transparent"
               aria-label={m.refinement_remove({ value: selection.value }, options)}
               aria-describedby={selection.description || selection.state ? `${summaryId}-${selection.key}` : undefined}
               data-home-filter-remove={selection.key}
@@ -85,7 +85,7 @@ export function HomeFeedFilterSummary({
         <Button
           type="button"
           variant="ghost"
-          className="h-auto min-h-8 max-w-full whitespace-normal"
+          className="ui-control"
           onClick={() => {
             fallback.current?.focus();
             onClear();

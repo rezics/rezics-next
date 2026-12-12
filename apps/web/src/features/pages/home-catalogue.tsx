@@ -68,7 +68,7 @@ export function CatalogueLists({
       )}
       <a
         href={searchOverlayHref(hostHref)}
-        className="inline-flex min-h-11 max-w-full items-center whitespace-normal text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
+        className="inline-flex ui-touch-target min-h-9 max-w-full items-center whitespace-normal text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
       >
         {m.search_heading({}, o)}
       </a>

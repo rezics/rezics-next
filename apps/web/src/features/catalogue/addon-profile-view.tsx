@@ -62,10 +62,9 @@ export type AddonProfileProps = AddonAddress & {
 };
 type AddonReadyRead = Extract<AddonRead, { ok: true }>;
 
-const addonActionTarget =
-  'h-auto min-h-11 min-w-11 md:pointer-fine:min-h-8 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const addonActionTarget = 'ui-control';
 const addonLinkTarget =
-  'inline-flex min-h-11 min-w-11 md:pointer-fine:min-h-8 max-w-full items-center whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex ui-touch-target min-h-9 max-w-full items-center whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 const AddonProfileEditor = catalogueEditor(AddonProfileLive);
 
@@ -404,6 +403,7 @@ function AddonProfileLive({
                         <RelationEditorNavigation {...state} />
                         {state.dirty && (
                           <Button
+                            className="ui-control"
                             variant="outline"
                             disabled={state.pending}
                             onClick={() => setBaseEditorRevision((revision) => revision + 1)}
