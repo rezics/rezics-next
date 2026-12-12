@@ -1,17 +1,17 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import type { SubjectRead } from '@rezics/client';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { pageDocumentReferences, pickText } from '@rezics/composition';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
-import { defaultReader, type Reader } from '../../../subject/reader';
+import { defaultReader } from '../../../subject/reader';
 import { CandidateValue } from '../../pages/data';
-import { PlainLink, spoilerLevel, type PageLink } from '../../pages/shared';
+import { PlainLink, spoilerLevel } from '../../pages/shared';
 import { LanguageTag, SpoilerGate } from '../../pages/values';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
-import { catalogueEntries } from '../catalogue-entry';
+import { OverviewContext } from '../../pages/overview-context';
+import { peopleCurrentVisitHref } from '../people-current-visit';
 import { loadPersonDefinitions } from './actions';
 import {
   personEvidenceFits,
@@ -33,7 +33,7 @@ import { OverviewSection } from '../../pages/overview-section';
 export const personReaderAnchor = 'person-biography';
 const control = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'h-auto min-h-10 max-w-full justify-start whitespace-normal px-0 py-1 text-start [overflow-wrap:anywhere]',
   'underline',
 );
 const options = (locale: string) => ({ locale: locale as never });
@@ -154,7 +154,7 @@ export function ProfileFact({ statement, reading }: { statement: PersonStatement
       ? content.language
       : undefined;
   const fact = (
-    <div className="min-w-0 space-y-3">
+    <div className="min-w-0">
       <div data-fact-text className="min-w-0 max-w-prose space-y-3 text-base leading-7 [overflow-wrap:anywhere]">
         <Value part={statement} reading={reading} />
         {language && (
@@ -164,7 +164,7 @@ export function ProfileFact({ statement, reading }: { statement: PersonStatement
         )}
         <Evidence statement={statement} reading={reading} />
       </div>
-      <div className="min-w-0 space-y-1 border-t border-border/70 pt-2 text-sm text-muted-foreground">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 text-sm text-muted-foreground">
         <FactInspectionEntry statement={statement} reading={reading} />
       </div>
     </div>
@@ -205,11 +205,24 @@ export function PersonReader(reading: Reading) {
 
 function PersonFacts(reading: Reading) {
   const { public: read, release, locale } = reading;
+  const overview = useContext(OverviewContext);
   const [namesReveal, revealNames] = useState<string>();
   const o = options(locale);
   const groups = personGroups(release, read, locale);
   const label = pickText(read.subject.labels, locale).text;
   const href = subjectHref({ id: read.subject.id, label }, locale).href;
+  const page = overview?.subject === read.subject.id && overview.locale === locale ? overview : undefined;
+  const realm = page?.context?.population.kind === 'realm' ? page.context.population.id : page?.realm;
+  const correction = peopleCurrentVisitHref({
+    id: read.subject.id,
+    label,
+    locale,
+    context: page?.context?.id ?? read.subject.context,
+    definition: `released:${page?.releaseDigest ?? read.subject.release}`,
+    ...(realm ? { realm } : {}),
+    ...(page?.cacheReader ? { reader: page.cacheReader } : {}),
+    ...(page?.currentHref ? { sourceAddress: page.currentHref } : {}),
+  });
   const Link = reading.link ?? PlainLink;
   if (!groups.length) return null;
   const primary = groups
@@ -241,16 +254,14 @@ function PersonFacts(reading: Reading) {
   const renderGroup = (group: PersonGroup) => (
     <section
       key={group.kind}
-      className={`min-w-0 space-y-4 [overflow-wrap:anywhere] ${
-        group.kind === 'biography' ? 'max-w-prose' : 'border-t border-border pt-4'
-      }`}
+      className="min-w-0 space-y-2 [overflow-wrap:anywhere]"
       data-slot={`person-reader-${group.kind}`}
     >
-      <h3 className="text-xl font-semibold">{title(group.kind, locale)}</h3>
+      <h3 className="text-base font-semibold tracking-tight">{title(group.kind, locale)}</h3>
       {!group.fields.length && <p role="status">{m.people_biography_unsupported({}, o)}</p>}
       {group.fields.map((field) =>
         field.admitted ? (
-          <PeopleFactField key={field.id} field={field} reading={reading} />
+          <PeopleFactField key={field.id} field={field} reading={reading} singleLabel={group.fields.length === 1} />
         ) : (
           <section key={field.id} className="min-w-0 space-y-3" data-slot="people-fact-field">
             <h4 className="font-medium">{field.label.text || m.subject_value_unlabelled({}, o)}</h4>
@@ -265,33 +276,42 @@ function PersonFacts(reading: Reading) {
       )}
     </section>
   );
+  const biography = primary.find((group) => group.kind === 'biography');
+  const professions = primary.filter((group) => group.kind !== 'biography');
+  const identity = personCrossSourceIdentity(read);
   return (
-    <div className="min-w-0 space-y-8 [overflow-wrap:anywhere]" data-slot="person-reader-facts">
-      {personCrossSourceIdentity(read) !== 'current' && (
-        <p role="status">
-          {personCrossSourceIdentity(read) === 'conflicting'
-            ? m.person_identity_conflicting({}, o)
-            : m.person_identity_unconfirmed({}, o)}
-        </p>
-      )}
-      <div className="min-w-0 space-y-7">{primary.map(renderGroup)}</div>
-      {essentialFields.length > 0 && (
-        <div className="min-w-0 border-t border-border pt-4 sm:pt-5">{renderScalars(essentialFields)}</div>
-      )}
-      <div className="border-t border-border pt-4">
-        <Link className={control} href="#connections">
+    <div className="min-w-0 space-y-5 [overflow-wrap:anywhere]" data-slot="person-reader-facts">
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-5 gap-y-1 text-sm">
+        <a className={control} href="#connections">
           {m.showcase_people_credits({}, o)}
-        </Link>
+        </a>
+        {identity !== 'current' && (
+          <p role="status" className="max-w-prose text-muted-foreground">
+            {identity === 'conflicting' ? m.person_identity_conflicting({}, o) : m.person_identity_unconfirmed({}, o)}
+          </p>
+        )}
       </div>
+      {biography && <div className="min-w-0 max-w-prose">{renderGroup(biography)}</div>}
+      {professions.length > 0 && (
+        <div className="grid min-w-0 gap-x-8 gap-y-4 border-t border-border pt-4 sm:grid-cols-2">
+          {professions.map(renderGroup)}
+        </div>
+      )}
+      {essentialFields.length > 0 && (
+        <div className="min-w-0 border-t border-border pt-4">{renderScalars(essentialFields)}</div>
+      )}
       <ProfileDetails locale={locale} reveal={namesReveal}>
         {secondary.map(renderGroup)}
         {secondaryFields.length > 0 && (
           <div className="min-w-0 border-t border-border pt-4">{renderScalars(secondaryFields)}</div>
         )}
         <SuppliedNames reading={reading} onReturnReveal={revealNames} />
-        <Link className={control} href={catalogueEntries.people({ id: read.subject.id, label, locale }).href}>
-          {m.person_reader_correct({}, o)}
-        </Link>
+        <div className="border-t border-border pt-3">
+          {/* The bounded visit already carries the Realm and one return. A second frame-level via is invalid. */}
+          <a className={control} href={correction}>
+            {m.person_reader_correct({}, o)}
+          </a>
+        </div>
       </ProfileDetails>
     </div>
   );
@@ -339,12 +359,10 @@ export function ProfileDefinitions({
       <p role="status" className="min-w-0 text-sm leading-6 text-muted-foreground">
         {result ? m.candidate_value_unavailable({}, options(locale)) : m.candidate_loading({}, options(locale))}
       </p>
-      <button
+      <Button
+        variant="outline"
         type="button"
-        className={cn(
-          buttonVariants({ variant: 'outline' }),
-          'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
-        )}
+        className="h-auto min-h-10 max-w-full whitespace-normal [overflow-wrap:anywhere]"
         aria-disabled={!result}
         onClick={() => {
           if (result) {
@@ -354,7 +372,7 @@ export function ProfileDefinitions({
         }}
       >
         {m.correction_retry({}, options(locale))}
-      </button>
+      </Button>
     </div>
   );
 }

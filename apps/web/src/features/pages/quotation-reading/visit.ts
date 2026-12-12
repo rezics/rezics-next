@@ -237,6 +237,7 @@ export function useQuotationVisit(props: {
       return;
     result = accepted.value;
     if (result.ok && !readingMatchesContext(result, context)) result = { ok: false, reason: 'stale' };
+    if (result.ok && !expected) setText(undefined);
     if (expected && result.ok) {
       restorePending.current = false;
       selectedIntent.current = undefined;
@@ -323,6 +324,12 @@ export function useQuotationVisit(props: {
   function depart(event: MouseEvent<HTMLElement>) {
     const link = (event.target as Element).closest('a');
     if (!read?.selected || !link?.getAttribute('href')?.startsWith('/') || !work.active()) return;
+    // Following a source in the comparison resumes that exact admitted version.
+    const version = link.closest<HTMLElement>('[data-quotation-version]')?.dataset.quotationVersion;
+    const selected =
+      version && read.selected.statements.some((statement) => statement.statementId === version)
+        ? version
+        : chosenText.current;
     const observed = host.captureBrowserObservation();
     const readerGeneration = observed.generation;
     const reader = work.reader;
@@ -334,7 +341,7 @@ export function useQuotationVisit(props: {
       reader,
       readerGeneration,
       page: { ...current.current.intent, quote: read.selected.id },
-      selection: selectionOf(read, chosenText.current, locale),
+      selection: selectionOf(read, selected, locale),
       previous: current.current.previous,
       origin: safeOrigin,
       current: () => reader === observed.reader && readerGeneration === observed.generation && observed.current(),
@@ -377,7 +384,7 @@ export function useQuotationVisit(props: {
         ? request(
             { cursor: read.next, session: read.session },
             { ...current.current.intent, quote: read.selected?.id, selection: selectedIntent.current },
-            false,
+            true,
             true,
           )
         : Promise.resolve(),

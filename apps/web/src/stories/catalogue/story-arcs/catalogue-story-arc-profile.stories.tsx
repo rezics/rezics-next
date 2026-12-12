@@ -76,7 +76,10 @@ function Example({
     />
   );
   return (
-    <PatternStory visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}>
+    <PatternStory
+      visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}
+      path={existing ? `/subjects/${storyArcProfileId}/the-journey-arc/story-arc` : '/catalogue/story-arc'}
+    >
       <AppShell>
         {retirement ? (
           <>
@@ -185,18 +188,23 @@ export const WorkOrder: Story = {
   globals: {},
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const article = canvas.getByRole('article');
+    const identityRegion = await canvas.findByRole('region', { name: m.story_arc_identity() });
+    const article = identityRegion.closest('article')!;
+    const workRegion = await canvas.findByRole('region', { name: m.story_arc_work() });
     const view = canvasElement.ownerDocument.defaultView;
     if (!view) throw new Error('Story Arc profile story requires a browser window.');
     const phoneOrCoarse =
       canvasElement.ownerDocument.documentElement.clientWidth < 768 || view.matchMedia('(pointer: coarse)').matches;
     const publicProfile = canvas.getByRole('link', { name: m.candidate_view_public() });
-    const reload = canvas.getByRole('button', { name: m.correction_reload() });
-    const identity = within(canvas.getByRole('navigation', { name: m.facts_other_editors() }));
+    const reload = within(article)
+      .getAllByRole('button', { name: m.correction_reload() })
+      .find((button) => button.parentElement === article);
+    if (!reload) throw new Error('Missing Story Arc reload action');
+    const identity = within(within(identityRegion).getByRole('navigation', { name: m.facts_other_editors() }));
     const terms = identity.getByRole('link', { name: m.catalogue_terms_title() });
     const context = identity.getByRole('link', { name: m.context_title() });
     const relations = canvas.getByRole('link', { name: m.relation_title() });
-    const work = within(canvas.getByRole('region', { name: m.story_arc_work() })).getByRole('link');
+    const work = within(workRegion).getByRole('link');
     const callerActions = [publicProfile, reload, terms, context, relations, work];
     for (const action of callerActions) await assertCallerTarget(action, article, view, phoneOrCoarse);
 
@@ -207,6 +215,9 @@ export const WorkOrder: Story = {
     await userEvent.tab();
     await expect(terms).toHaveFocus();
     await expect(view.getComputedStyle(terms).outlineWidth).not.toBe('0px');
+    within(identityRegion).getByRole('button', { name: m.story_arc_work() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(within(workRegion).getByRole('heading', { name: m.story_arc_work(), level: 2 })).toHaveFocus();
     await reviewSlot(canvasElement);
   },
 };

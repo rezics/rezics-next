@@ -74,7 +74,10 @@ function LiteraryStory({
     return value;
   }, [scenario, locale, type, editing, longIdentity, uncertainCorrection]);
   return (
-    <PatternStory visitor={signedOut ? 'Signed Out' : 'Signed In'} path="/catalogue/literary">
+    <PatternStory
+      visitor={signedOut ? 'Signed Out' : 'Signed In'}
+      path={editing ? `/subjects/${literaryWorkId}/an-original-literary-work/literary` : '/catalogue/literary'}
+    >
       <AppShell>
         <LiteraryProfile
           locale={locale}
@@ -292,6 +295,15 @@ export const Route: Story = {
     const changesLink = within(navigation).getByRole('link', { name: m.changes_title() });
     await assertOwnedTarget(publicLink, navigation);
     await assertOwnedTarget(changesLink, navigation);
+    const publication = canvas.getByRole('button', { name: m.rw_works_publication() });
+    publication.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('group', { name: m.rw_works_publication() })).toHaveFocus();
+    const jump = canvas.getByRole('button', { name: m.literary_bibliography() });
+    await assertOwnedTarget(jump, article);
+    jump.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('heading', { level: 2, name: m.literary_bibliography() })).toHaveFocus();
 
     const summaries = Array.from(article.querySelectorAll<HTMLElement>('details > summary'));
     await expect(summaries.length).toBeGreaterThan(0);

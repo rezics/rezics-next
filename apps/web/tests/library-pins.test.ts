@@ -21,13 +21,20 @@ const collection = (id: string, title: string, builtinKind?: 'everything' | 'lik
 });
 
 test('Native personal-library admission and exact OpenAPI pin capability together expose only supported own pin controls including removal of unavailable targets', async () => {
-  for (const operation of ['library_pin.list', 'library_pin.put', 'library_pin.delete'] as const) {
+  for (const operation of [
+    'library_pin.list',
+    'library_pin.put',
+    'library_pin.delete',
+    'library_continue.list',
+  ] as const) {
     expect(operationIsAdmitted(operation, ['personal_library'])).toBe(true);
     for (const groups of [undefined, [], ['collections'], [operation]])
       expect(operationIsAdmitted(operation, groups)).toBe(false);
   }
-  for (const operation of ['library_label.list', 'library_continue.list', 'library_entry.restore'] as const)
+  for (const operation of ['library_label.list', 'library_entry.restore'] as const) {
     expect(operationIsAdmitted(operation, ['personal_library'])).toBe(false);
+    expect(operationIsAdmitted(operation, [operation])).toBe(true);
+  }
 
   const list = { get: { operationId: 'library_pin.list' } };
   const put = { operationId: 'library_pin.put' };

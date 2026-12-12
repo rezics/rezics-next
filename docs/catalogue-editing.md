@@ -90,6 +90,12 @@ against a newer release. Public selected text comes only from an independent cur
 
 Decision: the authored visit keeps public selected-text reading independent from exact native proposal and editorial permissions; unavailable permission reads block commands while retaining safe local text.
 
+Compose lets a contributor move between the selected document and a private replacement without changing the
+return address. Preview and Review focus the next step and put the two readings side by side where space permits.
+Checking permissions in Review only rereads the existing Subject, document and operation projection. It preserves
+the review when the reader, Subject revision, property and release still match. A change retires the prepared
+statement. Submission checks again before sealing. An uncertain delivery has one retry control for the same command.
+
 ### Prepare and recover an authored contribution
 
 Authors can find their own withdrawn proposals under **Settings → Account → Withdrawn catalogue proposals**.
@@ -1178,6 +1184,27 @@ Entry and return add one descriptor capped at 2,048 query characters and UTF-8 b
 no profile read. An explicit Global choice uses the existing profile load and advice; return performs one existing
 public Subject read, with no per-field or per-assertion request.
 
+### Reading a profile and reaching a correction
+
+The [2026-10-31 comparison](research/subject-page-ia-current.md#comparative-product-evidence) shows Goodreads
+keeping prose and secondary details independently readable and Bangumi giving role-qualified credits their own
+destination. A Person reader can reach credits before a long biography. Occupations and languages sit alongside
+one another on wide screens and follow the biography on phones. Organization Works and Relations stay reachable
+before history. An inspection discloses one assertion with its ordered evidence. Escape and Return restore the
+opener while the reading remains current. The Organization history editor accepts one bounded public Organization
+return, including its Context and an admitted history locator or the connections anchor.
+
+People and Character correction pages let the reader focus named sections without changing the URL, replacing an
+evidence fragment or remounting a draft. Character identity and Work credits retain independent owners. Filtering
+applies only to the displayed window of a multi-value field. Switching fields restores the earlier preview and
+clears its hidden rows. A single assertion requires no browse mode.
+
+Each signed-in Global profile load or explicit reload can request one native operation projection for the exact
+Subject and Global Context. Guest, creation and unsupported visits make no such request. Missing or retired advice
+cannot enable submission. The command still checks current authority. With the same profile, displayed window and
+two resources fixed, unrelated grants, works and history add no Web requests. Local section movement, filtering
+and closing evidence issue no reads.
+
 The Storybook page is **Pages/Catalogue/Person and organization catalogue editor**, with base ID
 `pages-catalogue-person-and-organization-catalogue-editor`. Its `create-route`, `person-route` and
 `organization-route` stories enter the real router; `create`, `person`, `organization`, `correct-cited-fact`,
@@ -1303,6 +1330,11 @@ including specials and fractional ordinals. No season-number property or parent-
 An independently identified publication belongs in the existing AnimeRelease/publication editor. Language,
 format, files and viewing progress never manufacture an edition or transfer a work's credits to it.
 
+A correction for a single Screen fact value links to its exact control and uses the live field heading once.
+Refreshing definitions updates the label and its language without changing that target or the draft. A missing
+translation uses the localized field fallback when no display label remains. Repeated facts and nested parts
+retain their distinguishing row and part labels.
+
 Creation uses the common profile and multilingual initial-terms form. Only explicitly added rows enter the native
 `POST /v1/subjects` body; blank added rows are invalid until changed or explicitly removed. Subject targets use
 the existing picker, with released target admission. Each row reuses the shared value, qualifier and grouped-reference
@@ -1400,6 +1432,12 @@ a neighbour. The exact returned UUID is reread before offering the readable publ
 the original work. Unknown delivery retries the sealed body and key; a confirmed unread result retries only the
 read. Returning or changing language after a confirmed result cannot create another publication.
 
+The independent-identity confirmation sits with the selected grain, before the language rows. Review takes
+focus. Editing the work assertion returns focus to that exact holder and keeps evidence on every other holder.
+While the final eligibility read is pending, the reviewed values stay visible and cannot be edited or submitted
+again. A refusal leaves the review intact. Field help keeps the canonical publication return with its exact Work
+and optional validated ISBN.
+
 ### Observe current publication creation authority
 
 - Touches: one disclosed work, independently bounded definitions, one Global Context `subject.create` action observation, and existing target/suggestion readers.
@@ -1477,6 +1515,24 @@ are not definition changes. Comparison does not require the return URL, but the 
 Decision: comparison reads stay bounded to the active pointer and the two exact releases; Type directory
 search is not used. Opening, switching and closing comparison keeps the original editor return, including
 its field and statement.
+
+Keep the selected Type ID beside its meaning. Show label-prefix results and the selected Type together on
+desktop. On phones keep the result list short enough to reach the selection. During paging and prefix changes
+keep the previous rows visible and busy until the new page resolves. A different address retires local choices.
+
+### Publish a definition
+
+A publisher opens a separate visit scoped to the platform or one exact Context. The opening and imported
+preview must both admit each operation. Compare the candidate with its own editorial head. Include additions,
+changes and removals for Types and properties or extension terms, preserving full identifiers. A first extension
+has no prior extension head even when its base release is active.
+
+Publishing and activation are separate decisions. Verify the returned digest or build root before activation.
+A failed verification retries the read alone. An uncertain write retains its original command and key. A stale
+activation requires another comparison and explicit activation. A closed grant removes the file and actions.
+After activation, creating a Subject requires a deliberate Type choice and separate current creation eligibility.
+Only link to the resulting Subject after reading back its exact UUID and Type. These decisions add no scans or
+polling to the bounded import, build and point reads.
 
 ## Browser flow: music-context creation
 

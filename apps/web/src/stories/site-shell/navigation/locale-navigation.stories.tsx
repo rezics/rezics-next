@@ -161,11 +161,7 @@ const meta = {
     },
   },
   beforeEach: () => {
-    const previous = /(?:^|;\s*)rezics_locale=([^;]*)/.exec(document.cookie)?.[1];
     setLocale('en', { reload: false });
-    return () => {
-      document.cookie = `rezics_locale=${previous ?? ''}; ${previous === undefined ? 'Max-Age=0;' : ''} Path=/; SameSite=Lax`;
-    };
   },
 } satisfies Meta<typeof LocaleJourney>;
 export default meta;

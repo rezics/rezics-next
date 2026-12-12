@@ -73,6 +73,7 @@ export type CreateFormTransport = Omit<CreateTransport, 'submit'> & {
 };
 // A dropped response stream can leave the decoded reader promise pending.
 const createdReaderFrameTimeout = 10_000;
+type CreationTarget = { id: string; label?: string; labelId?: string };
 type CreateItemReview = {
   item: InitialSubject;
   fingerprint: string;
@@ -99,11 +100,13 @@ function isConnectedVisible(element: HTMLElement | null): element is HTMLElement
 function CreationCorrection({
   id,
   label,
+  labelId,
   pointer,
   locale,
 }: {
   id: string | undefined;
   label: string | undefined;
+  labelId: string | undefined;
   pointer: string;
   locale: string;
 }) {
@@ -114,7 +117,7 @@ function CreationCorrection({
     const target = id ? ref.current?.ownerDocument.getElementById(id) : undefined;
     const mapped = !!target && !!form?.contains(target);
     const available = mapped && !target.closest('[hidden]');
-    const labelledBy = mapped ? target.getAttribute('aria-labelledby')?.split(/\s+/) : undefined;
+    const labelledBy = mapped ? (labelId ?? target.getAttribute('aria-labelledby'))?.split(/\s+/) : undefined;
     const heading = mapped ? target.querySelector<HTMLElement>(':scope > legend, :scope > h2, :scope > h3') : undefined;
     const labels = mapped && 'labels' in target ? (target as HTMLInputElement).labels : undefined;
     const source = labelledBy
@@ -205,7 +208,7 @@ function CreateSubjectFormLive({
     metadata?: { ready: boolean; pending: boolean; failure: ReactNode; types: CreateType[] };
     refreshMetadata?: () => void;
     readOnlyType?: boolean;
-    control?: (pointer: string, type: string) => string | { id: string; label: string } | undefined;
+    control?: (pointer: string, type: string) => string | CreationTarget | undefined;
     errorLabel?: (id: string) => string | undefined;
     type?: string;
     intro?: string;
@@ -337,7 +340,7 @@ function CreateSubjectFormLive({
   const [genericFactsByType, setGenericFactsByType] = useState<Record<string, GenericCreateFact[]>>({});
   const [failure, setFailure] = useState<CreateFailure>();
   // Capture profile addresses at rejection, before row deletion or Type changes can shift native indices.
-  const targets = useRef(new Map<string, { id: string; label?: string }>());
+  const targets = useRef(new Map<string, CreationTarget>());
   const genericFactTargets = useRef<Record<string, string>>({});
   function reject(result: CreateFailure) {
     targets.current = new Map();
@@ -550,13 +553,16 @@ function CreateSubjectFormLive({
     invalidateReview();
   }
   const control = (pointer: string) => targets.current.get(pointer)?.id || termControl(pointer);
-  const corrections = new Map<string, { id: string | undefined; label: string | undefined; errors: Violation[] }>();
+  const corrections = new Map<
+    string,
+    { id: string | undefined; target: CreationTarget | undefined; errors: Violation[] }
+  >();
   for (const error of errors) {
     const id = control(error.pointer);
     const key = id ? `control:${id}` : `pointer:${error.pointer}`;
     const group = corrections.get(key) ?? {
       id,
-      label: targets.current.get(error.pointer)?.label,
+      target: targets.current.get(error.pointer),
       errors: [] as Violation[],
     };
     group.errors.push(error);
@@ -1398,11 +1404,12 @@ function CreateSubjectFormLive({
                   )}
                   {errors.length > 0 && (
                     <ul className="flex min-w-0 list-inside list-disc flex-col gap-2">
-                      {[...corrections].map(([key, { id, label, errors: fieldErrors }]) => (
+                      {[...corrections].map(([key, { id, target, errors: fieldErrors }]) => (
                         <li key={key}>
                           <CreationCorrection
                             id={id}
-                            label={label ?? (id ? profile?.errorLabel?.(id) : undefined)}
+                            label={target?.label ?? (id ? profile?.errorLabel?.(id) : undefined)}
+                            labelId={target?.labelId}
                             pointer={fieldErrors[0]!.pointer}
                             locale={locale}
                           />

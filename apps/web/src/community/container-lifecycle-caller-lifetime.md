@@ -21,6 +21,22 @@ the authorities. The lifetime adds no request, poll or sweep.
 
 A validated removal acknowledgement immediately marks its exact submitted reason as the saved baseline, and explicit page Leave retires every lifecycle caller before independent follow-up reads can publish, even after acknowledgement releases departure protection.
 
+## Restore from a removal receipt
+
+A manager can keep the removal receipt and private recovery link in view while deciding whether to
+restore. Show Restore directly only after the same visit's fresh read returns a removed Realm with
+restore advice. Waiting, unavailable and read-only results offer no restore command. Acknowledgement
+alone never grants it. Cancel returns focus to Restore without another read or write. Confirm uses
+the freshly read head and lifecycle version with a new request key. Refusals and conflicts still
+require refresh and explicit review before a new request.
+
+An isolated departure dialog distinguishes a draft or confirmation from a command that may already have
+applied. Stay keeps the current review or pending command. An existing page owner still coordinates
+departure for the whole page.
+
+Keep the submitted reason in a read-only disclosure through restoration in this visit. Do not fetch it
+on a new visit. A restored page link still needs its own successful destination check.
+
 ## Private Realm recovery
 
 The removal acknowledgement links to the localized recovery address for the Realm ID. The signed-in

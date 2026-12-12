@@ -156,6 +156,7 @@ const { deLocalizeUrl, localizeUrl, setLocale } = await import('../src/paraglide
 const { sessionQuery } = await import('../src/session/query');
 const { m } = await import('../src/paraglide/messages.js');
 const { myRealmsCallerForVisit, retireMyRealmsNavigation } = await import('../src/community/my-realms-lifetime');
+const { CurrentReadingOutlet } = await import('../src/shell/current-reading');
 const { Route: MyRealmsRoute } = await import('../src/routes/realms/index');
 
 function signedIn(subject = 'realm-owner', csrfToken: string | null = 'csrf-original') {
@@ -188,7 +189,7 @@ async function activateLink(link: HTMLAnchorElement, detail: number) {
 
 type Surface = Awaited<ReturnType<typeof createSurface>>;
 
-async function createSurface(options: { locale?: 'en' | 'zh-Hant'; cursor?: string } = {}) {
+async function createSurface(options: { locale?: 'en' | 'zh-Hant'; cursor?: string; readingOutlet?: boolean } = {}) {
   const locale = options.locale ?? 'en';
   await setLocale(locale, { reload: false });
   window.document.head.innerHTML = '<link rel="canonical" href="https://site.example.test/en/realms">';
@@ -198,7 +199,7 @@ async function createSurface(options: { locale?: 'en' | 'zh-Hant'; cursor?: stri
   const rootRoute = createRootRouteWithContext<{
     queryClient: QueryClient;
     credentialMode: 'anonymous' | 'session';
-  }>()({ component: Outlet });
+  }>()({ component: options.readingOutlet ? CurrentReadingOutlet : Outlet });
   const actualRoute = (
     MyRealmsRoute as unknown as {
       update(options: { id: string; path: string; getParentRoute: () => typeof rootRoute }): unknown;
@@ -208,6 +209,7 @@ async function createSurface(options: { locale?: 'en' | 'zh-Hant'; cursor?: stri
   const cursorSearch = options.cursor ? `?cursor=${encodeURIComponent(options.cursor)}` : '';
   const router = createRouter({
     routeTree: routeTree as never,
+    ...(options.readingOutlet ? { defaultPendingMs: Infinity } : {}),
     context: { queryClient: client, credentialMode: 'anonymous' },
     history: createMemoryHistory({ initialEntries: [`/${locale}/realms${cursorSearch}`] }),
     rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
@@ -786,6 +788,39 @@ async function moveInventory(surface: Surface, label: string, keyboard = false) 
   await activateLink(inventoryLink(surface, label), keyboard ? 0 : 1);
   await until(() => readCalls.length > count && surface.router.state.status === 'idle', label);
 }
+
+test('the shell keeps a sparse visit and its keyboard return path through a delayed continuation', async () => {
+  const sparse = 'opaque/sparse?keep=%2F';
+  const next = 'opaque/next?keep=%26';
+  const pending = deferred<MyRealmsPage>();
+  resetReader(async ({ cursor }) => (cursor === next ? pending.promise : { ...page('Sparse', next), realms: [] }));
+  const surface = await createSurface({ cursor: sparse, readingOutlet: true });
+  try {
+    await surface.load();
+    await surface.mount();
+    const visit = surface.host.querySelector('[data-slot="my-realms-visit"]');
+    expect(visit).not.toBeNull();
+    expect(inventoryLink(surface, m.prq_previous())).toBeUndefined();
+    await activateLink(inventoryLink(surface, m.realms_more()), 0);
+    await until(() => readCalls.length === 2, 'the pending private read');
+    expect(surface.host.querySelector('[data-slot="my-realms-visit"]')).toBe(visit);
+    expect(surface.host.querySelector('[data-route-pending]')).toBeNull();
+
+    pending.resolve(page('Second window'));
+    await until(() => surface.router.state.status === 'idle', 'the admitted continuation');
+    expect(visiblePrivateNames(surface)).toContain('Second window');
+    expect(window.document.activeElement).toBe(surface.host.querySelector('h1'));
+    const previous = inventoryLink(surface, m.prq_previous());
+    expect(new URL(previous.href).searchParams.get('cursor')).toBe(sparse);
+    await moveInventory(surface, m.prq_previous());
+    expect(surface.host.textContent).toContain(m.realm_list_details_sparse_page_empty());
+    expect(inventoryLink(surface, m.prq_previous())).toBeUndefined();
+    expect(inventoryLink(surface, m.realms_first_page()).getAttribute('href')).toBe('/en/realms');
+    expect(readCalls).toEqual([{ cursor: sparse }, { cursor: next }, { cursor: sparse }]);
+  } finally {
+    await surface.dispose();
+  }
+});
 
 test('three guarded native windows return through sparse and terminal pages, retrying exact Previous and First targets', async () => {
   const second = 'opaque/second?keep=%2F';

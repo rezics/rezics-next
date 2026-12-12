@@ -148,6 +148,11 @@ only the committed search. Native option reads also retain that executed owner. 
 old facet selections visibly and pauses facet choices until Apply; it never reads the draft scope as Global.
 Untouched empty ranges add no predicate; edited blank bounds are invalid, and Remove range stages explicit removal.
 
+A successful exact Book catalogue read covers Subjects of the requested type. When the type is released,
+Filters offers its fields immediately and reads values on demand in the existing bounded batch. The executed
+type predicate belongs to the refinement key so switching types retires the old options. Mixed results require
+their own applicability metadata, even when every visible row is a Book.
+
 Selected kind, property and value labels use human unavailable wording when the label is missing; the exact
 selection, URL and constraint remain intact and inspectable in labelled technical details. Clear-one and Clear-all,
 the existing local header authority, closed result rows, one bounded native request and SSR fences remain unchanged.
