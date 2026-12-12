@@ -27,7 +27,8 @@ test('a published discussion counts votes on distinct, same-name Characters and 
     const ids = [await character(), await character()];
     const input = {
       title: 'Favorite character',
-      boardId: board.id,
+      placeId: board.placeId,
+      kind: 'discussion',
       visibility: 'published',
       body: fromPlainText('', 'blocks'),
       licence: 'MIT',

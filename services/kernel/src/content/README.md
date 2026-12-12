@@ -2068,6 +2068,11 @@ existing Thread remains the voting and closing destination.
 
 ### Cost for the Realm poll directory
 
+A disclosure change resolves the immutable opening Post ID from one Thread key. The directory refresh reads
+that exact Post key and updates at most one poll. Indexed work stays logarithmic in relation size even for
+discussions without polls. `test/content/moderation.test.ts` grows sibling Posts at three scales.
+`test/content/community-poll-directory-http.test.ts` checks removal, restoration and Thread visibility changes.
+
 - Touches: one Realm-scoped poll-index range, current opening and Board disclosure for the bounded candidate page,
   and current Realm and platform authority.
 - Bound: one keyset page with at most 20 results and 41 raw keys. No tally, document body or earlier page is read.
