@@ -3,6 +3,7 @@ import { PageStreamHeadingContext } from './view-heading';
 import { selectedStreamDocument } from './subject-streams';
 import './subject-page-render-binding';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
+import { PlatformOverview } from './platform-overview';
 import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/index';
 import { WorkNamesEntry } from '../catalogue/work-names/entry';
 import { GameProfileEntry, gameProfileEntry } from '../catalogue/game-profile-entry';
@@ -1861,6 +1862,19 @@ export function SubjectPage({
                       {mangaReading}
                     </>
                   )}
+                  {overview &&
+                  read?.subject.type === 'rezics:Platform' &&
+                  !page.account &&
+                  !read.account &&
+                  read.subject.context === factsContext ? (
+                    <PlatformOverview
+                      subject={read.subject}
+                      related={read.related}
+                      definitions={subjectCatalogueTagDefinitions(read.subject, page.catalogue)}
+                      locale={locale}
+                      link={ContextLink}
+                    />
+                  ) : null}
                   {overview && read && !page.account && recipeReading ? (
                     <PublicationOverlayView
                       reading={{ kind: 'recipe', fields: recipeReading.fields }}

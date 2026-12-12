@@ -168,6 +168,22 @@ does not enumerate unrelated subjects, hydrate members or read historical member
 
 Admitted public containment is independently readable through the [album contents owner](../apps/web/src/features/catalogue/album-track-reader/README.md).
 
+## Browse a distribution platform
+
+An ordinary `rezics:Platform` Overview uses the current Subject read and its matching released catalogue
+metadata. The native page projection includes the platform’s operator property and incoming listing and client
+relations. The Overview links a publicly readable operator through the selected Context. It omits withheld
+operators and skips the platform section when the release pin differs.
+
+**Browse catalogue listings** opens Search with `rezics:distributedOn` set to this platform’s Subject ID.
+**Client apps** uses `rezics:clientOf`. Each link opens an independent catalogue search with its own pagination,
+empty results and recovery. A listing describes availability and makes no ownership claim.
+
+After hydration, the signed-in viewer with `copy.list` access can open My copies for this `platformId`, either
+across all statuses or with `status=owned`. The Overview reads no copies, account labels or inventory counts.
+The current session and operation admission control these links across account changes. Library authorizes
+the destination independently.
+
 ## Read a game work and its editions
 
 Decision: Comparison cards retain the native inverse-link order of the current bounded release page.
