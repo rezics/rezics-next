@@ -197,6 +197,8 @@
   "account_sign_in": "Iniciar sesión",
   "account_sign_out": "Cerrar sesión",
   "account_switch": "Cambiar de cuenta",
+  "acctdirectory_details": "Detalles de {handle}",
+  "acctdirectory_profile": "Perfil público",
   "action_cancel": "Cancelar",
   "addon_base": "Obra base",
   "addon_base_check_failed": "No se añadió el destino. Tu borrador sigue disponible. Elige otro sujeto o vuelve a intentarlo.",

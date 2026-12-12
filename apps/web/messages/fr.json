@@ -197,6 +197,8 @@
   "account_sign_in": "Se connecter",
   "account_sign_out": "Se déconnecter",
   "account_switch": "Changer de compte",
+  "acctdirectory_details": "Détails de {handle}",
+  "acctdirectory_profile": "Profil public",
   "action_cancel": "Annuler",
   "addon_base": "Œuvre de base",
   "addon_base_check_failed": "La cible n’a pas été ajoutée. Votre brouillon est toujours disponible. Choisissez un autre sujet ou réessayez.",

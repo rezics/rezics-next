@@ -197,6 +197,8 @@
   "account_sign_in": "Anmelden",
   "account_sign_out": "Abmelden",
   "account_switch": "Konto wechseln",
+  "acctdirectory_details": "Details zu {handle}",
+  "acctdirectory_profile": "Öffentliches Profil",
   "action_cancel": "Abbrechen",
   "addon_base": "Grundwerk",
   "addon_base_check_failed": "Das Ziel wurde nicht hinzugefügt. Dein Entwurf ist noch verfügbar. Wähle ein anderes Subjekt oder versuche es erneut.",
