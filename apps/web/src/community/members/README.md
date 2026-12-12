@@ -54,7 +54,8 @@ Returning restores keyboard focus to the still-current account button, otherwise
 
 Refresh account rechecks the ready selection's membership and action advice at the same roster coordinate.
 It uses the original selection address without a command intent. An entered absence can become a current
-membership. A row selection stays bound to its original interval. Refresh and Retry focus the inspection
+membership, including after a temporary failure and an explicit retry of that read.
+A row selection stays bound to its original interval. Refresh and Retry focus the inspection
 heading. If readback removes the inspection, focus returns to the roster heading unless the reader moved away.
 
 Disable Refresh account while an addition, removal or ban has a draft, open review, pending read or command,

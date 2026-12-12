@@ -300,6 +300,23 @@ test('selected episode changes retire stale inspection while explicit add readba
   expect(selectedReads).toBe(2);
   stopReadback();
 
+  let absentReads = 0;
+  const delayed = new RealmMembersVisit('realm', {
+    pageBound: 20,
+    readPage: async () => ({ kind: 'ready', page: page([]) }),
+    readSelected: async () => {
+      if (++absentReads === 1) return selected('none', 'absence-episode');
+      return absentReads === 2 ? { kind: 'unavailable' } : selected('current', 'new-member-episode');
+    },
+  });
+  const stopDelayed = delayed.connect();
+  await settle();
+  await delayed.inspectAccount('entered-account');
+  await delayed.refreshSelected();
+  await delayed.retrySelected();
+  expect(delayed.snapshot().selection?.read).toMatchObject({ kind: 'ready', membershipInterval: 'new-member-episode' });
+  stopDelayed();
+
   let attempts = 0;
   const retry = new RealmMembersVisit('realm', {
     pageBound: 20,
