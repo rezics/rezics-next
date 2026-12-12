@@ -23,9 +23,12 @@ export type AuthorErasureBrowserVisit = {
   current: () => boolean;
 };
 
+// The locale resolver itself may be replaced while a transport is in flight.
+const readLocale = () => getLocale();
+
 /** The application session host supplies navigation; isolated mounts keep browser observation. */
 export function useAuthorErasureBrowserVisit(scope = ''): AuthorErasureBrowserVisit {
-  return useReaderVisit(scope, getLocale(), getLocale);
+  return useReaderVisit(scope, readLocale(), readLocale);
 }
 
 export function authorErasureSessionIsReady(

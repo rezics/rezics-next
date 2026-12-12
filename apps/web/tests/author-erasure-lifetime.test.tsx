@@ -462,12 +462,38 @@ test('browser away/back retires a queued entry import and a progress read withou
   });
 });
 
-for (const departure of ['client', 'locale'] as const) {
+test('current accepted author erasure navigates once to the exact operation in the active locale', async () => {
+  await withUi(async (ui) => {
+    const { getLocale } = await import('../src/paraglide/runtime.js');
+    ui.setSession({ state: 'signed-in', subject: authorA, csrfToken: 'csrf-a' });
+    const destinations: string[] = [];
+    ui.window.location.assign = (url) => {
+      destinations.push(String(url));
+    };
+    await ui.render(
+      createElement(ui.AuthorErasureEntry, {
+        threadId: threadA,
+        viewerId: authorA,
+        admission: { kind: 'current', authorId: authorA, mayErase: true },
+        send: async () => ({ kind: 'accepted', operationId: operationA }),
+      }),
+    );
+    await ui.click(ui.m.author_erasure_action());
+    await ui.confirm();
+    await ui.click(ui.m.author_erasure_confirm());
+    const destination = `/${getLocale()}/operations/${operationA}`;
+    expect(destinations).toEqual([destination]);
+    expect(ui.host.querySelector('a')?.getAttribute('href')).toBe(destination);
+  });
+});
+
+for (const departure of ['client', 'locale', 'locale resolver'] as const) {
   test(`${departure} departure retires sent entry results and preserves unavailable recovery`, async () => {
     await withUi(async (ui) => {
       const owner = { state: 'signed-in' as const, subject: authorA, csrfToken: 'csrf-a' };
       ui.setSession(owner);
       const result = gate<ErasureEnqueue>();
+      let sends = 0;
       const destinations: string[] = [];
       ui.window.location.assign = (url) => {
         destinations.push(String(url));
@@ -476,10 +502,17 @@ for (const departure of ['client', 'locale'] as const) {
         threadId: threadA,
         viewerId: authorA,
         admission: { kind: 'current', authorId: authorA, mayErase: true },
-        send: async () => result.promise,
+        send: async () => {
+          sends += 1;
+          return result.promise;
+        },
       });
       const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
       const originalLocale = getLocale;
+      let locale = getLocale();
+      const replacement = locale === 'fr' ? 'en' : 'fr';
+      if (departure === 'locale') overwriteGetLocale(() => locale);
+      const rerender = () => ui.render(createElement(ui.AuthorErasureEntry, entry.props));
       const otherClient = ui.newClient();
       try {
         await ui.render(entry);
@@ -489,13 +522,29 @@ for (const departure of ['client', 'locale'] as const) {
         if (departure === 'client') {
           otherClient.setQueryData(['session'], owner);
           await ui.renderWithClient(otherClient, entry);
-        } else overwriteGetLocale(() => (originalLocale() === 'fr' ? 'en' : 'fr'));
+        } else if (departure === 'locale') {
+          locale = replacement;
+          await rerender();
+        } else {
+          // A new resolver can take effect before the host has rendered its new language.
+          overwriteGetLocale(() => replacement);
+        }
         result.resolve({ kind: 'accepted', operationId: operationA });
         await ui.flush();
         expect(destinations).toEqual([]);
+        if (departure === 'locale resolver') await rerender();
+        expect(ui.host.querySelector('a[href*="/operations/"]')).toBeNull();
         expect(ui.host.textContent).not.toContain(operationA);
         expect(ui.host.textContent).toContain(ui.m.author_erasure_uncertain());
         expect(ui.button(ui.m.author_erasure_retry()).disabled).toBe(true);
+        if (departure !== 'client') {
+          overwriteGetLocale(originalLocale);
+          await rerender();
+          expect(ui.button(ui.m.author_erasure_retry()).disabled).toBe(true);
+          await ui.click(ui.m.author_erasure_retry());
+          expect(destinations).toEqual([]);
+        }
+        expect(sends).toBe(1);
       } finally {
         overwriteGetLocale(originalLocale);
         await ui.render(null);
@@ -552,7 +601,7 @@ test('operation initial, reader and session source replacements withhold prior p
     sourceCurrentRead.resolve({ kind: 'available', operation: operation(operationA, authorA, 83377) });
     await ui.flush();
     expect(ui.host.textContent).toContain('83377');
-    otherClient.clear();
+    await act(async () => otherClient.clear());
   });
 });
 
