@@ -54,10 +54,14 @@ import { decodeCursor, encodeCursor, type CursorKey } from '../tokens/cursor.ts'
 import type { KeyRing } from '../tokens/seal.ts';
 import type { SessionComponent } from '../tokens/session.ts';
 import type { AccessCheck } from '../request/access.ts';
-import { SubjectNotFoundError } from './contract/subject-errors.ts';
+import {
+  SubjectNotFoundError,
+  SubjectProjectionPreparingError,
+  SubjectRedirectError,
+} from './contract/subject-errors.ts';
+import { contextAccess } from './context-access-port.ts';
 import { moveMergePage } from './merge-moves.ts';
 import readLinkRedirects from './read-link-redirects.sql';
-import { SubjectRedirectError } from './contract/subject-errors.ts';
 import { accountAgentsForSubjects } from './agents.ts';
 import {
   LINK_KEYS_CHANGED,
@@ -1425,10 +1429,29 @@ export function linkProjection(
   };
 }
 
-async function requireRelationContextDefaults(client: PoolClient, context: string): Promise<ContextRecord['defaults']> {
+/** Keep the receiver decision behind Subject authorization and redirects, even when the
+ * Context owner observed both on the same snapshot. Each closing read observes them again. */
+async function relationContext(
+  client: PoolClient,
+  context: string,
+  range: RelationRange,
+): Promise<{ defaults: ContextRecord['defaults']; assertReady?: () => Promise<void> }> {
+  if (context === GLOBAL_CONTEXT) return { defaults: {} };
+  const read = contextAccess().readRelationContext;
+  if (read) {
+    const proof = await read(client, context, range);
+    if (!proof) throw new SubjectNotFoundError();
+    if (!proof.pending) return { defaults: proof.defaults };
+    return {
+      defaults: proof.defaults,
+      assertReady() {
+        throw new SubjectProjectionPreparingError('subject', 'initial', 'context-relation-publication');
+      },
+    };
+  }
   const defaults = await readContextDefaultsSnapshot(client, context);
   if (defaults === null) throw new SubjectNotFoundError();
-  return defaults;
+  return { defaults, assertReady: () => requireRelationRanges(client, [range]) };
 }
 
 /** Current selected statements, keyed across source homes and never copied from link projections. */
@@ -1445,8 +1468,8 @@ async function currentRelationStatements(
   const rows = (await withReadTransaction(
     pool,
     async (client) => {
-      const defaults = await requireRelationContextDefaults(client, context);
-      if (context !== GLOBAL_CONTEXT) await requireRelationRanges(client, [range]);
+      const { defaults, assertReady } = await relationContext(client, context, range);
+      if (assertReady) await assertReady();
       if (entries.length === 0) return [];
       // Bind every addressed source home on one snapshot before probing current native facts.
       await partitionReadClients(client, [...homes]);
@@ -1739,11 +1762,11 @@ export async function listSubjectLinks(
     }>(
       pool,
       async (client) => {
-        const defaults = await requireRelationContextDefaults(client, context);
+        const { defaults, assertReady } = await relationContext(client, context, range);
         const identity = await readAuthorizedSubjectIdentity(pool, client, route, options.subject, authorize);
         if (!identity) throw new SubjectNotFoundError();
         if (identity.redirect) throw new SubjectRedirectError(options.subject, identity.redirect);
-        if (context !== GLOBAL_CONTEXT) await requireRelationRanges(client, [range]);
+        if (assertReady) await assertReady();
         if (cursor && cursor.epoch !== identity.epoch) throw new PageCursorError('stale');
         const caughtUp =
           coverage === 'scope' ? !!(await readRelatedLinkCoverage(client, options.seen, options.subject)) : coverage;
@@ -2170,11 +2193,11 @@ export async function listSubjectRelations(
   const page = await withReadTransaction<SubjectRelationsPage>(
     pool,
     async (client) => {
-      const defaults = await requireRelationContextDefaults(client, context);
+      const { defaults, assertReady } = await relationContext(client, context, range);
       const identity = await readAuthorizedSubjectIdentity(pool, client, route, options.subject, authorize);
       if (!identity) throw new SubjectNotFoundError();
       if (identity.redirect) throw new SubjectRedirectError(options.subject, identity.redirect);
-      if (context !== GLOBAL_CONTEXT) await requireRelationRanges(client, [range]);
+      if (assertReady) await assertReady();
       if (cursor && cursor.epoch !== identity.epoch) throw new PageCursorError('stale');
       const caughtUp =
         coverage === 'scope' ? !!(await readRelatedLinkCoverage(client, options.seen, options.subject)) : coverage;

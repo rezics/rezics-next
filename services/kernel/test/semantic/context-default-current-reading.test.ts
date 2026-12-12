@@ -39,7 +39,9 @@ import {
   type RelationPublicationAttempt,
   type RepairProjectedRelation,
 } from '../../src/semantic/relation-publication.ts';
-import { settleRelationReceiver } from '../../src/semantic/relation-receiver-coverage.ts';
+import { contextAccess } from '../../src/semantic/context-access-port.ts';
+import { readContextDefaultsSnapshot } from '../../src/semantic/context.ts';
+import { pendingRelationRanges, settleRelationReceiver } from '../../src/semantic/relation-receiver-coverage.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { prepareRecordPurgeAuthority } from '../../src/semantic/record-purge-authority.ts';
 import { readSemanticRecordSourceSet } from '../../src/semantic/record-source-set.ts';
@@ -279,6 +281,19 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   const outward = { route, subject, property, inbound: false };
   const inward = { route: routeOf(target)!, subject: target, property, inbound: true };
   const ranges = [outward, inward];
+  const readProof = contextAccess().readRelationContext!;
+  async function compareContextReads() {
+    await withConnection(f.pool, async (client) => {
+      for (const id of [inherited.id, suppressed.id]) {
+        const defaults = await readContextDefaultsSnapshot(client, id);
+        expect(defaults).not.toBeNull();
+        for (const range of [outward, inward, { ...inward, property: null }, { ...outward, property: 'schema:name' }]) {
+          const pending = (await pendingRelationRanges(client, [range])).length > 0;
+          expect(await readProof(client, id, range)).toEqual({ defaults, pending });
+        }
+      }
+    });
+  }
   const homes = new Set(ranges.map((range) => partitionOf(range.route))).size;
   const progress = { type: RELATION_PUBLICATION_PROGRESS, data: { partition, publication_id: origin.id } };
   const sourceWrite = (body: (tx: CommandTransaction) => Promise<boolean>) =>
@@ -312,11 +327,13 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   for (let page = 0; page < homes; page++)
     expect(await deliverRelationPublicationPage(f.pool, secondAttempt, 'arm')).toBe('delivered');
   expect(await sourceWrite((tx) => advanceRelationPublication(tx, secondAttempt, 'armed'))).toBe(true);
+  await compareContextReads();
   expect(await sourceWrite((tx) => checkpointRelationPublication(tx, firstAttempt, null, suppressed.id))).toBe(false);
   expect(await sourceWrite((tx) => checkpointRelationPublication(tx, secondAttempt, null, suppressed.id))).toBe(false);
   expect(await sourceWrite((tx) => advanceRelationPublication(tx, secondAttempt, 'settling'))).toBe(false);
   await f.caughtUp(subject);
   expect(await readRelationPublication(f.admin, origin)).toMatchObject({ generation: 2, phase: 'complete' });
+  await compareContextReads();
   expect(await readNextRelationPublication(f.admin, partition)).toBeNull();
 
   // Public readers recheck defaults. Inspect the sparse layer as well, so that rechecking cannot mask a bad delta.
@@ -390,6 +407,12 @@ test('persisted Context defaults agree across correction readings and rebuilt re
       routeOf(f.accounts.owner),
       f.accounts.owner,
     ]);
+  }
+  try {
+    await fenceOwner(true);
+    expect(await readProof(f.admin, suppressed.id, inward)).toBeNull();
+  } finally {
+    await fenceOwner(false);
   }
   for (const context of [inherited.id, suppressed.id]) {
     for (const read of [listSubjectRelations, listSubjectLinks]) {
