@@ -13,6 +13,8 @@ import {
   type HostedPublicationPointInput,
 } from './hosted-publication-point-selection.ts';
 import { validateHostedChapterAttachments } from './hosted-chapters-attachments.ts';
+import { prepareHostedChapterLanguageRows, type HostedLanguageSnapshotRow } from './hosted-chapter-languages.ts';
+import { HOSTED_PLACEMENT_LIMIT } from './hosted-chapters-limits.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import type { HostedDependencies } from './hosted-chapters-model.ts';
 import { validateHostedTarget } from './hosted-target.ts';
@@ -23,6 +25,7 @@ export type HostedPointPreparationContext = Readonly<{ actor: Actor; deadline: n
 export type HostedPublicationPointPreparation = Readonly<{
   selection: HostedPointSelection;
   disclosureEligibility: HostedPointDisclosureEligibility;
+  languageRows: readonly HostedLanguageSnapshotRow[] | null;
   /** Run in the command finalizer before receipt and outbox writes. */
   final(client: AccessClient): Promise<void>;
 }>;
@@ -71,7 +74,17 @@ export async function prepareHostedPublicationPoint(
     throw new RevisionPreconditionError();
 
   const selection = await selectHostedPublicationPoint(reads, operation);
-  await validateHostedChapterAttachments(deps, selection.changedPlacements, context, catalogueId);
+  const languages = await prepareHostedChapterLanguageRows(
+    deps,
+    catalogueId,
+    selection.changedPlacements,
+    context,
+    HOSTED_PLACEMENT_LIMIT,
+  );
+  // The point commits the entire namespace. Its alternatives need the same
+  // current consent and commit-time authority checks as the canonical text.
+  const selected = [...selection.changedPlacements, ...languages.placements];
+  await validateHostedChapterAttachments(deps, selected, context, catalogueId);
 
   const catalogueOpening = (
     await snapshot(deps, catalogueId, context, (client) =>
@@ -79,7 +92,7 @@ export async function prepareHostedPublicationPoint(
     )
   ).value;
   if (!catalogueOpening) throw new ContentNotFoundError();
-  const changedTargets = selection.changedPlacements.flatMap((placement) =>
+  const changedTargets = selected.flatMap((placement) =>
     placement.kind === 'chapter' ? [placement.target] : [],
   );
   const disclosureEligibility = await prepareHostedPointDisclosureEligibility(
@@ -93,6 +106,11 @@ export async function prepareHostedPublicationPoint(
 
   return {
     selection,
+    languageRows: selection.changedPlacements.some(
+      (placement) => placement.kind === 'chapter' && placement.bodyLanguages !== undefined,
+    )
+      ? languages.rows
+      : null,
     disclosureEligibility,
     async final(client) {
       if (!(await disclosureEligibility.final(client))) throw new ContentNotFoundError();

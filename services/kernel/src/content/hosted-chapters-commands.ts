@@ -165,13 +165,7 @@ export async function prepareHostedPublicationPointCommand(
   };
   const base = hostedCatalogueAuthorization(deps, actor, initial.thread_id, catalogueId, context);
   const namespaceId = newId(route);
-  const preparedByTime = new WeakMap<
-    AuthoritativeTime,
-    HostedPublicationPointPreparation & {
-      releaseEvidence: ReleaseEvidence | null;
-      languageRows: readonly HostedLanguageSnapshotRow[] | null;
-    }
-  >();
+  const preparedByTime = new WeakMap<AuthoritativeTime, HostedPublicationPointPreparation>();
   const authorization: CommandAuthorization = {
     ...base,
     async prepare(attempt) {
@@ -179,30 +173,6 @@ export async function prepareHostedPublicationPointCommand(
         actor,
         deadline: context.deadline,
       });
-      const languages = await prepareHostedChapterLanguageRows(
-        deps,
-        catalogueId,
-        prepared.selection.changedPlacements,
-        { actor, deadline: context.deadline },
-        HOSTED_PLACEMENT_LIMIT,
-      );
-      await validateHostedChapterAttachments(
-        deps,
-        languages.placements,
-        { actor, deadline: context.deadline },
-        catalogueId,
-      );
-      const releaseEvidence = languages.rows.length
-        ? await prepareHostedChapterReleases(
-            deps,
-            catalogueId,
-            initial.thread_id,
-            namespaceId,
-            [],
-            languages.rows,
-            context.deadline,
-          )
-        : null;
       // Mint current write authority after selection and foreign attachment reads.
       const evidence = await base.prepare!(attempt);
       const frozen = new Map(
@@ -223,16 +193,7 @@ export async function prepareHostedPublicationPointCommand(
               draftChapter: frozen.get(prepared.selection.draftChapter.occurrenceId) ?? prepared.selection.draftChapter,
               changedPlacements: [...frozen.values()],
             };
-      preparedByTime.set(attempt.time, {
-        ...prepared,
-        selection,
-        releaseEvidence,
-        languageRows: prepared.selection.changedPlacements.some(
-          (placement) => placement.kind === 'chapter' && placement.bodyLanguages !== undefined,
-        )
-          ? languages.rows
-          : null,
-      });
+      preparedByTime.set(attempt.time, { ...prepared, selection });
       return evidence;
     },
   };
@@ -305,7 +266,7 @@ export async function publishHostedPublicationPoint(
               ]
             : [],
         ),
-        ...((await prepared.releaseEvidence?.(tx)) ?? []),
+        ...(prepared.languageRows ?? []),
       ];
       try {
         await commitHostedVersionPublicationPoint(tx, {
