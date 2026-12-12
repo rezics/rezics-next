@@ -48,7 +48,7 @@ type Display = ShelfDisplay;
 
 const shelfRecoveryAction = buttonVariants({
   variant: 'outline',
-  className: 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9',
+  className: 'ui-control',
 });
 
 /** A failed shortcut read can be retried without replacing shelf rows, pins or the current window. */
@@ -114,7 +114,7 @@ function ShelfCollectionRecovery({
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
+        className="ui-control"
         aria-describedby={noticeId}
         aria-disabled={loading}
         onClick={(event) => void retry(event.currentTarget)}
@@ -141,7 +141,7 @@ function LabelShelfWindowActions({ links }: { links: LabelShelfWindowLinks }) {
         <a
           href={links.previous.href}
           onClick={links.previous.onClick}
-          className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}
+          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
         >
           {m.library_label_previous_page()}
         </a>
@@ -150,7 +150,7 @@ function LabelShelfWindowActions({ links }: { links: LabelShelfWindowLinks }) {
         <a
           href={links.first.href}
           onClick={links.first.onClick}
-          className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}
+          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
         >
           {m.library_label_first_page()}
         </a>
@@ -159,7 +159,7 @@ function LabelShelfWindowActions({ links }: { links: LabelShelfWindowLinks }) {
         <a
           href={links.next.href}
           onClick={links.next.onClick}
-          className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}
+          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
         >
           {m.library_more()}
         </a>
@@ -168,7 +168,7 @@ function LabelShelfWindowActions({ links }: { links: LabelShelfWindowLinks }) {
         <a
           href={links.retry.href}
           onClick={links.retry.onClick}
-          className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}
+          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
         >
           {m.library_label_retry_page()}
         </a>
@@ -313,7 +313,7 @@ export function PersonalLibraryPage({
             }
           />
           {offerDiscovery ? null : (
-            <a href={`/${locale}/search`} className={buttonVariants()}>
+            <a href={`/${locale}/search`} className={buttonVariants({ className: 'ui-control' })}>
               {m.library_browse()}
             </a>
           )}
@@ -370,12 +370,12 @@ export function PersonalLibraryPage({
               {!showFilterRecovery && (page.type || page.state) ? (
                 <div className="flex flex-wrap gap-3 text-sm" data-shelf-selected-filters>
                   {page.type ? (
-                    <a href={clearTypeHref} className="min-h-11 content-center underline underline-offset-4 sm:min-h-9">
+                    <a href={clearTypeHref} className="ui-control content-center underline underline-offset-4">
                       {m.library_type_clear()}
                     </a>
                   ) : null}
                   {page.state ? (
-                    <a href={clearStateHref} className="min-h-11 content-center underline underline-offset-4 sm:min-h-9">
+                    <a href={clearStateHref} className="ui-control content-center underline underline-offset-4">
                       {m.library_clear_state()}
                     </a>
                   ) : null}
@@ -749,7 +749,7 @@ export function LabelShelfPage({
             <input type="hidden" name="idempotencyKey" value={page.undoKey} />
             <input type="hidden" name="revision" value={page.undo.revision} />
             <input type="hidden" name="csrf_token" value={page.csrfToken ?? ''} />
-            <Button type="submit" variant="outline" size="sm">
+            <Button className="ui-control-sm" type="submit" variant="outline" size="sm">
               {m.library_subject_label_undo()}
             </Button>
           </form>

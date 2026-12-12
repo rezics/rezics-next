@@ -8,7 +8,7 @@ import { PageHeading } from '../../shell/page-heading';
 import type { FollowingKind } from '../following-kind-navigation/address';
 import type { FollowingMovement, FollowingWindow } from '../following-kind-navigation/window-history';
 
-const filterClass = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
+const filterClass = 'ui-control';
 
 /** Presentation frame for the admitted directory and its one current selection. */
 export function FollowingWorkspace({

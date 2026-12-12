@@ -9,7 +9,7 @@ import { LibraryTitle } from './title';
 
 export type EntryFormContext = { locale: string; csrfToken?: string | null; returnTo?: string };
 
-const entryActionClassName = 'h-auto min-h-6 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const entryActionClassName = 'ui-control-sm';
 
 // Document responses have already checked this operation against the native exposure response.
 function EntryOperation({
@@ -195,7 +195,7 @@ export function EntryFormPage({
       <a
         className={cn(
           buttonVariants({ variant: 'link', size: 'sm' }),
-          'h-auto min-h-6 max-w-full whitespace-normal px-0 [overflow-wrap:anywhere]',
+          'ui-control-sm px-0',
         )}
         href={returnTo}
       >

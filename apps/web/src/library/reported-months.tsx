@@ -12,7 +12,7 @@ export function monthName(month: number) {
 }
 
 export const monthLink =
-  'inline-flex min-h-11 max-w-full items-center rounded-sm py-1 text-start font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=page]:underline';
+  'ui-control inline-flex items-center rounded-sm py-1 text-start font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=page]:underline';
 
 /** The bars compare the twelve supplied months. Year-only dates have no place on that scale. */
 export function ReportedMonths({

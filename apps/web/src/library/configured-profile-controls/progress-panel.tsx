@@ -30,9 +30,9 @@ import { progressFailureMessage, progressView } from '../progress-label';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 
-const target = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const target = 'ui-control';
 const button = `shrink-0`;
-const quiet = `shrink-0`;
+const quiet = 'ui-control shrink-0';
 type StartResult = ProgressStarted | ProgressFailure;
 type RecordResult = ProgressRecorded | ProgressFailure;
 const startSender = startProgressSession as GuardedSender<ProgressStartInput, StartResult>;

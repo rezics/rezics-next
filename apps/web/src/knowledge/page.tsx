@@ -169,7 +169,7 @@ function BlockCitation({
           </label>
           <NativeSelect
             id={selectId}
-            className="w-full max-w-full [&_select]:min-h-11"
+            className="w-full max-w-full"
             value={selected}
             onChange={(event) => setSelected(event.currentTarget.value)}
           >

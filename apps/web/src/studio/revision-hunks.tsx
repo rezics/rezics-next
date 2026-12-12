@@ -80,7 +80,7 @@ export function RevisionHunks({
             </div>
           </div>
           <div className="studio-action-row">
-            <Button type="button" disabled={blocked} onClick={() => onApply(selected.id)}>
+            <Button className="ui-control" type="button" disabled={blocked} onClick={() => onApply(selected.id)}>
               {m.studio_revision_block_apply({}, options)}
             </Button>
           </div>

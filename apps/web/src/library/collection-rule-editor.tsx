@@ -133,7 +133,7 @@ function Choice({
           type="button"
           variant="outline"
           size="sm"
-          className="whitespace-normal"
+          className="ui-control-sm"
           aria-label={`${m.library_subject_clear()} · ${label}`}
           onClick={() => onChange([])}
         >
@@ -480,7 +480,7 @@ function RuleLifetime({
     <LibraryPageStatus title={collectionId ? m.library_rule_edit() : m.library_rule_new()}>
       <div role="alert" className="space-y-3">
         <p>{current.state === 'unavailable' ? m.library_rule_unavailable() : m.library_rule_denied()}</p>
-        <Button type="button" disabled={!authorized || work.pending} onClick={() => void retry()}>
+        <Button className="ui-control" type="button" disabled={!authorized || work.pending} onClick={() => void retry()}>
           {m.library_follow_retry()}
         </Button>
       </div>
@@ -826,7 +826,7 @@ function RuleForm({
       <LibraryPageStatus title={base.state === 'new' ? m.library_rule_new() : m.library_rule_edit()}>
         <div role="alert" className="space-y-3">
           <p>{m.library_rule_denied()}</p>
-          <Button type="button" disabled={!ownerCurrent() || pending} onClick={() => void refresh()}>
+          <Button className="ui-control" type="button" disabled={!ownerCurrent() || pending} onClick={() => void refresh()}>
             {m.library_collection_reload()}
           </Button>
         </div>
@@ -1014,6 +1014,7 @@ function RuleForm({
                           )}
                           <div className="flex flex-wrap gap-2">
                             <Button
+                              className="ui-control"
                               type="button"
                               variant="outline"
                               disabled={!prefix.ok}
@@ -1026,6 +1027,7 @@ function RuleForm({
                               choiceContext.current.q === prefix.query &&
                               choiceContext.current.generation === choiceAddress.current.generation && (
                                 <Button
+                                  className="ui-control"
                                   type="button"
                                   variant="outline"
                                   onClick={() => void labelPage(choices.labels.next!, labelContext)}
@@ -1134,6 +1136,7 @@ function RuleForm({
                     {m.library_rule_review_current_prompt()}
                   </h2>
                   <Button
+                    className="ui-control"
                     ref={currentReviewOpener}
                     type="button"
                     variant="outline"

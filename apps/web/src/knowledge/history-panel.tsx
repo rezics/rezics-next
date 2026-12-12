@@ -463,7 +463,7 @@ export function KnowledgeHistoryPanel({
                         <SelectTrigger
                           id={selectId}
                           aria-describedby={historyIntroId}
-                          className="h-auto min-h-7 w-full min-w-0 whitespace-normal text-start [overflow-wrap:anywhere] *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:whitespace-normal"
+                          className="h-auto  w-full min-w-0 whitespace-normal text-start [overflow-wrap:anywhere] *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:whitespace-normal"
                           disabled={pending || !page}
                         >
                           <SelectValue placeholder={m.knowledge_private_revision({}, options)} />

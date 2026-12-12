@@ -171,7 +171,7 @@ export function HostedDraftPointEntry(props: Props) {
       <div className="studio-workspace studio-stack" role="alert">
         <p>{m.studio_point_recovery({}, { locale })}</p>
         <div className="studio-action-row">
-          <Button type="button" onClick={() => setRetry((value) => value + 1)}>
+          <Button className="ui-control" type="button" onClick={() => setRetry((value) => value + 1)}>
             {m.studio_point_refresh({}, { locale })}
           </Button>
         </div>
@@ -225,7 +225,7 @@ function ChapterLocation({
   return (
     <section className="studio-stack mx-auto w-full max-w-4xl px-4 pt-4" aria-busy={result === 'loading'}>
       <div className="studio-action-row">
-        <Button type="button" variant="outline" disabled={result === 'loading'} onClick={() => void locate()}>
+        <Button className="ui-control" type="button" variant="outline" disabled={result === 'loading'} onClick={() => void locate()}>
           {m.arc_point_find_chapter({}, options)}
         </Button>
       </div>
@@ -239,6 +239,7 @@ function ChapterLocation({
           {onOpen ? (
             <div className="studio-action-row">
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 onClick={(event) => onOpen(result.occurrenceId, event.currentTarget)}
@@ -246,6 +247,7 @@ function ChapterLocation({
                 {m.studio_book_edit_chapter({ title: result.title }, options)}
               </Button>
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 aria-pressed={moveId === result.occurrenceId}

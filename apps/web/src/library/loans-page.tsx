@@ -160,7 +160,7 @@ export function LoansPage({
             to="/library/loans"
             search={loansFirstSearch(address, 'open')}
             aria-current={address.filter === 'open' ? 'page' : undefined}
-            className="inline-flex min-h-11 items-center border-b-2 border-transparent text-muted-foreground hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
+            className="ui-control inline-flex items-center border-b-2 border-transparent text-muted-foreground hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
             onClick={(event) => {
               if (!originating.isCurrent('copy.list')) event.preventDefault();
             }}
@@ -171,7 +171,7 @@ export function LoansPage({
             to="/library/loans"
             search={loansFirstSearch(address, 'history')}
             aria-current={address.filter === 'history' ? 'page' : undefined}
-            className="inline-flex min-h-11 items-center border-b-2 border-transparent text-muted-foreground hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
+            className="ui-control inline-flex items-center border-b-2 border-transparent text-muted-foreground hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
             onClick={(event) => {
               if (!originating.isCurrent('copy.list')) event.preventDefault();
             }}
@@ -208,7 +208,7 @@ export function LoansPage({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
+          className="ui-control"
           disabled={!current}
           onClick={(event) => refreshCurrent(event.currentTarget)}
         >
@@ -224,10 +224,11 @@ export function LoansPage({
                 <LoanFacts loan={item.loan} today={page.boundary?.today ?? null} />
                 <div className="flex min-w-0 flex-wrap gap-2 @min-[44rem]/loans:justify-end">
                   <Button
+                    size="sm"
                     ref={returnId === item.loan.id ? returnTrigger : undefined}
                     type="button"
                     variant={selected?.item === item && selected.expanded ? 'secondary' : 'outline'}
-                    className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
+                    className="ui-control-sm"
                     aria-expanded={selected?.item === item && selected.expanded}
                     aria-describedby={`${listId}-identity-${index}`}
                     aria-controls={selected?.item === item ? listId : undefined}
@@ -245,7 +246,7 @@ export function LoansPage({
                         params={{ id: item.loan.copyId }}
                         search={copyReturnSearch}
                         preload={false}
-                        className="inline-flex min-h-11 max-w-full items-center sm:min-h-9 text-sm font-medium text-primary underline-offset-4 hover:underline"
+                        className="ui-control-sm inline-flex items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
                         onClick={guardCopyLink}
                         onAuxClick={guardCopyLink}
                         onContextMenu={guardCopyLink}
@@ -347,7 +348,7 @@ function LoanFilterForm({ address, isCurrent }: { address: LoansAddress; isCurre
         />
       ) : null}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <Button type="submit" variant="outline" disabled={!current}>
+        <Button className="ui-control" type="submit" variant="outline" disabled={!current}>
           {m.collection_filter_apply()}
         </Button>
         {address.direction || address.dueThrough ? (
@@ -419,7 +420,7 @@ function SelectedLoan({
               params={{ id: item.loan.id }}
               search={loansReadQuery(address)}
               preload={false}
-              className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4"
+              className="ui-control inline-flex items-center text-sm text-primary underline underline-offset-4"
               onClick={guardLoanLink}
               onAuxClick={guardLoanLink}
               onContextMenu={guardLoanLink}
@@ -430,7 +431,7 @@ function SelectedLoan({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-9 max-w-full whitespace-normal"
+            className="ui-control"
             onClick={onClose}
           >
             {m.library_loans_close()}

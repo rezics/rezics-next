@@ -85,7 +85,7 @@ export function ManuscriptSubjects({ subjectIds, locale, current, disabled = fal
           <Button
             type="button"
             variant="outline"
-            className="h-auto max-w-full whitespace-normal"
+            className="ui-control"
             disabled={disabled}
             aria-expanded={offset !== undefined}
             onClick={() => {
@@ -130,6 +130,7 @@ export function ManuscriptSubjects({ subjectIds, locale, current, disabled = fal
               <div className="studio-action-row">
                 {offset > 0 ? (
                   <Button
+                    className="ui-control"
                     type="button"
                     variant="outline"
                     disabled={disabled}
@@ -139,12 +140,13 @@ export function ManuscriptSubjects({ subjectIds, locale, current, disabled = fal
                   </Button>
                 ) : null}
                 {page.some((id) => !labels.has(id)) ? (
-                  <Button type="button" variant="outline" disabled={disabled} onClick={() => void load(offset)}>
+                  <Button className="ui-control" type="button" variant="outline" disabled={disabled} onClick={() => void load(offset)}>
                     {m.studio_workspace_retry({}, options)}
                   </Button>
                 ) : null}
                 {offset + page.length < subjectIds.length ? (
                   <Button
+                    className="ui-control"
                     type="button"
                     variant="outline"
                     disabled={disabled}

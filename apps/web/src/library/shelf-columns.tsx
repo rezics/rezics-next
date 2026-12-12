@@ -40,7 +40,7 @@ export function ShelfColumnsControl({
       title={m.library_columns()}
       backLabel={m.library_menu_back()}
       trigger={
-        <Button type="button" variant="outline" size="sm" disabled={disabled}>
+        <Button className="ui-control-sm" type="button" variant="outline" size="sm" disabled={disabled}>
           {m.library_columns()}
         </Button>
       }
@@ -76,7 +76,7 @@ export function ShelfColumnsControl({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-auto min-h-6 whitespace-normal"
+            className="ui-control-sm"
             onClick={() => change(undefined)}
           >
             {m.library_columns_reset()}

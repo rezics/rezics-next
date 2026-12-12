@@ -48,7 +48,7 @@ function PublishedLogBack({
       href={href}
       className={cn(
         buttonVariants({ variant: 'link', size: 'sm' }),
-        'h-auto min-h-11 max-w-full whitespace-normal px-0',
+        'ui-control-sm px-0',
       )}
       onClick={(event) => logsReturnBackClick(event, logId, locale, sessionSubject ?? null)}
     >
@@ -545,7 +545,7 @@ export function PublishedLogPageView({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+                  className="ui-control-sm text-start"
                   onClick={(event) => {
                     if (isCurrent('remove')) {
                       const origin = originPresentation(originating);
@@ -571,7 +571,7 @@ export function PublishedLogPageView({
                     type="button"
                     variant="destructive"
                     size="sm"
-                    className="h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+                    className="ui-control-sm text-start"
                     disabled={pending}
                     aria-describedby={error ? deleteErrorId : undefined}
                     onClick={() => void remove()}
@@ -582,7 +582,7 @@ export function PublishedLogPageView({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+                    className="ui-control-sm text-start"
                     disabled={pending}
                     onClick={() => {
                       if (isCurrent('remove')) {

@@ -24,7 +24,7 @@ export function ShelfWorkContextView({
               href={fact.href}
               lang={fact.lang}
               dir="auto"
-              className={buttonVariants({ variant: 'link', className: 'relative z-20 h-auto min-h-7' })}
+              className={buttonVariants({ variant: 'link', className: 'ui-control relative z-20' })}
               onClick={(event) => {
                 event.stopPropagation();
                 if (!(isCurrent?.() ?? true)) event.preventDefault();

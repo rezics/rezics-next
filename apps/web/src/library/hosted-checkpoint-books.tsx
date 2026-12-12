@@ -222,27 +222,27 @@ export function HostedCheckpointBooksView({
       {actions && recoverable ? (
         <nav ref={navigation} aria-label={m.library_hosted_title({}, options)} className="flex flex-wrap gap-2">
           {snapshot.previous ? (
-            <Button variant="outline" size="sm" {...actionProps('previous')}>
+            <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('previous')}>
               {m.library_continue_previous_window({}, options)}
             </Button>
           ) : null}
           {result.state === 'loaded' && result.nextCursor !== null ? (
-            <Button variant="outline" size="sm" {...actionProps('next')}>
+            <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('next')}>
               {m.library_next_page({}, options)}
             </Button>
           ) : null}
           {snapshot.first ? (
-            <Button variant="outline" size="sm" {...actionProps('first')}>
+            <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('first')}>
               {m.library_continue_address_newest({}, options)}
             </Button>
           ) : null}
           {result.state === 'unavailable' ? (
-            <Button variant="outline" size="sm" {...actionProps('retry')}>
+            <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('retry')}>
               {m.library_hosted_retry({}, options)}
             </Button>
           ) : null}
           {result.state === 'loaded' ? (
-            <Button variant="ghost" size="sm" {...actionProps('refresh')}>
+            <Button className="ui-control-sm" variant="ghost" size="sm" {...actionProps('refresh')}>
               {m.library_hosted_refresh({}, options)}
             </Button>
           ) : null}

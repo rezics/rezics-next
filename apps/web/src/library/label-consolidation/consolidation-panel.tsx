@@ -185,7 +185,7 @@ export function ConsolidationPanel({
                       onChange={(event) => onQueryChange(event.target.value)}
                     />
                   </label>
-                  <Button type="submit" disabled={busy}>
+                  <Button className="ui-control" type="submit" disabled={busy}>
                     {m.library_consolidation_search()}
                   </Button>
                 </form>
@@ -221,7 +221,7 @@ export function ConsolidationPanel({
                     ) : null}
                     {cataloguePage.next ? (
                       <div className="border-t pt-3">
-                        <Button variant="outline" disabled={busy || !catalogueRequest} onClick={onMoreTargets}>
+                        <Button className="ui-control" variant="outline" disabled={busy || !catalogueRequest} onClick={onMoreTargets}>
                           {m.library_more()}
                         </Button>
                       </div>
@@ -235,10 +235,10 @@ export function ConsolidationPanel({
                         : m.library_labels_unavailable()}
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      <Button variant="outline" disabled={busy || !catalogueRequest} onClick={onRetryTargets}>
+                      <Button className="ui-control" variant="outline" disabled={busy || !catalogueRequest} onClick={onRetryTargets}>
                         {m.subject_view_retry()}
                       </Button>
-                      <Button variant="outline" disabled={busy} onClick={onRestartPrefix}>
+                      <Button className="ui-control" variant="outline" disabled={busy} onClick={onRestartPrefix}>
                         {m.library_consolidation_restart_prefix()}
                       </Button>
                     </div>
@@ -326,31 +326,32 @@ export function ConsolidationPanel({
         <footer className="shrink-0 border-t px-4 py-3 sm:px-6">
           <div className="flex flex-wrap justify-end gap-2">
             {visit?.hasRetainedCommand && !reviewNeedsRefresh ? (
-              <Button disabled={busy} onClick={onReplay}>
+              <Button className="ui-control" disabled={busy} onClick={onReplay}>
                 {m.library_consolidation_replay()}
               </Button>
             ) : null}
             {!visit ? (
-              <Button disabled={!target || !picked.length || busy} onClick={onStart}>
+              <Button className="ui-control" disabled={!target || !picked.length || busy} onClick={onStart}>
                 {m.library_consolidation_review()}
               </Button>
             ) : !confirmation ? (
               reviewNeedsRefresh ? (
-                <Button disabled={busy} onClick={onRefreshReview}>
+                <Button className="ui-control" disabled={busy} onClick={onRefreshReview}>
                   {m.library_consolidation_review()}
                 </Button>
               ) : visit.hasRetainedCommand ? null : visit.review.complete ? (
-                <Button disabled={!ready || busy || visit.hasRetainedCommand} onClick={onConfirm}>
+                <Button className="ui-control" disabled={!ready || busy || visit.hasRetainedCommand} onClick={onConfirm}>
                   {m.library_consolidation_confirm()}
                 </Button>
               ) : (
-                <Button disabled={busy} onClick={onNextReview}>
+                <Button className="ui-control" disabled={busy} onClick={onNextReview}>
                   {m.library_consolidation_next_review()}
                 </Button>
               )
             ) : (
               <>
                 <Button
+                  className="ui-control"
                   disabled={
                     busy || visit.hasRetainedCommand || (result?.status !== undefined && result.status !== 'active')
                   }
@@ -359,6 +360,7 @@ export function ConsolidationPanel({
                   {m.library_consolidation_apply()}
                 </Button>
                 <Button
+                  className="ui-control"
                   variant="outline"
                   disabled={
                     busy || visit.hasRetainedCommand || (result?.status !== undefined && result.status !== 'active')
@@ -367,17 +369,17 @@ export function ConsolidationPanel({
                 >
                   {m.library_consolidation_cancel()}
                 </Button>
-                <Button variant="outline" disabled={busy} onClick={onReadResult}>
+                <Button className="ui-control" variant="outline" disabled={busy} onClick={onReadResult}>
                   {m.library_consolidation_result()}
                 </Button>
               </>
             )}
             {visit ? (
-              <Button variant="outline" disabled={busy} onClick={onReset}>
+              <Button className="ui-control" variant="outline" disabled={busy} onClick={onReset}>
                 {m.library_consolidation_new_review()}
               </Button>
             ) : null}
-            <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
+            <Button className="ui-control" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
               {m.library_selection_review_close()}
             </Button>
           </div>
@@ -550,7 +552,7 @@ function ResultAssignment({
       </details>
       <div className="mt-3 flex flex-wrap gap-2">
         {item.status === 'processing' ? (
-          <Button disabled={busy || hasRetainedCommand} onClick={() => onRetryItem(item.item)}>
+          <Button className="ui-control" disabled={busy || hasRetainedCommand} onClick={() => onRetryItem(item.item)}>
             {m.library_consolidation_retry()}
           </Button>
         ) : null}
@@ -564,7 +566,7 @@ function ResultAssignment({
             <input type="hidden" name="revision" value={item.sourceUnassignRevision} />
             <input type="hidden" name="idempotencyKey" value={undoKey} />
             <input type="hidden" name="csrf_token" value={csrfToken()} />
-            <Button type="submit" variant="outline" disabled={busy || !canUndo() || !isCurrent()}>
+            <Button className="ui-control" type="submit" variant="outline" disabled={busy || !canUndo() || !isCurrent()}>
               {m.library_subject_label_undo()}
             </Button>
           </form>

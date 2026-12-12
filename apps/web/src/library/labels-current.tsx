@@ -405,7 +405,7 @@ function LabelsRead({
       <LibraryPageStatus locale={address.locale} title={m.library_labels_heading()}>
         <p role="status">{m.library_labels_unavailable()}</p>
         {hydrated && !query.isFetching ? (
-          <Button type="button" variant="outline" size="sm" onClick={retryCurrent}>
+          <Button className="ui-control-sm" type="button" variant="outline" size="sm" onClick={retryCurrent}>
             {m.subject_view_retry()}
           </Button>
         ) : null}

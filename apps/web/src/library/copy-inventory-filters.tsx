@@ -96,7 +96,7 @@ function InventoryFilter({
           id={id}
           aria-labelledby={`${id}-label`}
           aria-describedby={description}
-          className="min-h-11 w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto [&_[data-slot=select-value]]:line-clamp-none"
+          className="w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto [&_[data-slot=select-value]]:line-clamp-none"
         >
           <SelectValue className="min-w-0 wrap-anywhere" />
         </SelectTrigger>
@@ -106,7 +106,7 @@ function InventoryFilter({
               <SelectItem
                 key={value ?? ''}
                 value={value}
-                className="min-h-11 wrap-anywhere [&>:first-child]:min-w-0 [&>:first-child]:whitespace-normal"
+                className="wrap-anywhere [&>:first-child]:min-w-0 [&>:first-child]:whitespace-normal"
                 {...itemProps}
               >
                 {label}
@@ -189,7 +189,7 @@ export function CopyInventoryFilters({
             <NativeSelect
               id={modeId}
               value={mode}
-              className="w-full min-w-0 [&>select]:min-h-11"
+              className="w-full min-w-0"
               onChange={(event) => {
                 const next = event.currentTarget.value;
                 if (next === 'all' || next === 'exact' || next === 'unassigned') setMode(next);
@@ -228,7 +228,7 @@ export function CopyInventoryFilters({
       <Button
         type="submit"
         variant="outline"
-        className="col-span-full h-auto min-h-9 max-w-full justify-self-start whitespace-normal [overflow-wrap:anywhere]"
+        className="ui-control col-span-full justify-self-start"
       >
         {m.library_copy_filter_apply()}
       </Button>

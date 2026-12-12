@@ -87,7 +87,7 @@ function OutcomePage({ outcomes, focusOwner }: { outcomes: LibraryBulkOutcome[];
             <SelectTrigger
               ref={trigger}
               aria-label={m.rwmultiresult_filter()}
-              className="min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-11"
+              className="min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto"
             >
               <SelectValue className="min-w-0 wrap-anywhere" />
             </SelectTrigger>
@@ -97,7 +97,7 @@ function OutcomePage({ outcomes, focusOwner }: { outcomes: LibraryBulkOutcome[];
                   <SelectItem
                     key={value}
                     value={value}
-                    className="min-h-11 [&>span]:min-w-0 [&>span]:whitespace-normal"
+                    className="[&>span]:min-w-0 [&>span]:whitespace-normal"
                   >
                     {label}
                   </SelectItem>
@@ -111,7 +111,7 @@ function OutcomePage({ outcomes, focusOwner }: { outcomes: LibraryBulkOutcome[];
             type="button"
             size="sm"
             variant="ghost"
-            className={operationAction}
+            className="ui-control-sm shrink"
             onClick={() => {
               setStatus('all');
               trigger.current?.focus();
@@ -124,7 +124,7 @@ function OutcomePage({ outcomes, focusOwner }: { outcomes: LibraryBulkOutcome[];
             type="button"
             size="sm"
             variant="outline"
-            className={operationAction}
+            className="ui-control-sm shrink"
             onClick={() => issue.current?.focus()}
           >
             {m.rwmultiresult_first_issue()}
@@ -294,7 +294,7 @@ export function LibraryBulkOperationRecoveryView({
         ) : null}
         {cancelState === 'uncertain' && cancelAvailable ? (
           <Button
-            className={operationAction}
+            className="ui-control-sm shrink"
             variant="destructive"
             size="sm"
             type="button"
@@ -305,7 +305,7 @@ export function LibraryBulkOperationRecoveryView({
           </Button>
         ) : offerCancel ? (
           <Button
-            className={operationAction}
+            className="ui-control-sm shrink"
             variant="destructive"
             size="sm"
             type="button"
@@ -334,7 +334,7 @@ export function LibraryBulkOperationRecoveryView({
         <nav className="flex flex-wrap gap-2" aria-label={m.bulk_operation_results()}>
           {previous ? (
             <Button
-              className={operationAction}
+              className="ui-control-sm shrink"
               variant="outline"
               size="sm"
               disabled={busy}
@@ -345,7 +345,7 @@ export function LibraryBulkOperationRecoveryView({
           ) : null}
           {first ? (
             <Button
-              className={operationAction}
+              className="ui-control-sm shrink"
               variant="outline"
               size="sm"
               disabled={busy}
@@ -356,7 +356,7 @@ export function LibraryBulkOperationRecoveryView({
           ) : null}
           {read.next ? (
             <Button
-              className={operationAction}
+              className="ui-control-sm shrink"
               variant="outline"
               size="sm"
               disabled={busy}
@@ -366,7 +366,7 @@ export function LibraryBulkOperationRecoveryView({
             </Button>
           ) : null}
           <Button
-            className={operationAction}
+            className="ui-control-sm shrink"
             variant="outline"
             size="sm"
             disabled={busy}
@@ -380,7 +380,7 @@ export function LibraryBulkOperationRecoveryView({
             <p role="status">{m.rwshelfoperation_read_retry()}</p>
             {readRetry ? (
               <Button
-                className={operationAction}
+                className="ui-control-sm shrink"
                 variant="outline"
                 size="sm"
                 disabled={busy}
@@ -412,7 +412,7 @@ export function LibraryBulkOperationRecoveryView({
               type="button"
               variant="outline"
               size="sm"
-              className={operationAction}
+              className="ui-control-sm shrink"
               onClick={() => heading.current?.focus()}
             >
               {m.rwmultiresult_window()}
@@ -422,7 +422,7 @@ export function LibraryBulkOperationRecoveryView({
             type="button"
             variant="ghost"
             size="sm"
-            className={operationAction}
+            className="ui-control-sm shrink"
             onClick={() => report.current?.focus()}
           >
             {m.rwmultiresult_controls()}

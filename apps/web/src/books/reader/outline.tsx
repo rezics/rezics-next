@@ -10,7 +10,7 @@ import { BOOK_OUTLINE_WINDOW_SIZE } from './outline-state';
 import { sameSelection, type BookContentsAddress, type BookPage, type BookSelection } from './source';
 import { useShellContextNavigationSelection } from '../../shell/contextual-navigation';
 
-const control = 'h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere] sm:min-h-8';
+const control = 'ui-control-sm text-start';
 type OutlineProps = {
   reader: BookReader;
   locale: string;
@@ -150,6 +150,7 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
             </div>
           ))}
           <Button
+            size="sm"
             variant="ghost"
             className={`${control} justify-start`}
             aria-expanded={false}

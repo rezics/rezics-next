@@ -692,7 +692,7 @@ function OccurrenceControls({
         <Link
           className={buttonVariants({
             variant: 'outline',
-            className: 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]',
+            className: 'ui-control',
           })}
           to="/library/history"
           search={returnSearch ?? {}}
@@ -704,7 +704,7 @@ function OccurrenceControls({
   }
 
   return (
-    <section className="@container/journal min-w-0 space-y-4 border-t pt-4 [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal">
+    <section className="@container/journal min-w-0 space-y-4 border-t pt-4 [overflow-wrap:anywhere]">
       <div>
         <h2 className="text-lg font-semibold">{m.library_occurrence_heading()}</h2>
         <p className="text-sm text-muted-foreground">{m.library_occurrence_private_help()}</p>
@@ -714,7 +714,7 @@ function OccurrenceControls({
         <Link
           className={buttonVariants({
             variant: 'outline',
-            className: 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]',
+            className: 'ui-control',
           })}
           to="/library/history"
           search={returnSearch}
@@ -726,7 +726,7 @@ function OccurrenceControls({
       {query.data?.kind === 'unavailable' ? (
         <div className="space-y-2">
           <p role="status">{m.library_occurrence_unavailable()}</p>
-          <Button type="button" variant="outline" onClick={() => void query.refetch()}>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => void query.refetch()}>
             {m.library_progress_retry()}
           </Button>
         </div>
@@ -737,7 +737,7 @@ function OccurrenceControls({
           ref={editButton}
           type="button"
           variant="outline"
-          className="w-full sm:w-auto"
+          className="ui-control w-full sm:w-auto"
           disabled={!journalUpdateAllowed || (busy && !custody.lifecycle)}
           onClick={() => {
             if (enabled && isCurrent()) setEditing(true);
@@ -796,6 +796,7 @@ function OccurrenceControls({
               revision={review.body.revision}
             >
               <Button
+                className="ui-control"
                 type="button"
                 disabled={busy || !journalUpdateAllowed || !!custody.flight}
                 onClick={() => void sendJournal(review)}
@@ -804,6 +805,7 @@ function OccurrenceControls({
               </Button>
               {!journalCommand ? (
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="outline"
                   disabled={busy}
@@ -817,6 +819,7 @@ function OccurrenceControls({
             </JournalDraftReview>
           ) : (
             <Button
+              className="ui-control"
               type="submit"
               disabled={
                 !journalUpdateAllowed ||
@@ -837,7 +840,7 @@ function OccurrenceControls({
                 type="button"
                 variant="ghost"
                 disabled={busy}
-                className="w-full sm:w-auto"
+                className="ui-control w-full sm:w-auto"
                 onClick={() => {
                   if (!isCurrent() || custody.command || custody.flight) return;
                   setDraft(emptyJournalDraft());
@@ -865,6 +868,7 @@ function OccurrenceControls({
               <p className="text-sm text-muted-foreground">{m.library_journal_retry_identity()}</p>
               <p className="text-sm text-muted-foreground">{m.library_journal_separate_draft()}</p>
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={busy || query.isFetching}
@@ -893,6 +897,7 @@ function OccurrenceControls({
               <p role="alert">{m.library_occurrence_conflict()}</p>
               <p>{m.library_journal_draft_retained()}</p>
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={query.isFetching || busy}
@@ -906,6 +911,7 @@ function OccurrenceControls({
                 <>
                   <JournalDraftReview journal={journal} draft={draft} revision={journal.revision} />
                   <Button
+                    className="ui-control"
                     type="button"
                     variant="outline"
                     onClick={() => {
@@ -932,7 +938,7 @@ function OccurrenceControls({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 whitespace-normal [overflow-wrap:anywhere]"
+                className="ui-control"
                 disabled={
                   lifecycleCommand !== null ||
                   lifecycleConflictRevision !== null ||
@@ -950,7 +956,7 @@ function OccurrenceControls({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 whitespace-normal [overflow-wrap:anywhere]"
+                className="ui-control"
                 disabled={
                   lifecycleCommand !== null ||
                   lifecycleConflictRevision !== null ||
@@ -993,7 +999,7 @@ function OccurrenceControls({
                   ref={lifecycleSubmit}
                   type="button"
                   variant="default"
-                  className="h-auto min-h-7 whitespace-normal [overflow-wrap:anywhere]"
+                  className="ui-control"
                   disabled={busy || lifecyclePending || !!custody.flight}
                   onClick={() => void submitLifecycle(lifecycleCommand)}
                 >
@@ -1005,7 +1011,7 @@ function OccurrenceControls({
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-auto min-h-7 whitespace-normal [overflow-wrap:anywhere]"
+                    className="ui-control"
                     onClick={() => cancelLifecycleReview(lifecycleCommand)}
                   >
                     {m.library_progress_cancel()}
@@ -1014,7 +1020,7 @@ function OccurrenceControls({
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-auto min-h-7 whitespace-normal [overflow-wrap:anywhere]"
+                    className="ui-control"
                     disabled={readingLifecycle || lifecyclePending}
                     onClick={() => void readLifecycleCurrent()}
                   >
@@ -1037,7 +1043,7 @@ function OccurrenceControls({
                 ref={lifecycleRecovery}
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 whitespace-normal [overflow-wrap:anywhere]"
+                className="ui-control"
                 disabled={readingLifecycle || busy}
                 onClick={() => {
                   if (!enabled || !isCurrent() || departed.current || leaving.current) return;
@@ -1194,6 +1200,7 @@ function JournalFieldEditor({
       ) : null}
       <div className="flex flex-wrap gap-2">
         <Button
+          className="ui-control"
           type="button"
           variant="outline"
           disabled={disabled || selection.kind === 'clear'}
@@ -1202,7 +1209,7 @@ function JournalFieldEditor({
           {clearLabel}
         </Button>
         {selection.kind !== 'untouched' ? (
-          <Button type="button" variant="ghost" disabled={disabled} onClick={() => onChange({ kind: 'untouched' })}>
+          <Button className="ui-control" type="button" variant="ghost" disabled={disabled} onClick={() => onChange({ kind: 'untouched' })}>
             {m.library_journal_preserve_field()}
           </Button>
         ) : null}
@@ -1265,7 +1272,7 @@ function JournalDraftReview({
         ))}
       </dl>
       {children ? (
-        <div className="h-auto sticky bottom-0 flex flex-wrap gap-2 border-t bg-background py-3 [&_button]:whitespace-normal">
+        <div className="h-auto sticky bottom-0 flex flex-wrap gap-2 border-t bg-background py-3">
           {children}
         </div>
       ) : null}

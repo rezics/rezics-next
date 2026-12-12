@@ -119,7 +119,7 @@ export function DownloadedBookChapters({
     >
       <NativeDisclosureSummary
         ref={summary}
-        className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium no-underline hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        className="ui-control flex cursor-pointer items-center gap-2 text-sm font-medium no-underline hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       >
         <Download aria-hidden="true" className="size-4 shrink-0" />
         {m.book_reader_offline_downloads({}, options)}
@@ -142,7 +142,7 @@ export function DownloadedBookChapters({
                       <a
                         id={linkId}
                         href={chapter.href}
-                        className="inline-flex min-h-11 items-center font-medium wrap-anywhere hover:underline"
+                        className="ui-control-sm inline-flex items-center font-medium hover:underline"
                         onClick={(event) => {
                           if (
                             !navigate ||
@@ -164,9 +164,10 @@ export function DownloadedBookChapters({
                     </div>
                     {typeof bridge.removeExactChapter === 'function' ? (
                       <Button
+                        size="sm"
                         type="button"
                         variant="outline"
-                        className="min-h-11"
+                        className="ui-control-sm"
                         disabled={removing !== undefined}
                         aria-describedby={linkId}
                         onClick={(event) => void remove(chapter.href, event.currentTarget)}
@@ -190,7 +191,7 @@ export function DownloadedBookChapters({
           </p>
         ) : null}
         {observation?.state === 'unavailable' ? (
-          <Button type="button" variant="outline" className="min-h-11 w-fit" onClick={refresh}>
+          <Button type="button" variant="outline" className="ui-control w-fit" onClick={refresh}>
             {m.library_progress_retry({}, options)}
           </Button>
         ) : null}

@@ -66,7 +66,7 @@ export function CollectionGuideStart({
           href={contextHref}
           className={buttonVariants({
             variant: 'outline',
-            className: 'h-auto min-h-9 max-w-full py-1.5 whitespace-normal text-left',
+            className: 'ui-control py-1.5 text-left',
           })}
         >
           {m.collection_reading_find_in_collection()}

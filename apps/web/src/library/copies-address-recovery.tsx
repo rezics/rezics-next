@@ -7,7 +7,7 @@ import { PageHeading } from '../shell/page-heading';
 import { copiesSubjectId, type CopiesAddress } from './copies-query';
 import { submitExactCopyLocation } from './copy-inventory-filters';
 
-const controlWrap = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const controlWrap = 'ui-control';
 
 /** Read-only GET navigation: correction never submits or changes a copy command. */
 export function CopiesAddressRecovery({ address, current }: { address: CopiesAddress; current: () => boolean }) {

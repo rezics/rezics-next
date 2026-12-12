@@ -2,8 +2,8 @@ import { m } from '../../paraglide/messages.js';
 import type { ChecklistVisitKind } from './contract';
 import { Button } from '@rezics/ui/shadcn/button';
 
-export const checklistActionClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
-export const checklistPrimaryActionClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+export const checklistActionClass = 'ui-control';
+export const checklistPrimaryActionClass = 'ui-control';
 
 const recoveryKinds = new Set<ChecklistVisitKind>([
   'preparing',

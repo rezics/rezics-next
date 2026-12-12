@@ -65,7 +65,7 @@ export function CollectionPublicationReview({ review }: { review: PublicationRev
           return (
             <li key={id}>
               <a
-                className={cn(buttonVariants({ variant: 'link' }), 'h-auto min-h-7 max-w-full whitespace-normal')}
+                className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
                 href={subjectHref({ id, label: title.text }, locale).href}
                 lang={title.lang}
               >

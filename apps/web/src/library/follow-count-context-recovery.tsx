@@ -11,10 +11,10 @@ import { followCountsSearch, type FollowCountTarget } from './private-follow-cou
 const uuidPattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}';
 const recoveryLinkClass = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring px-0',
+  'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring px-0',
 );
 const wrapAction =
-  'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export function FollowCountContextRecovery() {
   const destination = `/${getLocale()}/library/follow-counts`;
@@ -112,7 +112,7 @@ export function FollowCountContextRecovery() {
           ref={resourceId}
           id={`${id}-resource`}
           name="targetId"
-          className="min-h-11 font-mono sm:text-sm"
+          className="font-mono sm:text-sm"
           type="text"
           dir="ltr"
           autoComplete="off"

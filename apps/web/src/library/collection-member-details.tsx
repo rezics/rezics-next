@@ -175,7 +175,7 @@ function CollectionLinkCopy({
         disabled={state === 'pending'}
         data-copy-reference={referenceId}
         aria-label={ariaLabel}
-        className="h-auto min-h-7 max-w-full justify-start whitespace-normal text-start"
+        className="ui-control justify-start text-start"
         onClick={() => void copy()}
       >
         {label}
@@ -245,7 +245,7 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
           <div className="min-w-0 space-y-1 border-t border-border pt-3">
             <a
               href={collectionComparisonHref(subject.id, title, getLocale(), currentHref, member.id)}
-              className={cn(buttonVariants({ variant: 'link' }), 'h-auto min-h-7 max-w-full whitespace-normal')}
+              className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
               onClick={(event) => onReferenceNavigate?.(event.currentTarget)}
             >
               {title}

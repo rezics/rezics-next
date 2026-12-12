@@ -255,6 +255,7 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
       ) : null}
       {snapshot.readRetry ? (
         <Button
+          className="ui-control"
           type="button"
           variant="outline"
           disabled={snapshot.busy || locked}
@@ -337,7 +338,7 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
           <Button
             type="button"
             variant="outline"
-            className="justify-self-start"
+            className="ui-control justify-self-start"
             disabled={snapshot.busy || locked}
             onClick={() => journey.editSelection()}
           >
@@ -418,7 +419,7 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
             <Button
               type="button"
               variant="outline"
-              className="justify-self-start"
+              className="ui-control justify-self-start"
               disabled={snapshot.busy || locked}
               onClick={() => journey.prepareReview()}
             >
@@ -428,7 +429,7 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
           <Button
             type="button"
             variant="outline"
-            className="justify-self-start"
+            className="ui-control justify-self-start"
             disabled={snapshot.busy || locked}
             onClick={() => touch(journey.readStatus())}
           >
@@ -438,7 +439,7 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
             <Button
               type="button"
               variant="outline"
-              className="justify-self-start"
+              className="ui-control justify-self-start"
               disabled={snapshot.busy || locked}
               onClick={() => journey.restart()}
             >
@@ -461,7 +462,7 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
             <Button
               type="button"
               variant="outline"
-              className="justify-self-start"
+              className="ui-control justify-self-start"
               disabled={snapshot.busy}
               onClick={() => journey.restart()}
             >

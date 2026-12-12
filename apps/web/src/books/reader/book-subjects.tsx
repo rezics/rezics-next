@@ -107,6 +107,7 @@ function SubjectLinks({ subjectIds, locale, isCurrent, expanded }: Props) {
       </ul>
       {more && (!page.loading || page.offset > 0) && (
         <Button
+          className="ui-control"
           type="button"
           variant="outline"
           disabled={page.loading}

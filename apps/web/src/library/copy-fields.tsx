@@ -75,7 +75,7 @@ export function CopyValidationSummary({
             <Button
               variant="link"
               size="sm"
-              className="h-auto min-h-6 max-w-full justify-start px-0 whitespace-normal [overflow-wrap:anywhere]"
+              className="ui-control-sm justify-start px-0"
               nativeButton={false}
               render={
                 <a
@@ -199,7 +199,7 @@ export function CopyOptionalFields({
         type="button"
         variant="link"
         size="sm"
-        className="h-auto min-h-6 max-w-full justify-start px-0 text-left whitespace-normal [overflow-wrap:anywhere]"
+        className="ui-control-sm justify-start px-0 text-left"
         aria-controls={`${prefix}-optional`}
         aria-expanded={expanded}
         onClick={() => onExpandedChange(!expanded)}

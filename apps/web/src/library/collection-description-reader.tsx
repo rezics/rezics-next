@@ -41,7 +41,7 @@ export function CollectionDescriptionReader({
           variant="link"
           aria-expanded={expanded}
           aria-controls={textId}
-          className="h-auto min-h-7 max-w-full justify-start whitespace-normal text-start"
+          className="ui-control justify-start text-start"
           onClick={() => setExpanded((value) => !value)}
           onBlur={() => {
             const text = textRef.current;

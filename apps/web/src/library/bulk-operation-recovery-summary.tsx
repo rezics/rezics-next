@@ -50,7 +50,7 @@ export function OperationSummary({ operation, canLeave }: { operation: BulkOpera
       </div>
       {source && canLeave ? (
         <a
-          className="inline-flex min-h-11 max-w-full items-center underline underline-offset-4"
+          className="ui-control inline-flex items-center underline underline-offset-4"
           href={`/${getLocale()}/collections/${encodeURIComponent(source)}`}
         >
           {sourceLabel}
@@ -60,7 +60,7 @@ export function OperationSummary({ operation, canLeave }: { operation: BulkOpera
       ) : null}
       {selectionSource?.filter ? (
         <details>
-          <summary className="min-h-11 cursor-pointer py-3 font-medium">{m.library_filtered_add_filter()}</summary>
+          <summary className="ui-control cursor-pointer py-3 font-medium">{m.library_filtered_add_filter()}</summary>
           <pre className="whitespace-pre-wrap break-all text-xs">{selectionSource.filter}</pre>
         </details>
       ) : null}

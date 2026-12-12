@@ -62,7 +62,7 @@ import { CopyInventoryHistory, hasUnresolvedHistory } from './copy-inventory-rev
 import { CopyInventoryFilters } from './copy-inventory-filters';
 import { copiesLocationSearch, copiesSubjectId, matchesCopiesLocation } from './copies-query';
 export { CopiesFallback } from './copies-fallback';
-const controlWrap = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const controlWrap = 'ui-control';
 const locale = () => getLocale();
 const blank = (value: string): string | null => (value === '' ? null : value);
 
@@ -1075,6 +1075,7 @@ export function CopyRow({
                 title={m.library_copy_more_actions()}
                 trigger={
                   <Button
+                    className="ui-touch-target"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -1458,7 +1459,7 @@ function LoadedCopiesPage({
             <Button
               variant="link"
               size="sm"
-              className="h-auto min-h-6 px-0 whitespace-normal"
+              className="ui-control-sm px-0"
               nativeButton={false}
               render={
                 <Link
@@ -1488,7 +1489,7 @@ function LoadedCopiesPage({
             <Button
               variant="link"
               size="sm"
-              className="h-auto min-h-6 px-0 whitespace-normal"
+              className="ui-control-sm px-0"
               nativeButton={false}
               render={
                 <Link

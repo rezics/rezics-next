@@ -144,7 +144,7 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
         type="button"
         variant="outline"
         size="sm"
-        className="relative z-20 h-auto min-h-6 max-w-full whitespace-normal break-words"
+        className="ui-control-sm relative z-20"
         aria-label={m.library_entry_reading_open_named({ position, title: titleText }, options)}
         aria-controls={reading && selected ? readerId : undefined}
         aria-expanded={!!selected}

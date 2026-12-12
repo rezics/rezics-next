@@ -233,7 +233,7 @@ export function NewCollectionForm({
       {failure ? <p role="alert">{failure}</p> : null}
       <div className="sticky bottom-3 z-20 flex min-w-0 flex-wrap items-center gap-3 border-t border-border bg-background py-3">
         <Button
-          className="h-auto min-h-7 max-w-full whitespace-normal"
+          className="ui-control"
           disabled={retired || pending || visibility === ''}
           aria-busy={pending}
           type="submit"

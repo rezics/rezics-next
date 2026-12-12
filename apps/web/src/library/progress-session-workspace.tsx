@@ -66,7 +66,7 @@ export function ProgressSessionWorkspace({
             {taskHeading}
           </h2>
           {taskStatus}
-          <div className="flex min-w-0 flex-wrap items-center gap-2 [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {taskActions}
           </div>
         </section>

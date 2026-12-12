@@ -114,7 +114,7 @@ function stateLabel(state: ProgressIndex['sessions'][number]['state']): string {
 
 const buttonClass = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-11 max-w-full whitespace-normal text-center wrap-anywhere',
+  'ui-control text-center',
 );
 
 const paginationClass = cn(
@@ -776,6 +776,7 @@ function CurrentViewerProgressIndexContent({
             </p>
             <ProgressAddressCorrection address={requested} pending={query.isFetching} />
             <Button
+              className="ui-control"
               variant="outline"
               disabled={query.isFetching}
               onClick={() => {
@@ -1281,7 +1282,7 @@ function ProgressIndexPageContent({
                 : m.library_progress_unavailable()}
         </p>
         {viewerState === 'unavailable' ? (
-          <Button variant="outline" disabled={loading} onClick={retry}>
+          <Button className="ui-control" variant="outline" disabled={loading} onClick={retry}>
             {m.library_progress_retry()}
           </Button>
         ) : null}
@@ -1359,7 +1360,7 @@ function ProgressIndexPageContent({
             {filterSubjectId ? (
               <Button
                 type="button"
-                className="h-auto min-h-11 whitespace-normal"
+                className="ui-control"
                 variant="ghost"
                 onClick={() => setFilterSubject([])}
               >
@@ -1421,7 +1422,7 @@ function ProgressIndexPageContent({
                 to="/library/progress"
                 search={{ ...(filterSubjectId ? { subjectId: filterSubjectId } : {}), state: 'active' }}
                 state={{} as never}
-                className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+                className="ui-control inline-flex items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
               >
                 {m.library_insights_active()}
               </Link>
@@ -1431,7 +1432,7 @@ function ProgressIndexPageContent({
                 to="/library/progress"
                 search={{}}
                 state={{} as never}
-                className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4"
+                className="ui-control inline-flex items-center text-sm text-primary underline underline-offset-4"
               >
                 {m.library_progress_discovery_reset()}
               </Link>
@@ -1445,7 +1446,7 @@ function ProgressIndexPageContent({
             <div className="space-y-3">
               <p role="status">{m.library_progress_unavailable()}</p>
               {retry ? (
-                <Button variant="outline" disabled={loading} onClick={retry}>
+                <Button className="ui-control" variant="outline" disabled={loading} onClick={retry}>
                   {m.library_progress_retry()}
                 </Button>
               ) : null}
@@ -1665,7 +1666,6 @@ function ProgressIndexPageContent({
                       <FieldLabel htmlFor="progress-total">{m.library_progress_total()}</FieldLabel>
                       <ProgressDecimalInput
                         id="progress-total"
-                        className="min-h-11"
                         name="total"
                         disabled={draftLocked}
                         rules={pair}
@@ -1686,6 +1686,7 @@ function ProgressIndexPageContent({
                   </p>
                 ) : null}
                 <Button
+                  className="ui-control"
                   type="submit"
                   disabled={pending || (!!authority && !authority.permits('progress_session.create', creatable))}
                 >
@@ -2095,6 +2096,7 @@ function SessionRow({
             <Exposure operation={confirming === 'abandon' ? 'progress_session.abandon' : 'progress_session.complete'}>
               <ListRowControl className="flex flex-wrap gap-2">
                 <Button
+                  className="ui-control"
                   disabled={
                     pending ||
                     (!!authority &&
@@ -2110,6 +2112,7 @@ function SessionRow({
                     : m.library_progress_confirm_abandon()}
                 </Button>
                 <Button
+                  className="ui-control"
                   variant="outline"
                   disabled={pending || !!intent.current}
                   onClick={() => {
@@ -2129,6 +2132,7 @@ function SessionRow({
           {needsReview.current ? (
             <ListRowControl>
               <Button
+                className="ui-control"
                 variant="outline"
                 disabled={reviewing || !reviewRow || !review.isCurrent()}
                 onClick={() => void reviewCurrentRow()}
