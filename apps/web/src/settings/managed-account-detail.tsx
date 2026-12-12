@@ -301,7 +301,6 @@ export function ManagedAccountDetailCard({
                 <section className="min-w-0 space-y-3" aria-label={m.managed_operator_title()}>
                   <h3 className="text-base font-semibold">{m.managed_operator_title()}</h3>
                   <Identity account={detail.operator} accountId={detail.operator.id} initials={initials} />
-                  <p className="text-sm text-muted-foreground">{m.managed_operator_text()}</p>
                 </section>
               ) : null}
             </div>
@@ -311,10 +310,7 @@ export function ManagedAccountDetailCard({
                 aria-label={m.managed_holders_title()}
                 aria-busy={members.pending}
               >
-                <div className="space-y-1">
-                  <h3 className="text-base font-semibold">{m.managed_holders_title()}</h3>
-                  <p className="text-sm text-muted-foreground">{m.managed_holders_text()}</p>
-                </div>
+                <h3 className="text-base font-semibold">{m.managed_holders_title()}</h3>
                 {members.pending ? (
                   <p className={statusClassName} role="status">
                     {m.settings_managed_detail_loading()}

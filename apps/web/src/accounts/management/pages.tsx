@@ -759,7 +759,6 @@ export function AccountManagementPage({
                 {m.managed_operator_title()}
               </ContentItemHeading>
               <Operator account={value.operator} />
-              <p className="text-sm text-muted-foreground">{m.managed_operator_text()}</p>
             </div>
           ) : null}
           {value.self ? (
@@ -938,7 +937,6 @@ function OrganizationManagement({
               <p>{m.managed_holders_denied()}</p>
             ) : (
               <>
-                <ContentSectionDescription>{m.managed_holders_text()}</ContentSectionDescription>
                 <OrganizationRoster key={JSON.stringify([account.id, cursors.membersCursor])} items={members.items} />
                 <WindowControls navigation={navigation} cursor={members.next} field="membersCursor" cursors={cursors} />
               </>

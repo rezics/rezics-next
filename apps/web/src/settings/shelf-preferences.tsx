@@ -1,5 +1,6 @@
 import { useId, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { isNotFound, isRedirect } from '@tanstack/react-router';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
@@ -1297,40 +1298,46 @@ export function ShelfPreferencesCard({
                 </p>
               ) : null}
               {!state.current && !state.confirmedWrite ? <p>{m.settings_shelf_values_unconfirmed()}</p> : null}
-              {responses.map(({ operation, response, retryWaiting, retrySeconds, label }) => {
-                if (!response.reason && !response.failure) return null;
-                return (
-                  <div key={operation} data-recovery-operation={operation}>
-                    <p className="font-mono text-xs" data-recovery-reason={response.reason}>
-                      {label}
-                      {response.reason ? ` · ${response.reason.replace(':', ' · ').replaceAll('_', ' ')}` : ''}
-                    </p>
-                    {response.failure?.status !== undefined && response.failure.code !== 'local_timeout' ? (
-                      <p className="font-mono text-xs">HTTP {response.failure.status ?? 'unknown'}</p>
-                    ) : null}
-                    {response.failure?.code ? <p className="font-mono text-xs">{response.failure.code}</p> : null}
-                    {response.failure?.requestId ? <p>{response.failure.requestId}</p> : null}
-                    {response.failure?.retryAfter ? (
-                      <p className="font-mono text-xs" data-retry-after={response.failure.retryAfter}>
-                        Retry-After: {response.failure.retryAfter}
-                      </p>
-                    ) : null}
-                    {retryWaiting ? (
-                      <p role="status" data-retry-after={response.failure?.retryAfter}>
-                        {m.route_retry_after({ seconds: retrySeconds })}
-                      </p>
-                    ) : null}
-                  </div>
-                );
-              })}
-              {original ? (
-                <pre className="overflow-auto rounded bg-muted p-2 text-xs" data-original-shelf-change="true">
-                  {JSON.stringify(
-                    { expectedVersion: original.input.expectedVersion, shelf: original.input.shelf },
-                    null,
-                    2,
-                  )}
-                </pre>
+              {responses.map(({ operation, response, retryWaiting, retrySeconds, label }) =>
+                retryWaiting ? (
+                  <p key={operation} role="status" data-retry-after={response.failure?.retryAfter}>
+                    {label} · {m.route_retry_after({ seconds: retrySeconds })}
+                  </p>
+                ) : null,
+              )}
+              {original || responses.some(({ response }) => response.reason || response.failure) ? (
+                <NativeDisclosure label={m.ctx_reader_settings_details()}>
+                  {responses.map(({ operation, response, label }) => {
+                    if (!response.reason && !response.failure) return null;
+                    return (
+                      <div key={operation} data-recovery-operation={operation}>
+                        <p className="font-mono text-xs" data-recovery-reason={response.reason}>
+                          {label}
+                          {response.reason ? ` · ${response.reason.replace(':', ' · ').replaceAll('_', ' ')}` : ''}
+                        </p>
+                        {response.failure?.status !== undefined && response.failure.code !== 'local_timeout' ? (
+                          <p className="font-mono text-xs">HTTP {response.failure.status ?? 'unknown'}</p>
+                        ) : null}
+                        {response.failure?.code ? <p className="font-mono text-xs">{response.failure.code}</p> : null}
+                        {response.failure?.requestId ? <p>{response.failure.requestId}</p> : null}
+                        {response.failure?.retryAfter ? (
+                          <p className="font-mono text-xs" data-retry-after={response.failure.retryAfter}>
+                            Retry-After: {response.failure.retryAfter}
+                          </p>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                  {original ? (
+                    <pre className="overflow-auto rounded bg-muted p-2 text-xs" data-original-shelf-change="true">
+                      {JSON.stringify(
+                        { expectedVersion: original.input.expectedVersion, shelf: original.input.shelf },
+                        null,
+                        2,
+                      )}
+                    </pre>
+                  ) : null}
+                </NativeDisclosure>
               ) : null}
               {state.phase === 'uncertain' && state.pending ? (
                 <Button
