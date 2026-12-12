@@ -58,53 +58,91 @@ loaders, cursor capacity and helper setup do not establish those capabilities; t
 
 ## Recreating the configured examples
 
-The [Tidepool Games](../apps/web/src/stories/zones/examples/platform-index.stories.tsx) and
-[Last Post at Rainfall Station](../apps/web/src/stories/zones/examples/series-special.stories.tsx)
-stories use the application reader, fictional catalogue records and local artwork. Open **Zones / Examples**
-in Web Storybook. The store URLs use reserved example domains. The stories do not place orders.
+Open **Zones / Examples** in Web Storybook. Each site uses the application reader, the same
+[fictional catalogue](../apps/web/src/kernel/fixtures/zone-catalogue.ts) and local artwork. Store links
+use reserved example domains. Viewing a story never places an order.
 
-Create a private Zone, then use its assigned ID for the shortcuts below. Save the returned configuration
-and any Collection IDs in the ordinary configure command. The samples also work before the Zone ID is
-known through the configured section links. Use unprefixed internal paths in authored link grids. The reader
-adds the active locale once. Supply your own Zone artwork and replace the sample copy before publishing.
-Use saved preview to confirm each destination as a reader with the required source access.
+| Story | Entry point | Follow through |
+| --- | --- | --- |
+| [Tidepool Games](../apps/web/src/stories/zones/examples/platform-index.stories.tsx) | `zones-examples-platform-index--store` | Change sort and release year, open Kite Courier and inspect both stores. |
+| [Light novels](../apps/web/src/stories/zones/examples/light-novels.stories.tsx) | `zones-examples-light-novels--home` | Browse across bookshops, narrow by motif, then follow the series spotlight. |
+| [Last Post at Rainfall Station](../apps/web/src/stories/zones/examples/series-special.stories.tsx) | `zones-examples-series-special--series-home` | Read the sample, open volume three and choose a store, or follow a character. |
+| [Night Mail](../apps/web/src/stories/zones/examples/topic-encyclopedia.stories.tsx) | `zones-examples-topic-encyclopedia--home` | Follow a messenger from a novel to a glossary term to a game. |
+
+To reuse an example, create a private Zone and supply IDs from the intended catalogue to its
+configuration function. Save the configuration and any Collection IDs with the ordinary configure
+command. Use unprefixed internal paths in authored link grids. The reader adds the active locale once.
+Supply artwork and translations for the intended audience. Use saved preview to confirm each
+destination under current source access. Production exposure is a separate decision.
 
 ### Index a store or imprint
 
-Call [platformIndexZoneConfiguration](../apps/web/src/zones/examples/platform-index.ts) with
-`{ zoneId, platformSubjectId, labels }`. Use the selected platform's catalogue ID. Leave mounts empty.
-The saved scope is `game/all`. Each list adds the following property filter to its `schema:VideoGame` type.
+Use [catalogueIndexZoneConfiguration](../apps/web/src/zones/examples/catalogue-index.ts) with
+`{ zoneId, source, labels, features, sinceYear }`. Leave mounts empty. These two choices of `source` use the
+same layout, navigation, date refinements and sorting.
+
+| Index | Saved scope | List type | Property | Subject ID |
+| --- | --- | --- | --- | --- |
+| Game store | `game/all` | `schema:VideoGame` | `rezics:distributedOn` | Platform |
+| Publisher | `book/editions` | `bf:Instance` | `schema:publisher` | Publisher |
+
+For example, the store uses the following source.
 
 ```ts
-{ statement: { property: 'rezics:distributedOn', in: [platformSubjectId] } }
+const source = {
+  scope: 'game/all', type: 'schema:VideoGame',
+  property: 'rezics:distributedOn', subjectId: platformSubjectId,
+} as const;
 ```
 
-The name and public Collection-count views each have a matching view for games released since 2025.
-Switching one choice preserves the other. Open a result and use the Subject's return link to recover
-that view. In the example, Kite Courier is available from two stores and appears once. Drift Almanac
-is available only from the other store. Its absence from the list does not remove it from `game/all`.
-A narrower membership requirement needs a narrower saved scope or curated Collection.
+Set `sinceYear: 2025` to include the example’s two recent-release pages. Leave it out when the chosen
+type has no publication year facet. A music shop can use `catalogue/music` with `schema:MusicAlbum`,
+and a software store can use `catalogue/software` with `schema:SoftwareApplication`.
 
-The same pattern works for a publisher. Select the corresponding work or edition scope and type, then
-use the released publisher property and publisher Subject ID on each list. Choose the relation actually
-recorded on those Subjects. A publisher credit alone does not establish a store listing.
+Each TypeList adds a statement condition on the exact Subject ID. The name and Collection-count views
+each have a matching view for games released since 2025. Changing one choice preserves the other.
+Kite Courier has two listings and appears once. Drift Almanac is available only on the other store.
+Follow **About the platform** to see the operator, browse the same public listings in Search or find
+the desktop client. The client uses its own association and stays out of the game list.
+Drift Almanac remains a member of `game/all`. Use a narrower saved scope or curated
+Collection when direct Subject visits must also be constrained.
+
+A publisher can place links to separate series or event Zones in `features` using their own `{ label, zoneId }`.
+The linked Zones keep their respective owners, permissions and scopes. Curation never confers seller or
+payment authority. Record a publisher credit and a distribution listing separately at their actual grains.
+
+### Classify light novels
+
+[lightNovelZoneConfiguration](../apps/web/src/zones/examples/light-novels.ts) uses `book/all` with
+a BookTabs group. All four lists require `wdt:P7937` pointing to the selected literary form Concept.
+Narrow the new-release list by publication year, rank the whole set by public collections, or add a
+`schema:keywords` motif. Reader-selected terms refine the fixed condition. The illustration handbook
+shares a shop and title words with the novels but lacks the literary form. A standalone novel and
+several volumes from a different shop qualify. The spotlight is a link to another Zone.
 
 ### Launch a single series
 
 Use [seriesSpecialZoneConfiguration](../apps/web/src/zones/examples/series-special.ts) with
-`{ zoneId, latestVolumeSubjectId, characterSubjectIds }`. The two optional character IDs follow
+`{ zoneId, latestVolumeSubjectId, characterSubjectIds }`. The two character IDs follow
 [the cast order](../apps/web/src/zones/examples/rainfall-station.ts) and open their encyclopedia pages.
-Mount one readable Collection containing the three volume Subjects and the companion comic series.
-Leave saved scopes empty, since adding all books would expand the membership union. The home and sample
-use the publication year of volume three to select its cover. Change that filter when adapting the copy
-and use a narrower selection if several volumes share a year. Keep the purchase shortcut and displayed
-volume aligned. The backlist and manga pages each constrain the same Collection by type.
+Mount one readable Collection containing the three volume Subjects and companion manga. Leave saved
+scopes empty to keep membership within the Collection. The featured BookEditorial card on the home
+and sample pages uses the same exact volume ID as the purchase shortcut. Before a volume is selected,
+the page previews the backlist. The volumes and manga pages constrain the same Collection by type.
 
-Give the Zone, editorial text, links and Subjects translations for the intended languages. The example
-uses Japanese as its primary language with English and Traditional Chinese translations. Read the excerpt,
-follow the volume to its scoped Subject and open Buy. The Subject supplies the current offers and
-disclosed platform links. For an external listing, attach the HTTPS purchase URL to the same distribution
-statement as the store. A Zone document never supplies a price or authorizes a transaction.
+Japanese is the primary language of this example. Open the excerpt in another available language and
+follow the volume to its scoped Subject. That Subject supplies [Buy](commerce.md#subject-purchase-entry).
+The Zone does not carry prices, seller credentials or purchasing permissions.
+
+### Publish a thematic fan encyclopedia
+
+[topicEncyclopediaConfiguration](../apps/web/src/zones/examples/topic-encyclopedia.ts) combines book,
+manga, game, character and concept scopes. The work and character indexes select shared
+`schema:keywords` Concepts. The glossary selects terms in one `skos:inScheme` vocabulary. A local essay
+compares railway stations across works. Follow Mio Asanagi from the series feature or the character
+index to the same Subject. Her Messenger tag also leads to the pilot Sora Nagi and Kite Courier.
+The work, character and term keep their own labels, descriptions, citations and relationships. Only
+the community's introductions, article and choice of lists live in the Zone.
 
 ## Public exposure boundary
 

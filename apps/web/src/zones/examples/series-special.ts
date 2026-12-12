@@ -16,18 +16,6 @@ const sample = copy('Read a sample', '試し読み', '線上試閱');
 const shelf = copy('All volumes', '既刊一覧', '全系列書目');
 const purchase = copy('Buy volume 3', '第3巻を購入', '購買第 3 集');
 const sampleTitle = copy('Chapter 1 · Two tickets', '第一章　二枚の切符', '第一章　兩張車票');
-const latest: CompositionNode = {
-  type: 'TypeList',
-  props: {
-    id: 'new-volume',
-    title: purchase,
-    types: ['schema:Book'],
-    filter: { statement: { property: 'schema:datePublished', range: { gte: newVolume.year, lte: newVolume.year } } },
-    sort: 'name',
-    limit: 1,
-  },
-};
-
 function character(index: number, id?: string) {
   const person = characters[index]!;
   const profile = [heading('name-' + index, person.labels, 3), paragraph('profile-' + index, person.descriptions)];
@@ -59,6 +47,29 @@ export function seriesSpecialZoneConfiguration({
   latestVolumeSubjectId?: string;
   characterSubjectIds?: readonly string[];
 } = {}): ZoneConfiguration {
+  const latest: CompositionNode = latestVolumeSubjectId
+    ? {
+        type: 'BookEditorial',
+        props: {
+          id: 'new-volume',
+          section: 'featured',
+          entries: [
+            {
+              id: 'launch-volume',
+              workId: latestVolumeSubjectId,
+              note: copy(
+                'Open volume 3 for editions and bookshops.',
+                '第3巻の書誌情報と購入先を見る。',
+                '開啟第 3 集，查看版本與購買通路。',
+              ),
+            },
+          ],
+        },
+      }
+    : {
+        type: 'TypeList',
+        props: { id: 'series-books', title: shelf, types: ['schema:Book'], sort: 'name', limit: 6 },
+      };
   const base = zoneId ? '/zones/' + encodeURIComponent(zoneId) : undefined;
   const links = base
     ? [

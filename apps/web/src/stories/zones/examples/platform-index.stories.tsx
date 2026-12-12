@@ -1,6 +1,13 @@
+import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { dualStoreGame, games, otherStoreGame, platformZoneId } from '../../../kernel/fixtures/zone-examples';
+import {
+  dualStoreGame,
+  games,
+  otherStoreGame,
+  platformSubjectId,
+  platformZoneId,
+} from '../../../kernel/fixtures/zone-examples';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
@@ -26,10 +33,11 @@ export const Store: Story = {
   name: 'Browse the store',
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    const first = await view.findByRole('link', { name: /^Bell Buoy/ });
+    const title = (game: (typeof games)[number]) => pickText(game.labels, getLocale()).text;
+    const first = await view.findByRole('link', { name: new RegExp(title(games[0]!)) });
     expect(first).toHaveAttribute('href', `/${getLocale()}/zones/${platformZoneId}/subjects/` + games[0]!.id);
-    expect(view.getAllByRole('link', { name: /^Kite Courier/ })).toHaveLength(1);
-    expect(view.queryByText(otherStoreGame.labels.en)).toBeNull();
+    expect(view.getAllByRole('link', { name: new RegExp(title(dualStoreGame)) })).toHaveLength(1);
+    expect(view.queryByText(title(otherStoreGame))).toBeNull();
   },
 };
 
@@ -77,5 +85,23 @@ export const RankedReleases: Story = {
     await waitFor(() => expect(rows()).toHaveLength(6));
     expect(rows()[0]).toHaveTextContent('Kite Courier');
     expect(rows()[1]).toHaveTextContent('Skyward Rails');
+  },
+};
+
+export const PlatformEntry: Story = {
+  name: 'From the curated store to the platform and its software',
+  globals: { locale: 'en' },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const entry = await view.findByRole('link', { name: 'About the platform' });
+    expect(entry).toHaveAttribute('href', '/en/subjects/' + platformSubjectId);
+    await userEvent.click(entry);
+    const clients = await view.findByRole('link', { name: m.subject_platform_clients() });
+    const overview = within(canvasElement.querySelector<HTMLElement>('[data-slot="platform-overview"]')!);
+    expect(overview.getByText('Tidepool Cooperative')).toBeVisible();
+    expect(overview.getByRole('link', { name: m.subject_platform_listings() })).toBeVisible();
+    await userEvent.click(clients);
+    await view.findByText('Tidepool Desktop');
+    expect(view.queryByText(dualStoreGame.labels.en)).toBeNull();
   },
 };

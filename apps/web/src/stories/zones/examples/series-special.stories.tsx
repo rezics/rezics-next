@@ -61,7 +61,8 @@ export const SampleToBookshop: Story = {
     await view.findByRole('heading', { name: '第一章　兩張車票', level: 1 });
     expect(view.getByText('就在這時，肩上的郵袋裡傳來了敲門聲。')).toBeVisible();
     const book = view.getByRole('link', { name: /明天的郵戳/ });
-    const fromSample = new URLSearchParams({ via: root + '/sample' });
+    const sampleAddress = root + '/sample?focus=new-volume.' + latest.id + '.launch-volume';
+    const fromSample = new URLSearchParams({ via: sampleAddress });
     expect(book).toHaveAttribute('href', root + '/subjects/' + latest.id + '?' + fromSample);
     await userEvent.click(book);
     await view.findByRole('heading', { name: latest.labels['zh-Hant'], level: 1 });
@@ -72,7 +73,7 @@ export const SampleToBookshop: Story = {
     expect(shop).toHaveAttribute('href', 'https://rainbell.example/zh-Hant/rainfall-3');
     await userEvent.keyboard('{Escape}');
     const back = await view.findByRole('link', { name: m.zone_subject_return({ name: 'Sample' }) });
-    expect(back).toHaveAttribute('href', root + '/sample');
+    expect(back).toHaveAttribute('href', sampleAddress);
     await userEvent.click(back);
     await view.findByRole('heading', { name: '第一章　兩張車票' });
     await followZoneHome(canvasElement);
