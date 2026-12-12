@@ -243,8 +243,6 @@ export type DiscoveryConsumerCaptureInput = Omit<PublicFilterConsumerCaptureInpu
     representation: 'discovery-v1';
     filterDocument: DiscoveryFilterDocument | undefined;
     comparator: 'mixed-public-v1';
-    /** Worker enrollment also proves intrinsic name order on this physical population. */
-    populationCoverage?: 'intrinsic-v1';
     /** Credited-creator text matches Persons credited on works; `text` is then the creator-name operand. */
     textField?: 'credited_creator';
     creditQualifiers?: readonly { property: string; value: string }[];

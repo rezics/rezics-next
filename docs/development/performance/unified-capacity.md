@@ -406,8 +406,8 @@ and charge every failed attempt.
 
 ### Sharing a verified population across name orders
 
-A visitor can discover a Character, a work or a community without waiting for a new index
-of the same subjects. Price [the worker enrollment](../../../services/kernel/src/search/discovery-candidate-coverage.ts)
+Consider a visitor looking for a Character before a new community exists. The proposed
+14-key worker population would let several orders use the same receiver. Price [the worker enrollment](../../../services/kernel/src/search/discovery-candidate-coverage.ts)
 and [the original proof](../../../services/kernel/src/semantic/public-filter-coverage-baseline.md)
 before treating it as infrastructure shared by those visits. The [model](models/discovery_scope.py)
 holds the release, 4,096 homes, registered kinds and physical allocation fixed. It permits sharing
@@ -445,6 +445,41 @@ inventory of 225 out of 300, retaining one additional native context per restore
 and Kind visit for 480 visits would need **405** compensating releases before the end.
 That scenario holds all other charges fixed. A full page, HTTP success or shared registration
 does not prove a retained physical context.
+
+### Physical readers once admission succeeds
+
+The [public comparison](shared-subject-journeys.md#physical-pressure-after-population-reuse)
+rejects the enlarged population alone. On the observed 60 Person, 11 Book and one Concept
+[draw](../../../scripts/performance/public-reads.js), three full cycles among 240 rounds imply
+at least 180 Person requests. The first raw windows contain at most 13 rows for Kind
+and seven for ID. Three direct rounds cover only 39 or 21 candidates. Even counting two
+complete ID allowances cannot cover 72 Subjects. Keeping the full paid prefix alone
+leaves at least 420 useful nonterminal visits requiring continued custody in this dense
+case, before Home or Text. An unexamined suffix cannot be reconstructed from a total.
+
+With two starting contexts and six newly retained visits/s the first 120 seconds
+need 422 out of 720 former opens avoided or released. A 300 s holding time needs 1,502
+out of 1,800. These are sensitivities. Native cleanup may take longer. The
+[engine](https://docs.opensearch.org/3.10/search-plugins/searching-data/point-in-time/)
+allows several searches against the same open view. It does not prove that an old view
+matches a new reader.
+
+Suppose each exact physical reader accepts members until its successor opens every `D` ms.
+One shard, one founder per reader, no extra opens, immediate cleanup after the last 300 s
+lease and no renewals by old readers cost at most `2 + 1 + ceil(300000/D)` contexts.
+One new reader/s can still need 303 slots. The first integer spacing that fits is 1,011 ms.
+Two such families at 2,000 ms need 304. A burst, lagging deletion, segmentation changes or
+another shard can erase this margin. The [model](models/discovery_scope.py) screens the
+unchanged catalogue first and keeps active publication separate.
+
+For a new observation require equality of the native reader after the original funding
+decision, an independently valid physical lifetime, original logical custody and current
+Source, principal and owner decisions. Charge every probe, failed attachment, admission,
+renewal and cleanup. A timed cache, copied result, refresh counter or shared credential
+cannot establish those facts. Transfer physical responsibility durably before a nonlast
+member retires. The last owner needs the actual native deletion receipt. An ambiguous open,
+commit or deletion stays with an inventoried owner. Never reclaim a valid cursor to make
+the offer fit.
 
 ### Independent publication, storage and visibility limits
 

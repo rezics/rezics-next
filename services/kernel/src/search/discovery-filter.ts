@@ -295,20 +295,6 @@ export function compileDiscoveryConsumerCapture(
       { kind: 'field', field: 'aliases' },
       { kind: 'field', field: 'descriptions' },
     );
-  // The worker captures the complete mixed source stream. Enroll name order on
-  // that population once. Each visitor still compiles and executes its own root.
-  if (input.populationCoverage !== undefined) {
-    if (
-      input.populationCoverage !== 'intrinsic-v1' ||
-      input.sort !== 'relevance' ||
-      input.text === undefined ||
-      input.textField !== undefined ||
-      input.creditQualifiers !== undefined ||
-      input.after !== undefined
-    )
-      throw new TypeError('Invalid mixed population coverage');
-    keys.push({ kind: 'order', order: 'name' }, { kind: 'field', field: 'name_sort' });
-  }
   const credited = input.textField === 'credited_creator';
   // Credit names and creator statements decide credited matches, so their releases must invalidate the capture.
   if (credited)

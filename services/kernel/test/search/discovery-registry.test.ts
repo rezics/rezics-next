@@ -105,15 +105,13 @@ const subject: IndexedSubject = {
   statements: [{ property: 'schema:inLanguage', value: 'en', facet: { kind: 'code' } }],
 };
 
-test('one worker enrollment covers intrinsic order while visitor requests keep exact dependencies', async () => {
+test('Book filter dependencies are stable across query operands and differ from Home', async () => {
   const book = bookFilterPopulationPlan(registry, bundledRelease);
   const home = defaultHomeDiscoveryPlan(registry);
   assert.ok(book && home);
   const title = '海風航誌';
-  const { populationCoverage, ...request } = book;
-  assert.equal(populationCoverage, 'intrinsic-v1');
   const visitor = {
-    ...request,
+    ...book,
     filterDocument: {
       and: [
         { type: { in: ['schema:Book'] } },
@@ -142,21 +140,11 @@ test('one worker enrollment covers intrinsic order while visitor requests keep e
   const homeKeys = dependencies(home);
   const bookOrder = { kind: 'order', order: 'relevance' } as const;
   const homeField = { kind: 'field', field: 'name_sort' } as const;
-  const visitorKeys = dependencies(visitor);
-  expect(visitorKeys).toEqual(dependencies(request));
-  expect(visitorKeys).not.toContainEqual(homeField);
-  expect(visitorKeys).not.toContainEqual({ kind: 'order', order: 'name' });
-  expect(matchesBook(request)).toBe(false);
-  for (const key of [...homeKeys, ...visitorKeys]) expect(bookKeys).toContainEqual(key);
-  expect(bookKeys.length).toBe(visitorKeys.length + 2);
-  const kind = { ...home, filterDocument: { kind: { in: ['schema:Person'] } }, size: 13, pageSize: 6 };
-  expect(dependencies(kind)).toEqual(homeKeys);
-  expect(() => dependencies({ ...kind, populationCoverage })).toThrow('Invalid mixed population coverage');
+  expect(dependencies(visitor)).toEqual(bookKeys);
   expect(bookKeys).toContainEqual(bookOrder);
   expect(homeKeys).not.toContainEqual(bookOrder);
   expect(homeKeys).toContainEqual(homeField);
-  expect(bookKeys).toContainEqual(homeField);
-  expect(bookKeys).toContainEqual({ kind: 'order', order: 'name' });
+  expect(bookKeys).not.toContainEqual(homeField);
 
   let directoryReads = 0;
   const observedRegistry = {
@@ -515,10 +503,8 @@ test('canonical Discovery preserves Subject projection and owner identity on the
 test('a mounted Book first page owns its combined grant through refusal and response loss', async () => {
   const book = bookFilterPopulationPlan(registry, bundledRelease);
   assert.ok(book);
-  const { populationCoverage, ...request } = book;
-  assert.equal(populationCoverage, 'intrinsic-v1');
   const visitor = {
-    ...request,
+    ...book,
     filterDocument: {
       and: [
         { type: { in: ['schema:Book'] } },

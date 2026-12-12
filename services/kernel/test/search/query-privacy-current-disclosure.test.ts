@@ -501,8 +501,7 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
       { statement: { property: 'schema:wordCount', range: { gte: 100000, unit: '1' } } },
     ],
   };
-  const { populationCoverage, ...parent } = bookFilterPopulationPlan(mounted, bundledRelease)!;
-  expect(populationCoverage).toBe('intrinsic-v1');
+  const parent = bookFilterPopulationPlan(mounted, bundledRelease)!;
   const meaning = { digest: bundledDigest, release: bundledRelease };
   const child = compileDiscoveryCapture(
     { ...parent, filterDocument: filter, text: parseText('海風'), size: 21, pageSize: 10 },

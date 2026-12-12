@@ -36,6 +36,16 @@ class TestDemand(unittest.TestCase):
         with self.assertRaises(ValueError):
             discovery_scope.savings(-1)
 
+    def test_contexts_survive_the_last_lease_on_each_older_generation(self):
+        self.assertEqual(discovery_scope.readers(inventory=2, extra=720)["required_closes"], 422)
+        self.assertEqual(discovery_scope.readers(inventory=2, extra=1800)["required_closes"], 1502)
+        self.assertEqual(discovery_scope.generations(spacing_ms=1000), {
+            "peak": 303, "fits": False, "minimum_spacing_ms": 1011,
+        })
+        self.assertTrue(discovery_scope.generations(spacing_ms=1011)["fits"])
+        self.assertFalse(discovery_scope.generations(spacing_ms=2000, simultaneous=2)["fits"])
+        self.assertIsNone(discovery_scope.generations(spacing_ms=2000, inventory=299)["minimum_spacing_ms"])
+
     def test_stock_prices_fail_at_higher_offers(self):
         with (HERE / "offer_pressure.csv").open() as ledger:
             rows = list(csv.DictReader(ledger))

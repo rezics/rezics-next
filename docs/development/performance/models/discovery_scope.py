@@ -62,6 +62,24 @@ def readers(*, inventory, extra, seconds=120, capacity=300):
     )
 
 
+def generations(*, spacing_ms, keep_ms=300_000, inventory=2, capacity=300, simultaneous=1):
+    """Resident contexts with one exact reader per generation and no lost cleanup.
+
+    A generation is continuously in use through the opening of its successor.
+    An earlier reader stays live until its final lease expires. Key changes,
+    concurrent cold founders and extra shards each consume physical contexts.
+    """
+    if min(spacing_ms, keep_ms, simultaneous) <= 0 or not 0 <= inventory < capacity:
+        raise ValueError("Invalid physical generation model")
+    per_family = 1 + math.ceil(keep_ms / spacing_ms)
+    available = (capacity - inventory) // simultaneous
+    return dict(
+        peak=inventory + per_family * simultaneous,
+        fits=per_family <= available,
+        minimum_spacing_ms=math.ceil(keep_ms / (available - 1)) if available > 1 else None,
+    )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fixed", type=int, default=0, help="Extra charged inputs per page")

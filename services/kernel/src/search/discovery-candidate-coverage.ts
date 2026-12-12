@@ -52,7 +52,6 @@ export function bookFilterPopulationPlan(
   return {
     representation: 'discovery-v1',
     comparator: 'mixed-public-v1',
-    populationCoverage: 'intrinsic-v1',
     filterDocument: {
       and: [
         { type: { in: ['schema:Book'] } },
