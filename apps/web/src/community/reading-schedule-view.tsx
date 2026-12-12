@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { HostedBookSubjectReaderLink } from '../books/reader/link';
 import { subjectVisitReturnHref } from '../features/pages/subject-visit-return';
@@ -25,7 +24,6 @@ import {
 } from './reading-schedule';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { useRealmPageLifetime } from './realm-page-lifetime';
-import { realmPageQuery, addressedRealmQuery } from './realm-queries';
 
 export function ReadingScheduleView({
   schedule,
@@ -154,7 +152,6 @@ export function ReadingScheduleEditor({
 }) {
   const heading = useId();
   const lifetime = useRealmPageLifetime();
-  const queryClient = useQueryClient();
   const router = useRouter();
   const { subject, csrfToken } = application.session;
   const { locale } = application;
@@ -163,6 +160,8 @@ export function ReadingScheduleEditor({
   const [result, setResult] = useState<ReadingScheduleSave | null>(null);
   const mounted = useRef(false);
   const writing = useRef(false);
+  const refreshing = useRef(false);
+  const [readback, setReadback] = useState<'idle' | 'loading' | 'failed'>('idle');
   const pending = useRef<ReadingScheduleCommand | null>(null);
   const search = useMemo<EntityPickerSearch>(
     () => async (text, signal) =>
@@ -213,20 +212,37 @@ export function ReadingScheduleEditor({
     setResult(null);
   }
 
+  const current = () => mounted.current && (lifetime?.current() ?? true);
+
   async function refresh() {
-    const target = lifetime?.admission.target;
-    const query =
-      target?.kind === 'address'
-        ? addressedRealmQuery(target.address, locale, 'session')
-        : realmPageQuery(realmId, locale, 'session');
-    await queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true });
-    await router.invalidate();
+    if (refreshing.current || writing.current || pending.current || !current()) return;
+    refreshing.current = true;
+    setReadback('loading');
+    try {
+      // The management loader already forces a fresh admitted read, including any named Realm redirect.
+      const ownsRead = (data: unknown) =>
+        !!data && typeof data === 'object' && 'admission' in data && data.admission === lifetime?.admission;
+      const previous = router.state.matches.find(
+        (match) => match.routeId === '/realms/$id_/manage' && ownsRead(match.loaderData),
+      );
+      if (previous) {
+        await router.invalidate({ sync: true, filter: (match) => match.id === previous.id });
+        if (!current()) return;
+        // A resolved invalidation can leave the original loader data in place.
+        const next = router.state.matches.find((match) => match.id === previous.id);
+        if (next?.status === 'success' && next.loaderData && !ownsRead(next.loaderData)) return;
+      }
+    } catch {
+      // Keep the write outcome and the draft while this visit still owns the editor.
+    } finally {
+      refreshing.current = false;
+    }
+    if (current()) setReadback('failed');
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const current = () => mounted.current && (lifetime?.current() ?? true);
-    if (writing.current || !current() || !csrfToken || !subject) return;
+    if (writing.current || refreshing.current || !current() || !csrfToken || !subject) return;
     let command = pending.current;
     if (!command) {
       if (locked || !ready || !changed) return;
@@ -253,7 +269,7 @@ export function ReadingScheduleEditor({
     if (outcome !== 'unavailable') pending.current = null;
     setBusy(false);
     setResult(outcome);
-    if (outcome === 'saved') void refresh().catch(() => {});
+    if (outcome === 'saved') void refresh();
   }
 
   return (
@@ -307,12 +323,14 @@ export function ReadingScheduleEditor({
       {result ? (
         <p role="status" className="text-sm">
           {feedback[result]()}
+          {readback === 'loading' ? ` ${m.rm_calendar_loading()}` : null}
+          {readback === 'failed' ? ` ${m.rm_calendar_failed()}` : null}
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">
         {result === 'conflict' || result === 'saved' ? (
-          <Button type="button" variant="outline" onClick={() => void refresh().catch(() => {})}>
-            {m.realm_reading_schedule_reload()}
+          <Button type="button" variant="outline" disabled={readback === 'loading'} onClick={() => void refresh()}>
+            {result === 'conflict' ? m.rm_calendar_discard_reload() : m.realm_reading_schedule_reload()}
           </Button>
         ) : (
           <>

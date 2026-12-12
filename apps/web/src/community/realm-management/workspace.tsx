@@ -492,7 +492,7 @@ export function RealmManagement({
         {manage && schedule && head && (
           <RetainedPanel active={selected === 'schedule'}>
             <ReadingScheduleEditor
-              key={head}
+              key={JSON.stringify([lifetime?.scopeKey, head])}
               application={application}
               realmId={realm.id}
               head={head}
