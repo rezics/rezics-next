@@ -15,6 +15,7 @@ type DocumentImageProps = {
   /** Callers without a mounted disclosed-reader lifetime can leave inspection disabled. */
   inspectable?: boolean;
   feedHref?: string;
+  tile?: boolean;
   occurrence?: DocumentImageOccurrence;
   /** Fit the admitted pixels into a bounded carousel stage and move controls onto that stage. */
   stage?: boolean;
@@ -37,6 +38,7 @@ function DocumentImageDisclosure({
   occurrence,
   inspectable = true,
   feedHref,
+  tile = false,
   stage = false,
 }: DocumentImageProps) {
   const [phase, setPhase] = useState<'initial' | 'ready' | 'failed' | 'retrying'>('initial');
@@ -70,9 +72,11 @@ function DocumentImageDisclosure({
   const admitted = image !== null && fallback !== null;
   const recovering = phase === 'retrying';
   const available = admitted && phase !== 'failed' && !recovering;
-  const sizes = stage
-    ? '(min-width: 56rem) 960px, calc(100vw - 2rem)'
-    : '(min-width: 48rem) 65ch, calc(100vw - 3.5rem)';
+  const sizes = tile
+    ? '(min-width: 48rem) 32ch, 50vw'
+    : stage
+      ? '(min-width: 56rem) 960px, calc(100vw - 2rem)'
+      : '(min-width: 48rem) 65ch, calc(100vw - 3.5rem)';
   const srcSet = (values: typeof variants) =>
     image
       ? values.map((variant) => `${coverSrc(image.id, variant.format, variant.width)} ${variant.width}w`).join(', ')
@@ -118,6 +122,9 @@ function DocumentImageDisclosure({
           height={occurrence?.height ?? fallback.height}
           title={occurrence?.title ?? undefined}
           style={{
+            ...(tile && image.focalPoint
+              ? { objectPosition: `${image.focalPoint.x * 100}% ${image.focalPoint.y * 100}%` }
+              : {}),
             ...(occurrence?.width ? { width: occurrence.width } : {}),
             ...(occurrence?.height ? { height: occurrence.height } : {}),
           }}
@@ -126,11 +133,13 @@ function DocumentImageDisclosure({
           loading={recovering ? 'eager' : 'lazy'}
           decoding="async"
           className={
-            stage
-              ? 'block size-full object-contain'
-              : feedHref
+            tile
+              ? 'block size-full object-cover'
+              : stage
                 ? 'block size-full object-contain'
-                : 'block h-auto max-w-full rounded-xl'
+                : feedHref
+                  ? 'block size-full object-contain'
+                  : 'block h-auto max-w-full rounded-xl'
           }
           onLoad={(event) => settle(event.currentTarget, 'ready')}
           onError={(event) => settle(event.currentTarget, 'failed')}
@@ -147,11 +156,13 @@ function DocumentImageDisclosure({
       aria-label={!available && !decorative ? unavailable : undefined}
       tabIndex={-1}
       className={
-        stage
-          ? 'relative m-0 size-full min-w-0 focus-visible:outline-2 focus-visible:outline-ring'
-          : feedHref
-            ? 'm-0 min-w-0 space-y-1.5'
-            : 'my-5 min-w-0 max-w-full space-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+        tile
+          ? 'relative m-0 size-full min-w-0 overflow-auto bg-muted'
+          : stage
+            ? 'relative m-0 size-full min-w-0 focus-visible:outline-2 focus-visible:outline-ring'
+            : feedHref
+              ? 'm-0 min-w-0 space-y-1.5'
+              : 'my-5 min-w-0 max-w-full space-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
       }
     >
       {admitted && phase !== 'failed' ? (
@@ -159,7 +170,11 @@ function DocumentImageDisclosure({
           <a
             href={feedHref}
             aria-label={alt || m.feed_photo_open({}, options)}
-            className="flex w-full aspect-[var(--feed-image-ratio)] max-h-[min(68svh,32rem)] items-center justify-center overflow-hidden rounded-xl bg-muted"
+            className={
+              tile
+                ? 'block size-full overflow-hidden focus-visible:-outline-offset-2!'
+                : 'flex w-full aspect-[var(--feed-image-ratio)] max-h-[min(68svh,32rem)] items-center justify-center overflow-hidden rounded-2xl bg-muted'
+            }
           >
             {picture}
           </a>
@@ -204,11 +219,13 @@ function DocumentImageDisclosure({
       {credit ? (
         <figcaption
           className={
-            stage
-              ? 'absolute start-0 bottom-0 max-w-[80%] rounded-md bg-background/90 px-2 py-1 text-xs text-muted-foreground [overflow-wrap:anywhere]'
-              : feedHref
-                ? 'max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]'
-                : 'max-w-full break-words text-sm text-muted-foreground [overflow-wrap:anywhere]'
+            tile
+              ? 'absolute inset-x-0 bottom-0 z-40 max-h-1/2 overflow-auto bg-background/90 px-1 text-xs wrap-anywhere'
+              : stage
+                ? 'absolute start-0 bottom-0 max-w-[80%] rounded-md bg-background/90 px-2 py-1 text-xs text-muted-foreground [overflow-wrap:anywhere]'
+                : feedHref
+                  ? 'max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]'
+                  : 'max-w-full break-words text-sm text-muted-foreground [overflow-wrap:anywhere]'
           }
           aria-label={m.document_image_credit({}, options)}
         >

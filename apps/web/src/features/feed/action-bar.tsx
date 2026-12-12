@@ -14,7 +14,7 @@ import {
 import { QueryClientContext } from '@tanstack/react-query';
 import {
   CheckIcon,
-  LibraryBigIcon,
+  BookmarkIcon,
   LinkIcon,
   MessageCircleIcon,
   Share2Icon,
@@ -79,7 +79,7 @@ export type FeedActionBarProps = {
 
 const actionClass = 'h-auto min-h-6 max-w-full whitespace-normal break-words';
 
-const pillClass =
+export const pillClass =
   'relative rounded-full bg-muted text-xs font-semibold text-foreground hover:bg-accent pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:inset-x-0 [&_svg]:size-4';
 
 /** Native feedback commands are not installed. Keep their absence explicit in the shared menu. */
@@ -176,7 +176,11 @@ function ActionVisit({
       ? replyCountOperand.value
       : undefined;
   const replyCountIsLowerBound = replyCountOperand?.kind === 'lower-bound';
-  const replyLabel = publicReply ? m.thread_posts_heading({}, options) : m.feed_action_reply({}, options);
+  const replyLabel = subjectTarget
+    ? m.board_threads_heading({}, options)
+    : publicReply
+      ? m.thread_posts_heading({}, options)
+      : m.feed_action_reply({}, options);
   const exactReplyCount =
     safeReplyCount === undefined
       ? undefined
@@ -356,7 +360,7 @@ function ActionVisit({
           {replyContent}
         </Button>
       )}
-      {!shareHref ? null : !signedIn && !publicShareHref ? (
+      {engagement || !shareHref ? null : !signedIn && !publicShareHref ? (
         <a
           href={signIn}
           className={linkPill}
@@ -394,7 +398,7 @@ function ActionVisit({
             href={signedIn ? library.href : signIn}
             className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), actionClass)}
           >
-            <LibraryBigIcon aria-hidden />
+            <BookmarkIcon aria-hidden />
             {m.feed_action_library({}, options)}
           </a>
         )
@@ -407,17 +411,15 @@ function ActionVisit({
       data-slot="feed-action-bar"
       className="relative z-10 flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2 pointer-coarse:gap-y-3"
     >
-      {subjectTarget ? null : (
-        <div className="flex min-w-0 max-w-full flex-wrap items-center" data-slot="feed-reaction-cluster">
-          <VoteControl
-            reaction={reaction}
-            signedIn={signedIn}
-            href={href}
-            locale={locale}
-            signInAllowed={unavailableReaction === 'sign-in'}
-          />
-        </div>
-      )}
+      <div className="flex min-w-0 max-w-full flex-wrap items-center" data-slot="feed-reaction-cluster">
+        <VoteControl
+          reaction={reaction}
+          signedIn={signedIn}
+          href={href}
+          locale={locale}
+          signInAllowed={unavailableReaction === 'sign-in'}
+        />
+      </div>
       {actions}
       {viewerReactionUnavailable ? (
         <p role="status" className="basis-full text-sm text-muted-foreground">
@@ -440,8 +442,12 @@ function ActionVisit({
       )}
       {reactionStatus ? (
         <div data-slot="feed-reaction-admission" className="basis-full min-w-0 text-sm text-muted-foreground">
-          <p>{reactionStatus === 'denied' ? m.reaction_forbidden({}, options) : m.reaction_unavailable({}, options)}</p>
-          {reactionStatus === 'unavailable' && onRetry && (!subjectTarget || reaction) ? (
+          <p>
+            {reactionStatus === 'denied'
+              ? m.reaction_forbidden({}, options)
+              : m.feed_action_votes_unavailable({}, options)}
+          </p>
+          {reactionStatus === 'unavailable' && onRetry ? (
             <Button
               type="button"
               variant="ghost"

@@ -5,7 +5,7 @@ import { FormActions } from '@rezics/ui/form-layout';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { ReportDialogLabels, ReportSubmission } from '@rezics/ui/report-dialog';
-import { FlagIcon } from 'lucide-react';
+import { FlagIcon, Share2Icon } from 'lucide-react';
 import {
   useCallback,
   useContext,
@@ -243,6 +243,7 @@ export function ResourceMoreActions({
   extraEntries,
   reportEntry,
   canonicalHref,
+  shareTitle,
   showCopyLink = true,
   commandLease,
   labels: actionLabels,
@@ -260,6 +261,7 @@ export function ResourceMoreActions({
   reportEntry?: ReportEntry;
   /** The admitted share destination for this target. */
   canonicalHref?: string;
+  shareTitle?: string | undefined;
   showCopyLink?: boolean;
   /** Optional original native operation lease for a mounted contribution action. */
   commandLease?: OperationLease<'report'>;
@@ -292,6 +294,7 @@ export function ResourceMoreActions({
     profileVersion ?? null,
     reportEntry?.evidence ?? null,
     canonicalHref ?? null,
+    shareTitle ?? null,
     showCopyLink,
     verification?.sitekey ?? null,
     verification?.scriptUrl ?? null,
@@ -325,6 +328,7 @@ export function ResourceMoreActions({
       {...(profileVersion !== undefined ? { profileVersion } : {})}
       verification={verification}
       showCopyLink={showCopyLink}
+      shareTitle={shareTitle}
       canStartReport={canStartReport}
       actionLabels={actionLabels}
       outlinedTrigger={outlinedTrigger}
@@ -351,6 +355,7 @@ function ReportActionsVisit({
   extraEntries,
   reportEntry,
   canonicalHref,
+  shareTitle,
   showCopyLink,
   commandLease,
   actionLabels,
@@ -373,6 +378,7 @@ function ReportActionsVisit({
   extraEntries?: MenuEntry[];
   reportEntry?: ReportEntry;
   canonicalHref?: string;
+  shareTitle?: string | undefined;
   showCopyLink: boolean;
   commandLease?: OperationLease<'report'>;
 }) {
@@ -453,8 +459,8 @@ function ReportActionsVisit({
     const target = event.target;
     if (!(target instanceof Element)) return;
     const menuItem = target.closest('[role="menuitem"], button');
-    if ((menuItem?.getAttribute('aria-label') ?? menuItem?.textContent?.trim()) === m.report_copy())
-      armKeyboardCopyIntent();
+    const label = menuItem?.getAttribute('aria-label') ?? menuItem?.textContent?.trim();
+    if (label === m.report_copy() || (shareTitle && label === m.thread_reading_share())) armKeyboardCopyIntent();
   };
 
   useClientLayoutEffect(() => {
@@ -734,7 +740,7 @@ function ReportActionsVisit({
     ],
   );
 
-  const copyLink = async () => {
+  const sendLink = async (native: boolean) => {
     const activation = keyboardCopyActivation.current;
     keyboardCopyActivation.current = null;
     const focusIntent =
@@ -757,6 +763,18 @@ function ReportActionsVisit({
     if (!isCurrent()) return;
     setCopyResult(null);
     try {
+      if (native && shareTitle && navigator.share) {
+        try {
+          await navigator.share({ title: shareTitle, url });
+          if (focusIntent) cancelCopyFocusIntent(focusIntent);
+          return;
+        } catch (error) {
+          if (!isCurrent() || (error instanceof Error && error.name === 'AbortError')) {
+            if (focusIntent) cancelCopyFocusIntent(focusIntent);
+            return;
+          }
+        }
+      }
       await navigator.clipboard.writeText(url);
       if (isCurrent()) setCopyResult({ kind: 'copied' });
       if (focusIntent) cancelCopyFocusIntent(focusIntent);
@@ -773,6 +791,14 @@ function ReportActionsVisit({
   };
 
   const entries = [...(extraEntries ?? [])];
+  if (shareTitle && canonicalHref && showCopyLink) {
+    entries.unshift({
+      type: 'item',
+      label: m.thread_reading_share(),
+      icon: <Share2Icon />,
+      onSelect: () => void sendLink(true),
+    });
+  }
   if (showReport && reportEntry && reportEntry.evidence.length + evidenceSeparator.length < reportEvidenceLimit) {
     entries.push({
       type: 'item',
@@ -796,7 +822,7 @@ function ReportActionsVisit({
           key={ceremony}
           ownsContent={false}
           extraEntries={entries}
-          onCopyLink={copyLink}
+          onCopyLink={() => sendLink(false)}
           showCopyLink={showCopyLink}
           showReport={showReport}
           closeOnNavigation

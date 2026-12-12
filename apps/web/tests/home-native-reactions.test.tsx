@@ -165,7 +165,9 @@ test('signed-in Home keeps Content reaction facts visible but disables writes wi
       signedIn
     />,
   );
-  expect(host.querySelector('[data-slot="feed-reaction-admission"]')?.textContent).toContain(m.reaction_unavailable());
+  expect(host.querySelector('[data-slot="feed-reaction-admission"]')?.textContent).toContain(
+    m.feed_action_votes_unavailable(),
+  );
   const controls = host.querySelector('[data-slot="reactions"]');
   expect(controls).not.toBeNull();
   expect(controls?.querySelectorAll('button:not([disabled])')).toHaveLength(0);
@@ -260,7 +262,7 @@ test.each(['thread', 'post'] as const)(
     expect(controls?.querySelectorAll('button:not([disabled])')).toHaveLength(0);
     expect(controls?.querySelector('[aria-pressed="true"]')).toBeNull();
     expect(host.querySelector('[data-slot="feed-reaction-admission"]')?.textContent).toContain(
-      m.reaction_unavailable(),
+      m.feed_action_votes_unavailable(),
     );
 
     await paintCard(item(false));
@@ -276,16 +278,16 @@ test('a Home baseline retires across session, request, provider and route incarn
   let latestOrigin: ReturnType<typeof useHomeReactionCurrentness>['origin'] | undefined;
   function Probe({
     current = baseline,
-    spaceId,
+    realmId,
     busy = false,
   }: {
     current?: typeof result;
-    spaceId?: string;
+    realmId?: string;
     busy?: boolean;
   }) {
     const scope = useHomeReactionCurrentness(
       current,
-      { stream: 'following', ...(spaceId ? { spaceId } : {}) },
+      { stream: 'following', ...(realmId ? { realmId } : {}) },
       'following',
       true,
       busy,
@@ -331,7 +333,7 @@ test('a Home baseline retires across session, request, provider and route incarn
   await paint(<Probe current={fresh} />);
   expect(host.textContent).toBe('current');
   const requestOrigin = latestOrigin!;
-  await paint(<Probe current={fresh} spaceId="another-space" />);
+  await paint(<Probe current={fresh} realmId="another-realm" />);
   expect(host.textContent).toBe('retired');
   expect(requestOrigin.isCurrent()).toBe(false);
   await paint(<Probe current={fresh} />);

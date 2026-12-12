@@ -179,7 +179,7 @@ test('subject reaction HTTP routes are mounted with the thread write contract', 
   expect(subjectOperations?.delete?.['x-rate-limit']).toEqual(threadOperations?.delete?.['x-rate-limit']);
 });
 
-test('mounted Subject reactions refuse new sets and retain reads and clears of existing reactions', async () => {
+test('mounted Subject reactions accept votes and retain reads and clears of existing emoji reactions', async () => {
   const id = await subject('Subject reaction writes');
   const bearer = fixture.bearer();
   const path = reactionPath(id);

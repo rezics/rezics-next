@@ -88,7 +88,7 @@ ownership of native request and session retirement.
 
 Home's native `FeedItem` projection is `homeFeedItemPresentation(item, locale)`, typed from the generated Kernel
 client. It retains the supplied title, canonical destination, cover/avatar, language, preview, source and occurrence
-attributes, Continue progress, and separate resume link. Discovery Collections use the Commerce owner identity and
+attributes, Continue progress. Discovery Collections use the Commerce owner identity and
 open `/collections/{id}`; reviews keep their Content thread identity and current admitted work/citation; replies keep
 their exact post identity and may show a disclosed immediate parent; Spaces
 keep the exact admitted identity and address, and link a supplied Realm carrier by its native id. Discovery Collection
@@ -106,7 +106,7 @@ its occurrence in the return address. Empty, withheld and unavailable previews k
 rows carry no card and keep only the unavailable curator line.
 
 Home discussion and review cards also consume the selected thread's `conversationActivity` summary. A current
-public cohort shows its admitted reply count and original last-contribution time. On a thread card the count appears
+public cohort shows its admitted reply count. On a thread card the count appears
 in the reply action. On a reply card the count describes the whole conversation and stays in the activity metadata.
 Lower-bound counts retain a visible `+` and the exact accessible operand. Withheld activity shows no count or time
 and keeps retry on the exact conversation destination. The page adapter performs no additional reply reads.
@@ -148,8 +148,8 @@ detail. Its Storybook entry is `Feeds/Items/Reaction Bar` with the existing `pat
 feed supplies it in `ContentItem.actions`. Direct contribution votes reuse the same `ThreadReactions` controls.
 
 The bar uses 32 px pills, 16 px icons, and 12 px gaps. Upvote, score, and downvote share one pill. The comments
-pill shows a bubble and the available numeric count. Share shows its icon and localized label on phone and desktop.
-Vote, comments and Share extend their hit areas for coarse pointers. Library, watch, moderation and the composer
+pill shows a bubble and the available numeric count. Save uses the same bookmark icon for posts and works.
+Vote, comments and Save extend their hit areas for coarse pointers. Library, watch, moderation and the composer
 retain their own controls and destinations.
 
 Pass the admitted localized `href`, title and sign-in state. Reaction data supplies the native target, count map,
@@ -159,8 +159,7 @@ An unknown score displays a dash and exposes a localized unavailable label. Exac
 remain available to screen readers. A compact accessible label also includes its exact locale-formatted value.
 
 Only upvote and downvote are offered for new Content reactions. Historical Subject reaction counts and current
-own selections remain readable on Subject and Zone headers. Subject and work cards in Home omit the free
-reaction controls and any recovery for that paused action. Library's Liked inventory and Rating retain their
+own selections remain readable on Subject and Zone headers. Home uses the same voting controls for every Subject, including books. The title opens the Subject for reading. Library's Liked inventory and Rating retain their
 own read and write contracts.
 
 `VoteControl` delegates to `ThreadReactions` and the shared queue. Fresh feed votes reconcile by one bounded point
@@ -186,15 +185,13 @@ Close action that returns focus.
 Library slot (`?slot=collections`). `overflow` mounts the [shared resource menu](../../../../../docs/development/feature-design.md#shared-interface-components)
 for the row's disclosed destination. Use the same menu for anonymous and signed-in readers. The row supplies
 the current visit, the admitted share destination and its applicable actions. Copy and Report follow the current
-published feed window. Watch, Favorite, votes and follows also require their own current reader advice. Continue keeps
-its exact progress destination.
+published feed window. Watch, Favorite, votes and follows also require their own current reader advice.
 
-Place More actions at the card's upper trailing corner when the header has room. Cards with a date or
-other header metadata can pass the menu to the Reaction Bar, which aligns it at the trailing edge. Book
-reviews, Subject discussions, Home feed conversations and Realm Home discussions use the same thread card
-menu. It opens the installed favorites and watch controls for the selected target and starts private point
-reads on activation. Reporting uses the row's admitted target and the existing verification flow. A
-separately supplied moderation control appears at the same edge when native advice admits the viewer.
+Place More at the top trailing edge of each feed card, including books. Put Share beside Copy link there
+when sharing is admitted. Keep Watch and Report in the menu when available. Place Save in the bottom bar.
+For a thread or reply, opening Save mounts the existing exact-target Favorites controls on demand. For works,
+the bookmark opens the Subject Library slot. Keep reading actions on the book page.
+A review shows the question and cited units. Expand the citation to read the recorded scale and revision IDs.
 
 ### Producer and board handoff
 
@@ -257,7 +254,7 @@ The title opens the full conversation.
 | 1        | Home `routes/index.tsx` via `HomeFeed`; Realm Home via `RealmDiscussionFeed`                              | Both use the shared list, preview and Reaction Bar. Their comments links preserve the admitted navigation and show only the native numeric count beside the bubble.                                                                                                                                              |
 | 2        | Thread `routes/threads/$id_.$slug.tsx` via `PostReadingFrame`                                                      | The opening post uses the shared comments and vote controls, with composition using the existing reply callback. Its full document, exact revisions and rating provenance belong to the detail view.                                                                                                             |
 | 3        | Book overview and Reviews tab via `subject-review-row.tsx` and `subject-community-interactions.tsx`                | Book (#05) has installed the engagement layout with native citations and a public reply link. In `SubjectReviewBody`, `ContentPreviewDisclosure` can take the permitted teaser and admitted rich body or truncation link within the existing spoiler gate. Keep the units and scale tied to the native citation. |
-| 3        | Book Discussion tab via `subject-community-card-view.tsx` and `subject-community-interactions.tsx`                 | The Reaction Bar owns counts, selection and allowed operations. The card supplies the admitted comments destination, watch advice, retry destination and last-activity time.                                                                                                                                     |
+| 3        | Book Discussion tab via `subject-community-card-view.tsx` and `subject-community-interactions.tsx`                 | The Reaction Bar owns counts, selection and allowed operations. The card supplies the admitted comments destination, watch advice, and retry destination.                                                                                                                                     |
 | 4        | Public contributions via `accounts/public-profile/contributions/row.tsx`; review results via `search/discovery.ts` | Accounts owns public contribution summaries and their contextual actions. Search owns result navigation. Both can adopt the shared text preview when their rows supply an admitted expandable excerpt.                                                                                                           |
 
 ## Post images
@@ -265,7 +262,8 @@ The title opens the full conversation.
 Following threads and Discovery reviews can show photos from their current admitted opening revision. Following
 replies can show their own photos. The native feed supplies optional `summary.photos` in document order, followed by
 other declared attachments, with authorized derivative presentation and document alt text. A single photo opens the
-post and several use the existing post gallery. Rendering the gallery adds no per-card media lookup.
+post. Show two photos side by side, three with a full-height first photo and two stacked on the right,
+and four in a two-by-two grid. Additional photos are counted on the last tile. Each tile opens the post. Rendering the gallery adds no per-card media lookup.
 
 ## Reading a mixed Home card
 
@@ -277,17 +275,17 @@ Subject and supplied Collection covers use 88 px on phone, 112 px at the small b
 Account avatars use 64 px on phone and 80 px on desktop. The supplied images keep their proportions.
 
 `homeFeedItemPresentation` composes `card-presentation` and `card-attribution` into the existing ContentItem slots.
-Kind and source precede the title; identity, disclosed related context and time follow it; the plain-text preview
-comes last. Work covers and account avatars have independent destination links, alongside the primary row/title
+Put author and date together above the post title. Keep source accessible without repeating it as a visible
+line. Show the summary and admitted media before the actions. Work covers and account avatars have independent destination links, alongside the primary row/title
 link. Author, verified identity, reviewed Subject and image-credit links remain independent keyboard stops at the
-official control size, and long labels wrap. Continue keeps its progress state and its separate progress-session destination. FeedResults
+official control size, and long labels wrap. Continue keeps its progress state. FeedResults
 and the reaction owner retain the actions slot; card reading adds no writes or action store.
 
 Decision: Home shows only available review citations and admitted parent data; withheld context stays generic,
 removed parents keep only their admitted post anchor, and spoiler excerpts wait for explicit reveal.
 
-Decision: show absolute, locale-formatted UTC feed-occurrence time, explicitly separate from supplied creation time;
-null or invalid occurrence remains Unknown and never falls back to creation, progress or page `asOf`.
+Show only a valid creation date on conversations. Omit missing dates, feed occurrence and last activity.
+Work cards prioritize title, cover, available description and reading progress. They show no feed date.
 
 The installed destination discriminant selects work/Subject, discussion, reply, review, Collection, account or Space
 presentation. A Subject is labelled Work only when `creativeWork` is supplied. Replies open their exact post query
@@ -304,8 +302,10 @@ HTTP(S) provider link; a non-web URL stays text. A suitability-withheld cover ow
 wrapped in another interactive control or accompanied by hidden image credit. Long text wraps and previews retain
 line breaks with a four-line visual bound. Title language remains the supplied label language.
 
-Projection is O(N) in admitted rows plus supplied image variants: one main image and at most one author avatar per
-row, no client, cache, effect, point read or scan. Replacing a row with withheld/missing data immediately removes its
+Projection is O(N) in admitted rows plus supplied image variants: one cover or up to four post
+photos and at most one author avatar per row. A single photo fits within a bounded frame. Pairs sit side by
+side, three photos use a tall leading tile, and four fill a two-by-two grid. The last tile shows the number
+of remaining photos. Each photo links to the supplied post destination. No per-row lookup is needed. Replacing a row with withheld/missing data immediately removes its
 old identity, preview, image and destination. Reader/session/source retirement stays with the existing Home owner.
 
 ### Native handoffs
@@ -334,7 +334,7 @@ reader retirement and remaining native composition and command integration. Do n
 
 `10-feed-card-reading` stories use visibly prepared native-shaped examples, not native source evidence.
 They exercise the same shared FeedResults projection at 390 and 1280, in light/dark, long text and keyboard states.
-The focused reading tests pin all installed branches, occurrence/creation meaning, independent destinations, missing
+The focused reading tests pin all installed branches, creation date selection, independent destinations, missing
 metadata and 1/10/20-row read cost; existing Home lifetime tests retain ownership of request and session retirement.
 
 ## Home selection context

@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { bindCommandHistoryEvidence } from '../../src/history/application/index.ts';
+import { ACCOUNT_ROLE_BITS } from '../../src/history/contract/index.ts';
 import { createLifecycleCommands } from '../../src/access/lifecycle.ts';
 import { mergeSubjects } from '../../src/semantic/merges.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -25,14 +27,24 @@ afterAll(async () => {
 
 async function subject(label: string): Promise<string> {
   const id = newId(f.targetRoute);
+  const actor = await f.verified(f.managerId);
   await createSubject(f.db.pool, {
-    actor: await f.verified(f.managerId),
+    actor,
     target: { route: f.targetRoute, id },
     idempotencyKey: crypto.randomUUID(),
     digest: createHash('sha256').update(id).digest(),
     item: { type: 'schema:Book', labels: { en: label } },
     release: { digest: bundledDigest, release: bundledRelease },
-    authorize: async () => true,
+    async authorize(tx) {
+      bindCommandHistoryEvidence(tx, [
+        {
+          accountId: actor.accountId,
+          accountRoute: routeOf(actor.accountId)!,
+          roles: ACCOUNT_ROLE_BITS.actor | ACCOUNT_ROLE_BITS.principal | ACCOUNT_ROLE_BITS['acting-human'],
+        },
+      ]);
+      return true;
+    },
   });
   await f.grant(id, ['reaction:set']);
   return id;
@@ -100,6 +112,9 @@ test('subject reactions store votes and retained emoji kinds in the same slot', 
       { targetKind: 'subject', targetId, kind },
       request(),
     );
+    await relay();
+    expect(await reactor(targetId)).toBe(kind);
+    expect((await counts(targetId)).counts).toEqual([{ kind, count: 1 }]);
   }
 });
 

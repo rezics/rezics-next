@@ -1,3 +1,8 @@
+import { createHash } from 'node:crypto';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { setupContent } from '../../src/content/setup.ts';
+import { mergeSubjects } from '../../src/semantic/merges.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import { expect, test } from 'bun:test';
 import { AuthenticationError } from '../../src/request/authentication-error.ts';
@@ -19,6 +24,7 @@ test('selected native Subject projections distinguish coverage, votes, historica
   const world = await createReactionRelayBase();
   let effects: Awaited<ReturnType<typeof world.startEffects>> | undefined;
   try {
+    await setupContent(world.system.database.pool);
     const dependencies = {
       clock: () => new Date(),
       pool: world.system.database.pool,
@@ -288,12 +294,23 @@ test('final native identity and account checks retire merged cards and suspended
       'Surviving Home subject',
     ]);
     const pending = await prepareFeedSubjectReactions(dependencies, actor, rows, Date.now() + 30_000);
-    const merged = await world.command<{ redirected: string; survivor: string }>(
-      'POST',
-      '/v1/subjects:merge',
-      { subjects: ids },
-      { bearer: world.governance.bearer, expectedStatus: 200 },
-    );
+    // Publish the redirect synchronously between the two feed observations.
+    const merged = await mergeSubjects(dependencies.pool, {
+      subjects: [...ids],
+      actor: world.system.actors.author.actor,
+      idempotencyKey: crypto.randomUUID(),
+      digest: createHash('sha256').update(ids.join(':')).digest(),
+      release: { digest: bundledDigest, release: bundledRelease },
+      deadline: Date.now() + 30_000,
+      authorization: {
+        action: 'subject:merge',
+        resource: { route: 0, id: GLOBAL_CONTEXT },
+        denied: () => new Error('Denied'),
+        async authorize() {
+          return 'execute';
+        },
+      },
+    });
     const current = await pending.finish();
     expect(current.some((item) => item.key.id === merged.redirected)).toBe(false);
     for (const item of current) expect(item.key.id).toBe(item.destination.id);

@@ -483,15 +483,15 @@ Access preparation releases its connections before the page snapshots. Include i
 
 The initial and final repeatable-read snapshots each bind the represented partitions in one read, then seek
 all selected Subject identities and latest redirects in one query. Each snapshot evaluates one Subject
-permission page. Public eligibility requires a matching
-preparation revision. Each snapshot includes its own checkout, transaction control and authoritative decision
+permission page. Accounts add partition zero and one Global Context reaction permission check per
+snapshot, shared across the selected Subjects. Public eligibility requires a matching preparation revision. Each snapshot includes its own checkout, transaction control and authoritative decision
 reads. Adapters that expose point authorization prepare and verify per Subject. Every identity query seeks at
 most one Subject and one latest redirect per selected key, independent of merge history.
 
 Between snapshots, one count query seeks every selected `(route,target_id)` pair, examining at most seven native
-kind rows and returning the five admitted Subject kinds. An account adds one viewer-slot query on its own partition.
+kind rows and returning the admitted votes and historical kinds. An account adds one viewer-slot query on its own partition.
 Final disclosure requires the original identity and revision. Concealed or redirected rows consume their slots.
-Copies of selected summaries, identities, watermarks, viewer slots and sparse five-kind results stay bounded
+Copies of selected summaries, identities, watermarks, viewer slots and sparse seven-kind results stay bounded
 by the displayed page. A same-input retry repeats the reads and confirmation.
 
 - **Growth check:** the mounted-page acceptance must hold S, H, limits and admitted bytes fixed while

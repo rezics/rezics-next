@@ -30,9 +30,9 @@ export type FeedReactionAdvice = Readonly<{
     state: 'sign_in' | 'unavailable';
 }>;
 /** Feed-local only: Semantic summaries and public Search caches carry no viewer slot. */
-declare const subjectReactionKinds: readonly ['like', 'love', 'laugh', 'insightful', 'sad'];
+declare const subjectReactionKinds: readonly ["upvote", "downvote", "like", "love", "laugh", "insightful", "sad"];
 export type FeedSubjectReactionKind = (typeof subjectReactionKinds)[number];
-export declare const FeedSubjectReactionKindSchema: import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">;
+export declare const FeedSubjectReactionKindSchema: import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">;
 export declare const FeedSubjectReactionsSchema: import("typebox").TObject<{
     target: import("typebox").TObject<{
         targetKind: import("typebox").TLiteral<"subject">;
@@ -41,6 +41,8 @@ export declare const FeedSubjectReactionsSchema: import("typebox").TObject<{
     counts: import("typebox").TUnion<[import("typebox").TObject<{
         state: import("typebox").TLiteral<"available">;
         values: import("typebox").TObject<{
+            upvote: import("typebox").TOptional<import("typebox").TInteger>;
+            downvote: import("typebox").TOptional<import("typebox").TInteger>;
             like: import("typebox").TOptional<import("typebox").TInteger>;
             love: import("typebox").TOptional<import("typebox").TInteger>;
             laugh: import("typebox").TOptional<import("typebox").TInteger>;
@@ -56,7 +58,7 @@ export declare const FeedSubjectReactionsSchema: import("typebox").TObject<{
     }>]>;
     viewer: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
         state: import("typebox").TLiteral<"available">;
-        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">, import("typebox").TNull]>;
+        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">, import("typebox").TNull]>;
     }>, import("typebox").TObject<{
         state: import("typebox").TLiteral<"unavailable">;
     }>]>>;

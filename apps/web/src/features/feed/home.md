@@ -104,11 +104,10 @@ The [native feed contract](../../../../../docs/feeds.md#home-dimensions) owns au
 Home displays one native page in its supplied order. The [FeedResults owner](README.md) and shared
 [ContentItem family](../../../../../packages/ui/src/components/content-item.md) render the ordered list with a
 level-two stream heading and level-three item titles. The first admitted Discovery work receives the larger title
-in its original position. Continue pairs the disclosed progress with a separate Resume link. For a completed-unit
+in its original position. Continue shows disclosed progress. Open the work to read. For a completed-unit
 count without a label, Library's profile for that stored mode and unit supplies the localized noun. The count
 does not imply a current chapter, completion or a total. A conversation keeps
-its own author, excerpt, activity and reply destination where supplied. `homeFeedTitle`, `homeFeedDestination` and
-`homeFeedResume` own those identities. The feed adds no requests, rankings or extra copies of a featured row.
+its own author, excerpt, activity and reply destination where supplied. `homeFeedTitle` and `homeFeedDestination` own those identities. The feed adds no requests, rankings or extra copies of a featured row.
 
 The [2026-12-12 desktop review](../../../../../ref/web/reference-structure.md#outside-references) found that LINUX DO
 keeps directory choices distinct from its latest conversations. Home uses that separation for Books, Collections

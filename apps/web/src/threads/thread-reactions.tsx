@@ -116,7 +116,7 @@ export function ThreadReactions(props: ThreadReactionsProps) {
   const originCurrent = props.reactionOrigin
     ? props.reactionOrigin.isCurrent() && props.reactionOrigin.reader === expectedReader
     : true;
-  const readOnly = props.readOnly || props.target.kind === 'subject';
+  const readOnly = props.readOnly === true || (props.target.kind === 'subject' && !props.allowedKinds);
   const admitted =
     !readOnly && hydrated && props.signedIn && (props.personalReady ?? true) && sessionReady && originCurrent;
   const key = JSON.stringify([
@@ -482,10 +482,10 @@ function ReactionCaller({
         completeCounts={completeCounts}
         disabled={disabled || !canStart || discarded || recovery !== null || recovering}
         {...(allowedKinds ? { allowedKinds } : {})}
-        kinds={target.kind === 'subject' ? subjectReactionKinds : voteKinds}
+        kinds={target.kind === 'subject' && !allowedKinds ? subjectReactionKinds : voteKinds}
         labels={labels}
         locale={displayLocale}
-        presentation={target.kind === 'subject' ? 'chips' : 'vote'}
+        presentation={target.kind === 'subject' && !allowedKinds ? 'chips' : 'vote'}
         readOnly={readOnly}
         optimistic={optimistic}
         onChange={onChange}
