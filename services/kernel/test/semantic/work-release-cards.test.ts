@@ -3,6 +3,7 @@ import { bundledDigest } from '@rezics/definitions/bundled';
 import type { HttpResponse, StatementInput } from '../../../../specs/semantic-driver.ts';
 import {
   createReleasedDiscoveryFixture,
+  discoveryKey,
   discoveryStatement,
   type CreatedSubject,
   type ReleasedDiscoveryFixture,
@@ -147,7 +148,15 @@ test('native comparison composes exact public work membership, current release e
   expect(JSON.stringify(advice.viewerActions)).not.toMatch(/publish/i);
 
   await fixture.grant('steward', ['moderation:hide'], developer.id);
-  body(await fixture.request('steward', 'POST', `/v1/subjects/${developer.id}:hide`, { reason: 'Conceal target' }));
+  body(
+    await fixture.request(
+      'steward',
+      'POST',
+      `/v1/subjects/${developer.id}:hide`,
+      { reason: 'Conceal target' },
+      discoveryKey(),
+    ),
+  );
   await fixture.catchUp([developer]);
   const hidden = body(
     await fixture.request(

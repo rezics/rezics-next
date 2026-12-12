@@ -64,6 +64,7 @@ async function importAndAdopt(
       statement: importedStatement(property, content, citation),
     })),
   });
+  let languageHead: number | undefined;
   for (const [index, [property]] of facts.entries()) {
     const entry = result.results[index]!;
     if (entry.status !== 201 || !('value' in entry) || !('candidate' in entry.value))
@@ -79,7 +80,7 @@ async function importAndAdopt(
       { context: GLOBAL_CONTEXT, expected_head: row.head },
       randomUUID(),
     );
-    await importer.adoptReviewedCandidates(
+    const adopted = await importer.adoptReviewedCandidates(
       edition.id,
       {
         context: GLOBAL_CONTEXT,
@@ -90,8 +91,10 @@ async function importAndAdopt(
       },
       randomUUID(),
     );
+    if (property === 'schema:inLanguage') languageHead = adopted.adoption.head;
   }
-  return { dateCitation: facts[0][2], languageCitation: facts[1][2] };
+  if (languageHead === undefined) throw new Error('Missing native language adoption receipt');
+  return { dateCitation: facts[0][2], languageCitation: facts[1][2], languageHead };
 }
 
 function expectFenced(card: Record<string, any>, citations: { dateCitation: string; languageCitation: string }) {
@@ -129,7 +132,7 @@ test('native release cards withhold a taken imported scalar tuple and retain oth
   const importer = await fixture.reviewedCatalogueOperator('alice');
   await fixture.grantAccount('alice', ['source_fence:takedown']);
   const subjectHomes = new Set([partitionOf(routeOf(work.id)!), partitionOf(routeOf(edition.id)!)]);
-  let selected: { dateCitation: string; languageCitation: string } | undefined;
+  let selected: Awaited<ReturnType<typeof importAndAdopt>> | undefined;
 
   for (let attempt = 0; attempt < 16 && !selected; attempt++) {
     const source: Source = {
@@ -165,7 +168,12 @@ test('native release cards withhold a taken imported scalar tuple and retain oth
   expectFenced(after, selected!);
   expectFenced(await card(work, edition), selected!);
 
-  const independent = await fixture.adopt(edition, discoveryStatement('schema:inLanguage', 'en'));
+  // A takedown hides the evidence while keeping the selection's concurrency check.
+  const independent = await fixture.adopt(
+    edition,
+    discoveryStatement('schema:inLanguage', 'en'),
+    selected!.languageHead,
+  );
   await fixture.catchUp([work, edition]);
   const permitted = await card(work, edition);
   expect(permitted.membership.id).toBe(membership.candidate);

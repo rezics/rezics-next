@@ -202,7 +202,7 @@ export interface ReleasedDiscoveryFixture {
     headers?: Record<string, string>,
   ): Promise<HttpResponse>;
   createSubject(type: string, name: string, statements?: Record<string, Statement[]>): Promise<CreatedSubject>;
-  adopt(subject: CreatedSubject, statement: Statement): Promise<AdoptedFact>;
+  adopt(subject: CreatedSubject, statement: Statement, expectedHead?: number | null): Promise<AdoptedFact>;
   read(subject: CreatedSubject, persona?: DiscoveryPersona): Promise<HttpResponse>;
   classification(): Promise<ClassificationGroup>;
   diet(): Promise<DietGroup>;
@@ -572,7 +572,7 @@ export async function createReleasedDiscoveryFixture(
         throw new Error(`Invalid native creation receipt for ${name}`);
       return { id: subject.id, revision: subject.revision, release: subject.release };
     };
-    const adopt: ReleasedDiscoveryFixture['adopt'] = async (subject, statement) => {
+    const adopt: ReleasedDiscoveryFixture['adopt'] = async (subject, statement, expectedHead = null) => {
       const response = await request(
         'editor',
         'POST',
@@ -609,7 +609,7 @@ export async function createReleasedDiscoveryFixture(
           ...(target ? { target } : {}),
           mode: 'replace',
           selection: [{ candidate, rank: statement.rank ?? 'normal' }],
-          expected_head: null,
+          expected_head: expectedHead,
         },
         discoveryKey(),
       );
