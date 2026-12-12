@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { routeOf } from '../../src/route/route.ts';
 import { createBoardEffect } from '../../src/content/board-projection.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { snapshotReactionOperation, targetProjectionRows } from './reaction-relay-convergence-fixture.ts';
@@ -9,6 +9,7 @@ import {
   expectedRank,
   listing,
   plus,
+  rankingPartitions,
   requireStatus,
   sorts,
   startRankingWorker,
@@ -43,7 +44,7 @@ async function materialized(world: RankingWorld, boardId: string) {
       rank_refreshed_at: Date;
     }>(
       `SELECT thread_id,score,active_rank,hot_rank,created_at,last_activity_at,rank_refreshed_at
-       FROM content.board_thread WHERE route=$1 AND board_id=$2 ORDER BY thread_id`,
+       FROM content.publication_policy_thread WHERE route=$1 AND board_id=$2 ORDER BY thread_id`,
       [routeOf(boardId), boardId],
     )
   ).rows;
@@ -70,22 +71,25 @@ test.serial(
     const world = await createRankingWorld();
     let runtime: RankingRuntime | undefined;
     try {
-      const boardId = await world.board();
-      const otherBoardId = await world.board();
-      const privateBoardId = await world.board('protected');
-      const boardPartition = partitionOf(routeOf(boardId)!);
-      runtime = await startRankingWorker(world, [boardPartition]);
+      const place = await world.place();
+      const otherPlace = await world.place();
+      const privatePlace = await world.place('protected');
+      const boardId = place.policyId;
+      runtime = await startRankingWorker(world, rankingPartitions(place, privatePlace));
       const at = world.start;
       const threads: RankedThread[] = [];
       for (let index = 0; index < 8; index++) {
-        const created = await world.thread(boardId, at);
+        const created = await world.thread(place, at);
         threads.push(created.thread);
         expect(new Date(created.thread.createdAt).toISOString()).toBe(at);
         expect(
           created.envelopes
             .flatMap(({ events }) => events)
             .some(
-              (event) => event.type === 'com.rezics.content.thread.created.v1' && event.subject === created.thread.id,
+              (event) =>
+                event.type === 'com.rezics.content.thread.created.v1' &&
+                event.subject === created.thread.postId &&
+                (event.data as { threadId: string }).threadId === created.thread.id,
             ),
         ).toBe(true);
         await runtime.consume(created.envelopes);
@@ -98,14 +102,14 @@ test.serial(
       const readers = [undefined, world.base.author.bearer, world.base.other.bearer];
       for (const sort of sorts)
         for (const bearer of readers) {
-          const walk = await world.walk(boardId, sort, bearer);
+          const walk = await world.walk(place, sort, bearer);
           expect(walk.ids).toEqual(expectedOrder(threads, sort, initialAt));
           expect(new Set(walk.ids).size).toBe(8);
           expect(walk.pages.at(-1)!.next).toBeNull();
         }
-      const control = await world.thread(otherBoardId, initialAt);
+      const control = await world.thread(otherPlace, initialAt);
       await runtime.consume(control.envelopes);
-      const controlBefore = await materialized(world, otherBoardId);
+      const controlBefore = await materialized(world, otherPlace.policyId);
       const initialHot = expectedOrder(threads, 'hot', initialAt);
       const initialActive = expectedOrder(threads, 'active', initialAt);
       // Pick a non-leading tied item independently of returned pages so the changed vote must change rank order.
@@ -138,7 +142,7 @@ test.serial(
           .find(({ thread_id }) => thread_id === replied.id)!
           .last_activity_at.toISOString(),
       ).toBe(replyAt);
-      expect(await materialized(world, otherBoardId)).toEqual(controlBefore);
+      expect(await materialized(world, otherPlace.policyId)).toEqual(controlBefore);
 
       // Both a receipt replay and a new-key same-slot no-op preserve the physical source position and projection.
       const before = await snapshotReactionOperation(world.pool, world.base.other.accountId, voted.id, change.key);
@@ -178,7 +182,7 @@ test.serial(
       expect(expectedOrder(threads, 'active', rankedAt)[0]).toBe(replied.id);
       for (const sort of sorts)
         for (const bearer of readers) {
-          const walk = await world.walk(boardId, sort, bearer);
+          const walk = await world.walk(place, sort, bearer);
           expect(walk.ids).toEqual(expectedOrder(threads, sort, rankedAt));
           expect(new Set(walk.ids).size).toBe(8);
           expect(walk.pages.at(-1)!.next).toBeNull();
@@ -197,7 +201,7 @@ test.serial(
       const starts: { sort: Sort; bearer: string | undefined; first: BoardPage }[] = [];
       for (const sort of sorts)
         for (const bearer of readers) {
-          const first = await world.page(boardId, sort, bearer);
+          const first = await world.page(place, sort, bearer);
           expect(first.threads.map(({ id }) => id)).toEqual(expectedOrder(threads, sort, rankedAt).slice(0, 3));
           expect(first.next).toEqual(expect.any(String));
           starts.push({ sort, bearer, first });
@@ -207,7 +211,7 @@ test.serial(
         starts.every(({ first }) => !first.threads.some((item) => item.id === id)),
       )!;
       expect(later).toBeDefined();
-      const inserted = await world.thread(boardId, plus(at, 252));
+      const inserted = await world.thread(place, plus(at, 252));
       await runtime.consume(inserted.envelopes);
       await world.grant(later.id, world.base.governance, ['moderation:takedown']);
       await world.command(
@@ -218,7 +222,7 @@ test.serial(
         200,
       );
       for (const { sort, bearer, first } of starts) {
-        const remaining = await world.walk(boardId, sort, bearer, first.next!);
+        const remaining = await world.walk(place, sort, bearer, first.next!);
         const all = [...first.threads.map(({ id }) => id), ...remaining.ids];
         expect(all).toEqual(
           expectedOrder(
@@ -232,7 +236,7 @@ test.serial(
         expect(all).not.toContain(later.id);
         expect(remaining.pages.at(-1)!.next).toBeNull();
       }
-      const freshNewest = await world.walk(boardId, 'newest');
+      const freshNewest = await world.walk(place, 'newest');
       expect(freshNewest.ids).toEqual(
         expectedOrder([...threads.filter(({ id }) => id !== later.id), inserted.thread], 'newest', rankedAt),
       );
@@ -240,32 +244,32 @@ test.serial(
 
       // Signed tokens refuse altered signatures, sorts, normalized queries, boards and verified viewers.
       for (const sort of sorts) {
-        const anonymous = await world.page(boardId, sort);
-        const a = await world.page(boardId, sort, world.base.author.bearer);
-        const b = await world.page(boardId, sort, world.base.other.bearer);
+        const anonymous = await world.page(place, sort);
+        const a = await world.page(place, sort, world.base.author.bearer);
+        const b = await world.page(place, sort, world.base.other.bearer);
         expect(anonymous.next).toEqual(expect.any(String));
         expect(a.next).toEqual(expect.any(String));
         expect(b.next).toEqual(expect.any(String));
         const token = anonymous.next!;
         for (const path of [
-          listing(otherBoardId, sort, token),
-          listing(boardId, sort === 'hot' ? 'active' : 'hot', token),
-          listing(boardId, sort, token, 3, 'different'),
-          listing(boardId, sort, `${token.slice(0, -4)}xxxx`),
+          listing(otherPlace, sort, token),
+          listing(place, sort === 'hot' ? 'active' : 'hot', token),
+          listing(place, sort, token, 3, 'different'),
+          listing(place, sort, `${token.slice(0, -4)}xxxx`),
         ])
-          await problem(world, path, 400, 'invalid_request');
-        await problem(world, listing(boardId, sort, token), 400, 'invalid_request', world.base.author.bearer);
-        await problem(world, listing(boardId, sort, a.next!), 400, 'invalid_request', world.base.other.bearer);
-        await problem(world, listing(boardId, sort, b.next!), 400, 'invalid_request');
+          await problem(world, path, 400, 'invalid_cursor');
+        await problem(world, listing(place, sort, token), 400, 'invalid_cursor', world.base.author.bearer);
+        await problem(world, listing(place, sort, a.next!), 400, 'invalid_cursor', world.base.other.bearer);
+        await problem(world, listing(place, sort, b.next!), 400, 'invalid_cursor');
         await world.time(plus(at, 268));
-        await problem(world, listing(boardId, sort, token), 400, 'invalid_request');
+        await problem(world, listing(place, sort, token), 400, 'invalid_cursor');
         await world.time(plus(at, 252));
       }
 
-      // A protected board in a public Realm needs only real board/thread/post grants, without Realm transitions.
+      // Revoke access to one thread first, then to the entire Realm, using the same live cursor.
       const protectedThreads: RankedThread[] = [];
       for (let index = 0; index < 8; index++) {
-        const created = await world.thread(privateBoardId, plus(at, 252), undefined, 'protected');
+        const created = await world.thread(privatePlace, plus(at, 252), undefined, 'protected');
         protectedThreads.push(created.thread);
         await runtime.consume(created.envelopes);
         for (const person of [world.base.author, world.base.other]) {
@@ -273,15 +277,14 @@ test.serial(
           await world.grant(created.thread.postId, person, ['post:read']);
         }
       }
-      for (const person of [world.base.author, world.base.other])
-        await world.grant(privateBoardId, person, ['board:read']);
+      await world.grant(privatePlace.realmId, world.base.other, ['realm:read']);
       const protectedAt = plus(at, 263);
       await runtime.refresh(protectedAt);
       await world.time(protectedAt);
       for (const sort of sorts) {
-        await problem(world, listing(privateBoardId, sort), 404, 'not_found');
-        const firstA = await world.page(privateBoardId, sort, world.base.author.bearer);
-        const firstB = await world.page(privateBoardId, sort, world.base.other.bearer);
+        await problem(world, listing(privatePlace, sort), 404, 'not_found');
+        const firstA = await world.page(privatePlace, sort, world.base.author.bearer);
+        const firstB = await world.page(privatePlace, sort, world.base.other.bearer);
         const expected = expectedOrder(protectedThreads, sort, protectedAt);
         expect(firstA.threads.map(({ id }) => id)).toEqual(expected.slice(0, 3));
         expect(firstB.threads.map(({ id }) => id)).toEqual(expected.slice(0, 3));
@@ -314,7 +317,7 @@ test.serial(
         expect(
           await snapshotReactionOperation(world.pool, world.base.other.accountId, revokedThread.id, privateVote.key),
         ).toEqual(privateBefore);
-        const remainder = await world.walk(privateBoardId, sort, world.base.other.bearer, firstB.next!);
+        const remainder = await world.walk(privatePlace, sort, world.base.other.bearer, firstB.next!);
         expect([...firstB.threads.map(({ id }) => id), ...remainder.ids]).toEqual(
           expected.filter((id) => id !== revokedThread.id),
         );
@@ -326,24 +329,24 @@ test.serial(
           world.base.other.bearer,
         );
         expect(hidden.text).not.toContain(revokedThread.postId);
-        await world.revoke(privateBoardId, world.base.other, ['board:read']);
+        await world.revoke(privatePlace.realmId, world.base.other, ['realm:read']);
         const denied = await problem(
           world,
-          listing(privateBoardId, sort, firstB.next!),
+          listing(privatePlace, sort, firstB.next!),
           404,
           'not_found',
           world.base.other.bearer,
         );
         for (const thread of protectedThreads) expect(denied.text).not.toContain(thread.id);
-        const ownerRest = await world.walk(privateBoardId, sort, world.base.author.bearer, firstA.next!);
+        const ownerRest = await world.walk(privatePlace, sort, world.base.author.bearer, firstA.next!);
         expect([...firstA.threads.map(({ id }) => id), ...ownerRest.ids]).toEqual(expected);
-        await world.grant(privateBoardId, world.base.other, ['board:read']);
+        await world.grant(privatePlace.realmId, world.base.other, ['realm:read']);
         await world.grant(revokedThread.id, world.base.other, ['thread:read']);
       }
       // This credential predates the fixture's real native suspension; Accounts' current authentication floor wins.
       await problem(
         world,
-        listing(boardId, 'hot'),
+        listing(place, 'hot'),
         401,
         'invalid_credentials',
         world.base.system.actors.suspended.bearer,
