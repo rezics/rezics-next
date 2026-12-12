@@ -91,8 +91,7 @@ export function CategoryShelf({
   ]);
   const ready = Boolean(shelf.continuation || shelf.failure);
   const identity = shelf.category?.key === category && !shelf.failure ? shelf.category : null;
-  const confirmed = () =>
-    Boolean(identity && current() && !shelf.busy && shelf.continuation?.current());
+  const confirmed = () => Boolean(identity && current() && !shelf.busy && shelf.continuation?.current());
   return (
     <RealmShelfSection
       node={category}
@@ -125,7 +124,7 @@ export function CategoryShelf({
           items={shelf.items}
           locale={locale}
           category={category}
-          current={confirmed}
+          current={current}
         />
       )}
       {shelf.items.length ? (
