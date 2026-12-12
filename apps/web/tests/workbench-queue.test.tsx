@@ -280,6 +280,33 @@ test('the workbench view covers preparation, empty, denied, unavailable recovery
   expect(moves).toEqual(['next']);
 });
 
+test('First returns empty cursor pages to the filtered queue and keeps the directory return', async () => {
+  for (const queue of ['reports', 'resolved', 'appeals'] as const) {
+    const first = workbenchSearch({
+      ...(queue === 'appeals' ? { place: boardId, publicationKind: 'review' } : { scope: 'catalogue' }),
+      queue,
+      order: 'oldest',
+      directory: true,
+      directoryRealm: 'realm-1',
+      directoryCursor: 'directory-page',
+    });
+    const searches: unknown[] = [];
+    const next = queue === 'reports' ? 'more' : null;
+    const host = await mount(
+      <WorkbenchView
+        page={{ ...ready, search: { ...first, cursor: 'later' }, next }}
+        onSearch={(value) => searches.push(value)}
+      />,
+    );
+    const button = (label: string) => [...host.querySelectorAll('button')].find((item) => item.textContent === label);
+    expect(Boolean(button(m.threads_next_page()))).toBe(Boolean(next));
+    await act(async () => {
+      button(m.moderation_workbench_first())?.click();
+    });
+    expect(searches).toEqual([first]);
+  }
+});
+
 test('Insights and task links enter the selected publication queue without carrying a sibling cursor', async () => {
   const search = workbenchSearch({
     place: boardId,
