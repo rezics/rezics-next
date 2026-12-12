@@ -2723,9 +2723,10 @@ On a mounted Subject page, an authenticated reader's watch state is independent 
 For two to twenty distinct threads about that Subject in one publication place, each watch observation
 reopens current thread disclosures together and then reads the viewer's edges by route, viewer and the
 disclosed IDs. The confirmation uses a fresh disclosure and a fresh edge query. Only a successful query
-can confirm an unwatched thread. A changed edge or failed check makes watch advice retryable. A withdrawn
-thread loses its card and actions without a refill. Guests need no personal query. Single-thread and mixed
-source reads keep their existing point checks.
+can confirm an unwatched thread. A changed edge or failed check makes watch advice retryable while the
+authorized opening remains readable. Withdrawing a thread never exposes its earlier card or actions.
+A changed public activity witness fails the page and cursor. A fresh request re-evaluates the candidate
+interval. Guests need no personal query. Single-thread and mixed source reads keep their existing point checks.
 
 Decision: preserve the Subject page envelope, attach closed card disclosures to each retained thread, and expose
 only mounted selected-card action preconditions. Creation advice is separate and requires the explicit selected

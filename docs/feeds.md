@@ -229,7 +229,9 @@ charges those windows, current Source and Access work, and the closing proof. Ex
   The database pass charges each plan and retains the index evidence for activity, support, watch and Subject queries.
   An equivalent second pass counts application JSON operations and bytes without the database diagnostic notices.
   The two passes must return the same keys and payload sizes. The fixture also charges the first visit to
-  each page and twelve visits at a fixed population before scaling. Across all scales, 4,096 other readers
+  each page and six visits at a fixed population before scaling. Commands use native database time.
+  The setup verifies that the selected resources have no future-dated grants and each fixed visit checks
+  the same indexed role-grant work. Across all scales, 4,096 other readers
   watch the same selected discussion. Another reader's 4,096 follow records and a neighboring resource's
   4,096 expired role assignments also stay fixed. The page must retain identical application statements, control counts,
   selected query byte sizes, selected relation rows and complete application payload sizes. Total examined
