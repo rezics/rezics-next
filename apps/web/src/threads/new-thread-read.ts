@@ -125,9 +125,9 @@ export async function loadDiscussionPublicationPage(
     if (
       result.status !== 200 ||
       result.error ||
-      result.data?.realm.realmId !== placeId ||
+      result.data?.realm?.realmId !== placeId ||
       result.data.realm.state !== 'active' ||
-      result.data.presentation.realmId !== placeId ||
+      result.data.presentation?.realmId !== placeId ||
       result.data.actions?.state !== 'current' ||
       !result.data.viewer ||
       'state' in result.data.viewer ||

@@ -30,7 +30,9 @@ function status(view: ThreadWatchView): string {
     case 'unknown':
       return observed ? `${observed} · ${m.thread_watch_outcome_unknown()}` : m.thread_watch_outcome_unknown();
     case 'read-failed':
-      return m.thread_watch_read_failed();
+      return view.command
+        ? `${m.thread_watch_read_failed()} ${m.thread_watch_outcome_unknown()}`
+        : m.thread_watch_read_failed();
     case 'refused':
       return m.thread_watch_refused();
     case 'access-lost':
