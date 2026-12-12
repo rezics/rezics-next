@@ -41,7 +41,7 @@ function PageState({
             : 'Loading achievements…'}
       </p>
       {retry && !denied && (
-        <Button className="justify-self-start" variant="outline" onClick={retry}>
+        <Button className="ui-control justify-self-start" variant="outline" onClick={retry}>
           {m.sources_retry()}
         </Button>
       )}
@@ -83,6 +83,7 @@ function useAchievementPages<Row>(viewer: AchievementViewer, kind: 'member' | 'o
       <nav aria-label="Achievement pages" aria-busy={moving} className="mt-4 flex flex-wrap gap-2" ref={navigationRef}>
         {cursors[0] !== '' && (
           <Button
+            className="ui-control"
             disabled={moving}
             variant="outline"
             onClick={() => {
@@ -95,6 +96,7 @@ function useAchievementPages<Row>(viewer: AchievementViewer, kind: 'member' | 'o
         )}
         {hasPrevious && (
           <Button
+            className="ui-control"
             disabled={moving}
             variant="outline"
             onClick={() => {
@@ -107,6 +109,7 @@ function useAchievementPages<Row>(viewer: AchievementViewer, kind: 'member' | 'o
         )}
         {next && (
           <Button
+            className="ui-control"
             disabled={moving}
             variant="outline"
             onClick={() => {

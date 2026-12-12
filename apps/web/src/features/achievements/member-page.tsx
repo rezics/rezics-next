@@ -80,7 +80,7 @@ function DisplaySettings({
     <details data-award-display="">
       <NativeDisclosureSummary
         aria-describedby={titleId}
-        className="min-h-11 w-fit max-w-full cursor-pointer content-center rounded-md text-sm font-medium text-primary outline-offset-4"
+        className="ui-control w-fit cursor-pointer content-center rounded-md text-sm font-medium text-primary outline-offset-4"
       >
         <span>{m.rwearned_settings()}</span>
         {changed && (
@@ -124,7 +124,7 @@ function DisplaySettings({
           )}
           <div className="flex basis-full flex-wrap gap-2">
             <Button
-              className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
+              className="ui-control"
               disabled={status === 'saving' || !changed}
               type="submit"
               variant="outline"
@@ -135,7 +135,7 @@ function DisplaySettings({
               <Button
                 type="button"
                 variant="ghost"
-                className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
+                className="ui-control"
                 disabled={status === 'saving'}
                 onClick={() => {
                   setDraft(null);
@@ -229,7 +229,7 @@ function AchievementRow({
             <details data-award-history="">
               <NativeDisclosureSummary
                 aria-describedby={titleId}
-                className="min-h-11 w-fit max-w-full cursor-pointer content-center rounded-md text-sm font-medium text-primary outline-offset-4"
+                className="ui-control w-fit cursor-pointer content-center rounded-md text-sm font-medium text-primary outline-offset-4"
               >
                 <span>{m.rwearned_history()}</span>
                 {row.corrections.length > 0 && (
@@ -264,7 +264,7 @@ function AchievementRow({
                 <Button
                   type="button"
                   variant="link"
-                  className="h-auto min-h-11 max-w-full justify-self-start px-0 whitespace-normal"
+                  className="ui-control justify-self-start px-0"
                   onClick={returnToSearch}
                 >
                   {m.rwearned_back()}
@@ -328,7 +328,7 @@ export function AchievementsPage({ rows, onSetVisibility, navigation }: Achievem
       key={section + identity(row)}
       type="button"
       variant="link"
-      className="h-auto min-h-11 max-w-full justify-start px-0 text-start whitespace-normal wrap-anywhere sm:min-h-9"
+      className="ui-control justify-start px-0 text-start"
       onClick={() => {
         if (!matches(row)) {
           setQuery('');
@@ -371,7 +371,7 @@ export function AchievementsPage({ rows, onSetVisibility, navigation }: Achievem
               autoComplete="off"
               aria-label={m.rwearned_search()}
               placeholder={m.rwearned_search()}
-              className="min-h-11 min-w-0 flex-1 basis-64 sm:min-h-9"
+              className="min-w-0 flex-1 basis-64"
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
             />
@@ -383,7 +383,7 @@ export function AchievementsPage({ rows, onSetVisibility, navigation }: Achievem
                   variant={filter === value ? 'secondary' : 'ghost'}
                   size="sm"
                   aria-pressed={filter === value}
-                  className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
+                  className="ui-control-sm"
                   onClick={() => setFilter(value)}
                 >
                   {label}
@@ -402,7 +402,7 @@ export function AchievementsPage({ rows, onSetVisibility, navigation }: Achievem
               <p role="status" className="text-sm text-muted-foreground">
                 {m.rwearned_no_match()}
               </p>
-              <Button type="button" variant="outline" className="min-h-11" onClick={clear}>
+              <Button type="button" variant="outline" className="ui-control" onClick={clear}>
                 {m.rw_personal_clear()}
               </Button>
             </div>

@@ -136,7 +136,7 @@ export function AchievementDefinitionDraft({
             {error}
           </p>
         )}
-        <Button className="w-fit" type="submit">
+        <Button className="ui-control w-fit" type="submit">
           Save draft
         </Button>
       </fieldset>

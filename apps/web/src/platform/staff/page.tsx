@@ -217,7 +217,7 @@ export function StaffToolsPage({ read }: { read: (signal: AbortSignal) => Promis
               <Button
                 ref={retry}
                 variant="outline"
-                className="h-auto min-h-11 max-w-full whitespace-normal"
+                className="ui-control"
                 disabled={refreshing}
                 focusableWhenDisabled
                 onClick={() => setAttempt((value) => value + 1)}

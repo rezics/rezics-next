@@ -73,7 +73,7 @@ function ExactAccountLinks({ client, accountId, read }: { client: QueryClient; a
   if (!current || (!current.read.eligibility.lifecycle && !current.read.eligibility.erasure)) return null;
 
   const accountPath = `/platform/accounts/${encodeURIComponent(accountId)}`;
-  const className = 'inline-flex min-h-7 items-center text-primary underline underline-offset-4';
+  const className = 'inline-flex ui-control items-center text-primary underline underline-offset-4';
   return (
     <nav
       aria-label={m.managed_detail_title()}

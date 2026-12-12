@@ -28,7 +28,7 @@ import {
 } from './model';
 import { readProfileActivitySearch } from './server';
 
-const actionClass = 'inline-flex min-h-9 items-center font-medium text-primary underline underline-offset-4';
+const actionClass = 'inline-flex ui-control items-center font-medium text-primary underline underline-offset-4';
 
 export function ProfileActivitySearch(input: ContributionSearchInput) {
   const route = useContributionWindowRoute();
@@ -81,7 +81,7 @@ function ProfileActivitySearchVisit({
     <ContributionLink
       href={href({ view: kind, text: selection.text })}
       aria-current={selection.view === kind ? 'page' : undefined}
-      className={buttonVariants({ variant: selection.view === kind ? 'secondary' : 'ghost' })}
+      className={buttonVariants({ variant: selection.view === kind ? 'secondary' : 'ghost', className: 'ui-control' })}
     >
       {kind === 'posts' ? m.subject_posts({}, options) : m.profile_activity_comments({}, options)}
     </ContributionLink>
@@ -150,7 +150,7 @@ function ProfileActivitySearchVisit({
                 }}
               />
             </div>
-            <Button type="submit" variant="outline">
+            <Button className="ui-control" type="submit" variant="outline">
               {m.search_submit({}, options)}
             </Button>
           </form>
@@ -227,7 +227,7 @@ function ProfileActivitySearchVisit({
                 </ContributionLink>
               )}
               {state.state === 'unavailable' && admission === 'available' && owner !== null && (
-                <Button type="button" variant="outline" onClick={() => void rows.refetch()}>
+                <Button className="ui-control" type="button" variant="outline" onClick={() => void rows.refetch()}>
                   {m.public_account_retry({}, options)}
                 </Button>
               )}
@@ -262,7 +262,7 @@ function ProfileActivityRows({
               href={href}
               data-profile-contribution-id={hit.id}
               data-profile-contribution-occurrence={occurrence}
-              className="min-h-9 break-words py-2 font-medium text-primary underline underline-offset-4"
+              className="ui-control inline-flex items-center font-medium text-primary underline underline-offset-4"
               onClick={(event) => {
                 rememberRoutedContribution(router, event, event.currentTarget, {
                   item: hit.id,

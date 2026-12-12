@@ -132,7 +132,7 @@ export function VerificationSubjectChooserView({ selected, onSelect, disabled = 
             ref={change}
             type="button"
             variant="outline"
-            className="whitespace-normal"
+            className="ui-control"
             disabled={disabled}
             onClick={() => {
               if (disabled) return;
@@ -238,7 +238,7 @@ export function VerificationSubjectChooserView({ selected, onSelect, disabled = 
             <Button
               type="button"
               variant="outline"
-              className="justify-self-start"
+              className="ui-control justify-self-start"
               disabled={retryWaiting || state.failure?.retryable === false}
               onClick={() => {
                 lookup.retry(episode);

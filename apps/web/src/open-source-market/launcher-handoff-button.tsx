@@ -62,11 +62,12 @@ function LauncherHandoffControl({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {state.kind === 'ready' && (
-        <a ref={launch} className={buttonVariants({ size: 'sm' })} href={state.href} rel="noreferrer">
+        <a ref={launch} className={buttonVariants({ size: 'sm', className: 'ui-control-sm' })} href={state.href} rel="noreferrer">
           {m.launcher_handoff_open({}, o)}
         </a>
       )}
       <Button
+        className="ui-control-sm"
         type="button"
         size="sm"
         variant={state.kind === 'ready' ? 'outline' : 'default'}

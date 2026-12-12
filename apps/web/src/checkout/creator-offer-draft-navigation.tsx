@@ -176,10 +176,10 @@ export function CreatorOfferDraftNavigation({ children }: { children: ReactNode 
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel ref={stayButton} onClick={() => settle(true)}>
+            <AlertDialogCancel className="ui-control" ref={stayButton} onClick={() => settle(true)}>
               {m.creator_offer_draft_navigation_stay()}
             </AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={leave}>
+            <AlertDialogAction className="ui-control" variant="destructive" onClick={leave}>
               {m.creator_offer_draft_navigation_leave()}
             </AlertDialogAction>
           </AlertDialogFooter>

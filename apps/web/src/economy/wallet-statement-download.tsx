@@ -46,7 +46,7 @@ export function WalletStatementDownload({
 
   return (
     <div className="space-y-1">
-      <Button size="sm" variant="outline" type="button" disabled={pending} onClick={() => void exportPage()}>
+      <Button className="ui-control-sm" size="sm" variant="outline" type="button" disabled={pending} onClick={() => void exportPage()}>
         {pending ? m.economy_statement_csv_preparing() : m.economy_statement_csv_download()}
       </Button>
       {notice && (

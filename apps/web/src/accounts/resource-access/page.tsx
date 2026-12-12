@@ -32,9 +32,9 @@ import { GrantContents, GrantReview, PermissionExpansion } from './grant-review'
 import { permissionPresentation, rolePresentation } from './permission-presentation';
 import { AccessRecovery } from './recovery';
 
-const controlClass = 'min-h-11 h-auto min-w-0 max-w-full whitespace-normal wrap-anywhere';
+const controlClass = 'ui-control min-w-0';
 const selectClass =
-  'w-full min-w-0 min-h-11 whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:wrap-anywhere';
+  'max-w-full whitespace-normal w-full min-w-0 data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:wrap-anywhere';
 
 function canAdd(page: AccessSnapshot) {
   return page.mutationState === 'ready' && (page.actions.length > 0 || page.roles.some((item) => item.delegable));
@@ -279,7 +279,7 @@ function GrantForm({
     <form
       noValidate
       onSubmit={submit}
-      className="min-w-0 space-y-5 border-y border-border py-5 [&_input]:min-h-11"
+      className="min-w-0 space-y-5 border-y border-border py-5"
       aria-labelledby="access-form-heading"
       aria-busy={finding}
     >
@@ -506,7 +506,7 @@ function GrantForm({
                     ) : null}
                     {roles.some((item) => item.id !== role) ? (
                       <details className="max-h-64 overflow-y-auto border-t border-border pt-3">
-                        <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium">
+                        <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium">
                           {m.access_review_expansion()}
                         </NativeDisclosureSummary>
                         <ul className="mt-3 grid gap-4">
@@ -952,7 +952,7 @@ function ResourceAccessEditor({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className={controlClass}
+                          className="ui-control-sm min-w-0"
                           disabled={!!state.pending}
                           aria-disabled={state.busy || !!state.pending}
                           onClick={(event) =>
@@ -971,7 +971,7 @@ function ResourceAccessEditor({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className={controlClass}
+                          className="ui-control-sm min-w-0"
                           disabled={!!state.pending}
                           aria-disabled={state.busy || !!state.pending}
                           onClick={(event) =>
@@ -990,7 +990,7 @@ function ResourceAccessEditor({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className={controlClass}
+                          className="ui-control-sm min-w-0"
                           disabled={!!state.pending}
                           aria-disabled={state.busy || !!state.pending}
                           onClick={(event) =>

@@ -55,7 +55,7 @@ function TermsRoute() {
       {showGeneralReturn && (
         <div className="mx-auto w-full max-w-4xl px-6 pt-4">
           <a
-            className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            className="inline-flex ui-control items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
             href={returnHref}
           >
             {m.subject_terms_public_return({}, { locale: locale as never })}

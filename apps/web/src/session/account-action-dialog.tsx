@@ -27,11 +27,11 @@ export function AccountActionDialog({ returnTo, trigger, open, onOpenChange, fin
         <DialogFooter>
           <a
             href={websiteSignInHref(returnTo)}
-            className={cn(buttonVariants({ variant: 'outline' }), 'pointer-coarse:min-h-11')}
+            className={cn(buttonVariants({ variant: 'outline' }), 'ui-control')}
           >
             {m.account_sign_in()}
           </a>
-          <a href={websiteSignUpHref(returnTo)} className={cn(buttonVariants(), 'pointer-coarse:min-h-11')}>
+          <a href={websiteSignUpHref(returnTo)} className={cn(buttonVariants(), 'ui-control')}>
             {m.account_action_create_account()}
           </a>
         </DialogFooter>

@@ -128,7 +128,7 @@ export function SellerItemView({
                 : [m.economy_listing_id(), <code>{pending.listing}</code>],
             ]}
           />
-          <Button type="button" size="sm" disabled={sending} onClick={() => void send(pending)}>
+          <Button className="ui-control-sm" type="button" size="sm" disabled={sending} onClick={() => void send(pending)}>
             {sending
               ? m.economy_sending()
               : pending.kind === 'list-item'
@@ -142,7 +142,7 @@ export function SellerItemView({
           <span>{m.economy_owned_item_id()}</span>
           <Input maxLength={64} required value={itemId} onChange={(event) => setItemId(event.currentTarget.value)} />
         </label>
-        <Button type="submit" size="sm" variant="outline" disabled={!isNativeEconomyId(itemId)}>
+        <Button className="ui-control-sm" type="submit" size="sm" variant="outline" disabled={!isNativeEconomyId(itemId)}>
           {m.economy_find_owned_item()}
         </Button>
       </form>
@@ -161,7 +161,7 @@ export function SellerItemView({
             </p>
           )}
           {canCancel && listing.status === 'open' && (
-            <Button type="button" size="sm" variant="outline" disabled={!!pending} onClick={cancel}>
+            <Button className="ui-control-sm" type="button" size="sm" variant="outline" disabled={!!pending} onClick={cancel}>
               {m.economy_cancel_listing()}
             </Button>
           )}
@@ -195,7 +195,7 @@ export function SellerItemView({
               onChange={(event) => setAmount(event.currentTarget.value)}
             />
           </label>
-          <Button type="submit" size="sm" disabled={!!pending || !isNativeEconomyId(asset) || !isPositiveUnits(amount)}>
+          <Button className="ui-control-sm" type="submit" size="sm" disabled={!!pending || !isNativeEconomyId(asset) || !isPositiveUnits(amount)}>
             {m.economy_list_item()}
           </Button>
         </form>

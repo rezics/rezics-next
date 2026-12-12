@@ -79,7 +79,7 @@ export function ContributionAdvicePresentation({
       {state !== 'available' ? <p role={state === 'failed' ? 'alert' : 'status'}>{adviceText(state, locale)}</p> : null}
       {state === 'available' || retainChildren ? children : null}
       {state === 'failed' && retry ? (
-        <Button type="button" variant="outline" onClick={() => void retry()}>
+        <Button className="ui-control" type="button" variant="outline" onClick={() => void retry()}>
           {m.public_account_retry({}, { locale })}
         </Button>
       ) : null}

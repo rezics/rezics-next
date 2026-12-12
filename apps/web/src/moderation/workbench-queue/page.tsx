@@ -461,7 +461,7 @@ export function WorkbenchPage({
           <section className="space-y-3">
             <p role="status">{m.moderation_directory_retired()}</p>
             <Button
-              className="whitespace-normal"
+              className="ui-control"
               onClick={() => {
                 if (!navigation || navigation.isCurrent()) onRetry();
               }}

@@ -13,7 +13,7 @@ export function PlatformReturn({ to }: { to: keyof typeof returns }) {
   return (
     <a
       href={localizeHref(href)}
-      className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-md text-sm font-medium wrap-anywhere text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="inline-flex ui-control items-center gap-2 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
       {label()}

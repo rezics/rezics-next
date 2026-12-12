@@ -33,7 +33,7 @@ const nativeIO: MutedDiscussionsIO = {
     clearMutedDiscussion({ data: { accountId, muteId, csrfToken }, headers: { 'X-CSRF-Token': csrfToken }, signal }),
 };
 const previousLimit = 8;
-const controlClass = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere text-start sm:pointer-fine:min-h-8';
+const controlClass = 'ui-control text-start';
 
 type Window = Readonly<{ cursor: string | null; previous: readonly (string | null)[] }>;
 type Notice = 'unavailable' | 'cleared' | 'original-cleared';
@@ -275,7 +275,7 @@ function MutedTitleFinder({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="h-auto min-h-11 w-full justify-start gap-3 py-2 text-start whitespace-normal"
+                  className="ui-control w-full justify-start gap-3 text-start"
                   onClick={() => jump(id)}
                 >
                   <span className="min-w-6 text-end text-muted-foreground tabular-nums">{position}</span>
@@ -476,7 +476,7 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
                       {target ? (
                         <Link
                           to={target.href as never}
-                          className="inline-flex min-h-11 max-w-full items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring sm:pointer-fine:min-h-8"
+                          className="inline-flex ui-control items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
                         >
                           <bdi className="min-w-0 wrap-anywhere">{mutedTitle(target.title)}</bdi>
                         </Link>

@@ -37,7 +37,7 @@ function SelectionSummary({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
+            className="ui-control text-start"
             aria-label={m.subject_choice_remove_label({ position: index + 1, title: offer.title }, { locale })}
             onClick={() => reading.remove(offer)}
           >
@@ -76,7 +76,7 @@ function ChoiceControls({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
+          className="ui-control text-start"
           disabled={count !== 2}
           aria-expanded={comparing}
           aria-controls={comparing ? reading.id : undefined}
@@ -84,7 +84,7 @@ function ChoiceControls({
         >
           {comparing ? m.subject_choice_edit({}, { locale }) : m.subject_choice_compare({}, { locale })}
         </Button>
-        <Button type="button" variant="outline" onClick={reading.clear}>
+        <Button className="ui-control" type="button" variant="outline" onClick={reading.clear}>
           {m.subject_choice_clear({}, { locale })}
         </Button>
       </div>

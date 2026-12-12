@@ -83,7 +83,7 @@ export function reportedContent(report: Report, revision: ReportTargetValue): Re
     <>
       {content}
       <a
-        className="mt-2 flex min-h-11 w-fit items-center underline underline-offset-4"
+        className="mt-2 flex ui-control w-fit items-center underline underline-offset-4"
         href={exactRevisionHref({ postId, revisionId }, getLocale())}
         target="_blank"
         rel="noopener noreferrer"

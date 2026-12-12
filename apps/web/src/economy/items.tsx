@@ -121,10 +121,11 @@ function ItemListing({
               {m.economy_purchase_terms({ amount, asset: listing.assetId })}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={confirm}>
+              <Button className="ui-control-sm" size="sm" onClick={confirm}>
                 {m.economy_confirm_purchase()}
               </Button>
               <Button
+                className="ui-control-sm"
                 size="sm"
                 variant="ghost"
                 onClick={() => {
@@ -137,7 +138,7 @@ function ItemListing({
             </div>
           </div>
         ) : (
-          <Button ref={reviewButton} type="button" size="sm" variant="outline" onClick={review}>
+          <Button className="ui-control-sm" ref={reviewButton} type="button" size="sm" variant="outline" onClick={review}>
             {m.economy_review_purchase()}
           </Button>
         ))}
@@ -228,7 +229,7 @@ export function ItemView({
         <EconomySection id="market-listings" title={m.economy_open_listings()}>
           {canBuy && pending && (
             <div className="space-y-2 border-s-2 ps-4">
-              <Button size="sm" onClick={() => void buy()} disabled={sending}>
+              <Button className="ui-control-sm" size="sm" onClick={() => void buy()} disabled={sending}>
                 {sending ? m.economy_sending() : m.economy_retry_purchase()}
               </Button>
               <CommandStatus status={status} />

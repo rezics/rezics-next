@@ -157,7 +157,7 @@ function CancelOrder({
 
   return (
     <div className="space-y-2">
-      <Button size="sm" variant="outline" onClick={() => void cancel()} disabled={sending}>
+      <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => void cancel()} disabled={sending}>
         {sending ? m.economy_sending() : m.economy_cancel_order()}
       </Button>
       <CommandStatus status={status} />

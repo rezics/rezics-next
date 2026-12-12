@@ -5,7 +5,7 @@ import type { Locale } from '../paraglide/runtime';
 import type { playReadingLinks } from './reading-address';
 
 const back =
-  'inline-flex min-h-11 min-w-0 max-w-full items-center gap-2 text-sm font-medium text-muted-foreground wrap-anywhere hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring sm:min-h-9';
+  'inline-flex ui-control min-w-0 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring';
 
 export function PlaybackFrame({
   links,

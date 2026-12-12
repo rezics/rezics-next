@@ -241,7 +241,7 @@ export function PredictionOrderPreview({
         {key !== null && (
           <>
             <p className="text-sm text-muted-foreground">{m.economy_prediction_order_consent()}</p>
-            <Button size="sm" type="submit" disabled={!valid || sending || status === 'accepted'}>
+            <Button className="ui-control-sm" size="sm" type="submit" disabled={!valid || sending || status === 'accepted'}>
               {sending ? m.economy_sending() : retained ? m.economy_retry_order() : m.economy_place_order()}
             </Button>
             <CommandStatus status={status} />

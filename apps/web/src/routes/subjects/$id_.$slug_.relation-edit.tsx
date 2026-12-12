@@ -148,7 +148,7 @@ function RelationEditRoute() {
   const { creditHandoff, relatedWorkHandoff, via } = search;
   if (data.kind === 'invalid')
     return (
-      <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 wrap-anywhere [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
+      <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 wrap-anywhere">
         <p role="alert">{m.relation_public_invalid()}</p>
       </article>
     );
@@ -156,13 +156,13 @@ function RelationEditRoute() {
     const { origin } = data.visit;
     const general = !origin.realm && origin.context !== candidateContext;
     return (
-      <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 wrap-anywhere [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
+      <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 wrap-anywhere">
         <p role="alert">{m.relation_public_unsupported()}</p>
-        <a className="text-primary underline underline-offset-4" href={origin.returnHref}>
+        <a className="ui-control inline-flex items-center text-primary underline underline-offset-4" href={origin.returnHref}>
           {general ? m.relation_public_general_return() : m.relation_public_return()}
         </a>
         <a
-          className="text-primary underline underline-offset-4"
+          className="ui-control inline-flex items-center text-primary underline underline-offset-4"
           href={relationPublicFreshHref(data.routePath, origin.returnHref)}
         >
           {m.relation_public_fresh_global()}
@@ -193,18 +193,18 @@ function RelationEditRoute() {
     JSON.stringify(initialSlot ?? null),
   ].join(':');
   return (
-    <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 wrap-anywhere [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
+    <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 wrap-anywhere">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 border-b py-1">
         {publicReturn ? (
           <div className="flex flex-wrap gap-x-6 gap-y-2">
-            <a className="text-primary underline underline-offset-4" href={publicReturn}>
+            <a className="ui-control inline-flex items-center text-primary underline underline-offset-4" href={publicReturn}>
               {generalPublicReturn ? m.relation_public_general_return() : m.relation_public_return()}
             </a>
             {visit.kind === 'fresh' ? <p>{m.relation_public_fresh_notice()}</p> : null}
           </div>
         ) : via ? (
           <p>
-            <a className="text-primary underline underline-offset-4" href={via}>
+            <a className="ui-control inline-flex items-center text-primary underline underline-offset-4" href={via}>
               {m.recording_reader_return()}
             </a>
           </p>
@@ -233,7 +233,7 @@ function RelationEditRoute() {
         <div className="space-y-3">
           <p role="alert">{m.relation_public_unsupported()}</p>
           <a
-            className="text-primary underline underline-offset-4"
+            className="ui-control inline-flex items-center text-primary underline underline-offset-4"
             href={relationPublicFreshHref(routePath, freshReturn)}
           >
             {m.relation_public_fresh_global()}

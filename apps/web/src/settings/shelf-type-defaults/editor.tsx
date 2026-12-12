@@ -177,7 +177,7 @@ function OwnerShelfTypeDefaults({
       <Button
         type="button"
         variant="outline"
-        className="max-w-full whitespace-normal"
+        className="ui-control"
         disabled={!subject || busy || !currentChoice()}
         onClick={() => void read(page && page.state !== 'loaded' ? 'retry' : 'read')}
       >
@@ -284,7 +284,7 @@ function OwnerShelfTypeDefaults({
             <Button
               type="button"
               variant="outline"
-              className="max-w-full whitespace-normal"
+              className="ui-control"
               disabled={disabled || !currentChoice()}
               onClick={() => {
                 if (currentChoice()) onChange(selected, undefined);
@@ -295,7 +295,7 @@ function OwnerShelfTypeDefaults({
           ) : null}
           {choice && libraryShelfType(selected) ? (
             <a
-              className={`${buttonVariants({ variant: 'outline' })} max-w-full whitespace-normal`}
+              className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
               href={shelfHref(locale, { type: selected })}
               onClick={(event) => {
                 if (!currentChoice()) event.preventDefault();
@@ -311,7 +311,7 @@ function OwnerShelfTypeDefaults({
           type="button"
           variant="outline"
           size="sm"
-          className="h-auto min-h-6 max-w-full whitespace-normal"
+          className="ui-control-sm"
           disabled={busy || !currentChoice()}
           onClick={() => void read('next', page.next!)}
         >
@@ -323,7 +323,7 @@ function OwnerShelfTypeDefaults({
           type="button"
           variant="outline"
           size="sm"
-          className="h-auto min-h-6 max-w-full whitespace-normal"
+          className="ui-control-sm"
           disabled={busy || !currentChoice()}
           onClick={() => void read('previous')}
         >
@@ -335,7 +335,7 @@ function OwnerShelfTypeDefaults({
           type="button"
           variant="outline"
           size="sm"
-          className="h-auto min-h-6 max-w-full whitespace-normal"
+          className="ui-control-sm"
           disabled={busy || !currentChoice()}
           onClick={() => void read('first')}
         >

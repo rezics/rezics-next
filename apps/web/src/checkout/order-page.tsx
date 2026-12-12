@@ -356,7 +356,7 @@ function OrderLifetime({
       {(canceled || order.settlement === 'failed') && (
         <div className="space-y-3">
           {!canceled && <p role="status">{m.order_failed_detail()}</p>}
-          <a href={offerHref} className={buttonVariants({ className: 'h-auto min-h-11 max-w-full whitespace-normal' })}>
+          <a href={offerHref} className={buttonVariants({ className: 'ui-control' })}>
             {m.order_back()}
           </a>
         </div>
@@ -387,7 +387,7 @@ function OrderLifetime({
           (paid && order.entitlement.kind === 'unavailable' && !canRetryAccess)) && (
           <Button
             variant="outline"
-            className="h-auto min-h-11 w-full max-w-full whitespace-normal sm:w-auto"
+            className="ui-control w-full sm:w-auto"
             disabled={!canReadOrder || !signedIn}
             onClick={() => {
               if (current()) window.location.reload();
@@ -439,7 +439,7 @@ function OrderLifetime({
         <section className="space-y-3" aria-label={m.order_reconcile_action()}>
           <Button
             variant="outline"
-            className="h-auto min-h-11 w-full max-w-full whitespace-normal sm:w-auto"
+            className="ui-control w-full sm:w-auto"
             disabled={
               (!command.operation && !csrfToken) ||
               ['refreshing', 'queued', 'denied', 'conflict'].includes(reconciliation)

@@ -50,7 +50,7 @@ export function ResourceAccessLink({ resourceId }: { resourceId: string }) {
   const from = accessSource(address, admission.resource, locale);
   return (
     <Link
-      className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-md text-sm font-medium wrap-anywhere text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+      className="inline-flex ui-control items-center gap-2 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       to="/access/$resourceId"
       params={{ resourceId }}
       search={from ? { from } : {}}

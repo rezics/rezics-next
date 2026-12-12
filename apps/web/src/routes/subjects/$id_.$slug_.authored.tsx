@@ -219,7 +219,7 @@ function AuthoredEditorRoute({
   const fromBiography = returnTo && personBiographyReturn(new URL(returnTo, 'https://rezics.invalid').hash);
   const returnLink = returnTo ? (
     <p className="mx-auto w-full max-w-4xl px-4 pt-4 text-sm sm:px-6">
-      <a className="inline-flex min-h-10 items-center underline underline-offset-4" href={returnTo}>
+      <a className="inline-flex ui-control items-center underline underline-offset-4" href={returnTo}>
         {fromBiography ? m.people_biography_return() : m.subject_synopsis_return()}
       </a>
     </p>
@@ -287,7 +287,7 @@ function AuthoredEditorRoute({
           <h1 className="text-2xl font-semibold">{m.authored_title()}</h1>
           <EditorFailure reason="denied" locale={locale} />
           <a
-            className="inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            className="inline-flex ui-control items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
             href={`/auth/sign-in?return_to=${encodeURIComponent(keepSearch(location.pathname, location.searchStr, location.hash))}`}
           >
             {m.account_sign_in()}
@@ -301,7 +301,7 @@ function AuthoredEditorRoute({
         {freshNotice}
         <div className="space-y-3 p-6">
           <EditorFailure reason="unavailable" locale={locale} />
-          <Button variant="outline" onClick={() => candidateWork.live() && void query.refetch()}>
+          <Button className="ui-control" variant="outline" onClick={() => candidateWork.live() && void query.refetch()}>
             {m.correction_reload()}
           </Button>
           {returnLink}

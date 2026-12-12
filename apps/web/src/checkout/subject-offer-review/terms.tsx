@@ -34,7 +34,7 @@ export function OfferReviewLink({
   return (
     <a
       href={href}
-      className={buttonVariants({ className: 'h-auto min-h-7 max-w-full whitespace-normal text-start' })}
+      className={buttonVariants({ className: 'ui-control text-start' })}
       aria-label={m.subject_choice_review_label(
         { title: offer.title, revision: offer.revision, id: offer.id },
         { locale },

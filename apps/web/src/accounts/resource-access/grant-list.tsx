@@ -58,7 +58,7 @@ function GrantPermissions({ grant }: { grant: Grant }) {
   if (grant.kind === 'role') {
     return (
       <details className="min-w-0">
-        <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium text-primary">
+        <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium text-primary">
           {m.access_review_expansion()} ({grant.actions.length})
         </NativeDisclosureSummary>
         {grant.actions.length ? <PermissionExpansion actions={grant.actions} /> : <p>{m.access_role_unavailable()}</p>}
@@ -121,7 +121,7 @@ export function GrantList({
     <div className="min-w-0">
       {(rows.length > 1 || filter) && (
         <Input
-          className="mb-2 min-h-11 max-w-lg"
+          className="mb-2 max-w-lg"
           type="search"
           aria-label={m.rw_access_filter_grants()}
           placeholder={m.rw_access_filter_grants()}
@@ -188,7 +188,7 @@ export function GrantList({
                       <Button
                         type="button"
                         size="icon"
-                        className="size-11"
+                        className="ui-touch-target"
                         variant="ghost"
                         ref={(node) => {
                           if (node) triggers.current.set(grant, node);

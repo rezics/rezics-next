@@ -5,10 +5,10 @@ import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 
 /** Long labels wrap on the official control instead of a custom target size. */
-export const moderationControl = 'h-auto min-h-7 max-w-full whitespace-normal break-words';
+export const moderationControl = 'ui-control';
 
 export const moderationLink =
-  'inline-flex max-w-full items-center gap-2 text-sm underline underline-offset-4 [overflow-wrap:anywhere]';
+  'ui-control inline-flex items-center gap-2 text-sm underline underline-offset-4';
 
 export function ModerationReadNotice({
   message,

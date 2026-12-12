@@ -181,7 +181,7 @@ export function CreatorPriceField({
         required
         aria-invalid={!!issue}
         aria-describedby={`${id}-help ${id}-preview`}
-        className="min-h-11 tabular-nums"
+        className="tabular-nums"
       />
       <div id={`${id}-help`} className="space-y-1 text-sm leading-relaxed text-muted-foreground">
         <p>{m.creator_price_convention()}</p>
@@ -556,10 +556,10 @@ function CreatorOfferForm({
             <>
               <p className="max-w-prose leading-relaxed">{m.rw_creator_edition_choice()}</p>
               <div className="flex flex-wrap gap-3">
-                <a href={`/${locale}/editions`} className={buttonVariants()}>
+                <a href={`/${locale}/editions`} className={buttonVariants({ className: 'ui-control' })}>
                   {m.creator_editions_heading()}
                 </a>
-                <a href={`/${locale}/editions/new`} className={buttonVariants({ variant: 'outline' })}>
+                <a href={`/${locale}/editions/new`} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
                   {m.creator_publish_edition()}
                 </a>
               </div>
@@ -687,7 +687,7 @@ function CreatorOfferForm({
                     <Button
                       type="button"
                       size="lg"
-                      className="h-auto min-h-10 py-2 text-center whitespace-normal"
+                      className="ui-control-lg text-center"
                       disabled={checking}
                       onClick={() => void reviewCurrent()}
                     >
@@ -699,7 +699,7 @@ function CreatorOfferForm({
                       href={`/${locale}/offers/${result.id}`}
                       className={buttonVariants({
                         size: 'lg',
-                        className: 'h-auto min-h-11 max-w-full py-2 text-center whitespace-normal',
+                        className: 'ui-control-lg text-center',
                       })}
                     >
                       {m.creator_view_offer()}
@@ -709,7 +709,7 @@ function CreatorOfferForm({
                       type="submit"
                       size="lg"
                       variant={requiresReview ? 'outline' : 'default'}
-                      className="h-auto min-h-10 py-2 text-center whitespace-normal"
+                      className="ui-control-lg text-center"
                       disabled={
                         busy ||
                         checking ||

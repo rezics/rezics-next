@@ -295,7 +295,7 @@ export function ReadingNavigation({ csrfToken, children }: { csrfToken: string |
       <Button
         type="button"
         variant="outline"
-        className="h-auto w-full max-w-sm whitespace-normal wrap-anywhere min-h-7"
+        className="ui-control w-full max-w-sm"
         onClick={() => window.location.reload()}
       >
         {m.settings_reload()}

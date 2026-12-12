@@ -284,7 +284,6 @@ export function ReportReviewCard({
     realm: m.reporter_status_realm,
   }[targetType]();
 
-  const control = inspection ? `${moderationControl} min-h-11 wrap-anywhere` : moderationControl;
   const hasRevision = !!report.revisionId;
   const canReview = inspection
     ? actionAdvice?.dismiss || (actionAdvice?.takeDown && !!takeDownTarget)
@@ -421,7 +420,7 @@ export function ReportReviewCard({
                 <Button
                   type="button"
                   variant="outline"
-                  className={control}
+                  className={moderationControl}
                   disabled={readBlocked()}
                   onClick={() => void retryRead()}
                 >
@@ -435,7 +434,7 @@ export function ReportReviewCard({
         <div className="min-w-0 border-t pt-5">
           <Collapsible>
             <CollapsibleTrigger
-              render={<Button variant="outline" className={control} />}
+              render={<Button variant="outline" className={moderationControl} />}
               disabled={bulkBlocked || pending}
             >
               {m.moderation_queue_review()}
@@ -493,7 +492,7 @@ export function ReportReviewCard({
                     <Button
                       type="submit"
                       variant="destructive"
-                      className={control}
+                      className={moderationControl}
                       disabled={!takeDownTarget || blocked || takenDown || actionAdvice?.takeDown === false}
                       onClick={(event) => {
                         submitSource.current = keyboardSource(event);
@@ -506,7 +505,7 @@ export function ReportReviewCard({
                     <Button
                       type="button"
                       variant="outline"
-                      className={control}
+                      className={moderationControl}
                       disabled={blocked || actionAdvice?.dismiss === false}
                       onClick={(event) => void act('dismiss', keyboardSource(event))}
                     >
@@ -529,7 +528,7 @@ export function ReportReviewCard({
                       <Button
                         type="button"
                         variant="outline"
-                        className={control}
+                        className={moderationControl}
                         disabled={bulkBlocked || pending}
                         onClick={(event) => void retry(keyboardSource(event))}
                       >
@@ -539,7 +538,7 @@ export function ReportReviewCard({
                       <Button
                         type="button"
                         variant="outline"
-                        className={control}
+                        className={moderationControl}
                         disabled={pending}
                         onClick={() => void refresh()}
                       >
