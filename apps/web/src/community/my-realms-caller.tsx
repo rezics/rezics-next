@@ -21,7 +21,6 @@ export {
   MyRealmsCaller,
   captureMyRealmsCaller,
   myRealmsCallerForVisit,
-  retireMyRealmsNavigation,
   useMyRealmsInventoryVisit,
 } from './my-realms-lifetime';
 export type { MyRealmsMovement, MyRealmsNavigation, MyRealmsViewOwner, MyRealmsVisit } from './my-realms-lifetime';

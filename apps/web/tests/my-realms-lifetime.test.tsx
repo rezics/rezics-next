@@ -155,7 +155,8 @@ const { createRoot, hydrateRoot } = await import('react-dom/client');
 const { deLocalizeUrl, localizeUrl, setLocale } = await import('../src/paraglide/runtime.js');
 const { sessionQuery } = await import('../src/session/query');
 const { m } = await import('../src/paraglide/messages.js');
-const { myRealmsCallerForVisit, retireMyRealmsNavigation } = await import('../src/community/my-realms-lifetime');
+const { captureMyRealmsCaller, myRealmsCallerForVisit } = await import('../src/community/my-realms-lifetime');
+const { retireMyRealmsNavigation } = await import('../src/community/my-realms-navigation');
 const { CurrentReadingOutlet } = await import('../src/shell/current-reading');
 const { Route: MyRealmsRoute } = await import('../src/routes/realms/index');
 
@@ -332,6 +333,24 @@ test('leaving before the My Realms visit does not subscribe to the session cache
   const client = new QueryClient();
   retireMyRealmsNavigation(client);
   expect(client.getQueryCache().hasListeners()).toBe(false);
+});
+
+test('leaving clears the staged inventory movement immediately for only that QueryClient', async () => {
+  await setLocale('en', { reload: false });
+  const client = new QueryClient();
+  const other = new QueryClient();
+  try {
+    client.setQueryData(sessionQuery.queryKey, signedIn());
+    const caller = await captureMyRealmsCaller(client, { locale: 'en', credentialMode: 'session' });
+    expect(caller.move('next', 'first')).toBeTrue();
+    retireMyRealmsNavigation(other);
+    expect(caller.move('next', 'second')).toBeFalse();
+    retireMyRealmsNavigation(client);
+    expect(caller.move('next', 'second')).toBeTrue();
+  } finally {
+    client.clear();
+    other.clear();
+  }
 });
 
 test('the actual signed-in route hydrates its one read through the current query result and keeps SSR metadata with unavailable entry', async () => {
