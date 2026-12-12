@@ -29,7 +29,30 @@ test("a reply notifies the parent post's author and a top-level post notifies th
   const parent = await f.post(thread.id, f.accounts.principal);
   const reply = await f.post(thread.id, f.accounts.actor, parent.id);
   const self = await f.post(thread.id, f.accounts.recipient);
-  for (const post of [top, reply, self]) await deliver(post.id);
+  // Dispatch and verify each durable notice after the post is already committed.
+  // This includes the native envelope read and the registered DBOS workflow.
+  for (const [recipient, post, count] of [
+    ['thread-author', top, 1],
+    ['parent-author', reply, 1],
+    ['self', self, 0],
+  ] as const) {
+    const started = performance.now();
+    await deliver(post.id);
+    const settled = performance.now();
+    const confirmed = await f.notices(post.id);
+    if (process.env.REZICS_DISCUSSION_TIMING === '1')
+      console.info(
+        'discussion-notice',
+        JSON.stringify({
+          recipient,
+          path: 'registered-workflow',
+          settleMs: settled - started,
+          confirmedMs: performance.now() - started,
+          count: confirmed.length,
+        }),
+      );
+    expect(confirmed).toHaveLength(count);
+  }
   expect(await f.notices(top.id)).toEqual([
     {
       recipient_id: f.accounts.recipient,
