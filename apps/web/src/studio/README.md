@@ -1051,6 +1051,11 @@ release and requires explicit confirmation: withdrawal removes the Book from cur
 and the editable outline, and leaves historical exact releases and chapters under their existing access rules.
 Columns and article publication keep their existing flow.
 
+If a chapter is no longer available, the complete outline can no longer be opened for editing.
+Studio can still establish that the current release contains entries from one bounded window,
+including anonymous slots. Before offering confirmation it rereads the owner, opening and both heads.
+The withdrawal clears the current table of contents and preserves the opening’s visibility.
+
 Withdrawal uses the installed `hosted_catalogue.publish` command with an empty occurrence selection, the reviewed
 structure revision and current publication revision. It retains the existing session, native authority, conditional
 write and idempotency recovery. Success requires the acknowledged empty withdrawal revision, the matching owner

@@ -26,6 +26,9 @@ replacing the working copy. Saving an edit leaves every pin in place. **Review n
 update just the selected occurrence after a fresh document check against the reviewed version and a conditional
 write against the observed outline revision. The return to the outline reads the current owner and outline page.
 A stale draft or outline requires a new review. Copy any unsaved text before discarding it.
+If another session has saved a newer version, **Copy title and plain text** preserves your wording.
+**Copy body as JSON** keeps the structure of the body. Neither copy includes uploaded files, the
+licence or Subject references. Paste the copy somewhere safe before closing the editor.
 
 After changing a placement, **Find the last edited chapter in this draft** looks up that occurrence
 in the current outline. If a chapter has become unavailable, you can still select its slot for removal.
@@ -60,6 +63,10 @@ To change a published opening, withdraw it first. This suspends public access to
 while retaining the draft and releases. Each confirmed visibility decision advances the opening revision.
 Publishing the opening again can restore access to previously eligible releases. Reopen the Book after
 changing visibility to continue with Studio’s separate chapter release review.
+
+To take down just the current table of contents, choose the withdrawal review and confirm the
+displayed release. This keeps the opening visible. Existing links to earlier releases still require
+current access. You can review withdrawal even if an unavailable chapter prevents editing the whole outline.
 
 ## Permanent erasure
 
