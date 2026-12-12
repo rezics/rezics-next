@@ -1922,18 +1922,36 @@ implementation exist. The specification verifier checks this intentional red sta
 ## Linked post location
 
 `GET /v1/threads/:id/posts/:postId/location` returns only `{ cursor: string | null }`, private/no-store. The cursor
-uses the existing `content.posts` signed binding (thread, viewer, partition epoch and expiry). Null starts the first
+uses the encrypted `content.posts` binding described below. Null starts the first
 page. Initial and final ordinary exact post disclosure must admit an available post in that exact thread; absent,
 foreign-thread, withdrawn and unreadable posts all return the ordinary 404. A location grants no reading authority:
 `post.list` independently checks current disclosure, including after a withdrawal between location and use.
 
 Between those checks, a same-partition SQL seek reads one exact target and at most one predecessor in the existing
 `(route, thread_id, created_at, post_id)` index. It preserves timestamp microseconds and the UUID tie-breaker, including
-when the predecessor is unreadable. No predecessor content or identity is returned outside the signed cursor.
+when the predecessor is unreadable. Only the encrypted cursor carries the predecessor key.
 `POST_LOCATION_BOUNDS` states two native exact reads (each with the existing 33-node ancestry cap) plus two indexed
 keys; total cost is `2 * nativePostRead + 2`, with logarithmic seeks independent of thread length. The subsequent
 ordinary reader retains its own finite 200-candidate/100-result ceiling. A linked post takes precedence over a page
 cursor; unavailable links recover at the thread beginning, while Next continues without the locator.
+
+## Reply tail
+
+`GET /v1/threads/:id/reply-tail` returns only `{ cursor: string | null }` under the same private, no-store
+`post:read` admission as the post locator. The thread and opening must be available before the seek and
+on retained revalidation afterward. Both checks and the seek must agree on the partition epoch.
+
+One backward seek over `post_thread_page_idx` selects at most 21 raw keys for this route and thread.
+The oldest selected key precedes the last twenty slots. A short thread normally uses its opening as the
+exclusive boundary, even with zero replies. If a short range begins before the opening, null starts the
+ordinary first page. No reply bodies, identities, counts or activity summaries are returned. The destination
+page independently applies current disclosure. Its visible interval may be sparse or empty, and concurrent
+writes can produce a continuation. This is navigation only and makes no claim about unread activity.
+
+The tail, exact locator and ordinary post pages share the encrypted list cursor's timed profile under
+`content.posts`. It binds the thread, viewer, client and authentication epoch and protects the partition
+epoch, UTC microsecond timestamp and post UUID. All viewers including anonymous readers get a 15-minute
+lifetime. Invalid or expired cursors require a fresh read.
 
 ## Atomic content commands
 
@@ -4889,7 +4907,7 @@ contribute session anchors. The account owner and session fence are checked befo
 
 ## Current thread reading page
 
-`GET /v1/threads/{id}/reading-page` composes the existing `readThread` and signed-cursor `listThreadPosts` readers.
+`GET /v1/threads/{id}/reading-page` composes the existing `readThread` and encrypted-cursor `listThreadPosts` readers.
 It returns the opening plus at most 20 raw replies, excluding the opening from the reply list. The first native list
 request selects 21 rows to account for the opening's list slot; each continuation selects 20 after its original
 cursor. It never concatenates pages or accepts a client-selected post-ID batch. `target` carries the board's current
@@ -5072,7 +5090,7 @@ run separately.
   inside Accounts, Semantic/citations, watch, slow-mode, actions and reactions separately, across their own homes.
 - Bound: preserve both original rounds of at most 200 raw candidates, one 21-row initial output interval or 20-row
   continuation interval per round, at most 21 authors and 22 action/reaction targets, the existing document/identity
-  and response byte caps, and the original signed cursor. Candidate/frontier witnesses retain at most 200 ordered
+  and response byte caps, and the encrypted post cursor. Candidate/frontier witnesses retain at most 200 ordered
   time/ID keys per round. Native source witnesses retain metadata for the admitted ancestry, never another body
   copy. A changed raw interval or disclosed source fails for retry even if its visible output is unchanged.
   These are source-derived cardinalities, not ceilings for total examined work or measured physical rows.
