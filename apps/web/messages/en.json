@@ -11372,6 +11372,7 @@
   "realm_members_retired": "This visit is out of date. Open Members again to get current access.",
   "realm_members_retry_command": "Retry this request",
   "realm_members_retry_page": "Retry page",
+  "realm_reading_schedule_last_meeting_removed": "This meeting is no longer on the schedule. No other meetings are scheduled.",
   "rm_review_refresh_account": "Refresh account",
   "rm_window_refresh_page": "Refresh this page",
   "realm_members_retry_selected": "Retry selected account",

@@ -11372,6 +11372,7 @@
   "realm_members_retired": "這次瀏覽已過時。請重新開啟「成員」，以取得目前的存取權限。",
   "realm_members_retry_command": "重試此請求",
   "realm_members_retry_page": "重試此頁",
+  "realm_reading_schedule_last_meeting_removed": "這場讀書會已不在日程中。目前沒有安排其他場次。",
   "rm_review_refresh_account": "重新整理帳號",
   "rm_window_refresh_page": "重新整理此頁",
   "realm_members_retry_selected": "重試所選帳號",

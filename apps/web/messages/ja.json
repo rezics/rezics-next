@@ -11372,6 +11372,7 @@
   "realm_members_retired": "この閲覧は最新ではありません。現在のアクセスを得るには、メンバーをもう一度開いてください。",
   "realm_members_retry_command": "このリクエストを再試行",
   "realm_members_retry_page": "ページを再試行",
+  "realm_reading_schedule_last_meeting_removed": "この回は現在の日程にありません。ほかに予定されている読書会はありません。",
   "rm_review_refresh_account": "アカウントを更新",
   "rm_window_refresh_page": "このページを更新",
   "realm_members_retry_selected": "選択したアカウントを再試行",

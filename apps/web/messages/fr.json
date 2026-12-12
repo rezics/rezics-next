@@ -11372,6 +11372,7 @@
   "realm_members_retired": "Cette visite n’est plus à jour. Rouvrez Membres pour obtenir l’accès actuel.",
   "realm_members_retry_command": "Réessayer cette demande",
   "realm_members_retry_page": "Réessayer la page",
+  "realm_reading_schedule_last_meeting_removed": "Cette rencontre ne figure plus au calendrier. Aucune autre rencontre n’est prévue.",
   "rm_review_refresh_account": "Actualiser le compte",
   "rm_window_refresh_page": "Actualiser cette page",
   "realm_members_retry_selected": "Réessayer ce compte",

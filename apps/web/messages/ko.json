@@ -11372,6 +11372,7 @@
   "realm_members_retired": "이 방문은 최신이 아닙니다. 현재 접근 권한을 받으려면 멤버를 다시 여세요.",
   "realm_members_retry_command": "이 요청 다시 시도",
   "realm_members_retry_page": "페이지 다시 시도",
+  "realm_reading_schedule_last_meeting_removed": "이 모임은 더 이상 일정에 없습니다. 예정된 다른 모임도 없습니다.",
   "rm_review_refresh_account": "계정 새로고침",
   "rm_window_refresh_page": "이 페이지 새로고침",
   "realm_members_retry_selected": "선택한 계정 다시 시도",

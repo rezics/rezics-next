@@ -105,14 +105,18 @@ export function ReadingScheduleView({
       {first && last && first !== last && (
         <p className="text-sm text-muted-foreground">{format.formatRange(new Date(first), new Date(last))}</p>
       )}
-      {missing && <p role="status">{m.realm_reading_schedule_missing()}</p>}
+      {missing && (
+        <p role="status">
+          {schedule?.length ? m.realm_reading_schedule_missing() : m.realm_reading_schedule_last_meeting_removed()}
+        </p>
+      )}
       {schedule === null ? (
         <p role="status" className="text-sm text-muted-foreground">
           {m.realm_reading_schedule_unavailable()}
         </p>
-      ) : (
+      ) : rows?.length ? (
         <ul className="divide-y">
-          {rows?.map(({ id, date, edition, reading, anchor, meetingHref, editionHref, title, day }) => {
+          {rows.map(({ id, date, edition, reading, anchor, meetingHref, editionHref, title, day }) => {
             const checked = included.includes(id);
             return (
               <li
@@ -170,21 +174,28 @@ export function ReadingScheduleView({
                     </Button>
                   )}
                 </div>
-                <div id={`${anchor}-assignment`} className="grid min-w-0 justify-items-start gap-1 wrap-anywhere">
-                  {edition && editionHref ? (
-                    <a className="font-medium text-primary underline underline-offset-4" href={editionHref}>
-                      {title}
-                    </a>
-                  ) : (
-                    <span className="text-sm text-muted-foreground">{title}</span>
-                  )}
-                  {reading ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{reading}</p> : null}
+                <div className="grid min-w-0 justify-items-start gap-1 wrap-anywhere">
+                  <div id={`${anchor}-assignment`} className="grid min-w-0 justify-items-start gap-1">
+                    {edition && editionHref ? (
+                      <a className="font-medium text-primary underline underline-offset-4" href={editionHref}>
+                        {title}
+                      </a>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">{title}</span>
+                    )}
+                    {reading ? (
+                      <p id={`${anchor}-reading`} className="whitespace-pre-wrap text-sm text-muted-foreground">
+                        {reading}
+                      </p>
+                    ) : null}
+                  </div>
                   {meetingHref && discussion && lifetime?.admission.realmId === discussion.realmId && (
                     <Link
                       to="/discussions/new/$placeId"
                       params={{ placeId: discussion.realmId }}
                       search={{ meeting: id }}
                       preload={false}
+                      aria-describedby={reading ? `${anchor}-reading` : undefined}
                       className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
                       onClick={guardDiscussion}
                       onAuxClick={guardDiscussion}
@@ -208,7 +219,7 @@ export function ReadingScheduleView({
             );
           })}
         </ul>
-      )}
+      ) : null}
       {agenda?.length ? (
         <ReadingAgendaPreview
           key={included.join(',')}
@@ -277,6 +288,7 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
   const router = useRouter();
   const { subject, csrfToken } = application.session;
   const { locale } = application;
+  const format = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }), [locale]);
   // Keep removed rows in position but exclude them from validation, dirty checks and delivery.
   const [rows, setRows] = useState(() => schedule.map(meetingDraft));
   const [removed, setRemoved] = useState<string[]>([]);
@@ -467,7 +479,10 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
         removed.includes(id) ? (
           <div key={id} className="flex flex-wrap items-center gap-2 border-t py-3 text-sm">
             <span id={`${heading}-removed-${id}`} className="min-w-0 wrap-anywhere">
-              {m.rm_edit_removed()} {date} {edition?.title || reading || m.realm_reading_schedule_meeting()}
+              {m.rm_edit_removed()}{' '}
+              {date && <time dateTime={date}>{format.format(new Date(date))}</time>}{' '}
+              {edition?.title || m.realm_reading_schedule_meeting()}
+              {reading && <span className="block whitespace-pre-wrap">{reading}</span>}
             </span>
             <Button
               id={`${heading}-undo-${id}`}
@@ -492,7 +507,13 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
             {!edition && schedule.some((entry) => entry.id === id && !entry.edition) && (
               <p className="text-sm sm:col-span-2">{m.realm_reading_schedule_edition_unavailable()}</p>
             )}
+            {date && (
+              <time id={`${heading}-day-${id}`} dateTime={date} className="sr-only">
+                {format.format(new Date(date))}
+              </time>
+            )}
             <CalendarDayField
+              describedBy={date ? `${heading}-day-${id}` : undefined}
               id={`${heading}-date-${id}`}
               label={m.realm_reading_schedule_date()}
               value={date}

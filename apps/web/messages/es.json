@@ -11372,6 +11372,7 @@
   "realm_members_retired": "Esta visita está desactualizada. Abre Miembros de nuevo para obtener el acceso actual.",
   "realm_members_retry_command": "Reintentar esta solicitud",
   "realm_members_retry_page": "Reintentar página",
+  "realm_reading_schedule_last_meeting_removed": "Esta reunión ya no figura en el calendario. No hay otras reuniones programadas.",
   "rm_review_refresh_account": "Actualizar cuenta",
   "rm_window_refresh_page": "Actualizar esta página",
   "realm_members_retry_selected": "Reintentar la cuenta seleccionada",
