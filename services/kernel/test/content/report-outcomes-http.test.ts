@@ -1,3 +1,5 @@
+import { eraseAccountNoticesPage, type NoticeErasureCursor } from '../../src/content/notices.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { normalizeDocument } from '@rezics/document';
@@ -35,7 +37,8 @@ describe('report outcomes through HTTP and committed effects', () => {
   let fixture: Awaited<ReturnType<typeof standingFixture>>;
   let app: ReturnType<typeof createKernel>;
   const credentials = new Map<string, string>();
-  const boardId = newId(0x4321);
+  const placeId = GLOBAL_CONTEXT;
+  let boardId: string;
   const reason = { reason: 'Policy violation' };
 
   beforeAll(async () => {
@@ -47,7 +50,7 @@ describe('report outcomes through HTTP and committed effects', () => {
       'realm:publish',
       'realm:participate',
       'realm:join',
-      'board:create',
+      'realm:create',
       'account:read',
       'account:update',
       'moderation:read_reports',
@@ -83,14 +86,13 @@ describe('report outcomes through HTTP and committed effects', () => {
       access: fixture.access,
       writeRate: createWriteRateLimiter({ secret: 'moderation-http-fixture-secret-at-least-32-bytes' }),
     });
-    await db.admin.query(
-      `INSERT INTO content.board
-       (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-       VALUES ($1,$2,$3,'Moderation board','published',1,$4)`,
-      [routeOf(boardId), boardId, newId(0x6789), randomUUID()],
-    );
-    await fixture.grant(fixture.actor, 'thread:create', { route: routeOf(boardId)!, id: boardId });
-    await fixture.grant(fixture.actor, 'board:read', { route: routeOf(boardId)!, id: boardId });
+    boardId = (
+      await db.admin.query<{ board_id: string }>(
+        "SELECT board_id FROM content.publication_policy WHERE realm_id IS NULL AND purpose='discussion'",
+      )
+    ).rows[0]!.board_id;
+    await fixture.grant(fixture.actor, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
+    await fixture.grant(fixture.actor, 'realm:create', { route: 0, id: GLOBAL_CONTEXT });
     // Author erasure initiation requires the initiator's own account read as well as post:erase.
     await fixture.grant(fixture.actor, 'account:read', {
       route: routeOf(fixture.actor)!,
@@ -122,7 +124,7 @@ describe('report outcomes through HTTP and committed effects', () => {
     );
     return { response, body: await response.json() };
   }
-  async function create(text = 'Authored erasure sentinel', targetBoard = boardId, key?: string) {
+  async function create(text = 'Authored erasure sentinel', targetPlace: string = placeId, key?: string) {
     const result = await call(
       'POST',
       '/v1/threads',
@@ -131,19 +133,19 @@ describe('report outcomes through HTTP and committed effects', () => {
         body: snapshot(text),
         licence: 'MIT',
         subjectIds: [],
-        boardId: targetBoard,
+        placeId: targetPlace,
         visibility: 'published',
       },
       key,
     );
-    expect(result.response.status).toBe(201);
+    expect(result.response.status, JSON.stringify(result.body)).toBe(201);
     return result.body.thread;
   }
 
-  async function report(target: { kind: 'board' | 'thread' | 'post'; id: string }, account = fixture.actor) {
+  async function report(target: { kind: 'thread' | 'post'; id: string }, account = fixture.actor) {
     await fixture.grant(account, 'report:create', { route: routeOf(target.id)!, id: target.id });
     const result = await call('POST', '/v1/reports', { target, reason: 'spam' }, undefined, account);
-    expect(result.response.status).toBe(201);
+    expect(result.response.status, JSON.stringify(result.body)).toBe(201);
     await deliver('content_report_target', result.body.reportId);
     return result.body.reportId as string;
   }
@@ -176,7 +178,7 @@ describe('report outcomes through HTTP and committed effects', () => {
     const boardPartition = partitionOf(routeOf(boardId)!);
     let key = randomUUID();
     while (partitionOf(threadTarget(routeKey, fixture.actor, key).route) === boardPartition) key = randomUUID();
-    const thread = await create(undefined, boardId, key);
+    const thread = await create(undefined, placeId, key);
     const target = { kind: 'thread' as const, id: thread.id };
     await fixture.grant(fixture.principal, 'moderation:takedown', { route: routeOf(thread.id)!, id: thread.id });
     await fixture.grant(fixture.principal, 'moderation:read_reports', { route: routeOf(thread.id)!, id: thread.id });
@@ -359,12 +361,12 @@ describe('report outcomes through HTTP and committed effects', () => {
   });
 
   test("report lists show each report's outcome and only moderators of the target can dismiss", async () => {
-    for (const kind of ['board', 'thread'] as const) {
+    for (const kind of ['post', 'thread'] as const) {
       const thread = await create();
-      const target = { kind, id: kind === 'board' ? boardId : thread.id };
+      const target = { kind, id: kind === 'post' ? thread.firstPost.id : thread.id };
       const id = await report(target);
       await fixture.grant(fixture.principal, 'moderation:read_reports', { route: routeOf(target.id)!, id: target.id });
-      const listPath = `/v1/${kind === 'board' ? 'boards' : 'threads'}/${target.id}/reports`;
+      const listPath = `/v1/${kind === 'post' ? 'posts' : 'threads'}/${target.id}/reports`;
       const listed = await call('GET', listPath, undefined, undefined, fixture.principal);
       expect(listed.response.status).toBe(200);
       expect(listed.body.reports.find((row: { id: string }) => row.id === id)).toMatchObject({
@@ -394,13 +396,9 @@ describe('report outcomes through HTTP and committed effects', () => {
   });
   test('report outcome pages stay constant at 64, 256 and 1024 reports, resume after a page failure, and include late projections', async () => {
     const { reportOutcomePage } = await import('../../src/content/report-outcomes.ts');
-    const target = { kind: 'board' as const, id: newId(0x4321) };
+    const thread = await create('Report outcome growth source');
+    const target = { kind: 'thread' as const, id: thread.id as string };
     const rows: ReportGrowthRow[] = [];
-    await seedReportGrowth(
-      db.admin,
-      [],
-      [{ id: target.id, route: routeOf(target.id)!, subjectId: newId(0x6789), transactionId: randomUUID() }],
-    );
     await fixture.grant(fixture.principal, 'moderation:takedown', { route: routeOf(target.id)!, id: target.id });
     await checkGrowth(db, {
       name: 'report outcome target page',
@@ -413,7 +411,7 @@ describe('report outcomes through HTTP and committed effects', () => {
           return {
             reportId: newId(reportRoute),
             reportRoute,
-            targetKind: 'board',
+            targetKind: target.kind,
             targetId: target.id,
             targetRoute: routeOf(target.id)!,
             createdAt: '2026-01-01T00:00:00.000Z',
@@ -440,7 +438,7 @@ describe('report outcomes through HTTP and committed effects', () => {
       (await call('POST', `/v1/reports/${dismissed.reportId}:dismiss`, undefined, undefined, fixture.principal))
         .response.status,
     ).toBe(200);
-    const taken = await call('POST', `/v1/audiences/${target.id}:takeDown`, reason, undefined, fixture.principal);
+    const taken = await call('POST', `/v1/threads/${target.id}:takeDown`, reason, undefined, fixture.principal);
     expect(taken.response.status).toBe(200);
     const effect = contentEffects(db.pool, {} as WorkClient, readTestRealmSubjectIdentityMappings).find(
       (effect) => effect.name === 'content_report_outcome',
@@ -465,7 +463,7 @@ describe('report outcomes through HTTP and committed effects', () => {
       rows: [fail],
     } = await db.admin.query(
       'SELECT report_id FROM content.report_target WHERE route=$1 AND target_kind=$2 AND target_id=$3 AND report_id<>$4 ORDER BY created_at DESC,report_id DESC OFFSET 120 LIMIT 1',
-      [routeOf(target.id), 'board', target.id, dismissed.reportId],
+      [routeOf(target.id), target.kind, target.id, dismissed.reportId],
     );
     // Fail a report transaction on the second page, after the first cursor committed.
     await db.admin.query(`CREATE FUNCTION content.test_report_outcome_failure() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -524,43 +522,6 @@ describe('report outcomes through HTTP and committed effects', () => {
     );
     expect(lateResult[0].outcome).toBe('actioned');
   }, 600_000);
-  test('a deleted reporter is suppressed permanently and resolution fields cannot change after actioning', async () => {
-    const thread = await create();
-    const target = { kind: 'thread' as const, id: thread.id };
-    const id = await report(target);
-    await fixture.grant(fixture.principal, 'moderation:takedown', { route: routeOf(thread.id)!, id: thread.id });
-    expect(
-      (await call('POST', `/v1/threads/${thread.id}:takeDown`, reason, undefined, fixture.principal)).response.status,
-    ).toBe(200);
-    await db.admin.query("UPDATE access.account SET state='deleted' WHERE route=$1 AND account_id=$2", [
-      routeOf(fixture.actor),
-      fixture.actor,
-    ]);
-    try {
-      await deliver('content_report_outcome', thread.id);
-    } finally {
-      await db.admin.query("UPDATE access.account SET state='active' WHERE route=$1 AND account_id=$2", [
-        routeOf(fixture.actor),
-        fixture.actor,
-      ]);
-    }
-    await deliver('content_report_outcome', id);
-    expect((await db.admin.query('SELECT * FROM content.notice WHERE report_id=$1', [id])).rows).toHaveLength(0);
-    for (const update of [
-      "outcome='dismissed'",
-      'resolved_at=now()',
-      `resolved_by='${fixture.actor}'`,
-      `decision_id='${newId(0x4321)}'`,
-      "evidence='changed'",
-    ]) {
-      await expect(
-        db.admin.query(`UPDATE content.report SET ${update} WHERE route=$1 AND report_id=$2`, [routeOf(id), id]),
-      ).rejects.toThrow();
-    }
-    expect(
-      (await call('POST', `/v1/reports/${id}:dismiss`, undefined, undefined, fixture.principal)).response.status,
-    ).toBe(409);
-  });
   test('post takedowns resolve that post and preserve reports of other targets', async () => {
     const thread = await create();
     const post = { kind: 'post' as const, id: thread.firstPost.id as string };
@@ -584,5 +545,125 @@ describe('report outcomes through HTTP and committed effects', () => {
     expect((await db.admin.query('SELECT * FROM content.notice WHERE report_id=$1', [postReport])).rows).toHaveLength(
       1,
     );
+  });
+  test('a failed notice insert rolls back its report delivery claim and replay sends exactly once', async () => {
+    const thread = await create('Interrupted report delivery');
+    const id = await report({ kind: 'thread', id: thread.id });
+    await fixture.grant(fixture.principal, 'moderation:takedown', { route: routeOf(thread.id)!, id: thread.id });
+    expect(
+      (await call('POST', `/v1/threads/${thread.id}:takeDown`, reason, undefined, fixture.principal)).response.status,
+    ).toBe(200);
+    const copies = async () =>
+      (
+        await db.admin.query(
+          `SELECT (SELECT count(*)::int FROM content.report_outcome_delivery WHERE route=$1 AND recipient_id=$2 AND report_id=$3) AS claims,
+              (SELECT count(*)::int FROM content.notice WHERE route=$1 AND recipient_id=$2 AND report_id=$3) AS notices`,
+          [routeOf(fixture.actor), fixture.actor, id],
+        )
+      ).rows[0];
+    await db.admin.query(`CREATE FUNCTION content.fail_report_notice() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN IF NEW.report_id='${id}'::uuid THEN RAISE EXCEPTION 'Injected notice failure'; END IF; RETURN NEW; END $$`);
+    await db.admin.query(
+      'CREATE TRIGGER fail_report_notice BEFORE INSERT ON content.notice FOR EACH ROW EXECUTE FUNCTION content.fail_report_notice()',
+    );
+    try {
+      await expect(deliver('content_report_outcome', thread.id)).rejects.toThrow('Injected notice failure');
+      expect(await copies()).toEqual({ claims: 0, notices: 0 });
+    } finally {
+      await db.admin.query('DROP TRIGGER fail_report_notice ON content.notice');
+      await db.admin.query('DROP FUNCTION content.fail_report_notice()');
+    }
+    await deliver('content_report_outcome', id);
+    await deliver('content_report_outcome', id);
+    expect(await copies()).toEqual({ claims: 1, notices: 1 });
+  });
+  test('a deleted reporter is suppressed permanently and resolution fields cannot change after actioning', async () => {
+    const sentThread = await create('Resolved before account deletion');
+    const sent = await report({ kind: 'thread', id: sentThread.id });
+    await fixture.grant(fixture.principal, 'moderation:takedown', {
+      route: routeOf(sentThread.id)!,
+      id: sentThread.id,
+    });
+    expect(
+      (await call('POST', `/v1/reports/${sent}:dismiss`, undefined, undefined, fixture.principal)).response.status,
+    ).toBe(200);
+    const thread = await create();
+    const target = { kind: 'thread' as const, id: thread.id };
+    const id = await report(target);
+    await fixture.grant(fixture.principal, 'moderation:takedown', { route: routeOf(thread.id)!, id: thread.id });
+    expect(
+      (await call('POST', `/v1/threads/${thread.id}:takeDown`, reason, undefined, fixture.principal)).response.status,
+    ).toBe(200);
+    await db.admin.query("UPDATE access.account SET state='deleted' WHERE route=$1 AND account_id=$2", [
+      routeOf(fixture.actor),
+      fixture.actor,
+    ]);
+    await deliver('content_report_outcome', thread.id);
+    // Deletion is terminal. Replay both the takedown and resolution without
+    // replacing the deleted identity with an active account.
+    await deliver('content_report_outcome', thread.id);
+    await deliver('content_report_outcome', id);
+    expect((await db.admin.query('SELECT * FROM content.notice WHERE report_id=$1', [id])).rows).toHaveLength(0);
+    expect(
+      (
+        await db.admin.query(
+          'SELECT report_id FROM content.report_outcome_delivery WHERE route=$1 AND recipient_id=$2 AND report_id=$3',
+          [routeOf(fixture.actor), fixture.actor, id],
+        )
+      ).rows,
+    ).toEqual([]);
+    for (const update of [
+      "outcome='dismissed'",
+      'resolved_at=now()',
+      `resolved_by='${fixture.actor}'`,
+      `decision_id='${newId(0x4321)}'`,
+      "evidence='changed'",
+    ]) {
+      await expect(
+        db.admin.query(`UPDATE content.report SET ${update} WHERE route=$1 AND report_id=$2`, [routeOf(id), id]),
+      ).rejects.toThrow();
+    }
+    expect(
+      (await call('POST', `/v1/reports/${id}:dismiss`, undefined, undefined, fixture.principal)).response.status,
+    ).toBe(409);
+    const recipient = fixture.actor;
+    const home = routeOf(recipient)!;
+    const other = newId(home);
+    await db.admin.query(
+      `INSERT INTO content.report_outcome_delivery(route,recipient_id,report_id)
+       SELECT $1,$2,report_id FROM unnest($3::uuid[]) AS report_id`,
+      [home, recipient, Array.from({ length: 50 }, () => newId(0x5432))],
+    );
+    await db.admin.query(
+      'INSERT INTO content.report_outcome_delivery(route,recipient_id,report_id) VALUES ($1,$2,$3)',
+      [home, other, newId(0x5432)],
+    );
+    const count = async (person: string) =>
+      (
+        await db.admin.query<{ count: number }>(
+          'SELECT count(*)::integer AS count FROM content.report_outcome_delivery WHERE route=$1 AND recipient_id=$2',
+          [home, person],
+        )
+      ).rows[0]!.count;
+    expect(await count(recipient)).toBeGreaterThanOrEqual(51);
+    let cursor: NoticeErasureCursor | null = null;
+    let deliveryPages = 0;
+    do {
+      const previous = await count(recipient);
+      const page = await eraseAccountNoticesPage({ pool: db.pool }, recipient, cursor);
+      expect(page.found).toBeLessThanOrEqual(50);
+      const removed = previous - (await count(recipient));
+      expect(removed).toBeLessThanOrEqual(page.found);
+      if (removed > 0) deliveryPages++;
+      cursor = page.next;
+    } while (cursor !== null);
+    expect(deliveryPages).toBeGreaterThanOrEqual(2);
+    await deliver('content_report_outcome', sent);
+    await deliver('content_report_outcome', id);
+    expect(await count(recipient)).toBe(0);
+    expect(await count(other)).toBe(1);
+    expect(
+      (await db.admin.query('SELECT 1 FROM content.notice WHERE route=$1 AND recipient_id=$2', [home, recipient])).rows,
+    ).toEqual([]);
   });
 });

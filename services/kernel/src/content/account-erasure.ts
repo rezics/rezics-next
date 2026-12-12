@@ -156,6 +156,7 @@ async function assertFinalProof(pool: Pool, storage: MediaStorage, accountId: st
           EXISTS(SELECT 1 FROM content.community_poll_ballot_locator WHERE route=$1 AND account_id=$2) OR
           EXISTS(SELECT 1 FROM content.publication_frequency_shadow_locator WHERE route=$1 AND account_id=$2) OR
           EXISTS(SELECT 1 FROM content.report_reporter WHERE route=$1 AND reporter_account_id=$2) OR
+          EXISTS(SELECT 1 FROM content.report_outcome_delivery WHERE route=$1 AND recipient_id=$2) OR
           EXISTS(SELECT 1 FROM content.feed_inbox WHERE route=$1 AND account_id=$2) OR
           EXISTS(SELECT 1 FROM content.favorite WHERE route=$1 AND account_id=$2) OR
           EXISTS(SELECT 1 FROM content.thread_reading_position WHERE route=$1 AND account_id=$2) OR
