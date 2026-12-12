@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
@@ -149,7 +150,7 @@ export function CopyInventoryFilters({
       method="get"
       action={`/${encodeURIComponent(getLocale())}/library/copies`}
       aria-label={m.library_copy_filters_active()}
-      className="grid min-w-0 gap-4 sm:grid-cols-2"
+      className="grid min-w-0 gap-4 sm:grid-cols-2 @min-[42rem]/copies:grid-cols-3"
       onSubmit={(event) => {
         if (!current() || (shelf && mode === 'exact' && !validLocation)) {
           event.preventDefault();
@@ -177,22 +178,22 @@ export function CopyInventoryFilters({
         facet={filterOptions?.statuses}
       />
       {shelf ? (
-        <div className="min-w-0 space-y-2 sm:col-span-2">
+        <div className="min-w-0 space-y-2 sm:col-span-2 @min-[42rem]/copies:col-span-1">
           <Field>
             <FieldLabel htmlFor={modeId}>{m.library_copy_location()}</FieldLabel>
-            <select
+            <NativeSelect
               id={modeId}
               value={mode}
-              className="min-h-9 max-w-full rounded-md border bg-background px-2 text-sm"
+              className="w-full min-w-0"
               onChange={(event) => {
                 const next = event.currentTarget.value;
                 if (next === 'all' || next === 'exact' || next === 'unassigned') setMode(next);
               }}
             >
-              <option value="all">{m.library_copy_filter_any()}</option>
-              <option value="exact">{exactMatch[getLocale()]}</option>
-              <option value="unassigned">{m.catalogue_terms_absent()}</option>
-            </select>
+              <NativeSelectOption value="all">{m.library_copy_filter_any()}</NativeSelectOption>
+              <NativeSelectOption value="exact">{exactMatch[getLocale()]}</NativeSelectOption>
+              <NativeSelectOption value="unassigned">{m.catalogue_terms_absent()}</NativeSelectOption>
+            </NativeSelect>
           </Field>
           {mode === 'unassigned' ? <input type="hidden" name="locationState" value="unassigned" /> : null}
           {mode === 'exact' ? (
@@ -222,7 +223,7 @@ export function CopyInventoryFilters({
       <Button
         type="submit"
         variant="outline"
-        className="h-auto min-h-7 max-w-full whitespace-normal sm:col-span-2 [overflow-wrap:anywhere]"
+        className="col-span-full h-auto min-h-9 max-w-full justify-self-start whitespace-normal [overflow-wrap:anywhere]"
       >
         {m.library_copy_filter_apply()}
       </Button>

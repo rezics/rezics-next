@@ -208,6 +208,7 @@ function CurrentCopiesRead({
   }, [page, guard, windows.admit]);
   const operand: CopiesOrigin | undefined = guard
     ? {
+        viewer: subject,
         isCurrent: guard.isCurrent,
         headers: guard.headers,
         readDetail: async (id) => {

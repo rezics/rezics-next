@@ -6,9 +6,11 @@ import {
   useEffect,
   useReducer,
   useLayoutEffect,
+  useImperativeHandle,
   useRef,
   useState,
   type ReactElement,
+  type Ref,
   type ReactNode,
 } from 'react';
 import { DropdownMenu, DropdownMenuTrigger, Popover, PopoverTrigger } from './menu-triggers.tsx';
@@ -34,6 +36,8 @@ export type MenuEntry =
       onValueChange: (value: string) => void;
     };
 
+export type NavigationMenuOpener = (source: HTMLButtonElement) => void;
+
 export interface MenuProps {
   entries?: MenuEntry[] | undefined;
   content?: ReactNode;
@@ -47,6 +51,8 @@ export interface MenuProps {
   onOpenChange?: (open: boolean) => void;
   /** Identity of the admitted navigation visit; replacement retires pending opener focus. */
   navigationScope?: object;
+  /** An admitted phone workspace can open this same sheet from its section heading. */
+  navigationOpener?: Ref<NavigationMenuOpener> | undefined;
   children?: ReactNode;
   triggerSlot?: boolean;
 }
@@ -154,6 +160,7 @@ export function Menu({
   navigationAddress,
   onOpenChange,
   navigationScope,
+  navigationOpener,
   children,
   triggerSlot = false,
 }: MenuProps) {
@@ -181,6 +188,7 @@ export function Menu({
   const [open, setOpen] = useState(false);
   const [stack, setStack] = useState<{ label: string; entries: MenuEntry[] }[]>([]);
   const triggerRef = useRef<HTMLElement | null>(null);
+  const secondaryTrigger = useRef<HTMLButtonElement | null>(null);
   const rememberTrigger = useCallback((node: HTMLElement | null) => {
     triggerRef.current = node;
   }, []);
@@ -194,7 +202,13 @@ export function Menu({
     returnFocus.current = null;
   };
   const navigationVisit = closeOnNavigation ? (navigationAddress ?? content) : undefined;
-  useLayoutEffect(() => cancelReturnFocus, [navigationScope, navigationVisit]);
+  useLayoutEffect(
+    () => () => {
+      secondaryTrigger.current = null;
+      cancelReturnFocus();
+    },
+    [navigationScope, navigationVisit],
+  );
   formRef.current = form;
   const page = stack.at(-1);
   const customContent = content !== undefined;
@@ -212,6 +226,12 @@ export function Menu({
       historyDepth.current = 1;
     }
   };
+  useImperativeHandle(navigationOpener, () => (source: HTMLButtonElement) => {
+    if (!closeOnNavigation || openRef.current || preferredForm() !== 'sheet' || !source.isConnected || source.disabled)
+      return;
+    secondaryTrigger.current = source;
+    openMenu();
+  });
   const close = (fromHistory = false, restoreFocus = true) => {
     // Opening taps and callbacks from an exiting panel can both request dismissal.
     if (!openRef.current || (openingRef.current && formRef.current === 'sheet')) return;
@@ -223,8 +243,10 @@ export function Menu({
     setStack([]);
     if (historyDepth.current && !fromHistory) window.history.go(-historyDepth.current);
     historyDepth.current = 0;
+    const secondary = secondaryTrigger.current;
+    secondaryTrigger.current = null;
     if (restoreFocus) {
-      const opener = triggerRef.current;
+      const opener = secondary ?? triggerRef.current;
       const owner = document.activeElement;
       returnFocus.current = requestAnimationFrame(() => {
         returnFocus.current = null;
@@ -232,7 +254,7 @@ export function Menu({
         if (
           !openRef.current &&
           opener?.isConnected &&
-          triggerRef.current === opener &&
+          (secondary ? !secondary.disabled && !secondary.closest('[inert],[hidden]') : triggerRef.current === opener) &&
           (active === owner || active === document.body)
         )
           opener.focus();
@@ -317,6 +339,7 @@ export function Menu({
   useEffect(() => {
     if (!open || form !== 'sheet') return;
     const back = () => {
+      openingRef.current = false;
       historyDepth.current = Math.max(0, historyDepth.current - 1);
       if (stack.length && !closeOnNavigation) {
         setStack((value) => value.slice(0, -1));
@@ -447,9 +470,18 @@ export function Menu({
       {form === 'sheet' && sheet && (
         <sheet.MenuBottomSheet
           open={open}
-          onOpenChange={(value) => {
+          onOpenChange={(value, details) => {
             if (value) openMenu();
-            else close();
+            else {
+              // An explicit dismissal can arrive before the two opening animation frames.
+              if (
+                details.reason === 'escape-key' ||
+                details.reason === 'close-press' ||
+                details.reason === 'close-watcher'
+              )
+                openingRef.current = false;
+              close();
+            }
           }}
           title={title}
           page={page}

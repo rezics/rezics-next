@@ -11,7 +11,7 @@ present.
 ## Compact Collection reading
 
 Decision: ordinary and dynamic Collection readers use the shared `MemberReadingItem` for compact list/grid
-reading and one explicitly opened `MemberReadingDetail` after the members. A row leads with the actual Type's
+reading and one explicitly opened `MemberReadingDetail` within its row or grid item. A row leads with the actual Type's
 proportional thumbnail, title and at most two supplied fact values in a bounded reading width. Grid summaries
 retain the same supplied context. Full notes, all comparison evidence and copy actions belong in the selected
 detail. Essential permission, unavailable and uncertain outcomes remain beside their actions outside the
@@ -23,8 +23,8 @@ Identical reference labels remain separate links and copy actions by their suppl
 stays text. Copy uses the exact selected reference URL, including the admitted Collection return address and
 occurrence fragment. Clipboard denial or unavailability appears beside that copy control and permits retry.
 
-Inspect names the exact occurrence and moves keyboard focus into its single named detail region. Close and Escape
-return focus to that occurrence's opener. Native page/observation, address, viewer, locale, layout or row replacement
+Inspect names the exact occurrence and keeps focus on the opener beside its expanded detail. Escape on the
+opener collapses it. Close and Escape inside the detail return focus to that occurrence's opener. Native page/observation, address, viewer, locale, layout or row replacement
 retires the detail without returning focus; a retired clipboard result changes no current reading. Filtered
 projections without occurrence IDs use local display keys and return to their bounded page, without invented notes
 or occurrence fragments. An unavailable occurrence may preserve its position and placeholder. Opening its detail
@@ -84,11 +84,38 @@ recordings or contract-shaped fixture data.
 | #08 Import | `showcase-import-return/rows.tsx` and `inspection.tsx` already mount the shared member item and detail. Any import adoption must preserve each imported row's own identity, result or retry state, and exact return destination. |
 | #01 Shared UI | Continue's `ContinueSection` and `HostedCheckpointBooks` use different paging and resume scopes. Any common book strip must keep the original exact reading targets, omit links without admitted resume access and retain focus across the existing owner-controlled pagination. |
 
+### Reading order and curation
+
+The [Collection research from 2026-10-31](research/collections-and-covers.md) records how Bangumi groups
+sort, display and refinement controls by the results and how YouTube distinguishes temporary playback order
+from playlist edits. The curated reader keeps these controls with the items. Only the loaded page can be sorted
+by title. Equal titles keep their supplied order and missing titles stay last in either direction. Original order
+is the default for a new read. Temporary sorting leaves the address, cursor, occurrence numbers, return links
+and editable order intact. Removing a property from the active filters starts at the first window and preserves
+the remaining criteria, layout and return context.
+
+Find on this page matches visible titles and original page numbers. It focuses the chosen occurrence, including
+duplicates, without a new read. In the editor it uses the current draft positions. A reader can return to list
+controls from the paging area. First page and continuation links use the supplied address and cursor.
+
+Admitted curators enter editing from the Collection actions. The shell's workspace navigation leads to details,
+members, change review when available and a guarded return to reading. The draft has one set of fields and
+one save area across widths. The selected count in that area returns to the selection controls. An item number
+opens a position input for keyboard and touch. Moving by number or dragging changes the draft until Save.
+The first loaded occurrence on later pages stays fixed as the anchor.
+The separate move-to-start and move-to-end commands keep their existing immediate write and recovery rules.
+A filtered read without editable occurrence IDs offers a way to clear filters. Draft departure checks still
+apply to that link and to returning from the workspace. Pending or uncertain commands retain their owners.
+
 ### Browser verification plan
 
 The Web manager publishes one combined Storybook and runs `.temp/storybook-sections/verify.ts` for the following
 receiving pass. Source typing and illustrative fixtures are separate from native, visual and main acceptance.
 
+- At 390 and 1280 in light and dark themes, run `PageOrderAndReturn`, `ActualCombined` and `OwnerEdit`. Check
+  the continuation address after sorting, a jump to the original number, filter removal with other criteria
+  intact, and draft position changes with duplicate titles. Verify the phone workspace closes on selection,
+  review and Save remain reachable, and return restores focus to the reader.
 - Use the original `pages-library-collection-comparison--desktop1280` and
   `pages-library-collection-comparison--phone390` IDs at desktop1280 and phone390, in light/dark and all launch
   locales. Recover the bounded page, switch list/grid, open each identical-title occurrence, read its full note
@@ -360,7 +387,7 @@ Commerce owns whole kind/cover/FULL projection and editor mutation/rule slices. 
 Web owns one actual Collection browse/editor, the independent renderer, screenshots and visual review. No path-only
 serialization or duplicate writers replace those whole producers.
 Decision: routed Collection filter states enter `/collections/$id` through PageStory (`library-collection-filters.stories.tsx#ActualCombined`) with explicit `f.`/`l.`/`r.` search; long property labels stay a pattern overlay because the Collection reader takes property labels from the definitions release. CombinedFilters remains pattern coverage.
-Decision: the owner browse-route editor join is `library-collection-editor.stories.tsx#OwnerEdit` (PageStory in AppShell) so existing Pattern IDs stay; Details and Reordering remain pattern coverage. A source/type document or scoped test proves
+Decision: the owner browse-route editor join is `collection-editor.stories.tsx#OwnerEdit` (PageStory in AppShell) so existing Pattern IDs stay; Details and Reordering remain pattern coverage. A source/type document or scoped test proves
 neither full native/API/UI delivery nor integrated root/main behavior.
 
 Required outcomes include owner, other account, anonymous and suspended credentials; hidden original/member and
