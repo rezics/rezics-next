@@ -48,7 +48,7 @@ test('account titles and share identity use only a matching successful public pr
           expect(agentTitle(page)).toBe(matching && displayName ? displayName : '@shown');
           expect(head.meta).toContainEqual({ title: `${name} (@shown) – REZICS` });
           expect(head.meta).toContainEqual({ property: 'profile:username', content: 'shown' });
-          expect(head.links).toContainEqual({ rel: 'canonical', href: 'https://rezics.test/en/@shown' });
+          expect(head.meta).toContainEqual({ property: 'og:url', content: 'https://rezics.test/en/@shown' });
           expect(graph['@graph'][0]).toMatchObject({ name: `${name} (@shown)`, url: 'https://rezics.test/en/@shown' });
           expect(graph['@graph'][0].mainEntity).toEqual({
             '@type': matching ? 'Organization' : 'Person',
