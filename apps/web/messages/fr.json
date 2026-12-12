@@ -299,6 +299,7 @@
   "album_tracks_unconfigured": "Les détails des pistes ou des parutions sont indisponibles. Aucune liste de pistes n’a été présumée.",
   "album_tracks_withheld": "Cet album ou cette appartenance ne vous est pas divulgué.",
   "arc_point_publish_manuscript": "La confirmation rend publiques cette version précise du chapitre et toutes les versions linguistiques associées.",
+  "arc_point_renew_consent": "Renouveler l’autorisation pour cette version et ce livre",
   "arc_point_replace_help": "Le remplacement conserve le titre public, la section parente et l’ordre. Il reprend le texte épinglé, la langue par défaut et les versions linguistiques associées au brouillon.",
   "arc_reader_appearance_label": "Apparitions filtrées",
   "arc_reader_appearances": "Uniquement les apparitions qualifiées pour cet arc sur cette œuvre.",

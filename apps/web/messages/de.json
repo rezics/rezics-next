@@ -299,6 +299,7 @@
   "album_tracks_unconfigured": "Angaben zu Tracks oder Veröffentlichungen sind nicht verfügbar. Es wurde keine Titelliste angenommen.",
   "album_tracks_withheld": "Dieses Album oder diese Zugehörigkeit ist dir nicht offengelegt.",
   "arc_point_publish_manuscript": "Mit der Bestätigung werden genau diese Kapitelversion und alle zugeordneten Sprachfassungen öffentlich.",
+  "arc_point_renew_consent": "Freigabe für diese Version und dieses Buch erneuern",
   "arc_point_replace_help": "Beim Ersetzen bleiben der öffentliche Titel, der übergeordnete Teil und die Reihenfolge erhalten. Der festgelegte Text, die Standardsprache und die zugeordneten Sprachfassungen werden aus dem Entwurf übernommen.",
   "arc_reader_appearance_label": "Gefilterte Auftritte",
   "arc_reader_appearances": "Nur Auftritte in diesem Werk, die diesem Handlungsbogen zugeordnet sind.",
