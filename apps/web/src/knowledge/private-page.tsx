@@ -751,7 +751,8 @@ function PrivateKnowledgeEditor({
     }
     // Moving to a section must never activate a read, review or confirmation.
     const target =
-      panel.querySelector<HTMLElement>('h2[tabindex="-1"]') ?? panel.querySelector<HTMLElement>('button:enabled');
+      panel.querySelector<HTMLElement>('h2[tabindex="-1"]') ??
+      panel.querySelector<HTMLElement>('button:not(:disabled)');
     if (!target) panel.tabIndex = -1;
     (target ?? panel).focus({ preventScroll: true });
     backToDocument.current?.scrollIntoView({ block: 'start' });
@@ -2190,7 +2191,7 @@ function PrivateKnowledgeEditor({
     const editable = !preview && !formLocked && !editorPendingRef.current;
     if (editable) {
       const field =
-        previous && form.contains(previous) && previous.matches('input:enabled, [contenteditable="true"]')
+        previous && form.contains(previous) && previous.matches('input:not(:disabled), [contenteditable="true"]')
           ? previous
           : form.querySelector<HTMLElement>('[contenteditable="true"]');
       if (field) {

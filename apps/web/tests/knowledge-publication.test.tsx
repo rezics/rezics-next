@@ -152,6 +152,7 @@ test('document shortcuts move focus without reading revisions, projecting a publ
     const view = await page.mount(address, operations, { ...access, history: 'available' });
     const title = await view.findInput(m.knowledge_private_document_title({}, en));
     const draft = 'What changes between the first quiet promise and the final decision at the station?';
+    title.focus();
     await view.setInput(title, draft);
     title.setSelectionRange(5, 12);
     const editor = document.querySelector('[contenteditable="true"]');
