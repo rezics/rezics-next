@@ -2809,19 +2809,6 @@
         }
       ]
     },
-    "tests/space-cards.test.ts": {
-      "wall": 0.0171,
-      "create": 0,
-      "drop": 0,
-      "outsideTests": 0.0167,
-      "result": "pass",
-      "tests": [
-        {
-          "name": "Space and Realm render their published subjects with the shared cover row and cards",
-          "time": 0.000383
-        }
-      ]
-    },
     "tests/sitemap-feeds.test.ts": {
       "wall": 0.3729,
       "create": 0,
