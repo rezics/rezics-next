@@ -3,6 +3,7 @@ import {
   checkoutSessionIdFromUrl,
   FIRST_PUBLIC_JOURNEYS,
   publicFields,
+  runJourney,
   summarizeWalk,
   walkStripeOrigin,
   type JourneyWalkRow,
@@ -36,6 +37,38 @@ test('walk evidence keeps all twenty-six first-public rows', () => {
 test('walk checkout URLs yield the hosted session and loopback Stripe origin', () => {
   expect(checkoutSessionIdFromUrl('https://checkout.stripe.com/c/pay/cs_000000000001')).toBe('cs_000000000001');
   expect(checkoutSessionIdFromUrl('https://checkout.stripe.com/c/pay/cs_test_walkSession')).toBe('cs_test_walkSession');
+  expect(checkoutSessionIdFromUrl('https://example.org/c/pay/cs_test_walkSession')).toBeUndefined();
+  expect(checkoutSessionIdFromUrl('https://checkout.stripe.com/c/pay/cs_live_offStack')).toBeUndefined();
   expect(walkStripeOrigin({ STRIPE_API_HOST: 'http://127.0.0.1:18765' })).toBe('http://127.0.0.1:18765');
   expect(walkStripeOrigin({ STRIPE_API_HOST: 'https://api.stripe.com' })).toBeUndefined();
+});
+
+test('the anonymous visit omits the previous reader credential and keeps protected data out of evidence', async () => {
+  const readers: (string | undefined)[] = [];
+  const row = await runJourney(
+    {
+      kernel: {
+        origin: 'http://127.0.0.1:4100',
+        async call(method, path, options) {
+          readers.push(options?.bearer);
+          return {
+            method,
+            path,
+            command: `${method} ${path}`,
+            status: options?.bearer ? 200 : 401,
+            headers: {},
+            value: { body: 'private document', checkoutUrl: 'private checkout' },
+          };
+        },
+      },
+      identities: { workId: 'work' },
+      owner: { accountId: 'owner', bearer: 'reader' },
+      other: { accountId: 'other', bearer: 'other' },
+      revision: 'fixture',
+    },
+    'continue',
+  );
+  expect(row.result).toBe('PASS');
+  expect(readers).toEqual(['reader', undefined]);
+  expect(row.steps.map((step) => step.observed)).toEqual([{}, {}]);
 });
