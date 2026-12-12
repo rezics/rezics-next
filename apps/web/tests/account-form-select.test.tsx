@@ -80,10 +80,10 @@ test('application choices keep submitted names, currency reset, required state a
         />,
       ),
     );
-    const board = host.querySelector<HTMLInputElement>('input[name=board]')!;
+    const place = host.querySelector<HTMLInputElement>('input[name=place]')!;
     await act(async () => {
-      Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')!.set!.call(board, 'board-exact');
-      board.dispatchEvent(new browser.Event('input', { bubbles: true }));
+      Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')!.set!.call(place, 'place-exact');
+      place.dispatchEvent(new browser.Event('input', { bubbles: true }));
     });
     await chooseSelect(host.querySelector<HTMLElement>('[role=combobox]')!, m.moderation_workbench_queue_appeals());
     const navigation = host.querySelector('form')!;
@@ -91,7 +91,7 @@ test('application choices keep submitted names, currency reset, required state a
     await act(async () => {
       navigation.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true }));
     });
-    expect(moves).toEqual(['board-exact:appeals']);
+    expect(moves).toEqual(['place-exact:appeals']);
   } finally {
     await act(async () => root.unmount());
     for (const [key, descriptor] of previous) {
