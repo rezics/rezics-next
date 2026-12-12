@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { routeOf } from '../../src/route/route.ts';
+import { fromPlainText } from '@rezics/document';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createBoardEffect } from '../../src/content/board-projection.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { snapshotReactionOperation, targetProjectionRows } from './reaction-relay-convergence-fixture.ts';
@@ -36,6 +37,7 @@ async function materialized(world: RankingWorld, boardId: string) {
   return (
     await world.pool.query<{
       thread_id: string;
+      source_revision_id: string;
       score: number;
       active_rank: number;
       hot_rank: number;
@@ -43,7 +45,7 @@ async function materialized(world: RankingWorld, boardId: string) {
       last_activity_at: Date;
       rank_refreshed_at: Date;
     }>(
-      `SELECT thread_id,score,active_rank,hot_rank,created_at,last_activity_at,rank_refreshed_at
+      `SELECT thread_id,source_revision_id,score,active_rank,hot_rank,created_at,last_activity_at,rank_refreshed_at
        FROM content.publication_policy_thread WHERE route=$1 AND board_id=$2 ORDER BY thread_id`,
       [routeOf(boardId), boardId],
     )
@@ -129,19 +131,36 @@ test.serial(
       const replyAt = plus(at, 240);
       const reply = await world.reply(replied, world.base.other, replyAt);
       expect(new Date(replied.activityAt).toISOString()).toBe(replyAt);
-      // Revision and post creation share a position. Deliver the revision first,
-      // then let the real relay finish and replay the interrupted envelope.
+      // A revision is a later command. Deliver it first, then recover the earlier reply's activity via the relay.
+      const post = reply.value.post;
+      await world.time(plus(replyAt, 1));
+      const revision = await world.capture(partitionOf(routeOf(replied.id)!), async () => {
+        const result = await world.call('POST', `/v1/posts/${post.id}/revisions`, {
+          bearer: world.base.other.bearer,
+          key: crypto.randomUUID(),
+          headers: { 'if-match': JSON.stringify(post.revisionId) },
+          body: { body: fromPlainText('Revised ranking reply') },
+        });
+        requireStatus(result, 200);
+        return result.value!.post.revisionId;
+      });
+      expect(revision.value).not.toBe(post.revisionId);
       const boardEffect = createBoardEffect(world.pool);
-      const replyEvents = reply.envelopes.flatMap(({ events }) => events);
-      await boardEffect.run(replyEvents.find(({ type }) => type === 'com.rezics.content.revision.created.v1')!);
-      await runtime.consume(reply.envelopes);
-      for (const event of [...replyEvents].reverse().filter(({ type }) => boardEffect.types.includes(type)))
-        await boardEffect.run(event);
-      expect(
-        (await materialized(world, boardId))
-          .find(({ thread_id }) => thread_id === replied.id)!
-          .last_activity_at.toISOString(),
-      ).toBe(replyAt);
+      const deliveries = [...reply.envelopes, ...revision.envelopes];
+      const boardEvents = deliveries.flatMap(({ events }) =>
+        events.filter(({ type }) => boardEffect.types.includes(type)),
+      );
+      expect(boardEvents).toMatchObject([
+        { type: 'com.rezics.content.post.created.v1', subject: post.id, data: { revisionId: post.revisionId } },
+        { type: 'com.rezics.content.revision.created.v1', subject: post.id, data: { revisionId: revision.value } },
+      ]);
+      expect(BigInt(boardEvents[1]!.sequence)).toBeGreaterThan(BigInt(boardEvents[0]!.sequence));
+      await boardEffect.run(boardEvents[1]!);
+      await runtime.consume(deliveries);
+      for (const event of boardEvents.reverse()) await boardEffect.run(event);
+      const recovered = (await materialized(world, boardId)).find(({ thread_id }) => thread_id === replied.id)!;
+      expect(recovered.last_activity_at.toISOString()).toBe(replyAt);
+      expect(recovered.source_revision_id).toBe(revision.value);
       expect(await materialized(world, otherPlace.policyId)).toEqual(controlBefore);
 
       // Both a receipt replay and a new-key same-slot no-op preserve the physical source position and projection.

@@ -1,6 +1,14 @@
-import { expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { checkGrowth } from '../support/growth.ts';
-import { currentMembershipFixture } from './membership-contract.test.ts';
+import { membershipFixture } from './membership-fixture.ts';
+
+let f: Awaited<ReturnType<typeof membershipFixture>>;
+beforeAll(async () => {
+  f = await membershipFixture();
+});
+afterAll(async () => {
+  await f?.close();
+});
 
 // Local envelope: <=32 descriptors, <=256 candidate keys, bounded owner proof work per key.
 // SQL rows include filtered keys; Search's provider counter is a separate required owner witness.
@@ -9,7 +17,6 @@ const MAX_STATEMENTS = 32 * 256 * 16;
 
 for (const axis of ['unrelated subjects', 'Collection degree', 'Zone populations'] as const) {
   test(`Zone union native cost is bounded as ${axis} grows`, async () => {
-    const f = currentMembershipFixture();
     const source = await f.collection();
     const anchor = await f.subject('Growth anchor');
     const successor = await f.subject('Growth successor');
@@ -75,7 +82,6 @@ for (const axis of ['unrelated subjects', 'Collection degree', 'Zone populations
 }
 
 test('Zone union continued filtered windows retain a fixed cost budget', async () => {
-  const f = currentMembershipFixture();
   const source = await f.collection();
   const z = await f.zone([source.id]);
   const keys: string[] = [];
@@ -114,7 +120,6 @@ test('Zone union continued filtered windows retain a fixed cost budget', async (
 }, 600_000);
 
 test('Zone duplicate occurrence drivers retain bounded native page and target cost', async () => {
-  const f = currentMembershipFixture();
   const sources = [await f.collection(), await f.collection()];
   const z = await f.zone(sources.map((source) => source.id));
   const anchor = await f.subject('Duplicate driver anchor');

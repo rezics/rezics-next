@@ -1,7 +1,7 @@
 import { openAuthGrowthDatabase } from './support/auth-growth-database.ts';
 import { expect, test } from 'bun:test';
 import { testDatabase } from '../scripts/database.ts';
-import { credentialFixture } from './credential-effects.test.ts';
+import { credentialFixture } from './support/credential-fixture.ts';
 import { checkGrowth } from '../../kernel/test/support/growth.ts';
 
 for (const series of ['old-effects', 'unrelated-owners'] as const)

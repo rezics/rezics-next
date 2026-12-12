@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -10,82 +10,24 @@ import {
 } from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openCrossMediaRuntime, openTrustedEditor } from './cross-media-fixture.ts';
+import { charsHeader, writeFamilyDump } from './cross-media-dump.ts';
 
 const globalContext = GLOBAL_CONTEXT;
 const centimeter = 'http://www.wikidata.org/entity/Q174728';
 const kilogram = 'http://www.wikidata.org/entity/Q11570';
-const charsHeader =
-  'id\timage\tbloodt\tcup_size\tsex\tspoil_sex\tgender\tspoil_gender\tmain\tmain_spoil\ts_bust\ts_waist\ts_hip\tbirthday\theight\tweight\tage\tdescription';
 
 function charsLine(id: string, height: string, weight: string) {
   return `${id}\t\\N\t\\N\t\\N\t\\N\t\\N\t\\N\t\\N\t\\N\t0\t\\N\t\\N\t\\N\t\\N\t${height}\t${weight}\t\\N\t\\N`;
 }
 
-async function authoredDump(directory: string, heroine = { height: '157', weight: '48' }) {
-  const bangumi = join(directory, 'bangumi');
-  const vndb = join(directory, 'vndb', 'db');
-  await mkdir(bangumi, { recursive: true });
-  await mkdir(vndb, { recursive: true });
-  await writeFile(
-    join(bangumi, 'subject.jsonlines'),
-    [
-      JSON.stringify({ id: 1, type: 2, name: 'STEINS;GATE' }),
-      JSON.stringify({ id: 2, type: 2, name: 'CLANNAD' }),
-      JSON.stringify({ id: 3, type: 2, name: 'Fate/stay night' }),
-    ].join('\n') + '\n',
-  );
-  for (const name of [
-    'subject-relations',
-    'subject-characters',
-    'person-characters',
-    'episode',
-    'person',
-    'character',
-    'subject-persons',
-    'person-relations',
-  ])
-    await writeFile(join(bangumi, `${name}.jsonlines`), '');
-  const files: Record<string, [string, string]> = {
-    vn: ['id\tolang\talias', 'v1\tja\t\\N\nv2\tja\t\\N\nv3\tja\t\\N'],
-    vn_titles: [
-      'id\tlang\tofficial\ttitle\tlatin',
-      'v1\tja\tt\tSTEINS;GATE\t\\N\nv2\tja\tt\tCLANNAD\t\\N\nv3\tja\tt\tFate/stay night\t\\N',
-    ],
-    entry_meta: [
-      'id\trevision\tlastmod',
-      'v1\t1\t2026-10-25 00:00:00+00\nv2\t1\t2026-10-25 00:00:00+00\nv3\t1\t2026-10-25 00:00:00+00',
-    ],
+function authoredDump(directory: string, heroine = { height: '157', weight: '48' }) {
+  return writeFamilyDump(directory, {
     chars: [
       charsHeader,
       `${charsLine('c1', heroine.height, heroine.weight)}\n${charsLine('c2', '161', '52')}\n${charsLine('c3', '0', '\\N')}`,
     ],
     chars_vns: ['id\tvid\trid\trole\tspoil', 'c1\tv1\t\\N\tmain\t0\nc2\tv1\t\\N\tside\t0\nc3\tv1\t\\N\tside\t0'],
-    producers_relations: ['id\tpid\trelation', ''],
-  };
-  for (const name of [
-    'anime',
-    'extlinks',
-    'producers',
-    'releases',
-    'releases_producers',
-    'releases_supersedes',
-    'releases_titles',
-    'releases_vn',
-    'staff',
-    'staff_alias',
-    'staff_extlinks',
-    'vn_anime',
-    'vn_extlinks',
-    'vn_relations',
-    'vn_seiyuu',
-    'vn_staff',
-  ])
-    files[name] ??= ['id', ''];
-  for (const [name, [header, body]] of Object.entries(files)) {
-    await writeFile(join(vndb, `${name}.header`), `${header}\n`);
-    await writeFile(join(vndb, name), body ? `${body}\n` : '');
-  }
-  return new CrossMediaDumpFiles(bangumi, join(directory, 'vndb'));
+  });
 }
 
 type Candidate = {

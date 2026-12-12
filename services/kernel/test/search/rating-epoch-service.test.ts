@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 import { encodeSearchCursor } from '../../src/search/cursor.ts';
 import { encodeRatingCursor } from '../../src/search/rating-cursor.ts';
-import { book, context, deployment, figure } from './rating-service-admission.test.ts';
+import { book, context, figure, installRatingSearch } from './rating-service-fixture.ts';
+
+const deployment = installRatingSearch();
 
 const code = (name: string) => ({ code: name });
 

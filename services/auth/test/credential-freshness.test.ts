@@ -1,7 +1,10 @@
+import { beforeNativeKernelTests } from './support/native-kernel.ts';
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { routeOf } from '../../kernel/src/route/route.ts';
-import { passkeyFixture } from './passkeys.test.ts';
+import { passkeyFixture } from './support/passkey-fixture.ts';
+
+beforeNativeKernelTests();
 
 test('every own-human credential change and approval reads auth_time from the session and refuses stale authentication without changes', async () => {
   const f = await passkeyFixture();

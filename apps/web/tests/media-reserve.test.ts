@@ -418,9 +418,10 @@ test(
   'a future thread is reserved in place of a container, and any other target is refused',
   async () => {
     const alice = await signIn('alice');
-    const boardId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
+    const placeId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
+    const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
     const posted = {
-      newThread: { boardId, idempotencyKey: randomUUID() },
+      newThread: { placeId, subjectId, idempotencyKey: randomUUID() },
       purpose: 'post-image',
       mediaType: 'image/png',
       byteCount: 4,
@@ -438,7 +439,9 @@ test(
     expect(calls.slice(before)).toEqual([
       { method: 'POST', path: '/v1/media', authorization: alice.authorization, body: posted },
     ]);
+    const policyId = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
     const hostile = [
+      { ...posted, newThread: { boardId: policyId, idempotencyKey: posted.newThread.idempotencyKey } },
       { ...posted, containerId: randomUUID() },
       { purpose: 'post-image', mediaType: 'image/png', byteCount: 4 },
       { ...posted, note: 'no' },

@@ -53,6 +53,16 @@ test('siteverify sends secret and opaque token by form POST and accepts only con
   );
 });
 
+test('siteverify accepts a matching response without inventing a challenge timestamp', async () => {
+  const verifier = createTurnstileVerifier({
+    secret,
+    hostname,
+    action,
+    fetch: async () => Response.json({ success: true, hostname, action }),
+  });
+  await expect(verifier.verify('opaque-one-use-token')).resolves.toStrictEqual({ ok: true, hostname, action });
+});
+
 test('successful provider responses with a hostname or action mismatch fail closed', async () => {
   for (const result of [success({ hostname: 'attacker.example.test' }), success({ action: 'other_action' })]) {
     await withProvider(

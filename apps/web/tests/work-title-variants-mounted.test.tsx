@@ -4,7 +4,7 @@ import { expect, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { WorkNamesView } from '../src/features/catalogue/work-names/view';
 import { workNames } from '../src/features/catalogue/work-names/model';
-import { work } from './work-title-variants.test';
+import { work } from './work-title-fixture.ts';
 
 test('mounted disclosure exposes native language groups, copy controls and retired state without another heading', async () => {
   const { Window } = await import('happy-dom');
