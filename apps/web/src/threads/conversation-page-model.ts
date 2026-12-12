@@ -121,3 +121,15 @@ export function conversationPageModel(threadId: string, posts: readonly Conversa
 export function conversationRowHidden(row: ConversationRow, collapsed: ReadonlySet<number>): boolean {
   return row.ancestors.some((ancestor) => collapsed.has(ancestor));
 }
+
+/** Fold once at each visible reply root. Stacking hidden toggles would bypass the eight-link limit. */
+export function conversationBranchRoots(model: ConversationPageModel, opening?: ConversationRow): Set<number> {
+  const roots = new Set<number>();
+  for (const row of model.rows) {
+    if (!row.readable || row === opening || !row.relatedCount || row.stop === 'cycle') continue;
+    if (opening?.ancestors.includes(row.index)) continue;
+    if (row.ancestors.some((index) => model.rows[index]!.readable && index !== opening?.index)) continue;
+    roots.add(row.index);
+  }
+  return roots;
+}

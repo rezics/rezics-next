@@ -39,7 +39,7 @@ export class PortableWritingError extends Error {
     this.name = 'PortableWritingError';
   }
 }
-export type WritingRepairs = Readonly<{ attachments: number; components: number; links: number }>;
+export type WritingRepairs = Readonly<{ attachments: number; components: number; links: number; mentions?: number }>;
 export type AdmittedWriting = Readonly<{
   body: DocumentSnapshot;
   text: string;
@@ -106,6 +106,7 @@ function safeLink(value: unknown): boolean {
 /** A projection of a validated snapshot, never a browser DTO granting native attachment permission. */
 function portableProjection(snapshot: DocumentSnapshot): { body: DocumentSnapshot; repairs: WritingRepairs } {
   const repairs = { attachments: 0, components: 0, links: 0 };
+  let mentions = 0;
   const visit = (node: DocumentNode): DocumentNode => {
     const attachment = node.type === 'image' || node.type === 'media';
     const component = node.type === 'extensionBlock' || node.type === 'extensionInline';
@@ -126,6 +127,12 @@ function portableProjection(snapshot: DocumentSnapshot): { body: DocumentSnapsho
         ...(text ? { content: [fallback] } : {}),
       };
     }
+    if (node.type === 'mention') {
+      // Keep the document's visible fallback without transferring an account target or a linked identity.
+      mentions++;
+      const marks = node.marks?.filter((mark) => mark.type !== 'link');
+      return { type: 'text', text: '@', ...(marks?.length ? { marks } : {}) };
+    }
     const marks = node.marks?.filter((mark) => {
       if (mark.type !== 'link' || safeLink(mark.attrs?.href)) return true;
       repairs.links++;
@@ -137,10 +144,8 @@ function portableProjection(snapshot: DocumentSnapshot): { body: DocumentSnapsho
       ...(marks ? { marks } : {}),
     };
   };
-  return {
-    body: normalizeDocument({ version: documentVersion, profile: 'blocks', doc: visit(snapshot.doc) }),
-    repairs,
-  };
+  const body = normalizeDocument({ version: documentVersion, profile: 'blocks', doc: visit(snapshot.doc) });
+  return { body, repairs: mentions ? { ...repairs, mentions } : repairs };
 }
 
 /** One codec admission per file. Unsupported nodes/attributes are refused as a whole, never silently dropped. */

@@ -2,15 +2,24 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { LauncherImport } from './launcher-import';
 import { LockKeyhole, Plus } from 'lucide-react';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Link } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { Link, useRouter } from '@tanstack/react-router';
 import { FootprintSubjectPicker, type ProgressPickerSubject } from './subject-picker';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { sessionStateSnapshot } from '../session/browser-state';
 import { PageHeading } from '../shell/page-heading';
-import { afterFootprintWrite, footprintDays, subjectRoles, type FootprintAddress, type SubjectRole } from './model';
+import {
+  afterFootprintWrite,
+  footprintAddress,
+  footprintDays,
+  subjectRoles,
+  type FootprintAddress,
+  type SubjectRole,
+} from './model';
 import {
   changeFootprint,
   previewSteamTotal,
@@ -22,6 +31,9 @@ import {
 
 type Loaded = Extract<FootprintLoad, { kind: 'ready' }>;
 type Entry = Loaded['page']['entries'][number];
+type Correction = { id: string; previousRevision: number; focus: boolean };
+// Restarting the timeline replaces its route. Carry only the locator into that exact session and entry.
+const restarts = new WeakMap<object, { key: string; correction: Correction }>();
 type Selection = Partial<Record<SubjectRole, ProgressPickerSubject>>;
 const label = (role: SubjectRole) => {
   switch (role) {
@@ -467,6 +479,20 @@ export function FootprintPage({
   reload: () => Promise<void>;
 }) {
   const { titles } = data.page;
+  const router = useRouter();
+  const client = useQueryClient();
+  const session = sessionStateSnapshot(client);
+  const [correction, setCorrection] = useState<Correction | undefined>(() => {
+    const restart = session && restarts.get(session);
+    return restart && restart.key === router.history.location.state.__TSR_key ? { ...restart.correction } : undefined;
+  });
+  useLayoutEffect(() => {
+    if (session) restarts.delete(session);
+  }, [session]);
+  const timeline = useRef<HTMLHeadingElement>(null);
+  const correctedRow = useRef<HTMLLIElement>(null);
+  const correctedEdit = useRef<HTMLButtonElement>(null);
+  const messageId = useId();
   const [filters, setFilters] = useState(() => selected(address, titles));
   const [editing, setEditor] = useState<Entry | 'new' | null>(address.add && data.csrfToken ? 'new' : null);
   const editor =
@@ -487,6 +513,10 @@ export function FootprintPage({
   useLayoutEffect(() => () => running.current?.abort(), []);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<'retryable' | 'rejected' | 'refresh' | null>(null);
+  const corrected =
+    !failure && correction
+      ? data.page.entries.find((entry) => entry.id === correction.id && entry.revision > correction.previousRevision)
+      : undefined;
   const [intent, setIntent] = useState<{ command: FootprintCommand; key: string } | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const error = useRef<HTMLDivElement>(null);
@@ -512,13 +542,35 @@ export function FootprintPage({
   const busy = pending || failure === 'retryable';
   const browsingDisabled = busy || !!editor;
   const csrfToken = data.csrfToken;
+  function locateCorrection() {
+    const target = correctedEdit.current ?? correctedRow.current ?? timeline.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: correctedRow.current ? 'center' : 'start' });
+  }
+  useEffect(() => {
+    if (!correction?.focus || pending || failure || editor) return;
+    setCorrection({ ...correction, focus: false });
+    if (document.activeElement === document.body || document.activeElement?.id === 'main-content') locateCorrection();
+  }, [correction, pending, failure, editor]);
+
   async function apply(command: FootprintCommand, key: string = crypto.randomUUID()) {
     if (!csrfToken || running.current) return;
     const request = new AbortController();
     running.current = request;
     setPending(true);
+    setCorrection(undefined);
     setIntent({ command, key });
     setFailure(null);
+    const locator =
+      command.action === 'replace' ? { id: command.id, previousRevision: command.body.revision, focus: true } : undefined;
+    const interrupt = () => {
+      if (locator) locator.focus = false;
+    };
+    if (locator) {
+      document.addEventListener('pointerdown', interrupt, true);
+      document.addEventListener('keydown', interrupt, true);
+      document.addEventListener('wheel', interrupt, true);
+    }
     let saved = false;
     try {
       const result = await changeFootprint({
@@ -528,12 +580,36 @@ export function FootprintPage({
       if (request.signal.aborted) return;
       if (result.saved) {
         saved = true;
+        if (locator) opener.current = null;
         setEditor(null);
         setIntent(null);
         const provider = command.action === 'put-provider' || command.action === 'remove-provider';
-        if (address.add || (provider ? address.providerCursor : address.cursor))
-          await navigate(afterFootprintWrite(address, provider));
-        else await reload();
+        if (address.add || (provider ? address.providerCursor : address.cursor)) {
+          const next = afterFootprintWrite(address, provider);
+          let stop: (() => void) | undefined;
+          if (locator && session) {
+            stop = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
+              stop?.();
+              const destination = toLocation.state.__TSR_key;
+              if (
+                destination &&
+                !request.signal.aborted &&
+                sessionStateSnapshot(client) === session &&
+                fromLocation?.pathname === toLocation.pathname &&
+                JSON.stringify(footprintAddress(toLocation.search)) === JSON.stringify(footprintAddress(next))
+              )
+                restarts.set(session, { key: destination, correction: locator });
+            });
+          }
+          try {
+            await navigate(next);
+          } finally {
+            stop?.();
+          }
+        } else {
+          await reload();
+          if (locator && !request.signal.aborted && sessionStateSnapshot(client) === session) setCorrection(locator);
+        }
         if (request.signal.aborted) return;
         if (command.action === 'retire' || command.action === 'remove-provider')
           document.getElementById(provider ? 'footprint-providers' : 'footprint-timeline')?.focus();
@@ -541,8 +617,15 @@ export function FootprintPage({
         setFailure(result.retryable ? 'retryable' : 'rejected');
       }
     } catch {
-      if (!request.signal.aborted) setFailure(saved ? 'refresh' : 'retryable');
+      if (!request.signal.aborted) {
+        // A failed read can be retried without submitting the confirmed edit again.
+        if (saved && locator && sessionStateSnapshot(client) === session) setCorrection(locator);
+        setFailure(saved ? 'refresh' : 'retryable');
+      }
     } finally {
+      document.removeEventListener('pointerdown', interrupt, true);
+      document.removeEventListener('keydown', interrupt, true);
+      document.removeEventListener('wheel', interrupt, true);
       running.current = null;
       if (!request.signal.aborted) setPending(false);
     }
@@ -584,6 +667,7 @@ export function FootprintPage({
             disabled={busy}
             onClick={(event) => {
               opener.current = event.currentTarget;
+              setCorrection(undefined);
               setEditor('new');
             }}
           >
@@ -728,9 +812,25 @@ export function FootprintPage({
         </section>
       )}
       <section className="space-y-2 border-t pt-4" aria-labelledby="footprint-timeline">
-        <h2 tabIndex={-1} id="footprint-timeline" className="scroll-mt-24 text-xl font-semibold">
+        <h2
+          ref={timeline}
+          tabIndex={-1}
+          id="footprint-timeline"
+          aria-describedby={correction && !failure && !corrected ? messageId : undefined}
+          className="scroll-mt-24 text-xl font-semibold"
+        >
           {m.footprint_timeline()}
         </h2>
+        {correction && !failure && (
+          <div role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
+            <span id={messageId}>{corrected ? m.rwfootlocate_saved() : m.rwfootlocate_missing()}</span>
+            {corrected && (
+              <Button type="button" variant="link" className="min-h-11 px-0" onClick={locateCorrection}>
+                {m.rwfootlocate_show()}
+              </Button>
+            )}
+          </div>
+        )}
         {data.page.entries.length === 0 && (
           <p role="status" className="py-4 text-sm text-muted-foreground">
             {m.footprint_empty()}
@@ -743,7 +843,16 @@ export function FootprintPage({
             </h3>
             <ul className="min-w-0 divide-y">
               {entries.map((entry) => (
-                <li key={entry.id} className="grid min-w-0 gap-x-4 gap-y-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <li
+                  key={entry.id}
+                  ref={entry === corrected ? correctedRow : undefined}
+                  tabIndex={entry === corrected ? -1 : undefined}
+                  aria-describedby={entry === corrected && !entry.targetId ? messageId : undefined}
+                  className={
+                    'grid min-w-0 gap-x-4 gap-y-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto]' +
+                    (entry === corrected ? ' bg-muted/50' : '')
+                  }
+                >
                   <div className="min-w-0 space-y-1">
                     {entry.targetId ? (
                       <Link
@@ -802,6 +911,8 @@ export function FootprintPage({
                     <div className="flex min-w-0 flex-wrap items-start gap-1 sm:col-span-2 sm:justify-end">
                       {entry.targetId && (
                         <Button
+                          ref={entry === corrected ? correctedEdit : undefined}
+                          aria-describedby={entry === corrected ? messageId : undefined}
                           type="button"
                           variant="ghost"
                           size="sm"
@@ -809,6 +920,7 @@ export function FootprintPage({
                           disabled={browsingDisabled}
                           onClick={(event) => {
                             opener.current = event.currentTarget;
+                            setCorrection(undefined);
                             setEditor(entry);
                           }}
                         >

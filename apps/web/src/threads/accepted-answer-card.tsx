@@ -106,7 +106,7 @@ export function AcceptedAnswerCard({
         ) : null}
         {action}
       </div>
-      {question && isCurrent?.() && isExactRevisionCitation(question, '') && isExactRevisionCitation(href, '') ? (
+      {isCurrent?.() && isExactRevisionCitation(href, '') && (!question || isExactRevisionCitation(question, '')) ? (
         <AcceptedAnswerLinks
           key={JSON.stringify([question, href])}
           question={question}

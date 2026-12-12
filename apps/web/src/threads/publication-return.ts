@@ -43,3 +43,10 @@ export function publicationReturnForPlace(value: unknown, placeId: string, local
   if (placeId !== PAGE_GLOBAL_CONTEXT && pathname === `${expected}/discussions`) return href;
   return pathname === expected ? href : undefined;
 }
+
+/** Only the same listing can be carried through a Subject's Questions view. */
+export function questionListReturn(value: unknown, realm: string | undefined, locale: string) {
+  if (realm === PAGE_GLOBAL_CONTEXT) return;
+  const href = publicationReturnForPlace(value, realm ?? PAGE_GLOBAL_CONTEXT, locale);
+  return href && new URL(href, origin).pathname.endsWith('/discussions') ? href : undefined;
+}

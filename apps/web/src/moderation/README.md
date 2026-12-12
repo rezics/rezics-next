@@ -86,6 +86,11 @@ exact read. Refresh retains selection only if the fresh page still includes that
 an edited reason and keep the original target, report, action and reason together through uncertain retry,
 even when another report is inspected.
 
+The Catalogue review page can refresh a ready queue, including a sparse or empty page, or its
+exact report. Keep the current address and clear evidence while the fresh read is pending. An
+edited reason, an unresolved action or an open appeal detail prevents a general refresh. A
+confirmed or failed action uses the control on its own receipt. Recovery never resends a write.
+
 ## Workbench queue and scope
 
 An authorized signed-in moderator enters `/moderation/workbench`. The workbench reads one selected Board,

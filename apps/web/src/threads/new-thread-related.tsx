@@ -6,6 +6,7 @@ import { realmDiscussionsHref } from '../community/realm-community/discussion-ad
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { threadTitleCodeUnitLimit } from './authoring-limits';
+import { ConversationKind } from './conversation-presentation';
 import { QuestionStatus } from './question-status';
 import { readRelatedDiscussions, type RelatedDiscussion } from './new-thread-related-read';
 import { useThreadCreationVisit } from './thread-creation-lifetime';
@@ -21,42 +22,52 @@ const publicFetch = ((input, init) =>
   })) as typeof fetch;
 
 function normalize(title: string) {
-  return title
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
-    .trim();
+  return title.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ').trim();
+}
+
+function searchableTitle(title: string) {
+  return title.replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 }
 
 function matches(rows: RelatedDiscussion[], title: string, subjectIds: readonly string[]) {
-  const segmenter = new Intl.Segmenter(getLocale(), { granularity: 'word' });
-  const words = (text: string) =>
-    new Set(
-      [...segmenter.segment(text)]
-        .filter((word) => word.isWordLike && word.segment.length > 1)
-        .map((word) => word.segment),
-    );
-  const draftWords = words(title);
-  const ranked = rows.map((row) => {
-    const candidate = normalize(row.title);
-    const terms = words(candidate);
+  const segmenter =
+    typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(getLocale(), { granularity: 'word' }) : null;
+  const words = (text: string) => {
+    const terms = segmenter
+      ? [...segmenter.segment(text)].filter((word) => word.isWordLike).map((word) => word.segment)
+      : text.split(' ');
+    return new Set(terms.filter((term) => [...term].length > 1));
+  };
+  const draft = searchableTitle(title);
+  const draftWords = words(draft);
+  const selected = new Set(subjectIds);
+  const longEnough = [...draft].length >= 4;
+  const withoutQuestionMark = (text: string) => text.replace(/[?؟]+$/u, '').trimEnd();
+  const shortTitle = withoutQuestionMark(title);
+
+  function similarity(candidate: string) {
+    if (!longEnough && shortTitle && shortTitle === withoutQuestionMark(candidate)) return 4;
+    const text = searchableTitle(candidate);
+    if (longEnough && [...text].length >= 4 && (text.includes(draft) || draft.includes(text))) return 4;
+    if (draftWords.size < 2) return 0;
+    const terms = words(text);
     const overlap = [...draftWords].filter((term) => terms.has(term)).length;
-    const sharedSubject = row.subjectIds.some((id) => subjectIds.includes(id));
-    let score = sharedSubject ? 1 : 0;
-    if (title && title === candidate) score += 6;
-    else if (
-      Math.min(title.length, candidate.length) >= 4 &&
-      (candidate.includes(title) || title.includes(candidate))
-    )
-      score += 4;
-    else if (overlap >= 2 && overlap * 2 > Math.max(terms.size, draftWords.size)) score += 2;
-    return { row, score };
+    return overlap >= 2 && overlap * 2 > Math.max(terms.size, draftWords.size) ? 2 : 0;
+  }
+
+  const ranked = rows.map((row) => {
+    // Exact matches include single characters and symbols. Only looser comparisons discard punctuation.
+    const candidate = normalize(row.title);
+    const sameTitle = title.length > 0 && title === candidate;
+    const similarityScore = sameTitle ? 0 : similarity(candidate);
+    const sharedSubject = row.subjectIds.some((id) => selected.has(id));
+    const score = (sameTitle ? 6 : similarityScore) + Number(sharedSubject);
+    return { row, sameTitle, similarTitle: similarityScore > 0, sharedSubject, score };
   });
   return ranked
     .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score || Number(b.row.status === 'answered') - Number(a.row.status === 'answered'))
-    .slice(0, 4)
-    .map(({ row }) => row);
+    .slice(0, 4);
 }
 
 type Comparison = {
@@ -71,7 +82,7 @@ export function RelatedDiscussions(props: Comparison) {
   const title = normalize(props.title);
   if (!title && !props.subjectIds.length) return null;
   // Editing the comparison inputs retires this read without replacing any part of the draft.
-  const key = JSON.stringify([props.placeId, props.title, props.subjectIds]);
+  const key = JSON.stringify([getLocale(), props.placeId, props.title, props.subjectIds]);
   return <ComparisonPanel key={key} {...props} title={title} />;
 }
 
@@ -80,7 +91,7 @@ function ComparisonPanel({ placeId, title, subjectIds, focusTitle }: Comparison)
   const hint = useId();
   const newTab = useId();
   const pending = useRef<AbortController | null>(null);
-  const [result, setResult] = useState<'idle' | 'loading' | 'failed' | RelatedDiscussion[]>('idle');
+  const [result, setResult] = useState<'idle' | 'loading' | 'failed' | ReturnType<typeof matches>>('idle');
   useLayoutEffect(() => () => pending.current?.abort(), []);
 
   async function check() {
@@ -133,7 +144,7 @@ function ComparisonPanel({ placeId, title, subjectIds, focusTitle }: Comparison)
       ) : null}
       {Array.isArray(result) && result.length > 0 ? (
         <ul className="min-w-0 divide-y">
-          {result.map((row) => (
+          {result.map(({ row, sameTitle, similarTitle, sharedSubject }) => (
             <li key={row.id} className="min-w-0">
               <a
                 href={threadLocation(getLocale(), row)}
@@ -142,8 +153,16 @@ function ComparisonPanel({ placeId, title, subjectIds, focusTitle }: Comparison)
                 aria-describedby={newTab}
                 className="flex min-h-11 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-2 focus-visible:outline-2 focus-visible:outline-ring"
               >
-                <bdi className="min-w-0 font-medium text-primary underline underline-offset-4">{row.title}</bdi>
+                <bdi className="min-w-0 font-medium wrap-anywhere text-primary underline underline-offset-4">
+                  {row.title}
+                </bdi>
+                {row.question ? <ConversationKind kind="discussion" question /> : null}
                 {row.status ? <QuestionStatus status={row.status} /> : null}
+                <span className="flex basis-full flex-wrap gap-x-3 text-xs text-muted-foreground">
+                  {sameTitle && <span>{m.thread_related_same_title()}</span>}
+                  {similarTitle && <span>{m.thread_related_similar_title()}</span>}
+                  {sharedSubject && <span>{m.thread_related_shared_subject()}</span>}
+                </span>
               </a>
             </li>
           ))}

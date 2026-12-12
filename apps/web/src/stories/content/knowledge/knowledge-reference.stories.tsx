@@ -1,13 +1,22 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { useState, type ComponentProps, type ReactElement } from 'react';
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { fromPlainText } from '@rezics/document';
 import { KnowledgeReferenceAuthoring } from '../../../knowledge/reference-authoring';
+import { ReferenceRepairVisit } from '../../../knowledge/reference-repair';
 import { KnowledgeReferenceBody, KnowledgeReferenceList } from '../../../knowledge/reference-view';
 import { writeReference, type ReferenceDraft } from '../../../knowledge/reference-model';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { m } from '../../../paraglide/messages.js';
 import { referenceCopy } from '../../../knowledge/reference-copy';
-import { knowledgeDocumentId, knowledgeRevisionId, knowledgeViewports } from './knowledge-document-fixtures';
+import {
+  knowledgeAuthorId,
+  knowledgeDocumentId,
+  knowledgeOtherRevisionId,
+  knowledgeRevisionId,
+  knowledgeViewports,
+} from './knowledge-document-fixtures';
 
 function illustrativeProblem(): ReferenceDraft {
   const body = fromPlainText(
@@ -131,6 +140,173 @@ export const ExactCitation: Story = {
     await expect(definition).not.toHaveAttribute('href', expect.stringContaining('blockId='));
   },
 };
+function RepairExample() {
+  const [router] = useState(() => {
+    const address = {
+      notebookId: '0192f3a0-6c1e-7b2a-9d4e-000000000011',
+      documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000021',
+    };
+    const source = illustrativeProblem();
+    const original = source.references[0]!;
+    const target = original.target;
+    if (target?.kind !== 'revision') throw new Error('Expected an exact citation');
+    const selection = {
+      address,
+      sourceRevisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000022',
+      sourceSha256: 'd'.repeat(64),
+      referenceId: 'second-theorem-citation',
+      role: original.role,
+      sourceBlockId: original.sourceBlockId!,
+      target: {
+        kind: 'revision',
+        documentId: target.documentId,
+        revisionId: target.revisionId,
+        sha256: target.sha256,
+      },
+    } as const;
+    const draft = writeReference(
+      source,
+      { ...original, id: selection.referenceId },
+      'Boundedness in the proof of the converse',
+    );
+    const title = 'Weekly seminar notes on convergent sequences and their bounds';
+    type Visit = ComponentProps<typeof ReferenceRepairVisit>['visit'];
+    const expected = { viewer: knowledgeAuthorId, csrfToken: 'illustrative-session' };
+    let pending: Parameters<Visit['revise']>[0] | undefined;
+    const visit: Visit = {
+      expected,
+      current: () => true,
+      subscribe: () => () => undefined,
+      read: async () => ({
+        state: 'ready',
+        ...expected,
+        credential: 'illustrative-credential',
+        head: {
+          ...address,
+          ...draft,
+          accountId: expected.viewer,
+          revisionId: selection.sourceRevisionId,
+          sha256: selection.sourceSha256,
+          publicationId: null,
+          title,
+          language: 'en',
+          licence: 'CC-BY-4.0',
+          subjectIds: [],
+        },
+      }),
+      inspect: async (requested, notebookId) => {
+        if (notebookId !== null || requested.kind === 'subject' || requested.documentId !== target.documentId)
+          return { state: 'unavailable' };
+        return {
+          state: 'ready',
+          title: 'Boundedness theorem with the corrected hypotheses',
+          documentId: target.documentId,
+          revisionId: knowledgeOtherRevisionId,
+          sha256: 'c'.repeat(64),
+          body: fromPlainText('Every convergent sequence is bounded.', 'blocks'),
+        };
+      },
+      revise: async (intent) => {
+        if (!pending) {
+          pending = intent;
+          return { state: 'uncertain' };
+        }
+        const replacement = intent.references?.find((item) => item.id === selection.referenceId)?.target;
+        if (
+          intent !== pending ||
+          intent.references?.[0] !== original ||
+          replacement?.kind !== 'revision' ||
+          replacement.revisionId !== knowledgeOtherRevisionId ||
+          replacement.blockId !== undefined
+        )
+          return { state: 'invalid', status: 422 };
+        return {
+          state: 'acknowledged',
+          receipt: { documentId: address.documentId, revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000023' },
+        };
+      },
+    };
+    const root = createRootRoute();
+    const route = createRoute({
+      getParentRoute: () => root,
+      path: '/knowledge/notebooks/$notebookId/documents/$documentId',
+      validateSearch: (search: Record<string, unknown>) => ({ referenceRepair: search.referenceRepair }),
+      component: function RepairPage(): ReactElement {
+        return route.useSearch().referenceRepair ? (
+          <ReferenceRepairVisit selection={selection} visit={visit} locale={getLocale()} />
+        ) : (
+          <h2>{title}</h2>
+        );
+      },
+    });
+    return createRouter({
+      routeTree: root.addChildren([route]),
+      history: createMemoryHistory({
+        initialEntries: [
+          `/knowledge/notebooks/${address.notebookId}/documents/${address.documentId}?referenceRepair=0192f3a0-6c1e-7b2a-9d4e-000000000024`,
+        ],
+      }),
+    });
+  });
+  return <RouterProvider router={router} />;
+}
+
+export const RepairSelectedCitation: Story = {
+  render: () => <RepairExample />,
+  play: async ({ canvas }) => {
+    const copy = referenceCopy(getLocale());
+    const field = (name: string) => canvas.getByRole('textbox', { name });
+    const click = (name: string) => userEvent.click(canvas.getByRole('button', { name }));
+    const preview = () => click(m.knowledge_reference_repair_preview());
+    await expect(await canvas.findByText('second-theorem-citation')).toBeVisible();
+    await click(m.rwkbfix_reuse());
+    await expect(field(copy.documentId)).toHaveValue(knowledgeDocumentId);
+    await userEvent.type(field(copy.blockId), 'theorem-statement');
+    await userEvent.type(field(copy.revisionId), knowledgeRevisionId);
+    await userEvent.type(field(copy.digest), 'a'.repeat(64));
+    await preview();
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.rwkbfix_same());
+    await expect(field(copy.digest)).toHaveFocus();
+    await userEvent.clear(field(copy.digest));
+    await userEvent.clear(field(copy.revisionId));
+    await userEvent.clear(field(copy.blockId));
+    await userEvent.type(field(copy.blockId), 'missing-block');
+    await preview();
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.rwkbfix_block());
+    await expect(field(copy.blockId)).toHaveFocus();
+    await expect(field(copy.blockId)).toHaveAccessibleDescription(m.rwkbfix_block());
+    await userEvent.clear(field(copy.blockId));
+    await userEvent.type(field(copy.revisionId), knowledgeOtherRevisionId);
+    await preview();
+    await expect(field(copy.digest)).toHaveFocus();
+    await userEvent.type(field(copy.digest), 'c'.repeat(64));
+    await preview();
+    await expect(await canvas.findByText(m.rwkbfix_review())).toHaveFocus();
+    const before = canvas.getByRole('region', { name: m.knowledge_reference_repair_old() });
+    const after = canvas.getByRole('region', { name: m.knowledge_reference_repair_new() });
+    await expect(before).toHaveTextContent('theorem-statement');
+    await expect(before).toHaveTextContent(knowledgeRevisionId);
+    await expect(after).toHaveTextContent(copy.whole);
+    await expect(after).toHaveTextContent(knowledgeOtherRevisionId);
+    await expect(after).toHaveTextContent('c'.repeat(64));
+    await userEvent.keyboard('{Escape}');
+    await expect(field(copy.digest)).toHaveFocus();
+    await expect(field(copy.digest)).toHaveValue('c'.repeat(64));
+    await expect(field(copy.revisionId)).toHaveValue(knowledgeOtherRevisionId);
+    await preview();
+    await click(m.rwkbfix_edit());
+    await expect(field(copy.digest)).toHaveFocus();
+    await preview();
+    await click(m.knowledge_private_save());
+    await expect(await canvas.findByRole('alert')).toHaveFocus();
+    await expect(canvas.queryByRole('button', { name: m.rwkbfix_edit() })).not.toBeInTheDocument();
+    await click(m.knowledge_private_retry_exact());
+    await expect(await canvas.findByText(m.knowledge_reference_repair_saved())).toHaveFocus();
+    await userEvent.tab();
+    await expect(canvas.getByRole('link', { name: m.knowledge_reference_repair_open_source() })).toHaveFocus();
+  },
+};
+
 export const TargetUnavailable: Story = {
   render: () => {
     const draft = illustrativeProblem();

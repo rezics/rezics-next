@@ -10,7 +10,7 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { CandidateValue, pageText } from '../features/pages/data';
-import { webUrl } from '../features/pages/shared';
+import { webUrl, type LinkProps, type Snak } from '../features/pages/shared';
 import { m } from '../paraglide/messages.js';
 import { subjectHref } from './subject-href';
 import { candidateCanSelect, editCandidateDraft, refreshCandidateDraft, type CandidateDraft } from './candidate-draft';
@@ -633,79 +633,105 @@ function CandidateReviewLive({
     </Button>
   );
 
-  const confirmationContent = confirmation && (
+  const relationSlot = !!(slot?.target || slot?.sameAs || slot?.key);
+  const contextLabel = pageText(current?.contextReview?.context.labels, locale);
+  const confirmationContent = confirmation && current && (
     <section
       ref={confirmationRegion}
       tabIndex={-1}
       aria-labelledby={confirmationTitle}
-      className="flex flex-col gap-3 rounded-lg bg-muted/40 p-4"
+      aria-describedby={
+        confirmation === 'adopt' || !candidate
+          ? `${confirmationTitle}-scope ${confirmationTitle}-effect`
+          : `${confirmationTitle}-scope ${confirmationTitle}-statement ${confirmationTitle}-effect`
+      }
+      className="flex min-w-0 scroll-mt-24 flex-col gap-3 rounded-lg bg-muted/40 p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <ContentItemHeading level={4} id={confirmationTitle} className="font-semibold">
         {m.candidate_confirm_title({ action }, options)}
       </ContentItemHeading>
-      {confirmation !== 'adopt' && decisionTarget && <p className="font-medium">{decisionTarget}</p>}
-      <p className="text-sm">
+      <div id={`${confirmationTitle}-scope`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+        <bdi className="font-semibold">{current.fields.find((field) => field.id === property)?.label || property}</bdi>
+        <bdi lang={isContextReview ? contextLabel.lang : undefined} className="text-muted-foreground">
+          {isContextReview ? contextLabel.text || m.context_unnamed({}, options) : m.context_global({}, options)}
+        </bdi>
+        {confirmation !== 'adopt' && decisionTarget && <span>{decisionTarget}</span>}
+        {confirmation === 'adopt' && (
+          <span>
+            {!isContextReview
+              ? m.candidate_confirm_head({ head: current.page?.adoption?.head?.toString() ?? '—' }, options)
+              : mode === 'inherit'
+                ? m.context_inherit({}, options)
+                : mode === 'suppress'
+                  ? m.context_suppress({}, options)
+                  : m.context_replace({}, options)}
+          </span>
+        )}
+      </div>
+      {confirmation !== 'adopt' && candidate && (
+        <ConfirmationStatement
+          summaryId={`${confirmationTitle}-statement`}
+          statement={candidate.statement}
+          related={(current.contextReview?.reading ?? current.public).related}
+          names={current.names}
+          locale={locale}
+          subject={id}
+          documents={documents?.candidates}
+        />
+      )}
+      <p id={`${confirmationTitle}-effect`} className="text-sm leading-relaxed">
         {confirmation === 'accept'
-          ? isContextReview
-            ? m.context_confirm_accept({}, options)
-            : m.candidate_confirm_accept({}, options)
+          ? m.rwreviewoutcome_accept({}, options)
           : confirmation === 'reject'
-            ? m.candidate_confirm_reject({}, options)
+            ? m.rwreviewoutcome_reject({}, options)
             : isContextReview && mode !== 'replace'
               ? m.context_empty_selection({}, options)
-              : isContextReview
-                ? m.context_confirm_replace({}, options)
-                : m.candidate_confirm_replace({}, options)}
+              : !draft?.selection.length
+                ? m.rwreviewoutcome_clear({}, options)
+                : isContextReview || relationSlot
+                  ? m.context_confirm_replace({}, options)
+                  : m.candidate_confirm_replace({}, options)}
+        {confirmation === 'adopt' && relationSlot && ` ${m.relation_slot_hint({}, options)}`}
       </p>
-      {!isContextReview && confirmation === 'adopt' && (
-        <p className="text-sm">
-          {m.candidate_confirm_head({ head: current?.page?.adoption?.head?.toString() ?? '—' }, options)}
-        </p>
-      )}
-      {isContextReview && confirmation === 'adopt' && (
-        <p>
-          {mode === 'inherit'
-            ? m.context_inherit({}, options)
-            : mode === 'suppress'
-              ? m.context_suppress({}, options)
-              : m.context_replace({}, options)}
-        </p>
-      )}
-      {confirmation === 'adopt' && (!isContextReview || mode === 'replace') && (
-        <ul className="space-y-2">
-          {draft?.selection.map((entry) => {
-            const value = choices.get(entry.candidate);
+      {confirmation === 'adopt' && mode === 'replace' && !!draft?.selection.length && (
+        <ul className="min-w-0 space-y-3">
+          {draft.selection.map((entry) => {
+            const index = suggestions.findIndex((item) => item.id === entry.candidate);
+            const selected = publicStatements.find((item) => item.id === entry.candidate);
+            // Exact visits may retain other draft choices without admitting their private comparison.
+            const statement = suggestions[index]?.statement ?? selected ?? choices.get(entry.candidate)?.statement;
             return (
-              <li key={entry.candidate}>
-                {value && (
-                  <CandidateValue
-                    snak={value.statement}
-                    related={(current!.contextReview?.reading ?? current!.public).related}
+              <li key={entry.candidate} className="min-w-0">
+                {index >= 0 && suggestions.length > 1 && (
+                  <p className="text-sm text-muted-foreground">{positionLabel(index)}</p>
+                )}
+                {statement ? (
+                  <ConfirmationStatement
+                    statement={statement}
+                    related={(current.contextReview?.reading ?? current.public).related}
+                    names={current.names}
                     locale={locale}
                     subject={id}
-                    documents={documents?.candidates}
+                    documents={index < 0 && selected ? documents?.public : documents?.candidates}
+                    replacementRank={entry.rank}
+                    showEvidence={index >= 0 || !!selected}
                   />
+                ) : (
+                  <p>
+                    {m.candidate_choice_unresolved({}, options)} {ranks[entry.rank]({}, options)}
+                  </p>
                 )}
-                <span className="ml-2 text-sm">
-                  {entry.rank === 'preferred'
-                    ? m.candidate_rank_preferred({}, options)
-                    : m.candidate_rank_normal({}, options)}
-                </span>
               </li>
             );
           })}
         </ul>
       )}
+      {confirmation === 'adopt' && <p className="text-sm">{m.rwreviewoutcome_readback({}, options)}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button disabled={busy || !!request.current} onClick={() => void confirm()}>
+        <Button type="button" disabled={busy || !!request.current} onClick={() => void confirm()}>
           {action}
         </Button>
-        <Button
-          variant="outline"
-
-          disabled={busy || !!request.current}
-          onClick={cancelConfirmation}
-        >
+        <Button type="button" variant="outline" disabled={busy || !!request.current} onClick={cancelConfirmation}>
           {m.candidate_cancel({}, options)}
         </Button>
       </div>
@@ -1200,7 +1226,7 @@ function CandidateReviewLive({
                         <p className="text-sm text-muted-foreground">
                           {isContextReview && mode !== 'replace'
                             ? m.context_empty_selection({}, options)
-                            : isContextReview
+                            : isContextReview || relationSlot
                               ? m.context_replace_hint({}, options)
                               : m.candidate_replace_hint({}, options)}
                         </p>
@@ -1282,7 +1308,11 @@ function CandidateReviewLive({
                             )}
                           </ul>
                         )}
-                        {!draft.selection.length && <p>{m.candidate_clear_selection({}, options)}</p>}
+                        {mode === 'replace' && !draft.selection.length && (
+                          <p>
+                            {relationSlot ? m.rwreviewoutcome_clear({}, options) : m.candidate_clear_selection({}, options)}
+                          </p>
+                        )}
                         {!valid && <p role="status">{m.candidate_selection_invalid({}, options)}</p>}
                         {actionAllowed('adopt') && (
                           <Button
@@ -1374,6 +1404,103 @@ type EvidenceProps = {
   locale: string;
 };
 
+const ranks = {
+  normal: m.candidate_rank_normal,
+  preferred: m.candidate_rank_preferred,
+  deprecated: m.changes_rank_deprecated,
+};
+
+function ConfirmationLabel({ lang, children }: LinkProps) {
+  return <bdi lang={lang}>{children}</bdi>;
+}
+
+/** Keep the comparison's links there. Repeating them here would put each citation ahead of Confirm and Cancel. */
+function ConfirmationStatement({
+  summaryId,
+  statement,
+  related,
+  names,
+  locale,
+  subject,
+  documents,
+  replacementRank,
+  showEvidence = true,
+}: EvidenceProps & {
+  summaryId?: string;
+  subject: string;
+  documents: unknown;
+  replacementRank?: 'normal' | 'preferred';
+  showEvidence?: boolean;
+}) {
+  const options = { locale: locale as never };
+  function value(snak: Snak & { id?: string }) {
+    if (snak.property.data_type === 'url' && snak.value.type === 'value' && typeof snak.value.content === 'string')
+      return <bdi dir="ltr">{snak.value.content}</bdi>;
+    return (
+      <CandidateValue
+        snak={snak}
+        related={related}
+        locale={locale}
+        {...(snak === statement ? { subject, documents } : {})}
+        link={ConfirmationLabel}
+      />
+    );
+  }
+  function parts(items: readonly Snak[]) {
+    return items.map((part, index) => {
+      const label = pageText(names[part.property.id], locale);
+      return (
+        <div key={index} className="min-w-0">
+          <bdi lang={label.lang} className="text-muted-foreground">
+            {label.text || part.property.id}
+          </bdi>{' '}
+          {value(part)}
+        </div>
+      );
+    });
+  }
+  return (
+    <div className="min-w-0 space-y-1 border-s-2 border-primary/50 ps-3 text-sm [overflow-wrap:anywhere]">
+      <div id={summaryId} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0 text-base font-medium">{value(statement)}</div>
+        <div>
+          <span className="text-muted-foreground">
+            {replacementRank
+              ? m.rwreviewevidence_selection_rank({}, options)
+              : m.rwreviewevidence_proposed_rank({}, options)}
+          </span>{' '}
+          <span className="font-medium">{ranks[replacementRank ?? statement.rank]({}, options)}</span>
+        </div>
+      </div>
+      {showEvidence && (
+        <dl className="grid min-w-0 gap-x-4 gap-y-1 sm:grid-cols-[fit-content(35%)_minmax(0,1fr)]">
+          {statement.qualifiers.length > 0 && (
+            <div className="contents">
+              <dt className="font-medium">{m.correction_qualifiers({}, options)}</dt>
+              <dd>{parts(statement.qualifiers)}</dd>
+            </div>
+          )}
+          {statement.references.length ? (
+            statement.references.map((reference, index) => (
+              <div key={index} className="contents">
+                <dt className="font-medium">
+                  {m.correction_references({}, options)} {index + 1}
+                </dt>
+                <dd>{reference.parts.length ? parts(reference.parts) : m.facts_reuse_empty({}, options)}</dd>
+              </div>
+            ))
+          ) : (
+            <div className="contents">
+              <dt className="font-medium">{m.correction_references({}, options)}</dt>
+              <dd className="text-muted-foreground">{m.wikicandidate_uncited({}, options)}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+    </div>
+  );
+}
+
 function StatementEvidence({
   statement,
   related,
@@ -1382,11 +1509,6 @@ function StatementEvidence({
   selectionRank,
 }: EvidenceProps & { selectionRank?: Candidate['rank'] }) {
   const options = { locale: locale as never };
-  const ranks = {
-    normal: m.candidate_rank_normal,
-    preferred: m.candidate_rank_preferred,
-    deprecated: m.changes_rank_deprecated,
-  };
   return (
     <dl className="min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]">
       <div className="flex flex-wrap gap-x-2">

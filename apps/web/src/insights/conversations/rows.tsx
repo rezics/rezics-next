@@ -1,21 +1,15 @@
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronRightIcon } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useId, useRef } from 'react';
 import { useDiscoveryNavigation } from '../../community/realm-community/discovery-navigation';
 import { FeedRows } from '../../features/feed/feed-results';
 import { m } from '../../paraglide/messages.js';
 import { threadLocation } from '../../threads/thread-href';
 import type { Activity, Conversation, Observation } from './contract';
+import { status, useConversationFilters, type ReplyFilter as Filter } from './publication-dates';
 
 type Props = { page: Observation; owner: string; current: () => boolean };
-type Filter = 'all' | 'with' | 'zero' | 'unknown';
-
-function status(activity: Activity): Exclude<Filter, 'all'> {
-  if (activity.state === 'withheld') return 'unknown';
-  if (activity.count.value > 0) return 'with';
-  return activity.count.kind === 'exact' ? 'zero' : 'unknown';
-}
 
 export function ConversationRows({ page, owner, current }: Props) {
   if (!page.items.length) return null;
@@ -30,7 +24,8 @@ function PageRows({ page, owner, current }: Props) {
   const heading = useId();
   const results = useId();
   const all = useRef<HTMLButtonElement>(null);
-  const [filter, setFilter] = useState<Filter>('all');
+  const selection = useConversationFilters(page, owner, current, results);
+  const { filter } = selection;
   const numbers = new Intl.NumberFormat(locale);
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
   const choices: [Filter, string][] = [
@@ -45,6 +40,7 @@ function PageRows({ page, owner, current }: Props) {
   for (const item of page.items) {
     if (seen.has(item.id)) continue;
     seen.add(item.id);
+    if (!selection.includes(item)) continue;
     const category = status(item.activity);
     counts.all++;
     counts[category]++;
@@ -73,6 +69,7 @@ function PageRows({ page, owner, current }: Props) {
       >
         {m.rwreplies_scope({}, options)}
       </h2>
+      {selection.control}
       <div role="group" aria-labelledby={heading} className="grid grid-cols-2 gap-x-2 border-b @2xl:grid-cols-4">
         {choices.map(([key, label]) => (
           <Button
@@ -86,7 +83,7 @@ function PageRows({ page, owner, current }: Props) {
             aria-describedby={results + key}
             aria-controls={results}
             onClick={() => {
-              if (current()) setFilter(key);
+              if (current()) selection.select(key);
             }}
           >
             <span className="min-w-0 wrap-anywhere">{label}</span>
@@ -100,7 +97,23 @@ function PageRows({ page, owner, current }: Props) {
         {rows.length ? (
           <FeedRows
             aria-labelledby={heading}
-            onClick={navigation.visit}
+            onClick={(event) => {
+              const id =
+                event.target instanceof Element
+                  ? event.target.closest<HTMLAnchorElement>('a[data-content-item-link]')?.dataset.contentItemLink
+                  : undefined;
+              if (
+                id &&
+                !event.defaultPrevented &&
+                event.button === 0 &&
+                !event.ctrlKey &&
+                !event.altKey &&
+                !event.shiftKey &&
+                !event.metaKey
+              )
+                selection.remember(id);
+              navigation.visit(event);
+            }
             onAuxClick={navigation.guard}
             onContextMenu={navigation.guard}
           >
@@ -121,7 +134,12 @@ function PageRows({ page, owner, current }: Props) {
                       <span className={status(activity) === 'with' ? 'font-medium text-foreground' : undefined}>
                         {replyLabel(activity)}
                       </span>
-                      {at && (
+                      {row.publishedAt && (
+                        <time dateTime={row.publishedAt}>
+                          {m.rwcreatedate_posted({ time: dates.format(new Date(row.publishedAt)) + ' UTC' }, options)}
+                        </time>
+                      )}
+                      {at && at !== row.publishedAt && (
                         <time dateTime={at}>
                           {m.board_thread_last_activity({ time: dates.format(new Date(at)) + ' UTC' }, options)}
                         </time>
@@ -145,7 +163,7 @@ function PageRows({ page, owner, current }: Props) {
               className="h-auto min-h-11 max-w-full px-0 text-start whitespace-normal wrap-anywhere"
               onClick={() => {
                 if (!current()) return;
-                setFilter('all');
+                selection.reset();
                 all.current?.focus();
               }}
             >

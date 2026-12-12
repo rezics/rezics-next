@@ -1,36 +1,62 @@
 import { Puck, createUsePuck, useGetPuck } from '@puckeditor/core';
 import { platformRegistry, type CompositionDocument } from '@rezics/composition';
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { BookReleases } from './book-releases';
 import { editorConfiguration } from '../../pages/editor';
 import { fromComposition, toComposition, type PageEditorData } from '../../pages/editor-config';
 
 const BlockRequest = createContext<{ id: string } | null>(null);
+const EditorLocale = createContext('en');
 const useEditorPuck = createUsePuck();
 
 /** Resolve the stable block ID inside this mounted page, including nested slots. */
 function SelectPreviewBlock({ children }: { children: ReactNode }) {
   const request = useContext(BlockRequest);
+  const language = useContext(EditorLocale);
   const getPuck = useGetPuck();
+  const frame = useRef<number | null>(null);
+  const select = useCallback(
+    (id: string) => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+      frame.current = requestAnimationFrame(() => {
+        frame.current = null;
+        const { dispatch, getSelectorForId } = getPuck();
+        const itemSelector = getSelectorForId(id);
+        if (!itemSelector) return;
+        dispatch({
+          type: 'setUi',
+          ui: {
+            itemSelector,
+            leftSideBarVisible: true,
+            rightSideBarVisible: true,
+            mobilePanelExpanded: true,
+            plugin: { current: 'fields' },
+          },
+        });
+      });
+    },
+    [getPuck],
+  );
   useEffect(() => {
     if (!request) return;
-    const frame = requestAnimationFrame(() => {
-      const { dispatch, getSelectorForId } = getPuck();
-      const itemSelector = getSelectorForId(request.id);
-      if (!itemSelector) return;
-      dispatch({
-        type: 'setUi',
-        ui: {
-          itemSelector,
-          leftSideBarVisible: true,
-          rightSideBarVisible: true,
-          mobilePanelExpanded: true,
-          plugin: { current: 'fields' },
-        },
-      });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [request, getPuck]);
-  return <>{children}</>;
+    select(request.id);
+    const requested = frame.current;
+    return () => {
+      if (requested !== null && requested === frame.current) cancelAnimationFrame(requested);
+    };
+  }, [request, select]);
+  useEffect(
+    () => () => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
+  return (
+    <>
+      <BookReleases language={language} select={select} />
+      {children}
+    </>
+  );
 }
 
 function PreviewFields({ children, isLoading }: { children: ReactNode; isLoading: boolean }) {
@@ -79,16 +105,18 @@ export default function CompositionEditor({
   const current = useRef(document);
   const config = useMemo(() => editorConfiguration(platformRegistry, locale, () => current.current), [locale]);
   return (
-    <BlockRequest.Provider value={block}>
-      <Puck
-        config={config}
-        data={data}
-        onChange={(edited) => {
-          current.current = toComposition(edited as PageEditorData);
-          onChange(current.current);
-        }}
-        overrides={{ headerActions: () => <></>, puck: SelectPreviewBlock, fields: PreviewFields }}
-      />
-    </BlockRequest.Provider>
+    <EditorLocale.Provider value={locale}>
+      <BlockRequest.Provider value={block}>
+        <Puck
+          config={config}
+          data={data}
+          onChange={(edited) => {
+            current.current = toComposition(edited as PageEditorData);
+            onChange(current.current);
+          }}
+          overrides={{ headerActions: () => <></>, puck: SelectPreviewBlock, fields: PreviewFields }}
+        />
+      </BlockRequest.Provider>
+    </EditorLocale.Provider>
   );
 }

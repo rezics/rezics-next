@@ -4,7 +4,12 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { SubjectCover } from '../subject-row';
 import type { FollowingSelection } from './current-selection';
-import { currentRealmDestination, suppliedRealmMembershipHref, type FollowingDestination } from './destinations';
+import {
+  currentRealmDestination,
+  followedEntryLinks,
+  suppliedRealmMembershipHref,
+  type FollowingDestination,
+} from './destinations';
 import { FollowingReference } from './reference';
 import { readFollowingRealm } from './realm-actions';
 import type { RealmReading, RealmReadInput, RealmRead } from './realm-reader';
@@ -108,6 +113,7 @@ export function FollowingInspection({
     : supplied?.kind === 'collection' && !canReadCollection
       ? null
       : supplied;
+  const entry = followedEntryLinks(follow, destination);
   const actionHref = ready ? suppliedRealmMembershipHref(follow, ready, locale) : null;
   const stateText = !follow.target
     ? m.following_reading_identity_unavailable()
@@ -230,6 +236,31 @@ export function FollowingInspection({
         {destination ? (
           <p className="text-sm leading-relaxed text-muted-foreground">{m.following_reading_destination_admission()}</p>
         ) : null}
+        {entry && (
+          <nav
+            aria-label={m.rwfollowdesk_links({ title: title.text })}
+            className="grid min-w-0 gap-1 border-t pt-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))]"
+          >
+            {[
+              [entry.history, m.changes_title()],
+              [entry.discussion, m.subject_discussion()],
+              [entry.sources, m.subject_sources()],
+              [entry.proposals, m.candidate_entry()],
+            ].map(([href, label]) => (
+              <a
+                key={href}
+                href={href}
+                referrerPolicy="no-referrer"
+                onClick={(event) => {
+                  followingDestinationClick(event, () => selection.current(), returnFrontier);
+                }}
+                className="inline-flex min-h-11 min-w-0 items-center rounded-sm py-1 text-sm font-medium wrap-anywhere underline underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring md:pointer-fine:min-h-9"
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
+        )}
         {actionHref && actionHref !== destination?.href ? (
           <a
             className={buttonVariants({

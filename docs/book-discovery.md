@@ -238,9 +238,29 @@ type directly. A feed uses a single Book type without a location filter. In a gu
 counts up to four exact chapters and three classics separately. An incomplete chapter reference
 stays editable until both identifiers are supplied or cleared.
 
+The [editing canvas](../apps/web/src/features/pages/book-canvas.tsx) describes the current
+list, feed source, order, effective page size and default tab. The source picker and canvas
+use the same candidate lists. Moving a Work list into a tab group makes it ineligible as a
+feed source. Renaming the list keeps the existing binding. Public collection count orders
+by inclusion in public Collections and does not measure readership. The canvas makes no
+reader requests.
+
+With a standalone Work list in the draft, **Add chapter tabs** appends Latest Chapters, Updated
+and New Serials as one editable group. The editor requires an explicit source, opens Latest
+Chapters first and limits each preview to six rows. A matching group opens for editing instead
+of being inserted twice. The proposed page must fit the composition budget. Undo removes the
+insertion as a single edit. Saving updates the chosen Zone. The inert starter stays unchanged.
+
+The New Serials card keeps the Work link, original start date and current first main chapter.
+The inline preview and full reader use the same pinned chapter destination. If it is withdrawn,
+the preview drops the chapter and its link.
+
 A filtered feed links back to
 its source controls when the list and feed agree on the applied filters. Clearing them from
 the feed keeps unrelated choices and returns focus to that feed on the new first page.
+At the limit of 16 reader filters across the page, each filter group explains how to clear
+a choice and links to the next selected list with current controls. When a selected list is
+unavailable, the reader can explicitly reset the visit without seeing its former title.
 
 On pages with multiple readable book sections, **On this page** lists the mounted destinations
 in reading order. A tab group contributes one destination. A jump moves focus within the current
@@ -297,6 +317,10 @@ the retained terms in that same native order. Bind this choice to the prepared r
 alone supplies neither a witness nor a label. If a term has no remaining witness or more than
 eight terms of one property are selected, allow removal of unlisted terms without revealing
 an old name, a count or an inferred label.
+
+When two current shortcuts in one property share a label, give them separate option numbers
+in list order. Readers can expand each option to compare its scheme and Concept IDs. The number
+is local to this response. Only the native identities select or remove a term.
 
 When a well-formed selection can no longer open a configured route, keep the ordinary missing
 or error response. Let the reader explicitly clear the filters, tabs, continuation and focus

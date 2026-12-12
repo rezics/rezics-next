@@ -80,7 +80,10 @@ function QuestionLookup({
       { id: subject.id, label: subject.title },
       locale,
       'questions',
-      global ? '' : new URLSearchParams({ realm: placeId }).toString(),
+      new URLSearchParams({
+        ...(!global ? { realm: placeId } : {}),
+        ...(originHref ? { placeReturn: originHref } : {}),
+      }).toString(),
     );
 
   return (

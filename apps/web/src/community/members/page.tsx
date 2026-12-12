@@ -223,15 +223,15 @@ export function RealmMembersPage({
           >
             {m.realm_members_heading()}
           </PageHeading>
-          {read.kind === 'ready' && !selection && snapshot.address.cursor === null ? (
+          {read.kind === 'ready' && !selection ? (
             <Button
               variant="ghost"
               disabled={checkingRemoval}
               aria-disabled={snapshot.moving}
-              onClick={() => movePage({ realmId, cursor: null }, visit.refresh)}
+              onClick={() => movePage(snapshot.address, visit.refreshPage)}
             >
               <RefreshCw aria-hidden="true" className="size-4" />
-              {m.realm_members_refresh()}
+              {m.rm_window_refresh_page()}
             </Button>
           ) : null}
         </div>

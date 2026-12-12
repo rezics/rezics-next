@@ -11,21 +11,10 @@ import {
 } from '@rezics/ui/shadcn/dialog';
 import { X } from 'lucide-react';
 import * as v from 'valibot';
-import {
-  hostedBookHref,
-  hostedBookVisitSchema,
-  pinnedBookSelection,
-  type HostedBookVisitInput,
-} from '../books/reader/address';
+import { hostedBookHref, hostedBookVisitSchema, pinnedBookSelection } from '../books/reader/address';
 import { createNativeHostedBookSource } from '../books/reader/native-source';
 import { readHostedBookVisit } from '../books/reader/native-visit';
-import {
-  BOOK_ANCESTOR_LIMIT,
-  BOOK_CONTENTS_LIMIT,
-  sameSelection,
-  type BookSelection,
-  type BookChapterPage,
-} from '../books/reader/source';
+import { BOOK_ANCESTOR_LIMIT, BOOK_CONTENTS_LIMIT, sameSelection, type BookChapterPage } from '../books/reader/source';
 import { isRecord } from '../features/pages/shared';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -80,9 +69,14 @@ export type BookChapterDestination = Readonly<
   }
 >;
 
-export type BookChapterTargetProps = Omit<BookTargetProps, 'workId' | 'title' | 'locale'> & {
+type ChapterReader = NonNullable<ReturnType<typeof bookChapterReader>>;
+type ChapterPlacement = {
+  workTitle: string;
   onWithdraw?: () => void;
-} & ({ target: BookChapterDestination; locale: Locale } | { reader: NonNullable<ReturnType<typeof bookChapterReader>> });
+} & ({ onCover: true } | { onCover?: false; workHref: string; children?: ReactNode });
+
+export type BookChapterTargetProps = ChapterPlacement &
+  ({ target: BookChapterDestination; locale: Locale } | { reader: ChapterReader });
 
 const linkClass =
   'inline-flex min-w-0 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11';
@@ -132,15 +126,9 @@ export function BookReviewTarget({ threadId, author, excerpt, title, children, .
 
 type Sample = 'loading' | 'unavailable' | 'withdrawn' | { page: BookChapterPage; signal: AbortSignal };
 
-type ChapterRowProps = BookTargetProps & {
-  href: string;
-  targetKey: string;
-  input: HostedBookVisitInput;
-  selection: BookSelection;
-  onWithdraw?: () => void;
-};
+type ChapterRowProps = ChapterPlacement & ChapterReader;
 
-async function readSample({ input, locale, selection }: ChapterRowProps, signal: AbortSignal): Promise<Sample> {
+async function readSample({ input, locale, selection }: ChapterReader, signal: AbortSignal): Promise<Sample> {
   const visit = await readHostedBookVisit({ data: input, signal });
   if (visit.state === 'unavailable') return 'unavailable';
   if (
@@ -292,11 +280,29 @@ function ChapterRow(props: ChapterRowProps) {
           {m.book_reader_changed({}, options)}
         </p>
       ) : (
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <TargetLinks {...props} opener={opener} />
+        <div
+          className={
+            props.onCover
+              ? 'mt-1 flex min-w-0 flex-col items-center gap-1'
+              : 'flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1'
+          }
+        >
+          {props.onCover ? (
+            <a
+              ref={opener}
+              href={href}
+              data-book-target={props.targetKey}
+              className={linkClass + ' min-h-11 flex-col justify-center gap-0.5 text-primary'}
+            >
+              <span className="text-xs font-medium">{m.book_reader_open_chapter({}, options)}</span>
+              <bdi className="line-clamp-2 max-w-full">{title}</bdi>
+            </a>
+          ) : (
+            <TargetLinks {...props} opener={opener} />
+          )}
           <DialogTrigger ref={trigger} render={<Button type="button" variant="outline" className="min-h-11" />}>
             {m.authored_preview_step({}, options)}
-            <span className="sr-only"> {title}</span>
+            <span className="sr-only"> {props.onCover ? workTitle + ' — ' + title : title}</span>
           </DialogTrigger>
         </div>
       )}

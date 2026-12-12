@@ -8,11 +8,12 @@ import type { PortableWriting, WritingPreview, WritingRepairs } from './portable
 export const writingActionClass = 'h-auto min-h-7 max-w-full whitespace-normal leading-snug [overflow-wrap:anywhere]';
 
 export function WritingRepairNotice({ repairs }: { repairs: WritingRepairs }) {
-  if (!repairs.attachments && !repairs.components && !repairs.links) return null;
+  if (!repairs.attachments && !repairs.components && !repairs.links && !repairs.mentions) return null;
   return (
     <div role="status" className="space-y-2 text-sm">
       {repairs.attachments > 0 ? <p>{m.thread_portable_attachments({ count: repairs.attachments })}</p> : null}
       {repairs.components > 0 ? <p>{m.thread_portable_components({ count: repairs.components })}</p> : null}
+      {repairs.mentions ? <p>{m.thread_portable_mentions({ count: repairs.mentions })}</p> : null}
       {repairs.links > 0 ? <p>{m.thread_portable_links({ count: repairs.links })}</p> : null}
     </div>
   );

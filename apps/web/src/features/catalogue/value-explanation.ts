@@ -7,7 +7,7 @@ import { subjectHref } from '../../subject/subject-href';
 import { bestRank, pageText, spoilerLevel } from '../pages/shared';
 import { fetchGuideRelease, type GuideRelease } from './definition-guide';
 import { readSubjectRevisionDetail, type RevisionDetailPort } from './subject-changes-detail';
-import type { DetailRead } from './subject-changes';
+import type { ChangeDetail, DetailRead } from './subject-changes';
 
 export type ValueAddress = { id: string; property: string; statement: string; context?: string };
 export type ValueRequest = ValueAddress & {
@@ -96,6 +96,26 @@ function selectedStatement(subject: SubjectRead['subject'], address: ValueAddres
     (statement) => statement.id === address.statement && statement.property.id === address.property,
   );
   return selected && bestRank(statements).includes(selected) ? selected : undefined;
+}
+
+/** A limited record can describe the requested revision, but cannot identify its statement. */
+export function matchesValueRevision(
+  subject: Pick<ValuePage, 'id' | 'context'>,
+  statement: Statement,
+  detail: ChangeDetail,
+): boolean {
+  if (detail.id !== subject.id || detail.revision !== statement.rezics.revision) return false;
+  if (detail.metadata && detail.metadata.revision !== detail.revision) return false;
+  const { summary } = detail;
+  if (summary.kind === 'limited') return true;
+  if (summary.kind === 'terms' || summary.property !== statement.property.id) return false;
+  if (summary.kind === 'adoption')
+    return summary.context === subject.context && !!summary.selection?.some((entry) => entry.candidate === statement.id);
+  return (
+    (summary.kind === 'candidate' || summary.kind === 'decision') &&
+    summary.candidate === statement.id &&
+    (summary.context === undefined || summary.context === subject.context)
+  );
 }
 
 function publicFactHref(subject: SubjectRead['subject'], selected: Statement, input: ValueRequest): string | undefined {
@@ -265,21 +285,10 @@ export async function readValueExplanation(
         related[part.property.id]?.labels ?? definitions?.properties[part.property.id]?.labels,
         input.locale,
       );
-    const summary = detail.kind === 'ready' ? detail.detail.summary : undefined;
     page.change =
       detail.kind !== 'ready'
         ? detail
-        : detail.detail.id === subject.id &&
-            detail.detail.revision === selected.rezics.revision &&
-            (summary?.kind === 'limited' ||
-              ((summary?.kind === 'candidate' || summary?.kind === 'decision') &&
-                summary.candidate === selected.id &&
-                summary.property === input.property &&
-                (summary.context === undefined || summary.context === subject.context)) ||
-              (summary?.kind === 'adoption' &&
-                summary.property === input.property &&
-                summary.context === subject.context &&
-                summary.selection?.some((entry) => entry.candidate === selected.id)))
+        : matchesValueRevision(subject, selected, detail.detail)
           ? { ...detail, detail: { ...detail.detail, propertyLabel: page.propertyLabel } }
           : { kind: 'unavailable' };
     const slot = definitions && selectedSlot(selected, definitions);

@@ -30,11 +30,14 @@ function invalidationMessage(reason: ConflictInvalidation): string {
 /** Only the caller's definitive 412 result can enter this visit. It starts no read or write. */
 export function EditConflictRecovery({
   current,
+  missingCurrent = false,
   onReplace,
   returningFocus,
   presentation,
 }: {
   current: CurrentPost | undefined;
+  /** Only a settled stale edit with no admitted current result. Never infer this from absence alone. */
+  missingCurrent?: boolean;
   onReplace: (post: CurrentPost) => void;
   returningFocus: () => HTMLElement | null;
   /** Opt in to paired inspection; callers without a draft port retain single-reader behavior. */
@@ -43,10 +46,11 @@ export function EditConflictRecovery({
   const [focusTicket, setFocusTicket] = useState(0);
   const [eventInvalidation, setEventInvalidation] = useState<ConflictInvalidation | null>(null);
   const [reviewing, setReviewing] = useState<ConflictInspection | null>(null);
+  const [, refreshReading] = useState(0);
   const keepButton = useRef<HTMLButtonElement>(null);
   const returnOwner = useRef<Pick<ConflictPresentation, 'authority' | 'signal'> | null>(null);
-  const latest = useRef({ current, presentation, onReplace });
-  latest.current = { current, presentation, onReplace };
+  const latest = useRef({ current, presentation, onReplace, missingCurrent, returningFocus });
+  latest.current = { current, presentation, onReplace, missingCurrent, returningFocus };
   const focus = useConflictReturn({
     returningFocus,
     admitted: () => {
@@ -128,6 +132,37 @@ export function EditConflictRecovery({
         if (!open) close();
       }}
     >
+      {missingCurrent && !current && presentation && !presentation.signal.aborted ? (
+        <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
+          <p role="status">{m.thread_edit_current_unavailable()}</p>
+          <Button
+            type="button"
+            variant="outline"
+            className={conflictActionClassName}
+            onClick={() => {
+              const next = latest.current;
+              const port = next.presentation;
+              if (
+                !next.missingCurrent ||
+                next.current ||
+                !port ||
+                port.authority !== presentation.authority ||
+                port.signal !== presentation.signal ||
+                port.signal.aborted ||
+                !port.read()
+              ) {
+                return;
+              }
+              const editor = next.returningFocus();
+              if (!editor?.isConnected) return;
+              editor.focus({ preventScroll: true });
+              editor.scrollIntoView?.({ block: 'nearest' });
+            }}
+          >
+            {m.thread_edit_keep_editing()}
+          </Button>
+        </div>
+      ) : null}
       {current ? (
         <Button
           type="button"
@@ -173,7 +208,7 @@ export function EditConflictRecovery({
           </p>
         ) : draft ? (
           <div
-            className="min-h-0 min-w-0 overflow-y-auto"
+            className="flex min-h-0 min-w-0 flex-col"
             onClickCapture={guardReading}
             onKeyDownCapture={guardReading}
             onPointerDownCapture={guardReading}
@@ -186,6 +221,15 @@ export function EditConflictRecovery({
               revisedAt={available ? snapshot!.revisedAt : undefined}
               erased={snapshot?.availability === 'erased'}
               allowed={valid}
+              onRefuse={(side) => {
+                if (!reviewing) return;
+                if (!valid()) {
+                  setEventInvalidation(reviewing.validate(latest.current.current, latest.current.presentation) ?? 'retired');
+                  return;
+                }
+                reviewing.refuseReading(side);
+                refreshReading((count) => count + 1);
+              }}
             />
           </div>
         ) : available && snapshot && snapshot.body !== null ? (

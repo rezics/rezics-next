@@ -81,6 +81,8 @@ export function projectConflictDocument(body: DocumentSnapshot): ConflictProject
   let nodes = 0;
   const supported = topLevelNodeNames(body.profile);
   for (const [offset, block] of (body.doc.content ?? []).entries()) {
+    // Definitions belong to the full reader's collapsed disclosure, never to index excerpts.
+    if (block.type === 'footnoteDefinition') continue;
     const kind = supported.has(block.type) ? (kinds[block.type] ?? 'unsupported') : 'unsupported';
     const characters: string[] = [];
     let concealed = false;
@@ -219,6 +221,15 @@ export class ConflictInspection {
 
   get currentProjection(): ConflictProjection | undefined {
     return this.retained?.currentProjection;
+  }
+
+  /** A failed render cannot confirm a destructive replacement, even after changing sections. */
+  refuseReading(side: 'draft' | 'current'): void {
+    const retained = this.retained;
+    if (!retained) return;
+    const key = side === 'draft' ? 'draftProjection' : 'currentProjection';
+    const projection = retained[key];
+    if (projection) retained[key] = { state: 'unsupported', bytes: projection.bytes };
   }
 
   /** The original callback receives only the original admitted result, never a projection. */
