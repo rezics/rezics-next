@@ -69,6 +69,8 @@ mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'x-csrf-to
 // Supply admission and transport boundaries; render the installed ContentItem, cover, progress, menu and buttons.
 mock.module('../src/kernel/exposure', () => ({
   useOperation: (operation: string) => admitted.has(operation),
+  useOperationAdmission: (operation: string) => (admitted.has(operation) ? 'available' : 'denied'),
+  operationIsAdmitted: (operation: string) => admitted.has(operation),
   Exposure: ({ operation, children }: { operation: string; children: ReactNode }) =>
     admitted.has(operation) ? <Fragment>{children}</Fragment> : null,
 }));
@@ -78,10 +80,13 @@ mock.module('../src/library/progress-server', () => ({
   readProgressChoices: unexpectedRead,
   readCurrentViewerProgressIndex: unexpectedRead,
 }));
+const { LibraryApplicationContext } = await import('../src/library/application');
+const { libraryApplication } = await import('../src/session/library-application');
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
-const { within, userEvent } = await import('storybook/test');
+const { within } = await import('@testing-library/dom');
+const { default: userEvent } = await import('@testing-library/user-event');
 const { ProgressIndexPage } = await import('../src/library/progress-page');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -143,9 +148,11 @@ async function mount(sessions: Session[]) {
     act(async () =>
       root.render(
         <StrictMode>
-          <RouterContextProvider router={router}>
-            <ProgressIndexPage page={page} />
-          </RouterContextProvider>
+          <LibraryApplicationContext value={libraryApplication}>
+            <RouterContextProvider router={router}>
+              <ProgressIndexPage page={page} />
+            </RouterContextProvider>
+          </LibraryApplicationContext>
         </StrictMode>,
       ),
     );
@@ -271,13 +278,15 @@ test('Shared Progress menu and guarded confirmation act on the chosen session wi
     admitted.delete('progress_session.abandon');
     await h.show();
     await open();
-    await choose(m.library_progress_abandon());
+    expect(h.body.queryByRole('menuitem', { name: m.library_progress_abandon() })).toBeNull();
+    await act(async () => h.user.keyboard('{Escape}'));
     expect(h.body.queryByRole('button', { name: m.library_progress_confirm_abandon() })).toBeNull();
     admitted.add('progress_session.abandon');
     await h.show();
     await open();
     await choose(m.library_progress_abandon());
     expect(confirm().closest('[data-slot="list-row-control"]')).not.toBeNull();
+    finish.mockResolvedValueOnce({ ok: false, reason: 'unavailable' });
     confirm().focus();
     await act(async () => {
       await h.user.keyboard('{Enter}');
@@ -287,11 +296,13 @@ test('Shared Progress menu and guarded confirmation act on the chosen session wi
       data: { sessionId: item.id, revision: 7, idempotencyKey: expect.any(String), action: 'abandon' },
       headers: { 'x-csrf-token': 'csrf' },
     });
-    expect(within(row as unknown as HTMLElement).getByRole('alert').textContent).toBe(m.library_progress_conflict());
+    expect(within(row as unknown as HTMLElement).getByRole('alert').textContent).toBe(
+      m.library_progress_unavailable(),
+    );
     expect(h.rows()[0]!.querySelector('[role="alert"]')).toBeNull();
     admitted.delete('progress_session.abandon');
     await h.show();
-    await h.click(confirm());
+    expect(h.body.queryByRole('button', { name: m.library_progress_confirm_abandon() })).toBeNull();
     expect(finish).toHaveBeenCalledTimes(1);
     admitted.add('progress_session.abandon');
     await h.show();
@@ -303,12 +314,34 @@ test('Shared Progress menu and guarded confirmation act on the chosen session wi
     expect(h.body.queryByRole('button', { name: m.library_progress_confirm_abandon() })).toBeNull();
     admitted.delete('progress_session.complete');
     await h.show();
-    expect(h.body.queryByRole('button', { name: m.library_collection_actions() })).toBeNull();
+    await open();
+    expect(h.body.getByRole('menuitem', { name: m.library_progress_open_subject() })).toBeDefined();
+    expect(h.body.queryByRole('menuitem', { name: m.library_progress_complete() })).toBeNull();
+    expect(h.body.queryByRole('menuitem', { name: m.library_progress_abandon() })).toBeNull();
     expect(redirects).not.toHaveBeenCalled();
     expect(window.location.href).toBe('https://rezics.test/en/library/progress');
     expect(h.router.state.location.href).toBe('/en/library/progress');
   } finally {
     redirects.mockRestore();
+    await h.close();
+  }
+});
+
+test('A rejected session action requires a fresh review and cannot replay its confirmation', async () => {
+  const h = await mount([session(21)]);
+  try {
+    const open = h.body.getByRole('button', { name: m.library_collection_actions() });
+    await h.click(open);
+    await h.click(h.body.getByRole('menuitem', { name: m.library_progress_abandon() }));
+    await h.click(h.body.getByRole('button', { name: m.library_progress_confirm_abandon() }));
+    expect(h.body.getByRole('alert').textContent).toBe(m.library_progress_conflict());
+    const review = h.body.getByRole('button', { name: m.library_progress_finish_recovery_review() });
+    expect(review.hasAttribute('disabled')).toBe(true);
+    await h.click(open);
+    await h.click(h.body.getByRole('menuitem', { name: m.library_progress_abandon() }));
+    expect(h.body.queryByRole('button', { name: m.library_progress_confirm_abandon() })).toBeNull();
+    expect(finish).toHaveBeenCalledTimes(1);
+  } finally {
     await h.close();
   }
 });

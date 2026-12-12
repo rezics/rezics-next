@@ -31,7 +31,7 @@ import type { NotificationPreferenceKind } from './notification-target';
 
 const preferenceActionClassName = 'h-auto max-w-full whitespace-normal wrap-anywhere min-h-11';
 
-type NotificationFocusAction = 'restore' | 'apply' | 'keep-current' | 'retry' | 'reload';
+type NotificationFocusAction = 'edit' | 'restore' | 'apply' | 'keep-current' | 'retry' | 'reload';
 type NotificationFocusRequest = {
   action: NotificationFocusAction;
   source: HTMLElement;
@@ -59,7 +59,10 @@ function focusDestination(
 ): HTMLElement | null {
   const find = (selector: string) =>
     [...root.querySelectorAll(selector)].find((element) => canReceiveFocus(element)) ?? null;
-  const switchControl = find('[role="switch"]');
+  const linked =
+    find('form[aria-current="location"] [role="switch"]') ?? find('form[aria-current="location"][tabindex]');
+  if (action === 'edit') return linked;
+  const switchControl = linked ?? find('[role="switch"]');
   const restore = find('[data-notification-focus="restore"]');
   const apply = find('[data-notification-focus="apply"]');
   const keepCurrent = find('[data-notification-focus="keep-current"]');
@@ -101,6 +104,14 @@ function focusDestination(
 
 type NotificationFocusActivation = FormEvent<HTMLFormElement> | MouseEvent<HTMLButtonElement>;
 
+function activationSource(event: NotificationFocusActivation | HTMLElement) {
+  if (event instanceof HTMLElement) return event;
+  const submitter = (event.nativeEvent as Event & { submitter?: unknown }).submitter;
+  if (submitter instanceof HTMLElement) return submitter;
+  const current = document.activeElement;
+  return current instanceof HTMLElement && event.currentTarget.contains(current) ? current : event.currentTarget;
+}
+
 export function notificationName(kind: string): string {
   if (kind === 'reply') return m.settings_notification_reply();
   if (kind === 'mention') return m.settings_notification_mention();
@@ -135,6 +146,7 @@ export function NotificationsCard({
   const ids = useId();
   const nativeInputs = useRef(new Map<string, HTMLInputElement>());
   const focusRoot = useRef<HTMLDivElement>(null);
+  const recovery = useRef<HTMLDivElement>(null);
   const linkedPreference = useRef<NotificationPreferenceKind | undefined>(undefined);
   const focusRequest = useRef<NotificationFocusRequest | null>(null);
   const [focusRevision, setFocusRevision] = useState(0);
@@ -173,21 +185,14 @@ export function NotificationsCard({
   );
   const runFocusAction = (
     action: NotificationFocusAction,
-    event: NotificationFocusActivation,
+    event: NotificationFocusActivation | HTMLElement,
     dispatch: () => void | Promise<void>,
   ) => {
-    const current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const submitter = (event.nativeEvent as Event & { submitter?: unknown }).submitter;
-    const source =
-      submitter instanceof HTMLElement
-        ? submitter
-        : current && event.currentTarget.contains(current)
-          ? current
-          : event.currentTarget;
+    const source = activationSource(event);
     const request: NotificationFocusRequest = {
       action,
       source,
-      focusedAtActivation: current === source,
+      focusedAtActivation: document.activeElement === source,
       complete: false,
     };
     const before = editor.snapshot();
@@ -236,8 +241,8 @@ export function NotificationsCard({
     if (!root) return;
     if (document.activeElement === request.source && canReceiveFocus(request.source)) return;
     const destination = focusDestination(root, request.action, state);
-    if (destination && destination !== document.activeElement) destination.focus({ preventScroll: true });
-  }, [focusRevision, isCurrent, state]);
+    if (destination && destination !== document.activeElement) destination.focus({ preventScroll: !focusKind });
+  }, [focusKind, focusRevision, isCurrent, state]);
   const commandWaiting = usePreferenceRetry(state.commandFailure, state.commandRetryAt);
   const readWaiting = usePreferenceRetry(state.readFailure, state.readRetryAt);
   const waiting = commandWaiting || readWaiting;
@@ -279,6 +284,8 @@ export function NotificationsCard({
   const catalogue = state.currentAdvice ?? state.known.page;
   const compulsory = catalogue.kinds.filter((entry) => !entry.optional);
   const waitDescription = waiting ? `${ids}-retry-wait` : undefined;
+  const showRecovery = !busy && (readFailed || uncertain || needsReload || state.phase === 'review');
+  const recoveryTarget = { ref: recovery, tabIndex: -1, className: 'scroll-mt-24' };
   useLayoutEffect(() => {
     if (focusKind === undefined) {
       linkedPreference.current = undefined;
@@ -300,13 +307,15 @@ export function NotificationsCard({
         </ContentSectionTitle>
         <ContentSectionDescription>{m.settings_notifications_text()}</ContentSectionDescription>
         {state.currentAdvice && !canEdit ? (
-          <ContentSectionDescription>{m.settings_notifications_read_only()}</ContentSectionDescription>
+          <ContentSectionDescription id={`${ids}-read-only`}>
+            {m.settings_notifications_read_only()}
+          </ContentSectionDescription>
         ) : null}
-        <ContentSectionDescription>
-          {localEdit || state.intent !== undefined
-            ? m.settings_notifications_draft_help()
-            : m.settings_automatic_save_help()}
-        </ContentSectionDescription>
+        {localEdit || state.intent !== undefined ? (
+          <ContentSectionDescription>{m.settings_notifications_draft_help()}</ContentSectionDescription>
+        ) : canEdit && csrfToken ? (
+          <ContentSectionDescription>{m.settings_automatic_save_help()}</ContentSectionDescription>
+        ) : null}
       </ContentSectionHeader>
       <ContentSectionBody className="min-w-0 space-y-4">
         <div ref={focusRoot} role="group" aria-label={m.settings_notifications_heading()} className="space-y-4">
@@ -318,14 +327,24 @@ export function NotificationsCard({
                 const formId = `${id}-form`;
                 const name = notificationName(kind);
                 const policy = catalogue.kinds.find((entry) => entry.kind === kind);
+                const linked = focusKind === kind;
+                const confirmed = state.known.notifications[kind];
+                const hasDraft = state.intent?.[kind] !== undefined || checked !== confirmed;
+                const readOnly = state.currentAdvice && !canEdit ? `${ids}-read-only` : undefined;
+                const description = linked
+                  ? [`${id}-values`, readOnly, `${id}-back`, waitDescription].filter(Boolean).join(' ')
+                  : waitDescription;
                 return (
                   <form
                     key={kind}
                     id={formId}
                     method="post"
                     action={action}
-                    className="m-0"
-                    tabIndex={focusKind === kind && rowDisabled ? -1 : undefined}
+                    className={linked ? 'm-0 scroll-mt-24 rounded-xl ring-2 ring-primary/50' : 'm-0'}
+                    aria-current={linked ? 'location' : undefined}
+                    aria-label={linked && rowDisabled ? name : undefined}
+                    aria-describedby={linked && rowDisabled ? description : undefined}
+                    tabIndex={linked && rowDisabled ? -1 : undefined}
                     onSubmit={(event) => {
                       if (!hydrated) return;
                       event.preventDefault();
@@ -341,6 +360,27 @@ export function NotificationsCard({
                       <Field orientation="horizontal">
                         <FieldContent className="min-w-0">
                           <FieldTitle className="max-w-full wrap-anywhere">{name}</FieldTitle>
+                          {linked ? (
+                            <FieldDescription
+                              id={`${id}-values`}
+                              className="flex flex-wrap gap-x-3 font-medium text-foreground"
+                            >
+                              <span>
+                                {readFailed || uncertain || state.confirmedReceipt
+                                  ? m.settingsloc_unknown()
+                                  : m.settingsloc_confirmed({
+                                      state: confirmed ? m.settings_notifications_on() : m.settings_notifications_off(),
+                                    })}
+                              </span>
+                              {hasDraft ? (
+                                <span>
+                                  {m.settingsloc_draft({
+                                    state: checked ? m.settings_notifications_on() : m.settings_notifications_off(),
+                                  })}
+                                </span>
+                              ) : null}
+                            </FieldDescription>
+                          ) : null}
                           {policy ? (
                             <FieldDescription>
                               {policy.default
@@ -358,9 +398,16 @@ export function NotificationsCard({
                             value="true"
                             checked={checked}
                             disabled={rowDisabled}
-                            aria-describedby={waitDescription}
+                            className={linked ? 'scroll-my-36' : undefined}
+                            aria-describedby={description}
                             aria-label={name}
-                            onCheckedChange={(next) => void editor.edit(kind, next, version)}
+                            onCheckedChange={(next) => {
+                              const edit = () => editor.edit(kind, next, version);
+                              const active = document.activeElement;
+                              if (linked && active instanceof HTMLElement && active.id === id) {
+                                runFocusAction('edit', active, edit);
+                              } else void edit();
+                            }}
                           />
                         ) : (
                           <input
@@ -383,6 +430,23 @@ export function NotificationsCard({
                         )}
                       </Field>
                     </FieldLabel>
+                    {linked ? (
+                      <div className="space-y-1 px-4 py-2">
+                        {showRecovery ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className={preferenceActionClassName}
+                            onClick={() => recovery.current?.focus()}
+                          >
+                            {m.settingsloc_details()}
+                          </Button>
+                        ) : null}
+                        <p id={`${id}-back`} className="text-sm text-muted-foreground">
+                          {m.settingsloc_back()}
+                        </p>
+                      </div>
+                    ) : null}
                     <Button
                       className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
                       type="submit"
@@ -480,6 +544,7 @@ export function NotificationsCard({
           ) : null}
           {readFailed ? (
             <Alert
+              {...recoveryTarget}
               variant="destructive"
               data-response-status={state.readFailure?.status ?? ''}
               data-response-code={state.readFailure?.code ?? ''}
@@ -511,6 +576,7 @@ export function NotificationsCard({
           ) : null}
           {uncertain ? (
             <Alert
+              {...(readFailed ? {} : recoveryTarget)}
               data-response-status={state.commandFailure?.status ?? ''}
               data-response-code={state.commandFailure?.code ?? ''}
               data-retry-after={state.commandFailure?.retryAfter}
@@ -549,6 +615,7 @@ export function NotificationsCard({
             </Alert>
           ) : needsReload ? (
             <Alert
+              {...recoveryTarget}
               variant={state.phase === 'failed' ? 'destructive' : 'default'}
               data-response-status={state.commandFailure?.status ?? ''}
               data-response-code={state.commandFailure?.code ?? ''}
@@ -592,7 +659,7 @@ export function NotificationsCard({
             </Alert>
           ) : null}
           {state.phase === 'review' && state.pending ? (
-            <Alert data-response-status={state.commandFailure?.status ?? ''}>
+            <Alert {...recoveryTarget} data-response-status={state.commandFailure?.status ?? ''}>
               <AlertTitle>{m.settings_notifications_review_title()}</AlertTitle>
               <AlertDescription className="space-y-3">
                 <p>{m.settings_notifications_review_text()}</p>
@@ -645,7 +712,7 @@ export function NotificationsCard({
               </AlertDescription>
             </Alert>
           ) : state.phase === 'review' ? (
-            <Alert>
+            <Alert {...recoveryTarget}>
               <AlertTitle>{m.settings_notifications_review_title()}</AlertTitle>
               <AlertDescription className="space-y-3">
                 <p>{m.settings_notifications_review_text()}</p>

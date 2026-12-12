@@ -206,6 +206,7 @@ test('signed-in BFF uses its prepared session, and absent runtime or session sta
       headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
     });
   expect(await loadPrivateFollowCounts(client, request(), env, {})).toEqual({
+    locale: 'en',
     viewer: readViewer,
     context: {},
     outgoing: { state: 'ready', count: 0 },

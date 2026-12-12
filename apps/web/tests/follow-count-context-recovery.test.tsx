@@ -13,6 +13,7 @@ const targetId = '0192f3a0-6c1e-7b2a-9d4e-000000000021';
 test('malformed target context can be corrected with validated GET fields or cleared to own counts', () => {
   const window = new Window({ url: 'https://site.test/en/library/follow-counts' });
   const host = window.document.createElement('div');
+  window.document.body.append(host);
   host.innerHTML = renderToStaticMarkup(
     createElement(PrivateFollowCountsPageView, {
       page: { context: { invalidContext: true }, outgoing: { state: 'ready', count: 0 }, target: null },
@@ -46,12 +47,17 @@ test('malformed target context can be corrected with validated GET fields or cle
     submitted = true;
   });
   trigger.focus();
+  expect(window.document.activeElement).toBe(trigger);
   form.requestSubmit();
   expect(submitted).toBe(false);
   expect(window.document.activeElement).toBe(id);
   expect(id.value).toBe('malformed');
   id.value = targetId;
   expect(form.checkValidity()).toBe(true);
+  expect([...new window.FormData(form)]).toEqual([
+    ['targetType', 'collection'],
+    ['targetId', targetId],
+  ]);
   expect(clear.textContent).toBe(m.library_follow_count_context_clear());
   window.happyDOM.abort();
 });

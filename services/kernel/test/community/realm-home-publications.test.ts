@@ -189,4 +189,5 @@ test('concealed Subjects yield safe sparse pages and required source failure can
     path: `/v1/realms/${realmId}/publicationShelf?limit=100`,
   });
   expect(response.status).toBe(400);
+  expect((await response.json()).code).toBe('invalid_request');
 });

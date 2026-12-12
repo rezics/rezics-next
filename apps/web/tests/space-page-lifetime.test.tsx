@@ -6,13 +6,7 @@ import type { Root } from 'react-dom/client';
 import * as start from '../.storybook/react-start';
 import { requireWebCheckCustody } from '../scripts/web-check-custody';
 import type { RealmPageQueryResult } from '../src/community/realm-queries';
-import type {
-  RealmBoard,
-  RealmHome,
-  RealmPageData,
-  ShelfPage,
-  PublishedSubject,
-} from '../src/community/realm-page-model';
+import type { RealmHome, RealmPageData, ShelfPage, PublishedSubject } from '../src/community/realm-page-model';
 import type { RealmPageAdmission, RealmPageTarget } from '../src/community/realm-page-lifetime';
 
 // This fixture mounts full routes in Happy DOM. A test-name filter still evaluates the entire module.
@@ -84,90 +78,77 @@ function deferred<T>() {
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const address = 'atlas-member';
-const spaceId = id(1);
 const realmId = id(2);
 const reader = id(3);
-const boardId = id(4);
+const characterId = id(4);
 const publishedId = id(5);
-const title = 'Original space page';
+const title = 'Lifetime Realm';
 const viewer = (csrfToken: string | null = 'csrf-one') => ({ state: 'signed-in' as const, subject: reader, csrfToken });
 const signedOut = () => ({ state: 'signed-out' as const, subject: null, csrfToken: null });
 
-const board = (idValue = boardId, name = 'Original board'): RealmBoard => ({
-  id: idValue,
-  title: name,
-  description: null,
-  purpose: 'discussion',
-  visibility: 'published',
-});
 const publication = (idValue = publishedId, name = 'Original publication'): PublishedSubject => ({
   id: idValue,
-  publicationId: id(6),
+  publicationId: idValue.replace('0192f3a0', '0192f3a1'),
   labels: { en: name },
   label: name,
   types: ['schema:Book'],
   typeName: 'Book',
   cover: null,
 });
+const character = (idValue = characterId, name = 'Original character'): PublishedSubject => ({
+  ...publication(idValue, name),
+  types: ['wd:Q95074'],
+  typeName: 'Character',
+});
 function realmHome(credentialMode: 'anonymous' | 'session' = 'anonymous'): RealmHome {
   return {
     id: realmId,
-    title: 'Lifetime Realm',
+    title,
     continuity: realmContinuity(realmId, catalogueContext),
     summary: 'Lifetime test Realm',
     visibility: 'public',
-    boards: [board()],
-    unavailableBoards: 0,
+    boards: [],
     published: [publication()],
     unavailablePublished: 0,
-    boardNext: 'board-cursor-one',
     publicationNext: 'publication-cursor-one',
     credentialMode,
     viewer: null,
   };
 }
-function pageFor(routeAddress = address, withRealm = true, mode: 'anonymous' | 'session' = 'anonymous'): RealmPageData {
-  return {
-    realm: withRealm ? realmHome(mode) : null,
-  };
+function pageFor(routeAddress: string | null, mode: 'anonymous' | 'session' = 'anonymous', name = title): RealmPageData {
+  return { realm: { ...realmHome(mode), address: routeAddress, title: name } };
 }
 
-type ShelfInput = { realmId: string; cursor?: string; credentialMode: 'anonymous' | 'session' };
+type ShelfInput = { realmId: string; category?: 'characters'; cursor?: string; credentialMode: 'anonymous' | 'session' };
 type PageInput = { address: string; credentialMode: 'anonymous' | 'session' };
 type RealmInput = { realmId: string; credentialMode: 'anonymous' | 'session' };
 
 const calls = {
   pages: [] as PageInput[],
   realms: [] as RealmInput[],
-  boards: [] as ShelfInput[],
+  characters: [] as ShelfInput[],
   publications: [] as ShelfInput[],
 };
-let pageReader: (input: PageInput) => Promise<RealmPageData> = async (input) => pageFor(input.address, false);
+let pageReader: (input: PageInput) => Promise<RealmPageData> = async (input) => pageFor(input.address, input.credentialMode);
 let realmReader: (
   input: RealmInput,
 ) => Promise<{ kind: 'page'; page: RealmPageData } | { kind: 'redirect'; address: string }> = async () => ({
   kind: 'page',
-  page: pageFor(address),
+  page: pageFor(null),
 });
-let boardReader: (input: ShelfInput) => Promise<ShelfPage<RealmBoard>> = async () => ({
+const initialCharacters = async (): Promise<ShelfPage<PublishedSubject>> => ({
   kind: 'page',
-  items: [],
-  next: null,
+  items: [character()],
+  next: 'character-cursor-one',
   unavailable: 0,
 });
+let characterReader: (input: ShelfInput) => Promise<ShelfPage<PublishedSubject>> = initialCharacters;
 let publicationReader: (input: ShelfInput) => Promise<ShelfPage<PublishedSubject>> = async () => ({
   kind: 'page',
   items: [],
   next: null,
   unavailable: 0,
 });
-type MembershipTestReceipt = {
-  realmId: string;
-  action: 'join' | 'leave';
-  membership: 'member' | 'pending' | 'none';
-  current: () => boolean;
-  focusEligible: () => boolean;
-};
 let showMembershipHarness = false;
 let membershipCurrent = true;
 let membershipFocusEligible = true;
@@ -177,7 +158,7 @@ let membershipButton: HTMLButtonElement | null = null;
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
-// Keep this mock closed: loading the actual space-actions module leaves the public hydrate empty.
+// Keep this mock closed: loading the actual realm-actions module leaves the public hydrate empty.
 mock.module('../src/community/realm-actions', () => ({
   readRealmPage: ({ data }: { data: PageInput }) => {
     calls.pages.push(structuredClone(data));
@@ -199,20 +180,13 @@ mock.module('../src/community/realm-actions', () => ({
           : { kind: 'signed-in' as const, subject: reader },
     }));
   },
-  readRealmBoards: ({ data }: { data: ShelfInput }) => {
-    calls.boards.push(structuredClone(data));
-    return boardReader(data).then((page) => ({
-      ...page,
-      readerOrigin:
-        data.credentialMode === 'anonymous'
-          ? { kind: 'anonymous' as const }
-          : { kind: 'signed-in' as const, subject: reader },
-    }));
-  },
   readRealmPublications: ({ data }: { data: ShelfInput }) => {
-    calls.publications.push(structuredClone(data));
-    return publicationReader(data).then((page) => ({
+    const category = data.category === 'characters';
+    (category ? calls.characters : calls.publications).push(structuredClone(data));
+    const read = category ? characterReader : publicationReader;
+    return read(data).then((page) => ({
       ...page,
+      ...(category && page.kind === 'page' ? { category: { key: 'characters', id: id(7) } } : {}),
       readerOrigin:
         data.credentialMode === 'anonymous'
           ? { kind: 'anonymous' as const }
@@ -225,7 +199,6 @@ mock.module('../src/community/realm-actions', () => ({
   changeRealmSetup: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
   resolveRealmSetupChoice: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
   searchRealmSetupContexts: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
-  readRealmSetupBoardChoices: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
   readRealmPublicationPreparation: async () => ({ kind: 'unavailable' }),
 }));
 markMemory('before-product-imports');
@@ -235,7 +208,10 @@ const actualHeader = await import('../src/community/realm-home-header');
 const realMembership = actualMembership.RealmMembership;
 const realHeader = actualHeader.RealmHomeHeader;
 mock.module('../src/accounts/resource-access/link', () => ({ ResourceAccessLink: () => null }));
-mock.module('../src/library/follow-target-control', () => ({ FollowTargetControl: () => null }));
+mock.module('../src/library/follow-target-control', () => ({
+  FollowTargetControl: ({ renderAction }: import('../src/library/follow-control').FollowControlProps) =>
+    renderAction?.({ following: false, entry: null }) ?? null,
+}));
 mock.module('../src/community/realm-membership', () => ({
   ...actualMembership,
   RealmMembership: (props: Parameters<typeof realMembership>[0]) => {
@@ -290,22 +266,23 @@ const { captureRealmPageAdmission, RealmPageLifetimeHost, useRealmPageLifetime, 
   await import('../src/community/realm-page-lifetime');
 const { releaseRealmMembershipLifetime } = await import('../src/community/realm-membership-lifetime');
 const { releasePublicationSessionSource } = await import('../src/community/publication-controls-view');
-const { RealmPage } = await import('../src/session/community-application');
+const { RealmCharacters } = await import('../src/community/realm-community/characters');
+const { RealmPage, useCommunityApplication } = await import('../src/session/community-application');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
-const { Route: spaceRoute } = await import('../src/routes/realms/by-address/$address');
+const { Route: namedRealmRoute } = await import('../src/routes/realms/by-address/$address');
 const { Route: realmRoute } = await import('../src/routes/realms/$id');
 markMemory('product-imports-ready');
 
 type RouteLoader = (input: {
   params: { address: string };
-  context: { queryClient: QueryClient };
+  context: { queryClient: QueryClient; credentialMode: 'anonymous' };
   abortController: AbortController;
 }) => Promise<{ page: RealmPageData; admission: RealmPageAdmission }>;
-const actualSpaceLoader = (spaceRoute.options as unknown as { loader: RouteLoader }).loader;
+const actualNamedRealmLoader = (namedRealmRoute.options as unknown as { loader: RouteLoader }).loader;
 
 function fileRouteTree(route: unknown, path: string) {
-  const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient; credentialMode: 'anonymous' }>()({
+  const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient; credentialMode: 'anonymous' | 'session' }>()({
     component: Outlet,
   });
   const registered = (route as { update: (options: never) => unknown }).update({
@@ -316,19 +293,26 @@ function fileRouteTree(route: unknown, path: string) {
   return rootRoute.addChildren([registered as never]);
 }
 
-async function mountFileRoute(tree: ReturnType<typeof fileRouteTree>, entry: string, queryClient: QueryClient) {
+async function mountFileRoute(
+  tree: ReturnType<typeof fileRouteTree>,
+  entry: string,
+  queryClient: QueryClient,
+  credentialMode: 'anonymous' | 'session' = 'anonymous',
+) {
   markMemory('file-route-mount-entry');
   clients.add(queryClient);
   await close(queryClient);
   calls.pages.length = 0;
   calls.realms.length = 0;
-  calls.boards.length = 0;
+  calls.characters.length = 0;
   calls.publications.length = 0;
   client = queryClient;
   const nextRouter = createRouter({
     routeTree: tree,
     history: createMemoryHistory({ initialEntries: [entry] }),
-    context: { queryClient, credentialMode: 'anonymous' },
+    // RouterProvider attaches to the route already loaded below. Invalidation still starts a fresh read.
+    defaultStaleTime: Infinity,
+    context: { queryClient, credentialMode },
   });
   router = nextRouter;
   await nextRouter.load();
@@ -348,13 +332,11 @@ async function mountFileRoute(tree: ReturnType<typeof fileRouteTree>, entry: str
 const host = window.document.createElement('main') as unknown as HTMLElement;
 window.document.body.append(host);
 const clients = new Set<QueryClient>();
-function testClient({ keepLoaderQuery = false } = {}) {
+function testClient() {
+  // Admission owns the exact committed Query across the loader-to-mount handoff. close() clears each visit.
   const next = new QueryClient({
-    defaultOptions: { queries: { retry: false, ...(keepLoaderQuery ? {} : { gcTime: 0 }) } },
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
-  // useSession observes the cache without attaching a QueryObserver. Keep seeded identity
-  // across router preparation and React mounting, as the document's session query does.
-  next.setQueryDefaults(sessionQuery.queryKey, { gcTime: sessionQuery.gcTime });
   clients.add(next);
   return next;
 }
@@ -369,13 +351,28 @@ function pageTarget(routeAddress = address): RealmPageTarget {
   return { kind: 'address', address: routeAddress };
 }
 
+// Mount both consumers under one admission to exercise concurrent continuations independently of tab routing.
+function Characters({ realm }: RealmPageData) {
+  const application = useCommunityApplication();
+  return (
+    <RealmCharacters
+      application={application}
+      realm={realm}
+      returnTo={`/en/realms/by-address/${address}`}
+      onReadingChange={() => {}}
+    />
+  );
+}
+
 function PageFrame({
+  bothShelves = false,
   page,
   admission,
   target = pageTarget(),
   locale = 'en',
   credentialMode = 'anonymous',
 }: {
+  bothShelves?: boolean;
   page: RealmPageData;
   admission: RealmPageAdmission;
   target?: RealmPageTarget;
@@ -391,37 +388,38 @@ function PageFrame({
       credentialMode={credentialMode}
     >
       <RealmPage page={page} />
+      {bothShelves ? <Characters realm={page.realm} /> : null}
     </RealmPageLifetimeHost>
   );
 }
 
-let latestShelfProbe: ReturnType<typeof useShelfList<RealmBoard>> | undefined;
+let latestShelfProbe: ReturnType<typeof useShelfList<PublishedSubject>> | undefined;
 
 function ShelfProbe({
   initial,
   read,
 }: {
-  initial: { items: RealmBoard[]; next: string | null; unavailable: number; credentialMode: 'anonymous' | 'session' };
-  read: (input: { cursor?: string; credentialMode: 'anonymous' | 'session' }) => Promise<ShelfPage<RealmBoard>>;
+  initial: { items: PublishedSubject[]; next: string | null; unavailable: number; credentialMode: 'anonymous' | 'session' };
+  read: (input: { cursor?: string; credentialMode: 'anonymous' | 'session' }) => Promise<ShelfPage<PublishedSubject>>;
 }) {
   const lifetime = useRealmPageLifetime();
   const shelf = useShelfList(initial, read, lifetime);
   latestShelfProbe = shelf;
   return (
     <>
-      <output aria-label="Shelf probe">{shelf.items.map((item) => item.title).join(',')}</output>
-      <ShelfContinuation {...shelf} label={m.realm_boards_more()} />
+      <output aria-label="Shelf probe">{shelf.items.map((item) => item.label).join(',')}</output>
+      <ShelfContinuation {...shelf} label={m.inbox_load_more()} />
     </>
   );
 }
 
-async function loadSpaceRoute(
+async function loadNamedRealmRoute(
   queryClient: QueryClient,
   routeAddress = address,
 ): Promise<{ page: RealmPageData; admission: RealmPageAdmission }> {
-  return actualSpaceLoader({
+  return actualNamedRealmLoader({
     params: { address: routeAddress },
-    context: { queryClient },
+    context: { queryClient, credentialMode: 'anonymous' },
     abortController: new AbortController(),
   });
 }
@@ -449,7 +447,7 @@ function retireObservedSession(client: QueryClient, transition: 'equal' | 'error
   }
 }
 
-async function loadSessionSpace(queryClient: QueryClient, routeAddress = address, locale = 'en') {
+async function loadSessionRealm(queryClient: QueryClient, routeAddress = address, locale = 'en') {
   const admission = captureRealmPageAdmission(queryClient, {
     target: pageTarget(routeAddress),
     locale,
@@ -490,11 +488,11 @@ async function mount(
   await close(nextClient);
   calls.pages.length = 0;
   calls.realms.length = 0;
-  calls.boards.length = 0;
+  calls.characters.length = 0;
   calls.publications.length = 0;
-  pageReader = async (input) => pageFor(input.address, false);
-  realmReader = async () => ({ kind: 'page', page: pageFor(address) });
-  boardReader = async () => ({ kind: 'page', items: [], next: null, unavailable: 0 });
+  pageReader = async (input) => pageFor(input.address, input.credentialMode);
+  realmReader = async () => ({ kind: 'page', page: pageFor(null) });
+  characterReader = initialCharacters;
   publicationReader = async () => ({ kind: 'page', items: [], next: null, unavailable: 0 });
   client = nextClient;
   if (options.session && !options.queryClient) nextClient.setQueryData(sessionQuery.queryKey, options.session);
@@ -574,13 +572,13 @@ async function settle() {
 afterEach(async () => {
   await close();
   setLocale('en', { reload: false });
-  pageReader = async (input) => pageFor(input.address, false);
-  realmReader = async () => ({ kind: 'page', page: pageFor(address) });
-  boardReader = async () => ({ kind: 'page', items: [], next: null, unavailable: 0 });
+  pageReader = async (input) => pageFor(input.address, input.credentialMode);
+  realmReader = async () => ({ kind: 'page', page: pageFor(null) });
+  characterReader = initialCharacters;
   publicationReader = async () => ({ kind: 'page', items: [], next: null, unavailable: 0 });
   calls.pages.length = 0;
   calls.realms.length = 0;
-  calls.boards.length = 0;
+  calls.characters.length = 0;
   calls.publications.length = 0;
   showMembershipHarness = false;
   membershipCurrent = true;
@@ -600,13 +598,13 @@ afterAll(async () => {
   }
 });
 
-describe('Complete Space and Realm route/query/page/shelf caller lifetime', () => {
-  test('the actual Space loader binds its anonymous read and the public page hydrates through initial session preparation', async () => {
+describe('Complete Realm route/query/page/shelf caller lifetime', () => {
+  test('the actual addressed Realm loader binds its anonymous read and the public page hydrates through initial session preparation', async () => {
     setLocale('en', { reload: false });
     const nextClient = testClient();
     client = nextClient;
-    pageReader = async (input) => pageFor(input.address, false);
-    const loaded = await loadSpaceRoute(nextClient);
+    pageReader = async (input) => pageFor(input.address, input.credentialMode);
+    const loaded = await loadNamedRealmRoute(nextClient);
     expect(loaded.admission).toMatchObject({
       credentialMode: 'anonymous',
       locale: 'en',
@@ -643,11 +641,13 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     const nextClient = testClient();
     client = nextClient;
     nextClient.setQueryData(sessionQuery.queryKey, signedOut());
-    realmReader = async () => ({ kind: 'page', page: pageFor(address, true) });
-    await mountFileRoute(fileRouteTree(realmRoute, '/realms/$id'), `/realms/${realmId}`, nextClient);
+    realmReader = async () => ({ kind: 'page', page: pageFor(null) });
+    await mountFileRoute(fileRouteTree(realmRoute, '/realms/$id'), `/realms/${realmId}?view=publications`, nextClient);
     expect(calls.realms).toEqual([{ realmId, credentialMode: 'anonymous' }]);
-    expect(host.textContent).toContain('Lifetime Realm');
-    expect(host.textContent).toContain('Original board');
+    expect(host.textContent).toContain(title);
+    expect(host.querySelector('#realm-published-heading')?.textContent).toBe(m.realm_published_heading());
+    expect(host.querySelector('#realm-characters-heading')).toBeNull();
+    expect(calls.characters).toEqual([]);
     expect(host.textContent).toContain('Original publication');
   });
 
@@ -659,13 +659,10 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     let reads = 0;
     pageReader = async (input) => {
       reads++;
-      return {
-        ...pageFor(input.address, false),
-        space: { id: spaceId, title: `Mounted public result ${reads}`, summary: '' },
-      };
+      return pageFor(input.address, input.credentialMode, `Mounted public result ${reads}`);
     };
     await mountFileRoute(
-      fileRouteTree(spaceRoute, '/realms/by-address/$address'),
+      fileRouteTree(namedRealmRoute, '/realms/by-address/$address'),
       `/realms/by-address/${address}`,
       nextClient,
     );
@@ -680,7 +677,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     expect(calls.pages).toHaveLength(2);
   });
 
-  test('the actual Space route composes its signed-in query and hides an obsolete ready result while the replacement is pending', async () => {
+  test('the actual addressed Realm route composes its signed-in query and hides an obsolete ready result while the replacement is pending', async () => {
     setLocale('en', { reload: false });
     const nextClient = testClient();
     client = nextClient;
@@ -689,18 +686,15 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     let privateReads = 0;
     pageReader = async (input) => {
       if (input.credentialMode === 'anonymous')
-        return { ...pageFor(input.address, false), space: { id: spaceId, title: 'Public route page', summary: '' } };
+        return pageFor(input.address, input.credentialMode, 'Public route page');
       privateReads++;
       if (privateReads === 1)
-        return {
-          ...pageFor(input.address, false, 'session'),
-          space: { id: spaceId, title: 'Original private route page', summary: '' },
-        };
+        return pageFor(input.address, input.credentialMode, 'Original private route page');
       return replacement.promise;
     };
 
     await mountFileRoute(
-      fileRouteTree(spaceRoute, '/realms/by-address/$address'),
+      fileRouteTree(namedRealmRoute, '/realms/by-address/$address'),
       `/realms/by-address/${address}`,
       nextClient,
     );
@@ -717,10 +711,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     });
     expect(host.textContent).not.toContain('Original private route page');
     expect(calls.pages).toHaveLength(3);
-    replacement.resolve({
-      ...pageFor(address, false, 'session'),
-      space: { id: spaceId, title: 'Replacement private route page', summary: '' },
-    });
+    replacement.resolve(pageFor(address, 'session', 'Replacement private route page'));
     await settle();
     expect(host.textContent).toContain('Replacement private route page');
   });
@@ -728,16 +719,13 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
   test('a same-key cached route success is refreshed before the loader can reuse it for a later visit', async () => {
     const nextClient = testClient();
     client = nextClient;
-    pageReader = async (input) => pageFor(input.address, false);
-    const first = await loadSpaceRoute(nextClient);
-    expect(first.page.space.title).toBe(title);
-    pageReader = async (input) => ({
-      ...pageFor(input.address, false),
-      space: { id: spaceId, title: 'Fresh route read', summary: '' },
-    });
-    const second = await loadSpaceRoute(nextClient);
+    pageReader = async (input) => pageFor(input.address, input.credentialMode);
+    const first = await loadNamedRealmRoute(nextClient);
+    expect(first.page.realm.title).toBe(title);
+    pageReader = async (input) => pageFor(input.address, input.credentialMode, 'Fresh route read');
+    const second = await loadNamedRealmRoute(nextClient);
     expect(second.admission.readId).not.toBe(first.admission.readId);
-    expect(second.page.space.title).toBe('Fresh route read');
+    expect(second.page.realm.title).toBe('Fresh route read');
     expect(calls.pages).toHaveLength(2);
   });
 
@@ -751,10 +739,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
       let reads = 0;
       pageReader = async (input) => {
         reads++;
-        return {
-          ...pageFor(input.address, false),
-          space: { id: spaceId, title: `${transition} read ${reads}`, summary: '' },
-        };
+        return pageFor(input.address, input.credentialMode, `${transition} read ${reads}`);
       };
       const queryKey = addressedRealmQuery(address, 'en', 'anonymous').queryKey;
       let retired = false;
@@ -771,9 +756,9 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
         }
       });
       try {
-        const recovered = await loadSpaceRoute(nextClient);
+        const recovered = await loadNamedRealmRoute(nextClient);
         expect(retired).toBe(true);
-        expect(recovered.page.space.title).toBe(`${transition} read 2`);
+        expect(recovered.page.realm.title).toBe(`${transition} read 2`);
         expect(reads).toBe(2);
         expect(calls.pages).toHaveLength(2);
       } finally {
@@ -791,10 +776,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     let reads = 0;
     pageReader = async (input) => {
       reads++;
-      return {
-        ...pageFor(input.address, false),
-        space: { id: spaceId, title: `setState read ${reads}`, summary: '' },
-      };
+      return pageFor(input.address, input.credentialMode, `setState read ${reads}`);
     };
     const queryKey = addressedRealmQuery(address, 'en', 'anonymous').queryKey;
     let retired = false;
@@ -813,9 +795,9 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
       session.setState({ ...session.state });
     });
     try {
-      const recovered = await loadSpaceRoute(nextClient);
+      const recovered = await loadNamedRealmRoute(nextClient);
       expect(retired).toBe(true);
-      expect(recovered.page.space.title).toBe('setState read 2');
+      expect(recovered.page.realm.title).toBe('setState read 2');
       expect(reads).toBe(2);
     } finally {
       stop();
@@ -830,10 +812,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     let reads = 0;
     pageReader = async (input) => {
       reads++;
-      return {
-        ...pageFor(input.address, false),
-        space: { id: spaceId, title: `Retired attempt ${reads}`, summary: '' },
-      };
+      return pageFor(input.address, input.credentialMode, `Retired attempt ${reads}`);
     };
     const queryKey = addressedRealmQuery(address, 'en', 'anonymous').queryKey;
     const stop = nextClient.getQueryCache().subscribe((event) => {
@@ -846,7 +825,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
         nextClient.setQueryData(sessionQuery.queryKey, viewer());
     });
     try {
-      await expect(loadSpaceRoute(nextClient)).rejects.toThrow('obsolete visit');
+      await expect(loadNamedRealmRoute(nextClient)).rejects.toThrow('obsolete visit');
       expect(reads).toBe(2);
       expect(calls.pages).toHaveLength(2);
     } finally {
@@ -861,10 +840,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     let reads = 0;
     pageReader = async (input) => {
       reads++;
-      return {
-        ...pageFor(input.address, false),
-        space: { id: spaceId, title: `Fresh after removal ${reads}`, summary: '' },
-      };
+      return pageFor(input.address, input.credentialMode, `Fresh after removal ${reads}`);
     };
     const queryKey = addressedRealmQuery(address, 'en', 'anonymous').queryKey;
     let removed = false;
@@ -881,9 +857,9 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
       }
     });
     try {
-      const recovered = await loadSpaceRoute(nextClient);
+      const recovered = await loadNamedRealmRoute(nextClient);
       expect(removed).toBe(true);
-      expect(recovered.page.space.title).toBe('Fresh after removal 2');
+      expect(recovered.page.realm.title).toBe('Fresh after removal 2');
       expect(reads).toBe(2);
     } finally {
       stop();
@@ -899,10 +875,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
       let reads = 0;
       pageReader = async (input) => {
         reads++;
-        return {
-          ...pageFor(input.address, false),
-          space: { id: spaceId, title: `Predecessor ${reads}`, summary: '' },
-        };
+        return pageFor(input.address, input.credentialMode, `Predecessor ${reads}`);
       };
       const queryKey = addressedRealmQuery(address, 'en', 'anonymous').queryKey;
       let replaced = false;
@@ -924,16 +897,16 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
             ...current,
             page: {
               ...current.page,
-              space: { ...current.page.space, title: `Healthy ${replacement} successor` },
+              realm: { ...current.page.realm, title: `Healthy ${replacement} successor` },
             },
           });
         }
       });
       try {
-        await expect(loadSpaceRoute(nextClient)).rejects.toThrow('obsolete visit');
+        await expect(loadNamedRealmRoute(nextClient)).rejects.toThrow('obsolete visit');
         const successor = nextClient.getQueryData<RealmPageQueryResult>(queryKey);
         expect(replaced).toBe(true);
-        expect(successor?.page.space.title).toBe(`Healthy ${replacement} successor`);
+        expect(successor?.page.realm.title).toBe(`Healthy ${replacement} successor`);
         expect(reads).toBe(1);
         expect(calls.pages).toHaveLength(1);
         if (replacement === 'query')
@@ -951,10 +924,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     let reads = 0;
     pageReader = async (input) => {
       reads++;
-      return {
-        ...pageFor(input.address, false),
-        space: { id: spaceId, title: `Predecessor ${reads}`, summary: '' },
-      };
+      return pageFor(input.address, input.credentialMode, `Predecessor ${reads}`);
     };
     const queryKey = addressedRealmQuery(address, 'en', 'anonymous').queryKey;
     let originalQuery: unknown;
@@ -975,11 +945,11 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
       nextClient.setQueryData<RealmPageQueryResult>(queryKey, committed);
     });
     try {
-      await expect(loadSpaceRoute(nextClient)).rejects.toThrow('obsolete visit');
+      await expect(loadNamedRealmRoute(nextClient)).rejects.toThrow('obsolete visit');
       const successor = nextClient.getQueryData<RealmPageQueryResult>(queryKey);
       const successorQuery = nextClient.getQueryCache().find({ queryKey, exact: true });
       expect(replaced).toBe(true);
-      expect(successor?.page.space.title).toBe('Predecessor 1');
+      expect(successor?.page.realm.title).toBe('Predecessor 1');
       expect(successorQuery).toBe(originalQuery);
       expect(successorQuery?.state.dataUpdateCount).toBe(2);
       expect(reads).toBe(1);
@@ -1004,7 +974,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     expect(calls.pages).toHaveLength(1);
     nextClient.setQueryData(sessionQuery.queryKey, viewer('csrf-two'));
     // Resolve the deferred server response before awaiting its obsolete query completion.
-    read.resolve(pageFor(address, false, 'session'));
+    read.resolve(pageFor(address, 'session'));
     await expect(query).rejects.toThrow('obsolete visit');
     expect(nextClient.getQueryData(addressedRealmQuery(address, 'en', 'session').queryKey)).toBeUndefined();
   });
@@ -1012,12 +982,11 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
   test('current signed-in page results render under their exact session observation and ordinary rerenders preserve them', async () => {
     const loaded = await (async () => {
       // The route holds an exact Query result across an async loader-to-render handoff.
-      // Use the browser's default retention here; immediate GC would invalidate that result.
-      const nextClient = testClient({ keepLoaderQuery: true });
+      const nextClient = testClient();
       client = nextClient;
       nextClient.setQueryData(sessionQuery.queryKey, viewer());
-      pageReader = async (input) => pageFor(input.address, false, input.credentialMode);
-      return { client: nextClient, result: await loadSessionSpace(nextClient) };
+      pageReader = async (input) => pageFor(input.address, input.credentialMode);
+      return { client: nextClient, result: await loadSessionRealm(nextClient) };
     })();
     await mount(<PageFrame page={loaded.result.page} admission={loaded.result.admission} credentialMode="session" />, {
       queryClient: loaded.client,
@@ -1032,8 +1001,8 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
   test('hydration with a replacement session tuple has no fallback authority for private loader rows', async () => {
     const serverClient = testClient();
     serverClient.setQueryData(sessionQuery.queryKey, viewer());
-    pageReader = async (input) => pageFor(input.address, false, input.credentialMode);
-    const loaded = await loadSessionSpace(serverClient);
+    pageReader = async (input) => pageFor(input.address, input.credentialMode);
+    const loaded = await loadSessionRealm(serverClient);
     const browserClient = testClient();
     browserClient.setQueryData(sessionQuery.queryKey, viewer('csrf-replaced'), {
       updatedAt: loaded.admission.sessionDataUpdatedAt,
@@ -1050,8 +1019,8 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
   test('serialized public admission bridges only an exact hydrated session tuple and update count', async () => {
     const serverClient = testClient();
     serverClient.setQueryData(sessionQuery.queryKey, signedOut());
-    pageReader = async (input) => pageFor(input.address, false);
-    const loaded = await loadSpaceRoute(serverClient);
+    pageReader = async (input) => pageFor(input.address, input.credentialMode);
+    const loaded = await loadNamedRealmRoute(serverClient);
     const admission = structuredClone(loaded.admission);
     const browserClient = testClient();
     browserClient.setQueryData(sessionQuery.queryKey, signedOut(), {
@@ -1071,8 +1040,8 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
       const nextClient = testClient();
       client = nextClient;
       nextClient.setQueryData(sessionQuery.queryKey, viewer());
-      pageReader = async (input) => pageFor(input.address, false, input.credentialMode);
-      const loaded = await loadSessionSpace(nextClient);
+      pageReader = async (input) => pageFor(input.address, input.credentialMode);
+      const loaded = await loadSessionRealm(nextClient);
       await mount(<PageFrame page={loaded.page} admission={loaded.admission} credentialMode="session" />, {
         queryClient: nextClient,
       });
@@ -1103,28 +1072,39 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     const nextClient = testClient();
     client = nextClient;
     nextClient.setQueryData(sessionQuery.queryKey, viewer());
-    pageReader = async (input) => pageFor(input.address, true, input.credentialMode);
-    const loaded = await loadSessionSpace(nextClient);
-    const boardResponse = deferred<ShelfPage<RealmBoard>>();
+    pageReader = async (input) => pageFor(input.address, input.credentialMode);
+    const loaded = await loadSessionRealm(nextClient);
+    const characterResponse = deferred<ShelfPage<PublishedSubject>>();
     const publicationResponse = deferred<ShelfPage<PublishedSubject>>();
-    boardReader = async () => boardResponse.promise;
-    publicationReader = async () => publicationResponse.promise;
-    await mount(<PageFrame page={loaded.page} admission={loaded.admission} credentialMode="session" />, {
+    await mount(<PageFrame bothShelves page={loaded.page} admission={loaded.admission} credentialMode="session" />, {
       queryClient: nextClient,
       strict: true,
     });
-    expect(host.textContent).toContain('Original board');
+    await settle();
+    characterReader = async () => characterResponse.promise;
+    publicationReader = async () => publicationResponse.promise;
+    expect(host.textContent).toContain('Original character');
     expect(host.textContent).toContain('Original publication');
-    click(m.realm_boards_more());
-    click(m.realm_publications_more());
-    expect(calls.boards).toEqual([{ realmId, cursor: 'board-cursor-one', credentialMode: 'session' }]);
+    await act(async () => {
+      click(m.inbox_load_more());
+      click(m.realm_publications_more());
+    });
+    expect(calls.characters).toEqual([
+      { realmId, category: 'characters', credentialMode: 'session' },
+      { realmId, category: 'characters', cursor: 'character-cursor-one', credentialMode: 'session' },
+    ]);
     expect(calls.publications).toEqual([{ realmId, cursor: 'publication-cursor-one', credentialMode: 'session' }]);
 
     await act(async () => {
       client!.setQueryData(sessionQuery.queryKey, viewer('csrf-two'));
       await tick();
     });
-    boardResponse.resolve({ kind: 'page', items: [board(id(40), 'Obsolete board')], next: null, unavailable: 0 });
+    characterResponse.resolve({
+      kind: 'page',
+      items: [character(id(40), 'Obsolete character')],
+      next: null,
+      unavailable: 0,
+    });
     publicationResponse.resolve({
       kind: 'page',
       items: [publication(id(41), 'Obsolete publication')],
@@ -1132,9 +1112,11 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
       unavailable: 0,
     });
     await settle();
-    expect(host.textContent).not.toContain('Obsolete board');
+    expect(host.textContent).not.toContain('Original character');
+    expect(host.textContent).not.toContain('Original publication');
+    expect(host.textContent).not.toContain('Obsolete character');
     expect(host.textContent).not.toContain('Obsolete publication');
-    expect(calls.boards).toHaveLength(1);
+    expect(calls.characters).toHaveLength(2);
     expect(calls.publications).toHaveLength(1);
   });
 
@@ -1142,15 +1124,16 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     const nextClient = testClient();
     client = nextClient;
     nextClient.setQueryData(sessionQuery.queryKey, signedOut());
-    pageReader = async (input) => pageFor(input.address, true, input.credentialMode);
-    const route = await loadSpaceRoute(nextClient);
-    await mount(<PageFrame page={route.page} admission={route.admission} />, { queryClient: nextClient });
-    let boardCall = 0;
-    boardReader = async () => {
-      boardCall++;
-      return boardCall === 1
+    pageReader = async (input) => pageFor(input.address, input.credentialMode);
+    const route = await loadNamedRealmRoute(nextClient);
+    await mount(<PageFrame bothShelves page={route.page} admission={route.admission} />, { queryClient: nextClient });
+    await settle();
+    let characterCall = 0;
+    characterReader = async () => {
+      characterCall++;
+      return characterCall === 1
         ? { kind: 'unavailable' }
-        : { kind: 'page', items: [board(id(50), 'Restart board')], next: 'board-cursor-two', unavailable: 1 };
+        : { kind: 'page', items: [character(id(50), 'Restart character')], next: 'character-cursor-two', unavailable: 1 };
     };
     publicationReader = async () => ({
       kind: 'page',
@@ -1158,27 +1141,30 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
       next: null,
       unavailable: 0,
     });
-    click(m.realm_boards_more());
-    click(m.realm_publications_more());
+    await act(async () => {
+      click(m.inbox_load_more());
+      click(m.realm_publications_more());
+    });
     await settle();
     expect(host.textContent).toContain(m.realm_shelf_unavailable());
     expect(host.textContent).toContain('Next publication');
-    click(m.realm_shelf_retry());
+    await act(async () => click(m.realm_shelf_retry()));
     await settle();
-    expect(calls.boards).toEqual([
-      { realmId, cursor: 'board-cursor-one', credentialMode: 'anonymous' },
-      { realmId, cursor: 'board-cursor-one', credentialMode: 'anonymous' },
+    expect(calls.characters).toEqual([
+      { realmId, category: 'characters', credentialMode: 'anonymous' },
+      { realmId, category: 'characters', cursor: 'character-cursor-one', credentialMode: 'anonymous' },
+      { realmId, category: 'characters', cursor: 'character-cursor-one', credentialMode: 'anonymous' },
     ]);
-    expect(host.textContent).toContain('Original board');
-    expect(host.textContent).toContain('Restart board');
+    expect(host.textContent).toContain('Original character');
+    expect(host.textContent).toContain('Restart character');
     expect(calls.publications).toEqual([{ realmId, cursor: 'publication-cursor-one', credentialMode: 'anonymous' }]);
   });
 
   test('failed fresh reads retain their window and retry the first page even after exhaustion', async () => {
     for (const next of [null, 'retained-cursor']) {
-      const initial = { items: [board()], next, unavailable: 2, credentialMode: 'anonymous' as const };
-      const fresh = deferred<ShelfPage<RealmBoard>>();
-      const replacement = { ...initial, items: [board(id(52), 'Fresh board')], next: null, unavailable: 1 };
+      const initial = { items: [character()], next, unavailable: 2, credentialMode: 'anonymous' as const };
+      const fresh = deferred<ShelfPage<PublishedSubject>>();
+      const replacement = { ...initial, items: [character(id(52), 'Fresh character')], next: null, unavailable: 1 };
       const requests: { cursor?: string; credentialMode: 'anonymous' | 'session' }[] = [];
       await mount(
         <ShelfProbe
@@ -1213,12 +1199,12 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
       locale: 'en',
       credentialMode: 'anonymous',
     });
-    const routePage = pageFor(address, false);
     const bound = await nextClient.fetchQuery(addressedRealmQuery(address, 'en', 'anonymous', admission));
+    const routePage = bound.page;
     const pageAdmission = bound.admission;
-    const initial = { items: [board()], next: 'old-cursor', unavailable: 0, credentialMode: 'anonymous' as const };
+    const initial = { items: [character()], next: 'old-cursor', unavailable: 0, credentialMode: 'anonymous' as const };
     const read = async (input: { cursor?: string; credentialMode: 'anonymous' | 'session' }) => {
-      calls.boards.push({ realmId, ...input });
+      calls.characters.push({ realmId, ...input });
       return { kind: 'page' as const, items: [], next: null, unavailable: 0 };
     };
     await mount(
@@ -1235,7 +1221,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     );
     const saved = latestShelfProbe!;
     await act(async () => {
-      saved.update((previous) => ({ ...previous, items: [board(id(61), 'Current update')] }));
+      saved.update((previous) => ({ ...previous, items: [character(id(61), 'Current update')] }));
       await tick();
     });
     expect(host.textContent).toContain('Current update');
@@ -1243,7 +1229,7 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
       <RealmPageLifetimeHost
         page={routePage}
         admission={pageAdmission}
-        target={pageTarget('another-space')}
+        target={pageTarget('another-realm')}
         locale="en"
         credentialMode="anonymous"
       >
@@ -1252,10 +1238,10 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     );
     await act(async () => {
       await saved.load();
-      saved.update((previous) => ({ ...previous, items: [board(id(60), 'Stale update')] }));
+      saved.update((previous) => ({ ...previous, items: [character(id(60), 'Stale update')] }));
       await tick();
     });
-    expect(calls.boards).toHaveLength(0);
+    expect(calls.characters).toHaveLength(0);
     expect(host.textContent).not.toContain('Stale update');
 
     // The same admission cannot be rebound after a real unmount/remount; a new route read is required.
@@ -1271,13 +1257,13 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
       </RealmPageLifetimeHost>,
       { queryClient: nextClient },
     );
-    expect(host.textContent).not.toContain('Original board');
+    expect(host.textContent).not.toContain('Original character');
     expect(host.textContent).not.toContain(title);
     await act(async () => {
       await saved.load(true);
       await tick();
     });
-    expect(calls.boards).toHaveLength(0);
+    expect(calls.characters).toHaveLength(0);
 
     const localeClient = testClient();
     localeClient.setQueryData(sessionQuery.queryKey, signedOut());
@@ -1316,10 +1302,10 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     expect(host.textContent).not.toContain(title);
     await act(async () => {
       await localeSaved.load();
-      localeSaved.update((previous) => ({ ...previous, items: [board(id(62), 'Stale locale update')] }));
+      localeSaved.update((previous) => ({ ...previous, items: [character(id(62), 'Stale locale update')] }));
       await tick();
     });
-    expect(calls.boards).toHaveLength(0);
+    expect(calls.characters).toHaveLength(0);
     expect(host.textContent).not.toContain('Stale locale update');
   });
 
@@ -1327,48 +1313,69 @@ describe('Complete Space and Realm route/query/page/shelf caller lifetime', () =
     const nextClient = testClient();
     client = nextClient;
     nextClient.setQueryData(sessionQuery.queryKey, signedOut());
-    pageReader = async (input) => pageFor(input.address, true, input.credentialMode);
-    const loaded = await loadSpaceRoute(nextClient);
-    await mount(<PageFrame page={loaded.page} admission={loaded.admission} />, {
+    pageReader = async (input) => pageFor(input.address, input.credentialMode);
+    const loaded = await loadNamedRealmRoute(nextClient);
+    await mount(<PageFrame bothShelves page={loaded.page} admission={loaded.admission} />, {
       queryClient: nextClient,
       strict: true,
     });
-    boardReader = async () => ({ kind: 'page', items: [board(id(70), 'Current board')], next: null, unavailable: 0 });
+    await settle();
+    characterReader = async () => ({
+      kind: 'page',
+      items: [character(id(70), 'Current character')],
+      next: null,
+      unavailable: 0,
+    });
     publicationReader = async () => ({
       kind: 'page',
       items: [publication(id(71), 'Current publication')],
       next: null,
       unavailable: 0,
     });
-    click(m.realm_boards_more());
-    click(m.realm_publications_more());
+    await act(async () => {
+      click(m.inbox_load_more());
+      click(m.realm_publications_more());
+    });
     await settle();
-    expect(host.textContent).toContain('Current board');
+    expect(host.textContent).toContain('Current character');
     expect(host.textContent).toContain('Current publication');
-    expect(calls.boards).toHaveLength(1);
+    expect(calls.characters).toHaveLength(2);
     expect(calls.publications).toHaveLength(1);
   });
 });
 
-test('the admitted Space keeps acknowledged membership focus on its header control and never hands it to a shelf', async () => {
+test.each(['header', 'characters'])('the admitted Realm keeps membership focus with its current %s target', async (target) => {
   showMembershipHarness = true;
-  pageReader = async (input) => pageFor(input.address, true, input.credentialMode);
-  boardReader = async () => ({ kind: 'page', items: [board()], next: null, unavailable: 0 });
+  pageReader = async (input) => pageFor(input.address, input.credentialMode);
+  characterReader = async () => ({ kind: 'page', items: [character()], next: null, unavailable: 0 });
   const nextClient = testClient();
   nextClient.setQueryData(sessionQuery.queryKey, viewer());
   await mountFileRoute(
-    fileRouteTree(spaceRoute, '/realms/by-address/$address'),
-    `/realms/by-address/${address}?node=boards&cursor=original%2Fwindow#realm-board-${boardId}`,
+    fileRouteTree(namedRealmRoute, '/realms/by-address/$address'),
+    target === 'characters'
+      ? `/realms/by-address/${address}?node=characters&cursor=original%2Fwindow#realm-character-${characterId}`
+      : `/realms/by-address/${address}?view=publications`,
     nextClient,
+    'session',
   );
   await settle();
-  expect(calls.boards).toEqual([{ realmId, cursor: 'original/window', credentialMode: 'anonymous' }]);
+  expect(calls.characters).toEqual(
+    target === 'characters'
+      ? [{ realmId, category: 'characters', cursor: 'original/window', credentialMode: 'session' }]
+      : [],
+  );
   const action = membershipButton;
   if (!action) throw new Error('The admitted membership control was not mounted');
   action.focus();
   await act(async () => action.click());
-  expect(membershipResult).toBe(false);
-  expect(window.document.activeElement).toBe(action);
+  if (target === 'characters') {
+    expect(membershipResult).toBe(true);
+    expect(window.document.activeElement?.id).toBe(`realm-character-${characterId}`);
+  } else {
+    expect(host.querySelector('#realm-published-heading')).not.toBeNull();
+    expect(membershipResult).toBe(false);
+    expect(window.document.activeElement).toBe(action);
+  }
 
   const other = window.document.createElement('button');
   host.append(other);
@@ -1391,11 +1398,11 @@ test('the mounted Realm return reads only its selected native window and keeps p
   const nextClient = testClient();
   nextClient.setQueryData(sessionQuery.queryKey, signedOut());
   const selectedId = id(71);
-  realmReader = async () => ({ kind: 'page', page: pageFor(address) });
-  boardReader = async () => ({
+  realmReader = async () => ({ kind: 'page', page: pageFor(null) });
+  characterReader = async () => ({
     kind: 'page',
-    items: [board(selectedId, 'Selected board window')],
-    next: 'next-board',
+    items: [character(selectedId, 'Selected character window')],
+    next: 'next-character',
     unavailable: 0,
   });
   publicationReader = async () => ({
@@ -1406,47 +1413,69 @@ test('the mounted Realm return reads only its selected native window and keeps p
   });
   await mountFileRoute(
     fileRouteTree(realmRoute, '/realms/$id'),
-    `/realms/${realmId}?node=boards&cursor=original%2Fwindow#realm-board-${selectedId}`,
+    `/realms/${realmId}?node=characters&cursor=original%2Fwindow#realm-character-${selectedId}`,
     nextClient,
   );
   await settle();
-  expect(calls.boards).toEqual([{ realmId, cursor: 'original/window', credentialMode: 'anonymous' }]);
+  expect(calls.characters).toEqual([
+    { realmId, category: 'characters', cursor: 'original/window', credentialMode: 'anonymous' },
+  ]);
   expect(calls.publications).toEqual([]);
-  expect(host.textContent).toContain('Selected board window');
-  expect(host.textContent).not.toContain('Original board');
-  expect(window.document.activeElement?.id).toBe(`realm-board-${selectedId}`);
-  const link = host.querySelector<HTMLAnchorElement>(`#realm-board-${selectedId} a`)!;
-  expect(new URL(link.href).searchParams.get('returnTo')).toBe(
-    `/en/realms/${realmId}?node=boards&cursor=original%2Fwindow#realm-board-${selectedId}`,
+  expect(host.textContent).toContain('Selected character window');
+  expect(host.textContent).not.toContain('Original character');
+  expect(window.document.activeElement?.id).toBe(`realm-character-${selectedId}`);
+  const link = host.querySelector<HTMLAnchorElement>(`#realm-character-${selectedId} a`)!;
+  expect(new URL(link.href).searchParams.get('via')).toBe(
+    `/en/realms/${realmId}?node=characters&cursor=original%2Fwindow#realm-character-${selectedId}`,
   );
+  expect(new URL(link.href).pathname.endsWith('/discussion')).toBe(true);
+  expect(host.querySelector('#realm-published-heading')).toBeNull();
+  await act(async () => {
+    await router!.navigate({ href: `/realms/${realmId}?view=publications` });
+  });
+  await settle();
+  expect(link.isConnected).toBe(false);
+  expect(host.querySelector('#realm-characters-heading')).toBeNull();
+  expect(host.textContent).toContain('Original publication');
   await act(async () => click(m.realm_publications_more()));
   await settle();
   expect(calls.publications).toEqual([{ realmId, cursor: 'publication-cursor-one', credentialMode: 'anonymous' }]);
-  expect(calls.boards).toHaveLength(1);
-  expect(host.textContent).toContain('Selected board window');
+  expect(calls.characters).toHaveLength(1);
+  expect(host.textContent).not.toContain('Selected character window');
   expect(host.textContent).toContain('Independent publication window');
   expect(
     new URL(host.querySelector<HTMLAnchorElement>(`#realm-publication-${id(72)} a`)!.href).searchParams.get('via'),
   ).toBe(`/en/realms/${realmId}?node=publications&cursor=publication-cursor-one#realm-publication-${id(72)}`);
 });
 
-test('replacement and removed carriers retire pending shelf return and detached links', async () => {
+test('a discussion-only Realm replacement retires pending shelf returns and detaches old links', async () => {
   const original = pageFor(address);
   await mount(<RealmPage page={original} />, { session: signedOut() });
-  const pending = deferred<ShelfPage<RealmBoard>>();
-  boardReader = async () => pending.promise;
-  const detached = host.querySelector<HTMLAnchorElement>(`#realm-board-${boardId} a`)!;
-  await act(async () => click(m.realm_boards_more()));
-  await repaint(<RealmPage page={pageFor(address, false)} />);
+  const pending = deferred<ShelfPage<PublishedSubject>>();
+  publicationReader = async () => pending.promise;
+  const detached = host.querySelector<HTMLAnchorElement>(`#realm-publication-${publishedId} a`)!;
+  await act(async () => click(m.realm_publications_more()));
+  expect(calls.publications).toEqual([{ realmId, cursor: 'publication-cursor-one', credentialMode: 'anonymous' }]);
+  const replacementId = id(74);
+  const replacement = {
+    ...realmHome(),
+    id: replacementId,
+    title: 'Discussion only',
+    continuity: realmContinuity(replacementId, null),
+    published: [],
+    publicationNext: null,
+  };
+  await repaint(<RealmPage page={{ realm: replacement }} />);
+  expect(host.textContent).toContain(replacement.title);
   expect(detached.isConnected).toBe(false);
-  expect(host.querySelector(`a[href*="${boardId}"]`)).toBeNull();
+  expect(host.querySelector(`a[href*="${publishedId}"]`)).toBeNull();
   await act(async () =>
-    pending.resolve({ kind: 'page', items: [board(id(73), 'Retired return')], next: null, unavailable: 0 }),
+    pending.resolve({ kind: 'page', items: [publication(id(73), 'Retired return')], next: null, unavailable: 0 }),
   );
   expect(host.textContent).not.toContain('Retired return');
-  expect(host.querySelector('#realm-boards-heading')).toBeNull();
+  expect(host.querySelector('#realm-published-heading')).toBeNull();
   await repaint(<RealmPage page={pageFor(address)} />);
-  expect(host.textContent).toContain('Original board');
+  expect(host.textContent).toContain('Original publication');
   expect(host.textContent).not.toContain('Retired return');
 });
 
@@ -1463,12 +1492,16 @@ test('the Community visit consumes supplied reading and navigation capabilities 
     reading: () => ({
       requireReaderOrigin: false,
       transport: {
-        boards: async ({ cursor }) => {
-          supplied.push({ shelf: 'boards', ...(cursor ? { cursor } : {}) });
-          return { kind: 'page', items: [], next: 'sparse-next', unavailable: 0 };
-        },
-        publications: async ({ cursor }) => {
-          supplied.push({ shelf: 'publications', ...(cursor ? { cursor } : {}) });
+        publications: async ({ category, cursor }) => {
+          supplied.push({ shelf: category ?? 'publications', ...(cursor ? { cursor } : {}) });
+          if (category)
+            return {
+              kind: 'page',
+              category: { key: category, id: id(7) },
+              items: cursor ? [] : [character()],
+              next: cursor ? 'sparse-next' : 'character-cursor-one',
+              unavailable: 0,
+            };
           return {
             kind: 'page',
             items: [publication(id(91), 'First supplied work'), publication(id(90), 'Second supplied work')],
@@ -1490,25 +1523,30 @@ test('the Community visit consumes supplied reading and navigation capabilities 
     ResourceAccess: () => null,
     Departure: ({ children }) => children,
   };
+  const realm = pageFor(address).realm;
   await mount(
-    <CapabilityShelf application={application} realm={realmHome()} returnTo={`/en/realms/by-address/${address}`} />,
-    {
-      session: signedOut(),
-    },
+    <>
+      <RealmCharacters application={application} realm={realm} returnTo={application.href} onReadingChange={() => {}} />
+      <CapabilityShelf application={application} realm={realm} returnTo={application.href} />
+    </>,
+    { session: signedOut() },
   );
-  expect(supplied).toEqual([]);
-  await act(async () => click(m.realm_boards_more()));
   await settle();
-  expect(supplied).toEqual([{ shelf: 'boards', cursor: 'board-cursor-one' }]);
-  expect(host.textContent).toContain('Original board');
+  expect(supplied).toEqual([{ shelf: 'characters' }]);
+  await act(async () => click(m.inbox_load_more()));
+  await settle();
+  expect(supplied).toEqual([{ shelf: 'characters' }, { shelf: 'characters', cursor: 'character-cursor-one' }]);
+  expect(handedOff).toContain(`/en/realms/by-address/${address}?node=characters#realm-character-${characterId}`);
+  expect(host.textContent).toContain('Original character');
   expect(host.querySelector('#realm-published-heading')).not.toBeNull();
   await act(async () => click(m.realm_publications_more()));
   await settle();
   expect(supplied).toEqual([
-    { shelf: 'boards', cursor: 'board-cursor-one' },
+    { shelf: 'characters' },
+    { shelf: 'characters', cursor: 'character-cursor-one' },
     { shelf: 'publications', cursor: 'publication-cursor-one' },
   ]);
-  expect(calls.boards).toEqual([]);
+  expect(calls.characters).toEqual([]);
   expect(calls.publications).toEqual([]);
   const works = [...host.querySelectorAll<HTMLElement>('[id^="realm-publication-"]')];
   expect(works.map((node) => node.id)).toEqual([

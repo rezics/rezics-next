@@ -16,10 +16,12 @@ function ChangesStory({
   scenario = 'ready',
   limited = false,
   detailLoading = false,
+  timeline = false,
 }: {
   scenario?: ChangesScenario;
   limited?: boolean;
   detailLoading?: boolean;
+  timeline?: boolean;
 }) {
   const locale = getLocale();
   const fixture = useMemo(
@@ -32,10 +34,10 @@ function ChangesStory({
               detail: {
                 id: input.id,
                 revision: input.revision,
-                ...(input.revision !== 2 && !limited
+                ...(input.revision === 5 && !limited
                   ? { propertyLabel: pageText(sourceDefinitions.properties['schema:datePublished']?.labels, locale) }
                   : {}),
-                summary: limited
+                summary: limited || (input.revision !== 5 && input.revision !== 2)
                   ? { kind: 'limited' }
                   : input.revision === 2
                     ? {
@@ -61,6 +63,20 @@ function ChangesStory({
       list: async (...args: Parameters<typeof fixture.transport.list>) => {
         const result = await fixture.transport.list(...args);
         if (result.kind !== 'ready') fixture.recover();
+        // Supply a mixed final window after the fixture's empty continuation.
+        if (timeline && result.kind === 'ready' && result.page.next === null && result.page.revisions.length) {
+          return {
+            ...result,
+            page: {
+              ...result.page,
+              revisions: [
+                { revision: 3, kind: 'reject' },
+                ...result.page.revisions,
+                { revision: 1, kind: 'adopt' },
+              ],
+            },
+          };
+        }
         return result;
       },
       detail: async (...args: Parameters<typeof fixture.transport.detail>) => {
@@ -69,13 +85,13 @@ function ChangesStory({
         return result;
       },
     }),
-    [fixture],
+    [fixture, timeline],
   );
   return (
     <PatternStory path={`${pagePaths.subject}/changes`} visitor="Signed Out">
       <AppShell>
         <SubjectChanges
-          key={`${locale}:${scenario}:${limited}:${detailLoading}`}
+          key={`${locale}:${scenario}:${limited}:${detailLoading}:${timeline}`}
           locale={locale}
           transport={transport}
           currentHref={`/${locale}/subjects/${fixture.id}`}
@@ -103,6 +119,61 @@ const select = async (canvasElement: HTMLElement, revision: number) => {
   return canvas;
 };
 export const Revisions: Story = {};
+export const FilterLoadedHistory: Story = {
+  args: { timeline: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const region = await canvas.findByRole('region', { name: m.changes_revisions() });
+    const history = within(region);
+    const controls = within(history.getByRole('toolbar', { name: m.wikitimeline_filter() }));
+    const adoptions = controls.getByRole('checkbox', { name: m.changes_adoptions_only() });
+    const proposals = controls.getByRole('button', { name: m.wikitimeline_proposals() });
+    const reviews = controls.getByRole('button', { name: m.wikitimeline_reviews() });
+    const more = () => history.getByRole('button', { name: m.changes_more() });
+    const selected = m.changes_revision({ revision: '5' });
+    const forward = region.matches(':dir(rtl)') ? '{ArrowLeft}' : '{ArrowRight}';
+    adoptions.focus();
+    await userEvent.keyboard(forward);
+    expect(proposals).toHaveFocus();
+    await userEvent.keyboard(' ');
+    expect(proposals).toHaveAttribute('aria-pressed', 'true');
+    expect(history.getAllByRole('listitem')).toHaveLength(1);
+    const proposal = history.getByRole('button', { name: (name: string) => name.includes(selected) });
+    proposal.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(await history.findByText(m.changes_proposal_detail())).toBeVisible();
+    expect(history.getByRole('heading', { name: selected })).toHaveFocus();
+
+    await userEvent.click(adoptions);
+    expect(history.queryByRole('region', { name: selected })).toBeNull();
+    expect(history.getByText(m.changes_adoptions_empty_page())).toBeVisible();
+    expect(history.queryByText(m.changes_empty())).toBeNull();
+    more().focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(region.querySelector('[data-changes-focus="batch"]')).toHaveFocus());
+    expect(history.queryByRole('listitem')).toBeNull();
+    expect(more()).toBeEnabled();
+
+    await userEvent.click(reviews);
+    expect(adoptions).not.toBeChecked();
+    expect(history.getByText(m.changes_acceptance())).toBeVisible();
+    more().focus();
+    await userEvent.keyboard('{Enter}');
+    const rejection = await history.findByText(m.changes_rejection());
+    expect(rejection.closest('li')?.querySelector('[data-changes-focus="batch"]')).toHaveFocus();
+    expect(history.getAllByRole('listitem')).toHaveLength(2);
+    expect(history.queryByRole('button', { name: m.changes_more() })).toBeNull();
+    await userEvent.click(adoptions);
+    expect(history.getAllByRole('listitem')).toHaveLength(1);
+    expect(history.getByText(m.changes_adoption())).toBeVisible();
+    history.getByRole('button', { name: m.wikitimeline_reset() }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(adoptions).toHaveFocus();
+    expect(history.getAllByRole('listitem')).toHaveLength(5);
+    expect(history.getByRole('region', { name: selected })).toBeVisible();
+    expect(region.scrollWidth).toBeLessThanOrEqual(region.clientWidth + 1);
+  },
+};
 export const ContinueAndExplain: Story = {
   parameters: {
     docs: {
@@ -289,11 +360,20 @@ export const CurrentReading: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const current = within(canvas.getByRole('region', { name: m.changes_current() }));
+    const current = within(await canvas.findByRole('region', { name: m.changes_current() }));
     await expect(current.getByText(m.context_accepted())).toBeVisible();
     await expect(current.getByText(m.context_selected())).toBeVisible();
     await expect(current.getByText(new RegExp(m.candidate_rank_preferred()))).toBeVisible();
     expect(canvas.queryByText(m.changes_current_notice())).toBeNull();
+    const history = within(canvas.getByRole('region', { name: m.changes_revisions() }));
+    await userEvent.click(history.getByRole('button', { name: m.wikitimeline_reviews() }));
+    expect(history.getByText(m.wikitimeline_empty())).toBeVisible();
+    expect(history.queryByText(m.changes_empty())).toBeNull();
+    expect(history.queryByRole('region', { name: m.changes_current() })).toBeNull();
+    await userEvent.click(history.getByRole('button', { name: m.wikitimeline_proposals() }));
+    expect(history.getByText(m.changes_proposal())).toBeVisible();
+    expect(history.getByText(m.context_accepted())).toBeVisible();
+    expect(history.getByText(m.context_selected())).toBeVisible();
   },
 };
 

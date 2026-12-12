@@ -14,6 +14,7 @@ import type { SavedWriting } from '../local-writing-draft';
 import { threadHref } from '../thread-href';
 import { OwnDraftEditor } from './editor';
 import { OwnDraftBodyPreview } from './body-preview';
+import { DraftFinder, matchingDrafts } from './finder';
 import {
   admittedOwnDraftAction,
   documentForInspection,
@@ -42,7 +43,13 @@ type PageState =
   | { state: 'loading' }
   | { state: 'changed' }
   | { state: 'unavailable' | 'denied' | 'concealed' | 'stale'; target: OwnDraftCoordinate; movement: OwnDraftMovement }
-  | { state: 'ready' | 'preparing'; coordinate: OwnDraftCoordinate; page: OwnDraftPageData; index: OwnDraftIndex };
+  | {
+      state: 'ready' | 'preparing';
+      coordinate: OwnDraftCoordinate;
+      page: OwnDraftPageData;
+      index: OwnDraftIndex;
+      query: string;
+    };
 
 type SelectionState =
   | { identityKey: string; entry: OwnDraftEntry; state: 'loading' }
@@ -144,12 +151,12 @@ function DraftQueueRow({
 }) {
   const studio = entry.kind === 'discussion' && entry.documentKind === 'opening' && entry.id === entry.firstPostId;
   return (
-    <li className="grid min-w-0 items-center gap-3 py-5 wrap-anywhere md:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)] md:gap-6">
+    <li className="grid min-w-0 grid-cols-1 items-center gap-3 py-5 wrap-anywhere md:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)] md:gap-6">
       <div className="min-w-0 space-y-1.5">
         <DraftDestination entry={entry} locale={locale} />
-        <h2 id={`${openerId}-title`} className="text-lg leading-snug font-semibold tracking-tight">
+        <h2 id={`${openerId}-title`} className="min-w-0 text-lg leading-snug font-semibold tracking-tight">
           <a
-            className="line-clamp-3 underline-offset-4 hover:underline focus-visible:underline"
+            className="line-clamp-3 max-w-full wrap-anywhere whitespace-normal underline-offset-4 hover:underline focus-visible:line-clamp-none focus-visible:underline"
             href={localizeHref(threadHref({ id: entry.threadId, title: entry.title }), { locale })}
           >
             {entry.title ?? m.own_drafts_no_title({}, { locale })}
@@ -541,7 +548,7 @@ function BoundOwnDraftsPage({
       const admittedCoordinates = moveOwnDraftCoordinates(coordinatesRef.current, operation.movement, operation.target);
       coordinatesRef.current = admittedCoordinates;
       setCoordinates(admittedCoordinates);
-      setPageState({ state: result.state, coordinate: operation.target, page: result, index });
+      setPageState({ state: result.state, coordinate: operation.target, page: result, index, query: '' });
       clearFocusHandoff(operation.id, true);
     };
     void read().finally(finish);
@@ -1360,14 +1367,37 @@ function BoundOwnDraftsPage({
     );
   }
 
+  const inventory = page?.state === 'ready' || page?.state === 'preparing' ? page : null;
+  const rows = inventory ? matchingDrafts(inventory.index.rows, inventory.query, locale) : [];
   return (
     <div className={frame} aria-busy={Boolean(!page || operation)}>
-      <h1 ref={inventoryHeading} tabIndex={-1} className={heading}>
-        {m.own_drafts_title({}, { locale })}
-      </h1>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-        {m.rw_drafts_queue_hint({}, { locale })}
-      </p>
+      <header className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-8">
+        <div className="min-w-0 space-y-2">
+          <h1 ref={inventoryHeading} tabIndex={-1} className={heading}>
+            {m.own_drafts_title({}, { locale })}
+          </h1>
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+            {m.rw_drafts_queue_hint({}, { locale })}
+          </p>
+        </div>
+        {inventory && inventory.index.rows.length > 0 ? (
+          <DraftFinder
+            locale={locale}
+            query={inventory.query}
+            onChange={(query) => {
+              if (!current()) return;
+              setPageState((previous) =>
+                previous && 'index' in previous && previous.index === inventory.index ? { ...previous, query } : previous,
+              );
+            }}
+            onFirstMatch={() => {
+              if (operationRef.current || !current()) return;
+              const first = rows.find((entry) => admittedOwnDraftAction(entry, identity.accountId, 'resume'));
+              if (first) document.getElementById(`${controlId}-${first.id}`)?.focus();
+            }}
+          />
+        ) : null}
+      </header>
       {eraseRecovery}
       {feedback}
       {!page || page.state === 'loading' ? (
@@ -1405,13 +1435,18 @@ function BoundOwnDraftsPage({
           {page.index.rows.length === 0 && page.page.next === null && page.state === 'ready' ? (
             <p>{m.own_drafts_empty({}, { locale })}</p>
           ) : null}
-          {page.index.rows.length ? (
+          {page.index.rows.length > 0 && rows.length === 0 ? (
+            <p role="status" className="border-y border-border py-6 text-sm text-muted-foreground">
+              {m.rwdraftfind_no_match({}, { locale })}
+            </p>
+          ) : null}
+          {rows.length ? (
             <ol
               role="list"
               className="divide-y divide-border border-y border-border"
               aria-label={m.own_drafts_title({}, { locale })}
             >
-              {page.index.rows.map((entry) => (
+              {rows.map((entry) => (
                 <DraftQueueRow
                   key={entry.id}
                   entry={entry}

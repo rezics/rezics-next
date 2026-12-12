@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { CollectionReadingToolbar } from './collection-reading-toolbar';
 import { CollectionFilteredActions } from './collection-filtered-actions';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -27,7 +28,7 @@ import { SavedQueryPublicationAction, savedQueryPublicationActionClassName } fro
 import { publicationHref } from './collection-publication-link';
 import { useOperationAdmission } from '../kernel/exposure';
 import { BuiltinCollectionMetadata } from './builtin-collection-metadata';
-import { SavedFilterReviewEntry, SavedFilterReviewScopeBoundary } from './saved-filter-review';
+import { SavedFilterReviewEntry } from './saved-filter-review';
 import type { ManagedSavedQuery } from './saved-query-management/controller';
 import type { QueryKey } from '@tanstack/react-query';
 import type { RulePage } from './collection-rule-read';
@@ -384,20 +385,18 @@ function DynamicCollectionPageLifetime({
             savedQueryResultsAddress(locale, current.id, resultCursor, search, { layout: next, returnTo })
           }
         >
-          <SavedFilterReviewScopeBoundary key={observation} scope={reviewScope}>
-            {current.filterProperties && current.filterParams ? (
-              <CollectionFilters
-                id={current.id}
-                type={current.filterType}
-                properties={current.filterProperties}
-                params={current.filterParams}
-                {...(current.filterReleaseKey ? { filterReleaseKey: current.filterReleaseKey } : {})}
-                viewerKey={viewerId ?? 'anonymous'}
-              />
-            ) : (
-              <SavedFilterReviewEntry />
-            )}
-          </SavedFilterReviewScopeBoundary>
+          {current.filterProperties && current.filterParams ? (
+            <CollectionFilters
+              key={observation}
+              inspectType={!!reviewScope}
+              id={current.id}
+              type={current.filterType}
+              properties={current.filterProperties}
+              params={current.filterParams}
+              {...(current.filterReleaseKey ? { filterReleaseKey: current.filterReleaseKey } : {})}
+              viewerKey={viewerId ?? 'anonymous'}
+            />
+          ) : null}
         </CollectionReadingToolbar>
         <CollectionFilterFeedback
           id={current.id}
@@ -542,13 +541,18 @@ function DynamicCollectionPageLifetime({
           }}
         />
         {reviewScope ? (
-          <DynamicRuleResultsReview
-            page={current}
-            pageObservation={observation}
-            viewerId={reviewScope.viewerId}
-            editResultsHref={reviewScope.editResultsHref}
-            {...(propsReadRule === undefined ? {} : { read: propsReadRule })}
-          />
+          <NativeDisclosure label={m.library_rule_results_heading()} data-saved-query-review="">
+            <div className="flex min-w-0 flex-wrap items-start gap-3">
+              <SavedFilterReviewEntry key={observation} scope={reviewScope} />
+              <DynamicRuleResultsReview
+                page={current}
+                pageObservation={observation}
+                viewerId={reviewScope.viewerId}
+                editResultsHref={reviewScope.editResultsHref}
+                {...(propsReadRule === undefined ? {} : { read: propsReadRule })}
+              />
+            </div>
+          </NativeDisclosure>
         ) : null}
         <CollectionReadingTools
           actions={

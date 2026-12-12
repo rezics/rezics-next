@@ -35,6 +35,14 @@ for (const [key, value] of Object.entries({
   HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLInputElement: window.HTMLInputElement,
+  HTMLFormElement: window.HTMLFormElement,
+  Document: window.Document,
+  DocumentFragment: window.DocumentFragment,
+  ShadowRoot: window.ShadowRoot,
+  ResizeObserver: window.ResizeObserver,
+  KeyboardEvent: window.KeyboardEvent,
+  PointerEvent: window.PointerEvent,
+  matchMedia: window.matchMedia.bind(window),
   Element: window.Element,
   MouseEvent: window.MouseEvent,
   Event: window.Event,
@@ -336,12 +344,21 @@ async function setInputValue(input: HTMLInputElement, value: string) {
   });
 }
 
-async function setSelectValue(select: HTMLSelectElement, value: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')!.set!.call(select, value);
-    select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    await Promise.resolve();
-  });
+async function chooseScoreUnits(row: HTMLElement, value: string) {
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const user = userEvent.setup({ document });
+  const trigger = row.querySelector<HTMLElement>('[role="combobox"][id$="-units"]')!;
+  await act(async () => user.click(trigger));
+  await settle();
+  const list = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+  const option = [...list.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (item) => item.textContent?.trim() === value,
+  );
+  expect(option).toBeDefined();
+  await act(async () => user.click(option!));
+  await settle();
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  expect(trigger.textContent?.trim()).toBe(value);
 }
 
 async function mount(port: MalImportPort, current = visit()) {
@@ -873,13 +890,16 @@ test('adopt and clear use separate consent, exact retry, guarded partial results
   };
   const client = await mountObserved(port, 'mal-score-owner', 'mal-score-csrf');
   await uploadXml('<myanimelist><manga/><anime/></myanimelist>');
+  const scoreDetails = button(m.library_mal_read_question())!.closest('details')!;
+  await act(async () => scoreDetails.querySelector('summary')!.click());
+  expect(scoreDetails.open).toBe(true);
   await click(m.library_mal_read_question());
   expect(questionReads).toBe(1);
   expect(pageReads).toBe(1);
   await clickWithin(malRow(0), m.library_mal_read_current_vote());
   expect(voteReads).toEqual([{ targetId: subject, questionId }]);
   await clickControlWithin(malRow(0), m.library_mal_score_adopt());
-  await setSelectValue(malRow(0).querySelector('select') as HTMLSelectElement, '16');
+  await chooseScoreUnits(malRow(0), '16');
   await clickControlWithin(malRow(0), m.library_mal_score_replace());
   await clickWithin(malRow(0), m.library_mal_save_review());
   expect(host.textContent).toContain(m.library_mal_score_review_stale());
@@ -889,7 +909,7 @@ test('adopt and clear use separate consent, exact retry, guarded partial results
   await clickWithin(malRow(0), m.library_mal_read_current_vote());
   expect(voteReads[1]).toEqual({ targetId: thirdSubject, questionId });
   await clickControlWithin(malRow(0), m.library_mal_score_adopt());
-  await setSelectValue(malRow(0).querySelector('select') as HTMLSelectElement, '16');
+  await chooseScoreUnits(malRow(0), '16');
   await clickControlWithin(malRow(0), m.library_mal_score_replace());
   await clickWithin(malRow(0), m.library_mal_save_review());
   await clickControlWithin(malRow(1), m.library_mal_score_clear());
@@ -1152,15 +1172,20 @@ test('retained upload reopens private native evidence and results without a seco
     },
     source: async () => ({ kind: 'source', xml: '<myanimelist><my_tags>A &amp; B</my_tags></myanimelist>' }),
   });
-  const input = host.querySelector('input[autocomplete=off]') as HTMLInputElement;
-  input.value = id;
-  await act(() => input.form!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+  const retained = [...host.querySelectorAll('summary')].find(
+    (summary) => summary.textContent?.trim() === m.library_import_retained(),
+  )!;
+  await act(async () => retained.click());
+  const input = retained.closest('details')!.querySelector<HTMLInputElement>('input[autocomplete="off"]')!;
+  await setInputValue(input, id);
+  expect(button(m.library_mal_label_reopen())?.disabled).toBe(false);
+  await act(async () => button(m.library_mal_label_reopen())!.click());
   await settle();
   expect(opened).toEqual([id]);
   expect(assignmentReads).toBe(0);
   await click(m.library_mal_label_results());
   expect(assignmentReads).toBe(0);
-  expect(host.textContent).toContain('accepted');
+  expect(host.textContent).toContain(m.library_mal_label_result_accepted());
   expect(host.textContent).toContain(subject);
   await click(m.library_anilist_labels_read());
   expect(assignmentReads).toBe(1);
@@ -1302,10 +1327,14 @@ test('MAL retains eight observed predecessors, rereads sparse pages and confirms
   expect(f.reads.at(-1)?.after).toBe(0);
   expect(button(m.library_import_first_page())?.disabled).toBe(true);
   expect(button(m.library_mal_continue_confirm())?.disabled).toBe(false);
-  expect(malRow(0).querySelector('[id$="-status"]')?.getAttribute('aria-checked')).toBe('false');
-  const status = host.querySelector('[data-mal-stage="review"] p[tabindex="-1"]');
+  const statusField = malRow(0).querySelector('[id$="-status"]')!.closest('[data-slot="field"]')!;
+  expect(statusField.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(false);
+  expect(statusField.querySelector('[role="checkbox"]')?.getAttribute('aria-checked')).toBe('false');
+  const status = host.querySelector('[data-mal-stage="review"] [data-import-review-status]');
+  expect(status?.getAttribute('tabindex')).toBe('-1');
   expect(document.activeElement).toBe(status);
-  const navigation = host.querySelector('nav[aria-label]')!;
+  const navigation = host.querySelector('[data-mal-stage="review"] nav[aria-label]')!;
+  expect(navigation.getAttribute('aria-label')).toBe(m.library_import_page_navigation());
   expect([...navigation.querySelectorAll('button')].map((item) => item.textContent)).toEqual([
     m.library_import_first_page(),
     m.library_import_previous_page(),

@@ -6,6 +6,7 @@ import { notificationRecoveryTransport, settingsPreferencePage } from '../../../
 import { m } from '../../../paraglide/messages.js';
 import { NotificationsCard } from '../../../settings/notifications';
 import type { NotificationEditorIO } from '../../../settings/notification-recovery';
+import type { NotificationPreferenceKind } from '../../../settings/notification-target';
 import { PageStory, pageReady } from '../../page';
 import { selectSettingsCategory } from '../settings/category-navigation';
 
@@ -22,8 +23,10 @@ type Story = StoryObj;
 
 function Example({
   scenario = 'saved',
+  focusKind,
 }: {
   scenario?: 'saved' | 'lost' | 'stale' | 'unavailable' | 'refused' | 'delayed';
+  focusKind?: NotificationPreferenceKind;
 }) {
   const [version, setVersion] = useState(recording.version);
   const [io] = useState<NotificationEditorIO>(() => {
@@ -102,6 +105,7 @@ function Example({
         version={version}
         csrfToken="story-token"
         action="/en/settings"
+        focusKind={focusKind}
         onVersionChange={setVersion}
         io={io}
       />
@@ -171,35 +175,69 @@ export const StaleChoicesReviewed: Story = {
   },
 };
 export const RecoveryReadUnavailable: Story = {
-  render: () => <Example scenario="unavailable" />,
+  render: () => <Example scenario="unavailable" focusKind="reply" />,
   play: async ({ canvasElement }) => {
     const view = await toggle(canvasElement);
-    await userEvent.click(await view.findByRole('button', { name: m.settings_notifications_retry_original() }));
     await view.findByText(m.settings_notifications_uncertain_title());
+    await userEvent.click(await view.findByRole('button', { name: m.settings_notifications_retry_original() }));
+    await view.findByText(m.settings_notifications_read_failed());
+    await view.findByText(m.settings_notifications_confirmed_text());
+    await expect(view.queryByRole('button', { name: m.settings_notifications_retry_original() })).toBeNull();
+    await view.findByText(m.settingsloc_unknown());
+    await expect(view.queryByText(m.settingsloc_confirmed({ state: m.settings_notifications_on() }))).toBeNull();
     await expect(view.queryByText(m.settings_saved())).toBeNull();
     await expect(view.getByRole('button', { name: m.settings_notifications_restore() })).toBeDisabled();
   },
 };
 export const Refused: Story = {
-  render: () => <Example scenario="refused" />,
+  render: () => <Example scenario="refused" focusKind="thread_watch" />,
   play: async ({ canvasElement }) => {
-    const view = await toggle(canvasElement);
+    const view = within(canvasElement);
+    const name = m.settings_notification_thread_watch();
+    const watch = await view.findByRole('switch', { name });
+    await waitFor(() => expect(watch).toHaveFocus());
+    await expect(watch).toBeChecked();
+    await view.findByText(m.settingsloc_back());
+    await userEvent.keyboard('[Space]');
     await view.findByText(m.settings_failed_title());
     await expect(view.queryByText(m.settings_saved())).toBeNull();
+    const row = view.getByRole('form', { name });
+    await waitFor(() => expect(row).toHaveFocus());
+    await expect(watch.matches(':disabled, [aria-disabled="true"]')).toBe(true);
+    await expect(watch).not.toBeChecked();
+    await within(row).findByText(m.settingsloc_confirmed({ state: m.settings_notifications_on() }));
+    await within(row).findByText(m.settingsloc_draft({ state: m.settings_notifications_off() }));
+    await userEvent.tab();
+    await expect(view.getByRole('button', { name: m.settingsloc_details() })).toHaveFocus();
+    await userEvent.keyboard('[Enter]');
+    await expect(view.getByRole('alert')).toHaveFocus();
+    await userEvent.tab();
+    await expect(view.getByRole('button', { name: m.settings_reload() })).toHaveFocus();
+    await userEvent.keyboard('[Enter]');
+    await view.findByText(m.settings_notifications_review_title());
+    await userEvent.click(view.getByRole('button', { name: m.settings_notifications_use_current() }));
+    await waitFor(() => expect(watch).toHaveFocus());
+    await expect(watch).toBeChecked();
+    await expect(view.queryByRole('button', { name: m.settingsloc_details() })).toBeNull();
     await expect(view.getByRole('switch', { name: m.settings_notification_reply() })).toBeChecked();
   },
 };
 export const NativeRetryDelay: Story = {
   globals: {},
-  render: () => <Example scenario="delayed" />,
+  render: () => <Example scenario="delayed" focusKind="reply" />,
   play: async ({ canvasElement }) => {
     const view = await toggle(canvasElement);
     await view.findByText(m.settings_retry_wait());
     await view.findByText(m.settings_failed_title());
-    await expect(view.getByRole('switch', { name: m.settings_notification_reply() })).toBeChecked();
-    for (const control of view.getAllByRole('switch')) await expect(control).toBeDisabled();
+    await view.findByText(m.settingsloc_confirmed({ state: m.settings_notifications_on() }));
+    await view.findByText(m.settingsloc_draft({ state: m.settings_notifications_off() }));
+    await expect(view.getByRole('switch', { name: m.settings_notification_reply() })).not.toBeChecked();
+    for (const control of view.getAllByRole('switch')) {
+      await expect(control.matches(':disabled, [aria-disabled="true"]')).toBe(true);
+    }
     await expect(view.getByRole('button', { name: m.settings_notifications_restore() })).toBeDisabled();
-    await expect(view.getByRole('button', { name: m.settings_reload() })).toBeDisabled();
+    // A command delay does not block a separate read of current settings.
+    await expect(view.getByRole('button', { name: m.settings_reload() })).toBeEnabled();
     await expect(view.queryByText(m.settings_saved())).toBeNull();
     await view.findByText(m.settings_notifications_mandatory());
   },

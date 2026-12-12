@@ -133,6 +133,7 @@ export function CollectionFilters({
   params,
   filterReleaseKey,
   viewerKey = 'anonymous',
+  inspectType = false,
   navigateReading,
   facetLoader,
 }: {
@@ -142,6 +143,7 @@ export function CollectionFilters({
   params: CollectionFilterParams;
   filterReleaseKey?: string;
   viewerKey?: string;
+  inspectType?: boolean;
   navigateReading?: ((href: string) => void) | undefined;
   facetLoader?: CollectionFacetLoader;
 }) {
@@ -519,7 +521,7 @@ export function CollectionFilters({
           </Exposure>
         ) : null}
       </div>
-      <CollectionFilterAddressState id={id} type={type} params={params} search={search} />
+      <CollectionFilterAddressState id={id} type={type} params={params} search={search} inspectType={inspectType} />
     </section>
   );
 }

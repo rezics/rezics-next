@@ -297,7 +297,7 @@ function OfferCommands({
   }
   if (observed.state !== 'active' && !result) return null;
   return (
-    <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+    <>
       <Button
         ref={managementTrigger}
         type="button"
@@ -326,7 +326,7 @@ function OfferCommands({
           release(observed.id);
         }}
       />
-      <div id={controlsId} hidden={!expanded} className="min-w-0 space-y-4">
+      <div id={controlsId} hidden={!expanded} className="w-full min-w-0 space-y-4 [overflow-wrap:anywhere]">
         {keepOpen && (
           <p id={`${controlsId}-retained`} className="text-sm leading-relaxed text-muted-foreground">
             {m.creator_offer_controls_retained()}
@@ -409,7 +409,7 @@ function OfferCommands({
           </Button>
         )}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -439,6 +439,7 @@ export function CreatorOffersPage({
   refreshing?: boolean;
 }) {
   const messageOptions = { locale: locale as Locale };
+  const revisionPrefix = useId();
   const memory = useCreatorIntent<Record<string, CreatorOffer>>(guard ?? creatorPreviewGuard, 'offer-rows');
   const [retained, setRetained] = useState(memory.value ?? {});
   function retain(offer: CreatorOffer) {
@@ -556,8 +557,12 @@ export function CreatorOffersPage({
                                 ? { href: `/${locale}/offers/${offer.id}` }
                                 : {})}
                               forceOverlay={reading.selected(offer)}
-                              className="py-5 [&_h2]:line-clamp-3 [&_h2]:wrap-anywhere"
-                              context={m.creator_inspect_row_basis({ revision: offer.revision })}
+                              className="py-5 [&_h2]:line-clamp-3 [&_h2]:wrap-anywhere [&_[data-content-item-slot=actions]]:basis-full [&_[data-content-item-slot=trailing]]:basis-full"
+                              context={
+                                <span id={`${revisionPrefix}-${offer.id}`}>
+                                  {m.creator_inspect_row_basis({ revision: offer.revision })}
+                                </span>
+                              }
                               metadata={
                                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
                                   <p className="text-base font-semibold text-foreground tabular-nums">
@@ -587,6 +592,26 @@ export function CreatorOffersPage({
                               }
                               preview={<CreatorOfferRowOverview offer={offer} />}
                               actions={
+                                <div
+                                  role="group"
+                                  aria-label={offer.title}
+                                  aria-describedby={`${revisionPrefix}-${offer.id}`}
+                                  className="flex w-full min-w-0 flex-wrap items-stretch gap-2 [&>button]:min-h-11 [&>button]:min-w-0 [&>button]:flex-[1_1_9rem] sm:[&>button]:min-h-10 [&>section]:basis-full"
+                                >
+                                  <CreatorOfferInspectionTrigger offer={offer} reading={reading} />
+                                  {retained[offer.id] && (
+                                    <RetainedOfferObservation
+                                      observed={offer}
+                                      received={page.offers.find((current) => current.id === offer.id)}
+                                      locale={locale}
+                                    />
+                                  )}
+                                  {data && (
+                                    <OwnedOfferControls offer={offer} data={data} locale={locale} guard={guard} />
+                                  )}
+                                </div>
+                              }
+                              trailing={
                                 <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 [&_details[open]]:basis-full">
                                   <CreatorOfferWorkspaceDisclosure title={m.commerce_full_title()}>
                                     <p className="break-words text-sm [overflow-wrap:anywhere]">{offer.title}</p>
@@ -615,22 +640,7 @@ export function CreatorOffersPage({
                                       )}
                                     </dl>
                                   </CreatorOfferWorkspaceDisclosure>
-                                  <CreatorOfferInspectionTrigger offer={offer} reading={reading} />
-                                  {retained[offer.id] && (
-                                    <RetainedOfferObservation
-                                      observed={offer}
-                                      received={page.offers.find((current) => current.id === offer.id)}
-                                      locale={locale}
-                                    />
-                                  )}
                                 </div>
-                              }
-                              trailing={
-                                data && (
-                                  <div className="w-full min-w-0">
-                                    <OwnedOfferControls offer={offer} data={data} locale={locale} guard={guard} />
-                                  </div>
-                                )
                               }
                             />
                           ))}

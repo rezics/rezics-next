@@ -131,7 +131,12 @@ test('Creator Offer shared items preserve admitted destinations independent cont
             ],
       );
       if (index === 0) expect(heading.textContent).toBe(originalRows[2]!.querySelector('h2')!.textContent);
-      const details = row.querySelectorAll('[data-content-item-slot="actions"] details');
+      const actions = row.querySelector('[data-content-item-slot="actions"] [role="group"]')!;
+      expect(actions.getAttribute('aria-label')).toBe(offer.title);
+      expect(document.getElementById(actions.getAttribute('aria-describedby')!)?.textContent).toBe(
+        m.creator_inspect_row_basis({ revision: offer.revision }),
+      );
+      const details = row.querySelectorAll('[data-content-item-slot="trailing"] details');
       expect(details).toHaveLength(2);
       const identity = details[1]!;
       const identitySummary = identity.querySelector('summary')!;
@@ -156,32 +161,36 @@ test('Creator Offer shared items preserve admitted destinations independent cont
     expect(rows()[0]!.querySelector('h2')?.textContent).toBe(first.title);
     await show();
     const row = originalRows[0]!;
-    const summary = row.querySelector<HTMLElement>('[data-content-item-slot="actions"] summary')!;
+    const summary = row.querySelector<HTMLElement>('[data-content-item-slot="trailing"] summary')!;
     const price = row.querySelector<HTMLInputElement>('input[name="price"]')!;
-    expect(summary.closest('[data-content-item-slot="actions"][data-slot="list-row-control"]')).not.toBeNull();
-    expect(price.closest('[data-content-item-slot="trailing"][data-slot="list-row-control"]')).not.toBeNull();
+    expect(summary.closest('[data-content-item-slot="trailing"][data-slot="list-row-control"]')).not.toBeNull();
+    expect(price.closest('[data-content-item-slot="actions"][data-slot="list-row-control"]')).not.toBeNull();
     expect(summary.classList.contains('min-h-11')).toBe(true);
     expect(price.classList.contains('min-h-11')).toBe(true);
     row.querySelector('a')!.focus();
     await act(async () => user.tab());
     expect(document.activeElement).toBe(row.querySelector('[data-content-item-slot="preview"] summary'));
     await act(async () => user.tab());
+    expect(document.activeElement).toBe(button(row, m.creator_inspect_open()));
+    await act(async () => user.tab());
+    const management = button(row, m.creator_offer_controls_manage());
+    expect(document.activeElement).toBe(management);
+    await act(async () => user.tab());
     expect(document.activeElement).toBe(summary);
     await act(async () => user.click(summary));
-    expect(row.querySelector('[data-content-item-slot="actions"] details')?.open).toBe(true);
-    expect(row.querySelector('[data-content-item-slot="actions"] details p')?.textContent).toBe(first.title);
+    expect(row.querySelector('[data-content-item-slot="trailing"] details')?.open).toBe(true);
+    expect(row.querySelector('[data-content-item-slot="trailing"] details p')?.textContent).toBe(first.title);
     await act(async () => user.tab());
-    const identitySummary = row.querySelectorAll('[data-content-item-slot="actions"] summary')[1]!;
+    const identitySummary = row.querySelectorAll('[data-content-item-slot="trailing"] summary')[1]!;
     expect(document.activeElement).toBe(identitySummary);
     await act(async () => user.click(identitySummary));
     const identityDetails = identitySummary.closest('details')!;
     expect(identityDetails.open).toBe(true);
     expect(identityDetails.textContent).toContain(first.id);
     expect(identityDetails.textContent).toContain(String(first.revision));
-    await act(async () => user.tab());
-    expect(document.activeElement).toBe(button(row, m.creator_inspect_open()));
-    await act(async () => user.tab());
-    const management = button(row, m.creator_offer_controls_manage());
+    await act(async () => user.tab({ shift: true }));
+    expect(document.activeElement).toBe(summary);
+    await act(async () => user.tab({ shift: true }));
     expect(document.activeElement).toBe(management);
     await act(async () => user.click(management));
     await act(async () => user.tab());
@@ -209,7 +218,7 @@ test('Creator Offer shared items preserve admitted destinations independent cont
       keys: { ...data.keys, [first.id]: { reprice: crypto.randomUUID(), delist: crypto.randomUUID() } },
     });
     expect(rows()[2]).toBe(row);
-    expect(row.querySelector('[data-content-item-slot="actions"] details')?.open).toBe(true);
+    expect(row.querySelector('[data-content-item-slot="trailing"] details')?.open).toBe(true);
     expect(price.value).toBe('13.25');
     result = { kind: 'saved', id: first.id };
     await act(async () => user.click(button(row, m.creator_retry())));
