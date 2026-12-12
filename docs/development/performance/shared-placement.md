@@ -221,6 +221,65 @@ during compaction, crash recovery and additional indexes. Reject this placement 
 a bounded representation pays for all of them. An active-pair count does not bound
 the number of accepted command keys.
 
+## Can more Search shards carry a rebuild?
+
+Keep one authoritative PostgreSQL database for this comparison. The [command fence](../../../services/kernel/src/command/fence.sql)
+commits position, events, basis and receipt together. [Book publication](../../../services/kernel/src/search/discovery-candidate-coverage.sql#L100-L131)
+joins all 4,096 active homes and their enrollments, checkpoints and privacy evidence
+in one database. Independent databases lack that proof. [Multiple Search primaries](../../../services/kernel/src/search/README.md#L1775-L1783)
+are supported through ordinary rebuild. Use the same count for both indexes and keep
+[global scoring and complete shard responses](../../../services/kernel/src/search/public-filter-consumer.ts#L2990-L3007).
+The optional single-primary receiver cannot supply the multi-shard price.
+
+| Objects | Selected PostgreSQL floor, TB | PostgreSQL estimate, raw TiB | Busiest of four Search nodes, GB, even / skewed | Cold replay heap, GB | Old locator drain, hours |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1B | 2.22 | 5.51 | 73 / 157 | 137 | 27.8 |
+| 3B | 6.67 | 16.49 | 212 / 461 | 430 | 83.4 |
+| 10B | 22.24 | 54.78 | 696 / 1,526 | 1,452 | 277.8 |
+
+The [PostgreSQL floor](models/fleet_placement.csv) uses the pending compound rows and unique
+bodies above. Replace the 128 B actor slot with the 1,207 B two-sign case. Charge
+each Book one 120 B receipt, 18 separate event rows at 104 B and four
+[History](../../../services/kernel/db/schema.sql#L2507-L2521) locator and
+[copy](../../../services/kernel/db/schema.sql#L3232-L3244) pairs at 132 + 104 B.
+Give each Discovery root an old and new [locator](../../../services/kernel/db/search/schema.sql#L3718-L3739)
+at 46 fixed bytes, 28 heap overhead and two 44 B leaves. These are conditional
+minimums before unused space or logs.
+
+Separately, replace the 320 B vote allowance in the compound estimate with 1,207 B.
+Allow one extra locator set, 10% primary maintenance, WAL, temporary space and 20%
+free space. Price both Search generations together at 2.75 times the active paired
+store including pins and merges, with 4 GiB translogs per node. Place one shard of
+each index and generation per node. Concentrating 40% of slots and bytes on one node
+and spreading the rest evenly raises its share from 25% to 55%. At 10B the busiest
+node exceeds one TiB even though the even split fits. This prices no replicas and
+establishes no deployment or [single-A qualification](../../goals/performance.md#large-data-acceptance).
+
+A fresh [Subject replay](../../../services/kernel/src/search/README.md#rebuild-replay-and-activation)
+starts at zero. Even unrelated votes must pass [envelope validation](../../../services/kernel/src/events/log.ts#L106-L177).
+The [replay calculation](models/fleet_replay.csv) gives each present vote event 160
+heap bytes and each Book event 76. Subtract an ideal 8 GiB already resident. At
+10B, finishing 14.8B rows inside the [default one-hour observation](../../../services/kernel/src/search/generations.ts#L484-L505)
+needs 4.11M rows/s before concurrent arrivals. The native CLI polls activation. Measure checkpoint drain separately and
+preserve resumable work after timeout.
+[Discovery](../../../services/kernel/src/search/generations.ts#L947-L972) starts from
+current heads and owes a separate population and catch-up.
+
+After grace and confirmed physical removal, [retirement](../../../services/kernel/src/search/runner.ts#L938-L1045)
+deletes up to 100 locators individually per turn. With only active and retiring
+generations, one [timer](../../../services/kernel/src/search/runner.ts#L812-L863) with [100 ms delay](../../../services/kernel/src/search/runner.ts#L618-L623)
+and no extra calls, even zero SQL time gives the [drain times](models/fleet_retirement.csv)
+above. Old rows still occupy a [generation place](../../../services/kernel/src/search/generations.ts#L875-L941)
+until cleanup finishes.
+
+Run `python3 fleet_placement.py` in [models](models/fleet_placement.py). For a
+daily cutover experiment, first compare individual deletes with one keyed delete per
+non-Account group, preserving the 100-key page and all Account erasure steps. At
+10B only 8.55 ms per page remains after 15 minutes of grace, including scheduling.
+Vary pages per turn separately under existing deadlines. Measure replay, cleanup,
+per-shard bytes, WAL, locks and missed foreground work through restart. Reject
+a changed rank, lost receipt or withdrawal, unfinished erasure or growing backlog.
+
 ## Locality and catch-up
 
 For each of four additional Detail paths, put 128 bytes for each Subject on 8 KiB pages.
