@@ -207,7 +207,12 @@ function RecoveryPreview() {
     () =>
       async (query: InboxPageQuery): Promise<InboxPage> => {
         const resolved = await resolveInboxItems(
-          nativeInboxEnvelope([nativeNotice('watch-origin', 'thread_watch')], null, storyAccountId(), query.selection),
+          nativeInboxEnvelope(
+            [nativeNotice('watch-origin', 'thread_watch'), nativeNotice('other-mention', 'mention')],
+            null,
+            storyAccountId(),
+            query.selection,
+          ),
           inboxContent.threadHref,
         );
         return { signedIn: true, state: 'ready', ...resolved };
@@ -234,8 +239,11 @@ export const UnknownCommandRecovery: Story = {
   },
   render: () => <RecoveryPreview />,
   play: async ({ canvasElement }) => {
-    const list = within(await within(canvasElement).findByRole('list', { name: m.inbox_heading() }));
-    const row = await list.findByRole('listitem');
+    const view = within(canvasElement);
+    const list = await view.findByRole('list', { name: m.inbox_heading() });
+    const watch = await openWatchGroup(list);
+    const row = watch.getByRole('button', { name: m.inbox_notice_mark_seen() }).closest('[data-notice-id]');
+    if (!(row instanceof HTMLElement)) throw new Error('Missing watched notification');
     await expect(row).toHaveAttribute('data-notice-id', 'watch-origin');
     await userEvent.click(within(row).getByRole('button', { name: m.inbox_notice_mark_seen() }));
     await within(row).findByText(m.inbox_notice_seen_unknown());
@@ -247,9 +255,20 @@ export const UnknownCommandRecovery: Story = {
       noticeId: 'watch-origin',
       idempotencyKey: expect.stringMatching(/\S/),
     });
-    await userEvent.click(within(row).getByRole('button', { name: m.inbox_notice_seen_retry() }));
+    const summary = within(list).getByText('Reading together', { selector: 'summary bdi' });
+    await userEvent.click(summary);
+    await expect(row).not.toBeVisible();
+    const find = view.getByRole('button', { name: m.rwnoticeseen_find() });
+    find.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(row).toBeVisible();
+    await expect(within(row).getByRole('button', { name: m.inbox_notice_seen_retry() })).toHaveFocus();
+    await expect(recoveryCommand).toHaveBeenCalledTimes(1);
+    await userEvent.keyboard('{Enter}');
     await within(row).findByText(m.inbox_notice_marked_seen());
     await expect(row).toHaveAttribute('data-unread', 'false');
+    await expect(list.querySelector('[data-notice-id="other-mention"]')).toHaveAttribute('data-unread', 'true');
+    await expect(view.queryByRole('button', { name: m.rwnoticeseen_find() })).toBeNull();
     await expect(recoveryCommand).toHaveBeenCalledTimes(2);
     await expect(recoveryCommand.mock.calls[1]![0]).toEqual(original);
   },
@@ -267,12 +286,17 @@ export const ObservationRecovery: Story = {
   render: () => <ObservationStory />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    const list = within(await view.findByRole('list', { name: m.inbox_heading() }));
-    const row = (await list.findAllByRole('listitem'))[0]!;
-    await userEvent.click(within(row).getByRole('button', { name: m.inbox_notice_mark_seen() }));
+    const list = await view.findByRole('list', { name: m.inbox_heading() });
+    const watch = await openWatchGroup(list);
+    await userEvent.click(watch.getByRole('button', { name: m.inbox_notice_mark_seen() }));
     await view.findByText(m.inbox_acknowledged_observation_unavailable());
     await expect(view.queryByText(m.inbox_notice_seen_retry())).toBeNull();
-    await expect(view.getByRole('button', { name: m.inbox_retry() })).toBeVisible();
+    const reload = view.getByRole('button', { name: m.rwnoticeseen_reload() });
+    await expect(reload).toBeVisible();
+    const reads = inboxTriageStory.pageReads;
+    await userEvent.click(reload);
+    await waitFor(() => expect(inboxTriageStory.pageReads).toBe(reads + 1));
+    await expect(inboxTriageStory.writes).toHaveLength(1);
   },
 };
 
