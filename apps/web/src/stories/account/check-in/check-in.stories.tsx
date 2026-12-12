@@ -198,7 +198,6 @@ export const PagedRealmHistory: Story = {
 };
 
 export const SpaceXpNotGranted: Story = {
-  globals: { viewport: { value: 'phone390' } },
   parameters: { admitted: ['checkin_global_xp'] },
   render: route(prepareCheckInFixture('attendance-only'), `/check-in?realm=${interfaceRealmId}`),
   play: async ({ canvas, userEvent }) => {

@@ -126,6 +126,8 @@ export const OutlineInteraction: Story = {
     const discussion = await canvas.findByRole('heading', { name: interfaceThreadTitle });
     await waitFor(() => expect(context.canvasElement.querySelector('[data-home-outline]')).not.toBeNull());
     const outline = canvas.queryByRole('navigation', { name: m.rw_home_further_down() });
+    if (context.globals.viewport?.value === 'desktop1280') await expect(outline).toBeVisible();
+    if (context.globals.viewport?.value === 'phone390') await expect(outline).toBeNull();
     if (outline) {
       const jump = within(outline).getByRole('button', { name: (name) => name.includes(interfaceThreadTitle) });
       const before = window.location.href;
@@ -307,8 +309,8 @@ export const KindSelection: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.search_close_filters() }));
     await expect(canvas.getByRole('list', { name: m.refinement_selected() })).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.search_filters() })).toHaveAttribute('aria-expanded', 'false');
-    await waitFor(() => expect(context.canvasElement.querySelector('[data-feed-source="continue"]')).not.toBeNull());
-    await expect(canvas.queryByRole('heading', { name: interfaceThreadTitle })).toBeNull();
+    await waitFor(() => expect(canvas.queryByRole('link', { name: 'Letters from B-612' })).toBeNull());
+    await expect(context.canvasElement.querySelector('[data-feed-source="continue"]')).toBeVisible();
   },
 };
 export const KindChoicesUnavailable: Story = {

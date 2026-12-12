@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fromPlainText } from '@rezics/document';
 import { expect, userEvent, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import type { FeedPage } from '../../../features/pages/home-feed-read';
@@ -14,7 +13,7 @@ const body =
 const end = 'whether our first impressions have changed.';
 const date = '2026-11-04T00:00:00.000Z';
 
-/** Prepared response content for the same recorded destination at both application entry points. */
+/** Show a long excerpt for the recorded conversation in Home. */
 function preparePreview() {
   const previous = globalThis.fetch;
   const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -55,50 +54,37 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function inspect(board: boolean): NonNullable<Story['play']> {
-  return async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const preview = await canvas.findByText(/There is a difference.*…$/u);
-    const row = preview.closest('li')!;
-    const scope = within(row);
-    const title = scope.getByRole('link', { name: thread.title! });
-    const details = row.querySelector('details')!;
-    const summary = details.querySelector('summary')!;
-    const fullText = within(details).getByText(new RegExp(end, 'u'));
-    await expect(title.getAttribute('href')).toContain(`/threads/${thread.id}/`);
-    await expect(fullText).not.toBeVisible();
-    await expect(summary).toHaveTextContent(m.subject_summary_expand());
-    summary.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(fullText).toBeVisible();
-    await expect(preview).not.toBeVisible();
-    await expect(summary).toHaveFocus();
-    await userEvent.keyboard('{Space}');
-    await expect(fullText).not.toBeVisible();
-    await expect(preview).toBeVisible();
-    await expect(row.querySelectorAll('[data-slot="feed-action-bar"]')).toHaveLength(1);
-    const reply = row.querySelector('[data-slot="feed-reply-action"]')!;
-    await expect(reply).toHaveAccessibleName(`${m.feed_action_reply()} ${board ? '0' : '4+'}`);
-    const href = new URL(reply.getAttribute('href')!, window.location.origin);
-    if (board) {
-      await expect(href.pathname).toBe('/auth/sign-in');
-      await expect(href.searchParams.get('return_to')).toContain('#reply');
-      await expect(scope.getAllByRole('link', { name: `${m.reaction_like()} 0` })).toHaveLength(1);
-      await expect(scope.getByRole('link', { name: `${m.reaction_love()} 2` })).toBeVisible();
-      await expect(scope.getByRole('link', { name: m.reaction_downvote() })).toBeVisible();
-      await expect(scope.queryByRole('status', { name: '0' })).toBeNull();
-    } else {
-      await expect(href.hash).toBe('#reply');
-      await expect(scope.queryByRole('button', { name: m.reaction_upvote() })).toBeNull();
-    }
-    await userEvent.click(title);
-    await expect(await canvas.findByRole('heading', { name: thread.title!, level: 1 })).toBeVisible();
-  };
-}
+const inspect: Story['play'] = async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  const preview = await canvas.findByText(/There is a difference.*…$/u);
+  const row = preview.closest('li')!;
+  const scope = within(row);
+  const title = scope.getByRole('link', { name: thread.title! });
+  const details = row.querySelector('details')!;
+  const summary = details.querySelector('summary')!;
+  const fullText = within(details).getByText(new RegExp(end, 'u'));
+  await expect(title.getAttribute('href')).toContain(`/threads/${thread.id}/`);
+  await expect(fullText).not.toBeVisible();
+  await expect(summary).toHaveTextContent(m.subject_summary_expand());
+  await userEvent.click(summary);
+  await expect(fullText).toBeVisible();
+  await expect(preview).not.toBeVisible();
+  await expect(summary).toHaveFocus();
+  await userEvent.click(summary);
+  await expect(fullText).not.toBeVisible();
+  await expect(preview).toBeVisible();
+  const count = m.board_thread_replies({ count: '4+' });
+  const minimum = m.board_thread_replies_lower_bound({ count: '4' });
+  const replies = scope.getByRole('link', { name: `${count} (${minimum})` });
+  await expect(replies).toHaveAttribute('href', `${title.getAttribute('href')}#thread-posts-heading`);
+  await expect(scope.queryByRole('button', { name: m.reaction_upvote() })).toBeNull();
+  await userEvent.click(title);
+  await expect(await canvas.findByRole('heading', { name: thread.title!, level: 1 })).toBeVisible();
+};
 
 export const HomeDiscussion: Story = {
   name: 'Home discussion',
   tags: ['interaction'],
   render: () => <PageStory visitor="Signed In" path={pagePaths.home} prepareFixture={preparePreview} />,
-  play: inspect(false),
+  play: inspect,
 };

@@ -184,7 +184,6 @@ export const AvatarUploadUnavailable: Story = {
 
 export const ProfileWorkspace: Story = {
   name: 'Profile draft and section navigation',
-  globals: { viewport: { value: 'phone390', isRotated: false } },
   render: () => <PageStory visitor="Signed In" accountId="story-viewer" path="/settings?profile=self#profile" />,
   play: async (context) => {
     await pageReady(context);

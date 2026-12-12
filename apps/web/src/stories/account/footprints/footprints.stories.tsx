@@ -156,7 +156,6 @@ export const LocateOlderCorrection: Story = {
 
 export const CorrectionLeavesDateWindow: Story = {
   tags: ['interaction'],
-  globals: { viewport: { value: 'phone390' } },
   render: () => (
     <PageStory
       visitor="Signed In"
@@ -179,8 +178,7 @@ export const CorrectionLeavesDateWindow: Story = {
   },
 };
 
-export const FilteredPhone: Story = {
-  globals: { viewport: { value: 'phone390' } },
+export const ClearDateFilter: Story = {
   render: () => (
     <PageStory
       visitor="Signed In"

@@ -1,6 +1,11 @@
 (() => {
   // Resolve published size-specific links before the manager or preview selects a story.
   const previousStories = new Map([
+    ['pages-account-erasure-progress--review-pending-on-phone', ['pages-account-erasure-progress--review-pending', 'phone390']],
+    ['pages-account-footprints--filtered-phone', ['pages-account-footprints--clear-date-filter', 'phone390']],
+    ['pages-account-messaging--phone-request-return', ['pages-account-messaging--request-return', 'phone390']],
+    ['pages-account-messaging--phone-return', ['pages-account-messaging--draft-return', 'phone390']],
+    ['interfaces-community-favorites--read-only-phone', ['interfaces-community-favorites--read-only', 'phone390']],
     ['pages-account-messaging--inbox-phone', ['pages-account-messaging--inbox', 'phone390']],
     ['pages-account-messaging--group-conversation-phone', ['pages-account-messaging--group-conversation', 'phone390']],
     [

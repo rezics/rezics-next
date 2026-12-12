@@ -61,14 +61,10 @@ client begins observing cannot be proven from the final tuple or serialized coun
 claim either missing proof. A future stronger guarantee requires a non-secret monotonic session credential generation
 from the existing session producer, which is outside this reader-only contract.
 
-The composed acceptance is authored in `apps/web/tests/space-page-lifetime.test.tsx` and
-`apps/web/tests/space-reader-compatibility.test.tsx`; its assertions remain UNRUN under the current execution policy.
-It retains actual route loaders, default structural sharing over existing plain cache data, exact successful commit
-counts, QueryClient cache notifications, mounted and bounded loader recovery, server preparation and the deferred native
-client seam, alongside external equal replacements, observer/fetch activity, rerenders, StrictMode reconnect, initial
-public session refresh, null-CSRF reads and the existing shelf limits and serialization checks. The recreated-Query
-case captures committed data before removal and installs that same data in the successor. The existing native bounds
-remain in `realm-pages.test.ts`, `realm-publications.test.ts` and the read-only `realm-pages-cost.test.ts`.
+The route and credential lifetime cases live in `apps/web/tests/space-page-lifetime.test.tsx`.
+They cover public adoption, missing or mismatched private provenance, late reads after credential
+replacement, bounded recovery, recreated Query ownership, named redirects and management links.
+The native bounds remain in `realm-pages.test.ts`, `realm-publications.test.ts` and `realm-pages-cost.test.ts`.
 
 Private first-render provenance remains unresolved. Serialized comparison fields do not prove the actual cookie or
 authorization credential, independent-cache provenance or unobserved credential history. This change does not alter

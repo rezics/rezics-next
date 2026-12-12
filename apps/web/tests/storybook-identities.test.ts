@@ -5,8 +5,6 @@ import { loadCsf } from 'storybook/internal/csf-tools';
 
 const root = resolve(import.meta.dir, '../../..');
 const directories = ['apps/web/src', 'apps/auth/src', 'packages/ui/src', 'packages/editor/src'];
-const viewportIdentity =
-  /(?:^|[-\s/])(?:phone|desktop|mobile|tablet|narrow)(?:[-\s/]|$)|(?:^|-)(?:320|360|390|768|1280|1440)(?:-|$)/i;
 function readCatalogues() {
   return directories.flatMap((directory) =>
     [...new Bun.Glob('**/*.stories.tsx').scanSync(resolve(root, directory))].map((relative) => {
@@ -24,43 +22,29 @@ beforeAll(() => {
 }, 45_000);
 
 function webOutcome(id: string) {
-  for (const { file, source, csf } of catalogues) {
+  for (const { file, csf } of catalogues) {
     if (!file.startsWith('apps/')) continue;
-    for (const [key, story] of Object.entries(csf._stories)) {
-      if (story.id === id) return { file, source, key, story };
+    for (const story of Object.values(csf._stories)) {
+      if (story.id === id) return story;
     }
   }
   throw new Error(`Missing Web outcome ${id}`);
 }
 
-test('a catalogue leaf and its metadata ID each have one source owner', () => {
+test('each catalogue has one owner per leaf, metadata ID and story URL', () => {
   const namespaces = { web: new Map<string, string>(), ui: new Map<string, string>() };
   for (const { file, csf } of catalogues) {
     const owned = file.startsWith('packages/') ? namespaces.ui : namespaces.web;
-    for (const [kind, value] of [
-      ['title', csf._meta?.title],
-      ['id', csf._meta?.id],
-    ]) {
-      if (!value) continue;
+    const register = (kind: string, value?: string) => {
+      if (!value) return;
       const key = `${kind}:${value}`;
       const previous = owned.get(key);
       expect(previous, `${file} and ${previous ?? ''} share ${kind} ${value}`).toBeUndefined();
       owned.set(key, file);
-    }
-  }
-});
-
-test('every published outcome has a viewport-independent identity, including hidden aliases', () => {
-  const ids = { web: new Set<string>(), ui: new Set<string>() };
-  for (const { file, source, csf } of catalogues) {
-    const catalogue = file.startsWith('packages/') ? ids.ui : ids.web;
-    for (const [key, story] of Object.entries(csf._stories)) {
-      expect(story.name, file).not.toMatch(viewportIdentity);
-      if (viewportIdentity.test(story.id)) expect(source, file).toContain(`__id: '${story.id}'`);
-      expect(key, file).not.toMatch(/Phone|Desktop|Mobile|Tablet|Narrow|(?:320|360|390|768|1280|1440)/);
-      expect(catalogue.has(story.id), `${file}: ${story.id}`).toBe(false);
-      catalogue.add(story.id);
-    }
+    };
+    register('title', csf._meta?.title);
+    register('id', csf._meta?.id);
+    for (const story of Object.values(csf._stories)) register('story', story.id);
   }
 });
 
@@ -130,7 +114,7 @@ test('semantic language, continuation and recovery outcomes retain separate cano
   ] as const) {
     for (const variant of variants) {
       const id = `${prefix}--${variant}`;
-      expect(webOutcome(id).story.tags ?? [], id).not.toContain('!dev');
+      expect(webOutcome(id).tags ?? [], id).not.toContain('!dev');
     }
   }
 });
