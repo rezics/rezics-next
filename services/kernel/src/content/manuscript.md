@@ -54,7 +54,9 @@ revision of this document. The view includes the four input fields, the four rec
 `headRevisionId` and `visibility`. The latter two describe the document now. An exact selection returns
 its own title, body, references, licence and digest without an edit tag.
 
-The retained author check and final document selection share a native snapshot. A missing source, erasure,
+The author check and document selection share a native snapshot. After selection, a fresh snapshot rechecks
+the author, opening and selected document versions. If the original bearer changes or expires during the
+read, the server withholds the response before recording a session position. A missing source, erasure,
 takedown or a hard restriction on the opening, current head or exact selection withholds the document.
 The server checks the stored bytes against the digest and canonical serialization before returning them.
 An unavailable author read returns 404. Missing authentication returns 401, insufficient creation scope
@@ -62,7 +64,8 @@ returns 403 and malformed fields or validators return 400.
 
 ### Browsing drafts and history
 
-Both lists take optional `limit` (1–20, default 20) and `cursor`. Each response contains `items` and
+Each query parameter, including `revisionId` on an exact read, can occur only once. Both lists take optional
+`limit` (1–20, default 20) and `cursor`. Each response contains `items` and
 `nextCursor`. Each item has the receipt fields plus `title` and UTC `updatedAt`. Chapter inventory excludes
 the opening and orders live heads by last update and document ID, both descending. History includes the
 selected document's available revisions ordered by recording time and revision ID, both descending.
@@ -106,17 +109,17 @@ command transaction, authorization, media claims and receipt checks.
 ### Get a document
 
 - Touches: Retained opening authority, one live document head and one selected revision with current restrictions.
-- Bound: Keyed lookups and at most one 2 MiB body for digest and canonical validation.
+- Bound: Keyed lookups including one final document version check and at most one 2 MiB body for digest and canonical validation.
 - Growth check: Compare latest, early exact, missing and denied selections as history and unrelated drafts grow.
 
 ### List chapter drafts
 
 - Touches: Retained opening authority, a chapter index seek and exact head metadata with restriction checks.
-- Bound: At most 21 candidates including lookahead, 20 returned entries and zero bodies.
+- Bound: At most 21 candidates including lookahead, 20 returned entries, one batch of up to 20 document version checks and zero bodies.
 - Growth check: Compare first, deep, sparse and empty pages as draft count and unrelated Books grow.
 
 ### List document revisions
 
 - Touches: Retained opening authority, one current document head and a revision index seek with restriction checks.
-- Bound: At most 21 candidates including lookahead, 20 returned entries and zero bodies.
+- Bound: At most 21 candidates including lookahead, 20 returned entries, one final document version check and zero bodies.
 - Growth check: Compare the same page shapes as history and unrelated drafts grow. Repeat after owner revocation.
