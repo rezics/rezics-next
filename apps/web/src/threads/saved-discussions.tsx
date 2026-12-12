@@ -48,7 +48,13 @@ function normalizedTitle(title: string) {
   return title.normalize('NFKC').toLocaleLowerCase(getLocale()).replace(/\s+/gu, ' ').trim();
 }
 
-type ReturnAddress = (threadId: string) => string | undefined;
+type ReturnAddress = (threadId: string) =>
+  | {
+      placeReturn: string | undefined;
+      pollReturn?: string | undefined;
+      subjectReturn?: string | undefined;
+    }
+  | undefined;
 
 /** Only the mounted browser session can open a list. Never hydrate or cache its pages. */
 export function SavedDiscussions({ returnFor }: { returnFor: ReturnAddress }) {
@@ -424,12 +430,23 @@ function SavedDiscussionLink({
 }: {
   item: Discussion;
   current(): boolean;
-  origin: string | undefined;
+  origin: ReturnType<ReturnAddress>;
   onResume(post: HTMLElement | null): void;
 }) {
   const router = useRouter({ warn: false });
   const { post, cursor, action, notice } = linkTarget(item);
   const thread = { id: item.threadId, title: item.title };
+  const locationForItem = () =>
+    threadLocation(
+      getLocale(),
+      thread,
+      cursor,
+      post,
+      undefined,
+      origin?.placeReturn,
+      origin?.pollReturn,
+      origin?.subjectReturn,
+    );
   const label = (
     <>
       <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
@@ -451,7 +468,7 @@ function SavedDiscussionLink({
           disabled={!router}
           onClick={() => {
             if (!router || !current()) return;
-            const href = threadLocation(getLocale(), thread, cursor, undefined, undefined, origin);
+            const href = locationForItem();
             onResume(null);
             void router.navigate({ href: threadCommentsHref(href) });
           }}
@@ -468,7 +485,7 @@ function SavedDiscussionLink({
     <li>
       <a
         className="block space-y-1 rounded-sm px-2 py-3 wrap-anywhere hover:bg-muted focus-visible:outline-2"
-        href={threadLocation(getLocale(), thread, undefined, post, undefined, origin)}
+        href={locationForItem()}
         onAuxClick={guard}
         onContextMenu={guard}
         onDragStart={guard}

@@ -226,7 +226,11 @@ export function ThreadReadingHeader({
             subjectReturn={subjectReturn}
           />
           {publicationReturnCurrent ? (
-            <SavedDiscussions returnFor={(id) => (id === page.thread.id ? origin : undefined)} />
+            <SavedDiscussions
+              returnFor={(id) =>
+                id === page.thread.id ? { placeReturn: origin, pollReturn: directoryReturn, subjectReturn } : undefined
+              }
+            />
           ) : null}
         </div>
       </div>
