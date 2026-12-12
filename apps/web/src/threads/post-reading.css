@@ -298,7 +298,8 @@
 }
 
 .post-reading-document > [data-document-component='rezics.board'],
-.post-reading-document > [data-document-component='rezics.map'] {
+.post-reading-document > [data-document-component='rezics.map'],
+.post-reading-document > [data-document-component='rezics.atlas'] {
   grid-column: 1 / -1;
 }
 
