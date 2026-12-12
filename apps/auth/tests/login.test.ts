@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
+import { inputByLabel } from './browser-fixture';
 import { signInPage } from './security-page-fixture';
 import { nativeSignInProof } from './sign-in-fixture';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -6,6 +7,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { chromium, type Browser, type BrowserContextOptions, type Locator, type Page } from 'playwright';
+import en from '../messages/en.json';
 
 const app = join(import.meta.dir, '..');
 const timeout = 300_000;
@@ -184,13 +186,10 @@ afterAll(async () => {
     } catch {}
 });
 
-async function form(page: Page) {
-  const address = page.getByLabel(/email/i);
-  const secret = page.locator('input[name="password"]');
-  // Native sign-in advice has loaded before asserting the labelled form.
-  expect(await address.count(), 'the login page has a labelled email field').toBe(1);
-  expect(await secret.count(), 'the login page has a labelled password field').toBe(1);
-  return { address, secret, submit: page.getByRole('button', { name: 'Sign in', exact: true }) };
+function form(page: Page) {
+  const address = inputByLabel(page, en.auth_login_email);
+  const secret = inputByLabel(page, en.auth_login_password);
+  return { address, secret, submit: page.getByRole('button', { name: en.auth_login_heading, exact: true }) };
 }
 
 const signIns = () => calls.filter((call) => new URL(call.url, fake.url).pathname === '/signin');
@@ -212,7 +211,7 @@ function privatePassword(page: Page, urls: string[]) {
 }
 
 async function submit(page: Page) {
-  const controls = await form(page);
+  const controls = form(page);
   await controls.address.fill(email);
   await controls.secret.fill(password);
   await Promise.all([
@@ -284,12 +283,29 @@ test(
 );
 
 test(
-  'a direct sign-in without an authorization request goes to security settings',
+  'incomplete credentials stay local until a direct sign-in opens security settings',
   async () => {
     signInStatus = 200;
     calls.length = 0;
     const { page, origin, urls } = await open();
     try {
+      const { address, secret, submit: button } = form(page);
+      const document = await page.locator('html').elementHandle();
+      for (const [addressValue, secretValue] of [
+        ['', ''],
+        [email, ''],
+        ['', password],
+      ] as const) {
+        await address.fill(addressValue);
+        await secret.fill(secretValue);
+        const invalid = addressValue ? secret : address;
+        await button.click();
+        await invalid.and(page.locator(':focus[aria-invalid="true"]')).waitFor();
+        await (addressValue ? address : secret).press('Enter');
+        await invalid.and(page.locator(':focus[aria-invalid="true"]')).waitFor();
+        expect(signIns()).toEqual([]);
+      }
+      expect(await document!.evaluate((element) => element.isConnected)).toBe(true);
       await submit(page);
       await page.waitForURL(`${origin}/security`);
       await page.waitForLoadState('networkidle');
@@ -307,42 +323,16 @@ test(
 );
 
 test(
-  'a refused, suspended, throttled or unavailable sign-in keeps the email and clears the password',
+  'sign-in refusals clear the password and an uncertain attempt requires session review without replay',
   async () => {
     for (const status of [401, 403, 429, 503] as const) {
       signInStatus = status;
       calls.length = 0;
       const { page, urls } = await open();
       try {
-        // Let the development server finish loading the document and its client dependencies before filling it.
-        await page.waitForLoadState('networkidle');
-        const { address, secret, submit: button } = await form(page);
+        const { address, secret } = form(page);
         const login = page.url();
         const document = await page.locator('html').elementHandle();
-        // The enabled button validates by field and prevents invalid requests for both click and Enter.
-        for (const [addressValue, secretValue] of [
-          ['', ''],
-          [email, ''],
-          ['', password],
-        ]) {
-          await address.fill(addressValue!);
-          await secret.fill(secretValue!);
-          await button.click();
-          const firstInvalidName = addressValue ? 'password' : 'email';
-          await page.waitForFunction(
-            (name) =>
-              document.activeElement?.getAttribute('name') === name &&
-              document.activeElement?.getAttribute('aria-invalid') === 'true',
-            firstInvalidName,
-          );
-          await (addressValue ? address : secret).press('Enter');
-          await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
-          expect(signIns(), `no request with an empty field (${status})`).toEqual([]);
-        }
-        expect(
-          await document!.evaluate((element) => element.isConnected),
-          'validation retains the mounted document',
-        ).toBe(true);
         await submit(page);
         expect(await document!.evaluate((element) => element.isConnected), 'refusal retains the mounted document').toBe(
           true,
@@ -352,16 +342,13 @@ test(
         expect(signIns().length).toBe(1);
         submitted(signIns()[0]);
         if (status === 503) {
-          const choice = page.getByRole('region', { name: 'Sign in', exact: true });
-          const uncertainCopy = 'Sign-in could not be confirmed.';
-          const historyHeading = page.getByRole('heading', { name: 'Earlier sign-in', exact: true });
-          const uncertain = choice.getByRole('status').filter({ hasText: uncertainCopy, hasNot: historyHeading });
-          await uncertain.waitFor({ state: 'visible' });
-          await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'status');
-          expect(await uncertain.evaluate((element) => element === document.activeElement)).toBe(true);
+          const choice = page.getByRole('region', { name: en.auth_login_heading, exact: true });
+          const historyHeading = page.getByRole('heading', { name: en.auth_login_return_heading, exact: true });
+          const uncertain = choice.getByRole('status').filter({ hasText: en.auth_login_uncertain, hasNot: historyHeading });
+          await uncertain.and(page.locator(':focus')).waitFor();
           expect(await alert.count()).toBe(0);
           expect(await secret.count()).toBe(0);
-          const review = choice.getByRole('button', { name: 'Review current session', exact: true });
+          const review = choice.getByRole('button', { name: en.auth_login_review_session, exact: true });
           await review.waitFor({ state: 'visible' });
           await Promise.all([
             page.waitForResponse(
@@ -378,24 +365,18 @@ test(
           expect(signIns()).toHaveLength(1);
           expect(calls.filter((call) => new URL(call.url, fake.url).pathname === '/signin/page')).toHaveLength(2);
         } else {
-          await alert.waitFor({ state: 'visible' });
-          // Browser updates are asynchronous after the network response; wait for the resulting focus and clearing.
-          await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'alert');
-          expect(await alert.evaluate((element) => element === document.activeElement)).toBe(true);
+          await alert.and(page.locator(':focus')).waitFor();
           expect(await address.inputValue()).toBe(email);
           expect(await secret.inputValue()).toBe('');
           const message = (await alert.innerText()).trim();
           if (status === 401 || status === 403) {
-            expect(message).toMatch(/email\s+or\s+password/i);
-            expect(message).toMatch(/incorrect|wrong|invalid/i);
+            expect(message).toContain(en.auth_login_invalid_credentials);
             expect(message).not.toMatch(
               /^(?:the |your )?(?:email|password)\s+(?:is\s+)?(?:incorrect|wrong|invalid|unknown|not found)/i,
             );
             expect(message).not.toMatch(/not registered|does not exist|unknown (?:email|account)/i);
           } else {
-            expect(message).toMatch(/wait|try again|too many/i);
-            expect(message).toMatch(new RegExp(`\\b${retryAfter}\\b`));
-            expect(message).toMatch(/seconds?/i);
+            expect(message).toContain(en.auth_failure_retry_after.replace('{seconds}', String(retryAfter)));
           }
         }
         expect(authorizations()).toEqual([]);
@@ -475,9 +456,7 @@ test(
         expect(await page.getByRole('heading', { level: 1, name: own.heading, exact: true }).count(), own.locale).toBe(
           1,
         );
-        expect(await page.getByRole('heading', { level: 2, name: own.heading, exact: true }).count(), own.locale).toBe(
-          1,
-        );
+        expect(await page.getByRole('button', { name: own.heading, exact: true }).count(), own.locale).toBe(1);
         const address = page.getByLabel(own.email);
         const secret = page.locator('input[name="password"]');
         expect(await address.count(), `${own.locale}: the email field has a localized label`).toBe(1);

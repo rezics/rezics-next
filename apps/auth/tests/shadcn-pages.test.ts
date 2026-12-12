@@ -174,7 +174,9 @@ test(
           const show = toggle.and(
             main.getByRole('button', { name: en.auth_security_show_password, pressed: false, exact: true }),
           );
+          const autocomplete = await field.getAttribute('autocomplete');
           await show.click();
+          expect(await field.getAttribute('autocomplete'), path).toBe(autocomplete);
           expect(await field.getAttribute('type'), path).toBe('text');
           await toggle
             .and(main.getByRole('button', { name: en.auth_security_hide_password, pressed: true, exact: true }))
