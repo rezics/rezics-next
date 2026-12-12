@@ -164,7 +164,10 @@ export function MessagingWorkspace({
     } else if (last) {
       const links = directory.current?.querySelectorAll<HTMLAnchorElement>('a[data-message-entry]');
       const origin = Array.from(links ?? []).find((link) => link.dataset.messageEntry === last);
-      (origin ?? directory.current?.querySelector('h1'))?.focus();
+      const filter = directory.current?.querySelector<HTMLButtonElement>('[data-message-filter]');
+      const target = origin ?? filter ?? directory.current?.querySelector('h1');
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'nearest' });
     }
   }, [destination, ready]);
 
@@ -323,6 +326,7 @@ export function MessagingWorkspace({
       <div className="grid h-[calc(100dvh-var(--shell-header-height,0px)-var(--bottom-nav-height,0px)-3rem)] min-h-96 min-w-0 grid-rows-[minmax(0,1fr)] @3xl:grid-cols-[minmax(17rem,32%)_minmax(0,1fr)]">
         <div
           ref={directory}
+          data-message-directory=""
           className={`min-w-0 overflow-y-auto overscroll-contain px-1 @3xl:pe-4 ${split ? 'hidden @3xl:block' : ''}`}
         >
           <MessagingDirectory
@@ -365,7 +369,7 @@ export function MessagingWorkspace({
               className={buttonVariants({
                 variant: 'ghost',
                 size: 'sm',
-                className: 'mb-1 min-h-11 shrink-0 self-start @3xl:hidden',
+                className: 'mb-1 min-h-11 shrink-0 self-start @3xl:sr-only @3xl:focus:not-sr-only',
               })}
             >
               <ArrowLeft aria-hidden className="rtl:rotate-180" />
