@@ -167,7 +167,7 @@ export const StructuralEditing: Story = {
     await waitFor(() => expect(nodes(structural.latest.current, 'taskItem')[0]!.attrs?.checked).toBe(true));
     assertUniqueIds(structural.latest.current);
 
-    await userEvent.click(within(textbox).getByText('1,1'));
+    await placeEditorCaret(textbox, within(textbox).getByText('1,1'));
     await userEvent.click(await canvas.findByRole('button', { name: 'Select all cells' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Merge cells' }));
     await waitFor(() => expect(nodes(structural.latest.current, 'tableCell')).toHaveLength(1));
