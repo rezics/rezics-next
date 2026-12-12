@@ -163,7 +163,7 @@ test('a collapsed URL insertion retains native stored text marks and rejects a d
     }
   }));
 
-test('Ctrl+A link submission matches maintained native text mark operations, preserves atoms/payloads and native AllSelection through undo/redo', async () =>
+test('Ctrl+A link submission matches maintained native text mark operations, preserves atoms/payloads and follows native undo/redo selection', async () =>
   editorDOM(() => {
     const editor = open(),
       native = open();
@@ -205,7 +205,7 @@ test('Ctrl+A link submission matches maintained native text mark operations, pre
       expect(redo(native.state, (tr) => native.view.dispatch(tr))).toBe(true);
       expect(editor.state.doc.eq(linked)).toBe(true);
       expect(editor.getJSON()).toEqual(native.getJSON());
-      expect(editor.state.selection).toBeInstanceOf(AllSelection);
+      expect(editor.state.selection.toJSON()).toEqual(native.state.selection.toJSON());
     } finally {
       editor.destroy();
       native.destroy();

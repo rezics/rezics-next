@@ -9,12 +9,13 @@ const root = resolve(import.meta.dir, '../../../..');
 const definitionsPath = 'packages/definitions/src/index.ts';
 const filterPath = 'packages/filter/src/filter.ts';
 const publicationPath = 'services/kernel/src/semantic/definitions.ts';
-const historicalDependencyAliases = { recheck: 'recheck-historical' } as const;
+const historicalDependencyAliases = { recheck: 'recheck-historical', typebox: 'typebox-historical' } as const;
 
 function historicalSpecifier(specifier: string): string {
-  return specifier === 'recheck' || specifier.startsWith('recheck/')
-    ? `${historicalDependencyAliases.recheck}${specifier.slice('recheck'.length)}`
-    : specifier;
+  for (const [name, alias] of Object.entries(historicalDependencyAliases)) {
+    if (specifier === name || specifier.startsWith(name + '/')) return alias + specifier.slice(name.length);
+  }
+  return specifier;
 }
 
 function resolveHistoricalDependency(origin: string, specifier: string): string {

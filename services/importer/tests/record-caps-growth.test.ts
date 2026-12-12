@@ -174,7 +174,9 @@ test('larger sanitized record stage and exact key/page reads stay indexed as unr
             'BEGIN IMMEDIATE',
             'COMMIT',
           ]);
-          const insert = stage.statements.find((s) => s.kind === 'insert')!;
+          const insert = stage.statements.find(
+            (s) => s.kind === 'write' && s.plan.some((p) => p.detail.includes('run_conversion_diagnostics')),
+          )!;
           expect(insert.changes).toBe(1);
           expect(insert.parameters.slice(0, 3)).toEqual([source, run.id, target.row.recordKey]);
           const serialized = insert.parameters[4] as string;
