@@ -173,6 +173,7 @@ export const Journey: Story = {
       await expect(confirmation.getByRole('link', { name: citation })).toHaveAttribute('href', citation);
     });
     await view.findByText(m.relation_proposed());
+    await expect(view.queryByText(m.candidate_pending())).toBeNull();
     await view.findByRole('button', { name: m.candidate_accept() });
     await confirmAction(view, m.candidate_accept());
     await view.findByText(m.candidate_accepted());
@@ -189,6 +190,7 @@ export const Journey: Story = {
     await selectPreferredRank(view);
     await confirmAction(view, m.candidate_adopt());
     await view.findByText(m.candidate_selected());
+    await expect(view.queryByText(m.candidate_accepted())).toBeNull();
 
     await expect(await canvas.findByRole('region', { name: m.candidate_view_public() })).toBeVisible();
     const publicRead = mocked(args.onPublicRead!).mock.lastCall?.[0];
