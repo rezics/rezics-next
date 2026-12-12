@@ -18,6 +18,35 @@ public final class OfflineChapterLinkTest {
         + "&bodyRevision=" + REVISION + "&bodySha256=" + HASH + "&bodyLanguage=zh-Hant";
 
     @Test
+    public void retainsOnlyOneExactSourceAcrossPlaybackReturnAndSignIn() {
+        String href = PATH + "?view=chapter" + PIN.replace("bodyPost", "bodyDocument");
+        MobileLinks links = new MobileLinks(ORIGIN);
+        String returned = href + "&returnCursor=a%2Fb%3D&language=automatic";
+        assertEquals(returned, links.readerPath(ORIGIN + returned));
+        assertEquals(returned, links.nativeReturnPath(returned));
+        assertEquals(href, OfflineChapterStore.parseHref(ORIGIN, ORIGIN + href).href());
+        assertNull(OfflineChapterStore.parseHref(ORIGIN, returned));
+        String defaultLanguage = href.replace("&bodyLanguage=zh-Hant", "");
+        assertEquals(defaultLanguage, OfflineChapterStore.parseHref(ORIGIN, defaultLanguage).href());
+
+        for (String invalid : new String[] {
+            href + "&bodyPost=" + POST,
+            href + "&bodyPost=",
+            href + "&%62odyDocument=" + POST,
+            href.replace("&bodyDocument=" + POST, ""),
+            href.replace(POST, CATALOGUE),
+            href.replace(POST, POST.replace("8000-0000", "8000-ffff")),
+            href.replace(REVISION, REVISION.replace("8000-0000", "8000-ffff")),
+            href.replace(RELEASE, RELEASE.replace("8000-0000", "8000-ffff")),
+            href.replace("zh-Hant", "zh-hant"),
+            href.replace("/read", "/play")
+        }) {
+            assertNull(OfflineChapterStore.parseHref(ORIGIN, invalid));
+            assertNull(links.nativeReturnPath(invalid));
+        }
+    }
+
+    @Test
     public void boundsLookupsToAnExactChapterAtTheConfiguredOrigin() {
         String href = PATH + "?view=chapter" + PIN;
         assertEquals(href, OfflineChapterStore.parseHref(ORIGIN, ORIGIN + href).href());

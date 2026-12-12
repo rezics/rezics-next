@@ -35,7 +35,7 @@ function id(value: number): string {
   return `0192f3a0-6c1e-7b2a-9d4e-${value.toString(16).padStart(12, '0')}`;
 }
 
-function fixture(index: number, language = 'fr') {
+function fixture(index: number, language = 'fr', source: 'post' | 'document' = 'post') {
   const bytes = Buffer.from(
     JSON.stringify({
       doc: {
@@ -56,13 +56,13 @@ function fixture(index: number, language = 'fr') {
   const catalogueId = id(1);
   const release = id(index + 2);
   const occurrenceId = id(index + 20);
-  const postId = id(index + 40);
+  const bodyId = id(index + 40);
   const revisionId = id(index + 60);
   const query = new URLSearchParams({
     view: 'chapter',
     release,
     occurrence: occurrenceId,
-    bodyPost: postId,
+    [source === 'document' ? 'bodyDocument' : 'bodyPost']: bodyId,
     bodyRevision: revisionId,
     bodySha256: sha,
     bodyLanguage: language,
@@ -87,7 +87,10 @@ function fixture(index: number, language = 'fr') {
         position: 0,
         title: `Chapter ${index}`,
         selectedLanguage: language,
-        target: { threadId: id(86), postId, revisionId, sha256: sha },
+        target:
+          source === 'document'
+            ? { catalogueId, documentId: bodyId, revisionId, sha256: sha }
+            : { threadId: id(86), postId: bodyId, revisionId, sha256: sha },
       },
       document: {
         encoding: 'base64',
@@ -127,6 +130,60 @@ test('reopens two exact downloads and removes only the selected copy', async () 
     expect(await reopened.read(firstOwner, first.href)).toBeNull();
     expect(await reopened.read(firstOwner, second.href)).toEqual(second.manifest);
     expect(await reopened.list(firstOwner)).toEqual({ chapters: [second.entry] });
+  });
+});
+
+test('separates a manuscript and a Post even when their IDs, revision, bytes and language coincide', async () => {
+  await withStore(async (root) => {
+    const original = fixture(1, 'zh-Hant', 'document');
+    const reused = fixture(1, 'zh-Hant');
+    const store = new OfflineBookStore(root);
+    await store.store(firstOwner, original.href, original.manifest);
+    expect(await store.read(firstOwner, reused.href)).toBeNull();
+    await expect(store.store(firstOwner, reused.href, original.manifest)).rejects.toThrow();
+    await expect(store.store(firstOwner, original.href, reused.manifest)).rejects.toThrow();
+    await store.store(firstOwner, reused.href, reused.manifest);
+
+    const resumed = new OfflineBookStore(root);
+    expect(await resumed.read(firstOwner, original.href)).toEqual(original.manifest);
+    expect(await resumed.read(firstOwner, reused.href)).toEqual(reused.manifest);
+    expect(await resumed.read(firstOwner, original.href.replace('zh-Hant', 'zh-Hans'))).toBeNull();
+    for (const owner of [secondOwner, anonymousOwner, otherOrigin]) {
+      expect(await resumed.read(owner, original.href)).toBeNull();
+      expect(await resumed.list(owner)).toEqual({ chapters: [] });
+    }
+    await resumed.remove(firstOwner, reused.href);
+    expect(await resumed.list(firstOwner)).toEqual({ chapters: [original.entry] });
+  });
+});
+
+test('revalidates a manuscript against the path and exact target before replacement and on disk', async () => {
+  await withStore(async (root) => {
+    const { href, manifest } = fixture(1, 'en', 'document');
+    const store = new OfflineBookStore(root);
+    await store.store(firstOwner, href, manifest);
+    const { resolution } = manifest;
+    const { occurrence } = resolution;
+    for (const change of [
+      { catalogueId: id(99) },
+      { documentId: id(98) },
+      { revisionId: id(97) },
+      { sha256: '0'.repeat(64) },
+      { threadId: id(86), postId: id(41) },
+    ]) {
+      const target = { ...occurrence.target, ...change };
+      const invalid = { ...manifest, resolution: { ...resolution, occurrence: { ...occurrence, target } } };
+      await expect(store.store(firstOwner, href, invalid)).rejects.toThrow();
+    }
+    expect(await store.read(firstOwner, href)).toEqual(manifest);
+
+    // Even a valid file checksum cannot authorize a different catalogue.
+    const path = filename(root, firstOwner);
+    const payload = { owner: firstOwner, href, manifest };
+    Object.assign(occurrence.target, { catalogueId: id(99) });
+    await writeFile(path, JSON.stringify({ version: 1, checksum: sha256(JSON.stringify(payload)), payload }));
+    expect(await store.read(firstOwner, href)).toBeNull();
+    expect(await store.list(firstOwner)).toEqual({ chapters: [] });
   });
 });
 
