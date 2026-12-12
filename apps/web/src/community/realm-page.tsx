@@ -670,10 +670,21 @@ function RealmHome({
   const { Follow: FollowTargetControl } = application;
   const coverSrc = application.coverSrc;
   const participationReturn = showViews ? localizedRealmHref(application.href, locale) : readingReturn;
+  // Membership refresh resets the shelf while keeping the completion and focus owners mounted.
+  const shelfVisit = useMemo(() => Symbol(), [page, lifetime, currentView, initialReturn, shelfGeneration]);
+  const [suppliedBy, setSuppliedBy] = useState<symbol>();
+  const onShelfReadingChange = useCallback(
+    (href: string) => {
+      updateReadingReturn(href);
+      setSuppliedBy(shelfVisit);
+    },
+    [shelfVisit, updateReadingReturn],
+  );
   const returnShelf = realmReadingSelection(readingReturn).node;
   const returnToShelf =
-    (currentView === 'publications' && returnShelf === 'publications') ||
-    (currentView === 'categories' && returnShelf === 'characters');
+    suppliedBy === shelfVisit &&
+    ((currentView === 'publications' && returnShelf === 'publications') ||
+      (currentView === 'categories' && returnShelf === 'characters'));
   const discussionControls = useMemo(
     () => ({
       key: JSON.stringify([lifetime?.scopeKey, localizedHref, shelfGeneration]),
@@ -866,7 +877,7 @@ function RealmHome({
             application={application}
             realm={page.realm}
             returnTo={initialReturn}
-            onReadingChange={updateReadingReturn}
+            onReadingChange={onShelfReadingChange}
           />
         ) : null}
         {readable && (!visit || currentView === 'publications') ? (
@@ -874,7 +885,7 @@ function RealmHome({
             realm={page.realm}
             frozen={frozen}
             returnTo={initialReturn}
-            onReadingChange={updateReadingReturn}
+            onReadingChange={onShelfReadingChange}
             onCompleted={onRealmCompleted}
             shelfGeneration={shelfGeneration}
             application={application}
