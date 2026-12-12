@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../paraglide/messages.js';
+import { localizeHref } from '../../paraglide/runtime.js';
 import { PatternStory } from '../page';
 import { exampleAccountId, fullBanReason, RealmBansExample } from './example';
 
@@ -26,50 +27,95 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 async function expectDisclosedAccount(scope: HTMLElement, accountId: string) {
-  for (const details of scope.querySelectorAll('details')) details.open = false;
-  const identity = [...scope.querySelectorAll('dt')].find(
-    (label) =>
-      label.textContent === m.realm_bans_details_account() && label.nextElementSibling?.textContent === accountId,
+  const field = [...scope.querySelectorAll('dt')].find(
+    (label) => label.textContent === m.realm_bans_details_account(),
   )?.nextElementSibling;
-  if (!identity) throw new Error('The exact labeled account must be disclosed in this receipt or row.');
+  if (!(field instanceof HTMLElement)) throw new Error('Missing labeled account in the review or receipt.');
+  const identity = within(field).getByText(accountId, { exact: true });
   await expect(identity).toBeVisible();
-  await expect(identity.closest('details')).toBeNull();
+  // The authoring section can be open. The review must expose the key without a second disclosure.
+  await expect(identity.closest('details')).toBe(scope.closest('details'));
+  await expect(identity.closest('details:not([open]), [hidden], [aria-hidden="true"]')).toBeNull();
 }
 
 export async function submitBan({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
-  await userEvent.type(await canvas.findByRole('textbox', { name: m.realm_bans_account() }), '@river');
-  await userEvent.click(canvas.getByRole('button', { name: m.realm_bans_target_lookup() }));
-  await userEvent.click(await canvas.findByRole('button', { name: m.realm_bans_target_select() }));
-  await userEvent.type(canvas.getByRole('textbox', { name: m.realm_bans_reason() }), 'Repeated disruption');
-  await userEvent.click(canvas.getByRole('button', { name: m.realm_bans_ban() }));
+  const open = await canvas.findByText(m.realm_bans_ban(), { selector: 'summary' });
+  await userEvent.click(open);
+  await expect(open.closest('details')).toHaveAttribute('open');
+  const account = canvas.getByRole('textbox', { name: m.realm_bans_account() });
+  await expect(account).toBeVisible();
+  const lookup = canvas.getByRole('button', { name: m.realm_bans_target_lookup() });
+  await expect(lookup).toBeDisabled();
+  await userEvent.type(account, '@river');
+  await expect(account).toHaveValue('@river');
+  await expect(lookup).toBeEnabled();
+  await userEvent.click(lookup);
+  await expect(await canvas.findByRole('heading', { name: 'River 林' })).toBeVisible();
+  await expect(canvas.getByText('@river-current')).toBeVisible();
+  await expect(
+    canvas.getByText(m.realm_bans_target_moved({ former: 'river', current: 'river-current' })),
+  ).toBeVisible();
+  const ban = canvas.getByRole('button', { name: m.realm_bans_ban() });
+  await expect(ban).toBeDisabled();
+  await userEvent.click(canvas.getByRole('button', { name: m.realm_bans_target_select() }));
+  const reason = canvas.getByRole('textbox', { name: m.realm_bans_reason() });
+  await expect(reason).toHaveFocus();
+  await userEvent.type(reason, 'Repeated disruption');
+  await userEvent.click(ban);
   const confirmation = canvas.getByRole('group', { name: m.realm_bans_ban_confirm() });
   await expectDisclosedAccount(confirmation, exampleAccountId);
-  await expect(within(confirmation).getByRole('button', { name: m.realm_bans_cancel() })).toBeVisible();
-  await userEvent.click(canvas.getByRole('button', { name: m.realm_bans_confirm_ban() }));
+  const review = within(confirmation);
+  await expect(review.getByRole('heading', { name: 'River 林' })).toBeVisible();
+  await expect(review.getByText('@river-current')).toBeVisible();
+  await expect(review.getByText('Repeated disruption')).toBeVisible();
+  await expect(review.getByRole('button', { name: m.realm_bans_cancel() })).toBeVisible();
+  await userEvent.click(review.getByRole('button', { name: m.realm_bans_confirm_ban() }));
   return canvas;
 }
 
 export async function banAndUnban(context: { canvasElement: HTMLElement }) {
   const canvas = await submitBan(context);
-  await expect(await canvas.findByText(m.realm_bans_active())).toBeVisible();
-  await expect(canvas.getByText(m.realm_bans_removal_pending())).toBeVisible();
-  const banned = canvas.getByRole('status', { name: m.realm_bans_details_banned_heading() });
+  const banned = await canvas.findByRole('status', { name: m.realm_bans_details_banned_heading() });
   await expect(
     within(banned).getByRole('heading', { level: 3, name: m.realm_bans_details_banned_heading() }),
   ).toBeVisible();
   await expectDisclosedAccount(banned, exampleAccountId);
-  await userEvent.click(canvas.getByRole('button', { name: m.realm_bans_unban() }));
-  await expect(canvas.getByText(m.realm_bans_unban_confirm())).toBeVisible();
-  await expectDisclosedAccount(canvas.getByRole('group', { name: m.realm_bans_unban_confirm() }), exampleAccountId);
-  await userEvent.click(canvas.getByRole('button', { name: m.realm_bans_confirm() }));
-  await expect(await canvas.findByText(m.realm_bans_lifted())).toBeVisible();
-  await expect(canvas.queryByRole('button', { name: m.realm_bans_unban() })).toBeNull();
-  await expectDisclosedAccount(
-    canvas.getByRole('status', { name: m.realm_bans_details_lifted_heading() }),
-    exampleAccountId,
+  await expect(within(banned).getByText('Repeated disruption')).toBeVisible();
+  await expect(within(banned).getByText(m.realm_bans_receipt_previous())).toBeVisible();
+  await expect(within(banned).getByText(m.realm_bans_removal_pending())).toBeVisible();
+  await expect(within(banned).queryByText(m.realm_bans_active())).toBeNull();
+
+  const current = within(await canvas.findByRole('list', { name: m.realm_bans_current() }));
+  const row = within(current.getByRole('listitem'));
+  const identity = within(row.getByRole('heading', { level: 4 }));
+  await expect(identity.getByRole('link', { name: 'River 林' })).toHaveAttribute(
+    'href',
+    localizeHref('/@river-current'),
   );
-  await expect(canvas.getByRole('heading', { level: 3, name: m.realm_bans_details_lifted_heading() })).toBeVisible();
+  await expect(identity.getByText(exampleAccountId, { exact: true })).toBeVisible();
+  await expect(row.getByText('Repeated disruption')).toBeVisible();
+  await expect(row.getByText(m.realm_bans_native_advice())).toBeVisible();
+  await userEvent.click(row.getByRole('button', { name: m.realm_bans_unban() }));
+  const confirmation = row.getByRole('group', { name: m.realm_bans_unban_confirm() });
+  await expect(within(confirmation).getByRole('heading', { name: m.realm_bans_unban_confirm() })).toBeVisible();
+  await expectDisclosedAccount(confirmation, exampleAccountId);
+  await expect(within(confirmation).getByRole('link', { name: 'River 林' })).toHaveAttribute(
+    'href',
+    localizeHref('/@river-current'),
+  );
+  await userEvent.click(within(confirmation).getByRole('button', { name: m.realm_bans_confirm() }));
+
+  await expect(await canvas.findByText(m.realm_bans_empty())).toBeVisible();
+  await expect(canvas.queryByRole('button', { name: m.realm_bans_unban() })).toBeNull();
+  const lifted = canvas.getByRole('status', { name: m.realm_bans_details_lifted_heading() });
+  await expectDisclosedAccount(lifted, exampleAccountId);
+  await expect(
+    within(lifted).getByRole('heading', { level: 3, name: m.realm_bans_details_lifted_heading() }),
+  ).toBeVisible();
+  await expect(within(lifted).getByText(m.realm_bans_receipt_previous())).toBeVisible();
+  await expect(within(lifted).queryByText(m.realm_bans_lifted())).toBeNull();
+  await expect(within(banned).getByText(m.realm_bans_removal_pending())).toBeVisible();
 }
 
 export const Current: Story = {
@@ -116,8 +162,9 @@ async function observeWrappingAndControls(context: Parameters<NonNullable<Story[
   for (const control of [unban, confirm, cancel]) {
     control.scrollIntoView({ block: 'center' });
     const bounds = control.getBoundingClientRect();
-    await expect(getComputedStyle(control).minHeight).toBe('28px');
-    await expect(bounds.height).toBeGreaterThanOrEqual(28);
+    const minimum = window.matchMedia('(pointer: coarse)').matches ? 44 : 36;
+    await expect(parseFloat(getComputedStyle(control).minHeight)).toBeGreaterThanOrEqual(minimum);
+    await expect(bounds.height).toBeGreaterThanOrEqual(minimum);
     const centerX = (bounds.left + bounds.right) / 2;
     for (const y of [bounds.top + 1, bounds.bottom - 1]) {
       await expect(control.contains(control.ownerDocument.elementFromPoint(centerX, y))).toBe(true);
@@ -164,7 +211,7 @@ export const UnbanConfirmation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.realm_bans_unban() }));
-    await expect(canvas.getByText(m.realm_bans_unban_confirm())).toBeVisible();
+    await expect(canvas.getByRole('group', { name: m.realm_bans_unban_confirm() })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.realm_bans_cancel() }));
     await expect(canvas.queryByRole('button', { name: m.realm_bans_confirm() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.realm_bans_unban() }));
@@ -194,7 +241,7 @@ export const Unavailable: Story = {
   args: { scenario: 'unavailable' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.realm_bans_refresh() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_bans_read_retry() }));
     await expect(await canvas.findByText(m.realm_bans_unavailable())).toBeVisible();
     await expect(canvas.queryByText(m.realm_bans_empty())).toBeNull();
   },
@@ -218,7 +265,7 @@ export const InvalidCursor: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.realm_bans_cursor_invalid())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.realm_bans_refresh() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_bans_restart() }));
     await expect(await canvas.findByText(m.realm_bans_empty())).toBeVisible();
   },
 };
@@ -235,6 +282,11 @@ export const Revoked: Story = {
   play: async (context) => {
     const canvas = await submitBan(context);
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.realm_bans_forbidden());
+    await expect(canvas.getAllByText(m.realm_bans_forbidden())).toHaveLength(1);
+    await expect(context.canvasElement.querySelector('form, summary, [data-slot="realm-ban-outcome"]')).toBeNull();
+    for (const text of ['River 林', exampleAccountId, 'Repeated disruption']) {
+      await expect(context.canvasElement).not.toHaveTextContent(text);
+    }
     await expect(canvas.queryByRole('button', { name: m.realm_bans_ban() })).toBeNull();
   },
 };

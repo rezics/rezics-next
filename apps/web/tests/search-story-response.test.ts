@@ -4,6 +4,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import { searchFacetStoryPaths } from '../src/kernel/fake/search-facets';
+import { requestLanguages } from '../src/kernel/languages';
+import generalSearch from '../src/kernel/recorded/search.json';
+import generalChinese from '../src/kernel/recorded/search-zh-Hans.json';
+import { createSearchApplication } from '../src/search/search-application';
+import { subjectHref } from '../src/subject/subject-href';
 import typedSearch from '../src/kernel/recorded/search-typed.json';
 import emptySearch from '../src/kernel/recorded/search-empty.json';
 import definitions from '../src/kernel/recorded/definitions-release.json';
@@ -39,6 +44,93 @@ function storyClient() {
   });
   return { client, calls };
 }
+
+test('the public header query admits both recorded titles in native order across locale fallbacks', async () => {
+  for (const locale of ['en', 'zh-Hans', 'zh-Hant', 'ja', 'de', 'es', 'fr', 'ko'] as const) {
+    const { client, calls } = storyClient();
+    const languages = requestLanguages(locale);
+    const request = discoveryRequest(searchLoaderDeps({ q: generalSearch.query }), languages);
+    const outcome = await readSearchOutcome(request, (body) => client.subjects.$search.post(body));
+    expect(outcome.recovery.status).toBe('ready');
+    if (outcome.discovery?.status !== 'ready') throw new Error('Missing recorded discovery page.');
+    const { page } = outcome.discovery;
+    const chinese = locale.startsWith('zh');
+    const genjiLanguage = chinese ? 'zh-Hans' : locale === 'en' ? 'en' : 'ja';
+    const titles = [generalSearch.subjects[0]!.labels[genjiLanguage], generalSearch.subjects[1]!.labels[locale]];
+    expect(page.as_of).toBe(chinese ? generalChinese.as_of : generalSearch.as_of);
+    expect(page.next).toBeNull();
+    expect(page.kinds.values.map(({ id, labels }) => [id, Object.keys(labels)])).toEqual([['schema:Book', [locale]]]);
+    expect(page.hits.map((hit) => hit.key)).toEqual(
+      generalSearch.subjects.map(({ id, type }, index) => ({
+        owner: 'semantic',
+        kind: type,
+        route: index === 0 ? 0 : 0x9dfa,
+        id,
+      })),
+    );
+    const html = renderToStaticMarkup(createElement(DiscoveryResults, { state: outcome.discovery, locale }));
+    for (const [index, hit] of page.hits.entries()) {
+      const label = titles[index]!;
+      const language = index === 0 ? genjiLanguage : locale;
+      expect(hit.summary).toMatchObject({
+        kind: 'subject',
+        value: { id: hit.key.id, label: { value: label, language } },
+      });
+      expect(html).toContain(label);
+      expect(html).toContain(`href="${subjectHref({ id: hit.key.id, label }, locale).href}"`);
+    }
+    expect(calls).toEqual([{ path: '/v1/subjects:search', body: request }]);
+  }
+});
+
+test('the Book shortcut keeps its exact filter and never replays the public row set into a scoped query', async () => {
+  const { client } = storyClient();
+  const request = discoveryRequest(searchLoaderDeps({ q: generalSearch.query, kinds: ['schema:Book'] }), ['en']);
+  const send: Parameters<typeof readSearchOutcome>[1] = (body) => client.subjects.$search.post(body);
+  expect(request.filter).toEqual({ and: [{ kind: { in: ['schema:Book'] } }] });
+  const narrowed = await readSearchOutcome(request, send);
+  expect(narrowed.discovery).toMatchObject({ status: 'ready', page: { next: null } });
+  const scoped = discoveryRequest(
+    {
+      ...searchLoaderDeps({ q: generalSearch.query }),
+      resourceScope: { kind: 'realm', id: '01a1a000-0000-7000-8000-000000000002' },
+    },
+    ['en'],
+  );
+  const refused = await readSearchOutcome(scoped, send);
+  expect(refused.discovery).toBeUndefined();
+  expect(refused.recovery.status).not.toBe('ready');
+});
+
+test('the mounted request shapes expose Book fields on demand and restore the active genre on mixed results', async () => {
+  for (const path of [searchFacetStoryPaths.results, searchFacetStoryPaths.active]) {
+    const { client, calls } = storyClient();
+    const state = stateFor(path);
+    const app = createSearchApplication({
+      createClient: () => client,
+      requestLanguages,
+      readRelease: async () => ({ ...definitions.release, digest: definitions.digest }),
+    });
+    const page = await app.read(
+      { query: state.query, type: state.type, locale: 'zh-Hans', facetValues: state.facets, deferBookFacets: true },
+      { signal: new AbortController().signal },
+    );
+    expect(page.recovery?.status).toBe('ready');
+    expect(page.refinementApplicability).toEqual({ type: 'all', statement: 'all' });
+    expect(page.refinement?.properties.some(({ property }) => property === 'schema:genre')).toBe(true);
+    if (path === searchFacetStoryPaths.results) {
+      expect(page.result?.subjects[0]?.id).toBe(typedSearch.subjects[0]!.id);
+      expect(page.refinement?.initial).toBeUndefined();
+      expect(JSON.parse(page.refinement!.key).filter).toEqual({ type: { in: ['schema:Book'] } });
+      expect(calls.map(({ path }) => path)).toEqual(['/v1/subjects:search']);
+    } else {
+      const selected = state.facets['schema:genre']![0]!;
+      expect(page.discovery?.status).toBe('ready');
+      expect(page.selectedFacetLabels['schema:genre']?.[selected]?.text).toBe('寓言');
+      expect(calls.map(({ path }) => path)).toEqual(['/v1/subjects:search', '/v1/subjects:facets']);
+    }
+  }
+});
 
 test('connected typed and selected-facet story requests return the recorded Prince and current count-free refinements', async () => {
   for (const path of [searchFacetStoryPaths.results, searchFacetStoryPaths.active]) {

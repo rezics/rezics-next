@@ -1,3 +1,14 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import {
+  ProfileTask,
+  SpecialistSignIn,
+  UnfilledFields,
+  specialistHeading,
+  specialistLink,
+  specialistPage,
+  specialistRow,
+  specialistTitle,
+} from './specialist-profile';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { candidateContext } from '../pages/visit-host-port';
 import { gameClassificationReturnHref, gameVisitSearch, type GameCurrentVisit } from './game-current-visit';
@@ -50,8 +61,6 @@ import { GameDraftDeparture } from './game-classification-departure';
 
 const gameActionClass =
   'min-h-7 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(max-width:639px)_and_(pointer:coarse)]:h-auto';
-const gameDisclosureSummaryClass =
-  'max-w-full cursor-pointer whitespace-normal break-words [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(max-width:639px)_and_(pointer:coarse)]:py-3';
 const gameReturnClass =
   'inline-flex min-w-0 max-w-full items-center whitespace-normal break-words [overflow-wrap:anywhere] underline';
 const gameSummaryActionsClass =
@@ -126,6 +135,7 @@ function GameProfileLive({
     queryFn: transport.load,
     retry: false,
   });
+  useLoadingFeedback(!!id && query.isFetching && !query.isPending);
   const [readingRevision, setReadingRevision] = useState(0);
   const readingRevisionRef = useRef(0);
   const [drafts, setDrafts] = useState<Record<string, { key: string; statement: StatementInput }[]>>({});
@@ -287,7 +297,7 @@ function GameProfileLive({
     return (
       <CatalogueCurrentReading visible={!!admitted} ready={!!admitted} revision={`${id}:${readingRevision}`}>
         {!admitted && (
-          <article className="mx-auto min-w-0 w-full max-w-4xl space-y-5 [overflow-wrap:anywhere]">
+          <article className={specialistPage}>
             <ViewHeading label={m.game_profile_title({}, o)} headingClassName="font-sans" />
             {query.isPending ? (
               <p role="status">{m.catalogue_create_loading({}, o)}</p>
@@ -331,10 +341,10 @@ function GameProfileLive({
                 privateReading.current.public.subject.id,
                 privateReading.current.public.subject.context,
                 privateReading.current.digest,
+                privateReading.current.public.subject.type,
                 locale,
                 session,
                 reader,
-                readingRevision,
               ])}
               read={privateReading.current}
               visit={inspectionVisit}
@@ -508,7 +518,11 @@ function GameCorrection({
   const subject = read.public.subject;
   const title = pickText(subject.labels, locale);
   const type = pickText(read.release.types[subject.type]!.labels, locale);
-  const href = visit?.source ?? subjectHref({ id: subject.id, label: title.text }, locale).href;
+  const canonical = subjectHref({ id: subject.id, label: title.text }, locale).href;
+  const href = visit?.source ?? canonical;
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const inspectionHeading = useRef<HTMLHeadingElement>(null);
+  const opening = useRef<'pointer' | 'keyboard' | undefined>(undefined);
   const incoming = resolveGameSelection(read, visit, reader, locale);
   const incomingSelection = incoming?.kind === 'current' ? incoming.selection : undefined;
   const projection = useRef({ public: read.public, revision: 0 });
@@ -570,6 +584,26 @@ function GameCorrection({
         }) ?? href)
       : href;
   const groups = gameGroups(read.release, subject.type);
+  const unfilled = Object.values(groups)
+    .flat()
+    .flatMap((id) =>
+      subject.statements[id]?.length ? [] : [{ id, ...pickText(read.release.properties[id]!.labels, locale) }],
+    );
+  useLayoutEffect(() => {
+    const button = opener.current;
+    const mode = opening.current;
+    opening.current = undefined;
+    if (
+      !mode ||
+      !visible ||
+      !selectedStatement ||
+      !button?.isConnected ||
+      button.dataset.gameInspectAssertion !== selectedStatement.id
+    )
+      return;
+    if (mode === 'pointer') inspectionHeading.current?.scrollIntoView?.({ block: 'nearest' });
+    else if (button.ownerDocument.activeElement === button) inspectionHeading.current?.focus();
+  }, [selectedStatement, visible]);
   const fields = useMemo(
     () => relationFields(read.release, subject.type, locale),
     [read.release, subject.type, locale],
@@ -585,46 +619,45 @@ function GameCorrection({
     [read.public, read.release, fields],
   );
   return (
-    <article ref={focusResult} className="mx-auto min-w-0 w-full max-w-4xl space-y-8 [overflow-wrap:anywhere]">
+    <article ref={focusResult} className={specialistPage}>
       {visible && (
-        <header className="min-w-0 space-y-4">
-          <ViewHeading label={m.game_profile_title({}, o)} headingClassName="font-sans" />
-          <h2 className="min-w-0 font-sans text-2xl font-semibold [overflow-wrap:anywhere]">
-            <a
-              className="max-w-full whitespace-normal break-words [overflow-wrap:anywhere] font-sans text-xl underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              lang={title.lang ?? undefined}
-              href={href}
-            >
+        <header className="min-w-0 space-y-3">
+          <ViewHeading label={m.game_profile_title({}, o)} headingClassName={specialistHeading} />
+          <h2 className={specialistTitle}>
+            <a className={specialistLink} lang={title.lang ?? undefined} href={href}>
               {title.text || m.subject_value_unlabelled({}, o)}
             </a>
           </h2>
-          <p
-            className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
-            lang={type.lang ?? undefined}
-          >
+          <p className="text-sm font-medium [overflow-wrap:anywhere]" lang={type.lang ?? undefined}>
             {type.text || m.guide_missing({}, o)}
           </p>
-          <p className="text-sm font-medium">{m.specialist_identity_scope({}, o)}</p>
-          {visit && (
-            <p className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] text-sm">
-              {m.game_visit_context({ context: visit.context }, o)}
-              {visit.realm ? ` · ${m.game_visit_realm({ realm: visit.realm }, o)}` : ''}
-            </p>
+          <p className="text-sm">{m.specialist_identity_scope({}, o)}</p>
+          <p className="max-w-prose text-sm text-muted-foreground">{m.game_profile_grain({}, o)}</p>
+          {visit?.source && (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              <a className={gameReturnClass} href={selectedReturnHref} onClick={correctionReturn}>
+                {m.game_visit_return({}, o)}
+              </a>
+              <p className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
+                {m.game_visit_context({ context: visit.context }, o)}
+                {visit.realm ? ` · ${m.game_visit_realm({ realm: visit.realm }, o)}` : ''}
+              </p>
+            </div>
           )}
-          <a className={gameReturnClass} href={selectedReturnHref} onClick={correctionReturn}>
-            {m.game_visit_return({}, o)}
-          </a>
-          <p className="text-sm text-muted-foreground">{m.game_profile_grain({}, o)}</p>
           <nav className={gameSummaryActionsClass} aria-label={m.facts_other_editors({}, o)}>
-            <a className={`${buttonVariants({ variant: 'outline' })} ${gameActionClass}`} href={href}>
+            <a className={`${buttonVariants({ variant: 'outline' })} ${gameActionClass}`} href={canonical}>
               {m.candidate_view_public({}, o)}
             </a>
-            <SubjectTermsEntry id={subject.id} label={title.text} locale={locale} />
-            {read.release.types[subject.type]!.properties.some(
-              (id) => read.release.properties[id]?.datatype === 'document',
-            ) && <AuthoredFieldEntry id={subject.id} title={title.text} locale={locale} />}
-            {subject.type !== 'wd:Q20631656' && <PublicationEditorEntry work={subject.id} locale={locale} />}
-            <DefinitionGuideLink locale={locale} address={{ type: subject.type, returnTo: `${href}/game` }} />
+            {session === 'signed-in' && (
+              <>
+                <SubjectTermsEntry id={subject.id} label={title.text} locale={locale} />
+                {read.release.types[subject.type]!.properties.some(
+                  (id) => read.release.properties[id]?.datatype === 'document',
+                ) && <AuthoredFieldEntry id={subject.id} title={title.text} locale={locale} />}
+                {subject.type !== 'wd:Q20631656' && <PublicationEditorEntry work={subject.id} locale={locale} />}
+              </>
+            )}
+            <DefinitionGuideLink locale={locale} address={{ type: subject.type, returnTo: `${canonical}/game` }} />
             <Button
               className={gameActionClass}
               type="button"
@@ -636,79 +669,40 @@ function GameCorrection({
               {m.game_profile_refresh({}, o)}
             </Button>
           </nav>
-          <p role={refreshing ? 'status' : undefined} className="text-sm">
+          <p role={refreshing ? 'status' : undefined} className="sr-only">
             {refreshing ? m.game_profile_refreshing({}, o) : m.game_profile_current({}, o)}
           </p>
-          <p className="text-sm text-muted-foreground">{m.game_profile_support({}, o)}</p>
         </header>
       )}
-      {visible &&
-        Object.entries(groups)
-          .filter(([, ids]) => ids.length)
-          .map(([group, ids]) => (
-            <section key={group} className="space-y-4">
-              <h2 className="font-sans text-xl font-semibold">{gameGroupLabel(group, locale)}</h2>
-              <dl className="min-w-0 divide-y divide-border">
-                {ids.map((property) => {
-                  const label = pickText(read.release.properties[property]!.labels, locale);
-                  return (
-                    <div key={property} className="grid min-w-0 gap-2 py-4 sm:grid-cols-[12rem_minmax(0,1fr)]">
-                      <dt className="text-sm font-medium" lang={label.lang ?? undefined}>
-                        {label.text}
-                      </dt>
-                      <dd className="min-w-0 space-y-3 break-words">
-                        {!subject.statements[property]?.length && (
-                          <span className="text-sm text-muted-foreground">{m.facts_no_value({}, o)}</span>
-                        )}
-                        <ol className="space-y-3">
-                          {(subject.statements[property] ?? []).map((statement) =>
-                            group === 'classification' ? (
-                              <li key={statement.id} className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
-                                <Button
-                                  className={gameActionClass}
-                                  type="button"
-                                  variant="outline"
-                                  aria-label={m.game_visit_inspect_assertion({ property: label.text || property }, o)}
-                                  data-game-inspect-assertion={statement.id}
-                                  onClick={() =>
-                                    setInspection({
-                                      owner: read.public,
-                                      selection: { holder: subject.id, property, statement: statement.id },
-                                      closed: false,
-                                    })
-                                  }
-                                >
-                                  {m.game_visit_inspect({}, o)}
-                                </Button>
-                              </li>
-                            ) : (
-                              <GameStatement key={statement.id} statement={statement} read={read} locale={locale} />
-                            ),
-                          )}
-                        </ol>
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
-            </section>
-          ))}
       {visible && selected && selectedStatement ? (
         <section
           key={`${projection.current.revision}:${read.public.subject.id}:${read.public.subject.context}:${read.digest}:${selected.property}:${selected.statement}`}
-          className="space-y-4 border-t border-border pt-4"
+          className="min-w-0 space-y-3 border-s-2 border-primary ps-4"
           aria-labelledby="game-current-assertion-heading"
           data-game-inspected-assertion={selected.statement}
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <h2 id="game-current-assertion-heading" className="font-sans text-xl font-semibold">
+            <h2
+              ref={inspectionHeading}
+              tabIndex={-1}
+              id="game-current-assertion-heading"
+              className="font-sans text-xl font-semibold"
+            >
               {m.game_visit_inspection_title({}, o)}
             </h2>
             <Button
               className={gameActionClass}
               type="button"
               variant="outline"
-              onClick={() => {
+              onClick={(event) => {
+                const trigger = opener.current;
+                if (
+                  event.detail === 0 &&
+                  trigger?.isConnected &&
+                  trigger.dataset.gameInspectAssertion === selected.statement
+                )
+                  trigger.focus();
+                opener.current = null;
                 setInspection({ owner: read.public, selection: null, closed: true });
                 onCloseInspection();
               }}
@@ -716,12 +710,12 @@ function GameCorrection({
               {m.game_visit_close_inspection({}, o)}
             </Button>
           </div>
-          {spoilerLevel(selectedStatement as never) > 0 ? (
-            <SpoilerGate label={m.thread_reveal_spoiler({}, o)} hideLabel={m.subject_spoiler_hide({}, o)}>
+          {spoilerLevel(selectedStatement) > 0 ? (
+            <SpoilerGate unmountOnHide label={m.thread_reveal_spoiler({}, o)} hideLabel={m.subject_spoiler_hide({}, o)}>
               <GameClassificationAssertion
                 statement={statementInput(selectedStatement)}
                 rank={selectedStatement.rank}
-                read={{ ...read, source: null } as never}
+                read={{ ...read, source: null }}
                 locale={locale}
                 missing={m.facts_no_value({}, o)}
               />
@@ -730,7 +724,7 @@ function GameCorrection({
             <GameClassificationAssertion
               statement={statementInput(selectedStatement)}
               rank={selectedStatement.rank}
-              read={{ ...read, source: null } as never}
+              read={{ ...read, source: null }}
               locale={locale}
               missing={m.facts_no_value({}, o)}
             />
@@ -763,54 +757,38 @@ function GameCorrection({
             </Button>
           </div>
         ) : (
-          <p role="status">
+          <div role="status" className="flex min-w-0 flex-wrap items-center gap-3 text-sm">
             {session === 'signed-out' ? m.relation_sign_in({}, o) : m.catalogue_create_loading({}, o)}
-          </p>
+            {session === 'signed-out' && <SpecialistSignIn locale={locale} />}
+          </div>
         ))
       ) : (
-        <>
-          <details hidden={!visible} className="min-w-0 max-w-full border-t border-border pt-4">
-            {visible && (
-              <summary className={`${gameDisclosureSummaryClass} font-sans font-semibold`}>
-                {m.game_profile_facts({}, o)}
-              </summary>
-            )}
+        <div className="min-w-0 border-b border-border" hidden={!visible}>
+          <ProfileTask visible={visible} label={m.game_profile_facts({}, o)}>
             <SubjectFacts
+              embedded
               initial={{ ...read, source: null }}
               locale={locale}
               transport={transport.facts}
               review={transport.review}
             />
-          </details>
-          <details
-            hidden={!visible}
-            open={groups.classification.length ? undefined : true}
-            className={
-              groups.classification.length ? 'min-w-0 max-w-full space-y-4 border-t border-border pt-4' : 'contents'
-            }
-          >
-            {visible && !!groups.classification.length && (
-              <summary className={`${gameDisclosureSummaryClass} font-sans font-semibold`}>
-                {m.game_profile_classification({}, o)}
-              </summary>
-            )}
-            <GameClassifications
-              read={read}
-              locale={locale}
-              search={search}
-              transport={transport.classifications}
-              review={transport.classificationReview}
-              reread={reread}
-            />
-          </details>
+          </ProfileTask>
+          {!!groups.classification.length && (
+            <ProfileTask visible={visible} label={m.game_profile_classification({}, o)}>
+              <GameClassifications
+                read={read}
+                locale={locale}
+                search={search}
+                transport={transport.classifications}
+                review={transport.classificationReview}
+                reread={reread}
+              />
+            </ProfileTask>
+          )}
           {!!fields.length && (
-            <details hidden={!visible} className="min-w-0 max-w-full border-t border-border pt-4">
-              {visible && (
-                <summary className={`${gameDisclosureSummaryClass} font-sans font-semibold`}>
-                  {m.game_profile_relations({}, o)}
-                </summary>
-              )}
+            <ProfileTask visible={visible} label={m.game_profile_relations({}, o)}>
               <RelationEditor
+                embedded
                 id={subject.id}
                 locale={locale}
                 initial={relationRead}
@@ -818,9 +796,76 @@ function GameCorrection({
                 transport={transport.relations}
                 navigation={(state) => <GameDraftDeparture {...state} />}
               />
-            </details>
+            </ProfileTask>
           )}
-        </>
+        </div>
+      )}
+      {visible && (
+        <div className="min-w-0 space-y-4">
+          <h2 className="text-xl font-semibold">{m.candidate_current({}, o)}</h2>
+          {Object.entries(groups)
+            .map(([group, ids]) => ({ group, ids: ids.filter((id) => subject.statements[id]?.length) }))
+            .filter(({ ids }) => ids.length)
+            .map(({ group, ids }) => (
+              <section key={group} className="min-w-0">
+                <h3 className="border-b border-border pb-2 text-sm font-semibold text-muted-foreground">
+                  {gameGroupLabel(group, locale)}
+                </h3>
+                <dl className="min-w-0 divide-y divide-border">
+                  {ids.map((property) => {
+                    const label = pickText(read.release.properties[property]!.labels, locale);
+                    return (
+                      <div key={property} className={specialistRow}>
+                        <dt className="text-sm font-medium" lang={label.lang ?? undefined}>
+                          {label.text}
+                        </dt>
+                        <dd className="min-w-0 space-y-3 break-words">
+                          <ol className="space-y-3">
+                            {(subject.statements[property] ?? []).map((statement) =>
+                              group === 'classification' ? (
+                                <li key={statement.id} className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
+                                  {spoilerLevel(statement) === 0 && (
+                                    <CandidateValue snak={statement} related={read.public.related} locale={locale} />
+                                  )}
+                                  <Button
+                                    className={gameActionClass}
+                                    type="button"
+                                    variant="outline"
+                                    aria-label={m.game_visit_inspect_assertion({ property: label.text || property }, o)}
+                                    data-game-inspect-assertion={statement.id}
+                                    aria-expanded={selectedStatement?.id === statement.id}
+                                    onClick={(event) => {
+                                      opener.current = event.currentTarget;
+                                      if (selectedStatement?.id === statement.id) {
+                                        inspectionHeading.current?.focus();
+                                        return;
+                                      }
+                                      opening.current = event.detail === 0 ? 'keyboard' : 'pointer';
+                                      setInspection({
+                                        owner: read.public,
+                                        selection: { holder: subject.id, property, statement: statement.id },
+                                        closed: false,
+                                      });
+                                    }}
+                                  >
+                                    {m.game_visit_inspect({}, o)}
+                                  </Button>
+                                </li>
+                              ) : (
+                                <GameStatement key={statement.id} statement={statement} read={read} locale={locale} />
+                              ),
+                            )}
+                          </ol>
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </section>
+            ))}
+          <UnfilledFields locale={locale} fields={unfilled} />
+          <p className="text-sm text-muted-foreground">{m.game_profile_support({}, o)}</p>
+        </div>
       )}
       {visible && <CorrectionIdentityDetails subject={subject} locale={locale} />}
     </article>
@@ -883,14 +928,11 @@ function GameStatement({
       : statement.rank === 'deprecated'
         ? m.changes_rank_deprecated({}, o)
         : m.candidate_rank_normal({}, o);
-  return (
-    <li className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
+  const content = (
+    <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
       <CandidateValue snak={statement} related={read.public.related} locale={locale} />
-      {target && (
-        <p className="text-sm text-muted-foreground">
-          {m.game_classification_target({ id: target }, o)}
-          {!read.public.related[target] && <> {m.candidate_value_unavailable({}, o)}</>}
-        </p>
+      {target && pickText(read.public.related[target]?.labels ?? {}, locale).text && (
+        <p className="text-sm text-muted-foreground">{m.game_classification_target({ id: target }, o)}</p>
       )}
       <p className="text-sm">
         {m.candidate_rank({}, o)}: {rank}
@@ -906,6 +948,17 @@ function GameStatement({
         label={(id) => pickText(read.release.properties[id]?.labels ?? read.public.related[id]?.labels ?? {}, locale)}
         value={(part) => <CandidateValue snak={part} related={read.public.related} locale={locale} />}
       />
+    </div>
+  );
+  return (
+    <li>
+      {spoilerLevel(statement) > 0 ? (
+        <SpoilerGate label={m.thread_reveal_spoiler({}, o)} hideLabel={m.subject_spoiler_hide({}, o)} unmountOnHide>
+          {content}
+        </SpoilerGate>
+      ) : (
+        content
+      )}
     </li>
   );
 }

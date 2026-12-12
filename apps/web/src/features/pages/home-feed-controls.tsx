@@ -237,24 +237,25 @@ export function HomeFeedControls({
           </Button>
         ) : null}
       </div>
-      {selections.length || legacySummary?.length ? (
-        <div className="space-y-2 pt-3">
+      {/* Keep the summary in the branch made inert when the phone sheet opens, even before the first selection. */}
+      <div className="space-y-2 pt-3 empty:hidden">
+        {selections.length || legacySummary?.length ? (
           <h2 className="sr-only">{m.refinement_selected({}, options)}</h2>
-          {selections.length ? (
-            <HomeFeedFilterSummary selections={selections} locale={locale} onClear={onClear} fallback={trigger} />
-          ) : null}
-          {legacySummary?.length ? (
-            <ul
-              aria-label={m.refinement_selected({}, options)}
-              className="flex flex-wrap gap-2 text-sm text-muted-foreground"
-            >
-              {legacySummary.map((label, index) => (
-                <li key={index}>{label}</li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
+        ) : null}
+        {selections.length ? (
+          <HomeFeedFilterSummary selections={selections} locale={locale} onClear={onClear} fallback={trigger} />
+        ) : null}
+        {legacySummary?.length ? (
+          <ul
+            aria-label={m.refinement_selected({}, options)}
+            className="flex flex-wrap gap-2 text-sm text-muted-foreground"
+          >
+            {legacySummary.map((label, index) => (
+              <li key={index}>{label}</li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
       {open && phone ? (
         <div
           data-home-filter-backdrop

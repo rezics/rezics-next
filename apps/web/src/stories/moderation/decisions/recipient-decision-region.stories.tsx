@@ -72,7 +72,9 @@ export const Open: Story = {
     await expect(view.getByRole('heading', { level: 2, name: m.decision_current_target() })).toBeVisible();
     await expect(view.getByRole('heading', { level: 2, name: m.decision_appeal_heading() })).toBeVisible();
     await expect(view.getByRole('heading', { level: 3, name: m.decision_reasons_heading() })).toBeVisible();
-    await expect(view.getByText(fullDecisionReason)).toBeVisible();
+    await expect(
+      canvasElement.querySelector('#decision-reasons')?.parentElement?.querySelector('blockquote')?.textContent,
+    ).toBe(fullDecisionReason);
     await expect(view.getByText(m.decision_target_concealed())).toBeVisible();
     await expect(view.getByRole('textbox')).toBeVisible();
     await expect(view.queryByRole('link', { name: /affected by this decision/ })).toBeNull();
@@ -92,8 +94,12 @@ export const Reversed: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(view.getByText(m.decision_appeal_reversed())).toBeVisible();
-    await expect(view.getByText(fullDecisionReason)).toBeVisible();
-    await expect(view.getByText(fullAppealReviewStatement)).toBeVisible();
+    await expect(
+      canvasElement.querySelector('#decision-reasons')?.parentElement?.querySelector('blockquote')?.textContent,
+    ).toBe(fullDecisionReason);
+    await expect(
+      canvasElement.querySelector('#decision-appeal')?.parentElement?.querySelector('blockquote')?.textContent,
+    ).toBe(fullAppealReviewStatement);
     await expect(view.queryByRole('textbox')).toBeNull();
   },
 };
@@ -102,7 +108,9 @@ export const Upheld: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(view.getByText(m.decision_appeal_upheld())).toBeVisible();
-    await expect(view.getByText(fullAppealReviewStatement)).toBeVisible();
+    await expect(
+      canvasElement.querySelector('#decision-appeal')?.parentElement?.querySelector('blockquote')?.textContent,
+    ).toBe(fullAppealReviewStatement);
     await expect(canvasElement.querySelector('time[datetime="2026-10-30T10:15:00.000Z"]')).not.toBeNull();
     await expect(canvasElement.querySelector('form')).toBeNull();
   },
@@ -128,9 +136,10 @@ export const RefreshRecovery: Story = {
     const view = within(canvasElement);
     await userEvent.click(view.getByRole('button', { name: m.decision_refresh() }));
     await expect(await view.findByRole('alert')).toHaveTextContent(m.moderation_decision_read_unavailable());
-    await expect(view.queryByText(fullDecisionReason)).toBeNull();
+    await expect(canvasElement.querySelector('#decision-reasons')).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.moderation_decision_read_retry() }));
-    await expect(await view.findByText(fullDecisionReason)).toBeVisible();
+    await view.findByRole('heading', { name: m.decision_original_heading() });
+    await expect(canvasElement.querySelector('blockquote')?.textContent).toBe(fullDecisionReason);
     await expect(args.onRefresh).toHaveBeenCalledTimes(2);
     await expect(args.onAppeal).not.toHaveBeenCalled();
   },

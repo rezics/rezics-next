@@ -1,5 +1,5 @@
 import { NativeAccountsProvider } from '../settings/adapters/accounts-browser';
-import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import { accountProfileHref } from '../accounts/profile-editor/address';
 import { selectHomeFeedStory, type HomeFeedStory } from '../kernel/fake/home-feed-stories';
 import { setLabelCatalogueStory } from '../kernel/fake/library-labels';
@@ -30,6 +30,7 @@ import { selectRatingsFixture, type RatingsFixtureName } from '../kernel/fake/ra
 import { threadHref } from '../threads/thread-href';
 import { RatingsPreviewContext } from '../features/pages/subject-ratings-view';
 import { PUBLIC_RATING_SCALE, type Ratings, type RatingSources } from '../features/pages/subject-ratings';
+import { storySubjects } from '../kernel/story-subjects';
 import searchEmptyRecording from '../kernel/recorded/search-empty.json';
 import searchRecording from '../kernel/recorded/search.json';
 import searchTypedRecording from '../kernel/recorded/search-typed.json';
@@ -479,10 +480,20 @@ export async function editReady(context: { canvasElement: HTMLElement }) {
   await view.findByRole('button', { name: m.thread_edit_cancel() });
 }
 
-function searchLabel(recording: typeof searchRecording | typeof searchTypedRecording) {
-  const labels = recording.subjects[0]?.labels;
-  if (!labels) throw new Error('The recorded search has no subject.');
-  return labels[getLocale()] ?? labels.ja ?? labels.en;
+async function recordedSearchLinks(
+  view: ReturnType<typeof within>,
+  recording: typeof searchRecording | typeof searchTypedRecording,
+) {
+  const locale = getLocale();
+  if (!recording.subjects.length) throw new Error('The recorded search has no subject.');
+  for (const { id, labels, summary } of recording.subjects) {
+    const original = summary?.label.language ?? storySubjects.find((subject) => subject.id === id)?.originalLanguage;
+    const label = pickText(labels, locale, original).text;
+    await listItemWithLink(view, label);
+    const results = within(view.getByRole('region', { name: m.search_results() }));
+    const title = results.getByRole('link', { name: label });
+    await expect(title).toHaveAttribute('href', subjectHref({ id, label }, locale).href);
+  }
 }
 
 async function searchViewOf(context: { canvasElement: HTMLElement }) {
@@ -499,17 +510,15 @@ async function searchViewOf(context: { canvasElement: HTMLElement }) {
 
 export async function searchReady(context: { canvasElement: HTMLElement }) {
   const view = await searchViewOf(context);
-  const label = searchLabel(searchRecording);
   await expect(context.canvasElement.querySelectorAll('input[role="combobox"][name="q"]')).toHaveLength(1);
   await expect(await view.findByLabelText(m.search_sort_label())).toHaveValue('');
-  await listItemWithLink(view, label);
+  await recordedSearchLinks(view, searchRecording);
 }
 
 export async function searchTypedReady(context: { canvasElement: HTMLElement }) {
   const view = await searchViewOf(context);
-  const label = searchLabel(searchTypedRecording);
   await expect(context.canvasElement.querySelectorAll('input[role="combobox"][name="q"]')).toHaveLength(1);
-  await listItemWithLink(view, label);
+  await recordedSearchLinks(view, searchTypedRecording);
 }
 
 export async function searchRatingReady(context: { canvasElement: HTMLElement }) {

@@ -183,6 +183,7 @@ export const zoneBookFixtures: readonly ZoneBook[] = (Object.keys(shelves) as Sh
               focalPoint: null,
               credit: {
                 rightsHolder: 'REZICS synthetic cover artwork',
+                via: { name: 'REZICS Books preview', url: 'https://rezics.com' },
                 license: 'CC0-1.0',
                 obligations: [],
               },

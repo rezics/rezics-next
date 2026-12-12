@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { ValueExplanationEntry } from '../value-explanation-entry';
@@ -25,6 +25,7 @@ export function CharacterIdentityVisit({
   more: boolean;
   identityAvailable: boolean;
 }) {
+  const listId = useId();
   const [showSpoilers, setShowSpoilers] = useState(false);
   const o = { locale: value.locale as never };
   const disclosure = characterAssociationDisclosure(current, items);
@@ -108,10 +109,25 @@ export function CharacterIdentityVisit({
         <p className="max-w-prose text-sm text-muted-foreground">{m.character_identity_visit_identity_note({}, o)}</p>
       )}
       {!identityAvailable && <p role="status">{m.character_identity_visit_unavailable({}, o)}</p>}
-      <div className="space-y-3" data-direction={current.stream.direction}>
-        <p className="text-sm font-medium" lang={current.stream.language ?? undefined}>
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="text-base font-semibold" lang={current.stream.language ?? undefined}>
           {current.stream.label}
         </p>
+        {disclosure.spoiler.length > 0 && (
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto min-h-10 max-w-full justify-start whitespace-normal px-0 text-start [overflow-wrap:anywhere]"
+            aria-controls={listId}
+            aria-expanded={showSpoilers}
+            onClick={() => setShowSpoilers((shown) => !shown)}
+          >
+            {showSpoilers ? m.subject_spoiler_hide({}, o) : m.character_identity_visit_reveal({}, o)}
+          </Button>
+        )}
+      </div>
+      <div id={listId} className="space-y-3" data-direction={current.stream.direction}>
+        {spoilerHidden && <p role="status">{m.character_identity_visit_spoiler_hidden({}, o)}</p>}
         {rows.length ? (
           <CoverList
             items={rows}
@@ -130,31 +146,6 @@ export function CharacterIdentityVisit({
           <p role="status">{m.subject_relation_empty_page({}, o)}</p>
         ) : null}
       </div>
-      {spoilerHidden && (
-        <div className="space-y-2">
-          <p role="status">{m.character_identity_visit_spoiler_hidden({}, o)}</p>
-          <Button
-            type="button"
-            variant="link"
-            className="h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]"
-            aria-expanded={showSpoilers}
-            onClick={() => setShowSpoilers(true)}
-          >
-            {m.character_identity_visit_reveal({}, o)}
-          </Button>
-        </div>
-      )}
-      {showSpoilers && disclosure.spoiler.length > 0 && (
-        <Button
-          type="button"
-          variant="link"
-          className="h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]"
-          aria-expanded={showSpoilers}
-          onClick={() => setShowSpoilers(false)}
-        >
-          {m.subject_spoiler_hide({}, o)}
-        </Button>
-      )}
       {disclosure.withheld && <p role="status">{m.character_identity_visit_withheld({}, o)}</p>}
       {more && <p role="status">{m.character_identity_visit_partial({}, o)}</p>}
     </div>

@@ -262,6 +262,14 @@ test('series, season and episode return to the admitted membership and original 
     expect(new URL(app.current(), window.location.origin).pathname).toBe(`/en/subjects/${seasonId}/season-one`);
     expect(new URL(app.current(), window.location.origin).searchParams.get('screenCursor')).toBe('season-window-two');
     expect(document.activeElement?.id).toBe(`screen-episode-entry-${episodeMembership}`);
+    const returnedAddress = app.current();
+    const evidence = () => host.querySelector(`#screen-episode-evidence-${episodeMembership}`);
+    expect(evidence()).not.toBeNull();
+    await clickText(host, m.screen_episode_reader_hide_evidence({}, { locale: 'en' }), window);
+    expect(evidence()).toBeNull();
+    expect(app.current()).toBe(returnedAddress);
+    await clickText(host, m.screen_episode_reader_inspect({}, { locale: 'en' }), window);
+    expect(evidence()).not.toBeNull();
     await clickText(host, m.screen_episode_reader_return({}, { locale: 'en' }), window);
     const seriesReturn = new URL(app.current(), window.location.origin);
     expect(seriesReturn.pathname).toBe(`/en/subjects/${seriesId}/the-observatory`);

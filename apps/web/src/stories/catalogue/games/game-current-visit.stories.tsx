@@ -1,3 +1,7 @@
+import { expect, userEvent, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
+import { SpecialistVisit } from '../../../features/catalogue/specialist-profile';
+import { gameVisitSearch } from '../../../features/catalogue/game-current-visit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import type { SubjectRead } from '@rezics/client';
@@ -39,25 +43,27 @@ function CurrentGameVisit() {
   }, [locale]);
   const visit = {
     context: candidateContext,
-    source: `/en/subjects/${gameId}/the-lantern-game`,
+    source: `/${locale}/subjects/${gameId}/the-lantern-game`,
     type: 'schema:VideoGame',
     release: fixture.publicRead.subject.release,
     reader: null,
     selection: { holder: gameId, property: 'schema:genre', statement: inspected },
   };
   return (
-    <PatternStory path={`/subjects/${gameId}/the-lantern-game/game`} visitor="Signed Out">
+    <PatternStory path={`/subjects/${gameId}/the-lantern-game/game${gameVisitSearch(visit)}`} visitor="Signed Out">
       <AppShell>
-        <GameProfile
-          id={gameId}
-          locale={locale}
-          reader={null}
-          visit={visit}
-          session="signed-out"
-          transport={fixture.transport}
-          search={async () => []}
-          onNavigate={() => {}}
-        />
+        <SpecialistVisit>
+          <GameProfile
+            id={gameId}
+            locale={locale}
+            reader={null}
+            visit={visit}
+            session="signed-out"
+            transport={fixture.transport}
+            search={async () => []}
+            onNavigate={() => {}}
+          />
+        </SpecialistVisit>
       </AppShell>
     </PatternStory>
   );
@@ -79,4 +85,24 @@ const meta = {
 } satisfies Meta<typeof CurrentGameVisit>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const SelectedCurrentEvidence: Story = {};
+export const SelectedCurrentEvidence: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const heading = await canvas.findByRole('heading', { name: m.game_visit_inspection_title() });
+    await expect(heading.closest('section')).toHaveAttribute('data-game-inspected-assertion', inspected);
+    const button = canvasElement.querySelector<HTMLButtonElement>(`[data-game-inspect-assertion="${other}"]`)!;
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    const current = canvas.getByRole('heading', { name: m.game_visit_inspection_title() });
+    await expect(current).toHaveFocus();
+    await expect(current.closest('section')).toHaveAttribute('data-game-inspected-assertion', other);
+    await userEvent.tab();
+    await userEvent.keyboard('{Enter}');
+    await expect(button).toHaveFocus();
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(canvas.getByRole('link', { name: m.game_visit_return() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/subjects/${gameId}/the-lantern-game`,
+    );
+  },
+};

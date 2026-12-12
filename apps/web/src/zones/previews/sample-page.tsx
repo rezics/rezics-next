@@ -5,23 +5,13 @@ import { ArrowLeft, BookOpen, Boxes, Gamepad2, ImageOff, LayoutGrid, UsersRound,
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { SecondaryNavigation } from '../../shell/secondary-navigation';
+import { ZoneReaderPath } from '../reader-path';
+import { sampleMenu, type SampleDestination, type SampleVisit } from './address';
 import type { DiscoveryHomeData } from './discovery-home';
 import './sample-page.css';
 
-export type SampleVisit = {
-  path: string;
-  query: URLSearchParams;
-  anchor: string;
-  href: (path?: string, search?: URLSearchParams, anchor?: string) => string;
-  zoneHref: (slug: string, path?: string, search?: URLSearchParams, anchor?: string) => string;
-};
+export { sampleDestinationHref, sampleVisit, type SampleDestination, type SampleVisit } from './address';
 
-export type SampleDestination = {
-  label: string;
-  path: string;
-  search?: Readonly<Record<string, string>>;
-  zone?: string;
-};
 export type SamplePage = {
   title: string;
   list?: SampleList;
@@ -34,27 +24,6 @@ export type SampleZone = {
   menu: readonly { label: string; links: readonly SampleDestination[] }[];
   pages: ReadonlyMap<string, SamplePage>;
 };
-
-export function sampleVisit(locale: string, zone: SampleZone, path: string, search: string, anchor = ''): SampleVisit {
-  const zoneHref: SampleVisit['zoneHref'] = (slug, target = '', query, destinationAnchor) => {
-    const root = `/${encodeURIComponent(locale)}/zones/preview/${encodeURIComponent(slug)}`;
-    const suffix = target ? `/${target.split('/').map(encodeURIComponent).join('/')}` : '';
-    const params = query?.toString();
-    return `${root}${suffix}${params ? `?${params}` : ''}${destinationAnchor ? `#${encodeURIComponent(destinationAnchor)}` : ''}`;
-  };
-  return {
-    path,
-    query: new URLSearchParams(search),
-    anchor,
-    href: (target, query, destinationAnchor) => zoneHref(zone.slug, target, query, destinationAnchor),
-    zoneHref,
-  };
-}
-
-export function sampleDestinationHref(visit: SampleVisit, { path, search, zone }: SampleDestination) {
-  const query = new URLSearchParams(search);
-  return zone ? visit.zoneHref(zone, path, query) : visit.href(path, query);
-}
 
 const sampleZoneMarks = {
   books: BookOpen,
@@ -80,25 +49,15 @@ export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: Sam
     return () => view.removeEventListener('pageshow', restoreFocus);
   }, [visit.path, search, visit.anchor]);
 
-  const destinations = zone.menu.map(({ label, links }) => ({
-    label,
-    children: links.map((link) => ({
-      label: link.label,
-      href: sampleDestinationHref(visit, link),
-      current:
-        !link.zone &&
-        link.path === visit.path &&
-        (!link.search || Object.entries(link.search).every(([key, value]) => visit.query.get(key) === value)),
-    })),
-  }));
-
+  const destinations = sampleMenu(zone.menu, visit);
   return (
     <section className="zone-sample" data-sample-zone={zone.slug} lang="en" aria-label={`${zone.name} Zone sample`}>
+      <ZoneReaderPath locale={visit.locale} preview />
       <SecondaryNavigation
         branding={{ mark: sampleZoneMarks[zone.slug] }}
         menu={{
           label: m.zone_navigation({}, { locale: 'en' }),
-          home: { label: zone.name, href: visit.href(), current: visit.path === '' },
+          home: { label: zone.name, href: visit.href('', visit.homeQuery), current: visit.path === '' },
           destinations,
         }}
         trail={[]}
@@ -135,6 +94,7 @@ export function rememberSectionHeading(event: MouseEvent<HTMLAnchorElement>) {
   if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
     return;
   const location = new URL(window.location.href);
+  if (!location.pathname.includes('/zones/preview/')) return;
   location.hash = event.currentTarget.id;
   window.history.replaceState(window.history.state, '', location);
 }

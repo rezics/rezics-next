@@ -57,6 +57,11 @@ test('a localized Zone term refines its own native list, with a current-page and
   const terms = links.filter((link) => link.textContent === '家庭');
   expect(terms).toHaveLength(2);
   expect(terms[0]!.getAttribute('aria-current')).toBe('true');
+  const clear = document.querySelector('[data-zone-filters] > a')!;
+  const cleared = parseZoneVisit(clear.getAttribute('href')!);
+  expect(cleared?.zoneId).toBe(zoneId);
+  expect(cleared?.cursor).toBeUndefined();
+  expect(cleared?.selection?.filters).toBeUndefined();
   const next = parseZoneVisit(terms[1]!.getAttribute('href')!);
   expect(next?.selection?.filters).toEqual([genre, tag]);
   expect(next?.cursor).toBeUndefined();
@@ -80,6 +85,7 @@ test('a localized Zone term refines its own native list, with a current-page and
 test('a denied slot cannot advertise terms, row destinations or navigation from an old window', () => {
   const document = render({ ...page, reads: { r0: { status: 403, body: null } } });
   expect(document.body.textContent).not.toContain('家庭');
+  expect(document.querySelector('[data-zone-filters]')).toBeNull();
   expect(document.querySelector('a[data-slot="cover-card-title"]')).toBeNull();
   expect(document.querySelector('[data-slot="next-page"]')).toBeNull();
   expect(receiveZonePage({ ...page, classifications: [{ ...tag, label: '家庭', count: 8 }] })).toBeUndefined();
@@ -96,7 +102,10 @@ test('only the admitted tab list renders, preserving the other tab selection on 
     current,
   );
   expect(document.querySelectorAll('[data-slot="type-list"]')).toHaveLength(2);
-  const link = document.querySelector('[data-book-section="shelf"] nav a:last-child')!;
+  const shelf = document.querySelector('[data-book-section="shelf"] nav')!;
+  expect(shelf.querySelectorAll('a[aria-current="page"]')).toHaveLength(1);
+  expect(shelf.querySelector('[role="tab"]')).toBeNull();
+  const link = shelf.querySelector('a:last-child')!;
   expect(link.textContent).toBe('Next shelf');
   const target = parseZoneVisit(link.getAttribute('href')!)!;
   expect(target.selection).toEqual({ tabs: { shelf: 'shelf-other', second: 'other' } });

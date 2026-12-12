@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { useMemo } from 'react';
@@ -9,7 +10,7 @@ import type { MyRealmsCurrentRow, MyRealmsNativePage } from '../community/my-rea
 import { formatMyRealmsCurrent } from '../community/my-realms-native';
 import recording from '../kernel/recorded/my-realms.json';
 import { m } from '../paraglide/messages.js';
-import { deLocalizeUrl, getLocale, localizeUrl } from '../paraglide/runtime.js';
+import { deLocalizeUrl, getLocale, locales, localizeUrl } from '../paraglide/runtime.js';
 import { ClosedErrorPage } from '../shell/closed';
 
 const cursor = 'opaque-empty-page.cursor?next=2&keep=%2F';
@@ -93,10 +94,11 @@ function ContinuationExample({
     });
     return createRouter({
       routeTree: root,
+      context: { queryClient: new QueryClient() },
       history: createMemoryHistory({ initialEntries: [`/${locale}/realms`] }),
       rewrite: {
         input: ({ url }) => deLocalizeUrl(url).href,
-        output: ({ url }) => localizeUrl(url).href,
+        output: ({ url }) => localizeUrl(url, { locale }).href,
       },
     });
   }, [pages, locale, direction, unavailable, navigation]);
@@ -117,19 +119,24 @@ const meta = {
     },
   },
   args: { pages: [populated], direction: 'ltr', unavailable: false },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement, args, globals }) => {
+    const locale = locales.find((value) => value === globals.locale) ?? 'en';
+    const options = { locale };
     const canvas = within(canvasElement);
+    const main = await canvas.findByRole('main');
+    await expect(main).toHaveAttribute('lang', locale);
+    await expect(main).toHaveAttribute('dir', args.direction);
     if (args.unavailable) {
-      await expect(await canvas.findByRole('heading', { level: 1, name: m.error_heading() })).toBeVisible();
-      await expect(canvas.getByText(m.route_error_description())).toBeVisible();
-      await expect(canvas.queryByText(m.realms_empty())).toBeNull();
-      await expect(canvas.queryByText(m.realm_list_details_sparse_page_empty())).toBeNull();
-      await expect(canvas.queryByRole('link', { name: m.realms_more() })).toBeNull();
+      await expect(await canvas.findByRole('heading', { level: 1, name: m.error_heading({}, options) })).toBeVisible();
+      await expect(canvas.getByText(m.route_error_description({}, options))).toBeVisible();
+      await expect(canvas.queryByText(m.realms_empty({}, options))).toBeNull();
+      await expect(canvas.queryByText(m.realm_list_details_sparse_page_empty({}, options))).toBeNull();
+      await expect(canvas.queryByRole('link', { name: m.realms_more({}, options) })).toBeNull();
       await expect(canvasElement.querySelector('[data-slot="my-realms-item"]')).toBeNull();
       return;
     }
 
-    await canvas.findAllByRole('heading', { level: 1, name: m.realms_heading() });
+    await canvas.findAllByRole('heading', { level: 1, name: m.realms_heading({}, options) });
     const articles = [...canvasElement.querySelectorAll('[data-slot="my-realms-page"]')];
     await expect(articles).toHaveLength(args.pages.length);
     const headingIds: string[] = [];
@@ -141,41 +148,44 @@ const meta = {
       for (const [rowIndex, row] of rows.entries()) {
         const realm = page.realms[rowIndex]!;
         const item = within(row as HTMLElement);
-        const heading = item.getByRole('heading', { level: 2, name: realm.name });
+        const heading = item.getByRole('heading', { level: 2, name: realm.name.trim() });
+        await expect(heading.textContent).toBe(realm.name);
         headingIds.push(heading.id);
         await expect(heading).toBeVisible();
         await expect(row.querySelector('header p')).toHaveTextContent(realm.current.description);
         if (realm.current.actions.enter.state === 'available')
-          await expect(item.getByRole('link', { name: m.my_realms_open() })).toBeVisible();
-        else await expect(item.queryByRole('link', { name: m.my_realms_open() })).toBeNull();
+          await expect(item.getByRole('link', { name: m.my_realms_open({}, options) })).toBeVisible();
+        else await expect(item.queryByRole('link', { name: m.my_realms_open({}, options) })).toBeNull();
         if (realm.current.actions.manage.state === 'available')
-          await expect(item.getByRole('link', { name: m.my_realms_manage() })).toBeVisible();
-        else await expect(item.queryByRole('link', { name: m.my_realms_manage() })).toBeNull();
+          await expect(item.getByRole('link', { name: m.my_realms_manage({}, options) })).toBeVisible();
+        else await expect(item.queryByRole('link', { name: m.my_realms_manage({}, options) })).toBeNull();
         const media = [realm.current.avatar, realm.current.banner];
         if (media.some((image) => image.state === 'none'))
-          await expect(item.getAllByText(m.realm_appearance_no_image())).not.toHaveLength(0);
+          await expect(item.getAllByText(m.realm_appearance_no_image({}, options))).not.toHaveLength(0);
         if (media.some((image) => image.state === 'unavailable'))
-          await expect(item.getAllByText(m.realm_appearance_image_unavailable())).not.toHaveLength(0);
+          await expect(item.getAllByText(m.realm_appearance_image_unavailable({}, options))).not.toHaveLength(0);
       }
 
       if (page.realms.length === 0) {
-        const copy = page.next ? m.realm_list_details_sparse_page_empty() : m.realms_empty();
+        const copy = page.next ? m.realm_list_details_sparse_page_empty({}, options) : m.realms_empty({}, options);
         await expect(view.getByText(copy)).toBeVisible();
         await expect(
-          view.queryByText(page.next ? m.realms_empty() : m.realm_list_details_sparse_page_empty()),
+          view.queryByText(
+            page.next ? m.realms_empty({}, options) : m.realm_list_details_sparse_page_empty({}, options),
+          ),
         ).toBeNull();
       } else {
-        await expect(view.queryByText(m.realms_empty())).toBeNull();
-        await expect(view.queryByText(m.realm_list_details_sparse_page_empty())).toBeNull();
+        await expect(view.queryByText(m.realms_empty({}, options))).toBeNull();
+        await expect(view.queryByText(m.realm_list_details_sparse_page_empty({}, options))).toBeNull();
       }
 
       if (page.next) {
-        const navigation = view.getByRole('navigation', { name: m.realms_heading() });
-        const next = within(navigation).getByRole('link', { name: m.realms_more() });
+        const navigation = view.getByRole('navigation', { name: m.realms_heading({}, options) });
+        const next = within(navigation).getByRole('link', { name: m.realms_more({}, options) });
         const href = next.getAttribute('href');
         await expect(href).toBeTruthy();
         const destination = new URL(href!, window.location.origin);
-        await expect(destination.pathname).toBe(`/${getLocale()}/realms`);
+        await expect(destination.pathname).toBe(`/${locale}/realms`);
         await expect([...destination.searchParams.keys()]).toEqual(['cursor']);
         await expect(destination.searchParams.get('cursor')).toBe(page.next);
         await expect(destination.hash).toBe('');
@@ -188,13 +198,12 @@ const meta = {
         await expect(parseFloat(getComputedStyle(next).outlineWidth)).toBeGreaterThanOrEqual(2);
         await expect(getComputedStyle(next).outlineStyle).not.toBe('none');
       } else {
-        await expect(view.queryByRole('navigation', { name: m.realms_heading() })).toBeNull();
-        await expect(view.queryByRole('link', { name: m.realms_more() })).toBeNull();
+        await expect(view.queryByRole('navigation', { name: m.realms_heading({}, options) })).toBeNull();
+        await expect(view.queryByRole('link', { name: m.realms_more({}, options) })).toBeNull();
       }
       await expect((article as HTMLElement).scrollWidth).toBeLessThanOrEqual((article as HTMLElement).clientWidth + 1);
     }
     await expect(new Set(headingIds).size).toBe(headingIds.length);
-    const main = canvas.getByRole('main');
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
   },
 } satisfies Meta<typeof ContinuationExample>;
