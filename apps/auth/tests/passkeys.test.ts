@@ -1,3 +1,4 @@
+import { openPasskeyPage } from './passkey-dev-page';
 import { recoveryPage } from '../../../services/auth/src/recovery-page';
 import { readRegistrationPage } from '../../../services/auth/src/registration-page';
 import { startNativeAuthIssuerProxy } from '../../web/tests/native/native-auth-security-fixture';
@@ -345,7 +346,7 @@ async function open(
   });
   if (signedIn)
     await context.addCookies([{ name: 'auth_session', value: session, url: origin, httpOnly: true, sameSite: 'Lax' }]);
-  const page = await context.newPage();
+  const page = await openPasskeyPage(context, origin);
   page.setDefaultTimeout(15_000);
   let authenticator: Authenticator | null = null;
   if (webauthn) {

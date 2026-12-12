@@ -9,6 +9,7 @@ export const ErrorAlert = forwardRef<HTMLDivElement, { children: ReactNode; tabI
     <Alert
       ref={ref}
       role="alert"
+      variant="destructive"
       tabIndex={tabIndex}
       className={cn('gap-y-1 border-s-2 border-s-foreground bg-muted/40 px-4 py-3 text-sm', className)}
     >

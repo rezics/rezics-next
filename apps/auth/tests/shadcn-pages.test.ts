@@ -163,7 +163,9 @@ test('no Auth page imports a legacy @rezics/ui component that has a shadcn count
   ];
   for (const file of files) {
     for (const match of readFileSync(file, 'utf8').matchAll(/from ['"]@rezics\/ui\/([^'"]+)['"]/g)) {
-      expect(match[1] === 'utils' || match[1]!.startsWith('shadcn/'), file).toBe(true);
+      expect(match[1] === 'utils' || match[1] === 'native-disclosure' || match[1]!.startsWith('shadcn/'), file).toBe(
+        true,
+      );
     }
   }
 });

@@ -1514,7 +1514,7 @@ function SecurityPageView({
               {passkeyError ? <ErrorAlert>{passkeyError}</ErrorAlert> : null}
               {page && (!initial || securitySource?.emailChange) ? (
                 <SecurityEmailChangeView
-                  key={`${renderGeneration}:${page.viewer.account_id}:${page.viewer.session_id}`}
+                  key={`email-change:${renderGeneration}:${page.viewer.account_id}:${page.viewer.session_id}`}
                   target={{ accountId: page.viewer.account_id, sessionId: page.viewer.session_id }}
                   disabled={operationBlocked}
                   begin={(target) => beginPrivateSecurityAction(target, 'email-change')}
@@ -1552,7 +1552,7 @@ function SecurityPageView({
 
               {page && (!initial || securitySource?.authenticator) ? (
                 <SecurityAuthenticatorView
-                  key={`${renderGeneration}:${page.viewer.account_id}:${page.viewer.session_id}`}
+                  key={`authenticator:${renderGeneration}:${page.viewer.account_id}:${page.viewer.session_id}`}
                   target={{ accountId: page.viewer.account_id, sessionId: page.viewer.session_id }}
                   disabled={operationBlocked}
                   begin={(target) => beginPrivateSecurityAction(target, 'authenticator')}
