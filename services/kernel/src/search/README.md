@@ -438,7 +438,8 @@ is used only by the page factory, bound through the existing kernel Access compo
 `stepRetainedObservationErasure(pool, {partition,registration,observation,incarnation}, search, context)`
 is the native finite cleanup primitive for inventory-located observations. It validates the original retained
 UUID, closes observation admission, yields while a use lease remains, then removes one lease, PIT or execution
-per step. PIT removal requires its exact native successful receipt; missing configuration or ambiguous cleanup
+per step. A shared PIT can transfer custody to another inventoried member on the exact same target.
+Only the last member removes the PIT. It needs the exact native receipt. Missing configuration or ambiguous cleanup
 retains custody. Prepared generations enter `erasing` before their duplicate payload is scrubbed, preventing
 late recapture of that immutable generation. The observation's own payload is removed child-first, including retained repair effects and page intents
 before their execution parent. Reusable
@@ -2294,6 +2295,42 @@ current Definitions release, original Source and receiver receipt, and physical 
 custody before moving the durable Book pointer. The new copy must be ready or active. An existing retained copy
 can renew its proof for that same allocation. The opt-in finalization trace also observes the candidate before the
 shared alias moves and on recovery of an observed alias move.
+
+Only the [background Book population](discovery-candidate-coverage.ts) requests
+`populationCoverage: 'intrinsic-v1'` in its immutable definition. The compiler includes the
+name-order and physical `name_sort` dependencies alongside type, text, ID, keyword and word
+count. A visitor's relevance query still requests its own narrow set. On the active mixed
+allocation a name-ordered Home or Kind page can use an original only after the ordinary
+[domain and coverage proof](../../db/semantic/schema.sql) confirms its release, registered
+kinds, complete dependency set, settled receiver and current privacy. Search never substitutes
+the enrollment's hits or grants. Each page owns its predicate, position, disclosure and final
+verification. Ready and retiring allocations retain the named Book rules. Loss of coverage
+keeps the normal preparation path. [Cost and refusal conditions](../../../../docs/development/performance/unified-capacity.md#sharing-a-verified-population-across-name-orders)
+
+Ordinary mixed Discovery can share a **physical reader** for independent public pages. Only a
+fresh, funded claim on an eligible single-primary target can request this. Book ranking, published
+Home readers, repair, preparation and withdrawal have their own custody. Search still resolves the
+physical target and incarnation before and after admission. The original and the borrowing pages
+retain separate observations, predicates, cutoffs, positions, authority and execution budgets.
+
+The [native comparison](../../db/search/opensearch/book-rank-receiver/src/DiscoveryPitLease.java)
+requires the stored locator, native session, concrete index UUID, live local allocation, primary
+term and the exact external Lucene reader acquired inside the new request. A pending idle refresh,
+replica, different reader or unsupported allocation cannot establish equality. Only an explicit
+negative reply permits a new opening after a probe. An ambiguous comparison grants no membership.
+Successful comparison renews native keep-alive. Every logical member still expires 300 seconds
+from its own conservative dispatch time. A search response must identify the identical PIT and
+one complete shard. No successor spelling can acquire ownership outside that group.
+
+The [membership statements](discovery-reader-lease.ts) reserve a donor with a durable, expiring
+reference. Retention validates that reference against the original observation, open state and
+locator in the same transaction that enrolls the member. First-window handoff schedules its claim
+for its own deadline. The latest unspent execution owns continuation. A consumed position requires
+restart and cannot close the winner. Search closes admission before draining references, serializes
+transfer by locator digest and rechecks ownership in a fresh snapshot. A transferred row records
+only the change in responsibility. The final owner retains the deletion duty until the engine
+acknowledges that exact locator. Account erasure walks every registration under the
+[retained target directory](erasure.ts) and rechecks its revision before completion.
 
 Book readers use that pointer and the original mixed ranking corpus. Native START and FINAL preserve the
 existing Source, authorization and disclosure checks. A non-global copy can attach only the exact named Book
