@@ -150,7 +150,7 @@ mock.module('../src/search/search-query-options', () => ({
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://search.test/en/search?q=Mira' });
+const window = new Window({ url: 'https://search.test/en#search?q=Mira' });
 window.scrollTo = () => undefined;
 const globals = {
   window,
@@ -177,9 +177,7 @@ const {
   RouterProvider,
   useLocation,
 } = await import('@tanstack/react-router');
-const { useSearchQuery } = await import('../src/search/use-search-query');
-const { searchQueryOptions } = await import('../src/search/search-query-options');
-const { searchLoaderDeps, searchParams } = await import('../src/search/search-params');
+const { searchLoaderDeps } = await import('../src/search/search-params');
 const presenters = await import('../src/search/search');
 const { SearchPage } = presenters;
 let resultViewGate: ReturnType<typeof Promise.withResolvers<void>> | undefined;
@@ -217,7 +215,7 @@ async function click(action: string) {
   await act(async () => anchor.click());
 }
 async function show(
-  search = '/en/search?q=Mira',
+  search = '/en#search?q=Mira',
   onWindowReplace?: () => void,
   overview?: { pendingMinMs: number | undefined; read: (id: string) => Promise<string> },
 ) {
@@ -239,18 +237,6 @@ async function show(
       ) : null;
     },
   });
-  const route = createRoute({
-    getParentRoute: () => parent,
-    path: '/en/search',
-    validateSearch: searchParams,
-    loaderDeps: ({ search }) => searchLoaderDeps(search),
-    loader: ({ deps }) => client.fetchQuery(searchQueryOptions('en', deps)),
-    component: () => {
-      const params = route.useLoaderDeps();
-      const { data } = useSearchQuery('en', params);
-      return <SearchPage query={params.query} cursor={params.cursor} locale="en" data={data} session="anonymous" />;
-    },
-  });
   const destination = createRoute({
     getParentRoute: () => parent,
     path: overview ? '/subjects/$id/$slug' : '/en/subjects/$id/$slug',
@@ -264,7 +250,7 @@ async function show(
     },
   });
   router = createRouter({
-    routeTree: parent.addChildren([home, route, destination]),
+    routeTree: parent.addChildren([home, destination]),
     context: { queryClient: client },
     history: createBrowserHistory({ window: window as unknown as globalThis.Window }),
     parseSearch,
@@ -289,14 +275,7 @@ async function show(
     return navigation;
   };
   const overlay = searchOverlayAt(search) !== undefined;
-  const loading = router.load();
-  if (window.location.pathname === '/en/search') {
-    await act(async () => {
-      await Promise.resolve();
-    });
-    await finish();
-  }
-  await loading;
+  await router.load();
   root = createRoot(host);
   await act(async () =>
     root!.render(
@@ -478,7 +457,7 @@ afterAll(() => {
 
 test('persisting a ready Search window keeps the browser entry without notifying the router', async () => {
   let replacements = 0;
-  await show('/en/search?q=Mira&type=schema%3ABook', () => replacements++);
+  await show('/en#search?q=Mira&type=schema%3ABook', () => replacements++);
   expect(window.history.state?.[SEARCH_WINDOW_STATE]).toMatchObject({
     history: { windows: [{ cursor: null, number: 1 }] },
   });
@@ -495,7 +474,7 @@ test('a new publication timestamp preserves the previous page of a filtered Book
     'f.schema:keywords': tag,
     'r.schema:wordCount': JSON.stringify(range),
   });
-  await show(`/en/search?${address}`);
+  await show(searchOverlayHref('/en', address));
   const search = {
     query: 'Mira',
     type: 'schema:Book',
@@ -536,7 +515,7 @@ test.each([undefined, crypto.randomUUID()])(
     address.append('language', 'ja');
     address.append('language', 'en');
     if (ratingPopulation) address.set('ratingPopulation', ratingPopulation);
-    await show(`/en/search?${address}`);
+    await show(searchOverlayHref('/en', address));
     const expectedCriteria = {
       query: 'Mira',
       type: 'schema:Book',
