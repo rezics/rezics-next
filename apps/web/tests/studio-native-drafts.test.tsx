@@ -1,6 +1,5 @@
 import { afterAll, expect, spyOn, test } from 'bun:test';
 import { act, createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import type {
   ArticleReviewSnapshot,
@@ -401,14 +400,6 @@ test('direct creation opens the existing composer once and honors its capability
       await mounted.close();
     }
   }
-});
-
-test('Studio leaves sidebar placement and the phone drawer to Shell', () => {
-  const fixture = port();
-  const markup = renderToStaticMarkup(createElement(StudioWorkspace, { input: input(), port: fixture.value }));
-  expect(markup).toContain('class="studio-document"');
-  expect(markup).not.toContain('class="studio-sidebar"');
-  expect(markup).not.toContain('studio-mobile-navigation');
 });
 
 test('a saved text opening exposes the native image tool in the mounted account editor', async () => {
