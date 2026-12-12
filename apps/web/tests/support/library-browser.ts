@@ -1,6 +1,6 @@
 import type { test as registerTest } from 'bun:test';
 import { chromium, type Browser, type BrowserContext, type BrowserContextOptions } from 'playwright';
-import { startDevServer, type DevServerHandle } from './dev-server.ts';
+import { startDevServer, type DevServerHandle, type DevServerOptions } from './dev-server.ts';
 import { cleanupAll, withCleanup } from './server-custody.ts';
 
 // Each file owns a separate listener, Vite handle and browser. Never share cookies or contexts.
@@ -8,6 +8,7 @@ export function libraryBrowserSuite(
   bunTest: typeof registerTest,
   fake: { url: URL; stop(closeConnections: boolean): unknown },
   clientEnv: NodeJS.ProcessEnv,
+  startup: Pick<DevServerOptions, 'warmUpPaths' | 'firstPath' | 'javaScriptEnabled'> = { warmUpPaths: [] },
 ) {
   const lifetime = new AbortController();
   const { signal } = lifetime;
@@ -27,7 +28,7 @@ export function libraryBrowserSuite(
     return (started ??= startDevServer({
       signal,
       env: { ...clientEnv, KERNEL_ORIGIN: fake.url.origin, AUTH_ISSUER: `${fake.url.origin}/auth` },
-      warmUpPaths: [],
+      ...startup,
     }).then(async (running) => {
       if (signal.aborted) {
         await running.stop();

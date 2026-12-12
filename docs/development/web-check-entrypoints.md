@@ -216,10 +216,10 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/library-copies-filter.test.ts`               | 162, 328, 347, 418                                      | vite-dev-preview                   |
 | `apps/web/tests/library-copies.browser.ts`                   | 188, 484                                                | inspect                            |
 | `apps/web/tests/library-entries.test.ts`                     | 156, 332, 352, 483                                      | vite-dev-preview                   |
-| `apps/web/tests/library-logs.test.ts`                        | 322, 685, 710                                           | inspect                            |
+| `apps/web/tests/library-logs.test.ts`                        | 42                                                      | inspect                            |
 | `apps/web/tests/library-mine.test.ts`                        | 151, 292, 310, 387                                      | vite-dev-preview                   |
 | `apps/web/tests/library-profiles.test.ts`                    | 308                                                     | inspect                            |
-| `apps/web/tests/library-progress.test.ts`                    | 306, 513, 533, 556, 625                                 | vite-dev-preview                   |
+| `apps/web/tests/library-progress.test.ts`                    | 40                                                      | vite-dev-preview                   |
 | `apps/web/tests/library-rebuild.test.ts`                     | 248, 430, 450, 565                                      | vite-dev-preview                   |
 | `apps/web/tests/library-stories.test.ts`                     | 81, 97, 131                                             | storybook-direct                   |
 | `apps/web/tests/library-subject-slot.test.ts`                | 81, 310, 327, 391                                       | vite-dev-preview                   |
@@ -249,7 +249,7 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/page-stories.test.ts`                        | 47, 102, 117, 161                                       | storybook-direct, vitest-indirect          |
 | `apps/web/tests/platform-closed.test.ts`                     | 117, 322, 338, 403                                      | vite-dev-preview                   |
 | `apps/web/tests/post-history-recovery.test.ts`               | 114                                                     | inspect                            |
-| `apps/web/tests/progress-pages-layout.test.ts`               | 382, 695                                                | inspect                            |
+| `apps/web/tests/progress-pages-layout.test.ts`               | 124                                                     | inspect                            |
 | `apps/web/tests/rate-limit.test.ts`                          | 52, 189, 209                                            | vite-dev-preview                   |
 | `apps/web/tests/record-script.test.ts`                       | 102, 110, 149                                           | inspect, inspect                   |
 | `apps/web/tests/recorded-responses.test.ts`                  | 18                                                      | inspect                            |
@@ -288,6 +288,7 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/subject-view-continuation.test.ts`           | 203, 231, 240                                           | vite-dev-preview                   |
 | `apps/web/tests/subject.test.ts`                             | 25, 40, 61                                              | vite-dev-preview                   |
 | `apps/web/tests/support/dev-server.ts`                       | 28, 92, 201                                             | inspect                            |
+| `apps/web/tests/support/library-browser.ts`                  | 28, 96                                                  | vite-dev-preview                   |
 | `apps/web/tests/support/pages-worker-fixture.ts`             | 28, 53, 178                                             | vite-dev-preview                   |
 | `apps/web/tests/support/public-render-fixture.ts`            | 45, 166, 211, 219, 264                                  | vite-dev-preview                   |
 | `apps/web/tests/support/reaction-pages.ts`                   | 119, 343, 438, 643                                      | inspect                            |
