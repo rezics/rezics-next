@@ -28,7 +28,7 @@ function snapshot(text: string) {
   } as const;
 }
 
-test.each(['ordinary', 'exact'] as const)('%s publications preserve an exact review vote citation', async (mode) => {
+test('place publications preserve an exact review vote citation without adding a discussion audience', async () => {
   const sent: unknown[] = [];
   const fakeClient = {
     threads: Object.assign(() => ({}), {
@@ -44,7 +44,6 @@ test.each(['ordinary', 'exact'] as const)('%s publications preserve an exact rev
   const common = {
     placeId: id(1),
     subjectId: id(3),
-    ...(mode === 'exact' ? { audienceId: id(6) } : {}),
     title: 'Review title',
     body,
     idempotencyKey: id(2),
@@ -73,14 +72,9 @@ test.each(['ordinary', 'exact'] as const)('%s publications preserve an exact rev
   expect(sent[0]).not.toHaveProperty('subjectIds');
   expect(sent[1]).toMatchObject({ placeId: id(1), subjectId: id(3), visibility: 'published' });
   expect(sent[1]).not.toHaveProperty('boardId');
-  if (common.audienceId) {
-    expect(sent[0]).toHaveProperty('audienceId', common.audienceId);
-    expect(sent[1]).toMatchObject({ audienceId: common.audienceId, kind: 'discussion' });
-  } else {
-    expect(sent[0]).not.toHaveProperty('audienceId');
-    expect(sent[1]).not.toHaveProperty('audienceId');
-    expect(sent[1]).not.toHaveProperty('kind');
-  }
+  expect(sent[0]).not.toHaveProperty('audienceId');
+  expect(sent[1]).not.toHaveProperty('audienceId');
+  expect(sent[1]).not.toHaveProperty('kind');
   expect(sent[1]).not.toHaveProperty('voteCitation');
 });
 
@@ -182,7 +176,7 @@ test('a review conflict uses the optional native id without reading the subject 
   });
   const body = snapshot('A second review');
   const result = await startThreadRequest(
-    { boardId: id(1), title: 'Review title', body, idempotencyKey: id(2), kind: 'review', subjectId: id(3) },
+    { placeId: id(1), title: 'Review title', body, idempotencyKey: id(2), kind: 'review', subjectId: id(3) },
     request,
     sessionEnv,
     fakeClient,
@@ -192,7 +186,7 @@ test('a review conflict uses the optional native id without reading the subject 
   expect(result).toMatchObject({ ok: false, reason: 'conflict', existingReviewId });
   problem = { code: 'conflict' };
   const noExtension = await startThreadRequest(
-    { boardId: id(1), title: 'Review title', body, idempotencyKey: id(4), kind: 'review', subjectId: id(3) },
+    { placeId: id(1), title: 'Review title', body, idempotencyKey: id(4), kind: 'review', subjectId: id(3) },
     request,
     sessionEnv,
     fakeClient,
@@ -324,7 +318,7 @@ test('a pending review with a lost response retries only its original subject, e
   let currentContext: Context = structuredClone(originalContext);
   const send = async (command: ReplyCommand<Context>) => {
     const result = await startThreadRequest(
-      { boardId: id(1), ...command, ...command.submissionContext! },
+      { placeId: id(1), ...command, ...command.submissionContext! },
       request,
       {},
       client,
@@ -357,12 +351,12 @@ test('a pending review with a lost response retries only its original subject, e
   expect(calls[0]).toEqual({
     key: JSON.stringify(id(2)),
     payload: {
-      boardId: id(1),
+      placeId: id(1),
       title: draft.title,
       body: draft.body,
       licence: 'LicenseRef-rezics-terms',
       kind: 'review',
-      subjectIds: [originalContext.subjectId],
+      subjectId: originalContext.subjectId,
       voteCitation: originalContext.voteCitation,
       visibility: 'published',
       mediaIds: draft.mediaIds,

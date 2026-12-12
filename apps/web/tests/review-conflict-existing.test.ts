@@ -1,3 +1,5 @@
+import { fromPlainText } from '@rezics/document';
+import type { SessionEnv } from '../src/session/client';
 import { expect, test } from 'bun:test';
 import { createKernelClient, type KernelClient } from '@rezics/client';
 import { createFakeKernelFetch, createRecordedKernelFetch } from '../src/kernel/fake.ts';
@@ -6,16 +8,22 @@ import fixtures from '../src/kernel/fixtures.json';
 import { startThreadRequest } from '../src/threads/post-writes';
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
-const request = new Request('https://rezics.test/', {
-  headers: { authorization: 'Bearer reader' },
-});
-const body = {
-  version: 'rezics-document-v1',
-  profile: 'blocks',
-  doc: { type: 'doc', content: [] },
-} as never;
+const request = () =>
+  new Request('https://rezics.test/', { headers: { cookie: '__Host-rezics_session=' + 'a'.repeat(43) } });
+const env = {
+  AUTH_ISSUER: 'https://auth.example.test',
+  API_RESOURCE: 'https://kernel.example.test',
+  WEBSITE_SCOPES: 'openid',
+  WEBSITE_CLIENT_ID: 'review-test',
+  WEBSITE_CLIENT_KEY: 'unused',
+  SESSIONS: {
+    idFromName: (name: string) => name,
+    get: () => ({ credential: async () => ({ status: 'active', accessToken: 'reader', subject: id(4) }) }),
+  },
+} as unknown as SessionEnv;
+const body = fromPlainText('Published review');
 const input = {
-  boardId: id(1),
+  placeId: id(1),
   title: 'Review',
   body,
   idempotencyKey: id(2),
@@ -44,16 +52,24 @@ function client(existingThreadId?: string, subjectReads: string[] = []) {
 
 const refusal = () => ({ ok: false as const, reason: 'conflict' as const });
 
+test('an explicit bearer without a browser session cannot expose an existing review link', async () => {
+  const explicit = new Request('https://rezics.test/', { headers: { authorization: 'Bearer reader' } });
+  expect(await startThreadRequest(input, explicit, {}, client(id(9)), refusal)).toEqual({
+    ok: false,
+    reason: 'conflict',
+  });
+});
+
 test('a review-create 409 carrying existingThreadId offers that review with no further kernel request', async () => {
   const reads: string[] = [];
-  const result = await startThreadRequest(input, request, {}, client(id(9), reads), refusal);
+  const result = await startThreadRequest(input, request(), env, client(id(9), reads), refusal);
   expect(result).toMatchObject({ ok: false, reason: 'conflict', existingReviewId: id(9) });
   expect(reads).toEqual([]);
 });
 
 test('a review-create 409 without existingThreadId returns conflict with no subject threads read', async () => {
   const reads: string[] = [];
-  const result = await startThreadRequest(input, request, {}, client(undefined, reads), refusal);
+  const result = await startThreadRequest(input, request(), env, client(undefined, reads), refusal);
   expect(result).toEqual({ ok: false, reason: 'conflict' });
   expect(reads).toEqual([]);
 });
@@ -77,7 +93,7 @@ test('submitting a review makes no subject threads request with 1, 30 or 300 rev
         },
       }),
     } as unknown as KernelClient;
-    const result = await startThreadRequest(input, request, {}, fakeClient, refusal);
+    const result = await startThreadRequest(input, request(), env, fakeClient, refusal);
     expect(result).toMatchObject({ existingReviewId: id(9) });
     expect(reviewCount).toBeGreaterThan(0);
     expect(requests).toEqual(['POST /v1/threads']);
@@ -133,7 +149,7 @@ async function expectKernelConflict(response: Response | undefined, existingThre
 
 test('a review-create 409 carrying existingThreadId offers the author that review with no further kernel request', async () => {
   const { kernel, calls, responses } = observedClient(createFakeKernelFetch(fixtures as never));
-  const result = await startThreadRequest(input, request, {}, kernel, refusal);
+  const result = await startThreadRequest(input, request(), env, kernel, refusal);
   expect(result).toEqual({ ok: false, reason: 'conflict', existingReviewId: id(9) });
   expect(calls).toEqual(['POST /v1/threads']);
   await expectKernelConflict(responses[0], id(9));
@@ -141,7 +157,7 @@ test('a review-create 409 carrying existingThreadId offers the author that revie
 
 test('a review-create 409 without existingThreadId returns the conflict failure with no subject threads read', async () => {
   const { kernel, calls, responses } = observedClient(createFakeKernelFetch(fixtures as never), true);
-  const result = await startThreadRequest(input, request, {}, kernel, refusal);
+  const result = await startThreadRequest(input, request(), env, kernel, refusal);
   expect(result).toEqual({ ok: false, reason: 'conflict' });
   expect(calls).toEqual(['POST /v1/threads']);
   await expectKernelConflict(responses[0]);
@@ -153,13 +169,13 @@ test('submitting a review makes no GET /v1/subjects/:id/threads request with 1, 
       ...reviewThreads.threads[0]!,
       id: index === reviewCount - 1 ? id(9) : id(100 + index),
       authorId: index === reviewCount - 1 ? 'reader' : `other-reader-${index}`,
-      boardId: input.boardId,
+      placeId: input.placeId,
       subjectIds: [input.subjectId],
     }));
     const { kernel, calls } = observedClient(
       createRecordedKernelFetch({ 'subject-review-threads': { ...reviewThreads, threads } }),
     );
-    const result = await startThreadRequest(input, request, {}, kernel, refusal);
+    const result = await startThreadRequest(input, request(), env, kernel, refusal);
     expect(result, `subject with ${reviewCount} reviews`).toEqual({
       ok: false,
       reason: 'conflict',
