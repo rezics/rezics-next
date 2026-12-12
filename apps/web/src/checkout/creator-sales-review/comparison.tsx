@@ -138,7 +138,6 @@ export function CreatorSalesComparison({ reading, locale }: { reading: Compariso
       >
         {m.creator_review_comparison_heading()}
       </h2>
-      <p className="max-w-prose text-sm text-muted-foreground">{m.creator_review_comparison_hint()}</p>
       <p role="status" className="text-sm">
         {meaning}
       </p>
@@ -148,9 +147,6 @@ export function CreatorSalesComparison({ reading, locale }: { reading: Compariso
           <ComparisonSale key={sale.orderId} sale={sale} locale={locale} reading={reading} />
         ))}
       </div>
-      <Button variant="outline" className="h-auto min-h-7 whitespace-normal" onClick={reading.closeComparison}>
-        {m.creator_review_close_comparison()}
-      </Button>
     </section>
   );
 }
@@ -229,7 +225,7 @@ export function CreatorSalesComparisonSelection({
           aria-controls={reading.comparisonOpen ? 'creator-sales-comparison' : undefined}
           onClick={reading.comparisonOpen ? reading.closeComparison : reading.openComparison}
         >
-          {m.creator_review_compare()}
+          {reading.comparisonOpen ? m.creator_review_close_comparison() : m.creator_review_compare()}
         </Button>
         <Button
           variant="ghost"

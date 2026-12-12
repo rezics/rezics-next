@@ -218,24 +218,14 @@ export function SubjectOfferComparison({
         }
       }}
     >
-      <header className="min-w-0 space-y-4">
-        <h2
-          id={`${reading.id}-heading`}
-          ref={reading.heading}
-          tabIndex={-1}
-          className="text-xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-        >
-          {m.subject_choice_compare_heading({}, { locale })}
-        </h2>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={reading.close}>
-            {m.subject_choice_edit({}, { locale })}
-          </Button>
-          <Button type="button" variant="outline" onClick={reading.clear}>
-            {m.subject_choice_clear({}, { locale })}
-          </Button>
-        </div>
-      </header>
+      <h2
+        id={`${reading.id}-heading`}
+        ref={reading.heading}
+        tabIndex={-1}
+        className="text-xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+      >
+        {m.subject_choice_compare_heading({}, { locale })}
+      </h2>
       <SuppliedDifferences first={first.offer} second={second.offer} locale={locale} />
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
         {m.subject_choice_review_meaning({}, { locale })}

@@ -65,9 +65,11 @@ function ChoiceControls({
       aria-label={m.subject_choice_selection_heading({}, { locale })}
       className="min-w-0 space-y-4 border-t border-border pt-4"
     >
-      <p role="status" aria-live="polite" aria-atomic="true" className="text-sm">
-        {count === 1 ? m.subject_choice_selection_one({}, { locale }) : m.subject_choice_selection_two({}, { locale })}
-      </p>
+      {!comparing && (
+        <p role="status" aria-live="polite" aria-atomic="true" className="text-sm">
+          {count === 1 ? m.subject_choice_selection_one({}, { locale }) : m.subject_choice_selection_two({}, { locale })}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
@@ -78,16 +80,18 @@ function ChoiceControls({
           aria-controls={comparing ? reading.id : undefined}
           onClick={(event) => (comparing ? reading.close() : reading.compare(event.currentTarget))}
         >
-          {m.subject_choice_compare({}, { locale })}
+          {comparing ? m.subject_choice_edit({}, { locale }) : m.subject_choice_compare({}, { locale })}
         </Button>
-        {!comparing && (
-          <Button type="button" variant="outline" onClick={reading.clear}>
-            {m.subject_choice_clear({}, { locale })}
-          </Button>
-        )}
+        <Button type="button" variant="outline" onClick={reading.clear}>
+          {m.subject_choice_clear({}, { locale })}
+        </Button>
       </div>
-      {!comparing && <SelectionSummary reading={reading} locale={locale} labels={labels} />}
-      <p className="max-w-prose text-sm text-muted-foreground">{m.subject_choice_current_page({}, { locale })}</p>
+      {!comparing && (
+        <>
+          <SelectionSummary reading={reading} locale={locale} labels={labels} />
+          <p className="max-w-prose text-sm text-muted-foreground">{m.subject_choice_current_page({}, { locale })}</p>
+        </>
+      )}
     </section>
   );
 }

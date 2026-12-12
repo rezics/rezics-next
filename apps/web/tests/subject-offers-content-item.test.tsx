@@ -162,11 +162,8 @@ test('choice: exact received identities survive equal titles and shared Editions
       }
       expect(operands[0]!.querySelector('[data-offer-recorded-price]')?.textContent).toBe('12,99 $US');
       expect(comparison.textContent).toContain(m.subject_choice_same_edition({}, { locale }));
-      await click(
-        [...comparison.querySelectorAll('button')].find(
-          (node) => node.textContent === m.subject_choice_edit({}, { locale }),
-        ),
-      );
+      expect(compare.textContent).toBe(m.subject_choice_edit({}, { locale }));
+      await click(compare);
       expect(window.document.activeElement).toBe(compare);
       expect(toggles[0]!.getAttribute('aria-pressed')).toBe('true');
       await click(toggles[0]);
@@ -187,7 +184,7 @@ test('choice: exact received identities survive equal titles and shared Editions
       await click(host.querySelector('[data-offer-comparison-operand="2"] a'));
       expect(navigations).toEqual([`/fr/offers/${encodeURIComponent(third.id)}`]);
       await click(
-        [...host.querySelectorAll('[data-offer-comparison] button')].find(
+        [...host.querySelectorAll('button')].find(
           (node) => node.textContent === m.subject_choice_clear({}, { locale }),
         ),
       );

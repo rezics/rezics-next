@@ -192,7 +192,7 @@ export const CompareOffers: Story = {
     await expect(region.getByRole('heading', { name: m.subject_choice_compare_heading() })).toHaveFocus();
     await expect(region.getByText(m.subject_choice_same_edition())).toBeVisible();
     await expect(region.getAllByRole('article')[0]).toHaveTextContent('Illustrated anniversary release');
-    await userEvent.click(region.getByRole('button', { name: m.subject_choice_edit() }));
+    await userEvent.click(view.getByRole('button', { name: m.subject_choice_edit() }));
     await expect(compare).toHaveFocus();
     await expect(view.getByRole('list', { name: m.subject_choice_selected_list() })).toBeVisible();
     await userEvent.click(view.getByRole('button', { name: m.subject_choice_clear() }));
