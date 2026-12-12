@@ -14,6 +14,7 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import { routeOf } from '../route/route.ts';
 import { threadTarget } from './commands.ts';
 import { readDocumentMediaPresentations } from './media-presentation.ts';
+import { manuscriptMediaSelectionFromQuery, validManuscriptSelection } from './manuscript-media-selection.ts';
 import { knowledgeMediaSelectionFromQuery } from './knowledge-media.ts';
 import { readOwnMediaInventory, recordOwnMediaReservation } from './own-media.ts';
 import { mutateContentPoint } from './erase-post.ts';
@@ -215,10 +216,13 @@ export function mediaRoutes(app: ReturnType<typeof definitionRoutes>, dependenci
       async ({ actor, body, admission, job, set }) =>
         admission.run('normal', job, async () => {
           set.headers['cache-control'] = 'private, no-store';
+          if (body.manuscript && (body.knowledge || !validManuscriptSelection(body.manuscript)))
+            throw new ProblemError('invalid_request');
           return readDocumentMediaPresentations(dependencies, actor, body.ids, {
             deadline: job.deadline,
             routeKey: dependencies.routeKey,
             ...(body.knowledge === undefined ? {} : { knowledge: body.knowledge }),
+            ...(body.manuscript === undefined ? {} : { manuscript: body.manuscript }),
           });
         }),
     )
@@ -442,8 +446,11 @@ export function mediaRoutes(app: ReturnType<typeof definitionRoutes>, dependenci
           existing(id);
           set.headers['cache-control'] = 'private, no-store';
           let knowledge: ReturnType<typeof knowledgeMediaSelectionFromQuery>;
+          let manuscript: ReturnType<typeof manuscriptMediaSelectionFromQuery>;
           try {
             knowledge = knowledgeMediaSelectionFromQuery(query);
+            manuscript = manuscriptMediaSelectionFromQuery(query);
+            if (knowledge && manuscript) throw new ProblemError('invalid_request');
           } catch (error) {
             if (error instanceof TypeError) throw new ProblemError('invalid_request');
             throw error;
@@ -455,6 +462,7 @@ export function mediaRoutes(app: ReturnType<typeof definitionRoutes>, dependenci
                 deadline: job.deadline,
                 routeKey: dependencies.routeKey,
                 ...(knowledge === undefined ? {} : { knowledge }),
+                ...(manuscript === undefined ? {} : { manuscript }),
               },
             },
             id,

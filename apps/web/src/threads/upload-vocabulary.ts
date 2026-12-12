@@ -27,7 +27,14 @@ export type FutureThreadMediaTarget = Readonly<PublicationScope & { subjectId?: 
 
 export type UploadReservationBody = Readonly<
   ({ containerId: string } | { realmId: string } | { zoneId: string } | { newThread: FutureThreadMediaTarget }) & {
-    purpose: 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner' | ZoneImagePurpose;
+    purpose:
+      | 'post-image'
+      | 'knowledge-image'
+      | 'manuscript-image'
+      | 'avatar'
+      | 'realm-icon'
+      | 'realm-banner'
+      | ZoneImagePurpose;
     mediaType: string;
     byteCount: number;
   }

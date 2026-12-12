@@ -9,6 +9,7 @@ import {
   checkMediaImportRequest,
   checkMediaImportStatus,
 } from '@rezics/definitions/media-import';
+import { MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
 import { DocumentSnapshotSchema, type DocumentSnapshot } from '@rezics/document';
 import { t } from 'elysia';
 import type { Static, TSchema, TProperties } from 'typebox';
@@ -1830,9 +1831,29 @@ export const KnowledgeMediaSelectionSchema = t.Union([
     closed,
   ),
 ]);
+const manuscriptTarget = {
+  catalogueId: ContentIdSchema,
+  documentId: ContentIdSchema,
+  revisionId: ContentIdSchema,
+  sha256: mediaDigest,
+};
+const manuscriptLanguage = t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH });
+const manuscriptMediaSelection = t.Union([
+  t.Object(manuscriptTarget, closed),
+  t.Object(
+    {
+      ...manuscriptTarget,
+      publicationId: ContentIdSchema,
+      occurrenceId: ContentIdSchema,
+      language: t.Optional(manuscriptLanguage),
+    },
+    closed,
+  ),
+]);
 export const DocumentMediaInputSchema = t.Object(
   {
     knowledge: t.Optional(KnowledgeMediaSelectionSchema),
+    manuscript: t.Optional(manuscriptMediaSelection),
     ids: t.Array(t.Intersect([ContentIdSchema, t.String({ minLength: 36, maxLength: 36 })]), {
       minItems: 1,
       maxItems: 32,
@@ -1918,7 +1939,12 @@ export const MediaReservationInputSchema = t.Union([
   t.Object(
     {
       containerId: ContentIdSchema,
-      purpose: t.Union([t.Literal('post-image'), t.Literal('knowledge-image'), t.Literal('avatar')]),
+      purpose: t.Union([
+        t.Literal('post-image'),
+        t.Literal('knowledge-image'),
+        t.Literal('manuscript-image'),
+        t.Literal('avatar'),
+      ]),
       ...mediaReservationFields,
     },
     closed,
@@ -1985,6 +2011,7 @@ export const MediaReservationResponseSchema = t.Object(
           ...mediaReservationMetadata.properties,
           purpose: t.Union([
             t.Literal('knowledge-image'),
+            t.Literal('manuscript-image'),
             t.Literal('avatar'),
             t.Literal('realm-icon'),
             t.Literal('realm-banner'),
@@ -2011,6 +2038,13 @@ export const MediaDownloadQuerySchema = t.Object(
     knowledgeRevisionId: t.Optional(ContentIdSchema),
     knowledgeSourceSha256: t.Optional(mediaDigest),
     knowledgePublicationId: t.Optional(ContentIdSchema),
+    manuscriptCatalogueId: t.Optional(ContentIdSchema),
+    manuscriptDocumentId: t.Optional(ContentIdSchema),
+    manuscriptRevisionId: t.Optional(ContentIdSchema),
+    manuscriptSha256: t.Optional(mediaDigest),
+    manuscriptPublicationId: t.Optional(ContentIdSchema),
+    manuscriptOccurrenceId: t.Optional(ContentIdSchema),
+    manuscriptLanguage: t.Optional(manuscriptLanguage),
   },
   closed,
 );
@@ -2065,6 +2099,7 @@ export const OwnMediaInventoryEntrySchema = t.Object(
     purpose: t.Union([
       t.Literal('post-image'),
       t.Literal('knowledge-image'),
+      t.Literal('manuscript-image'),
       t.Literal('avatar'),
       t.Literal('realm-icon'),
       t.Literal('realm-banner'),
