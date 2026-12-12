@@ -4,11 +4,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   interfaceCharacters,
+  interfaceConcepts,
   interfaceRealmId,
   interfaceRealmAddress,
   interfaceRealmTitle,
   interfaceThreadTitle,
   interfaceWork,
+  interfaceWorks,
   newestRealmDiscussions,
   participationAccountId,
   type ParticipationAccess,
@@ -16,6 +18,7 @@ import {
 } from '../../kernel/fake/realm-home-interface';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { subjectViewHref } from '../../subject/subject-href';
 import { PageStory, pageReady } from '../page';
 
 const meta = {
@@ -186,6 +189,47 @@ export const Home: Story = {
   },
 };
 
+const shelves = {
+  characters: { title: () => m.character_person_characters(), row: 'character', page: interfaceCharacters },
+  works: { title: () => m.rwcatbrowse_works(), row: 'work', page: interfaceWorks },
+  concepts: { title: () => m.rwcatbrowse_concepts(), row: 'concept', page: interfaceConcepts },
+};
+type Shelf = keyof typeof shelves;
+type RealmView = Awaited<ReturnType<typeof realmHome>>;
+
+function shelfPath(key: Shelf) {
+  return `${realmAddressPath}?node=${key}#realm-${key}-heading`;
+}
+
+async function latestDiscussions(view: RealmView) {
+  const latest = within(await view.findByRole('region', { name: m.rw_discover_latest() }));
+  await expect(latest.getByRole('link', { name: interfaceThreadTitle })).toBeVisible();
+  await expect(latest.getByRole('link', { name: m.rw_discover_all() })).toHaveAttribute(
+    'href',
+    `/${getLocale()}${realmPath}/discussions`,
+  );
+  await expect(view.queryByRole('region', { name: m.realm_published_heading() })).toBeNull();
+}
+
+async function categoryDirectory(view: RealmView) {
+  const directory = within(await view.findByRole('navigation', { name: m.realm_view_categories() }));
+  await expect(directory.getAllByRole('link')).toHaveLength(3);
+  for (const key of ['characters', 'works', 'concepts'] as const) {
+    const name = shelves[key].title();
+    const link = directory.getByRole('link', { name });
+    await expect(link.tagName).toBe('A');
+    await expect(link).toHaveAttribute('href', `/${getLocale()}${shelfPath(key)}`);
+    await expect(link).toBeVisible();
+    await expect(view.queryByRole('region', { name })).toBeNull();
+  }
+  const navigation = within(view.getByRole('navigation', { name: m.realm_view_navigation() }));
+  await expect(navigation.getByRole('link', { name: m.realm_view_categories() })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  return directory;
+}
+
 export const Categories: Story = {
   render: () => <PageStory visitor="Signed Out" path={`${realmPath}?view=categories`} />,
   play: async (context) => {
@@ -196,72 +240,137 @@ export const Categories: Story = {
     );
     await expect(await view.findByRole('button', { name: m.board_start_thread() })).toBeVisible();
     await expect(view.getByRole('button', { name: m.rw_realm_public_reading() })).toBeVisible();
-    const categories = within(await view.findByRole('region', { name: m.character_person_characters() }));
-    const list = await categories.findByRole('list', { name: m.character_person_characters() });
-    const links = within(list).getAllByRole('link');
-    const { items } = interfaceCharacters(getLocale());
-    await expect(links).toHaveLength(5);
-    for (const [index, { summary }] of items.entries()) {
-      const character = links[index]!;
-      const name = summary.label.value;
-      await expect(character).toHaveAccessibleName(name);
-      await expect(character).toHaveAccessibleDescription(m.subject_discussion());
-      await expect(within(list).getAllByText(name)).toHaveLength(1);
-      const destination = new URL(character.getAttribute('href')!, 'https://rezics.test');
-      await expect(destination.pathname).toContain(`/subjects/${summary.id}/`);
-      await expect(destination.pathname).toMatch(/\/discussion$/);
-      await expect(destination.searchParams.get('realm')).toBe(interfaceRealmId);
-      await expect(destination.searchParams.get('via')).toContain(`node=characters#realm-character-${summary.id}`);
-      await expect(character.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    }
-    await expect(list.querySelector('[data-slot="cover"]')).toBeNull();
-    await expect(getComputedStyle(list).overflowY).toBe('visible');
-    const bounds = list.getBoundingClientRect();
-    for (const title of within(list).getAllByRole('heading', { level: 3 })) {
-      await expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth + 1);
-      await expect(title.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
-    }
-    const latest = within(view.getByRole('region', { name: m.rw_discover_latest() }));
-    await expect(latest.getByRole('link', { name: interfaceThreadTitle })).toBeVisible();
-    await expect(latest.getByRole('link', { name: m.rw_discover_all() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}${realmPath}/discussions`,
-    );
-    await expect(categories.queryByRole('link', { name: interfaceThreadTitle })).toBeNull();
-    await expect(view.queryByRole('region', { name: m.realm_published_heading() })).toBeNull();
-    await expect(view.getByRole('link', { name: m.realm_view_categories() })).toHaveAttribute('aria-current', 'page');
+    await categoryDirectory(view);
+    await latestDiscussions(view);
     await expect(await view.findByRole('button', { name: m.realm_join() })).toBeVisible();
   },
 };
 
+async function categoryShelf(view: RealmView, key: Shelf) {
+  const { title, page, row } = shelves[key];
+  const name = title();
+  const shelf = within(await view.findByRole('region', { name }));
+  const list = await shelf.findByRole('list', { name });
+  await expect(shelf.getByRole('heading', { name, level: 2 })).toHaveAttribute('id', `realm-${key}-heading`);
+  for (const other of Object.values(shelves)) {
+    if (other.row !== row) await expect(view.queryByRole('region', { name: other.title() })).toBeNull();
+  }
+  const links = within(list).getAllByRole('link');
+  const { items } = page(getLocale());
+  await expect(links).toHaveLength(items.length);
+  if (key === 'characters') {
+    await expect(links).toHaveLength(5);
+    await expect(list.querySelector('[data-slot="cover"]')).toBeNull();
+  }
+  for (const [index, { summary, publication }] of items.entries()) {
+    const link = links[index]!;
+    const label = summary.label.value;
+    const anchor = `realm-${row}-${summary.id}`;
+    await expect(publication).toMatchObject({ realmId: interfaceRealmId, subjectId: summary.id, verdict: 'adopt' });
+    if (key === 'works') {
+      await expect(summary.type === 'schema:CreativeWork' || summary.types.includes('schema:CreativeWork')).toBe(true);
+    } else {
+      await expect(summary.type).toBe(key === 'characters' ? 'wd:Q95074' : 'skos:Concept');
+    }
+    const item = link.closest('li')!;
+    await expect(item).toHaveAttribute('id', anchor);
+    await expect(within(item).getAllByRole('link')).toHaveLength(1);
+    await expect(link).toHaveAccessibleName(label);
+    await expect(link).toHaveAccessibleDescription(m.subject_discussion());
+    await expect(within(key === 'characters' ? list : item).getAllByText(label)).toHaveLength(1);
+    const destination = new URL(link.getAttribute('href')!, 'https://rezics.test');
+    const discussion = subjectViewHref({ id: summary.id, label }, getLocale(), 'discussion');
+    await expect(destination.pathname).toBe(new URL(discussion, destination).pathname);
+    await expect(destination.searchParams.get('realm')).toBe(interfaceRealmId);
+    await expect(destination.searchParams.get('via')).toBe(`/${getLocale()}${realmAddressPath}?node=${key}#${anchor}`);
+    await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(getComputedStyle(list).overflowY).toBe('visible');
+  const bounds = list.getBoundingClientRect();
+  for (const heading of within(list).getAllByRole('heading', { level: 3 })) {
+    await expect(heading.scrollWidth).toBeLessThanOrEqual(heading.clientWidth + 1);
+    await expect(heading.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
+  }
+  await expect(shelf.queryByRole('link', { name: interfaceThreadTitle })).toBeNull();
+  await latestDiscussions(view);
+  const navigation = view.getByRole('navigation', { name: m.realm_view_navigation() });
+  const directoryHref = `/${getLocale()}${realmAddressPath}?view=categories`;
+  const back = view
+    .getAllByRole('link')
+    .filter((link) => !navigation.contains(link) && link.getAttribute('href') === directoryHref);
+  await expect(back).toHaveLength(1);
+  await expect(back[0]).toHaveAccessibleName();
+  await expect(back[0]).toBeVisible();
+  return { links, back: back[0]! };
+}
+
+export const Characters: Story = {
+  render: () => <PageStory visitor="Signed Out" path={shelfPath('characters')} />,
+  play: async (context) => {
+    await categoryShelf(await realmHome(context), 'characters');
+  },
+};
+
+export const Works: Story = {
+  render: () => <PageStory visitor="Signed Out" path={shelfPath('works')} />,
+  play: async (context) => {
+    await categoryShelf(await realmHome(context), 'works');
+  },
+};
+
+export const Concepts: Story = {
+  render: () => <PageStory visitor="Signed Out" path={shelfPath('concepts')} />,
+  play: async (context) => {
+    await categoryShelf(await realmHome(context), 'concepts');
+  },
+};
+
+async function openDiscussion(context: Canvas, key: Shelf, index: number) {
+  const view = await realmHome(context);
+  const directory = await categoryDirectory(view);
+  const choice = directory.getByRole('link', { name: shelves[key].title() });
+  choice.focus();
+  await expect(choice).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  const { links } = await categoryShelf(view, key);
+  links[0]!.focus();
+  await expect(links[0]).toHaveFocus();
+  for (const link of links.slice(1, index + 1)) {
+    await userEvent.tab();
+    await expect(link).toHaveFocus();
+  }
+  const { summary } = shelves[key].page(getLocale()).items[index]!;
+  await expect(links[index]).toHaveAccessibleName(summary.label.value);
+  await userEvent.keyboard('{Enter}');
+  const canvas = within(context.canvasElement);
+  const contextLine = await canvas.findByText(
+    m.subject_community_context_current({
+      subject: summary.label.value,
+      place: `${m.realm_resource_label()} · ${interfaceRealmTitle}`,
+    }),
+  );
+  await expect(contextLine).toHaveAttribute('data-context-subject-id', summary.id);
+  await expect(contextLine).toHaveAttribute('data-context-place-id', interfaceRealmId);
+  const overview = canvas.getByRole('link', { name: summary.label.value });
+  await expect(overview).toHaveAttribute('href', expect.stringContaining(`realm=${interfaceRealmId}`));
+}
+
 export const OpenCharacterDiscussion: Story = {
   tags: ['!dev', 'interaction'],
   render: () => <PageStory visitor="Signed Out" path={`${realmPath}?view=categories`} />,
-  play: async (context) => {
-    const view = await realmHome(context);
-    const list = await view.findByRole('list', { name: m.character_person_characters() });
-    const links = within(list).getAllByRole('link');
-    links[0]!.focus();
-    await expect(links[0]).toHaveFocus();
-    for (const link of links.slice(1, 4)) {
-      await userEvent.tab();
-      await expect(link).toHaveFocus();
-    }
-    const { summary } = interfaceCharacters(getLocale()).items[3]!;
-    await expect(links[3]).toHaveAccessibleName(summary.label.value);
-    await userEvent.keyboard('{Enter}');
-    const canvas = within(context.canvasElement);
-    const contextLine = await canvas.findByText(
-      m.subject_community_context_current({
-        subject: summary.label.value,
-        place: `${m.realm_resource_label()} · ${interfaceRealmTitle}`,
-      }),
-    );
-    await expect(contextLine).toHaveAttribute('data-context-subject-id', summary.id);
-    await expect(contextLine).toHaveAttribute('data-context-place-id', interfaceRealmId);
-    const overview = canvas.getByRole('link', { name: summary.label.value });
-    await expect(overview).toHaveAttribute('href', expect.stringContaining(`realm=${interfaceRealmId}`));
-  },
+  play: (context) => openDiscussion(context, 'characters', 3),
+};
+
+export const OpenWorkDiscussion: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <PageStory visitor="Signed Out" path={`${realmPath}?view=categories`} />,
+  play: (context) => openDiscussion(context, 'works', 0),
+};
+
+export const OpenConceptDiscussion: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <PageStory visitor="Signed Out" path={`${realmPath}?view=categories`} />,
+  play: (context) => openDiscussion(context, 'concepts', 0),
 };
 
 export const BrowseFromHome: Story = {
@@ -271,8 +380,12 @@ export const BrowseFromHome: Story = {
   play: async (context) => {
     const view = await realmHome(context);
     await userEvent.click(view.getByRole('link', { name: m.realm_view_categories() }));
+    const directory = await categoryDirectory(view);
+    await userEvent.click(directory.getByRole('link', { name: m.character_person_characters() }));
+    const { back } = await categoryShelf(view, 'characters');
     await expect(await view.findByRole('link', { name: 'The fox' })).toBeVisible();
-    await expect(view.getByRole('link', { name: m.realm_view_categories() })).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(back);
+    await categoryDirectory(view);
     await userEvent.click(view.getByRole('link', { name: m.realm_view_tags() }));
     const tags = within(await view.findByRole('region', { name: m.subject_tags() }));
     await expect(await tags.findByRole('link', { name: m.rw_discover_sign_in() })).toBeVisible();

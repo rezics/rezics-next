@@ -300,6 +300,10 @@ export const QuietRealmCategories: Story = {
     for (let step = 0; step < 48 && link.ownerDocument.activeElement !== link; step++) await userEvent.tab();
     await expect(link).toHaveFocus();
     await userEvent.keyboard('{Enter}');
+    const categories = within(await canvas.findByRole('navigation', { name: m.realm_view_categories() }));
+    await expect(categories.getByRole('link', { name: m.rwcatbrowse_works() })).toBeVisible();
+    await expect(categories.getByRole('link', { name: m.rwcatbrowse_concepts() })).toBeVisible();
+    await userEvent.click(categories.getByRole('link', { name: m.character_person_characters() }));
     await expect(await canvas.findByRole('region', { name: m.character_person_characters() })).toBeVisible();
   },
 };
