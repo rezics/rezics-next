@@ -46,9 +46,9 @@ const logs = (subject: LibrarySubject): PublishedLogPage => ({
   ],
 });
 
-test('a missing session summary reuses the matching log summary by subject id', () => {
+test('a withheld session summary stays withheld even when a log names the same subject', () => {
   const resolved = progressSubjects(page(null), logs(book));
-  expect(resolved.progress.signedIn && resolved.progress.session.subject).toEqual(book);
+  expect(resolved.progress.signedIn && resolved.progress.session.subject).toBeNull();
   expect(resolved.logs.logs[0]?.subject?.cover).toEqual(book.cover);
   const unrelated = progressSubjects(page(null), logs({ ...book, id: 'another-book' }));
   expect(unrelated.progress.signedIn && unrelated.progress.session.subject).toBeNull();
@@ -59,8 +59,9 @@ test('the session cover wins when another read carries a different cover for tha
   expect(resolved.logs.logs[0]?.subject?.cover).toEqual(book.cover);
 });
 
-test('index rows reuse matching summaries even when those summaries have no image', () => {
-  const placeholder = { ...book, cover: null };
-  expect(progressIndexSubjects([session(null), session(placeholder)])[0]?.subject).toEqual(placeholder);
-  expect(progressIndexSubjects([session(null), session(placeholder), session(book)])[0]?.subject).toEqual(book);
+test('index rows reuse covers only for disclosed subjects and retain the current label', () => {
+  const placeholder = { ...book, label: 'Current title', cover: null };
+  const rows = progressIndexSubjects([session(null), session(placeholder), session(book)]);
+  expect(rows[0]?.subject).toBeNull();
+  expect(rows[1]?.subject).toEqual({ ...placeholder, cover: book.cover });
 });

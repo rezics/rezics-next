@@ -95,7 +95,7 @@ test('mounted Home controls restore the exact owner return selection and same cu
   const reads: FeedInput[] = [];
   const read = async (value: FeedInput): Promise<HomeFeedResult> => {
     reads.push(value);
-    return reads.length === 1 ? { state: 'unavailable', code: 'dependency_unavailable' } : result();
+    return reads.length === 1 ? { state: 'unavailable', code: 'invalid_feed_response' } : result();
   };
   try {
     await act(async () =>

@@ -213,14 +213,14 @@ test('healthy owner, pins and preview navigation keep bounded current reads, res
     const rows = await loadMineCollectionsPage(client, currentRequest, sessionEnv, { layout: 'rows', cursor });
     expect(rows).toMatchObject({ signedIn: true, state: 'loaded', next });
     expect(queries(0)).toEqual([
-      { view: 'FULL', limit: '100', curatorAccountId: 'owner', cursor },
-      { view: 'FULL', limit: '100', curatorAccountId: 'owner' },
+      { view: 'FULL', ownerManagement: 'true', limit: '100', curatorAccountId: 'owner', cursor },
+      { view: 'FULL', ownerManagement: 'true', limit: '100', curatorAccountId: 'owner' },
     ]);
     const previewStart = calls.length;
     const previews = await readMineCollectionsPage({ data: { layout: 'previews', cursor } });
     expect(previews.savedQueryCapability).toBe('available');
     expect(queries(previewStart)).toEqual([
-      { view: 'FULL', limit: '20', preview: '3', curatorAccountId: 'owner', cursor },
+      { view: 'FULL', ownerManagement: 'true', limit: '20', preview: '3', curatorAccountId: 'owner', cursor },
     ]);
     expect(previews.navigationCollections).toEqual(previews.collections);
     expect(previews.collections.map((item) => item.preview)).toEqual([
@@ -244,8 +244,8 @@ test('healthy owner, pins and preview navigation keep bounded current reads, res
       await loadMineCollectionsPage(client, currentRequest, sessionEnv, { cursor: 'stale', layout: 'previews' }),
     ).toMatchObject({ state: 'loaded', cursorReset: true, next });
     expect(queries(start)).toEqual([
-      { view: 'FULL', limit: '20', preview: '3', curatorAccountId: 'owner', cursor: 'stale' },
-      { view: 'FULL', limit: '20', preview: '3', curatorAccountId: 'owner' },
+      { view: 'FULL', ownerManagement: 'true', limit: '20', preview: '3', curatorAccountId: 'owner', cursor: 'stale' },
+      { view: 'FULL', ownerManagement: 'true', limit: '20', preview: '3', curatorAccountId: 'owner' },
     ]);
     stale = true;
     start = calls.length;
@@ -266,7 +266,9 @@ test('healthy owner, pins and preview navigation keep bounded current reads, res
       next,
     });
     expect(credentialReads).toBe(preparations);
-    expect(queries(start)).toEqual([{ view: 'FULL', limit: '100', curatorAccountId: 'owner' }]);
+    expect(queries(start)).toEqual([
+      { view: 'FULL', ownerManagement: 'true', limit: '100', curatorAccountId: 'owner' },
+    ]);
     for (const limit of [8, 100] as const) {
       start = calls.length;
       const navigation =
@@ -284,7 +286,12 @@ test('healthy owner, pins and preview navigation keep bounded current reads, res
           .sort(),
       ).toEqual(['/v1/collections', '/v1/libraryPins', '/v1/openapi.json']);
       expect(queries(start)).toContainEqual({ limit: String(limit) });
-      expect(queries(start)).toContainEqual({ view: 'FULL', limit: '100', curatorAccountId: 'owner' });
+      expect(queries(start)).toContainEqual({
+        view: 'FULL',
+        ownerManagement: 'true',
+        limit: '100',
+        curatorAccountId: 'owner',
+      });
     }
     expect(credentialReads).toBe(preparations + 2);
     for (const [status, state] of [
@@ -313,7 +320,7 @@ test('healthy owner, pins and preview navigation keep bounded current reads, res
     expect(queries(start)).toEqual([]);
     expect(credentialReads).toBe(preparations + 5);
     pinsStatus = 403;
-    expect(await readLibraryPins(client, 'Bearer authenticated', 100)).toEqual({ state: 'unavailable' });
+    expect(await readLibraryPins(client, 'Bearer authenticated', 100)).toEqual({ state: 'denied' });
     pinsStatus = 200;
     paths = {
       '/v1/libraryPins': { get: { operationId: 'library_pin.list' }, post: { operationId: 'library_pin.put' } },

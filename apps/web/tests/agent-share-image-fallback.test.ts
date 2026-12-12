@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { agentPageHead, type AgentPage } from '../src/features/pages/agent-page';
 import type { ShareCardProjection } from '../src/media/share-card';
 import recording from '../src/kernel/recorded/agent-page.json';
+import { profilePage } from '../src/stories/account/profile/fixtures';
 
 const origin = 'https://rezics.example.test';
 const cover = {
@@ -14,18 +15,11 @@ const cover = {
 const avatar = { ...cover, media: 'published-avatar' };
 
 function check(avatar: unknown, subject: unknown, path: string, size = [2560, 3840], card?: ShareCardProjection) {
-  const page = structuredClone(recording);
-  page.reads.r1.body.accounts[0]!.avatar = avatar as (typeof page.reads.r1.body.accounts)[0]['avatar'];
-  Object.assign(page.reads.r0.body, { summary: { cover: subject } });
-  const result = agentPageHead(
-    { ...page, account: { id: page.account, handle: page.handle } } as AgentPage,
-    'en',
-    origin,
-    undefined,
-    undefined,
-    undefined,
-    card,
-  );
+  const page = profilePage({ verified: true }) as AgentPage;
+  const reads = page.reads as unknown as typeof recording.reads;
+  reads.r1.body.accounts[0]!.avatar = avatar as (typeof reads.r1.body.accounts)[0]['avatar'];
+  Object.assign(reads.r0.body, { summary: { cover: subject } });
+  const result = agentPageHead(page, 'en', origin, undefined, undefined, undefined, card);
   const meta = Object.fromEntries(
     result.meta.flatMap((item) => ('content' in item ? [[item.property ?? item.name, item.content]] : [])),
   );

@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
-import { renderToString } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
 import { slug } from '@rezics/definitions/slug';
 import platform from '@rezics/composition/profiles/platform.json';
@@ -8,15 +7,9 @@ import { readMemberList, type MemberListRequest } from '../src/features/pages/me
 import { memberContinuationDocument } from '../src/kernel/fake/composed-member-list';
 import { createFakeKernelFetch } from '../src/kernel/fake.ts';
 import fixtures from '../src/kernel/fixtures.json';
-import {
-  loadSubjectPage,
-  SubjectPage as SubjectPageContent,
-  subjectPageTitle,
-} from '../src/features/pages/subject.tsx';
+import { loadSubjectPage, SubjectPage, subjectPageTitle } from '../src/features/pages/subject.tsx';
 import type { PageMessages } from '../src/features/pages/data.tsx';
-import { withPageVisitHost } from './helpers/subject-render';
-
-const SubjectPage = withPageVisitHost(SubjectPageContent);
+import { renderSubject } from './helpers/subject-render';
 
 const kokoro = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
 const soseki = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e02';
@@ -60,7 +53,10 @@ test('a subject page is one page read rendered from its template', async () => {
   );
   expect(subjectPageTitle(page, 'en')).toBe('Kokoro');
   expect(subjectPageTitle(page, 'ja')).toBe('こころ');
-  const html = renderToString(createElement(SubjectPage, { page, locale: 'en', messages }));
+  const html = await renderSubject(
+    createElement(SubjectPage, { page, locale: 'en', messages }),
+    `/en/subjects/${kokoro}`,
+  );
   expect(html).toMatch(/<h1[^>]*>Kokoro<\/h1>/);
   const creatorReturn = new URLSearchParams({ via: `/en/subjects/${kokoro}/kokoro#literary-reader` });
   const creatorPath = `/en/subjects/${soseki}/${encodeURIComponent(slug('Natsume Sōseki'))}`;
@@ -71,7 +67,10 @@ test('a subject page is one page read rendered from its template', async () => {
     '@context': 'https://schema.org',
     '@graph': [{ '@type': 'Book', name: 'Kokoro' }, { '@type': 'BreadcrumbList' }],
   });
-  const tale = renderToString(createElement(SubjectPage, { page: await loaded(taketori), locale: 'en', messages }));
+  const tale = await renderSubject(
+    createElement(SubjectPage, { page: await loaded(taketori), locale: 'en', messages }),
+    `/en/subjects/${taketori}`,
+  );
   const genreReturn = new URLSearchParams({
     via: `/en/subjects/${taketori}/${slug('The Tale of the Bamboo Cutter')}#literary-reader`,
   });
@@ -87,7 +86,10 @@ test('a subject page requests and renders the reader language before English', a
   if (page.kind !== 'page') throw new Error(`expected a page, got ${page.kind}`);
   expect(sent).toEqual([`POST /v1/pages:read ${JSON.stringify({ target: { subject: kokoro }, languages: ['ja'] })}`]);
   expect(subjectPageTitle(page.page, 'ja')).toBe('こころ');
-  const html = renderToString(createElement(SubjectPage, { page: page.page, locale: 'ja', messages }));
+  const html = await renderSubject(
+    createElement(SubjectPage, { page: page.page, locale: 'ja', messages }),
+    `/ja/subjects/${kokoro}`,
+  );
   expect(html).toMatch(/<h1[^>]*>こころ<\/h1>/);
 });
 

@@ -22,7 +22,7 @@ async function membersPage(cursor?: string) {
   const fetchKernel = createStoryRecordedKernelFetch();
   const url = new URL(`http://kernel.local/v1/collections/${collectionId}/members`);
   if (cursor) url.searchParams.set('cursor', cursor);
-  const response = await fetchKernel(url);
+  const response = await fetchKernel(url, { headers: { authorization: 'Bearer owner' } });
   expect(response.status).toBe(200);
   return (await response.json()) as MemberPage;
 }
@@ -34,6 +34,10 @@ test('Collection duplicates keep distinct notes and concealed occurrences across
   expect(shortNotes.next).toBeNull();
 
   setCollectionStoryMode('long-notes-sparse');
+  const anonymous = await createStoryRecordedKernelFetch()(
+    `http://kernel.local/v1/collections/${collectionId}/members`,
+  );
+  expect(anonymous.status).toBe(404);
   const first = await membersPage();
   const visible = first.members.filter((member) => member.subject);
   const withheld = first.members.filter((member) => member.subject === null);

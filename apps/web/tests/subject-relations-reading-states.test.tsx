@@ -18,7 +18,15 @@ test('The mounted Relations page distinguishes failure from a decoded empty curr
     url: 'https://site.test/en/subjects/reading/relations?property=wdt%3AP155&cursor=previous',
     width: 320,
   });
-  const globals = { window, document: window.document, navigator: window.navigator, IS_REACT_ACT_ENVIRONMENT: true };
+  const globals = {
+    window,
+    document: window.document,
+    HTMLElement: window.HTMLElement,
+    Element: window.Element,
+    Node: window.Node,
+    navigator: window.navigator,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
   const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, value });
@@ -44,6 +52,14 @@ test('The mounted Relations page distinguishes failure from a decoded empty curr
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
   const client = new QueryClient();
+  const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
+    await import('@tanstack/react-router');
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: [window.location.pathname + window.location.search] }),
+  });
+  const { subjectTabs } = await import('../src/features/pages/views');
+  const { viewTabLabels } = await import('../src/features/pages/route-support');
   const cursor = 'opaque:/+?=&% 日本語#';
   const base = `/en/subjects/${frame.id}/the-little-prince/relations?property=wdt%3AP155`;
   const definitions = { 'wdt:P155': { label: 'Sequel', group: 'order' as const, symmetric: false } };
@@ -68,16 +84,27 @@ test('The mounted Relations page distinguishes failure from a decoded empty curr
     act(async () =>
       root.render(
         <QueryClientProvider client={client}>
-          <AnonymousSessionContext.Provider value>
-            <RelationsView
-              locale="en"
-              subject={{ id: frame.id, label: frame.title.text }}
-              frame={<SubjectFrame frame={frame} locale="en" unlabelled="Unlabelled" view="relations" />}
-              data={{ body, property: 'wdt:P155' }}
-              relations={definitions}
-              value={value}
-            />
-          </AnonymousSessionContext.Provider>
+          <RouterContextProvider router={router}>
+            <AnonymousSessionContext.Provider value>
+              <RelationsView
+                locale="en"
+                subject={{ id: frame.id, label: frame.title.text }}
+                frame={
+                  <SubjectFrame
+                    tabs={subjectTabs(recording as never)}
+                    tabLabels={viewTabLabels()}
+                    frame={frame}
+                    locale="en"
+                    unlabelled="Unlabelled"
+                    view="relations"
+                  />
+                }
+                data={{ body, property: 'wdt:P155' }}
+                relations={definitions}
+                value={value}
+              />
+            </AnonymousSessionContext.Provider>
+          </RouterContextProvider>
         </QueryClientProvider>,
       ),
     );
@@ -86,13 +113,16 @@ test('The mounted Relations page distinguishes failure from a decoded empty curr
     for (const [body, message, count] of [
       [{ links: null, next: cursor }, m.subject_section_failed(), undefined],
       [{ links: [], count: { value: 0, exact: true } }, m.subject_relation_empty_page(), '0'],
-      [{ links: [], count: { value: 9, exact: false }, next: cursor }, m.subject_relation_empty_page(), '9+'],
+      [{ links: [], count: { value: 9, exact: false }, next: cursor }, m.public_read_sparse(), '9+'],
       [{ links: rows, count: { value: 40, exact: true }, next: cursor }, null, '40'],
     ] as const) {
       await render(body);
       expect(host.querySelectorAll('h1')).toHaveLength(1);
       expect(host.querySelector('h1')?.textContent).toBe('Sequel');
-      expect(host.querySelector('[role="alert"], [role="status"]')?.textContent ?? null).toBe(message);
+      expect(
+        host.querySelector('[role="alert"][data-state="failed"], [role="status"][data-state="empty"]')?.textContent ??
+          null,
+      ).toBe(message);
       expect(host.querySelector('[data-slot="view-heading"] [data-slot="count"]')?.textContent).toBe(count);
       const next = host.querySelector<HTMLAnchorElement>('[data-slot="next-page"]');
       expect(next?.getAttribute('href') ?? null).toBe(
