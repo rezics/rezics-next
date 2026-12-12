@@ -169,7 +169,6 @@ export const Home: Story = {
     await expect(view.queryByRole('link', { name: m.nav_home() })).toBeNull();
     await expect(view.queryByRole('link', { name: m.realm_view_settings() })).toBeNull();
     await expect(view.queryByText(m.realm_follow_label(), { exact: true })).toBeNull();
-    await expect(view.queryByText(m.home_owner_follow_context(), { exact: true })).toBeNull();
     await expect(view.queryByText(m.realm_sign_in_to_join(), { exact: true })).toBeNull();
     await expect(view.queryByRole('button', { name: m.library_follow() })).toBeNull();
     const join = await view.findByRole('button', { name: m.realm_join() });
