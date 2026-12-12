@@ -1,11 +1,14 @@
 import { expect, test } from 'bun:test';
 import { createElement, Fragment } from 'react';
 import { renderToString } from 'react-dom/server';
+import { renderSubject } from './helpers/subject-render';
+import { candidateContext } from '../src/features/catalogue/candidate-context';
 import { collectEditorialEntries, contributionMenu } from '../src/features/catalogue/editorial-entry';
 import {
   catalogueEntries,
   contributionHref,
   subjectContributionEntries,
+  subjectHistoryHref,
 } from '../src/features/catalogue/catalogue-entry';
 import { CreateSubjectEntry } from '../src/features/catalogue/create-subject-entry';
 import { AuthoredFieldEntry } from '../src/features/catalogue/authored-field-entry';
@@ -23,6 +26,7 @@ import { SubjectSourcesPage } from '../src/features/catalogue/subject-sources-pa
 
 const address = { id: '00000000-0000-4000-8000-00000000c001', label: 'A / multilingual title', locale: 'en' };
 const context = '00000000-0000-4000-8000-00000000c002';
+const realm = '00000000-0000-4000-8000-00000000c003';
 const base = subjectHref(address, address.locale).href;
 const children = [
   createElement(PublicationEditorEntry, { work: address.id, locale: address.locale }),
@@ -67,23 +71,72 @@ test('caller availability and unrelated native actions survive grouping without 
   expect(catalogueEntries.recipe({ locale: 'en' }).href).toBe('/en/catalogue/recipe');
 });
 
-test('review preserves the actual selected Context; relations preserve Realm; Sources and Changes remain ordinary readers', () => {
-  const extra = subjectContributionEntries({ ...address, context, realm: 'example-realm' });
-  expect(extra.map(({ href }) => href)).toEqual([
-    `${base}/relation-edit?realm=example-realm`,
-    `${base}/context-review?context=${context}`,
-    `${base}/sources`,
+test('Realm evidence and Context review keep the selected reading without redirecting to Global proposals', () => {
+  const extra = subjectContributionEntries({ ...address, context, realm });
+  const relation = new URL(extra[0]!.href, 'https://rezics.test');
+  expect(relation.pathname).toBe(`${base}/relation-edit`);
+  expect(JSON.parse(relation.searchParams.get('origin')!)).toEqual({
+    subject: address.id,
+    context,
+    realm,
+    locale: address.locale,
+    returnHref: `${base}?realm=${realm}#connections`,
+  });
+  expect(extra.slice(1).map(({ href }) => href)).toEqual([
+    `${base}/sources?realm=${realm}`,
+    `${base}/context-review?context=${context}&realm=${realm}`,
   ]);
-  const menu = contributionMenu([...collectEditorialEntries(children).entries, ...extra], 'en', false);
-  expect(menu.map((group) => group.type === 'submenu' && group.entries.length)).toEqual([2, 5, 1, 2]);
+  expect(
+    subjectContributionEntries({ ...address, context }).some(({ href }) => href.endsWith('#candidate-review')),
+  ).toBe(false);
   expect(subjectContributionEntries(address).some((entry) => entry.group === 'review')).toBe(false);
+});
+
+test('the first menu level opens Global proposals, evidence and Context once, followed by grouped editors', () => {
+  const extra = subjectContributionEntries({ ...address, context: candidateContext });
+  const editors = collectEditorialEntries(children).entries.filter(({ group }) => group !== 'read');
+  const menu = contributionMenu([...editors, ...extra, ...extra], address.locale, false);
+  expect(menu.map((item) => (item.type === 'link' ? item.href : item.type))).toEqual([
+    `${base}/details#candidate-review`,
+    `${base}/sources`,
+    `${base}/context-review?context=${candidateContext}`,
+    'separator',
+    'submenu',
+    'submenu',
+  ]);
+  expect(menu.flatMap((item) => (item.type === 'submenu' ? [item.entries.length] : []))).toEqual([5, 2]);
+});
+
+test('History returns only to an admitted public reading of the same subject, locale and selection', () => {
+  const selected = { ...address, context, realm };
+  const reading = `${base}/editions?realm=${realm}&context=${context}`;
+  expect(subjectHistoryHref(selected, reading)).toBe(`${base}/changes?${new URLSearchParams({ via: reading })}`);
+  expect(subjectHistoryHref(address, `${base}/changes?via=ignored`)).toBeUndefined();
+  const translated = { ...address, locale: 'ja', label: '星の王子さま' };
+  const translatedBase = subjectHref(translated, translated.locale).href;
+  const encoded = new URL(translatedBase, 'https://rezics.test').pathname;
+  expect(subjectHistoryHref(translated, `${encoded}/details`)).toBe(
+    `${translatedBase}/changes?${new URLSearchParams({ via: `${encoded}/details` })}`,
+  );
+  expect(subjectHistoryHref(translated, `${encoded}/changes`)).toBeUndefined();
+  for (const refused of [
+    `https://outside.invalid${reading}`,
+    reading.replace('/en/', '/fr/'),
+    reading.replace(address.id, context),
+    reading.replace(realm, address.id),
+    reading.replace(context, address.id),
+    `${base}/edit?realm=${realm}`,
+    `${reading}&via=https://outside.invalid`,
+  ])
+    expect(subjectHistoryHref(selected, refused)).toBe(`${base}/changes`);
 });
 
 test('signed-out actions return to the exact selected destination while read-only explanations remain directly readable', () => {
   for (const locale of ['en', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'de', 'fr', 'es']) {
     const links = [
       ...collectEditorialEntries(children).entries,
-      ...subjectContributionEntries({ ...address, locale, context, realm: 'a realm' }),
+      ...subjectContributionEntries({ ...address, locale, context, realm }),
+      ...subjectContributionEntries({ ...address, locale, context: candidateContext }),
     ];
     for (const entry of links) {
       const href = contributionHref(entry, true);
@@ -91,12 +144,15 @@ test('signed-out actions return to the exact selected destination while read-onl
       else expect(new URL(href, 'https://rezics.test').searchParams.get('return_to')).toBe(entry.href);
     }
     const menu = contributionMenu(links, locale, true);
-    expect(menu.every((group) => group.type === 'submenu' && group.label.trim())).toBe(true);
+    expect(menu.every((item) => item.type === 'separator' || item.label.trim())).toBe(true);
+    const firstLevel = menu.flatMap((item) => (item.type === 'link' ? [item.href] : []));
+    for (const entry of links.filter((entry) => entry.group === 'review' || entry.group === 'read'))
+      expect(firstLevel).toContain(contributionHref(entry, true));
   }
 });
 
-test('compact subject actions expose one Contribute control and preserve existing Work title typography', () => {
-  const html = renderToString(
+test('compact subject actions expose History beside Contribute and preserve the Work title typography', async () => {
+  const html = await renderSubject(
     createElement(SubjectFrame, {
       frame: { ...address, type: 'schema:Book', title: { text: address.label, lang: 'ja' }, summary: null, context },
       locale: 'en',
@@ -105,12 +161,15 @@ test('compact subject actions expose one Contribute control and preserve existin
       tabs: [],
       tabLabels: viewTabLabels(),
     }),
+    `${base}/editions`,
   );
   const actions = html.match(/<div data-slot="actions">(.*?)<\/div>/s)?.[1] ?? '';
   expect(actions.match(/<button/g)).toHaveLength(1);
   expect(actions).toContain('Contribute');
-  expect(actions).not.toContain('<a');
-  expect(html).toContain('font-serif');
+  expect(actions.match(/<a\b/g)).toHaveLength(1);
+  expect(actions).toContain('History');
+  expect(actions).toContain(`href="${base}/changes?${new URLSearchParams({ via: `${base}/editions` })}"`);
+  expect(html).toContain('font-work-title');
   expect(html).toContain('lang="ja"');
 });
 
