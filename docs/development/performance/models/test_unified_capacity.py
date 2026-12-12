@@ -8,6 +8,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
+import native_screen
 import shared_demand
 from book_schedule import recurring_peaks, replay
 from single_a_demand import COUNTERS, reduce_arm
@@ -89,6 +90,30 @@ class TestDemand(unittest.TestCase):
         for change in (dict(imbalance=0.9), dict(read_us=math.nan), dict(visits=(0, 0, 0))):
             with self.assertRaises(ValueError):
                 inverse(t, replace(base, **change))
+
+    def test_home_churn_and_writer(self):
+        changed = native_screen.changed_home_exposure
+        self.assertEqual(changed(0), 0)
+        self.assertEqual(changed(1), 0)
+        self.assertEqual(changed(5, 0), 0)
+        self.assertEqual(changed(5, 1), 0.8)
+        self.assertAlmostEqual(changed(6300), 0.489464, places=6)
+        for count in (2, 16, 4096):
+            expected = sum(1 - (4095 / 4096) ** i for i in range(count)) / count
+            self.assertAlmostEqual(changed(count), expected)
+        self.assertAlmostEqual(native_screen.hot_writer(105, 0.4, 22), 0.8658, places=4)
+        self.assertIsNone(native_screen.hot_writer(0, 0.4, 22))
+        self.assertEqual(native_screen.hot_writer(105, 0.4, 22, other_ms=20), 0)
+
+    def test_prices_must_change_with_load(self):
+        result = native_screen.summary()
+        compact = result["price_scenarios"]["compact_writer"]
+        self.assertAlmostEqual(compact["max_ms"], 1.507281, places=6)
+        self.assertLess(compact["originals_per_second"], 1000)
+        groups = result["held_out"]
+        self.assertEqual(len(groups), 6)
+        self.assertEqual(sum(abs(v["relative_error"]) > 0.2 for v in groups.values()), 3)
+        self.assertAlmostEqual(sum(sum(v["timely_per_second"]) * 20 for v in groups.values()), 10458)
 
     def test_recovery_and_lifetime(self):
         ctx = context_pressure(6, 60)

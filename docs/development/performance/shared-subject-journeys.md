@@ -13,8 +13,8 @@ Engineering trials below use synthetic readers. The mix is provisional. No live 
 assumed for forum posts.
 
 Use the [measured work and replacement budgets](unified-capacity.md) to screen designs before
-increasing load. The [Character and adoption observations](character-journeys.md) and
-[production Web visits](web-visits.md) cover separate owners and workloads.
+increasing load. The [Character and adoption observations](character-journeys.md),
+[production Web visits](web-visits.md) and [posts and reactions](posts-and-reactions.md) cover separate workloads.
 
 ## What to measure
 
@@ -178,6 +178,49 @@ binary using the same restored inputs. Timely Detail, Search and Create per seco
 98.75 / 6.85 / 0.85, 90.60 / 5.00 / 1.00, 96.70 / 5.70 / 1.10 and 101.65 / 6.10 / 1.10
 in control, grouped, grouped, control order. All 80,000 originals were issued. Both grouped
 arms lost Detail and Search throughput. Reject this change and retain independent reads.
+
+### Process count at fixed total resources
+
+A `mxjq4ihl-5956bc83` used the same instrumented `32c29d0557f3a`, fresh independent databases,
+identical seed and actor digests, two active publication families and the same 400-VU, 20 s
+schedule. Split 40 data connections, four health connections, 32 normal permits, 32 waiters,
+four bearer permits and two reserved returns across one, two or four processes. The four-way
+return split was 1 / 1 / 0 / 0. Each process handled its own simultaneous visits to the same
+Subject. Reuse the listening port. Preserve total ingress budgets and synchronous durability.
+The issuer accounted for **120,000** originals with 10,458 timely, 494 late, 109,048 failed
+and zero missing or dropped. Every all-offered p50, p95 and p99 is unavailable with this loss.
+
+| Arm in run order | Timely D / S / C per second | Late | Failed | Normal slots occupied | Listener cores | Sum of listener peak RSS, MiB | Paid leaders per successful Detail HTTP |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| p1 | 88.70 / 0.30 / 0.50 | 94 | 18,116 | 31.94 | 0.89 | 700 | 48.2% |
+| p2 | 78.05 / 3.20 / 0.55 | 80 | 18,284 | 31.94 | 1.49 | 1,362 | 69.7% |
+| p4 | 76.65 / 4.80 / 0.70 | 66 | 18,291 | 31.84 | 2.65 | 2,601 | 85.4% |
+| p4r | 65.35 / 1.95 / 0.25 | 68 | 18,581 | 31.84 | 2.29 | 2,463 | 83.5% |
+| p2r | 90.70 / 7.15 / 0.95 | 88 | 17,936 | 31.94 | 2.19 | 1,413 | 70.3% |
+| p1r | 96.80 / 5.45 / 0.85 | 98 | 17,840 | 31.93 | 1.24 | 765 | 50.9% |
+
+A pair of arms gives only two observations per setting. Listener CPU excludes the database,
+search engine and workers. The sum of separate RSS peaks need not be simultaneous. Per-arm
+successful p50 / p95 / p99 below include late replies. Detail, Search and Create have 15,000,
+3,000 and 2,000 original arrivals per arm. The [reduced counters](models/process_demand.csv)
+give each route's exact outcome counts. One sampled durable Create per arm replayed exactly.
+Both index counts and checkpoints covered the same set after drain. Final observed backlog
+was zero for each family. This does not establish stability at the requested 100 creations/s.
+
+| Arm | Detail ms | Search ms | Create ms | Durable Creates | Peak sampled pending positions, Discovery / Subject | Oldest sampled pending ms, Discovery / Subject |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| p1 | 718 / 1278.75 / 1529.1 | 2921 / 3775.75 / 4009 | 1594 / 1964.85 / 2023.37 | 12 | 8 / 8 | 1229.18 / 1347.08 |
+| p2 | 562 / 1324.8 / 1654.44 | 2626 / 3394.8 / 3676.6 | 1414.5 / 1877.35 / 1957.87 | 12 | 5 / 10 | 1546.41 / 1959.77 |
+| p4 | 429 / 1103 / 1693.9 | 2211 / 3276.9 / 3476.82 | 1023 / 1872.6 / 1974.52 | 15 | 5 / 12 | 994.76 / 1352.2 |
+| p4r | 659.5 / 1421.7 / 2875.41 | 2943.5 / 4046.35 / 4382.26 | 1391 / 1752.5 / 1804.1 | 7 | 6 / 10 | 1305.04 / 2258.66 |
+| p2r | 444 / 727.25 / 856.8 | 2332.5 / 2981 / 3229.35 | 1287.5 / 1904.55 / 1937.6 | 22 | 6 / 10 | 847.37 / 1249.91 |
+| p1r | 546 / 787.45 / 962.09 | 2848 / 3286.2 / 3366.04 | 1269 / 1944.4 / 1997.68 | 19 | 7 / 9 | 583.08 / 1078.63 |
+
+Two processes improved mean timely Search from 2.875 to 5.175/s while Detail fell from
+92.75 to 84.375/s. The total fell from 96.30 to 90.30/s and then to 74.85/s with four.
+More requests paid for separate work with split in-flight sharing. Failure cost also varied
+by arm. No tested split met the mix or preserved every lane. Keep one process as the next
+comparison baseline. See the [failed hold-time prediction](unified-capacity.md#repricing-on-different-processes).
 
 ### Public visits on the same catalogue
 

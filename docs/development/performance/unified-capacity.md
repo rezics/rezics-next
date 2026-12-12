@@ -205,6 +205,78 @@ processes. This is a normal-permit scheduling witness. The deployed socket polic
 assignment guarantee. At exactly 1,000/s for 20 s even the dispersed model finishes only
 14,992 / 2,993 / 1,995 in time. Preserve this result and every late original.
 
+### What survives the native paths
+
+The first budget is a target for a redesigned protocol. The current normal Detail has distinct
+visibility and security preparation, authorized holder and coverage, exact summary, and related
+keyword observations. See [eligibility](../../../services/kernel/src/semantic/eligibility.ts),
+[reading](../../../services/kernel/src/semantic/subject-reading-application.ts) and
+[closing the summary](../../../services/kernel/src/semantic/book-card-publication-store.ts).
+The ordinary new Book also has keyword and quantity claims. The single-label birth specialization
+cannot price the Create lane. The [sensitivity calculation](models/native_screen.py) varies only
+the count of serial exchanges. The last row substitutes observed mean SQL counts per successful
+leader, a proxy that need not equal network exchanges.
+
+| D / S page / C exchanges | Limit at 2 ms, originals/s | Largest mean exchange ms at 1,050/s |
+| --- | ---: | ---: |
+| 3 / 6 / 8 | 1,076.91 | 2.1045 |
+| 4 / 6 / 8 | 994.11 | 1.7990 |
+| 4 / 6 / 20 | 901.67 | 1.5073 |
+| 4 / 6 / 28 | 849.04 | 1.3602 |
+| 13.71 / 39.14 / 56.78 | 329.96 | 0.3748 |
+
+At 105 births/s and 40% on a single home the lock can consume at most 19.05 ms on average
+with the same reserve. Even 22 submissions inside that interval require **0.866 ms or less**
+per submission with zero remaining work. The 20-exchange design requires an actual replacement.
+Move immutable work ahead of lock acquisition, coalesce bounded dependent facts, retain exact
+authority and durable replay and measure the residual interval. [PostgreSQL pipeline mode](https://www.postgresql.org/docs/18/libpq-pipeline-mode.html)
+can overlap independent commands. Commands depending on earlier results still need a decision
+boundary. The native driver must actually support the protocol. Counting concurrently created
+promises provides no submission saving. An idle SELECT cannot by itself
+price the conditions inside a saturated writer.
+
+Checking an unrelated new Book in the same home can also lose a previously valid published
+summary. Model a set of fresh summaries with no subsequent repair. For n equally spaced writes
+and probability p of writing the reader's home, a read after i writes sees an unchanged home with
+probability (1 − p)^i. Average over i from zero through n − 1.
+
+```text
+exposure(n, p) = 1 − [1 − (1 − p)^n] / (n p)
+```
+
+Uniform placement across 4,096 homes gives 0.38%, 20.87% and 48.95% after averaging over
+32, 2,000 and 6,300 writes respectively. With 40% of writes in one home and the rest spread
+uniformly, the final average is 99.96% for readers of that home and 34.70% for each other home.
+Weight by actual reader placement. A changed stamp does not prove a changed fact. A single extra
+2 ms observation at 48.95% of 945 Detail calls/s with 1.1 skew costs **1.02** equivalent permits
+against only 0.64 remaining in the first budget. The [summary implementation](../../../services/kernel/src/semantic/book-card-publication.ts)
+rechecks the selected inputs inside the closing repeatable-read snapshot after a home change.
+A different selection, authority, media proof or release still has to prevent stale disclosure.
+The model gives the exposure, not how often a recheck will succeed.
+
+### Repricing on different processes
+
+The [six independent arms](shared-subject-journeys.md#process-count-at-fixed-total-resources)
+were held out from the original three-window prices. Use the median successful HTTP hold per
+route from the original three arms. Given each held-out arm's exact successful HTTP counts,
+multiply by those prices and compare to the full measured holds of those successes. Signed
+errors are (estimate − observed) / observed. The last column is the full charge for requests
+starting inside the window, divided by duration. Some of their work ends after the cutoff.
+
+| Arm | Estimated successful permit-s | Observed successful permit-s | Error | Mean equivalent permits spent on HTTP errors |
+| --- | ---: | ---: | ---: | ---: |
+| p1 | 296.47 | 448.23 | -33.9% | 10.89 |
+| p2 | 332.24 | 475.26 | -30.1% | 9.57 |
+| p4 | 414.84 | 455.65 | -9.0% | 9.67 |
+| p4r | 276.77 | 465.41 | -40.5% | 9.98 |
+| p2r | 554.25 | 542.94 | +2.1% | 5.55 |
+| p1r | 475.46 | 534.01 | -11.0% | 5.84 |
+
+Three arms miss a 20% engineering tolerance even with the successful HTTP counts supplied.
+Reject transferring those prices across loads or process counts. Keep them only as a stress
+surcharge. A replacement must report the fraction of work shared, time per database submission,
+active listener delay, work spent on rejected calls and each publisher's lag separately.
+
 ### Independent publication, storage and visibility limits
 
 At 105 durable creates/s each active search family must settle at least 105 Books/s. Use a provisional
@@ -228,6 +300,12 @@ first minute, that implies exhaustion at 50 s. The separate public-read experime
 its actual settings, initial inventory and net retention. The replacement budget charges 0.1 context-s
 per Search plus 0.003 residual contexts lasting 300 s. At 157.5 Searches/s only 0.004746 residual
 contexts per visit fit after the transient charge. Keep exact continuation and replay guarantees.
+
+[OpenSearch PIT](https://docs.opensearch.org/latest/search-plugins/point-in-time/) permits different queries
+on a single frozen dataset. Reuse would need the same exact native cut and a physical owner that
+keeps the reader until the last live reference is gone. Retain separate cursor state, request
+limits, replay, coverage, current authorization and withdrawals on every visit. Never infer a
+common cut from a shared title, Realm, query or time interval alone.
 
 The [mixed placement floor](shared-subject-journeys.md#placement-rejection) alone rejects the current
 ten-billion-object layout on a nominal 1 TiB. Even a 20% free-space reserve would leave just 87.96
@@ -259,6 +337,7 @@ Run from the repository root with standard Python 3.11 or later. The tools are o
 ```sh
 cd docs/development/performance/models
 python3 -B shared_demand.py
+python3 -B native_screen.py
 python3 -B unified_capacity.py --rate 1000
 python3 -B unified_capacity.py --rate 1050 --json
 python3 -B book_schedule.py
