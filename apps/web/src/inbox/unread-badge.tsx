@@ -64,7 +64,7 @@ function unreadSummaryCopy(
   data: UnreadCount | undefined,
   pending: boolean,
   failed: boolean,
-): { status: string; retry: boolean; zero?: boolean } {
+): { status: string; retry: boolean } {
   if (pending && !data) return { status: m.inbox_unread_loading(), retry: false };
   if (data && !data.signedIn) return { status: m.inbox_unread_signed_out(), retry: false };
   if (failed || (data?.signedIn && data.state === 'unavailable')) {
@@ -76,7 +76,7 @@ function unreadSummaryCopy(
   if (data?.signedIn && data.state === 'ready') {
     if (data.basis === 'current-visible-lower-bound' || data.capped)
       return { status: m.inbox_unread_lower_bound({ count: String(data.count) }), retry: false };
-    if (data.count === 0) return { status: m.inbox_unread_none(), retry: false, zero: true };
+    if (data.count === 0) return { status: m.inbox_unread_none(), retry: false };
     return { status: m.inbox_unread_count({ count: String(data.count) }), retry: false };
   }
   return { status: m.inbox_unread_loading(), retry: false };
@@ -98,9 +98,6 @@ export function InboxUnreadSummary() {
       className="mt-1 min-w-0 space-y-1"
     >
       <p className="wrap-anywhere text-sm text-muted-foreground">{copy.status}</p>
-      {copy.zero ? (
-        <p className="wrap-anywhere text-sm text-muted-foreground">{m.inbox_unread_none_not_empty()}</p>
-      ) : null}
       {blocked ? <p className="wrap-anywhere text-sm text-muted-foreground">{m.settings_retry_wait()}</p> : null}
       {copy.retry ? (
         <Button

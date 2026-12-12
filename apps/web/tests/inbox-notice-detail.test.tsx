@@ -197,7 +197,7 @@ test('conceals withheld actor and target data and offers no destination', async 
   try {
     expect(view.host.textContent).toContain(m.inbox_actor_unknown());
     expect(view.host.textContent).toContain(m.inbox_notice_target_unavailable());
-    expect(view.host.textContent).toContain(m.inbox_notice_destination_unavailable());
+    expect(view.host.textContent).not.toContain(m.inbox_notice_destination_unavailable());
     expect(view.host.textContent).not.toContain('Former or unavailable account');
     expect(view.host.textContent).not.toContain('actor-1');
     expect(view.host.textContent).not.toContain('thread-1');

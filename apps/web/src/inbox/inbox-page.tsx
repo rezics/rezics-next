@@ -244,7 +244,7 @@ export function InboxRows({
           else onOpenNotice(noticeId);
         }}
       >
-        {renderInboxCatchUp(entries, (item) => {
+        {renderInboxCatchUp(entries, (item, groupTitle) => {
           const current = triage?.noticeId === item.id;
           const conversationMute = renderConversationMute?.(item);
           const hasComposedDisclosure = !!item.actor && !!item.target && !!item.actions;
@@ -359,7 +359,7 @@ export function InboxRows({
                       {text}
                     </h2>
                   </div>
-                  {context ? (
+                  {context && context.trim() !== groupTitle && context !== text ? (
                     <p
                       data-content-item-slot="context"
                       className="mt-1 max-w-prose text-sm text-muted-foreground wrap-anywhere"
@@ -1566,7 +1566,7 @@ export function ViewerInboxPage({
           </p>
           <p>{m.inbox_seen_unavailable()}</p>
           <p>{acknowledgementFailureMessage(seenFailure, 'range')}</p>
-          <p>{m.inbox_seen_readable()}</p>
+          {readable && !pageSignedOut ? <p>{m.inbox_seen_readable()}</p> : null}
           {seenWaiting ? <p>{m.settings_retry_wait()}</p> : null}
           <div className="flex flex-wrap items-start gap-3">
             <Button

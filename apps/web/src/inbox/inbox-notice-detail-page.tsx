@@ -147,15 +147,19 @@ function ViewerNoticeDetail({
           noticeId &&
           !query.isFetching &&
           (query.isError || (readFailure && canRetryNotice(readFailure))) && (
-            <Button
-              variant="outline"
-              disabled={readWaiting}
-              onClick={() => {
-                if (active.current && viewer.isCurrent() && readRetryAt <= now()) void query.refetch();
-              }}
-            >
-              {m.inbox_retry()}
-            </Button>
+            <div className="mt-3 space-y-2">
+              {readWaiting ? <p role="status">{m.settings_retry_wait()}</p> : null}
+              <Button
+                variant="outline"
+                className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                disabled={readWaiting}
+                onClick={() => {
+                  if (active.current && viewer.isCurrent() && readRetryAt <= now()) void query.refetch();
+                }}
+              >
+                {m.inbox_retry()}
+              </Button>
+            </div>
           )}
       </section>
     );
