@@ -122,6 +122,22 @@ attributing that delay to the [checkpoint selector](shared-subject-journeys.md#r
 The first chapter opening has a different start from Next. Neither sample measures sustained
 Next/Previous use. Long-session memory, competing saves and the full edition matrix remain open.
 
+The two latest returns would need savings of 1,414 ms on phone and 1,238 ms on desktop
+to reach one second. Define `D` as document-specific startup removed and `R` as extra
+in-document transition work, including loading the chapter route. Holding chapter and
+checkpoint work constant, a transition can meet that budget only if `D − R` reaches the
+corresponding gap. No earlier observation isolates either term. Search and sign-in are
+outside this clock.
+
+[Continue](../../../apps/web/src/library/hosted-checkpoint-books.tsx) now keeps the document
+on ordinary activation. [The reader](../../../apps/web/src/routes/books_.$id.read.tsx) still
+loads the selected occurrence, checks access and asks for the current private position.
+[The interaction case](../../../apps/web/tests/hosted-checkpoint-books-focus.test.tsx)
+covers exact addresses and modifier keys. The mounted case counts main-frame navigations
+and records activation to visible heading and heading to stable block separately in each
+context. Reject a new document on same-tab resume, a wrong block, any added private
+prefetch or a failure after account replacement. This change has no timing result yet.
+
 ## J5 and J6 · Author and guest observations
 
 B `mxjmtyg6-68d36905` completed three of seven mounted cases. Keep four Studio and prepublished

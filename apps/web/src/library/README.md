@@ -132,6 +132,12 @@ replacing the reader, authorization, locale or route visit cancels the pending h
 Available metadata supplies chapter titles. Withheld metadata becomes a neutral unavailable row without a title,
 address or open action. Available links use the hosted reader's public `hostedBookHref` with the exact saved Subject,
 Catalogue, publication revision, occurrence and saved language. The mounted reader independently rechecks access.
+An ordinary same-tab activation uses the mounted Router and the exact anchor address. The private
+window must still match the current recovery observation. Modified clicks and new tabs keep the native
+link. Do not preload a private chapter on hover. Navigation supplies no text, authorization, position
+or account data from the list. The Book loader reopens the chapter and the checkpoint owner reads the
+position for that visit. [Timing and rejection criteria](../../../../docs/development/performance/web-visits.md#j2j4--edition-paragraph-and-return)
+
 A saved chapter and a Progress session identify either an original document in that Catalogue (`bodyDocument`)
 or a reused Post (`bodyPost`), together with the exact body revision and digest. The Catalogue opening cannot
 serve as a chapter. Before showing a title, Continue matches the disclosed metadata to the saved source kind,

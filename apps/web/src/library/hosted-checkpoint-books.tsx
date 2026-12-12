@@ -54,6 +54,29 @@ function CurrentHostedCheckpointBooks(props: Props) {
       {...props}
       snapshot={snapshot}
       captureFocusScope={captureFocusScope}
+      openChapter={(event) => {
+        if (event.defaultPrevented) return;
+        if (controller.getSnapshot() !== snapshot) {
+          event.preventDefault();
+          return;
+        }
+        const link = event.currentTarget;
+        if (
+          event.button !== 0 ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          link.target ||
+          link.hasAttribute('download')
+        )
+          return;
+        const href = link.getAttribute('href');
+        if (!href?.startsWith(`/${props.locale}/books/`) || link.origin !== link.ownerDocument.location.origin) return;
+        // Keep the document. The reader loader still opens the pinned chapter under the current session.
+        event.preventDefault();
+        void router.navigate({ href });
+      }}
       actions={{
         next: () => controller.next(snapshot),
         previous: () => controller.previous(snapshot),
@@ -82,7 +105,13 @@ export function HostedCheckpointBooksView({
   snapshot,
   actions,
   captureFocusScope,
-}: Props & { snapshot: HostedCheckpointWindowSnapshot; actions?: Actions; captureFocusScope?: CaptureFocusScope }) {
+  openChapter,
+}: Props & {
+  snapshot: HostedCheckpointWindowSnapshot;
+  actions?: Actions;
+  captureFocusScope?: CaptureFocusScope;
+  openChapter?: (event: MouseEvent<HTMLAnchorElement>) => void;
+}) {
   const options = { locale };
   const { result } = snapshot;
   const section = useRef<HTMLElement>(null);
@@ -178,6 +207,7 @@ export function HostedCheckpointBooksView({
               {item.availability === 'available' ? (
                 <a
                   href={hostedCheckpointHref(item, locale, bookHref)}
+                  onClick={openChapter}
                   className="inline-block max-w-full rounded-sm font-medium break-words text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                 >
                   {item.title}

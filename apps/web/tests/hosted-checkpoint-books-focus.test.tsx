@@ -1,4 +1,4 @@
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import { Window } from 'happy-dom';
 import userEvent from '@testing-library/user-event';
@@ -97,6 +97,7 @@ async function mount() {
   await render('en');
   return {
     history,
+    router,
     render,
     section: host.querySelector('section')!,
     outside: host.querySelector('main > button')!,
@@ -133,6 +134,63 @@ async function mount() {
 async function finish(read: (typeof reads)[number], result: HostedCheckpointResult) {
   await act(async () => read.complete(result));
 }
+
+test('Continue uses the pinned localized link for a same-tab read and leaves modified activation native', async () => {
+  const ui = await mount();
+  const navigate = spyOn(ui.router, 'navigate').mockResolvedValue(undefined);
+  const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
+  try {
+    await finish(ui.takeRead(), {
+      state: 'loaded',
+      nextCursor: null,
+      items: [
+        {
+          title: 'Chapter 7',
+          availability: 'available',
+          subjectId: id(1),
+          revision: '2',
+          catalogueId: id(2),
+          publicationRevisionId: id(3),
+          occurrenceId: id(4),
+          bodyLanguage: 'zh-Hant',
+          targetDocumentId: id(5),
+          targetRevisionId: id(6),
+          targetSha256: 'a'.repeat(64),
+        },
+      ],
+    });
+    const link = ui.section.querySelector('a')!;
+    const href = link.getAttribute('href')!;
+    expect(href).toStartWith(`/en/books/${id(2)}/read?`);
+    expect(href).toContain(`bodyDocument=${id(5)}`);
+    expect(href).toContain('bodyLanguage=zh-Hant');
+    expect(navigate).not.toHaveBeenCalled();
+    const activation = (ctrlKey: boolean) =>
+      new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey });
+    const modified = activation(true);
+    // Record the handler's decision, then keep the test window from following the link.
+    let prevented: boolean | undefined;
+    const stop = (event: typeof modified) => {
+      prevented = event.defaultPrevented;
+      event.preventDefault();
+    };
+    window.document.addEventListener('click', stop, { once: true });
+    link.dispatchEvent(modified);
+    expect(prevented).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+    const sameTab = activation(false);
+    link.dispatchEvent(sameTab);
+    expect(sameTab.defaultPrevented).toBe(true);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith({ href });
+    await ui.replaceReader('reader-b');
+    expect(ui.section.querySelector('a')).toBeNull();
+    expect(navigate).toHaveBeenCalledTimes(1);
+  } finally {
+    navigate.mockRestore();
+    await ui.close();
+  }
+});
 
 test('keyboard paging keeps Books focus through loading and at both ends of the cursor trail', async () => {
   const ui = await mount();

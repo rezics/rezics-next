@@ -315,10 +315,16 @@ nativeTest(
       resumed.setDefaultTimeout(25_000);
       const link = resumed.locator(`a[href*="occurrence=${fixture.occurrenceId}"]`).filter({ hasText: chapterTitle });
       await link.waitFor();
+      const ready = performance.now();
+      timing(visit + ' to exact Continue link', ready - started);
+      let documents = 0;
+      resumed.on('request', (request) => {
+        if (request.isNavigationRequest() && request.frame() === resumed.mainFrame()) documents++;
+      });
       const origin = performance.now();
-      timing(visit + ' to exact Continue link', origin - started);
       await link.click();
       await resumed.getByRole('heading', { name: chapterTitle, exact: true }).waitFor();
+      const heading = performance.now();
       const url = new URL(resumed.url());
       expect(url.pathname).toBe(chapterAddress.pathname);
       for (const field of [
@@ -361,7 +367,11 @@ nativeTest(
         },
         { id: blockId, text: targetText },
       );
-      timing(visit + ' Continue to exact paragraph', performance.now() - origin);
+      const aligned = performance.now();
+      timing(visit + ' Continue to exact paragraph', aligned - origin);
+      timing(visit + ' Continue to chapter heading', heading - origin);
+      timing(visit + ' chapter heading to paragraph alignment', aligned - heading);
+      expect(documents, 'The reader reopens the exact chapter without reloading the application').toBe(0);
       await resumed.close();
     }
 
