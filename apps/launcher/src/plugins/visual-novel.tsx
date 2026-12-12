@@ -25,6 +25,7 @@ type SettingsApi = Pick<
   | 'pickPath'
   | 'readVisualNovelSettings'
   | 'updateVisualNovelSettings'
+  | 'searchInstallPlatforms'
   | 'searchVisualNovelSubjects'
   | 'cancelVisualNovelSubjectSearch'
   | 'readLinkedVisualNovelSubject'
@@ -194,6 +195,7 @@ function VisualNovelForm({
           disabled={locked}
         />
         <InstallSourceField
+          search={api.searchInstallPlatforms}
           value={patch.installSource === undefined ? settings.installSource : patch.installSource}
           change={(installSource) => update({ installSource })}
           disabled={locked}

@@ -32,7 +32,9 @@ If the original collection was deleted, choose a different collection and use **
 For each new Steam installation, Launcher saves the reviewed AppID and Steam source alongside its
 stable local ID. Rescanning preserves existing entries. Use **Settings → Installed from** to correct a
 previous import or label a game from another store. Steam allows an optional numeric AppID. Changing
-to another source clears that ID.
+to another source clears that ID. To select a public platform during single-file import or later in
+settings, use [Other platform](library.md#installation-and-ownership). The platform and the game each
+have their own Subject ID.
 A Steam scan does not read your purchases or create Library copies. To match a local game to a title
 in [Library sources](library-sources.md), set its REZICS Subject ID in game settings.
 

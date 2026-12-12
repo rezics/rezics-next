@@ -38,7 +38,7 @@ export function LocalGameForm({
   reload,
   refresh,
 }: {
-  api: Pick<DesktopApi, 'pickPath' | 'updateLocalGameSettings'>;
+  api: Pick<DesktopApi, 'pickPath' | 'updateLocalGameSettings' | 'searchInstallPlatforms'>;
   instanceId: string;
   settings: LocalGameSettings;
   running: boolean;
@@ -129,6 +129,7 @@ export function LocalGameForm({
           {!name.trim() && <FieldError>Enter a game name.</FieldError>}
         </div>
         <InstallSourceField
+          search={api.searchInstallPlatforms}
           value={patch.installSource === undefined ? original.installSource : patch.installSource}
           change={(installSource) => update({ installSource })}
           disabled={locked}

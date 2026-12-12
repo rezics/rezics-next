@@ -140,7 +140,7 @@ export type VisualNovelDiscovery = {
   }[];
   errors: { path: string; message: string }[];
 };
-export const rezicsSubjectIdPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+export { rezicsSubjectIdPattern } from './subject-id.ts';
 export const maxVisualNovelSubjectQueryLength = 2048;
 export type VisualNovelSubjectMatch = { id: string; title: string; type: string };
 export type VisualNovelAssociationChange = {

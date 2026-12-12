@@ -1,5 +1,5 @@
 import { InstallationFilters, matchesInstallation, type InstallationFilter } from './installation-filter';
-import { Input } from '@rezics/ui/shadcn/input';
+import { PlatformPicker } from './platform-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -91,7 +91,7 @@ function Matches({
         <span className="muted" role="status">
           {visible.length} of {entries.length} entries on this page
         </span>
-        <InstallationFilters value={installed} change={setInstalled} />
+        <InstallationFilters instances={instances} value={installed} change={setInstalled} />
       </div>
       {page.metadataUnavailable && (
         <p className="muted">
@@ -141,7 +141,6 @@ function Matches({
 function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
   const { run, pending, error } = useAction();
   const [review, setReview] = useState<SourceReview>();
-  const [term, setTerm] = useState('');
   const [platforms, setPlatforms] = useState<PlatformChoice[]>();
   const [owned, setOwned] = useState<{ platform: PlatformChoice; result: OwnedPage }>();
   const [directory, setDirectory] = useState<SourceDirectory>();
@@ -201,8 +200,8 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
     select(order);
   }
 
-  function searchPlatforms() {
-    if (!review || !term.trim()) return;
+  function searchPlatforms(term: string) {
+    if (!review) return;
     void run(async () => {
       setPage(undefined);
       setOwned(undefined);
@@ -291,44 +290,17 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
             <p className="muted">
               Search for a platform to see games marked Owned in your private Library, including games you haven’t installed.
             </p>
-            <form
-              className="actions"
-              onSubmit={(event) => {
-                event.preventDefault();
-                searchPlatforms();
+            <PlatformPicker
+              disabled={pending}
+              results={platforms}
+              search={searchPlatforms}
+              clear={() => {
+                setPlatforms(undefined);
+                setOwned(undefined);
               }}
-            >
-              <Input
-                className="max-w-sm"
-                type="search"
-                name="platform"
-                aria-label="Platform name"
-                placeholder="Steam, GOG…"
-                maxLength={120}
-                value={term}
-                disabled={pending}
-                onChange={(event) => {
-                  setTerm(event.target.value);
-                  setPlatforms(undefined);
-                  setOwned(undefined);
-                }}
-              />
-              <Button type="submit" variant="outline" disabled={pending || !term.trim()}>
-                Find platform
-              </Button>
-            </form>
-            {platforms && !platforms.length && <p role="status">No matching platforms.</p>}
-            {platforms?.map((platform) => (
-              <div className="row-item row-content" key={platform.id}>
-                <div className="row-text">
-                  <strong><bdi>{platform.title}</bdi></strong>
-                  <span className="muted wrap-anywhere">{platform.id}</span>
-                </div>
-                <Button size="sm" variant="outline" disabled={pending} onClick={() => readOwned(platform)}>
-                  {owned?.platform.id === platform.id ? 'First page' : 'Owned on ' + platform.title}
-                </Button>
-              </div>
-            ))}
+              choose={readOwned}
+              action={(platform) => (owned?.platform.id === platform.id ? 'First page' : 'Owned on ' + platform.title)}
+            />
             {owned && (
               <>
                 <h4>Owned on <bdi>{owned.platform.title}</bdi></h4>

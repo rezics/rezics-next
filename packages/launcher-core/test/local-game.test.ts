@@ -49,6 +49,10 @@ test('correcting the source and Subject keeps this installation and drops obsole
   );
   expect(await store.list()).toEqual([{ ...instance, installSource: { platform: 'gog' } }]);
   expect(await settings()).toMatchObject({ installSource: { platform: 'gog' }, subjectId });
+  const custom = { platform: 'custom', platformId: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' } as const;
+  await launcher.updateLocalGameSettings(id, { installSource: custom }, (await settings()).revision);
+  expect(await store.list()).toEqual([{ ...instance, installSource: custom }]);
+  expect(await settings()).toMatchObject({ installSource: custom, subjectId });
   await launcher.updateLocalGameSettings(id, { installSource: null }, (await settings()).revision);
   expect(await store.list()).toEqual([instance]);
 });
@@ -186,6 +190,10 @@ test('invalid edits fail as a unit, including bad argument arrays, unsafe folder
     { installSource: { platform: 'steam', key: 'private' } },
     { installSource: { platform: 'gog', steamAppId: '1' } },
     { installSource: { platform: 'constructor' } },
+    { installSource: { platform: 'custom', platformId: 'invalid', title: 'Harbour' } },
+    { installSource: { platform: 'custom', platformId: '018943aa-abcd-4abc-9abc-0123456789ad', title: ' ' } },
+    { installSource: { platform: 'custom', platformId: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'a'.repeat(161) } },
+    { installSource: { platform: 'custom', platformId: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Local', token: 'private' } },
     { openSource: {} },
     { shell: true },
   ];

@@ -20,15 +20,23 @@ function desktop() {
   let current = settings;
   let notify = () => {};
   const api = {
+    searchInstallPlatforms: mock(async (_text: string) => [
+      { id: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' },
+    ]),
     readLocalGameSettings: mock(async () => current),
     updateLocalGameSettings: mock(async (_id: string, patch: LocalGameSettingsPatch, _revision: string) => {
+      const { installSource, subjectId, ...fields } = patch;
       current = {
         ...current,
-        ...patch,
+        ...fields,
+        ...(installSource && { installSource }),
+        ...(subjectId && { subjectId }),
         workingDirectory: current.workingDirectory,
         saveDirectory: current.saveDirectory,
         revision: 'c'.repeat(64),
       };
+      if (installSource === null) delete current.installSource;
+      if (subjectId === null) delete current.subjectId;
       return game;
     }),
     onInstalledChanged: (listener: () => void) => {
@@ -73,6 +81,28 @@ test('Overview checks the game again, opens the saved folder by ID and leads to 
     expect(button('Open working folder')?.disabled).toBe(true);
     await click('Fix launch settings');
     expect(props.selectPanel).toHaveBeenCalledWith('settings', 'game-panel-settings');
+  }));
+
+test('an optional public lookup sends just typed text and saves the selected platform on this installation', () =>
+  withDesktop(async ({ root, click, input, text }) => {
+    const { localGameFrontend } = await import('./local-game');
+    const Panel = localGameFrontend.panels.settings.Component;
+    const props = desktop();
+    props.api.readLocalGameSettings.mockResolvedValueOnce({ ...settings, installSource: { platform: 'other' } });
+    await act(async () => root.render(<Panel {...props} />));
+    await input('platform', '  Harbour  ');
+    expect(props.api.searchInstallPlatforms).not.toHaveBeenCalled();
+    await click('Find platform');
+    expect(props.api.searchInstallPlatforms.mock.calls).toEqual([['Harbour']]);
+    await click('Use Harbour');
+    expect(text()).toContain('018943aa-abcd-4abc-9abc-0123456789ad');
+    expect(props.api.updateLocalGameSettings).not.toHaveBeenCalled();
+    await click('Save settings');
+    expect(props.api.updateLocalGameSettings).toHaveBeenCalledWith(
+      game.id,
+      { installSource: { platform: 'custom', platformId: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' } },
+      settings.revision,
+    );
   }));
 
 test('a running game locks the form, and external edits leave the draft visible until discarded', () =>

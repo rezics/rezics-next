@@ -1,3 +1,4 @@
+import type { PlatformChoice } from './library-cloud';
 import type { CloudBridge } from './cloud';
 import type {
   AutomaticBackupStatus,
@@ -157,6 +158,7 @@ export type DesktopApi = WorkbenchDesktopApi &
     scanVisualNovelFolder(requestId: string): Promise<DesktopVisualNovelScan | null>;
     discardVisualNovelScan(requestId: string): Promise<void>;
     importScannedVisualNovels(token: string, candidateIds: number[]): Promise<VisualNovelBatchResult[]>;
+    searchInstallPlatforms(text: string): Promise<PlatformChoice[]>;
     searchVisualNovelSubjects(query: string, requestId?: string): Promise<VisualNovelSubjectMatch[]>;
     cancelVisualNovelSubjectSearch(requestId: string): Promise<void>;
     previewModInstall(instanceId: string, versionId: string): ReturnType<LauncherApi['previewModInstall']>;

@@ -1,6 +1,5 @@
 import {
   bundledPluginManifests,
-  installPlatforms,
   isInstallPlatform,
   type InstallPlatform,
   visualNovelJournalStatuses,
@@ -57,7 +56,7 @@ const filter = v.strictObject({
   installPlatforms: v.optional(
     v.pipe(
       v.array(v.custom<InstallPlatform>(isInstallPlatform)),
-      v.maxLength(Object.keys(installPlatforms).length),
+      v.maxLength(limits.installPlatforms),
       v.check((list) => unique(list)),
     ),
   ),

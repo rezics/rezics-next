@@ -1,6 +1,6 @@
 import { createKernelClient } from '@rezics/client';
 import { localeChain, pickText } from '@rezics/composition';
-import { rezicsSubjectIdPattern } from '@rezics/launcher-contract';
+import { rezicsSubjectIdPattern, validPlatformTitle } from '@rezics/launcher-contract';
 import { createRezicsLibraryReader } from '@rezics/launcher-core';
 import type {
   LibrarySource,
@@ -107,6 +107,45 @@ function entry(row: unknown, token: string) {
   };
 }
 
+export async function searchPublicPlatforms(
+  ctx: Pick<CloudContext, 'catalogUrl' | 'locale'>,
+  text: unknown,
+  lifetime: AbortSignal,
+  fetcher: typeof fetch = globalThis.fetch,
+): Promise<PlatformChoice[]> {
+  if (typeof text !== 'string' || !text.trim() || text.length > 120 || /[\u0000-\u001f\u007f]/u.test(text))
+    throw new Error('Enter a platform name of up to 120 characters.');
+  // This is a public catalogue lookup. No private Library credential or installation data is sent.
+  const signal = AbortSignal.any([lifetime, AbortSignal.timeout(15_000)]);
+  try {
+    signal.throwIfAborted();
+    const endpoint = new URL(ctx.catalogUrl);
+    const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname);
+    if (endpoint.protocol !== 'https:' && !(loopback && endpoint.protocol === 'http:')) throw new Error();
+    const client = createKernelClient(endpoint.origin, { fetch: fetcher });
+    const result = await client.subjects.$search.post(
+      {
+        text: text.trim(),
+        filter: { type: { in: ['rezics:Platform'] } },
+        languages: localeChain(ctx.locale),
+        limit: 8,
+      },
+      { fetch: { signal, cache: 'no-store', redirect: 'error', credentials: 'omit' } },
+    );
+    signal.throwIfAborted();
+    const data = result.data;
+    if (!data || !('subjects' in data) || !Array.isArray(data.subjects) || data.subjects.length > 8)
+      throw new Error();
+    return data.subjects.flatMap(({ type, id, labels }) => {
+      if (type !== 'rezics:Platform' || typeof id !== 'string' || !rezicsSubjectIdPattern.test(id)) return [];
+      const title = pickText(labels, ctx.locale).text?.trim().slice(0, 160);
+      return [{ id: id.toLowerCase(), title: validPlatformTitle(title) ? title : id }];
+    });
+  } catch {
+    throw new Error('Could not search REZICS platforms. Try again.');
+  }
+}
+
 // The device manager validates the paired issuer and resource before issuing a credential.
 // Each operation uses a fresh client so its private read session cannot cross accounts.
 export function sourceReader(ctx: CloudContext, session: Session, fetcher: typeof fetch) {
@@ -119,37 +158,6 @@ export function sourceReader(ctx: CloudContext, session: Session, fetcher: typeo
     const headers = { authorization: 'Bearer ' + grant.token, 'accept-language': localeChain(ctx.locale).join(', ') };
     const client = createKernelClient(new URL(ctx.catalogUrl).origin, { headers, fetch: fetcher });
     return { client, token: grant.token, request: { signal, cache: 'no-store', redirect: 'error' } as const };
-  }
-
-  async function platforms(text: string): Promise<PlatformChoice[]> {
-    if (typeof text !== 'string' || !text.trim() || text.length > 120 || /[\u0000-\u001f\u007f]/u.test(text))
-      throw new Error('Enter a platform name of up to 120 characters.');
-    // This is a public catalogue lookup. No private Library credential or installation data is sent.
-    const signal = AbortSignal.any([session.signal, AbortSignal.timeout(15_000)]);
-    try {
-      signal.throwIfAborted();
-      const client = createKernelClient(new URL(ctx.catalogUrl).origin, { fetch: fetcher });
-      const result = await client.subjects.$search.post(
-        {
-          text: text.trim(),
-          filter: { type: { in: ['rezics:Platform'] } },
-          languages: localeChain(ctx.locale),
-          limit: 8,
-        },
-        { fetch: { signal, cache: 'no-store', redirect: 'error' } },
-      );
-      signal.throwIfAborted();
-      const data = result.data;
-      if (!data || !('subjects' in data) || !Array.isArray(data.subjects) || data.subjects.length > 8)
-        throw new Error();
-      return data.subjects.flatMap(({ type, id, labels }) => {
-        if (type !== 'rezics:Platform' || typeof id !== 'string' || !rezicsSubjectIdPattern.test(id)) return [];
-        const title = pickText(labels, ctx.locale).text;
-        return [{ id: id.toLowerCase(), title: title?.trim().slice(0, 160) || id }];
-      });
-    } catch {
-      throw new Error('Could not search REZICS platforms. Try again.');
-    }
   }
 
   async function owned(platformId: string, cursor?: string): Promise<OwnedPage> {
@@ -309,5 +317,11 @@ export function sourceReader(ctx: CloudContext, session: Session, fetcher: typeo
     }
   }
 
-  return { directory, describe, page, platforms, owned };
+  return {
+    directory,
+    describe,
+    page,
+    platforms: (text: string) => searchPublicPlatforms(ctx, text, session.signal, fetcher),
+    owned,
+  };
 }
