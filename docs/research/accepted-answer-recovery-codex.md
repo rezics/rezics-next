@@ -1,7 +1,7 @@
 # Recovering a question when its accepted answer changes or disappears
 
 CI-RESEARCH-07 · 2026-12-03 · Open research for Board, Thread and Content.
-[CI-QA-01](../development/continuous-improvement.md#ci-qa-01--operable-question-and-answer-previews--p1) ·
+[CI-QA-01](../development/continuous-improvement.md#ci-qa-01--operable-question-and-answer-previews--verified) ·
 [REZICS source inspected](https://github.com/rezics/rezics-next/commit/c9bc5369ee724eae089f3305165c4a37212ea4d0).
 
 REZICS already makes the public question status depend on the readability of the exact selected revision.
