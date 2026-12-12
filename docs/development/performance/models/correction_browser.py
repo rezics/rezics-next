@@ -64,7 +64,9 @@ def decode(log):
         else:
             key = row['phase'], row['step'], row['view']['phone'], row['view']['member']
             table = slots if tag == 'slot' else visits
-            check(key in SLOTS and key not in table and row['supported'] is (row['step'] != 'local-value'))
+            check(plan is not None)
+            supported = row['step'] != 'local-value' or plan.get('localExplanation') is True
+            check(key in SLOTS and key not in table and row['supported'] is supported)
             check(type(row['ok']) is bool)
             if tag == 'visit':
                 check(row['stage'] in ('document', 'explanation', 'reader', 'complete') and valid(row['elapsed']))
@@ -97,7 +99,7 @@ def decode(log):
     for key, row in slots.items():
         check(row['issued'] or key not in visits)
         check(row['ok'] is visits.get(key, {}).get('ok', False))
-    return visits, slots, requests, total
+    return visits, slots, requests, total, bool(plan and plan.get('localExplanation') is True)
 
 
 def commands(requests):
@@ -107,12 +109,12 @@ def commands(requests):
                    matched_http=int(r.get('actual') == expected), elapsed_ms=round(r['ms'], 3) if r else None)
 
 
-def details(visits, slots):
+def details(visits, slots, local):
     for key in SLOTS:
         phase, step, phone, member = key
         visit = visits.get(key, {})
         slot = slots.get(key, {})
-        gap = step == 'local-value'
+        gap = step == 'local-value' and not local
         ok = bool(slot.get('ok') and visit.get('ok'))
         yield dict(phase=phase, step=step, device='phone' if phone else 'desktop',
                    viewer='member' if member else 'guest', supported=int(not gap),
@@ -156,8 +158,8 @@ if __name__ == '__main__':
     parser.add_argument('log', type=Path)
     parser.add_argument('--table', choices=['summary', 'visits', 'commands'], default='summary')
     args = parser.parse_args()
-    visits, slots, requests, total = decode(args.log)
-    rows = list(details(visits, slots))
+    visits, slots, requests, total, local = decode(args.log)
+    rows = list(details(visits, slots, local))
     if args.table == 'commands':
         rows = list(commands(requests))
     elif args.table == 'summary':

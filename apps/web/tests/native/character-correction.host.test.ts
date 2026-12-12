@@ -106,10 +106,12 @@ async function explanation(page: Page, fixture: Fixture, { step, phase }: Receip
   if (step === 'value' || step === 'local-value') {
     const panel = page.locator('[data-slot="value-explanation"]');
     if (step === 'local-value') {
-      // The current route cannot bind a non-Global Context. A refusal is a privacy observation only.
-      await visible(panel.getByRole('alert').filter({ hasText: 'This value could not be loaded. Try again.' }));
-      expect(await panel.locator('[data-content-item-slot="preview"]').count()).toBe(0);
-      expect(await panel.getByText(correction.reference).count()).toBe(0);
+      const preview = panel.locator('[data-content-item-slot="preview"]');
+      await visible(preview.getByRole('link', { name: 'https://example.org/tide-archive/mara', exact: true }));
+      await visible(panel.getByRole('link', { name: citation, exact: true }));
+      await visible(panel.locator(`a[href*="/sources?realm=${fixture.local.realmId}"]`));
+      expect(await panel.getByRole('alert').count()).toBe(0);
+      for (const token of withdrawnEvidence) expect(await panel.getByText(token).count()).toBe(0);
       return;
     }
     if (phase === 'withdrawn') {
@@ -136,6 +138,11 @@ async function explanation(page: Page, fixture: Fixture, { step, phase }: Receip
   await visible(statement.filter({ hasText: current ? correction.reference : citation }));
   expect(await statement.filter({ hasText: current ? citation : correction.reference }).count()).toBe(0);
   if (current) await visible(panel.getByText(correction.attribution));
+  if (step === 'pinned') {
+    const why = statement.filter({ hasText: citation }).getByRole('link', { name: 'Why this value', exact: true });
+    await visible(why);
+    expect(await why.getAttribute('href')).toBe(pathFor(fixture, 'local-value'));
+  }
 }
 
 async function visit(
@@ -256,7 +263,7 @@ async function visit(
         readyMs,
         elapsed,
         ok: receipt.ok,
-        supported: step !== 'local-value',
+        supported: true,
         fromAckAtStart: acknowledged === undefined ? undefined : start - acknowledged,
         bodies,
         drainMs,
@@ -279,7 +286,7 @@ nativeTest('explain one correction before selection, after selection and after w
   const plan: Receipt[] = (Object.keys(steps) as Phase[]).flatMap((phase) =>
     views.flatMap((view) => steps[phase].map((step) => ({ phase, step, view, issued: false, ok: false }))),
   );
-  console.info('correction-plan', JSON.stringify({ steps, views, network, count: plan.length }));
+  console.info('correction-plan', JSON.stringify({ steps, views, network, localExplanation: true, count: plan.length }));
   await prepareNativeAuthMessages();
   const stack = await startNativeWebStack({ bundledClient: true, semanticFirstPublicEditor: true });
   let auth: NativeAuthStack | undefined;
@@ -317,7 +324,7 @@ nativeTest('explain one correction before selection, after selection and after w
         const slice = start === undefined ? [] : requests.slice(start, stop).filter((r) => !r.fixtureRequest);
         return {
           ...entry,
-          supported: entry.step !== 'local-value',
+          supported: true,
           requests: slice.length,
           refused: slice.filter((r) => (r.responseStatus ?? 0) >= 400).length,
           pending: slice.filter((r) => r.responseStatus === undefined).length,
