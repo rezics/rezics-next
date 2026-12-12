@@ -12453,6 +12453,7 @@
   "rwinviteresult_joined": "グループに参加しました。",
   "rwinviteresult_uncertain": "変更を確認できませんでした。もう一度操作する前に状況を確認してください。",
   "rwinviteresult_withdrawn": "メッセージリクエストを取り消しました。",
+  "rwkbactions_return": "ドキュメントに戻る",
   "rwkbblocks_both": "両側を表示",
   "rwkbblocks_controls": "比較操作に戻る",
   "rwkbblocks_difference": "差分 {current} / {total}",

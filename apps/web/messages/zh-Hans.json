@@ -12453,6 +12453,7 @@
   "rwinviteresult_joined": "已加入群组。",
   "rwinviteresult_uncertain": "无法确认更改是否生效。请先查看当前状态，再决定是否重新操作。",
   "rwinviteresult_withdrawn": "已撤回消息请求。",
+  "rwkbactions_return": "返回文档",
   "rwkbblocks_both": "显示两侧",
   "rwkbblocks_controls": "返回比较控件",
   "rwkbblocks_difference": "第 {current} 处差异，共 {total} 处",

@@ -12453,6 +12453,7 @@
   "rwinviteresult_joined": "Du bist der Gruppe beigetreten.",
   "rwinviteresult_uncertain": "Die Änderung konnte nicht bestätigt werden. Prüfe den Status, bevor du erneut entscheidest.",
   "rwinviteresult_withdrawn": "Nachrichtenanfrage zurückgezogen.",
+  "rwkbactions_return": "Zurück zum Dokument",
   "rwkbblocks_both": "Beide Seiten anzeigen",
   "rwkbblocks_controls": "Zurück zur Auswahl",
   "rwkbblocks_difference": "Unterschied {current} von {total}",

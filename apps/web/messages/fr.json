@@ -12453,6 +12453,7 @@
   "rwinviteresult_joined": "Vous avez rejoint le groupe.",
   "rwinviteresult_uncertain": "La modification n’a pas pu être confirmée. Vérifiez le statut avant toute nouvelle action.",
   "rwinviteresult_withdrawn": "Demande de message retirée.",
+  "rwkbactions_return": "Retour au document",
   "rwkbblocks_both": "Afficher les deux côtés",
   "rwkbblocks_controls": "Retour aux commandes",
   "rwkbblocks_difference": "Différence {current} sur {total}",
