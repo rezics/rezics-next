@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   japaneseConcept,
+  pagingNotes,
+  prepareTagPaging,
   prepareTagSuggestions,
   tagSuggestionQueries,
   translationTag,
@@ -180,6 +182,95 @@ export const DiscoverBeyondThisWindow: Story = {
       await expect(view.queryByText(m.board_discussion_search_empty())).toBeNull();
       await expect(tagSuggestionQueries()).toEqual(queries);
     }
+  },
+};
+
+export const PageTagsAndDiscussionsIndependently: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={directoryPath}
+      prepareFixture={prepareTagPaging}
+      onReady={capture}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const locale = getLocale();
+    const base = `/${locale}${directoryPath}&tag=${pagingNotes.id}`;
+    const tagWindows = {
+      1: { query: '', name: pagingNotes.name },
+      2: { query: '&tagCursor=more_tags', name: translationTag.name },
+      3: { query: '&tagCursor=last_tags', name: 'Annotated editions' },
+    };
+    const results = { 1: '', 2: '&threadCursor=more_topics', 3: '&threadCursor=last_topics' };
+    type Page = 1 | 2 | 3;
+    const href = (tagPage: Page, topicPage: Page) => base + tagWindows[tagPage].query + results[topicPage];
+    const tags = () => within(view.getByRole('region', { name: m.subject_tags() }));
+    const discussions = () => within(view.getByRole('region', { name: pagingNotes.name }));
+
+    async function open(link: HTMLElement, tagPage: Page, topicPage: Page, focus: 'tags' | 'results') {
+      const destination = href(tagPage, topicPage);
+      await expect(link).toHaveAttribute('href', destination);
+      await activate(link);
+      await waitFor(() => expect(visit?.router.state.location.publicHref).toBe(destination));
+      const name = focus === 'tags' ? m.subject_tags() : pagingNotes.name;
+      await waitFor(() => expect(view.getByRole('heading', { level: 2, name })).toHaveFocus());
+      const list = tags();
+      const selected = discussions();
+      await expect(list.getByRole('link', { name: tagWindows[tagPage].name })).toBeVisible();
+      const discussion = pagingNotes.discussions[topicPage - 1]!;
+      const title = discussion.title ?? m.threads_untitled();
+      const topics = within(selected.getByRole('list', { name: pagingNotes.name }));
+      await expect(topics.getAllByRole('listitem')).toHaveLength(1);
+      await expect(topics.getByRole('link', { name: title })).toHaveAttribute('href', threadLocation(locale, discussion));
+
+      if (tagPage > 1) {
+        await expect(list.getByRole('link', { name: m.rw_discovery_qa_first() })).toHaveAttribute(
+          'href',
+          href(1, topicPage),
+        );
+      } else {
+        await expect(list.queryByRole('link', { name: m.rw_discovery_qa_first() })).toBeNull();
+      }
+      if (tagPage === 3) {
+        await expect(list.queryByRole('link', { name: m.rw_discovery_qa_next() })).toBeNull();
+        await expect(list.getByRole('link', { name: m.rwtagprev_tags() })).toHaveAttribute('href', href(2, topicPage));
+      } else {
+        await expect(list.queryByRole('link', { name: m.rwtagprev_tags() })).toBeNull();
+      }
+      if (topicPage > 1) {
+        await expect(selected.getByRole('link', { name: m.subject_discussion_first_page() })).toHaveAttribute(
+          'href',
+          href(tagPage, 1),
+        );
+      } else {
+        await expect(selected.queryByRole('link', { name: m.subject_discussion_first_page() })).toBeNull();
+      }
+      if (topicPage === 3) {
+        await expect(selected.queryByRole('link', { name: m.threads_next_page() })).toBeNull();
+        await expect(selected.getByRole('link', { name: m.rwtagprev_results() })).toHaveAttribute(
+          'href',
+          href(tagPage, 2),
+        );
+      } else {
+        await expect(selected.queryByRole('link', { name: m.rwtagprev_results() })).toBeNull();
+      }
+    }
+
+    await open(await view.findByRole('link', { name: pagingNotes.name }), 1, 1, 'results');
+    await open(tags().getByRole('link', { name: m.rw_discovery_qa_next() }), 2, 1, 'tags');
+    await open(discussions().getByRole('link', { name: m.threads_next_page() }), 2, 2, 'results');
+    await open(tags().getByRole('link', { name: m.rw_discovery_qa_next() }), 3, 2, 'tags');
+    await open(discussions().getByRole('link', { name: m.threads_next_page() }), 3, 3, 'results');
+    await open(tags().getByRole('link', { name: m.rwtagprev_tags() }), 2, 3, 'tags');
+    await open(discussions().getByRole('link', { name: m.rwtagprev_results() }), 2, 2, 'results');
+    await open(tags().getByRole('link', { name: m.rw_discovery_qa_first() }), 1, 2, 'tags');
+    await open(discussions().getByRole('link', { name: m.subject_discussion_first_page() }), 1, 1, 'results');
+    await expect(tags().getByRole('link', { name: pagingNotes.name })).toHaveAttribute('aria-current', 'true');
   },
 };
 
