@@ -70,7 +70,9 @@ export async function applyOptimisticRatingChange(input: {
   const ownQueryOptions = subjectOwnRatingQuery(subjectId, locale, binding.scope);
   const ownKey = ownQueryOptions.queryKey;
   const before = queryClient.getQueryData<SubjectOwnRating>(ownKey);
-  const optimistic: SubjectOwnRating = { reader: binding.reader, kind: 'ready', units };
+  // The control can preview an in-flight choice. Public-facing summaries must wait for confirmation.
+  const accepted: SubjectOwnRating = { reader: binding.reader, kind: 'ready', units };
+  const optimistic: SubjectOwnRating = { ...accepted, provisional: true };
   const operation = binding.beginRatingWrite(before, optimistic);
   if (!operation || !binding.isCurrent()) return false;
   queryClient.setQueryData(ownKey, optimistic);
@@ -92,7 +94,9 @@ export async function applyOptimisticRatingChange(input: {
   }
   if (!binding.isCurrent()) return false;
   if (outcome === 'successful') {
-    operation.commit(optimistic);
+    const current = operation.ownsCache();
+    operation.commit(accepted);
+    if (current && binding.isCurrent()) queryClient.setQueryData(ownKey, accepted);
     if (binding.isCurrent()) {
       void queryClient.invalidateQueries({ queryKey: ['personal-library-current'] });
       void queryClient.invalidateQueries({ queryKey: ['own-votes'] });
@@ -174,7 +178,7 @@ export function RatingControlView({
       <div aria-busy={pending} className="min-w-0 space-y-2" data-slot="rating-control-reserved">
         <BookRatingStars
           choices={starChoices}
-          nativeMin={question.scale.min}
+          scale={question.scale}
           state={state}
           locked={pending || recovering}
           locale={locale}

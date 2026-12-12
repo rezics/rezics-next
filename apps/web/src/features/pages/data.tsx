@@ -1,8 +1,9 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ReadingDomainContext } from './reading-overview';
 import { FactRow, FactRows, FactValue } from './fact-rows';
 import { BookOverviewLead, bookCreditProperties } from './book-overview';
 import { cn } from '@rezics/ui/utils';
-import { WorkRatingHeadline } from './work-rating-headline';
+import { BookRatingLink, WorkRatingHeadline } from './work-rating-headline';
 import { ReadingDate } from './reading-date';
 import { Members } from './member-list';
 import { ReactionSummary } from './reaction-summary';
@@ -419,7 +420,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
     : pageText(subject.labels, options.locale, original);
   const title = label.text || options.messages.unlabelled;
   const first = originalTitle(subject);
-  const quiet = first && label.text && first.text !== label.text ? first : undefined;
+  const quiet = first && label.text && foldName(first.text) !== foldName(label.text) ? first : undefined;
   // The title and the original title are shown already, so an alternate name equal to either is left out.
   const known = new Set([label.text, first?.text].filter((name): name is string => !!name).map(foldName));
   const alternates = Object.fromEntries(
@@ -431,7 +432,12 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
     options.locale,
     original,
   );
-  const aliases = aliasLanguage ? (alternates[aliasLanguage] ?? []) : [];
+  const aliases = (aliasLanguage ? (alternates[aliasLanguage] ?? []) : []).filter((alias) => {
+    const key = foldName(alias);
+    if (!key || known.has(key)) return false;
+    known.add(key);
+    return true;
+  });
   const coverFor = {
     ...coverSubject(subject.id, title, summary, subject.type),
     ...(creators[0] ? { byline: creators[0].name } : {}),
@@ -489,12 +495,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         actions={
           <>
             {options.headerActions}
-            <a
-              href="#book-ratings-and-reviews"
-              className="inline-flex min-h-10 items-center justify-center rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring lg:place-self-center"
-            >
-              {m.subject_book_rate_label({}, { locale: options.locale as never })}
-            </a>
+            <BookRatingLink subjectId={subject.id} locale={options.locale} />
           </>
         }
       >
@@ -653,24 +654,17 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
           {options.headerActions}
         </div>
         {aliases.length > 0 && !literary && (
-          <dl
+          <details
             data-slot="subject-aliases"
-            className="col-span-full grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,3fr)] gap-x-4 gap-y-1 text-sm sm:col-start-2 sm:col-span-1"
+            className="col-span-full min-w-0 text-sm sm:col-start-2 sm:col-span-1"
           >
-            <dt className="font-semibold text-muted-foreground">{options.messages.aliases}</dt>
-            <dd className="min-w-0 break-words">
-              <MetaLine
-                items={aliases.map((alias, index) => {
-                  const text = pageText({ [aliasLanguage!]: alias }, options.locale);
-                  return (
-                    <span key={index} lang={text.lang}>
-                      {text.text}
-                    </span>
-                  );
-                })}
-              />
-            </dd>
-          </dl>
+            <NativeDisclosureSummary className="w-fit text-muted-foreground">
+              {options.messages.aliases}
+            </NativeDisclosureSummary>
+            <div lang={aliasLanguage} className="pt-2 wrap-anywhere">
+              <MetaLine items={aliases.map((alias) => <bdi key={alias}>{alias}</bdi>)} />
+            </div>
+          </details>
         )}
       </div>
       {options.subject === subject.id && (

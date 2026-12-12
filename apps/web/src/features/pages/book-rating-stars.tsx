@@ -5,7 +5,7 @@ import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { websiteSignInHref } from '../../session/return-target';
 import type { RatingControlState } from './rating-control';
-import { QUESTION, validRatingUnits, type RatingQuestion } from './subject-ratings';
+import { displayRating, PUBLIC_RATING_SCALE, QUESTION, validRatingUnits, type RatingQuestion } from './subject-ratings';
 
 const stars = [1, 2, 3, 4, 5] as const;
 
@@ -14,6 +14,14 @@ export function bookStarUnits(question: RatingQuestion): number[] | undefined {
   if (question.id !== QUESTION || max <= min) return;
   const choices = stars.map((star) => min + ((max - min) * star) / stars.length);
   if (choices.every((units) => validRatingUnits(units, question.scale))) return choices;
+}
+
+export function bookRatingText(score: number, locale: string) {
+  const options = { locale: locale as never };
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  return m.subject_ratings_yours({
+    score: m.rating_public_mean({ mean: number.format(score), maximum: number.format(PUBLIC_RATING_SCALE.max) }, options),
+  }, options);
 }
 
 function StarMark({ portion, filledBase = false }: { portion: number; filledBase?: boolean }) {
@@ -39,7 +47,7 @@ export function BookRatingMarks({ value, className }: { value: number; className
 
 export function BookRatingStars({
   choices,
-  nativeMin = 0,
+  scale,
   state,
   locked = false,
   locale,
@@ -48,7 +56,7 @@ export function BookRatingStars({
   onClear,
 }: {
   choices?: readonly number[] | undefined;
-  nativeMin?: number;
+  scale?: RatingQuestion['scale'];
   state: RatingControlState;
   locked?: boolean;
   locale: string;
@@ -60,11 +68,8 @@ export function BookRatingStars({
   const options = { locale: locale as never };
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const units = state.kind === 'ready' ? state.units : null;
-  const maximum = choices?.[4];
-  const rated =
-    units !== null && maximum !== undefined && maximum > nativeMin
-      ? Math.max(0, Math.min(5, ((units - nativeMin) * 5) / (maximum - nativeMin)))
-      : 0;
+  const score = units !== null && scale && validRatingUnits(units, scale) ? displayRating(units, scale) : null;
+  const rated = score === null ? 0 : (score * stars.length) / PUBLIC_RATING_SCALE.max;
   const label = m.subject_book_rate_label({}, options);
   const marks = stars.map((star) => {
     const choice = choices?.[star - 1];
@@ -145,9 +150,9 @@ export function BookRatingStars({
               ? m.subject_rating_control_preparing({}, options)
               : state.kind === 'unavailable'
                 ? m.subject_rating_control_unavailable({}, options)
-                : units === null
+                : score === null
                   ? label
-                  : m.subject_book_rating_current({ stars: number.format(rated) }, options)}
+                  : bookRatingText(score, locale)}
           </p>
           {state.kind === 'ready' && state.units !== null && onClear && (
             <Button type="button" variant="link" size="sm" disabled={locked} onClick={onClear}>

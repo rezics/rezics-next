@@ -82,7 +82,7 @@ export { readRatingQuestion } from '../../ratings/question-read';
 import { readRatingQuestion } from '../../ratings/question-read';
 
 export type SubjectOwnRating =
-  | { reader: string | null; kind: 'ready'; units: number | null }
+  | { reader: string | null; kind: 'ready'; units: number | null; provisional?: true }
   | { reader: string | null; kind: 'unavailable' };
 
 /** Identify the credential prepared for this request without exposing the bearer in browser cache keys. */
