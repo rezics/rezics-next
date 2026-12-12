@@ -45,10 +45,14 @@ export const Selected: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText('9780156012195')).toBeVisible();
     await expect(canvas.getByText('Édition originale')).toHaveAttribute('lang', 'fr');
-    await expect(canvas.getByRole('link', { name: m.subject_sources() })).toHaveAttribute(
-      'href',
-      expect.stringContaining('/sources'),
-    );
+    const evidence = await canvas.findByRole('link', { name: m.rwfieldwhy_open() });
+    const href = evidence.getAttribute('href');
+    if (!href) throw new Error('Expected the current value’s Sources address');
+    expect(href).toMatch(/\/sources#field-evidence=schema:isbn~[a-f0-9]{64}$/);
+    expect(href).not.toContain('00000000-0000-8000-8000-000000000025');
+    await expect(canvas.getByRole('link', { name: m.subject_sources() })).toHaveAttribute('href', href);
+    evidence.focus();
+    expect(evidence).toHaveFocus();
     await expect(canvas.getByText(m.value_change_unavailable())).toBeVisible();
     const navigation = within(canvas.getByRole('navigation', { name: m.value_why() }));
     expect(navigation.getByRole('link', { name: m.changes_title() })).toHaveAttribute(
