@@ -2,9 +2,18 @@
 
 ## Personal settings navigation
 
-The guarded route shows the established account ID and binds one [shell workspace](../shell/README.md#current-workspace-navigation).
+The guarded route binds one [shell workspace](../shell/README.md#current-workspace-navigation).
+The heading identifies the signed-in reader even when the selected target is an organization. Show a handle
+only when the route supplied it for that exact current reader. Otherwise show the end of the account ID.
+The disclosure always makes the full ID selectable. Opening it never requests rename access.
 The desktop rail and phone Menu share grouped links and a return to Accounts. On phones the section button opens
 that same Menu. The navigation host can close or change size without owning an editor or issuing a personal read.
+
+Find a setting matches the current section names and a short list of translated control labels. For example,
+an avatar match points to Profile and a contrast match to Display. Only the existing sections are searchable.
+A managed account omits personal security shortcuts. The finder never searches user data or drafts. It keeps
+the query on the mounted navigation and clears it on selection. Enter activates the first match through the
+existing section link. Arrow Down focuses it. Escape clears the input before dismissing the menu.
 
 An admitted fragment selects one panel. Reading is the default for unknown or unavailable sections.
 An explicit section takes precedence over a query-only managed detail.
@@ -316,8 +325,12 @@ advice.
 
 Removal uses the generated watch ID delete operation with the owner-supplied kind, expected revision, JSON-string idempotency key and the caller authorization on that same DELETE. KernelClient default authorization remains the inventory credential; an injected client still receives the selected removal credential on the explicit request headers. A confirmed removal applies only to that subscription episode; creating a later watch has a new identity. An uncertain result retains the original command, credential, idempotency key, expected revision and kind, and retries that episode rather than authority from a later render, row, session or kind selection. A refused replay also retains that original and its response-time retry deadline, but withdraws the current page disclosure and advice. A later deliberate read can reacquire advice without settling the original, even when the row is absent, present or revised; only its validated receipt settles it. Transient read failures retry the same kind and cursor; an invalid or expired cursor offers a deliberate first-page restart. Denied advice and native problem metadata stay visible. Refresh may update the visible page but never claims the command succeeded. Original retry requires current native removal advice plus the current session and its captured Retry-After deadline; read recovery has a separate captured deadline. The existing dirty-departure recovery guards a pending removal. Session, account or route retirement clears rows, unresolved intent and callbacks before another visit can act.
 
-For several removals, select individual subscriptions or all removable rows on the current page. Review the
-ordered list and confirm before sending anything. Changing the page, kind or Settings section clears the
+Within the selected watch kind, filter the current page by disclosed title or show only unavailable targets.
+Publication titles include the displayed place label. Keep the filter local while paging through the same kind.
+Switching kind resets it. A page without matches keeps the original paging controls.
+
+For several removals, select individual subscriptions or all visible removable rows. Review the ordered list
+and confirm before sending anything. Changing the filter, page, kind or Settings section clears the
 selection. Each selected subscription gets a separate key and the revision from that page. Send one DELETE
 at a time while the same viewer, credential, advice and visit remain current. Stop at the first missing or
 negative receipt. Show confirmed and unsent counts separately. Only the unresolved command can be retried,
@@ -346,6 +359,14 @@ no-store request for up to 20 rows. Each page replaces the previous page. Next a
 opaque cursors in memory. Refresh rereads the requested page and an expired cursor offers a return to the first page.
 Available discussions use the current localized thread route. A withheld row receives a generic label and the mute
 identity needed for its Unmute action.
+
+Find a discussion searches the visible titles on the current page. Choosing a match focuses its existing link,
+including when titles repeat. Cancel returns to the finder. Withheld rows stay in the inventory and provide no
+searchable text. Finding a title neither opens a thread nor changes a mute.
+
+After an Unmute action the current page read restores the focused control by mute ID, then tries the original
+next and previous neighbors if that row is gone. A failed read offers Refresh at the same cursor without another
+write. Moving focus elsewhere cancels the pending handoff. Denial, expired cursors and viewer retirement release it.
 
 Unmute submits one exact mute episode with the prepared Settings session and its CSRF token. The native receipt confirms
 the request and the panel rereads its current page. If the command response is lost, the panel reports that it could

@@ -5,7 +5,7 @@ import { useId, useRef } from 'react';
 import { useDiscoveryNavigation } from '../../community/realm-community/discovery-navigation';
 import { FeedRows } from '../../features/feed/feed-results';
 import { m } from '../../paraglide/messages.js';
-import { threadLocation } from '../../threads/thread-href';
+import { threadCommentsHref, threadLocation } from '../../threads/thread-href';
 import type { Activity, Conversation, Observation } from './contract';
 import { status, useConversationFilters, type ReplyFilter as Filter } from './publication-dates';
 
@@ -98,10 +98,8 @@ function PageRows({ page, owner, current }: Props) {
           <FeedRows
             aria-labelledby={heading}
             onClick={(event) => {
-              const id =
-                event.target instanceof Element
-                  ? event.target.closest<HTMLAnchorElement>('a[data-content-item-link]')?.dataset.contentItemLink
-                  : undefined;
+              const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+              const id = link?.dataset.contentItemLink ?? link?.dataset.replyThread;
               if (
                 id &&
                 !event.defaultPrevented &&
@@ -119,21 +117,39 @@ function PageRows({ page, owner, current }: Props) {
           >
             {rows.map((row) => {
               const { activity } = row;
+              const href = threadLocation(locale, row);
+              const title = row.title?.trim() || m.threads_untitled({}, options);
+              const description = `${results}-topic-${row.id}`;
               const at = activity.state === 'current' ? activity.lastActivityAt : null;
               return (
                 <ContentItem
                   key={row.id}
                   primaryLinkDataSlot={row.id}
-                  href={threadLocation(locale, row)}
-                  title={row.title?.trim() || m.threads_untitled({}, options)}
+                  href={href}
+                  title={title}
                   headingLevel={3}
                   density="compact"
                   className="min-h-14 items-center py-3"
                   metadata={
                     <div className="flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-1 tabular-nums">
-                      <span className={status(activity) === 'with' ? 'font-medium text-foreground' : undefined}>
-                        {replyLabel(activity)}
-                      </span>
+                      {status(activity) === 'with' ? (
+                        <>
+                          <span hidden id={description}>
+                            {title}
+                          </span>
+                          <a
+                            href={threadCommentsHref(href)}
+                            data-history-return-key={`replies-${row.id}`}
+                            data-reply-thread={row.id}
+                            aria-describedby={description}
+                            className="min-h-11 rounded-sm font-medium text-foreground underline underline-offset-4 hover:text-primary sm:pointer-fine:min-h-8"
+                          >
+                            {replyLabel(activity)}
+                          </a>
+                        </>
+                      ) : (
+                        <span>{replyLabel(activity)}</span>
+                      )}
                       {row.publishedAt && (
                         <time dateTime={row.publishedAt}>
                           {m.rwcreatedate_posted({ time: dates.format(new Date(row.publishedAt)) + ' UTC' }, options)}

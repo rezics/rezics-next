@@ -6,6 +6,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { readerSessionSource, useReaderAddress } from '../../reader/lifetime';
 import type { Filters } from './address';
 import type { Result, Selection } from './contract';
+import { usePeriodPages } from './period-pages';
 import { loadParticipation } from './server';
 import { ParticipationView } from './view';
 import { observeParticipation } from './visit';
@@ -58,6 +59,7 @@ function Visit(props: Props & { owner: string; revision: number }) {
     busy &&
     applied?.result.kind === 'ready' &&
     (applied.result.selection.cursor !== address.cursor || filtersChanged);
+  const paging = usePeriodPages(props.owner, applied?.result, replacing);
 
   useEffect(() => {
     if (address.cursor !== cursor || !current()) return;
@@ -98,6 +100,7 @@ function Visit(props: Props & { owner: string; revision: number }) {
       filters={busy ? displayed : filters}
       busy={busy}
       replacing={replacing}
+      paging={paging}
       result={applied?.result ?? null}
       current={current}
       onRead={() => {

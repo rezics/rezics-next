@@ -17,7 +17,7 @@ import {
   type ReactNode,
 } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { getLocale } from '../../paraglide/runtime.js';
+import { getLocale, isLocale } from '../../paraglide/runtime.js';
 import { readerSessionSource, useReaderVisit } from '../../reader/lifetime';
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';
 import { ShellContextNavigation } from '../../shell/contextual-navigation';
@@ -28,6 +28,7 @@ import { useMobileReaderTools } from './mobile-tools';
 import { sameBookLanguagePreference } from './languages';
 import { BookLanguageControls } from './language-controls';
 import { ChapterProgress } from './chapter-progress';
+import { useChapterReturn } from './chapter-return';
 import { PostReadingBody } from '../../threads/post-reading-body';
 import type { BookContentsMovement, BookContentsNavigation } from './contents-navigation';
 import { createCheckpointPosition, type ReaderPassagePosition } from './checkpoint-position';
@@ -44,6 +45,7 @@ import {
   type HostedBookSource,
 } from './source';
 import { ChapterFind } from './chapter-find';
+import { ChapterManuscriptDetails } from './book-subjects';
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
 const readingControl = 'min-h-11 sm:min-h-8';
@@ -69,7 +71,7 @@ export type HostedBookReaderProps = {
   prepareContentsScope?: () => number | undefined;
   focusOnRead?: { focus: BookReaderFocus; owner: Element | null };
   /** Publication-level destinations supplied by the route, including the server render. */
-  publicationActions?: ReactNode;
+  publicationActions?: ReactNode | ((leave: (href: string) => void) => ReactNode);
   /** Independent route to current contents, outside the frozen reader's selection and cursor history. */
   currentPublicationLink?: ReactNode;
   /** A route can leave a refused selection without reopening it through ordinary Contents navigation. */
@@ -335,6 +337,13 @@ function BookReaderView({
     return () => cancelAnimationFrame(frame);
   }, [reader, state]);
   useLayoutEffect(() => checkpointPosition.connect(), [checkpointPosition]);
+  const chapterReturn = useChapterReturn(
+    !offline && page?.kind === 'chapter' && state.state === 'ready' ? page : null,
+    locale,
+    root,
+    checkpointPosition,
+    isPageCurrent,
+  );
 
   const labels = {
     contents: m.book_reader_contents({}, options),
@@ -565,7 +574,11 @@ function BookReaderView({
         }
         controls={
           <>
-            {!offline && (page || state.state === 'idle' || state.state === 'loading') ? publicationActions : null}
+            {!offline && (page || state.state === 'idle' || state.state === 'loading')
+              ? typeof publicationActions === 'function'
+                ? publicationActions(chapterReturn.leave)
+                : publicationActions
+              : null}
             {page?.kind === 'chapter' ? (
               <div
                 data-book-reader-tools
@@ -681,6 +694,16 @@ function BookReaderView({
                 returnFromFootnotes
               />
             </article>
+            {!offline && state.state === 'ready' && page.manuscript && isLocale(locale) ? (
+              <div className="contents" onClick={chapterReturn.followReference}>
+                <ChapterManuscriptDetails
+                  key={JSON.stringify(page.address)}
+                  manuscript={page.manuscript}
+                  locale={locale}
+                  isCurrent={isPageCurrent}
+                />
+              </div>
+            ) : null}
             {renderProgress ? (
               <NativeDisclosure
                 className="mx-auto w-full max-w-3xl border-t"

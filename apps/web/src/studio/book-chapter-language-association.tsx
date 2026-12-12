@@ -567,17 +567,58 @@ export function BookChapterLanguageAssociation({
   const [consent, setConsent] = useState<{ key: string; visit: HostedSourceConsentVisit } | null>(null);
   const [consentFailure, setConsentFailure] = useState<string | null>(null);
   const [consentRetry, setConsentRetry] = useState(0);
-  const sourceKey = post ? JSON.stringify(post.exact) : '';
+  const changed =
+    !structure || structure.catalogueId !== catalogueId || structure.revision !== basis || state.issue?.kind === 'stale';
+  const canInspect = owner && owner.item.catalogueId === catalogueId && basis && chapter?.target.kind === 'chapter';
+  // An attached Post is a permission subject only. It never becomes a proposed attachment.
+  const attachedPost =
+    !choice &&
+    !changed &&
+    canInspect &&
+    structure &&
+    observed?.language === language &&
+    !observed.isDefault &&
+    'postId' in observed.target
+      ? {
+          catalogueId: structure.catalogueId,
+          revisionId: structure.revision,
+          occurrenceId,
+          language,
+          title: observed.title,
+          target: observed.target,
+        }
+      : null;
+  const consentState = useSyncExternalStore<SourceConsentState | null>(
+    consent?.visit.subscribe ?? noConsentSubscription,
+    consent?.visit.snapshot ?? noConsentSnapshot,
+    consent?.visit.snapshot ?? noConsentSnapshot,
+  );
+  const consentBusy =
+    consentState?.kind === 'active' && (consentState.phase === 'working' || consentState.phase === 'uncertain');
+  // Returning to the editor can invalidate the proposed attachment while a permission reply is lost.
+  // Keep the original command and its outcome visible without admitting the old version for new writes.
+  const retainedPost =
+    consentState?.kind === 'active' &&
+    (consentState.operation === 'issue' || consentState.operation === 'revoke') &&
+    !post &&
+    choice &&
+    choice !== 'browse' &&
+    'postId' in choice &&
+    consent?.key === JSON.stringify(choice)
+      ? choice
+      : null;
+  const consentSource = attachedPost ?? post?.exact ?? retainedPost;
+  const sourceKey = consentSource ? JSON.stringify(consentSource) : '';
   const admitted = controller.current();
   useEffect(() => {
-    if (!post || !admitted) return;
+    if (!consentSource || !admitted) return;
     let live = true,
       created: HostedSourceConsentVisit | null = null;
     const request = new AbortController();
     setConsent(null);
     setConsentFailure(null);
     void controller
-      .createBookSourceConsent(post.exact, request.signal)
+      .createBookSourceConsent(consentSource, request.signal)
       .then((result) => {
         if (!result.ok) {
           if (live && !request.signal.aborted) setConsentFailure(sourceKey);
@@ -600,31 +641,21 @@ export function BookChapterLanguageAssociation({
     };
   }, [controller, sourceKey, admitted, consentRetry]);
   const consentVisit = consent?.key === sourceKey ? consent.visit : null;
-  const consentState = useSyncExternalStore<SourceConsentState | null>(
-    consentVisit?.subscribe ?? noConsentSubscription,
-    consentVisit?.snapshot ?? noConsentSnapshot,
-    consentVisit?.snapshot ?? noConsentSnapshot,
-  );
-  const consentBusy =
-    consentState?.kind === 'active' && (consentState.phase === 'working' || consentState.phase === 'uncertain');
-  const changed =
-    !structure || structure.catalogueId !== catalogueId || structure.revision !== basis || state.issue?.kind === 'stale';
   const unresolved = controller.hasUnresolvedCommand();
   const pending = controller.pendingLanguageChange();
-  const canInspect = owner && owner.item.catalogueId === catalogueId && basis && chapter?.target.kind === 'chapter';
   const busy = sending || state.operation !== null;
   const canonicalDefault = Boolean(
     source && chapter?.target.kind === 'chapter' && sameBookDocument(source.exact, chapter.target.document),
   );
-  const allowed =
+  const inspectable =
     active &&
     !!canInspect &&
     controller.current() &&
     controller.canBindChapterLanguage() &&
     chapter?.target.kind === 'chapter' &&
     !busy &&
-    !unresolved &&
-    !consentBusy;
+    !unresolved;
+  const allowed = inspectable && !consentBusy;
   const canRemove =
     allowed &&
     !changed &&
@@ -662,17 +693,18 @@ export function BookChapterLanguageAssociation({
     [...title.trim()].length <= 256 &&
     (!(makeDefault || language === chapter?.defaultLanguage) || canonicalDefault),
   );
-  function clearCandidate() {
+  function clearCandidate(keepCustomTitle = false) {
     beforeBrowse.current = null;
     latestChoice.current = null;
     setChoice(null);
     setMakeDefault(false);
+    if (keepCustomTitle && customTitle.current) return;
     customTitle.current = false;
     setTitle('');
   }
   useEffect(() => {
-    if (choice && choice !== 'browse' && !source && latestChoice.current === choice) clearCandidate();
-  }, [choice, source]);
+    if (choice && choice !== 'browse' && !source && !retainedPost && latestChoice.current === choice) clearCandidate();
+  }, [choice, source, retainedPost]);
 
   function editLanguage(next: string, row: LanguageRow | null = null) {
     if (!allowed || changed || latestReview.current || choice === 'browse') return;
@@ -784,6 +816,50 @@ export function BookChapterLanguageAssociation({
   }
 
   if (!controller.current()) return <p role="status">{m.studio_books_ended({}, options)}</p>;
+  const permissionDisabled = !active || busy || unresolved || !!review || (!!retainedPost && !consentBusy);
+  const permission = reviewing || pending || !sourceKey ? null : consentFailure === sourceKey ? (
+    <div className="studio-stack">
+      <p role="status">{m.studio_source_consent_unavailable({}, options)}</p>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={permissionDisabled}
+        onClick={() => setConsentRetry((value) => value + 1)}
+      >
+        {m.correction_retry({}, options)}
+      </Button>
+    </div>
+  ) : consentVisit ? (
+    <>
+      <HostedSourceConsentView
+        visit={consentVisit}
+        bookTitle={controller.input.title}
+        locale={locale}
+        disabled={permissionDisabled}
+      />
+      {consentState?.kind === 'active' && consentState.phase === 'uncertain' ? (
+        <div className="studio-stack">
+          <p id={`${id}-discard-retry`} className="studio-help">
+            {m.container_lifecycle_leave_pending({}, options)}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            aria-describedby={`${id}-discard-retry`}
+            disabled={permissionDisabled}
+            onClick={() => {
+              if (!controller.current() || consentVisit.snapshot() !== consentState) return;
+              // End local recovery only. A fresh visit starts unknown and sends no permission action.
+              setConsent(null);
+              setConsentRetry((value) => value + 1);
+            }}
+          >
+            {m.reaction_discard({}, options)}
+          </Button>
+        </div>
+      ) : null}
+    </>
+  ) : null;
   return (
     <form
       className="studio-stack"
@@ -798,18 +874,20 @@ export function BookChapterLanguageAssociation({
         {originalBook ? m.arc_webt_language_help({}, options) : m.studio_book_language_help({}, options)}
       </p>
       {chapter ? <p>{chapter.title}</p> : null}
-      {allowed && !changed && !review && canInspect && choice !== 'browse' ? (
-        <DraftLanguageInspection
-          controller={controller}
-          owner={owner}
-          revision={basis}
-          chapter={chapter}
-          review={null}
-          onLanguage={(row) => editLanguage(row.language, row)}
-          onConfirm={confirm}
-        />
+      {inspectable && !changed && !review && canInspect && choice !== 'browse' ? (
+        <fieldset disabled={consentBusy}>
+          <DraftLanguageInspection
+            controller={controller}
+            owner={owner}
+            revision={basis}
+            chapter={chapter}
+            review={null}
+            onLanguage={(row) => editLanguage(row.language, row)}
+            onConfirm={confirm}
+          />
+        </fieldset>
       ) : null}
-      {observed && allowed && !changed && !review ? (
+      {observed && inspectable && !changed && !review ? (
         <section className="studio-stack wrap-anywhere">
           <h4>
             {m.studio_book_history_current_draft({}, options)} · <bdi>{observed.language}</bdi>
@@ -817,10 +895,12 @@ export function BookChapterLanguageAssociation({
           <p>{observed.title}</p>
           <p>{m.studio_book_pinned_version({ revision: observed.target.revisionId }, options)}</p>
           <ExactVersionDetails exact={observed.target} />
+          {attachedPost ? permission : null}
           {pinned && choice !== 'browse' ? (
             <Button
               type="button"
               variant="outline"
+              disabled={consentBusy}
               onClick={() => {
                 setPickerStart({ cursor: null, documentId: pinned.documentId, target: pinned, inspect: true });
                 choose('browse');
@@ -889,29 +969,26 @@ export function BookChapterLanguageAssociation({
           ) : null}
           <ExactVersionDetails exact={source.exact} />
         </section>
-      ) : !choice && !availablePost ? (
+      ) : retainedPost ? (
+        <section className="studio-stack wrap-anywhere">
+          <p>{m.studio_book_history_version_value({ revision: retainedPost.revisionId }, options)}</p>
+          <ExactVersionDetails exact={retainedPost} />
+        </section>
+      ) : !choice && !availablePost && !attachedPost ? (
         <p role="status">{m.studio_book_language_choose({}, options)}</p>
       ) : null}
-      {!reviewing && !pending && consentFailure === sourceKey && sourceKey ? (
-        <div className="studio-stack">
-          <p role="status">{m.studio_source_consent_unavailable({}, options)}</p>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!active || busy || unresolved || !!review}
-            onClick={() => setConsentRetry((value) => value + 1)}
-          >
-            {m.correction_retry({}, options)}
-          </Button>
-        </div>
-      ) : null}
-      {consentVisit && !reviewing && !pending ? (
-        <HostedSourceConsentView
-          visit={consentVisit}
-          bookTitle={controller.input.title}
-          locale={locale}
-          disabled={!active || busy || unresolved || !!review}
-        />
+      {!attachedPost ? permission : null}
+      {!reviewing && !pending && (source || retainedPost) ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!allowed || changed || !!review}
+          onClick={() => {
+            if (allowed && !changed && !latestReview.current && latestChoice.current === choice) clearCandidate(true);
+          }}
+        >
+          {m.collection_workbench_clear_selection({}, options)}
+        </Button>
       ) : null}
       {!reviewing && !pending ? (
         <>

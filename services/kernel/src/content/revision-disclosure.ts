@@ -51,6 +51,7 @@ export {
   lookupRevisionDisclosure,
   observeIssuedRevisionDisclosure,
   publicRevisionDisclosureBaseline,
+  readIssuerRevisionDisclosure,
   readRevisionDisclosure,
   revisionDisclosureReaderGate,
   revisionDisclosureReaderIntent,

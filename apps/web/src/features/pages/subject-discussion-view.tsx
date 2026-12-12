@@ -1,3 +1,5 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { questionListReturn } from '../../threads/publication-return';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -45,6 +47,7 @@ function globalQuestionsHref(visitHref: string) {
   // Publication place is independent of the Subject-wide feed cursor.
   const url = new URL(visitHref, 'https://rezics.invalid');
   url.searchParams.delete('realm');
+  url.searchParams.delete('placeReturn');
   return `${url.pathname}${url.search}`;
 }
 
@@ -197,6 +200,7 @@ function DiscussionRow({
       origin={rowActions.origin}
       verification={thread.postRevisionId && thread.actions?.overflow ? rowActions.verification : undefined}
       watch={!thread.actions || watch?.state === 'current' || watch?.state === 'sign_in_required'}
+      questionReply={kind === 'question' && thread.postRevisionId ? thread.actions?.reply : undefined}
     />
   ) : null;
   const kindLabel =
@@ -309,6 +313,13 @@ export function SubjectDiscussionView({
       : null;
   const failure =
     read.realmFailure?.state === 'denied' && read.realmFailure.id !== selectedRealm ? undefined : read.realmFailure;
+  const listing = questions
+    ? questionListReturn(
+        new URL(visitHref, 'https://rezics.invalid').searchParams.get('placeReturn'),
+        selectedRealm,
+        locale,
+      )
+    : undefined;
   const returnHref = `${visitHref}#${feedAnchor}`;
   const section = useRef<HTMLElement>(null);
   const [missingFrom, setMissingFrom] = useState<string>();
@@ -346,7 +357,7 @@ export function SubjectDiscussionView({
         placeId: authoring.id,
         subjectId,
         kind: questions ? 'question' : 'discussion',
-        returnTo: returnHref,
+        returnTo: listing && authoring.id === (selectedRealm ?? PAGE_GLOBAL_CONTEXT) ? listing : returnHref,
       })
     : undefined;
   return (
@@ -383,6 +394,11 @@ export function SubjectDiscussionView({
             )
           }
         />
+        {listing && (
+          <a href={listing} className={destinationClass}>
+            {m.thread_question_back_list({}, options)}
+          </a>
+        )}
         {questions && selectedRealm && !authoring && failure && (
           <RealmPublicationNotice key={visitHref} failure={failure} locale={locale} onRetry={onRetry} />
         )}

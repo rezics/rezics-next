@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useRef, useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { readSettingsPage } from '../../../settings/actions';
@@ -23,7 +23,9 @@ const visibleId = '00000000-0000-7000-8000-000000000001';
 const hiddenId = '00000000-0000-7000-8000-000000000002';
 const laterId = '00000000-0000-7000-8000-000000000003';
 const untitledId = '00000000-0000-7000-8000-000000000004';
+const duplicateId = '00000000-0000-7000-8000-000000000005';
 const untitledThread = '00000000-0000-7000-8000-000000000015';
+const duplicateThread = '00000000-0000-7000-8000-000000000016';
 const watches: WatchManagementIO = {
   read: async ({ accountId }) => ({
     kind: 'page',
@@ -57,6 +59,13 @@ function Preview() {
                 target: { title: 'Winter reading list', href: `/${locale}/threads/winter/winter-reading-list` },
               },
               { id: untitledId, target: { title: ' ', href: `/${locale}/threads/${untitledThread}/thread` } },
+              {
+                id: duplicateId,
+                target: {
+                  title: 'Winter reading list',
+                  href: `/${locale}/threads/${duplicateThread}/winter-reading-list`,
+                },
+              },
             ];
       return {
         kind: 'page',
@@ -104,6 +113,17 @@ export const Inventory: StoryObj<typeof meta> = {
     await expect(region.getByText(m.settings_muted_discussions_withheld())).toBeVisible();
     await expect(region.getAllByRole('button', { name: m.settings_muted_discussions_unmute() })).toHaveLength(2);
     await expect(region.getAllByRole('link')).toHaveLength(1);
+    const body = within(canvasElement.ownerDocument.body);
+    const find = () => region.getByRole('button', { name: m.rwmuterows_find() });
+    const finder = async () => within(await body.findByRole('dialog', { name: m.rwmuterows_find() }));
+    find().focus();
+    await userEvent.keyboard('{Enter}');
+    const first = await finder();
+    await expect(first.queryByText(m.settings_muted_discussions_withheld())).toBeNull();
+    await userEvent.type(await first.findByRole('searchbox'), 'winter');
+    await expect(first.getByText(m.search_no_results())).toBeVisible();
+    await userEvent.click(first.getByRole('button', { name: m.rwmuterows_cancel() }));
+    await waitFor(() => expect(find()).toHaveFocus());
     const next = region.getByRole('button', { name: m.settings_muted_discussions_next() });
     await expect(next).toBeEnabled();
     await userEvent.click(next);
@@ -112,6 +132,26 @@ export const Inventory: StoryObj<typeof meta> = {
     await expect(
       region.getByRole('button', { name: m.settings_muted_discussions_unmute(), description: m.threads_untitled() }),
     ).toBeVisible();
+    await userEvent.click(find());
+    const later = await finder();
+    const search = await later.findByRole('searchbox');
+    await expect(search).toHaveValue('');
+    await userEvent.type(search, 'WINTER');
+    const matches = later.getAllByRole('button', { name: /Winter reading list/ });
+    await expect(matches).toHaveLength(2);
+    await userEvent.click(matches[1]!);
+    const links = () => region.getAllByRole('link', { name: 'Winter reading list' });
+    await waitFor(() => expect(links()[1]).toHaveFocus());
+    await expect(links()[1]).toHaveAttribute('href', `/${getLocale()}/threads/${duplicateThread}/winter-reading-list`);
+    await userEvent.tab();
+    await expect(region.getAllByRole('button', { name: m.settings_muted_discussions_unmute() })[2]).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await region.findByText(m.settings_muted_discussions_cleared());
+    await expect(links()).toHaveLength(1);
+    await expect(links()[0]).toHaveAttribute('href', `/${getLocale()}/threads/winter/winter-reading-list`);
+    await expect(
+      region.getByRole('button', { name: m.settings_muted_discussions_unmute(), description: m.threads_untitled() }),
+    ).toHaveFocus();
     await userEvent.click(region.getByRole('button', { name: m.settings_watches_previous() }));
     await expect(await region.findByRole('link', { name: 'Reading together at the harbour' })).toBeVisible();
     await expect(region.queryByRole('link', { name: m.threads_untitled() })).toBeNull();

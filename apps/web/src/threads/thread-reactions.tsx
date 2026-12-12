@@ -155,9 +155,11 @@ export function ThreadReactions(props: ThreadReactionsProps) {
   );
 }
 
+const unavailableCounts = Object.freeze({});
+
 function ReactionCaller({
   target,
-  counts,
+  counts: sourceCounts,
   completeCounts,
   value,
   signedIn,
@@ -222,6 +224,11 @@ function ReactionCaller({
   const keyboardFocus = useRef<KeyboardFocus | null>(null);
   const retryButton = useRef<HTMLButtonElement>(null);
   const focusBoundary = useRef<HTMLDivElement>(null);
+  // A discussion can disclose the reader's slot before its first aggregate row exists.
+  // The page supplies a new empty map each render, which is not a new vote observation.
+  const privateSlotOnly =
+    target.kind !== 'subject' && settleWithRead === false && completeCounts === false && sourceWatermark === null;
+  const counts = privateSlotOnly ? unavailableCounts : sourceCounts;
   const controlled = useRef({ counts, value });
   controlled.current = { counts, value };
   const [resolved, setResolved] = useState<{
@@ -340,6 +347,7 @@ function ReactionCaller({
       }
       if (
         requireWatermark &&
+        !privateSlotOnly &&
         (!snapshot.reactionsAsOf ||
           (sourceWatermark &&
             (snapshot.reactionsAsOf.epoch < sourceWatermark.epoch ||
@@ -478,7 +486,7 @@ function ReactionCaller({
       <Reactions
         key={generation}
         queueChanges={queueChanges}
-        counts={resolved?.snapshot.counts ?? counts}
+        counts={privateSlotOnly ? unavailableCounts : (resolved?.snapshot.counts ?? counts)}
         completeCounts={completeCounts}
         disabled={disabled || !canStart || discarded || recovery !== null || recovering}
         {...(allowedKinds ? { allowedKinds } : {})}

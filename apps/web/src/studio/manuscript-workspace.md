@@ -7,6 +7,14 @@ creation receipt refers to an opening that has since changed or become public, S
 the Book to review its current state. The discussion composer and the option to start a Book from a saved
 discussion opening remain separate choices.
 
+Returning to **My Books** from a Book opened in that list reloads the same page. Studio focuses
+the Book if it is still listed there. If the page has expired, reopen the list from the beginning.
+
+In the editor, version history or a chapter review, choose **Review public Subject names** to inspect
+the selected references. Studio keeps a reference in place even when its label is unavailable. Each
+published chapter and translation uses the references saved with its own pinned version. Readers
+can open them after the chapter.
+
 ## Chapter drafts and the outline
 
 **New chapter** saves a private working document. **Chapter drafts** lists the Book’s documents independently
@@ -30,6 +38,11 @@ If another session has saved a newer version, **Copy title and plain text** pres
 **Copy body as JSON** keeps the structure of the body. Neither copy includes uploaded files, the
 licence or Subject references. Paste the copy somewhere safe before closing the editor.
 
+To recover structured text, reopen the latest private draft and choose **Paste body JSON** before
+editing. Preview the copy and choose **Use as unsaved body**. This replaces the working text and
+images, keeping the current title, licence and Subject references. Review the result before saving.
+Use a plain text copy for bodies over 1 MiB or with unsupported links, media or references.
+
 After changing a placement, **Find the last edited chapter in this draft** looks up that occurrence
 in the current outline. If a chapter has become unavailable, you can still select its slot for removal.
 Confirming removes just that occurrence from the draft. Earlier releases keep their original outlines.
@@ -51,6 +64,17 @@ changes in the same document. A changed draft or unavailable source prevents the
 Review the working copy and choose **Save draft** to create a new revision. Save still requires the current
 saved revision you started from. Copying and saving leave the outline, visibility and releases unchanged.
 
+## Reusing a Post
+
+An original chapter needs no Post. For a chapter that reuses a Post, choose **Permission for this saved
+version** in the draft outline. You can also open a saved Post translation in the language editor.
+Check the Book and text, then choose **Check existing permission**. This reads your permission for
+that version and Book without granting access or preparing a release.
+
+Only the Post author can grant or revoke permission. Revoking can make that version unavailable to
+readers of this Book. It leaves the original Post and other Books unchanged. If the result is unknown,
+stay on the page and retry the same action. After leaving, reopen the exact version and check again.
+
 ## Opening visibility and publication
 
 **Book opening** edits the title, opening text, licence and optional Subject references.
@@ -63,6 +87,15 @@ To change a published opening, withdraw it first. This suspends public access to
 while retaining the draft and releases. Each confirmed visibility decision advances the opening revision.
 Publishing the opening again can restore access to previously eligible releases. Reopen the Book after
 changing visibility to continue with Studio’s separate chapter release review.
+
+If you leave after preparing a release, reopen the same Book on this device. **Resume preparation**
+checks the saved stage again under your current account. You can also reopen the private preparation
+link. Publication still requires your confirmation.
+
+For a Book with a current release, select a draft chapter in publication review and choose
+**Compare with the current public chapter**. Studio compares that exact placement with the version
+a signed-out reader could open at the time of the check. The same chapter can appear twice with
+different versions. If Studio cannot confirm the public version, refresh the outlines before deciding.
 
 To take down just the current table of contents, choose the withdrawal review and confirm the
 displayed release. This keeps the opening visible. Existing links to earlier releases still require
@@ -89,7 +122,8 @@ does not confirm erasure. [Erasure and recovery](../../../../services/kernel/src
 ## Recovery and private access
 
 The shared rich editor blocks saving a pending or invalid snapshot and waits for outstanding image uploads.
-An existing Book can reserve manuscript images. Saved images use the exact private revision and digest in
+For an existing Book you can dismiss a stalled upload, retry the same image reservation or replace a
+rejected file. Saved images use the exact private revision and digest in
 both the editor and historical review. The shared departure guard covers unsaved changes, pending writes and
 unknown results. On an unknown result, retry in the same visit to send the same payload and key. Once a write
 is acknowledged, retrying the observation only reads the result. A new session, including one for the same

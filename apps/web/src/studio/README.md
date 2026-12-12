@@ -1281,6 +1281,12 @@ If the author moves focus while waiting, the phase update preserves that choice.
 An ambiguous command retains its exact body, step and key in memory for replay. Only the stage locator is added to
 the private Studio URL. Placements, command bodies and credentials stay out of browser storage and the address.
 
+On a device with local storage, Studio remembers the last sealed stage ID for the account, authentication
+epoch and Book. **Resume preparation** reopens that stage through the ordinary private route. The server
+checks the signed-in owner and current progress again. The ID alone provides no authority and can never
+trigger a command. An activation receipt or a terminal stage clears the matching hint. If storage is
+unavailable, the private stage link still works.
+
 On `/studio`, a direct `window.history.replaceState` notifies Router subscribers and can start a progress read
 before Start reaches the server. The mounted visit writes its own `stageId` through the in-page history owner.
 The URL and live browser history both receive the locator. The same entry retains its navigation key, reviewed
@@ -1326,14 +1332,19 @@ Selection sources read before design: the [Prepared Book publication contract](.
 `tests/studio-hosted-release-selection.test.tsx`; the stories cover two-page desktop input, same-stage recovery after
 reload and narrow lost-batch recovery with the existing published release unchanged.
 
-## Exact source permission in point review
+## Permission to reuse a saved Post
 
-Decision: the exact saved-version point review offers an explicit source Post issue command for one version and
-one Book, followed by explicit revoke of only the receipt acknowledged in that author visit. Initial native state
-is unknown: there is no consent lookup, durable list or extra request for an already-public source. The selected
-thread/Post/revision/digest and Book are frozen with a new key per deliberate command; uncertain replies replay
-that same command and CSRF binding. Source, account, session or visit replacement clears receipts and fences late
-replies. Raw receipts, locators and command keys stay in memory, outside rendered copy, URLs and storage.
+The Post author can grant permission for one saved version and one Book. The draft outline, a saved
+language alternative and the publication review all allow the author to check that permission.
+Select the saved Post and choose **Check existing permission**. Studio asks Content for one exact disclosure.
+Only a confirmed active permission enables **Revoke permission for this version and Book**. An unsuccessful
+lookup leaves the status unknown. Checking never issues permission or publishes either resource.
+
+The thread, Post, revision, digest and Book stay fixed for a deliberate command. An uncertain reply
+allows retry of the same command with its original key and CSRF binding. Source, account, session or visit
+replacement clears receipts and fences late replies. Raw receipts and command keys stay out of the UI,
+navigation addresses and storage. The [source Post](../../../../services/kernel/src/content/hosted-chapters.md#private-to-public-boundary)
+owns lookup, issue and revoke.
 
 Issue does not publish the source or Book, retry publication or confer client-side source authority. Native Post
 admission decides issue/revoke and exposes denial independently of native Book publication and current Access.
@@ -1344,8 +1355,9 @@ Sources read before design: Content's [Private-to-public boundary](../../../../s
 `revision-disclosure-routes.ts`, `revision-disclosure-schemas.ts`, generated Post client operations, this owner,
 `hosted-publication-point.ts`, `hosted-publication-point-view.tsx`, `hosted-draft-point-entry.tsx`,
 `hosted-source-consent-view.tsx`, `hosted-release-preparation-actions.ts` and the existing point/preparation fixtures.
-The point route and exact-version source permission controls are mounted. The journey uses them only on the
-prepublished control, where point publication is available; they do not establish initial activation acceptance.
+Studio warns before leaving an unresolved command. The publication review keeps its selected version
+and waits for the permission command to finish before allowing confirmation or edits. A failed lookup
+can be repeated or abandoned without affecting the publication decision.
 
 Deferred acceptance: `bun run --cwd apps/web test tests/studio-hosted-source-consent.test.tsx`. Focused coverage
 pins explicit issue/revoke without publication, exact retry operands and key, denial, selection/session retirement
@@ -1382,7 +1394,7 @@ admission can offer the shared reader link. The sealed candidate supplies nonemp
 generation. Readback retry does not resend activation or discard its receipt. A changed current release, private
 opening, absent public admission or empty candidate offers no link. Session, credential, source, catalogue, stage,
 candidate or locale replacement retires the visit, aborts its requests and discards private effects and late replies.
-Only the existing catalogue/stage locator remains in the private URL; no activation state enters URL or storage.
+The private URL and device hint carry a stage locator. The activation command, key and receipt stay in memory.
 
 Sources read before design: [Web Book acceptance](../../../../docs/goals/web.md#acceptance), this guide's
 [private preparation](#private-book-release-preparation), Content's

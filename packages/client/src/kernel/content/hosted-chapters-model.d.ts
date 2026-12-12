@@ -204,6 +204,7 @@ export type HostedResolutionView = HostedRevisionView & Readonly<{
         sha256: string;
         authorId: string;
         licence: string;
+        subjectIds?: string[];
     }> | null;
 }>;
 export declare class InvalidHostedCursorError extends Error {

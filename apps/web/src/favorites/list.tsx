@@ -19,6 +19,7 @@ import {
   type FavoriteSort,
 } from './contract';
 import type { FavoriteMoveBatch } from './current';
+import { SelectedFavoriteLinks } from './selected-links';
 
 const controlClass = 'h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9';
 
@@ -26,6 +27,7 @@ export type FavoriteFilters = { text: string; kind: 'all' | 'discussion' | 'post
 const allEntries: FavoriteFilters = { text: '', kind: 'all' };
 
 export function FavoritesList({
+  linkVisit,
   recovery,
   refresh,
   moves,
@@ -48,6 +50,7 @@ export function FavoritesList({
   onNext,
   onCommand,
 }: {
+  linkVisit?: (() => boolean) | undefined;
   recovery?: ReactNode;
   refresh?: () => void;
   moves?: {
@@ -97,9 +100,15 @@ export function FavoritesList({
   });
   const [selected, setSelected] = useState<string[]>([]);
   const progress = moves?.progress;
+  const movable = (entry: FavoriteEntry) =>
+    !editing && canUpdate && sort === 'manual' && (hasPrevious || entry !== entries[0]);
+  const chosen = visible.filter((entry) => selected.includes(entry.id));
+  const targets = chosen.flatMap(({ target }) =>
+    target ? [{ threadId: target.threadId, postId: target.postId }] : [],
+  );
   useLayoutEffect(() => {
     setSelected((previous) => (previous.length ? [] : previous));
-  }, [moves?.visit, entries, filters, editing, updating]);
+  }, [linkVisit, moves?.visit, entries, filters, editing, updating]);
   const sortId = useId();
   const textId = useId();
   const kindId = useId();
@@ -279,7 +288,7 @@ export function FavoritesList({
                 key={entry.id}
                 entry={entry}
                 selection={
-                  moves && !progress
+                  !editing && !progress && ((linkVisit && entry.target) || (moves && movable(entry)))
                     ? {
                         checked: selected.includes(entry.id),
                         number: index + 1,
@@ -306,7 +315,7 @@ export function FavoritesList({
                 manual={sort === 'manual'}
                 busy={loading || updating || (editing && editor !== entry.id)}
                 canUpdate={canUpdate}
-                canMove={!editing && canUpdate && sort === 'manual' && (hasPrevious || entry !== entries[0])}
+                canMove={movable(entry)}
                 canRemove={!editing && canRemove}
                 onCommand={(command, done) =>
                   onCommand(command, () => {
@@ -341,7 +350,7 @@ export function FavoritesList({
           </p>
         )}
       </div>
-      {moves && (progress || selected.length > 0) && (
+      {(progress || chosen.length > 0) && (
         <div className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 flex flex-wrap items-center gap-2 border-t border-border bg-background py-3 text-sm">
           {progress && (
             <p role={progress.phase === 'moving' ? 'status' : 'alert'}>
@@ -350,7 +359,15 @@ export function FavoritesList({
               {progress.phase === 'stopped' && m.favorites_batch_stopped()}
             </p>
           )}
-          {(!progress || progress.phase === 'uncertain') && (
+          {linkVisit && !progress && !editing && !loading && !updating && targets.length > 0 && (
+            <SelectedFavoriteLinks
+              key={JSON.stringify(selected)}
+              targets={targets}
+              total={chosen.length}
+              current={linkVisit}
+            />
+          )}
+          {moves && (progress ? progress.phase === 'uncertain' : chosen.every(movable)) && (
             <Button
               type="button"
               className={controlClass}
@@ -370,7 +387,7 @@ export function FavoritesList({
               variant="outline"
               className={controlClass}
               onClick={() => {
-                if (progress) moves.dismiss();
+                if (progress) moves?.dismiss();
                 else setSelected([]);
               }}
             >
@@ -497,7 +514,7 @@ function FavoriteRow({
       {entry.note === null || open ? null : (
         <p className="ms-7 border-s-2 ps-3 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">{entry.note}</p>
       )}
-      {(canUpdate || canRemove) && (
+      {(selection || canUpdate || canRemove) && (
         <Collapsible
           className="sm:ms-5"
           open={open}
@@ -508,7 +525,7 @@ function FavoriteRow({
           }}
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {canMove && selection && (
+            {selection && (
               <div className="inline-flex items-center gap-2">
                 <Checkbox id={selectId} checked={selection.checked} disabled={busy} onCheckedChange={selection.toggle} />
                 <label htmlFor={selectId} className="inline-flex min-h-11 items-center text-sm sm:min-h-9">

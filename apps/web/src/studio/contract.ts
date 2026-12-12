@@ -283,10 +283,21 @@ export interface StudioPort {
     signal: AbortSignal,
   ): Promise<StudioResult<StudioPage<PublicationRecord>>>;
 }
+/** A saved alternative can be absent from both the canonical outline and the current Post picker. */
+export type BookConsentSource =
+  | ExactDocument
+  | Readonly<{
+      catalogueId: string;
+      revisionId: string;
+      occurrenceId: string;
+      language: string;
+      title: string;
+      target: import('./hosted-contract').HostedPostTarget;
+    }>;
 export interface BookOrganizerPort {
   canBindChapterLanguage?(): boolean;
   createSourceConsent?(
-    document: ExactDocument,
+    source: BookConsentSource,
     signal: AbortSignal,
   ): Promise<StudioResult<import('./hosted-source-consent').HostedSourceConsentVisit>>;
   /** Return a fresh complete bounded structure; reject stale structure revisions atomically. */

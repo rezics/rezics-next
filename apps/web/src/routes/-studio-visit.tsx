@@ -49,7 +49,7 @@ import { hostedReleaseTransport } from '../studio/hosted-release-preparation-act
 import { hostedReleaseActivationTransport } from '../studio/hosted-release-activation-actions';
 import { HostedBookImportEntry, HostedBookImportLink } from '../studio/hosted-import-entry';
 import { sameHostedViewer } from '../studio/hosted-contract';
-import { hostedOwnerBookHref } from '../studio/hosted-inventory';
+import { hostedBookAnchor, hostedOwnerBookHref } from '../studio/hosted-inventory';
 import { HostedWithdrawalEntry } from '../studio/hosted-withdrawal-entry';
 import { StudioMessage, StudioPreparing } from './-studio-state';
 import type { StudioSearch } from './studio';
@@ -116,6 +116,7 @@ export default function StudioVisit({
   if (owner) {
     return (
       <BookStudioEntry
+        booksCursor={search.cursor ?? null}
         append={search.append === '1'}
         points={search.points === '1'}
         prepare={search.prepare === '1'}
@@ -163,14 +164,26 @@ export default function StudioVisit({
   );
 }
 
-function StudioCanvas({ children }: { children: React.ReactNode }) {
+function StudioCanvas({
+  children,
+  returnBook,
+}: {
+  children: React.ReactNode;
+  returnBook?: { catalogueId: string; cursor: string | null };
+}) {
   return (
     <div className="mx-auto w-full max-w-screen-2xl px-4 py-6">
       <nav className="mb-3 flex flex-wrap items-center gap-x-5" aria-label={m.studio_account_sections()}>
         <Link className="studio-skip min-h-10" to="/studio" search={{}}>
           {m.rw_studio_overview()}
         </Link>
-        <Link className="studio-skip min-h-10" to="/studio" search={{ books: '1' }}>
+        <Link
+          className="studio-skip min-h-10"
+          to="/studio"
+          search={{ books: '1', ...(returnBook?.cursor ? { cursor: returnBook.cursor } : {}) }}
+          hash={returnBook ? hostedBookAnchor(returnBook.catalogueId) : ''}
+          hashScrollIntoView={false}
+        >
           {m.studio_account_open_books()}
         </Link>
       </nav>
@@ -438,6 +451,7 @@ function StudioAccountVisit({
 }
 
 function BookStudioEntry({
+  booksCursor = null,
   append,
   points,
   prepare,
@@ -476,6 +490,7 @@ function BookStudioEntry({
   return (
     <BookStudioVisit
       key={JSON.stringify([item.catalogueId, item.threadId, viewer.accountId, viewer.authnEpoch, props.source.id])}
+      booksCursor={booksCursor}
       {...props}
     />
   );
@@ -539,12 +554,14 @@ function BookPublicationTools({
 }
 
 function BookStudioVisit({
+  booksCursor = null,
   owner: admission,
   source,
   accountId,
   csrfToken,
   locale,
 }: {
+  booksCursor?: string | null;
   owner: HostedOwnedBook;
   source: HistoricalReaderSource | null;
   accountId: string | null | undefined;
@@ -708,7 +725,7 @@ function BookStudioVisit({
     </>
   );
   return (
-    <StudioCanvas>
+    <StudioCanvas returnBook={{ catalogueId: opened.item.catalogueId, cursor: booksCursor }}>
       {opened.item.threadId === null && source && csrfToken && opened.viewer.accountId === accountId ? (
         <ManuscriptBookTools owner={opened} source={source} csrfToken={csrfToken} locale={locale} />
       ) : null}

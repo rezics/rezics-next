@@ -10,19 +10,24 @@ import {
   DialogTrigger,
 } from '@rezics/ui/shadcn/dialog';
 import { QueryClientContext } from '@tanstack/react-query';
-import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { subjectPublicationHref } from '../features/pages/subject-community-navigation';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { readerSessionSource, useReaderVisit } from '../reader/lifetime/index';
 import { subjectViewHref } from '../subject/subject-href';
-import { searchContentSubjects } from './content-subject-search';
+import { ContentSubjectSearchError, searchContentSubjects } from './content-subject-search';
+import { publicationReturnForPlace } from './publication-return';
+import { isPublicationScopeId } from './publication-scope';
 
-export function DiscussionQuestionEntry({ placeId }: { placeId: string }) {
-  return <QuestionDialog key={placeId} placeId={placeId} />;
+type QuestionEntryProps = { placeId: string; returnTo?: string };
+
+export function DiscussionQuestionEntry(props: QuestionEntryProps) {
+  return <QuestionDialog key={JSON.stringify([props.placeId, props.returnTo])} {...props} />;
 }
 
-function QuestionDialog({ placeId }: { placeId: string }) {
+function QuestionDialog(props: QuestionEntryProps) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -31,19 +36,22 @@ function QuestionDialog({ placeId }: { placeId: string }) {
       >
         {m.thread_discussion_question_entry()}
       </DialogTrigger>
-      {open && <QuestionLookup placeId={placeId} setOpen={setOpen} />}
+      {open && <QuestionLookup {...props} setOpen={setOpen} />}
     </Dialog>
   );
 }
 
-function QuestionLookup({ placeId, setOpen }: { placeId: string; setOpen: (open: boolean) => void }) {
+function QuestionLookup({
+  placeId,
+  returnTo,
+  setOpen,
+}: QuestionEntryProps & { setOpen: (open: boolean) => void }) {
   const locale = getLocale();
   const visit = useReaderVisit(placeId, locale, getLocale);
   const session = readerSessionSource(useContext(QueryClientContext));
   const revision = useSyncExternalStore(session.subscribe, session.snapshot, session.serverSnapshot);
   const [origin] = useState({ visit, session, revision });
   const [selection, setSelection] = useState<EntityPickerSubject[]>([]);
-  const [failed, setFailed] = useState(false);
   const current = () =>
     origin.visit === visit && visit.isCurrent() && origin.session === session && origin.revision === session.snapshot();
   const retired = !current();
@@ -56,13 +64,25 @@ function QuestionLookup({ placeId, setOpen }: { placeId: string; setOpen: (open:
   const available = viewer?.state === 'signed-out' || (viewer?.state === 'signed-in' && viewer.subject);
   const global = placeId === PAGE_GLOBAL_CONTEXT;
   const subject = selection[0];
+  const originHref = publicationReturnForPlace(returnTo, placeId, locale);
+  const askHref =
+    subject && isPublicationScopeId(subject.id) && originHref
+      ? subjectPublicationHref({ locale, subjectId: subject.id, placeId, kind: 'question', returnTo: originHref })
+      : undefined;
+  function guard(event: MouseEvent<HTMLAnchorElement>) {
+    if (!current()) event.preventDefault();
+  }
+  const actionClass = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
   const href =
     subject &&
     subjectViewHref(
       { id: subject.id, label: subject.title },
       locale,
       'questions',
-      global ? '' : new URLSearchParams({ realm: placeId }).toString(),
+      new URLSearchParams({
+        ...(!global ? { realm: placeId } : {}),
+        ...(originHref ? { placeReturn: originHref } : {}),
+      }).toString(),
     );
 
   return (
@@ -73,12 +93,13 @@ function QuestionLookup({ placeId, setOpen }: { placeId: string; setOpen: (open:
           {global ? m.thread_discussion_question_global() : m.thread_discussion_question_realm()}
         </DialogDescription>
       </DialogHeader>
-      {available && !failed ? (
+      {available ? (
         <>
           <EntityPicker
             label={m.wikidesk_find()}
             src={coverSrc}
             value={selection}
+            preserveSelectionOnSearch
             onValueChange={(items) => {
               if (current()) setSelection(items);
             }}
@@ -87,22 +108,53 @@ function QuestionLookup({ placeId, setOpen }: { placeId: string; setOpen: (open:
               try {
                 const items = await searchContentSubjects(text, signal);
                 return current() && !signal.aborted ? items : [];
-              } catch {
-                if (current() && !signal.aborted) setFailed(true);
-                return [];
+              } catch (error) {
+                if (!current() || signal.aborted) return [];
+                if (error instanceof ContentSubjectSearchError && error.reason !== 'unavailable') setSelection([]);
+                // The picker owns retry and retires superseded searches.
+                throw error;
               }
             }}
           />
-          {href && (
-            <a
-              className={buttonVariants({ className: 'justify-self-end pointer-coarse:min-h-11' })}
-              href={href}
-              onClick={(event) => {
-                if (!current()) event.preventDefault();
-              }}
-            >
-              {m.thread_discussion_question_view()}
-            </a>
+          {subject && href && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
+                <p role="status" className="min-w-0 text-sm wrap-anywhere">
+                  {m.realm_publication_selected()} <bdi className="font-medium">{subject.title}</bdi>
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className={actionClass}
+                  onClick={() => {
+                    if (current()) setSelection([]);
+                  }}
+                >
+                  {m.subject_choice_clear()}
+                </Button>
+              </div>
+              <a
+                className={buttonVariants({ variant: askHref ? 'outline' : 'default', className: actionClass })}
+                href={href}
+                onClick={guard}
+                onAuxClick={guard}
+                onContextMenu={guard}
+              >
+                {m.thread_discussion_question_view()}
+              </a>
+              {askHref ? (
+                <a
+                  className={buttonVariants({ className: actionClass })}
+                  href={askHref}
+                  onClick={guard}
+                  onAuxClick={guard}
+                  onContextMenu={guard}
+                >
+                  {m.subject_question_ask()}
+                </a>
+              ) : null}
+            </div>
           )}
         </>
       ) : (

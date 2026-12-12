@@ -18,6 +18,8 @@ type Props = {
   onSelect: (collectionId: string | null) => void;
 };
 
+type Trail = readonly PublicCollectionDirectoryAddress[];
+
 const books = { presentationKind: 'schema:Book' };
 
 export function BookEditorialCollection(props: Props) {
@@ -30,6 +32,7 @@ function CollectionPicker({ locale, workId, collectionId, disabled, onSelect }: 
   const request = useRef<AbortController | null>(null);
   const [page, setPage] = useState<{
     address: PublicCollectionDirectoryAddress;
+    trail: Trail;
     result: PublicCollectionDiscoveryState;
     signal: AbortSignal;
   }>();
@@ -42,40 +45,43 @@ function CollectionPicker({ locale, workId, collectionId, disabled, onSelect }: 
     setPage(undefined);
   }
 
-  async function load(address: PublicCollectionDirectoryAddress) {
+  async function load(address: PublicCollectionDirectoryAddress, trail: Trail = []) {
     if (disabled) return;
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     const { signal } = controller;
-    setPage({ address, signal, result: { status: 'loading' } });
+    setPage({ address, trail, signal, result: { status: 'loading' } });
     try {
       const result = await readPublicCollectionDiscovery({ data: { locale, ...address }, signal });
-      if (!signal.aborted) setPage({ address, signal, result });
+      if (!signal.aborted) setPage({ address, trail, signal, result });
     } catch {
-      if (!signal.aborted) setPage({ address, signal, result: { status: 'unavailable' } });
+      if (!signal.aborted) setPage({ address, trail, signal, result: { status: 'unavailable' } });
     }
   }
 
-  function browse(label: string, address: PublicCollectionDirectoryAddress) {
+  function browse(label: string, address: PublicCollectionDirectoryAddress, trail?: Trail) {
     return (
-      <Button type="button" variant="outline" size="sm" onClick={() => void load(address)}>
+      <Button type="button" variant="outline" size="sm" onClick={() => void load(address, trail)}>
         {label}
       </Button>
     );
   }
 
-  function directory({ address, result, signal }: NonNullable<typeof page>) {
+  function directory({ address, trail, result, signal }: NonNullable<typeof page>) {
     if (result.status === 'loading') return <p role="status">{m.collection_discovery_loading({}, options)}</p>;
     const first =
       address.cursor && browse(m.collection_discovery_first({}, options), continuePublicCollectionDirectory(address));
+    const prior = trail.at(-1);
+    const previous = prior && browse(m.collection_discovery_previous({}, options), prior, trail.slice(0, -1));
     if (result.status !== 'ready') {
       return (
         <>
           <p role="status">{m.bd_collection_unavailable({}, options)}</p>
           <div className="flex flex-wrap gap-1">
             {first}
-            {browse(m.collection_discovery_retry({}, options), address)}
+            {previous}
+            {browse(m.collection_discovery_retry({}, options), address, trail)}
           </div>
         </>
       );
@@ -120,8 +126,14 @@ function CollectionPicker({ locale, workId, collectionId, disabled, onSelect }: 
         )}
         <div className="flex flex-wrap gap-1">
           {first}
+          {previous}
           {result.next &&
-            browse(m.bd_collection_next({}, options), continuePublicCollectionDirectory(address, result.next))}
+            result.next !== address.cursor &&
+            !trail.some((entry) => entry.cursor === result.next) &&
+            browse(m.bd_collection_next({}, options), continuePublicCollectionDirectory(address, result.next), [
+              ...trail,
+              address,
+            ])}
         </div>
       </>
     );

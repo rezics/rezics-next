@@ -1,3 +1,4 @@
+import { questionListReturn } from '../../threads/publication-return';
 import { SubjectCommunityRealmSettings } from '../../community/subject-community-realm-settings';
 import { contextSubjectAddress } from '../../features/pages/context-subject';
 import { PendingPage } from '../../shell/pending';
@@ -145,6 +146,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
   // Validate the cursor in the loader so invalid input answers the not-found document.
   validateSearch: (search: Record<string, unknown>) => {
     const node = validatePageNode(search.node);
+    const realm = validatePageRealm(search.realm);
     const streamProperty = search.streamProperty;
     const streamDirection = search.streamDirection;
     const validatedStreamDirection: 'forward' | 'inverse' | undefined =
@@ -165,7 +167,8 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       cursor: search.cursor,
       communityCursor: validateViewCursor(search.communityCursor),
       realmsCursor: validateViewCursor(search.realmsCursor),
-      realm: validatePageRealm(search.realm),
+      realm,
+      placeReturn: questionListReturn(search.placeReturn, realm, getLocale()),
       board: validatePageBoard(search.board),
       node,
       q: search.q,
@@ -181,6 +184,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
     communityCursor: search.communityCursor,
     realmsCursor: search.realmsCursor,
     realm: search.realm,
+    placeReturn: search.placeReturn,
     board: search.board,
     node: search.node,
     q: search.q,
@@ -212,6 +216,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       const locale = getLocale();
       const search = new URLSearchParams({
         ...(deps.realm ? { realm: deps.realm } : {}),
+        ...(view === 'questions' && deps.placeReturn ? { placeReturn: deps.placeReturn } : {}),
         ...(deps.communityCursor ? { communityCursor: deps.communityCursor } : {}),
         ...(deps.realmsCursor ? { realmsCursor: deps.realmsCursor } : {}),
       }).toString();

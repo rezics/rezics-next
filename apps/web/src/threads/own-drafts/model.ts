@@ -2,6 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
 import type { CurrentPost, EditFailure, RevisedPost, ThreadCreated, WriteFailure } from '../actions';
 import type { locales } from '../../paraglide/runtime.js';
+import { threadTitleCodeUnitLimit } from '../authoring-limits';
 import type { SavedWriting } from '../local-writing-draft';
 
 export type OwnDraftLocale = (typeof locales)[number];
@@ -15,6 +16,8 @@ export type OwnDraftActionPaths = OwnDraftEntry['actions'];
 export type OwnDraftPageData = Readonly<Omit<OwnDraftNativePage, 'drafts'> & { drafts: readonly OwnDraftEntry[] }>;
 
 export type OwnDraftSelection = Readonly<{
+  /** Full title from a matching, non-question Thread read. List titles alone are bounded previews. */
+  discussionTitle?: string;
   post: Readonly<
     Pick<CurrentPost, 'id' | 'threadId' | 'parentId'> & { body: DocumentSnapshot; mediaIds: readonly string[] }
   >;
@@ -24,6 +27,7 @@ export type OwnDraftSelection = Readonly<{
 export type OwnDraftWriteAction = 'save' | 'publish';
 export type OwnDraftWriteInput = Readonly<{
   action: OwnDraftWriteAction;
+  title?: string;
   postId: string;
   threadId: string;
   body: DocumentSnapshot;
@@ -108,6 +112,7 @@ export type OwnDraftPageRequest = Readonly<{
 }>;
 
 export type OwnDraftSelectionRequest = Readonly<{
+  openingRevisionId?: string;
   accountId: string;
   authnEpoch?: number;
   id: string;
@@ -212,6 +217,18 @@ export function moveOwnDraftCoordinates(
   }
 }
 
+export function titleCandidate(entry: OwnDraftEntry, accountId: string): boolean {
+  return (
+    entry.kind === 'discussion' &&
+    entry.documentKind === 'opening' &&
+    entry.firstPostId === entry.id &&
+    typeof entry.title === 'string' &&
+    !!entry.title.trim() &&
+    entry.title.length <= threadTitleCodeUnitLimit &&
+    !!admittedOwnDraftAction(entry, accountId, 'edit')
+  );
+}
+
 /** A body read is a separate operation that only the explicit selection handler calls. */
 export async function readSelectedOwnDraft(
   reader: OwnDraftReader,
@@ -219,13 +236,21 @@ export async function readSelectedOwnDraft(
   entry: OwnDraftEntry,
   signal: AbortSignal,
   current: () => boolean = () => true,
+  inspectTitle = false,
 ): Promise<OwnDraftSelection | OwnDraftReadFailure> {
   if (signal.aborted || !current()) return 'unavailable';
   if (identity.authnEpoch === null || !Number.isSafeInteger(identity.authnEpoch) || identity.authnEpoch <= 0)
     return 'denied';
   if (!admittedOwnDraftAction(entry, identity.accountId, 'resume')) return 'concealed';
+  const checkTitle = inspectTitle && titleCandidate(entry, identity.accountId);
   const result = await reader.resume(
-    { accountId: identity.accountId, authnEpoch: identity.authnEpoch, id: entry.id, threadId: entry.threadId },
+    {
+      accountId: identity.accountId,
+      authnEpoch: identity.authnEpoch,
+      id: entry.id,
+      threadId: entry.threadId,
+      ...(checkTitle ? { openingRevisionId: entry.revisionId } : {}),
+    },
     signal,
   );
   if (signal.aborted || !current()) return 'unavailable';
@@ -235,6 +260,9 @@ export async function readSelectedOwnDraft(
   if (JSON.stringify(result.post.mediaIds) !== JSON.stringify(entry.mediaIds)) return 'stale';
   return {
     revision: result.revision,
+    ...(checkTitle && result.post.parentId === null && result.discussionTitle === entry.title
+      ? { discussionTitle: result.discussionTitle }
+      : {}),
     post: {
       id: result.post.id,
       threadId: result.post.threadId,

@@ -39,6 +39,32 @@ export function useDiscussionTrail(
   const focus = useRef<{ entry: string; link: HTMLAnchorElement } | undefined>(undefined);
   useEffect(() => () => cancel.current?.(), []);
 
+  function record(target: Cursor, path: readonly Cursor[], href: string, link?: HTMLAnchorElement) {
+    if (!router || !key || !current() || browserSessionOwner.getSnapshot() !== session) return;
+    cancel.current?.();
+    focus.current = undefined;
+    const stop = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
+      stop();
+      cancel.current = undefined;
+      const targetKey = toLocation.state.__TSR_key;
+      if (
+        !targetKey ||
+        !fromLocation ||
+        fromLocation.state.__TSR_key !== key ||
+        fromLocation.publicHref !== location.publicHref ||
+        toLocation.publicHref !== href ||
+        browserSessionOwner.getSnapshot() !== session
+      )
+        return;
+      const windows = visits.get(router) ?? new Map<string, Window>();
+      visits.set(router, windows);
+      windows.set(targetKey, { owner, href, cursor: target, before: path });
+      if (windows.size > depth + 1) windows.delete(windows.keys().next().value!);
+      if (link) focus.current = { entry: targetKey, link };
+    });
+    cancel.current = stop;
+  }
+
   function move(target: Cursor, path: readonly Cursor[]) {
     return (event: MouseEvent<HTMLAnchorElement>) => {
       if (!current() || browserSessionOwner.getSnapshot() !== session) {
@@ -53,28 +79,7 @@ export function useDiscussionTrail(
       const link = event.currentTarget;
       const href = link.getAttribute('href');
       if (!href) return;
-      cancel.current?.();
-      focus.current = undefined;
-      const stop = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
-        stop();
-        cancel.current = undefined;
-        const targetKey = toLocation.state.__TSR_key;
-        if (
-          !targetKey ||
-          !fromLocation ||
-          fromLocation.state.__TSR_key !== key ||
-          fromLocation.publicHref !== location.publicHref ||
-          toLocation.publicHref !== href ||
-          browserSessionOwner.getSnapshot() !== session
-        )
-          return;
-        const windows = visits.get(router) ?? new Map<string, Window>();
-        visits.set(router, windows);
-        windows.set(targetKey, { owner, href, cursor: target, before: path });
-        if (windows.size > depth + 1) windows.delete(windows.keys().next().value!);
-        focus.current = { entry: targetKey, link };
-      });
-      cancel.current = stop;
+      record(target, path, href, link);
     };
   }
 
@@ -89,6 +94,9 @@ export function useDiscussionTrail(
   return {
     previous,
     next: forward,
+    recordJump(target: Cursor, href: string) {
+      record(target, [...before, cursor ?? null].slice(-depth), href);
+    },
     onPrevious: move(previous ?? null, before.slice(0, -1)),
     onFirst: move(null, []),
     onNext: move(forward, [...before, cursor ?? null].slice(-depth)),

@@ -11,7 +11,7 @@ const { createRoot } = await import('react-dom/client');
 const { m } = await import('../../paraglide/messages.js');
 const { getLocale } = await import('../../paraglide/runtime.js');
 const { beginHistoryReturnFocus } = await import('../../shell/history-return-focus');
-const { threadLocation } = await import('../../threads/thread-href');
+const { threadCommentsHref, threadLocation } = await import('../../threads/thread-href');
 const { ConversationRows } = await import('./rows');
 afterAll(() => dom.restore());
 
@@ -62,12 +62,14 @@ function setup() {
   const ui = within(host);
   const button = (name: string) => ui.getByRole('button', { name });
   const links = () => Array.from(host.querySelectorAll<HTMLAnchorElement>('a[data-content-item-link]'));
+  const replies = () => Array.from(host.querySelectorAll<HTMLAnchorElement>('a:not([data-content-item-link])'));
   return {
     host,
     ui,
     opened,
     button,
     links,
+    replies,
     ids: () => links().map((link) => link.dataset.contentItemLink),
     select: (name: string) => act(async () => button(name).click()),
     retire() {
@@ -100,6 +102,14 @@ test('page counts separate confirmed zero, positive minimum, zero minimum and wi
     });
     expect(counts).toEqual(['5', '2', '1', '2']);
     expect(view.ids()).toEqual([exact.id, minimum.id, zero.id, uncertain.id, withheld.id]);
+    expect(view.links().map((link) => link.getAttribute('href'))).toEqual(
+      [exact, minimum, zero, uncertain, withheld].map((item) => threadLocation(locale, item)),
+    );
+    expect(view.replies().map((link) => link.getAttribute('href'))).toEqual(
+      [exact, minimum].map((item) => threadCommentsHref(threadLocation(locale, item))),
+    );
+    const positive = view.ui.getByRole('link', { name: m.rwreplies_count({ count: '1' }), description: exact.title! });
+    expect(positive.dataset.historyReturnKey).toBe('replies-' + exact.id);
     expect(view.host.innerHTML).not.toContain('private-');
     await view.select(m.rwreplies_with());
     expect(view.ids()).toEqual([exact.id, minimum.id]);
@@ -107,8 +117,10 @@ test('page counts separate confirmed zero, positive minimum, zero minimum and wi
     expect(view.host.querySelector('time')?.getAttribute('datetime')).toBe(lastActivityAt);
     await view.select(m.rwreplies_zero());
     expect(view.ids()).toEqual([zero.id]);
+    expect(view.replies()).toHaveLength(0);
     await view.select(m.rwreplies_unknown());
     expect(view.ids()).toEqual([uncertain.id, withheld.id]);
+    expect(view.replies()).toHaveLength(0);
     expect(view.host.querySelector('time')).toBeNull();
     expect(view.host.textContent).toContain(m.rwreplies_unconfirmed());
     expect(view.host.textContent).toContain(m.board_thread_activity_unavailable());
@@ -157,12 +169,15 @@ test('publication windows cross-filter replies, keep undated entries separate an
     });
     await choose('current7');
     expect(view.ids()).toEqual([minimum.id, zero.id]);
+    expect(view.replies().map((link) => link.dataset.historyReturnKey)).toEqual(['replies-' + minimum.id]);
     await view.select(m.rwreplies_zero());
     expect(view.ids()).toEqual([zero.id]);
+    expect(view.replies()).toHaveLength(0);
     await choose('previous7');
     expect(view.ids()).toEqual([]);
     await view.select(m.rwreplies_all());
     expect(view.ids()).toEqual([exact.id]);
+    expect(view.replies().map((link) => link.dataset.historyReturnKey)).toEqual(['replies-' + exact.id]);
     await choose('current28');
     expect(view.ids()).toEqual([exact.id, minimum.id, zero.id]);
     await choose('undated');
@@ -198,6 +213,36 @@ test('Back targets the exact same-title review after remount and a retired visit
     expect(view.ids()).toEqual([minimum.id, exact.id]);
     expect(fireEvent.click(view.links()[1]!)).toBe(false);
     expect(view.opened).toEqual([threadLocation(locale, minimum)]);
+  } finally {
+    await view.cleanup();
+  }
+});
+
+test('Back restores the reply link for the same review after reordering, separately from its title', async () => {
+  const view = setup();
+  try {
+    await view.render();
+    await view.select(m.rwreplies_with());
+    const name = m.rwreplies_count({ count: m.rw_insights_at_least({ count: '4' }) });
+    const link = view.ui.getByRole('link', { name, description: minimum.title! });
+    expect(link.dataset.historyReturnKey).toBe('replies-' + minimum.id);
+    expect(fireEvent.click(link)).toBe(false);
+    const href = threadCommentsHref(threadLocation(locale, minimum));
+    expect(view.opened).toEqual([href]);
+    await view.render(null);
+    const arrival = view.arrive();
+    try {
+      expect(arrival).toBeDefined();
+      await view.render({ ...page, items: [minimum, zero, exact] });
+      expect(view.ids()).toEqual([minimum.id, exact.id]);
+      expect(document.activeElement).toBe(view.replies()[0]!);
+      expect(view.button(m.rwreplies_with()).getAttribute('aria-pressed')).toBe('true');
+    } finally {
+      arrival?.dispose();
+    }
+    view.retire();
+    expect(fireEvent.click(view.replies()[1]!)).toBe(false);
+    expect(view.opened).toEqual([href]);
   } finally {
     await view.cleanup();
   }

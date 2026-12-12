@@ -2524,6 +2524,12 @@ below it. Each list keeps its own continuation. The Questions page shows only th
 in a related Realm selects the publication place without restricting the list or granting permission to post.
 Switching back to Global keeps the question cursor. Use current publication advice for the composer.
 
+From a Global or Realm discussion list, a reader can ask about a Subject directly or browse its existing
+questions first. Both routes preserve the original list filters and page for the return after composing.
+A visitor who cannot post can still return from Questions. Only a discussion list in the same locale and
+publication place qualifies. Changing the place drops that return. The list address stays in navigation
+and never changes the Subject feed query or grants posting access.
+
 An adopted Realm can appear in the directory. Subject editors can mark one associated Realm as official and
 opt in dedicated Realms as additional feed sources. Within the feed, opening discussions, reviews, questions and
 direct quotations link to their existing details. A Realm with multiple subjects contributes directly

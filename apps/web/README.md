@@ -2921,7 +2921,7 @@ publishes up to 20 titles, canonical thread links and creation times for availab
 available published opening posts. The response uses `no-store` and the configured canonical origin.
 
 Canonical thread links retain `?post=<id>#post-<id>` through both redirects. A linked post takes precedence over a
-supplied cursor: one private native `post.locate` read supplies a signed predecessor cursor, then the existing post
+supplied cursor: one private native `post.locate` read supplies an encrypted predecessor cursor, then the existing post
 page independently admits current content. There is no page scan or exact-body fallback. An unavailable or
 foreign-thread link shows the ordinary first page with neutral recovery to the thread beginning; a withdrawal after
 location shows only the ordinary reader's current result and the same recovery. Next drops the locator. Query and

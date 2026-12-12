@@ -11,6 +11,7 @@ import {
   useAuthoringDeparture,
   type AuthoringLocation,
 } from '../threads/authoring-departure';
+import { isRealmContextId } from './realm-context';
 import { SetupContextPickerField } from './setup-context-picker-field';
 import {
   createSetupContextPicker,
@@ -22,6 +23,7 @@ import {
   setupAttempt,
   setupMetadataChanges,
   retainSetupAttempt,
+  type SetupRealm,
   type SetupSnapshot,
   type SetupFailure,
   type SetupCommand,
@@ -66,9 +68,14 @@ function problemText(problem: SetupFailure) {
   }
 }
 
-type RealmSetupFormProps = { initial: SetupSnapshot | SetupFailure; transport: SetupTransport };
+type RealmSetupFormProps = {
+  initial: SetupSnapshot | SetupFailure;
+  transport: SetupTransport;
+  settingsOrigin?: (realm: SetupRealm) => string | undefined;
+};
 
-export function RealmSetupForm({ initial, transport }: RealmSetupFormProps) {
+export function RealmSetupForm(props: RealmSetupFormProps) {
+  const { initial, transport } = props;
   const inherited = useContext(RealmSetupCallerLifetimeContext);
   const initialIdentity = JSON.stringify(initial);
   const standalone = useMemo(() => standaloneRealmSetupLifetime(), [initialIdentity, transport]);
@@ -84,7 +91,7 @@ export function RealmSetupForm({ initial, transport }: RealmSetupFormProps) {
         pending: m.realm_setup_leave_pending(),
       }}
     >
-      <RealmSetupFormVisit initial={initial} transport={transport} caller={caller} />
+      <RealmSetupFormVisit {...props} caller={caller} />
     </AuthoringDepartureProvider>
   );
 }
@@ -92,12 +99,14 @@ export function RealmSetupForm({ initial, transport }: RealmSetupFormProps) {
 function RealmSetupFormVisit({
   initial,
   transport,
+  settingsOrigin,
   caller,
 }: RealmSetupFormProps & { caller: RealmSetupCallerLifetime }) {
   const revision = useSyncExternalStore(caller.subscribe, caller.snapshot, caller.snapshot);
   useCallerLayoutEffect(() => caller.connect(), [caller]);
   const controlsId = useId();
   const resultHeading = useRef<HTMLHeadingElement>(null);
+  const catalogueLink = useRef<HTMLAnchorElement>(null);
   const [snapshot, setSnapshot] = useState(initial.kind === 'ready' ? initial : emptySetup);
   const [loaded, setLoaded] = useState(initial.kind === 'ready');
   const [problem, setProblem] = useState<SetupFailure | null>(initial.kind === 'failure' ? initial : null);
@@ -105,7 +114,7 @@ function RealmSetupFormVisit({
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [pending, setPending] = useState<SetupCommand | null>(null);
   const [created, setCreated] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<'address' | 'settings' | 'catalogue' | null>(null);
   const inFlight = useRef(false);
   const { realm, permitted } = snapshot;
   const readOnly = realm?.governanceReadOnly;
@@ -136,6 +145,9 @@ function RealmSetupFormVisit({
   const active = caller.current();
   const readReady = caller.binding.readReady ?? caller.binding.ready;
   const commandReady = caller.binding.commandReady ?? caller.binding.ready;
+  const canReturn =
+    loaded && active && !readOnly && problem?.reason !== 'denied' && (created || permitted.settings || permitted.address);
+  const from = canReturn && realm && !needsRefresh && !pending ? settingsOrigin?.(realm) : undefined;
   const locked = busy || pending !== null || needsRefresh || !active || !commandReady;
   const settingsDisabled = locked || !title.trim() || incomplete || (realm !== null && !settingsChanged);
   const departure = useAuthoringDeparture(
@@ -154,6 +166,9 @@ function RealmSetupFormVisit({
   useCallerLayoutEffect(() => {
     if (created) resultHeading.current?.focus();
   }, [created]);
+  useCallerLayoutEffect(() => {
+    if (saved === 'catalogue' && caller.current()) catalogueLink.current?.focus();
+  }, [saved, caller]);
 
   async function refresh() {
     if (inFlight.current || !readReady || !caller.current()) return;
@@ -203,7 +218,7 @@ function RealmSetupFormVisit({
     setPending(command);
     setBusy(true);
     setProblem(null);
-    setSaved(false);
+    setSaved(null);
     try {
       const result = await transport.command(command);
       if (!caller.owns(ticket)) return;
@@ -222,7 +237,14 @@ function RealmSetupFormVisit({
         picker.reset(result.realm.contextId);
       }
       if (command.step === 'realm') setCreated(true);
-      else setSaved(true);
+      else if (
+        command.step === 'settings' &&
+        result.realm.id === command.realmId &&
+        isRealmContextId(command.contextId) &&
+        result.realm.contextId === command.contextId
+      )
+        setSaved('catalogue');
+      else setSaved(command.step);
     } catch {
       if (caller.owns(ticket)) setProblem(unavailable);
     } finally {
@@ -257,15 +279,27 @@ function RealmSetupFormVisit({
           <Link className="text-primary underline underline-offset-4" to="/realms/$id" params={{ id: realm.id }}>
             {m.realm_setup_home()}
           </Link>
-          {created ? (
+          {canReturn && !needsRefresh && !pending && !context.edited && isRealmContextId(realm.contextId) ? (
+            <Link
+              ref={catalogueLink}
+              className="text-primary underline underline-offset-4"
+              to="/realms/$id"
+              params={{ id: realm.id }}
+              search={{ view: 'catalogue' }}
+              preload={false}
+            >
+              {m.realm_view_catalogue()}
+            </Link>
+          ) : null}
+          {canReturn ? (
             <Link
               className="text-primary underline underline-offset-4"
               to="/realms/$id/manage"
               params={{ id: realm.id }}
-              search={{ section: 'settings' }}
+              search={{ section: 'settings', ...(from ? { from } : {}) }}
               preload={false}
             >
-              {m.realm_setup_entry()}
+              {created ? m.realm_setup_entry() : m.realm_view_settings()}
             </Link>
           ) : null}
         </div>

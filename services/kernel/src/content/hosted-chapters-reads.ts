@@ -16,9 +16,11 @@ import {
   prepareHostedTargetMetadata,
 } from './hosted-chapters-disclosure.ts';
 import {
+  closeHostedPostConsents,
   discloseHostedBookTargetMetadata,
   prepareHostedBookTargetMetadata,
   readHostedBookTarget,
+  type HostedPostConsents,
 } from './hosted-book-revision-disclosure.ts';
 import type { RevisionDisclosureMembership } from './revision-disclosure.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
@@ -137,12 +139,19 @@ async function prepareCatalogue(
     if (!result.value || result.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
     return { anchor: result.anchor, opening: result.value };
   };
-  // A chapter can be erased after its own guard closes while the opening stays public.
+  const consents: HostedPostConsents = new Map();
+  // Consent can be revoked or a manuscript erased while the opening stays public.
   // Only narrow the already admitted results, in the same snapshot as the final opening check.
-  const finishChapters = async (targets: readonly HostedChapterTarget[]) => {
+  const finishChapters = async (
+    targets: readonly HostedChapterTarget[],
+    verify?: (client: AccessClient) => Promise<void>,
+  ) => {
     const manuscripts = targets.filter((target) => 'documentId' in target);
     const current = new Set<string>();
+    let posts: Awaited<ReturnType<typeof closeHostedPostConsents>>;
     const { anchor } = await finish(async (client) => {
+      await verify?.(client);
+      posts = await closeHostedPostConsents(client, catalogueId, consents);
       if (!manuscripts.length) return;
       const authorId = opening.value?.authorId;
       if (post || !authorId) throw new ContentNotFoundError();
@@ -156,8 +165,9 @@ async function prepareCatalogue(
       for (const key of sources.keys()) current.add(key);
     });
     return {
-      anchor,
-      admits: (target: HostedChapterTarget) => 'postId' in target || current.has(hostedTargetKey(target)),
+      anchors: [...posts!.anchors, anchor],
+      admits: (target: HostedChapterTarget) =>
+        'postId' in target ? !posts.withheld.has(target) : current.has(hostedTargetKey(target)),
     };
   };
   const finishOccurrences = async (items: readonly HostedOccurrenceView[]) => {
@@ -165,7 +175,7 @@ async function prepareCatalogue(
       items.flatMap((item) => (item.availability === 'available' && item.kind === 'chapter' ? [item.target] : [])),
     );
     return {
-      anchor: final.anchor,
+      anchors: final.anchors,
       items: items.map((item) =>
         item.availability === 'available' && item.kind === 'chapter' && !final.admits(item.target)
           ? unavailable(item)
@@ -179,6 +189,7 @@ async function prepareCatalogue(
     epoch: initial.anchor.epoch,
     view,
     finish,
+    consents,
     finishChapters,
     finishOccurrences,
     point: point && { value: point, anchor: selected.anchor },
@@ -420,7 +431,14 @@ export async function resolveHostedOccurrence(
           }
         : null;
     const target = membership
-      ? await readHostedBookTarget(deps, placement.target, membership, context, placement.selectedLanguage)
+      ? await readHostedBookTarget(
+          deps,
+          placement.target,
+          membership,
+          context,
+          placement.selectedLanguage,
+          selected.consents,
+        )
       : await (async () => {
           const guard = await prepareHostedTarget(deps, placement.target, context);
           return (await guard?.final()) ?? null;
@@ -434,11 +452,14 @@ export async function resolveHostedOccurrence(
         sha256: placement.target.sha256,
         authorId: target.authorId,
         licence: target.licence,
+        ...(membership && 'documentId' in placement.target && 'subjectIds' in target && target.subjectIds !== undefined
+          ? { subjectIds: target.subjectIds }
+          : {}),
       };
     }
   }
   const final = await selected.finishOccurrences([occurrence]);
-  anchors.push(final.anchor);
+  anchors.push(...final.anchors);
   occurrence = final.items[0]!;
   const value: HostedResolutionView = {
     ...selected.view,
@@ -510,13 +531,14 @@ export async function resolveHostedOccurrenceMetadata(
             },
             context,
             placement.selectedLanguage,
+            selected.consents,
           )
         : await discloseHostedTargetMetadata(deps, placement.target, context);
     if (!disclosed) occurrence = unavailable(placement);
     else anchors.push(disclosed.anchor);
   }
   const final = await selected.finishOccurrences([occurrence]);
-  anchors.push(final.anchor);
+  anchors.push(...final.anchors);
   occurrence = final.items[0]!;
   return {
     value: { ...selected.view, occurrence },
@@ -626,6 +648,7 @@ async function page(
       context,
       [mapped.anchor],
       input,
+      selected.consents,
     );
     const lastAfter = mapped.value.lastAfter;
     const nextCursor =
@@ -639,7 +662,7 @@ async function page(
           })
         : null;
     const final = await selected.finishOccurrences(disclosed.items);
-    disclosed.anchors.push(final.anchor);
+    disclosed.anchors.push(...final.anchors);
     const value: HostedPageView = { ...selected.view, items: final.items, nextCursor };
     return { value, anchors: disclosed.anchors };
   }
@@ -729,6 +752,7 @@ async function disclosePage(
   context: ReadContext,
   initial: AnchoredPosition[],
   languageQuery: HostedBodyLanguageQuery,
+  consents: HostedPostConsents,
 ) {
   const choices = await boundedReadWindow(placements, HOSTED_PAGE_DISCLOSURE_CONCURRENCY, async (placement) => {
     if (placement.kind !== 'chapter') return placement;
@@ -755,6 +779,7 @@ async function disclosePage(
             },
             context,
             placement.selectedLanguage,
+            consents,
           )
       : undefined,
   );

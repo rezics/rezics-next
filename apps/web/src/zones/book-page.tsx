@@ -25,6 +25,8 @@ import { m } from '../paraglide/messages.js';
 import { bookChapterReader, BookChapterTarget, BookReviewTarget } from './book-targets';
 import { isLocale, type Locale } from '../paraglide/runtime.js';
 import { Check, X } from 'lucide-react';
+import { bookFilterShareHref, BookFilterShare } from './book-filter-share';
+import { BookFeatured } from './book-featured';
 import { bookFeedCaption } from './book-feed-caption';
 import { bookEditorialNames } from './book-editorial-names';
 import { useBookIndex } from './book-index';
@@ -218,6 +220,7 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
   const terms = page.classifications?.filter((term) => term.node === node) ?? [];
   if (!terms.length && !selected.length) return null;
   const atLimit = visit.selection?.filters?.length === MAX_BOOK_FILTERS;
+  const share = bookFilterShareHref(context, node);
   return (
     <div
       id={'book-filters-' + node}
@@ -326,6 +329,7 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
           {m.collection_filter_clear({}, options)}
         </a>
       )}
+      {share && <BookFilterShare key={share} href={share} locale={locale} />}
     </div>
   );
 }
@@ -512,33 +516,49 @@ function BookEditorial(props: Record<string, unknown>) {
         </li>
       );
     }
+    const cover = work && (
+      <CoverCard
+        href={workHref(context, node, work.workId, entry.id)}
+        title={work.title}
+        titleLang={work.lang}
+        cover={{
+          subject: coverSubject(work.workId, work.title, work.summary),
+          cover: coverOf(work.summary),
+          src: coverSrc,
+          suitability: value.reader.suitability,
+          labels: value.labels.cover,
+        }}
+      />
+    );
+    const collectionLink = collectionHref && collectionId && isRecord(collection) && (
+      <a className="font-semibold underline underline-offset-4" href={collectionHref} data-book-target={collectionHref}>
+        {String(collection.title)}
+      </a>
+    );
+    if (props.section === 'featured') {
+      if (!cover) return null;
+      return (
+        <div
+          key={entry.id}
+          data-book-row={entry.id}
+          className="flex min-w-0 flex-wrap items-center gap-5 rounded-xl bg-muted/40 p-4 wrap-anywhere sm:gap-8 sm:p-6"
+        >
+          <div className="mx-auto min-w-0 flex-1 basis-28 max-w-44">{cover}</div>
+          <div className="min-w-0 flex-[3_1_16rem] space-y-4">
+            <p lang={note.lang} className="max-w-prose text-base leading-relaxed sm:text-lg">
+              {note.text}
+            </p>
+            {collectionLink}
+          </div>
+        </div>
+      );
+    }
     return (
       <li key={entry.id} data-book-row={entry.id} className="min-w-0 space-y-3 wrap-anywhere">
-        {work && (
-          <div className="mx-auto max-w-44">
-            <CoverCard
-              href={workHref(context, node, work.workId, entry.id)}
-              title={work.title}
-              titleLang={work.lang}
-              cover={{
-                subject: coverSubject(work.workId, work.title, work.summary),
-                cover: coverOf(work.summary),
-                src: coverSrc,
-                suitability: value.reader.suitability,
-                labels: value.labels.cover,
-              }}
-            />
-          </div>
-        )}
+        {cover && <div className="mx-auto max-w-44">{cover}</div>}
         {collectionHref && collectionId && isRecord(collection) && (
           <>
-            <a
-              className="font-semibold underline underline-offset-4"
-              href={collectionHref}
-              data-book-target={collectionHref}
-            >
-              {String(collection.title)}
-            </a>
+            {collectionLink}
             {!work && typeof collection.description === 'string' && <p className="text-sm">{collection.description}</p>}
             {!work && Array.isArray(collection.occurrences) && (
               <ol className="space-y-2">
@@ -572,13 +592,19 @@ function BookEditorial(props: Record<string, unknown>) {
       </li>
     );
   });
-  if (!cards.some(Boolean)) return null;
+  const visible = cards.filter((card) => card !== null);
+  if (!visible.length) return null;
+  const locale = isLocale(visit.locale) ? visit.locale : 'en';
+  const label = bookEditorialNames[locale][slot.read.section];
+  if (slot.read.section === 'featured') {
+    return <BookFeatured id={node} locale={locale} label={label} cards={visible} />;
+  }
   return (
     <ol
       tabIndex={-1}
       data-book-section={node}
       data-book-editorial={props.section}
-      aria-label={bookEditorialNames[isLocale(visit.locale) ? visit.locale : 'en'][slot.read.section]}
+      aria-label={label}
       className={cn(
         'grid min-w-0 scroll-mt-24 gap-5',
         props.section === 'themed'
@@ -588,7 +614,7 @@ function BookEditorial(props: Record<string, unknown>) {
             : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-5',
       )}
     >
-      {cards}
+      {visible}
     </ol>
   );
 }

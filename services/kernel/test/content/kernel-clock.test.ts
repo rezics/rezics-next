@@ -4,11 +4,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { installResourceRoleCatalogue, resolveResourceRoles } from '../../src/access/resource-roles.ts';
 import { reserveMedia } from '../../src/content/media.ts';
-import { readBoard } from '../../src/content/reads.ts';
+import { readBoard, threadPostsCursorBinding } from '../../src/content/reads.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import type { AccountActor } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { decodeCursor } from '../../src/tokens/cursor.ts';
+import { decodeListCursor } from '../../src/tokens/list-cursor.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 import { capture, checkGrowth, openGrowthDatabase, seed, type Population } from '../support/growth.ts';
 import { productionActions } from '../support/production-actions.ts';
@@ -150,7 +151,7 @@ test('one trusted kernel clock reaches native authoritative revision time and gr
   expect(denied.response.status).toBeGreaterThanOrEqual(400);
 });
 
-test('the same clock issues and expires both signed keyset cursors while real Auth remains valid', async () => {
+test('the same clock issues and expires both post and revision cursors while real Auth remains valid', async () => {
   for (const [path, operation, postId] of [
     [`/v1/threads/${thread.id}/posts`, 'content.posts', null],
     [`/v1/posts/${thread.firstPost.id}/revisions`, 'content.revisions', thread.firstPost.id],
@@ -160,8 +161,13 @@ test('the same clock issues and expires both signed keyset cursors while real Au
     expect(first.response.status).toBe(200);
     const cursor = first.value.next;
     expect(typeof cursor).toBe('string');
-    const binding = { operation, parameters: { threadId: thread.id, postId, viewer: actor.accountId } };
-    expect(decodeCursor(tokens, binding, cursor, at).ok).toBe(true);
+    const decoded =
+      operation === 'content.posts'
+        ? await decodeListCursor(tokens, threadPostsCursorBinding(thread.id, actor), cursor, new Date(at), {
+            profile: 'search',
+          })
+        : decodeCursor(tokens, { operation, parameters: { threadId: thread.id, postId, viewer: actor.accountId } }, cursor, at);
+    expect(decoded.ok).toBe(true);
     expect((await call(app, 'GET', `${path}?limit=1&cursor=${encodeURIComponent(cursor)}`)).response.status).toBe(200);
     now = at + 15 * 60_000 + 1;
     const expired = await call(app, 'GET', `${path}?limit=1&cursor=${encodeURIComponent(cursor)}`, undefined, {

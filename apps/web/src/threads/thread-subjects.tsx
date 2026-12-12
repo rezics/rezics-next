@@ -6,11 +6,25 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { subjectTitle, type ThreadSubject } from './subjects';
 import { subjectHref, subjectViewHref } from '../subject/subject-href';
+import { questionListReturn } from './publication-return';
 
 /** The subjects a thread is attached to, each as its cover frame and title linked to its page. */
-export function ThreadSubjects({ subjects }: { subjects: readonly ThreadSubject[] }) {
+export function ThreadSubjects({
+  subjects,
+  realm,
+  placeReturn,
+}: {
+  subjects: readonly ThreadSubject[];
+  realm?: string | undefined;
+  placeReturn?: string | undefined;
+}) {
   if (subjects.length === 0) return null;
   const locale = getLocale();
+  const listing = questionListReturn(placeReturn, realm, locale);
+  const search = new URLSearchParams({
+    ...(realm ? { realm } : {}),
+    ...(listing ? { placeReturn: listing } : {}),
+  }).toString();
   const titled = subjects.map((subject) => {
     const title = subjectTitle(subject, locale) ?? m.threads_untitled();
     const target = { id: subject.id, label: title };
@@ -18,7 +32,7 @@ export function ThreadSubjects({ subjects }: { subjects: readonly ThreadSubject[
       ...subject,
       title,
       href: subjectHref(target, locale).href,
-      questionsHref: subjectViewHref(target, locale, 'questions'),
+      questionsHref: subjectViewHref(target, locale, 'questions', search),
     };
   });
   const ratio = sharedRatio(titled);

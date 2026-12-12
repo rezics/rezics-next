@@ -10,6 +10,7 @@ import { manuscriptNative } from './manuscript-actions';
 import type { ManuscriptPage, ManuscriptView } from './manuscript-contract';
 import type { ManuscriptBinding } from './manuscript-editor-visit';
 import { useManuscriptImages } from './manuscript-editor-media';
+import { ManuscriptSubjects } from './manuscript-editor-subjects';
 import { ManuscriptComparison } from './manuscript-editor-comparison';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import {
@@ -74,7 +75,18 @@ export function ManuscriptReadOnly({
         <dt>{m.own_drafts_licence({}, options)}</dt>
         <dd>{view.licence}</dd>
         <dt>{m.own_drafts_subjects({}, options)}</dt>
-        <dd>{view.subjectIds.join(', ') || m.studio_book_history_none({}, options)}</dd>
+        <dd className="min-w-0">
+          {view.subjectIds.length ? (
+            <ManuscriptSubjects
+              key={view.revisionId}
+              subjectIds={view.subjectIds}
+              locale={binding.locale}
+              current={current}
+            />
+          ) : (
+            m.studio_book_history_none({}, options)
+          )}
+        </dd>
         <dt>{m.studio_root_append_digest({}, options)}</dt>
         <dd className="break-all">{view.sha256}</dd>
       </dl>

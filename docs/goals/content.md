@@ -47,10 +47,11 @@ publication places, threads, posts, media and Realms.
 - Media reservation, uploader-bound completion, derivative processing, current downloads and bounded collection of
   abandoned objects work across the Kernel and site Worker, preserving reserved, uploaded, available and rejected
   states, same-partition claims, the 24-hour collection boundary and the Sharp width ladder.
-- A creator opens a Realm directly with the Global creation grant and a readable Context. The Realm owns its
-  stable identity, optional claimed address, membership, roles, bans, publication policies, slow mode, watches,
-  Context and subject publication. Publication grants no global subject ownership or rights. A ban denies protected
-  reads immediately while removal continues.
+- A creator with the Global creation grant can open a Realm immediately. Choosing a catalogue at creation
+  or later requires access to the selected [Context](../../services/kernel/src/community/README.md#realm-commands-and-reads).
+  The Realm owns its stable identity, optional address, membership, roles, bans, publication policies, slow
+  mode, watches and local Subject selections. Publication grants no global Subject ownership or rights.
+  A ban denies protected reads immediately while removal continues.
 - Reactions, ranking, Realm rating sorts, subject ratings and reviews expose only eligible aggregates with declared
   freshness. Reports, independent appeals, in-app reply, mention and moderation delivery honor current read access,
   send-time access and preferences.

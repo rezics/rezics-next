@@ -19,6 +19,7 @@ import { ConversationFind, type ConversationFindPage } from './conversation-find
 import { ConversationInspection } from './conversation-presentation';
 import { threadLocation, threadPostsHeadingId } from './thread-href';
 import {
+  conversationBranchRoots,
   conversationDepth,
   conversationRowHidden,
   type ConversationPageModel,
@@ -246,9 +247,18 @@ export function ConversationBranches({
     });
   }
 
+  function setPageBranches(collapsed: ReadonlySet<number>, button: HTMLButtonElement) {
+    if (!ownsVisit()) return;
+    button.focus({ preventScroll: true });
+    setVisit((previous) => (previous.scope === scope ? { ...previous, collapsed, focus: null } : previous));
+  }
+
   const returnPoint = visit.returns.at(-1);
   const openingRow = openingPostId ? model.byId.get(openingPostId) : undefined;
   const readableReplies = current ? model.rows.filter((row) => row.readable && row !== openingRow) : [];
+  const roots = current ? conversationBranchRoots(model, openingRow) : null;
+  const folded =
+    roots !== null && roots.size === visit.collapsed.size && [...roots].every((index) => visit.collapsed.has(index));
   const first = readableReplies[0];
   const last = readableReplies.at(-1);
   const jumpClass =
@@ -277,6 +287,34 @@ export function ConversationBranches({
                 </a>
               ) : null}
             </nav>
+          ) : null}
+          {roots && roots.size > 0 ? (
+            <div className="flex min-w-0 flex-wrap gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className={controlClass}
+                aria-controls={`thread-${thread.id}`}
+                disabled={folded}
+                focusableWhenDisabled
+                onClick={(event) => setPageBranches(roots, event.currentTarget)}
+              >
+                {m.thread_branch_collapse_all()}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className={controlClass}
+                aria-controls={`thread-${thread.id}`}
+                disabled={visit.collapsed.size === 0}
+                focusableWhenDisabled
+                onClick={(event) => setPageBranches(new Set(), event.currentTarget)}
+              >
+                {m.thread_branch_expand_all()}
+              </Button>
+            </div>
           ) : null}
           {first && findPage ? (
             <ConversationFind

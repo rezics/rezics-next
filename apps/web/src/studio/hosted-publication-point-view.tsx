@@ -9,9 +9,11 @@ import {
   type HostedPublicationPointVisit,
   type PublicationPointAnchor,
 } from './hosted-publication-point';
+import { HostedPublicationPointComparison } from './hosted-publication-point-comparison';
+import type { readPublicPointPin } from './hosted-publication-point-public';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { HostedReleaseReaderLink } from './hosted-release-reader-link-action';
-import { HostedSourceConsentView } from './hosted-source-consent-view';
+import { HostedSourceConsentView, usePointDeparture } from './hosted-source-consent-view';
 import './studio.css';
 
 function Anchor({ anchor, empty, locale }: { anchor: PublicationPointAnchor | null; empty: string; locale: Locale }) {
@@ -166,16 +168,22 @@ export function HostedPublicationPointView({
   locale,
   onBack,
   preparationHref,
+  readPublicPin,
 }: {
   visit: HostedPublicationPointVisit;
   locale: Locale;
   onBack?: () => void;
   preparationHref?: string;
+  readPublicPin?: typeof readPublicPointPin;
 }) {
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const feedback = useRef<HTMLHeadingElement>(null);
   const options = { locale };
   const phase = state.kind === 'active' ? state.phase : 'ended';
+  const { permissionPending, requestNavigation } = usePointDeparture(visit.sourceConsent, locale, () => {
+    const current = visit.snapshot();
+    return current.kind === 'active' && (current.phase === 'submitting' || current.phase === 'uncertain');
+  });
   useEffect(() => {
     if (visit.isCurrent() && ['review', 'stale', 'rejected', 'uncertain', 'acknowledged'].includes(phase))
       feedback.current?.focus();
@@ -201,7 +209,7 @@ export function HostedPublicationPointView({
               type="button"
               variant="outline"
               disabled={phase === 'submitting' || phase === 'uncertain'}
-              onClick={onBack}
+              onClick={() => requestNavigation(onBack)}
             >
               {m.studio_point_back_draft({}, options)}
             </Button>
@@ -256,6 +264,28 @@ export function HostedPublicationPointView({
               : m.studio_point_ancestor_help({}, options)}
           </p>
           <Anchor locale={locale} anchor={state.chapter} empty={m.studio_point_choose_chapter({}, options)} />
+          {readPublicPin &&
+          visit.canEdit() &&
+          state.owner.publicationId &&
+          state.chapter?.item.kind === 'chapter' &&
+          state.chapter.observation === state.observation &&
+          state.chapter.revisionId === state.owner.headRevisionId ? (
+            <HostedPublicationPointComparison
+              key={JSON.stringify([
+                state.owner.catalogueId,
+                state.owner.publicationId,
+                state.observation,
+                state.chapter.revisionId,
+                state.chapter.item.occurrenceId,
+              ])}
+              visit={visit}
+              catalogueId={state.owner.catalogueId}
+              releaseRevisionId={state.owner.publicationId}
+              chapter={state.chapter.item}
+              read={readPublicPin}
+              locale={locale}
+            />
+          ) : null}
           {state.operation === 'replace' ? (
             <>
               <Anchor locale={locale} anchor={state.replacement} empty={m.studio_point_choose_public({}, options)} />
@@ -457,12 +487,12 @@ export function HostedPublicationPointView({
               </Button>
             ) : null}
             {phase === 'review' || phase === 'uncertain' ? (
-              <Button type="button" onClick={() => void visit.submit()}>
+              <Button type="button" disabled={permissionPending} onClick={() => void visit.submit()}>
                 {phase === 'uncertain' ? m.studio_draft_point_replay({}, options) : m.studio_point_confirm({}, options)}
               </Button>
             ) : null}
             {phase === 'review' ? (
-              <Button type="button" variant="outline" onClick={visit.cancelReview}>
+              <Button type="button" variant="outline" disabled={permissionPending} onClick={visit.cancelReview}>
                 {m.studio_draft_point_edit({}, options)}
               </Button>
             ) : null}

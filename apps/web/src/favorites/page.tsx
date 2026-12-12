@@ -2,7 +2,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useBlocker, useRouter, useRouterState } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { RouteState } from '../shell/route-state';
@@ -106,6 +106,10 @@ function CurrentFavoritesPage({ reader, address, change }: FavoritesNavigation &
   // A transient list failure pauses recovery without retiring the same visit's command key.
   const manual = canUpdate && sort === 'manual' && result?.kind !== 'closed' && result?.kind !== 'missing';
   const moveVisit = useMemo(() => (manual ? {} : undefined), [manual, reader, historyKey, cursor]);
+  const linkVisit = useCallback(
+    () => reader.current() && router.history.location.state.__TSR_key === historyKey,
+    [reader, router, historyKey, sort, cursor],
+  );
   const command = useFavoriteCommand(
     reader,
     ({ kind }) => !!page && !query.isError && !query.isPlaceholderData && (kind === 'remove' ? canRemove : canUpdate),
@@ -131,6 +135,7 @@ function CurrentFavoritesPage({ reader, address, change }: FavoritesNavigation &
 
   return (
     <FavoritesList
+      linkVisit={page && !unavailable && !query.isPlaceholderData ? linkVisit : undefined}
       recovery={recovery}
       refresh={() => void query.refetch()}
       initialFilters={arrival?.filters}

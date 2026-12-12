@@ -509,10 +509,13 @@ export class HostedPublicationPointVisit {
       error: null,
     });
   };
-  cancelReview = () => this.edit((state) => state);
+  cancelReview = () => {
+    if (!this.sourceConsent?.hasPendingCommand()) this.edit((state) => state);
+  };
   submit = async () => {
     if (
       !this.current() ||
+      this.sourceConsent?.hasPendingCommand() ||
       this.state.kind !== 'active' ||
       !['review', 'uncertain'].includes(this.state.phase) ||
       !this.state.intent

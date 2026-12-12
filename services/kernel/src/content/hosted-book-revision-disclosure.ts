@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 import { serializeDocument } from '@rezics/document';
+import type { AccessClient } from '../request/access.ts';
+import { routeOf } from '../route/route.ts';
 import { ContentNotFoundError } from './commands.ts';
+import { readContentAnchors } from './partition-anchors.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import {
   observeIssuedRevisionDisclosure,
@@ -26,7 +29,41 @@ export type HostedBookTargetDocument = Readonly<{
   canonicalBytes: string;
   authorId: string;
   licence: string;
+  subjectIds?: string[];
 }>;
+
+// Retain only successful scoped reads. A language preference probe or an
+// independently readable Post never makes the result depend on a consent.
+export type HostedPostConsents = Map<HostedPostTarget, { disclosureId: string; anchor: AnchoredPosition }>;
+
+/** Recheck the immutable disclosure IDs in the catalogue's closing snapshot.
+ * Revoking and issuing again cannot replace a selected occurrence's proof. */
+export async function closeHostedPostConsents(
+  client: AccessClient,
+  catalogueId: string,
+  consents: HostedPostConsents,
+) {
+  const withheld = new Set<HostedPostTarget>();
+  const anchors: AnchoredPosition[] = [];
+  if (!consents.size) return { withheld, anchors };
+  const entries = [...consents.values()];
+  const homes = await readContentAnchors(client, [...new Set(entries.map(({ anchor }) => anchor.partition.partitionNo))]);
+  const current = await client.query<{ disclosure_id: string }>(
+    `SELECT d.disclosure_id
+       FROM unnest($1::integer[], $2::uuid[]) AS selected(route, disclosure_id)
+       JOIN content.revision_disclosure d USING (route, disclosure_id)
+      WHERE d.catalogue_id = $3 AND d.revoked_at IS NULL`,
+    [entries.map(({ disclosureId }) => routeOf(disclosureId)), entries.map(({ disclosureId }) => disclosureId), catalogueId],
+  );
+  const issued = new Set(current.rows.map((row) => row.disclosure_id));
+  for (const [target, { anchor, disclosureId }] of consents) {
+    if (homes.get(anchor.partition.partitionNo)?.epoch !== anchor.epoch || !issued.has(disclosureId))
+      withheld.add(target);
+  }
+  for (const partition of homes.values())
+    anchors.push({ partition, epoch: partition.epoch, position: partition.position });
+  return { withheld, anchors };
+}
 
 function metadataMatches(value: NativePostMetadata | null, target: HostedPostTarget): value is NativePostMetadata {
   return (
@@ -62,12 +99,13 @@ export async function discloseHostedBookTargetMetadata(
   membership: RevisionDisclosureMembership,
   context: ReadContext,
   language: string | null = null,
+  consents?: HostedPostConsents,
 ) {
   if ('postId' in target) {
     const ordinary = await prepareHostedTargetMetadata(deps, target, context);
     if (ordinary) return await ordinary.final();
   }
-  const scoped = await prepareHostedBookTargetMetadata(deps, target, membership, context, language);
+  const scoped = await prepareHostedBookTargetMetadata(deps, target, membership, context, language, consents);
   return (await scoped?.final()) ?? null;
 }
 
@@ -79,6 +117,7 @@ export async function prepareHostedBookTargetMetadata(
   membership: RevisionDisclosureMembership,
   context: ReadContext,
   language: string | null = null,
+  consents?: HostedPostConsents,
 ) {
   if ('documentId' in target) return prepareManuscriptTarget(deps, target, context, false, { membership, language });
   const gate = await issuedGate(deps, target, membership, context);
@@ -96,6 +135,7 @@ export async function prepareHostedBookTargetMetadata(
         try {
           const disclosed = await retained();
           if (!metadataMatches(disclosed.value, target) || disclosed.value.documentKind !== 'opening') return null;
+          consents?.set(target, { disclosureId: gate.observation.disclosureId, anchor: disclosed.anchor });
           return { anchor: disclosed.anchor };
         } catch (error) {
           if (error instanceof ContentNotFoundError || error instanceof ReadNotFoundError) return null;
@@ -117,6 +157,7 @@ export async function readHostedBookTarget(
   membership: RevisionDisclosureMembership,
   context: ReadContext,
   language: string | null = null,
+  consents?: HostedPostConsents,
 ): Promise<HostedBookTargetDocument | null> {
   const prepared =
     'documentId' in target
@@ -144,6 +185,7 @@ export async function readHostedBookTarget(
     const bytes = Buffer.from(serializeDocument(post.body), 'utf8');
     if (bytes.length > MAX_DOCUMENT_BYTES || createHash('sha256').update(bytes).digest('hex') !== target.sha256)
       return null;
+    consents?.set(target, { disclosureId: gate.observation.disclosureId, anchor: disclosed.anchor });
     return {
       anchor: disclosed.anchor,
       canonicalBytes: bytes.toString('base64'),

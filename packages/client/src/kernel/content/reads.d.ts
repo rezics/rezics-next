@@ -10,7 +10,7 @@ import type { DurableOperationAnchor, InitiatorRestorer } from '../access/conten
 import { type Partition } from '../partition/partition.ts';
 import type { Access, AccessClient, Actor, ReadDecisions, Resource } from '../request/access.ts';
 import { type ContentPostBenefit } from '../access/authenticated-benefit.ts';
-import { type CursorBinding } from '../tokens/cursor.ts';
+import { type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { Anchored, AnchoredPosition, BoardId, BoardRecord as BoardView, ErasedPlaceholder, ItemView as StoredItemView, Page, PostId, ReadContext, RevisionId, RevisionView as StoredRevisionView, ThreadId, ThreadView as StoredThreadView, Visibility } from './model.ts';
 import { REACTION_KINDS } from './events.ts';
@@ -174,6 +174,10 @@ type Row = {
     revision_restriction: 'public' | 'hard' | null;
     revision_restriction_decision_id: string | null;
     matches?: boolean | null;
+};
+type Key = {
+    at: string;
+    id: string;
 };
 export declare function contentSourceWitness(value: PostEntry | ThreadView): string | undefined;
 export declare function threadPostSelectionWitness(page: Page<PostEntry>): string | undefined;
@@ -383,8 +387,8 @@ export declare function prepareDiscussionAnswerChange(dependencies: Pick<Content
     mayChange(client: AccessClient, time?: AuthoritativeTime): Promise<boolean>;
     replyCheck: ((client: AccessClient, time?: AuthoritativeTime) => Promise<boolean>) | null;
 }>;
-/** The post locator and reply page sign the same viewer-scoped cursor. */
-export declare function threadPostsCursorBinding(threadId: string, actor: Actor): CursorBinding;
+export declare function encodeThreadPostsCursor(dependencies: Pick<ContentReadDependencies, 'tokens' | 'clock'>, binding: ListCursorBinding, epoch: number, key: Key): Promise<string>;
+export declare function threadPostsCursorBinding(threadId: string, actor: Actor): ListCursorBinding;
 type PostPageEnrichment = (entries: readonly PostEntry[]) => Promise<void>;
 /** The enclosing reading page and its exact raw interval can use one
  * authorized root. Only a closure bound to this actor, thread and cursor

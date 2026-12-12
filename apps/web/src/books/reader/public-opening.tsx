@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -9,11 +10,20 @@ import { readerSessionSource, useReaderVisit } from '../../reader/lifetime';
 import { AnonymousSessionContext, sessionQuery, useSession } from '../../session/query';
 import { NativeDocumentImage } from '../../threads/document-media-image';
 import { hostedBookHref } from './address';
+import { followOpeningReturn } from './chapter-return';
+import type { BookCatalogueReturn } from './catalogue-navigation';
 import type { HostedBookViewer } from './native-read';
 import { OpeningContents } from './opening-contents';
 import { OpeningActions } from './reading-actions';
-import { OpeningSubjects } from './opening-subjects';
+import { BookSubjects } from './book-subjects';
 import { readPublicBookOpening, type PublicBookOpeningResult } from './public-opening-read';
+
+export type OpeningOrigin = {
+  generation: number;
+  chooser: BookCatalogueReturn | null;
+  chapterHref: string | undefined;
+  contentsHref: (release: string) => string;
+};
 
 type OpeningProps = { catalogueId: string; expectedRevisionId?: string | undefined; locale: Locale };
 
@@ -23,7 +33,8 @@ function OpeningRead({
   locale,
   viewer,
   isCurrent,
-}: OpeningProps & { viewer: HostedBookViewer; isCurrent: () => boolean }) {
+  origin,
+}: OpeningProps & { viewer: HostedBookViewer; isCurrent: () => boolean; origin: OpeningOrigin | undefined }) {
   const options = { locale };
   const [result, setResult] = useState<PublicBookOpeningResult>();
   const [attempt, setAttempt] = useState(0);
@@ -123,6 +134,7 @@ function OpeningRead({
         )}
       />
       <OpeningContents
+        hrefForRelease={origin?.contentsHref}
         catalogueId={catalogueId}
         revisionId={opening.revisionId}
         viewer={viewer}
@@ -130,14 +142,20 @@ function OpeningRead({
         isCurrent={isCurrent}
       />
       {opening.subjectIds.length ? (
-        <OpeningSubjects subjectIds={opening.subjectIds} locale={locale} isCurrent={isCurrent} />
+        <BookSubjects subjectIds={opening.subjectIds} locale={locale} isCurrent={isCurrent} />
       ) : null}
     </article>
   );
 }
 
 /** The published opening can precede every chapter. Keep its body out of the route loader and its cache. */
-export function PublicBookOpening({ catalogueId, expectedRevisionId, locale }: OpeningProps) {
+export function PublicBookOpening({
+  catalogueId,
+  expectedRevisionId,
+  locale,
+  origin,
+}: OpeningProps & { origin?: OpeningOrigin | undefined }) {
+  const router = useRouter({ warn: false });
   const client = useQueryClient();
   const session = readerSessionSource(client);
   const anonymous = useContext(AnonymousSessionContext);
@@ -170,15 +188,29 @@ export function PublicBookOpening({ catalogueId, expectedRevisionId, locale }: O
     (browser.state === 'signed-out' && observed?.state === 'signed-out') ||
     (browser.state === 'signed-in' && !!subject && browser.subject === subject);
   if (!isCurrent()) return null;
+  const fromBook = ready && !restore && !expectedRevisionId && origin?.generation === generation ? origin : undefined;
+  const backClass = 'inline-flex min-h-11 w-fit items-center gap-2 text-sm text-muted-foreground hover:underline';
   return (
     <section className="mx-auto grid max-w-3xl gap-5 px-4 py-8" lang={locale} data-slot="hosted-book-opening">
-      <a
-        href={localizeHref('/books', { locale })}
-        className="inline-flex min-h-11 w-fit items-center gap-2 text-sm text-muted-foreground hover:underline"
-      >
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        {m.books_catalogue_title({}, { locale })}
-      </a>
+      <div className="flex flex-wrap items-center gap-x-5">
+        {fromBook?.chapterHref ? (
+          <a
+            href={fromBook.chapterHref}
+            className={backClass}
+            onClick={(event) => {
+              if (!isCurrent()) event.preventDefault();
+              else followOpeningReturn(router, event);
+            }}
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            {m.book_reader_return_chapter({}, { locale })}
+          </a>
+        ) : null}
+        <a href={localizeHref('/books', { locale })} className={backClass}>
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          {m.books_catalogue_title({}, { locale })}
+        </a>
+      </div>
       {unavailable ? (
         <div className="grid justify-items-start gap-3">
           <p role="alert">{m.book_reader_unavailable({}, { locale })}</p>
@@ -195,6 +227,7 @@ export function PublicBookOpening({ catalogueId, expectedRevisionId, locale }: O
       ) : ready ? (
         <OpeningRead
           key={scope}
+          origin={fromBook}
           catalogueId={catalogueId}
           expectedRevisionId={expectedRevisionId}
           locale={locale}

@@ -10,6 +10,20 @@ without runtime observations, traffic estimates or release claims. "Missing" mea
 the named end-to-end operation in those surfaces. Later work may supersede a finding. The proposals
 do not open a gate, change notification defaults or authorize publication.
 
+## What changed after the survey
+
+A second source read through `49adb49759bd4` found the following changes. The remaining work below
+requires distinct product or data decisions. The original observations are retained for comparison.
+This records source coverage only. No release or runtime acceptance is implied.
+
+| Task | Now connected | Still open |
+| --- | --- | --- |
+| Find or ask a question | Global and Realm [filters](../../apps/web/src/threads/discussion-filters.tsx) combine opening text, activity order, question kind and supported status. [Ask](../../apps/web/src/threads/discussion-question-entry.tsx) keeps the originating list through Subject Questions. Authors can compare a small public sample locally and save a private opening. | Full reply search, canonical duplicates, reopening and answer policies for additional places. |
+| Return to a discussion | [Saved discussions](../../apps/web/src/threads/saved-discussions.tsx) span publication places. Readers can search the loaded page, collapse branches, locate the final reply window and copy an accepted revision. | First unread across devices requires a separate record. The last window can be sparse after disclosure. |
+| Control replies and follow-up | Place and thread watches, single-conversation Inbox mute, filtered batch unwatch and [selected favorite links](../../apps/web/src/favorites/selected-links.tsx) have separate controls. | Private multi-community feeds and reposting with independent distribution. Account mute and block remain deferred. |
+| Run a reading group | Managers can [prepare repeated dates](../../apps/web/src/community/reading-schedule-repeat.tsx) in one editable schedule. Readers can select meetings and [download a calendar](../../apps/web/src/community/reading-schedule-copy-calendar.ts). | Automatic recurring posts, invitations and per-publication chapter alerts require their own lifecycle. |
+| Check a source | Subject changes, candidate evidence and Context returns help trace catalogue corrections. A reader can [compare public text](../../apps/web/src/knowledge/public-comparison.tsx) while keeping the original citation. An author can return to the precise Post grant and revoke it. | A cross-entry editorial watchlist with explicit review acknowledgements and an independent dispute history. |
+
 ## First address the disconnected operations
 
 A book club asks which edition corrected a translation. Someone else has already asked, a reader

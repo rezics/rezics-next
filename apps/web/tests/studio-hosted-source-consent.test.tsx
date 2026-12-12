@@ -95,6 +95,33 @@ function consentFixture() {
   return { ...s, native, visit };
 }
 
+test('an author can recover and revoke the exact permission in a later visit without issuing it again', async () => {
+  const { source } = session();
+  const write = mock(answer);
+  const lookup = mock(async () =>
+    ok({ state: 'issued' as const, catalogueId: receipt.catalogueId, disclosureId: receipt.disclosureId }),
+  );
+  const visit = new HostedSourceConsentVisit({
+    source,
+    viewer: owner.viewer,
+    csrfToken: 'current-csrf',
+    isCurrent: () => true,
+    native: Object.assign(write, { lookup }),
+  });
+  visit.select({ catalogueId: receipt.catalogueId, target });
+  expect(lookup).not.toHaveBeenCalled();
+  await visit.lookup();
+  expect(visit.snapshot()).toMatchObject({ phase: 'issued', operation: 'lookup' });
+  expect(write).not.toHaveBeenCalled();
+  await visit.revoke();
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(write.mock.calls[0]?.[0]).toMatchObject({
+    kind: 'revoke',
+    body: { catalogueId: receipt.catalogueId, target, disclosureId: receipt.disclosureId },
+  });
+  visit.dispose();
+});
+
 function pointFixture() {
   const s = session();
   const chapter = {
@@ -134,6 +161,34 @@ function pointFixture() {
   });
   return { ...s, visit, consent, publish, chapter };
 }
+
+test('an interrupted permission write keeps the reviewed chapter available for exact retry before publication', async () => {
+  const f = pointFixture();
+  try {
+    await f.visit.refresh();
+    f.visit.observeDraft(f.chapter.occurrenceId);
+    await f.visit.readVersion();
+    f.visit.review();
+    f.consent.mockImplementationOnce(async () => {
+      throw new Error('Lost permission reply');
+    });
+    const consent = f.visit.sourceConsent!;
+    await consent.issue();
+    expect(consent.hasPendingCommand()).toBe(true);
+    f.visit.cancelReview();
+    await f.visit.submit();
+    expect(f.visit.snapshot()).toMatchObject({ phase: 'review' });
+    expect(f.publish.mock.calls).toHaveLength(0);
+    await consent.replay();
+    expect(f.consent.mock.calls[1]![0]).toBe(f.consent.mock.calls[0]![0]);
+    expect(consent.hasPendingCommand()).toBe(false);
+    expect(f.publish.mock.calls).toHaveLength(0);
+    await f.visit.submit();
+    expect(f.publish.mock.calls).toHaveLength(1);
+  } finally {
+    f.visit.dispose();
+  }
+});
 
 // Mounted flow pins explicit user actions and leaves publication independently callable after source denial.
 test('point review makes no consent request; issue and exact revoke never publish, and native denial leaves Book admission independent', async () => {
