@@ -5,6 +5,7 @@ import { renderToString } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
 import { summaryReadingFragment } from '../src/features/pages/subject-visit-navigation';
+import { m } from '../src/paraglide/messages.js';
 import type { SourcesResult } from '../src/features/catalogue/subject-sources';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -87,7 +88,7 @@ test('selected values remain useful without citations or optional metadata, with
   const html = render({ kind: 'ready', page });
   expect(html).toContain('9780156012195');
   expect(html).toContain('No citations were supplied for this selected value.');
-  expect(html).toContain('Provider name, URL, licence and attribution metadata are unavailable.');
+  expect(html).toContain(m.sources_metadata_unavailable({}, { locale: 'en' }));
   expect(html).not.toContain('Wikidata contributors');
   const partial = catalogueSourcesFixture('partial-metadata');
   partial.read.summary = null;
