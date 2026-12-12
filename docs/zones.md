@@ -183,6 +183,13 @@ that changes to a public or unlisted Zone become visible immediately. Publish ch
 returning to private uses that same command. Editing a Zone or changing its visibility never publishes,
 grants access to or changes a mounted Collection.
 
+The configuration editor offers Open and Copy only for a selected path present in the saved configuration.
+A new or renamed path has no reader link until saved. Inline preview requires a clean draft and the same
+Zone, revision and route. Its list details pair each active TypeList or Members block with its planned
+read key and filter, separately from Zone-wide filters. A shared read can supply several editable blocks.
+Returning selects the block by ID in the current page or restores the originating control. Draft content,
+editor selection and preview responses stay out of the reader link.
+
 Configured-route preview and eligible-subject navigation use the existing two page target kinds. Subject
 pages inherit the active common type/base/generic profile; there is no per-Zone subject-template editor.
 Code-owned list descriptors inherit the Zone's source restriction, including their default filters and
