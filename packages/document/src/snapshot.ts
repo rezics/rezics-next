@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { mapDefinition } from './subject-maps.ts';
 import { boardDefinition, subjectDefinition, subjectExtension, previewUploads } from './subject-boards.ts';
 import canonicalize from 'canonicalize';
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
@@ -113,7 +114,9 @@ function blockIds(block: DocumentNode): string[] | null {
   const ids: string[] = [];
   const visit = (node: DocumentNode): boolean => {
     if (
-      (node.attrs?.definition === boardDefinition || node.attrs?.definition === subjectDefinition) &&
+      (node.attrs?.definition === mapDefinition ||
+        node.attrs?.definition === boardDefinition ||
+        node.attrs?.definition === subjectDefinition) &&
       node.attrs.version === '1' &&
       !subjectExtension(node)
     )

@@ -40,6 +40,8 @@ the exchange understandable as new replies arrive.
 They choose characters from a game, give two forms of a character different pictures, and move them between
 tiers. A reader can rank the same cast in a reply, compare their placements or save a blank template for later.
 
+**Explore a story.** A book club draws the night train route on an [interactive map](../apps/web/src/threads/subject-boards/maps.md) in a Post. A reader finds Mira at the station, opens her encyclopedia entry and leaves the ending hidden.
+
 **Run a community.** The workshop has a **Realm**, a community with its own home, membership, and
 rules. Organizers decide who may join. Moderators review reports and handle appeals. Following the
 workshop alone gives no access to members-only discussions. The organizer can open the workshop
