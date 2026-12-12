@@ -716,6 +716,45 @@ test('signed-in page and bounded personal data compose, including a null-CSRF re
   }
 });
 
+test('a member continues with their current cursor after the public page is replaced', async () => {
+  const { authoredReadingPage } = await import('../src/kernel/fake/thread-reading-page');
+  const threadId = id(835);
+  const session = deferred<Session>();
+  const page = await mountRoute({ threadId, session: session.promise });
+  const next = () => page.host.querySelector<HTMLAnchorElement>('a[href*="cursor="]');
+  try {
+    const publicPage = pageFor(threadId);
+    publicPage.composed = authoredReadingPage(publicPage.thread);
+    publicPage.posts.next = 'public-window';
+    await page.settlePage(0, publicPage);
+    expect(next()?.getAttribute('href')).toContain('?cursor=public-window');
+
+    await act(async () => session.resolve(signedIn()));
+    await until(() => pageReads.length === 2, 'the current account request');
+    expect(next()).toBeNull();
+    const memberPage = pageFor(threadId, { privateRead: true });
+    memberPage.posts.next = 'private+/window=';
+    memberPage.composed = authoredReadingPage(memberPage.thread);
+    memberPage.composed.viewer = { kind: 'account', id: viewerId };
+    await page.settlePage(1, memberPage);
+    await until(() => personalReads.length === 1, 'the current account to connect');
+    await page.settlePersonal(0, personalFor(threadId, id(41)));
+    const link = next();
+    const href = link?.getAttribute('href');
+    expect(href).toBe(`/en/threads/${threadId}/${slug}?cursor=private%2B%2Fwindow%3D`);
+    const navigate = spyOn(page.router, 'navigate').mockImplementation(async () => {});
+    try {
+      await act(async () => link!.click());
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith({ href });
+    } finally {
+      navigate.mockRestore();
+    }
+  } finally {
+    await page.dispose();
+  }
+});
+
 test('a public thread rereads reply advice for the signed-in browser viewer', async () => {
   const { authoredReadingPage } = await import('../src/kernel/fake/thread-reading-page');
   const threadId = id(125);
@@ -1928,6 +1967,7 @@ test('cursor and locale changes retire the original mounted route before its old
     expect(pageReads[1]!.data).toEqual({
       id: threadId,
       cursor: 'next-cursor',
+      expectedSlug: slug,
       credentialMode: 'session',
     });
     expectPrivatePageHidden(page.host);

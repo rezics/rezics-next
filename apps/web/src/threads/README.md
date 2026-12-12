@@ -772,6 +772,13 @@ uses the same title check. Both paths validate the returned Thread, target and v
 reading the publication context. An explicit cursor still requires a title check before consuming the cursor, so a
 renamed discussion keeps its redirect even if the former page has expired.
 
+The post continuation is signed for the reader, client and authentication epoch. Keep a public continuation
+in ordinary anonymous HTML. When the current browser reader becomes known, wait for that reader's admitted
+page before offering Next. Ordinary activation of a member continuation uses the existing router and page
+loader so the public server render does not consume an account cursor. Preserve modified clicks and the
+address, explicit invalid-cursor recovery and the original title check. Retiring an initial private read
+before its first result must leave a closed read state without mounting an empty page.
+
 The opening identity, bounded native reply order and opaque continuation stay intact. The composed author map contains
 only identities disclosed by available posts; unavailable authors remain unknown without a second account batch.
 Erased and withheld rows gain no author, date or document fields. Board/Realm context and unrelated editor adapters

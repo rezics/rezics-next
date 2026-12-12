@@ -675,6 +675,9 @@ export function ThreadPage() {
             pageCurrent={!currentPageUnavailable}
             pageCallbackRevision={callbackRevision}
             isPageCallbackCurrent={isCallbackCurrent}
+            onNextPage={(href) => {
+              void router.navigate({ href });
+            }}
             returnTo={returnTo}
             renderHeader={(title, visiblePage) => (
               <ThreadReadingHeader
