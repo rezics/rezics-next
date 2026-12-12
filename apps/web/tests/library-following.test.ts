@@ -55,12 +55,13 @@ function pageRequest(path: string, method = 'GET', unsafe = false): Request {
 }
 
 test('Following reads only each requested FULL page and maps embedded targets without exposing totals', async () => {
-  const requests: { method: string; path: string; cursor: string | null }[] = [];
+  const realmId = '0192f3a0-6c1e-7b2a-9d4e-000000000099';
+  const requests: URL[] = [];
   const client = createKernelClient('https://kernel.example.test', {
     fetch: (async (input, init) => {
       const request = new Request(input, init);
       const url = new URL(request.url);
-      requests.push({ method: request.method, path: url.pathname, cursor: url.searchParams.get('cursor') });
+      requests.push(url);
       expect(url.pathname).toBe('/v1/follows');
       expect(request.method).toBe('GET');
       expect(request.headers.get('authorization')).toBe('Bearer alice-page-token');
@@ -101,17 +102,17 @@ test('Following reads only each requested FULL page and maps embedded targets wi
       return Response.json({
         follows: [
           {
-            targetId: 'space-1',
-            targetType: 'space',
+            targetId: realmId,
+            targetType: 'realm',
             state: 'following',
             reason: 'membership',
             updatedAt: stamp,
-            target: { id: 'space-1', type: 'space', label: 'Embedded space title' },
-            destination: { kind: 'space', spaceId: 'space-1', address: 'quiet / reading' },
+            target: { id: realmId, type: 'realm', label: 'Reading club' },
+            destination: { kind: 'realm', realmId, address: 'reading-club' },
             actions: {
               status: 'available',
               resourceType: 'community.realm',
-              resourceId: 'realm-1',
+              resourceId: realmId,
               viewerActions: [{ action: 'realm:join', operations: ['realm.join', 'realm.leave'] }],
             },
           },
@@ -144,24 +145,31 @@ test('Following reads only each requested FULL page and maps embedded targets wi
     cursor: first.next ?? undefined,
   });
   expect(second.signedIn).toBe(true);
-  expect(second.follows.map(({ targetId, targetType }) => [targetId, targetType])).toEqual([
-    ['space-1', 'space'],
-    ['erased-subject', 'subject'],
+  const { prepareFollowing } = await import('../src/library/following-reading/presentation');
+  const { rows } = prepareFollowing(second, 'en');
+  expect(rows).toMatchObject([
+    {
+      follow: {
+        targetId: realmId,
+        targetType: 'realm',
+        reason: 'membership',
+        actions: {
+          status: 'available',
+          resourceType: 'community.realm',
+          resourceId: realmId,
+          viewerActions: [{ action: 'realm:join', operations: ['realm.join', 'realm.leave'] }],
+        },
+      },
+      title: { text: 'Reading club' },
+      destination: { kind: 'realm', href: '/en/realms/by-address/reading-club' },
+    },
+    {
+      follow: { targetId: 'erased-subject', targetType: 'subject', target: null, state: 'following' },
+      destination: null,
+    },
   ]);
-  expect(second.follows[0]?.target?.label).toBe('Embedded space title');
-  expect(second.follows[0]?.destination).toEqual({ kind: 'space', spaceId: 'space-1', address: 'quiet / reading' });
-  expect(second.follows[0]?.actions).toEqual({
-    status: 'available',
-    resourceType: 'community.realm',
-    resourceId: 'realm-1',
-    viewerActions: [{ action: 'realm:join', operations: ['realm.join', 'realm.leave'] }],
-  });
-  expect(second.follows[1]?.target).toBeNull();
   expect(second.next).toBeNull();
-  expect(requests).toEqual([
-    { method: 'GET', path: '/v1/follows', cursor: null },
-    { method: 'GET', path: '/v1/follows', cursor: 'cursor-page-two' },
-  ]);
+  expect(requests.map((url) => url.searchParams.get('cursor'))).toEqual([null, 'cursor-page-two']);
   expect([...first.follows, ...second.follows].every((follow) => !('followerCount' in follow))).toBe(true);
 });
 
@@ -333,12 +341,12 @@ test('Following management has a genuine discovery destination after the last un
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  const row = () => host.querySelector('[data-slot="list-row"]');
+  const row = () => host.querySelector(`[data-follow-target="${follow.targetId}"]`);
   const empty = () => host.querySelector<HTMLElement>('[data-slot="empty-state"]');
   const discovery = () => within(empty()!).getByRole('link', { name: m.search_heading() });
-  const more = () =>
-    [...host.querySelectorAll<HTMLAnchorElement>('a')].find((link) => link.textContent === m.library_collection_more());
-  const followButton = () => host.querySelector<HTMLButtonElement>('[data-slot="follow-control"] button');
+  const more = () => within(host).getByRole<HTMLAnchorElement>('link', { name: m.library_collection_more() });
+  const followButton = () =>
+    within(host).queryByRole<HTMLButtonElement>('button', { name: m.library_follow_more_actions({ title: 'Kokoro' }) });
   const settle = () =>
     act(async () => {
       await new Promise((resolve) => window.setTimeout(resolve, 20));
@@ -350,9 +358,7 @@ test('Following management has a genuine discovery destination after the last un
   };
   const remove = async () => {
     await awaitFollowAction();
-    const trigger = within(host).getByRole('button', { name: m.library_follow_more_actions({ title: 'Kokoro' }) });
-    expect(trigger).toBe(followButton());
-    await act(async () => user.click(trigger));
+    await act(async () => user.click(followButton()!));
     const action = await within(document.body).findByRole('menuitem', { name: m.library_follow_unfollow() });
     await act(async () => user.click(action));
     await settle();
@@ -388,9 +394,9 @@ test('Following management has a genuine discovery destination after the last un
     expect(empty()).toBeNull();
     await act(async () => showAddressRejected(true));
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(m.library_directory_address_invalid());
-    expect(host.querySelector<HTMLAnchorElement>('a[href="/en/library/following"]')?.textContent).toBe(
-      m.library_directory_address_first_page(),
-    );
+    expect(
+      within(host).getByRole('link', { name: m.library_directory_address_first_page() }).getAttribute('href'),
+    ).toBe('/en/library/following');
     expect(row()).toBeNull();
     expect(host.textContent).not.toContain('Kokoro');
     await act(async () => showAddressRejected(false));
@@ -427,8 +433,7 @@ test('Following management has a genuine discovery destination after the last un
     expect(host.textContent).toContain(m.library_follow_removed());
     expect(empty()?.textContent).toContain(m.library_following_page_empty());
     expect(discovery()?.getAttribute('href')).toBe('/en/search');
-    expect(discovery()?.textContent).toBe(m.search_heading());
-    expect(new URL(more()!.href).searchParams.get('cursor')).toBe('opaque-next');
+    expect(new URL(more().href).searchParams.get('cursor')).toBe('opaque-next');
     const deletes = requests.filter((request) => request.method === 'DELETE');
     expect(deletes).toHaveLength(5);
     expect(
@@ -446,7 +451,7 @@ test('Following management has a genuine discovery destination after the last un
     expect(empty()?.textContent).not.toContain(m.library_following_empty());
     expect(host.textContent).not.toContain(m.library_follow_removed());
     expect(discovery()?.getAttribute('href')).toBe('/en/search');
-    expect(new URL(more()!.href).searchParams.get('cursor')).toBe('opaque-next');
+    expect(new URL(more().href).searchParams.get('cursor')).toBe('opaque-next');
     expect(requests.filter((request) => request.method === 'GET')).toHaveLength(2);
     expect(new URL(requests.at(-1)!.url).searchParams.get('cursor')).toBe('opaque-current');
 
@@ -479,39 +484,6 @@ test('Following management has a genuine discovery destination after the last un
       else Reflect.deleteProperty(globalThis, key);
     }
   }
-});
-
-// Authored recovery acceptance is intentionally UNRUN in this source-only attempt.
-test('hidden follow targets stay a successful FULL page and never become a thrown kernel read', async () => {
-  const client = createKernelClient('https://kernel.example.test', {
-    fetch: async () =>
-      Response.json({
-        follows: [
-          {
-            targetId: 'hidden-subject',
-            targetType: 'subject',
-            state: 'following',
-            reason: 'explicit',
-            updatedAt: stamp,
-            target: null,
-          },
-          {
-            targetId: 'visible-subject',
-            targetType: 'subject',
-            state: 'following',
-            reason: 'library',
-            updatedAt: stamp,
-            target: { id: 'visible-subject', type: 'schema:Book', label: 'Kokoro', types: ['schema:Book'] },
-          },
-        ],
-        next: null,
-      }),
-  });
-  const page = await loadMineFollowingPage(client, pageRequest('/en/library/following'), sessionEnv(), {});
-  expect(page.signedIn).toBe(true);
-  expect(page.follows).toHaveLength(2);
-  expect(page.follows[0]).toMatchObject({ targetId: 'hidden-subject', target: null, state: 'following' });
-  expect(page.follows[1]?.target).toMatchObject({ id: 'visible-subject', label: 'Kokoro' });
 });
 
 test('a terminal later Following page is one bounded read without reset metadata or a whole-list count', async () => {

@@ -5,16 +5,24 @@ import type { Page } from 'playwright';
 import { fromPlainText } from '@rezics/document';
 import { expect as browserExpect } from 'playwright/test';
 import { PLATFORM_RESOURCE } from '../../../../services/kernel/src/access/bootstrap-governance.ts';
-import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/contract/global-context.ts';
+import { m } from '../../src/paraglide/messages.js';
+import { threadLocation } from '../../src/threads/thread-href.ts';
 import { waitForRealmMembership } from './native-realms-spaces-fixture.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
-import { fixtureKey, nativeFollowingJson, readAllNativeFollows } from './native-following-fixture.ts';
+import {
+  createAddressedFollowingRealm,
+  createFollowingRealm,
+  fixtureKey,
+  nativeFollowingJson,
+  readAllNativeFollows,
+} from './native-following-fixture.ts';
 import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
 
 setDefaultTimeout(900_000);
 
 const lifecycle = new NativeTestLifecycle('Realm Following');
+const en = { locale: 'en' } as const;
 let stack: NativeWebStack;
 let auth: NativeAuthStack;
 
@@ -39,12 +47,11 @@ nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
 });
 nativeAfterAll(lifecycle, 180_000);
 
-function write<T>(persona: string, path: string, body?: unknown, revision?: string) {
+function write<T>(persona: string, path: string, body?: unknown) {
   return nativeFollowingJson<T>(stack, persona, path, {
-    method: revision === undefined ? 'POST' : 'PUT',
+    method: 'POST',
     key: fixtureKey(),
     ...(body === undefined ? {} : { body }),
-    ...(revision === undefined ? {} : { headers: { 'if-match': JSON.stringify(revision) } }),
   });
 }
 
@@ -56,29 +63,6 @@ async function waitFor<T>(observe: () => Promise<T | undefined>, reason: string,
     await Bun.sleep(350);
   }
   throw new Error(reason);
-}
-
-async function createRealm(title: string) {
-  const { realm } = await write<{ realm: { realmId: string; headRevisionId: string } }>('bob', '/v1/realms', {
-    title,
-    visibility: 'public',
-    contextId: GLOBAL_CONTEXT,
-  });
-  return realm;
-}
-
-async function createAddressedRealm() {
-  const realm = await createRealm('Reader public Realm');
-  const suffix = fixtureKey().slice(0, 8);
-  const address = `reader-realm-${suffix}`;
-  await write('bob', `/v1/realms/${realm.realmId}/address`, { address }, realm.headRevisionId);
-  await waitFor(async () => {
-    const result = await stack.kernel(`/v1/realmAddresses/${address}`);
-    if (result.status === 404) return;
-    const body = (await result.json()) as { realmId: string };
-    return body.realmId === realm.realmId ? true : undefined;
-  }, 'The public Realm address was not activated');
-  return { realm, address, suffix };
 }
 
 async function joinPublisher(realmId: string) {
@@ -102,14 +86,14 @@ async function publish(placeId: string, title: string) {
 function realmActions(page: Page) {
   return page
     .locator('[data-slot="community-home-actions"]')
-    .getByRole('button', { name: 'More actions', exact: true });
+    .getByRole('button', { name: m.report_more({}, en), exact: true });
 }
 
 nativeTest(
   'following a Realm without joining delivers a new thread to Home Following, and unfollowing removes it',
   300_000,
   async () => {
-    const { realm, address, suffix } = await createAddressedRealm();
+    const { realm, address, suffix } = await createAddressedFollowingRealm(stack, 'Reader public Realm');
     await joinPublisher(realm.realmId);
     const realmPath = `/en/realms/${realm.realmId}`;
     const journey = await auth.signIn('alice', { returnTo: realmPath });
@@ -124,9 +108,9 @@ nativeTest(
         .filter(({ state }) => state === 'following');
     expect(await subscriptions()).toHaveLength(0);
     const more = realmActions(realmPage);
-    const bell = realmPage.getByRole('button', { name: 'Manage notifications', exact: true });
+    const bell = realmPage.getByRole('button', { name: m.realm_follow_notifications({}, en), exact: true });
     await more.click();
-    await realmPage.getByRole('menuitem', { name: 'Follow', exact: true }).click();
+    await realmPage.getByRole('menuitem', { name: m.library_follow({}, en), exact: true }).click();
     await bell.waitFor({ state: 'visible' });
     const edges = await waitFor(async () => {
       const records = await subscriptions();
@@ -141,10 +125,7 @@ nativeTest(
     const title = `An update from the Realm ${suffix}`;
     const thread = await publish(realm.realmId, title);
     const readThreadFromFeed = async () => {
-      const page = await nativeFollowingJson<{
-        feedItems: { source: string; key: { kind: string; id: string } }[];
-        sources: { following: string };
-      }>(stack, 'alice', '/v1/feedItems?stream=following&kind=thread&limit=20');
+      const page = await nativeFollowingJson<FeedPage>(stack, 'alice', '/v1/feedItems?stream=following&limit=20');
       return {
         ready: page.sources.following === 'ready',
         found: page.feedItems.some(
@@ -167,17 +148,19 @@ nativeTest(
       const response = await page.goto(new URL('/en/', stack.web).href, { waitUntil: 'domcontentloaded' });
       expect(response?.status()).toBe(200);
       await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-      const following = page.getByRole('button', { name: 'Following', exact: true });
+      const following = page.getByRole('button', { name: m.home_feed_following({}, en), exact: true });
       if ((await following.getAttribute('aria-pressed')) !== 'true') await following.click();
       expect(await following.getAttribute('aria-pressed')).toBe('true');
       return page;
     };
     const home = await openFollowing();
-    await home.getByRole('link', { name: title, exact: true }).waitFor({ state: 'visible' });
+    const delivered = home.getByRole('link', { name: title, exact: true });
+    await delivered.waitFor({ state: 'visible' });
+    expect(await delivered.getAttribute('href')).toBe(threadLocation('en', { id: thread.id, title }));
 
     // Establish a fresh native read only after the item was positively observed.
     await bell.click();
-    await realmPage.getByRole('menuitem', { name: 'Unfollow', exact: true }).click();
+    await realmPage.getByRole('menuitem', { name: m.library_follow_unfollow({}, en), exact: true }).click();
     await bell.waitFor({ state: 'hidden' });
     await waitFor(async () => {
       const feed = await readThreadFromFeed();
@@ -186,14 +169,13 @@ nativeTest(
     expect(await membership.isVisible()).toBe(true);
     // Exercise the persisted-document handler without depending on Chromium's BFCache eligibility.
     await home.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
-    await home.getByText('No recent updates from your follows', { exact: true }).waitFor({ state: 'visible' });
-    expect(await home.getByRole('button', { name: 'Following', exact: true }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
-    expect(await home.getByRole('link', { name: title, exact: true }).count()).toBe(0);
+    await home.getByText(m.home_empty_following_title({}, en), { exact: true }).waitFor({ state: 'visible' });
+    const selected = home.getByRole('button', { name: m.home_feed_following({}, en), exact: true });
+    await browserExpect(selected).toHaveAttribute('aria-pressed', 'true');
+    expect(await delivered.count()).toBe(0);
     await home.close();
     const freshHome = await openFollowing();
-    await freshHome.getByText('No recent updates from your follows', { exact: true }).waitFor({ state: 'visible' });
+    await freshHome.getByText(m.home_empty_following_title({}, en), { exact: true }).waitFor({ state: 'visible' });
     expect(await freshHome.getByRole('link', { name: title, exact: true }).count()).toBe(0);
   },
   lifecycle,
@@ -204,7 +186,7 @@ nativeTest(
   300_000,
   async () => {
     const viewer = 'editor';
-    const { realm, address } = await createAddressedRealm();
+    const { realm, address } = await createAddressedFollowingRealm(stack, 'Reader public Realm');
     const { realmId } = realm;
     const realmUrl = new URL(`/en/realms/by-address/${address}`, stack.web).href;
     const followPath = `/v1/follows/${realm.realmId}`;
@@ -218,7 +200,7 @@ nativeTest(
     // Create the fillers before sign-in so the browser only waits for the follow journey.
     const fillerIds: string[] = [];
     for (let index = 1; index <= 20; index++) {
-      const filler = await createRealm(`Following window Realm ${index}`);
+      const filler = await createFollowingRealm(stack, `Following window Realm ${index}`);
       fillerIds.push(filler.realmId);
     }
 
@@ -227,13 +209,13 @@ nativeTest(
     page.setDefaultTimeout(30_000);
     const membership = page.locator('[data-member-state="none"]');
     const more = realmActions(page);
-    const bell = page.getByRole('button', { name: 'Manage notifications', exact: true });
+    const bell = page.getByRole('button', { name: m.realm_follow_notifications({}, en), exact: true });
     await browserExpect(page).toHaveURL(realmUrl);
     await browserExpect(membership).toBeVisible();
     expect((await readMembership()).state).toBe('none');
-    const actionStart = stack.kernelRequests().length;
+    const actionStart = (await stack.sampleKernelRequests()).length;
     await more.click();
-    await page.getByRole('menuitem', { name: 'Follow', exact: true }).click();
+    await page.getByRole('menuitem', { name: m.library_follow({}, en), exact: true }).click();
     await browserExpect(bell).toBeVisible();
     expect((await readFollow()).follow).toMatchObject({
       targetId: realm.realmId,
@@ -246,21 +228,24 @@ nativeTest(
 
     const manageUrl = new URL('/en/library/following?kind=realm', stack.web).href;
     await bell.click();
-    const manage = page.getByRole('menuitem', { name: 'Manage following', exact: true });
+    const manage = page.getByRole('menuitem', { name: m.shell_manage_following({}, en), exact: true });
     await browserExpect(manage).toHaveAttribute('href', '/en/library/following?kind=realm');
     await manage.click();
     await browserExpect(page).toHaveURL(manageUrl);
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 
-    await page.getByRole('link', { name: 'More', exact: true }).click();
+    await page.getByRole('link', { name: m.library_collection_more({}, en), exact: true }).click();
     await page.waitForURL((url) => url.searchParams.get('kind') === 'realm' && url.searchParams.has('cursor'));
     const followingUrl = new URL(page.url());
     const cursor = followingUrl.searchParams.get('cursor');
     expect(cursor).toBeTruthy();
 
     const row = page.locator(`li[data-follow-target-type="realm"][data-follow-target="${realm.realmId}"]`);
-    const inspect = row.locator('button[data-following-inspect]');
-    const open = row.getByRole('link', { name: 'Open Reader public Realm', exact: true });
+    const inspect = row.getByRole('button', {
+      name: m.following_reading_inspect_target({ title: realm.title }, en),
+      exact: true,
+    });
+    const open = row.getByRole('link', { name: realm.title, exact: true });
     await browserExpect(open).toHaveAttribute('href', new URL(realmUrl).pathname);
     await open.click();
     await browserExpect(page).toHaveURL(realmUrl);
@@ -291,10 +276,12 @@ nativeTest(
     await browserExpect(open).toBeVisible();
     await browserExpect(inspect).toBeFocused();
 
-    await row.getByRole('button', { name: 'More actions for Reader public Realm', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Unfollow', exact: true }).click();
+    await row
+      .getByRole('button', { name: m.library_follow_more_actions({ title: realm.title }, en), exact: true })
+      .click();
+    await page.getByRole('menuitem', { name: m.library_follow_unfollow({}, en), exact: true }).click();
     await browserExpect(row).toHaveCount(0);
-    await browserExpect(page.getByText('No active follows are shown on this page.', { exact: true })).toBeVisible();
+    await browserExpect(page.getByText(m.library_following_page_empty({}, en), { exact: true })).toBeVisible();
     await browserExpect(page).toHaveURL(followingUrl.href);
     expect((await readFollow()).follow.state).toBe('unfollowed');
     expect((await readMembership()).state).toBe('none');
@@ -331,7 +318,7 @@ nativeTest(
   'CI-HOME-01: cold Back restores the older Following row only for the original reader',
   420_000,
   async () => {
-    const { realmId } = await createRealm('Following history readers');
+    const { realmId } = await createFollowingRealm(stack, 'Following history readers');
     await joinPublisher(realmId);
     const viewer = 'outsider';
     await nativeFollowingJson(stack, viewer, `/v1/follows/${realmId}`, { method: 'PUT', key: fixtureKey() });
@@ -370,7 +357,7 @@ nativeTest(
       const link = olderLink(page);
       await link.waitFor({ state: 'visible' });
       const destination = await link.getAttribute('href');
-      expect(destination?.startsWith(`/en/threads/${older.id}/`)).toBe(true);
+      expect(destination).toBe(threadLocation('en', { id: older.id, title }));
       const href = new URL(destination!, home).href;
       // The row click pushes a same-document route. Navigate directly from the genuine Home
       // entry so its reader-bound history key and older cursor remain the immediate Back target.
@@ -407,11 +394,11 @@ nativeTest(
       const home = new URL(page.url());
       expect(home.search === '').toBe(true);
       const feed = page.locator('[data-home-feed-mounted="true"]');
-      await feed.getByRole('button', { name: 'Following', exact: true }).click();
+      await feed.getByRole('button', { name: m.home_feed_following({}, en), exact: true }).click();
       await browserExpect(feed.locator('[data-feed-source="following"]')).toHaveCount(20, { timeout: 30_000 });
       await browserExpect(olderLink(page)).toHaveCount(0);
       const start = (await stack.sampleKernelRequests()).length;
-      await feed.getByRole('button', { name: 'Next page', exact: true }).click();
+      await feed.getByRole('button', { name: m.library_next_page({}, en), exact: true }).click();
       await olderLink(page).waitFor({ state: 'visible' });
       const reads = await followingReads(start);
       const cursor = reads[0]?.cursor;
@@ -484,10 +471,8 @@ nativeTest(
       await tab.waitForFunction(() => history.state?.rezicsHomeFeed?.input?.stream === 'home');
       expect(isDeepStrictEqual((await descriptor(tab)).input, { stream: 'home' })).toBe(true);
       if (signedIn) {
-        await browserExpect(tab.getByRole('button', { name: 'Following', exact: true })).toHaveAttribute(
-          'aria-pressed',
-          'false',
-        );
+        const following = tab.getByRole('button', { name: m.home_feed_following({}, en), exact: true });
+        await browserExpect(following).toHaveAttribute('aria-pressed', 'false');
         await tab.locator('[data-home-feed-mounted="true"][aria-busy="false"]').waitFor();
       } else await browserExpect(tab.locator('[data-shell-sign-in]').first()).toBeAttached();
       await browserExpect(tab.locator(privateRows)).toHaveCount(0);
