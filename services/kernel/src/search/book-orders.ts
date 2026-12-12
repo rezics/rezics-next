@@ -15,6 +15,7 @@ import { compareScopeOrderedTuple } from './scope-ordered.ts';
 export const BOOK_ORDER_CAPACITY = 64;
 export type BookOrder = 'new' | 'newSerials' | 'recentlyCompleted' | 'topRatedCompleted' | 'updated' | 'latestChapters';
 export type BookOrderCandidate = { id: string; name?: string | null };
+type SerialStart = { startedAt: string; startChapter?: HostedChapterRelease; chapterCount?: number };
 type Day = NonNullable<BookLifecycle['completionDay']>;
 type Lifecycle = Pick<
   BookLifecycle,
@@ -31,7 +32,7 @@ export type BookOrderSource = {
   listing?(id: string): Promise<Pick<FirstBookListing, 'work' | 'transactionId' | 'listedAt'> | null>;
   lifecycle?(id: string): Promise<Lifecycle | null>;
   /** Content alone can certify a first main-story occurrence and the disclosed count. */
-  starts?(ids: readonly string[]): Promise<ReadonlyMap<string, { startedAt: string; chapterCount?: number } | null>>;
+  starts?(ids: readonly string[]): Promise<ReadonlyMap<string, SerialStart | null>>;
   releases?(
     ids: readonly string[],
     order: 'updated' | 'latestChapters',
@@ -42,7 +43,7 @@ export type BookOrderSource = {
 
 export type BookOrderEntry =
   | { id: string; listedAt: string }
-  | { id: string; startedAt: string; chapterCount?: number }
+  | ({ id: string } & SerialStart)
   | { id: string; completionDay: Day }
   | { id: string; rating: Pick<PublicFigureView, 'mean' | 'count' | 'scale'> }
   | { id: string; chapter: HostedChapterRelease };
@@ -199,12 +200,19 @@ async function observe(request: Request, source: BookOrderSource) {
         const start = starts.get(id);
         if (start === undefined) return unavailable();
         if (start === null) continue;
-        const { startedAt, chapterCount } = start;
+        const { startedAt, startChapter, chapterCount } = start;
+        if (startChapter !== undefined && (startChapter.workId !== id || startChapter.chapterRole !== 'main'))
+          return unavailable();
         if (chapterCount !== undefined && (!Number.isSafeInteger(chapterCount) || chapterCount < 1))
           return unavailable();
         dates.push({
           key: instant(startedAt),
-          entry: { id, startedAt, ...(chapterCount !== undefined ? { chapterCount } : {}) },
+          entry: {
+            id,
+            startedAt,
+            ...(startChapter !== undefined ? { startChapter } : {}),
+            ...(chapterCount !== undefined ? { chapterCount } : {}),
+          },
         });
       }
     }
