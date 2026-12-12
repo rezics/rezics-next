@@ -1,3 +1,4 @@
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { createThread, revisePost } from '../../src/content/commands.ts';
@@ -37,10 +38,10 @@ describe('public review discovery adapter', () => {
     const dependencies = { clock: () => new Date(), pool: fixture.pool, access: fixture.access, tokens };
     const board = (
       await fixture.reader.query<{ route: number; board_id: string }>(
-        "SELECT route, board_id FROM content.board WHERE realm_id IS NULL AND purpose='reviews' AND visibility='published'",
+        "SELECT route, board_id FROM content.publication_policy WHERE realm_id IS NULL AND purpose='reviews' AND visibility='published'",
       )
     ).rows[0]!;
-    await fixture.grant(author.accountId, 'thread:create', { route: board.route, id: board.board_id });
+    await fixture.grant(author.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
 
     async function subject(ordinal: number): Promise<string> {
       const id = newId(0x6b30 + ordinal);
@@ -61,8 +62,8 @@ describe('public review discovery adapter', () => {
           title: `Native review ${ordinal}`,
           body: fromPlainText(`Public review opening ${ordinal}.`),
           licence: 'MIT',
-          subjectIds: [target],
-          boardId: board.board_id,
+          subjectId: target,
+          placeId: GLOBAL_CONTEXT,
           visibility: 'published',
         },
         request(),
@@ -176,8 +177,13 @@ describe('public review discovery adapter', () => {
       expect(lateCard.value.get(`content:review:${late.id}`)).not.toHaveProperty('authorId');
     }
 
-    // An unrelated review changes the partition observation, not this review's version.
+    // Publishing in this home invalidates its old version, even for an unchanged opening.
     await publish(await subject(80), 80);
+    expect(await adapter.currentSummaries([fifthDocument], context)).toEqual({ status: 'ready', value: new Map() });
+    const updated = (await currentDocument(fifthDocument.id))!;
+    expect(updated.opening_revision_id).toBe(fifthDocument.opening_revision_id);
+    expect(updated.version).not.toBe(fifthDocument.version);
+    fifthDocument = updated;
     const firstCard = await adapter.currentSummaries([fifthDocument], context);
     expect(firstCard.status).toBe('ready');
     if (firstCard.status !== 'ready') return;
@@ -187,20 +193,30 @@ describe('public review discovery adapter', () => {
       id: initial[4]!.id,
       title: initial[4]!.title,
       summary: initial[4]!.text,
-      sourceVersion: nativeReview.sourceVersion,
+      sourceVersion: updated.version,
       sourcePosition: expect.any(String),
       authorId: author.accountId,
       subjectId: initial[4]!.subjectId,
     });
+    // A publication policy is always active. Visibility can be withdrawn by the review's subject.
+    await expect(
+      fixture.reader.query(
+        "UPDATE content.publication_policy SET visibility='protected', security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
+        [board.route, board.board_id],
+      ),
+    ).rejects.toMatchObject({ constraint: 'publication_policy_active' });
+    const subjectKey = [routeOf(initial[4]!.subjectId), initial[4]!.subjectId];
     await fixture.reader.query(
-      "UPDATE content.board SET visibility='protected',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-      [board.route, board.board_id],
+      "UPDATE semantic.subject SET visibility='hidden',security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2",
+      subjectKey,
     );
     expect(await adapter.currentSummaries([fifthDocument], context)).toEqual({ status: 'ready', value: new Map() });
     await fixture.reader.query(
-      "UPDATE content.board SET visibility='published',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-      [board.route, board.board_id],
+      "UPDATE semantic.subject SET visibility='visible',security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2",
+      subjectKey,
     );
+    fifthDocument = (await currentDocument(fifthDocument.id))!;
+    expect(fifthDocument.opening_revision_id).toBe(updated.opening_revision_id);
 
     await revisePost(
       { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey },
