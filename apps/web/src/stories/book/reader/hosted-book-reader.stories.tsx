@@ -479,11 +479,11 @@ export const SavedContinue: Story = {
     await expect(clear).toBeVisible();
     await userEvent.click(summary);
     await expect(clear).not.toBeVisible();
-    await userEvent.click(summary);
-    await expect(clear).toBeVisible();
-    await userEvent.click(summary);
-    await expect(clear).not.toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.book_reader_checkpoint_resume() })).toBeVisible();
+    const resume = canvas.getByRole('link', { name: m.book_reader_checkpoint_resume() });
+    await expect(resume).toBeVisible();
+    await userEvent.click(resume);
+    await expect(await canvas.findByRole('heading', { level: 1, name: 'Dawn, an echo / 再読' })).toBeVisible();
+    await expect(canvas.getByRole('article')).toHaveTextContent('The keeper opened the eastern shutters.');
   },
 };
 
@@ -858,10 +858,6 @@ function CatalogueJourney({ state }: { state: CatalogueState }) {
   return (
     <QueryClientProvider client={runtime.client}>
       <main className="min-w-0">
-        <p role="note" className="mx-auto max-w-3xl px-4 pt-4 text-xs text-muted-foreground">
-          Illustrative native-format pages through the actual chooser and reader composition. Each activation rereads
-          its exact address. These examples do not establish native catalogue-to-reader acceptance.
-        </p>
         {visit?.href === href && visit.locale === locale ? (
           <HostedBookVisitView
             visit={visit.value}

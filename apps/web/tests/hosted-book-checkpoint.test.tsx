@@ -378,7 +378,8 @@ test('unknown clear retains its supplied saved chapter, replays CAS and confirms
   await click(button(m.book_reader_checkpoint_retry_clear()));
   expect(write.mock.calls[1]![0]).toBe(write.mock.calls[0]![0]);
   expect(host.textContent).toContain(m.book_reader_checkpoint_cleared());
-  expect(host.textContent).toContain(m.book_reader_checkpoint_observed_none());
+  expect(host.textContent).not.toContain(m.book_reader_checkpoint_observed_none());
+  expect(host.textContent).not.toContain('Previously saved chapter');
   expect(host.querySelector('a')).toBeNull();
   expect(button(m.book_reader_checkpoint_save()).disabled).toBe(false);
   expect(document.activeElement).toBe(host.querySelector('[role="status"]'));

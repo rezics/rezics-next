@@ -509,7 +509,9 @@ export function HostedBookVisitView({
         ) : (
           <>
             <p role="status">{failure}</p>
-            <p className="text-sm text-muted-foreground">{m.book_reader_catalogues_recovery({}, options)}</p>
+            {chooser.cursor !== null ? (
+              <p className="text-sm text-muted-foreground">{m.book_reader_catalogues_recovery({}, options)}</p>
+            ) : null}
           </>
         )}
         <ContentsPagination
@@ -529,7 +531,7 @@ export function HostedBookVisitView({
               href: href(previous.cursor),
               onClick: (event) => traverse(event, previous.cursor, 'exact'),
             },
-            (chooser.cursor !== null || !page) && {
+            chooser.cursor !== null && {
               kind: 'first',
               href: href(null),
               onClick: (event) => traverse(event, null, 'first'),
@@ -657,15 +659,7 @@ export function HostedBookVisitView({
         {contents && search?.cursor && (!search.occurrence || visit.state === 'unavailable') ? (
           <p className="text-sm text-muted-foreground">{m.book_reader_contents_recovery({}, options)}</p>
         ) : null}
-        <p role="status">
-          {visit.state === 'denied'
-            ? m.book_reader_denied({}, options)
-            : visit.state === 'not-found'
-              ? m.book_reader_not_found({}, options)
-              : visit.state === 'changed'
-                ? m.book_reader_changed({}, options)
-                : m.book_reader_unavailable({}, options)}
-        </p>
+        <p role="status">{failure}</p>
         <div className="flex min-w-0 flex-wrap gap-2">
           {workReturnLink}
           {catalogueReturnLink}

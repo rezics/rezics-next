@@ -144,26 +144,23 @@ function BookCheckpointRecovery({ scenario = 'saved' }: { scenario?: Scenario })
   return (
     <QueryClientProvider client={client}>
       <main className="mx-auto min-w-0 max-w-4xl space-y-4 p-4 sm:p-8">
-        <aside className="space-y-2 text-sm text-muted-foreground">
-          <p>Illustrative native checkpoint responses through the actual checkpoint and Book reader components.</p>
-          {scenario === 'replaced-visit' ? (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" disabled={!pending} onClick={() => setGeneration((value) => value + 1)}>
-                Replace reading visit
-              </Button>
-              <Button
-                variant="outline"
-                disabled={!pending || generation === 0}
-                onClick={() => {
-                  late.current?.();
-                  setPending(false);
-                }}
-              >
-                Deliver retired response
-              </Button>
-            </div>
-          ) : null}
-        </aside>
+        {scenario === 'replaced-visit' ? (
+          <aside className="flex flex-wrap gap-2">
+            <Button variant="outline" disabled={!pending} onClick={() => setGeneration((value) => value + 1)}>
+              Replace reading visit
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!pending || generation === 0}
+              onClick={() => {
+                late.current?.();
+                setPending(false);
+              }}
+            >
+              Deliver retired response
+            </Button>
+          </aside>
+        ) : null}
         <CheckpointVisit
           key={`${scenario}:${generation}:${getLocale()}`}
           scenario={generation === 0 ? scenario : 'unknown-save'}
@@ -198,13 +195,11 @@ export const Saved: Story = {
     const canvas = within(canvasElement);
     const resume = await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
     await expect(resume).toHaveAttribute('href', expect.stringContaining(`release=${ids.release}`));
-    await expect(
-      canvas.getByText(
-        m.book_reader_checkpoint_observed_saved({
-          chapter: 'Dawn / 黎明 · The observatory and the long journey home',
-        }),
-      ),
-    ).toBeVisible();
+    const chapter = 'Dawn / 黎明 · The observatory and the long journey home';
+    await expect(resume).toHaveAccessibleDescription(chapter);
+    await userEvent.click(canvas.getByText(m.book_reader_checkpoint_details()));
+    await expect(canvas.getByText(chapter)).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.book_reader_checkpoint_clear() })).toBeEnabled();
   },
 };
 export const UnknownSave: Story = {
