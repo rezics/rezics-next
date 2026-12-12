@@ -17,6 +17,7 @@ import {
   rpcChannel,
   saveHistoryChangedChannel,
   sessionChannel,
+  tasksChannel,
 } from '../shared/desktop';
 
 async function call<K extends keyof DesktopRpc>(
@@ -37,6 +38,11 @@ const commands = Object.fromEntries(
 
 const api: DesktopApi = {
   ...commands,
+  onTasksChanged(listener) {
+    const receive = (_event: Electron.IpcRendererEvent, ...value: Parameters<typeof listener>) => listener(...value);
+    ipcRenderer.on(tasksChannel, receive);
+    return () => ipcRenderer.removeListener(tasksChannel, receive);
+  },
   onSession: (listener) => {
     const receive = (_event: Electron.IpcRendererEvent, value: Parameters<typeof listener>[0]) => listener(value);
     ipcRenderer.on(sessionChannel, receive);

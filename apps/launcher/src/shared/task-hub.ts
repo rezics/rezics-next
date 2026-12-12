@@ -1,0 +1,55 @@
+export const taskNames = {
+  backup: 'Back up saves',
+  restore: 'Restore saves',
+  upload: 'Upload backup',
+  download: 'Download backup',
+  sync: 'Sync application data',
+  repair: 'Repair files',
+  'game-repair': 'Repair installed game',
+  'game-install': 'Install open-source game',
+  package: 'Install package',
+  'mod-install': 'Install Minecraft mod',
+} as const;
+
+export type TaskKind = keyof typeof taskNames;
+export type TaskState =
+  | 'queued'
+  | 'running'
+  | 'cancelling'
+  | 'committing'
+  | 'completed'
+  | 'cancelled'
+  | 'failed'
+  | 'interrupted';
+
+export interface LocalTask {
+  id: string;
+  kind: TaskKind;
+  instanceId?: string;
+  state: TaskState;
+  updatedAt: number;
+  progress?: { completed: number; total: number };
+}
+
+export function activeTask(task: LocalTask) {
+  return ['queued', 'running', 'cancelling', 'committing'].includes(task.state);
+}
+
+export function retryableRepair(task: LocalTask, tasks: LocalTask[]) {
+  return (
+    task.kind === 'game-repair' &&
+    !!task.instanceId &&
+    !activeTask(task) &&
+    task.state !== 'completed' &&
+    tasks.find((item) => item.kind === task.kind && item.instanceId === task.instanceId)?.id === task.id
+  );
+}
+
+export type TaskSnapshot = { revision: number; persistent: boolean; tasks: LocalTask[] };
+export interface TaskHubApi {
+  readTasks(): Promise<TaskSnapshot>;
+  cancelTask(id: string): Promise<boolean>;
+  retryTask(id: string): Promise<void>;
+  dismissTask(id: string): Promise<void>;
+  onTasksChanged(listener: (snapshot: TaskSnapshot, finished?: LocalTask) => void): () => void;
+}

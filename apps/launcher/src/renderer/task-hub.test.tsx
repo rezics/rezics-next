@@ -1,0 +1,65 @@
+import { expect, mock, test } from 'bun:test';
+import { act } from 'react';
+import type { TaskHubApi, TaskSnapshot } from '../shared/task-hub';
+import { withDesktop } from './desktop-test';
+
+test('live activity beats a stale read and cancelled work keeps its game destination', () =>
+  withDesktop(async ({ root, click, text, button }) => {
+    const { TaskHubPanel, useTaskHub } = await import('./task-hub');
+    const initial = Promise.withResolvers<TaskSnapshot>();
+    let publish!: Parameters<TaskHubApi['onTasksChanged']>[0];
+    const cancelTask = mock(async (_id: string) => true);
+    const openGame = mock(() => {});
+    const open = () => {};
+    const api = {
+      readTasks: () => initial.promise,
+      onTasksChanged(listener: typeof publish) {
+        publish = listener;
+        return () => {};
+      },
+      onMinecraftPreparation: () => () => {},
+      cancelTask,
+      retryTask: mock(async () => {}),
+      dismissTask: mock(async () => {}),
+    };
+    const game = { id: 'game-1', name: 'Journey', kind: 'local' } as const;
+    function Panel() {
+      const hub = useTaskHub(api, open);
+      return (
+        <TaskHubPanel
+          api={api}
+          instances={[game]}
+          openGame={openGame}
+          openExtensions={open}
+          openOnline={undefined}
+          openCatalogue={undefined}
+          hub={hub}
+          hasPreparations={false}
+        />
+      );
+    }
+    await act(async () => root.render(<Panel />));
+    const backup = { id: 'first', instanceId: game.id, kind: 'backup', updatedAt: 10 } as const;
+    await act(async () => {
+      publish({ revision: 3, persistent: true, tasks: [{ ...backup, state: 'running' }] });
+      initial.resolve({ revision: 1, persistent: true, tasks: [] });
+    });
+    expect(text()).toContain('Journey');
+    await click('Cancel');
+    expect(cancelTask).toHaveBeenCalledWith('first');
+    await act(async () =>
+      publish({
+        revision: 4,
+        persistent: true,
+        tasks: [
+          { ...backup, state: 'cancelled' },
+          { id: 'second', kind: 'upload', updatedAt: 12, state: 'interrupted' },
+        ],
+      }),
+    );
+    expect(button('Cancel')).toBeUndefined();
+    expect(button('Retry repair')).toBeUndefined();
+    expect(text()).toContain('Sign in to review online activity');
+    await click('Save history');
+    expect(openGame).toHaveBeenCalledWith(game, 'saves', 'saves-heading');
+  }));

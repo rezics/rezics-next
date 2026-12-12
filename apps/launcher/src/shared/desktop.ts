@@ -76,6 +76,7 @@ export type OverlayStatus =
       | { state: 'failed'; reason: OverlayFailure }
     ));
 
+import type { TaskHubApi } from './task-hub';
 import type { MarketplaceApi } from './marketplace';
 import type { RezicsShelfApi } from './rezics-shelf';
 import type { MinecraftContentDesktopApi } from '@rezics/launcher-contract';
@@ -86,6 +87,7 @@ import type { LibraryDesktopApi, LibraryImportDesktopApi, MinecraftFolderDesktop
 
 export type DesktopApi = WorkbenchDesktopApi &
   CloudBridge &
+  TaskHubApi &
   MarketplaceApi &
   RezicsShelfApi &
   LibraryDesktopApi &
@@ -228,6 +230,7 @@ export type DesktopApi = WorkbenchDesktopApi &
 
 export type DesktopRpc = Omit<
   DesktopApi,
+  | 'onTasksChanged'
   | 'onSession'
   | 'onOverlayStatus'
   | 'onOverlayPreferences'
@@ -245,6 +248,7 @@ export type DesktopRpc = Omit<
 >;
 export type RpcResult<T> = { ok: true; value: T } | { ok: false; error: string };
 export const rpcChannel = 'rezics-launcher:call';
+export const tasksChannel = 'rezics-launcher:tasks';
 export const sessionChannel = 'rezics-launcher:session';
 export const overlayStatusChannel = 'rezics-launcher:overlay-status';
 export const overlayPreferencesChannel = 'rezics-launcher:overlay-preferences';

@@ -8,6 +8,7 @@ import type { OverlayStatus } from '../shared/desktop';
 import { runAutomation, type AutomationRequest } from './automation-commands';
 import { visualNovels } from './plugins/visual-novel-automation';
 import { listenForAutomation } from './automation-transport';
+import { TaskHub } from './task-hub';
 import { OverlayBridge } from './overlay-bridge';
 
 export type LauncherHostOptions = LauncherOptions & {
@@ -74,9 +75,11 @@ export async function createLauncherHost({
     const preparationStarts = new Set<Promise<unknown>>();
     let quitPending = false;
     const stopAutomation = automation && (await listenForAutomation(dataDir, automate));
+    const tasks = new TaskHub(dataDir);
     let closing: Promise<void> | undefined;
     return {
       core,
+      tasks,
       overlay,
       automate,
       importVisualNovels,
@@ -147,7 +150,11 @@ export async function createLauncherHost({
         await overlay.waitForPreferences();
         await Promise.all([overlay.stop(), core.cancelMinecraftSignIn(), core.waitForPreparationWork()]);
       } finally {
-        ownership.close();
+        try {
+          await tasks.close();
+        } finally {
+          ownership.close();
+        }
       }
     }
   } catch (error) {

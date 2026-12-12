@@ -82,7 +82,11 @@ export function minecraftDesktop(
   savePath: PickSavePath,
   openExternal: (url: string) => Promise<void>,
   openPath: (path: string) => Promise<string>,
-  installPackage: (attemptId: string, work: (control: PackageInstallControl) => Promise<void>) => Promise<boolean>,
+  installPackage: (
+    attemptId: string,
+    work: (control: PackageInstallControl) => Promise<void>,
+    instanceId: string,
+  ) => Promise<boolean>,
 ): PluginRpcHandlers<'minecraft'> {
   let pickedUpgradeJava: { instanceId: string; version: string; executable: string } | undefined;
   let packSelection: CancellableRequest | undefined;
@@ -496,10 +500,14 @@ export function minecraftDesktop(
     searchMods: (id, query) => core.searchMods(text(id), text(query, 120, true)),
     modVersions: (id, project) => core.modVersions(text(id), text(project)),
     previewModInstall: (id, version) => core.previewModInstall(text(id), text(version)),
-    installMod: (id, version, revision, attempt) =>
-      installPackage(text(attempt, 64), (control) =>
-        core.installMod(text(id), text(version), modReviewRevision(revision, 'installation'), control),
-      ),
+    installMod(id, version, revision, attempt) {
+      const instanceId = text(id);
+      return installPackage(
+        text(attempt, 64),
+        (control) => core.installMod(instanceId, text(version), modReviewRevision(revision, 'installation'), control),
+        instanceId,
+      );
+    },
     previewModState: (id, pkg, enabled) => core.previewModState(text(id), text(pkg), managedModEnabled(enabled)),
     applyModState: (id, pkg, enabled, revision) =>
       core.applyModState(text(id), text(pkg), managedModEnabled(enabled), modReviewRevision(revision, 'change')),

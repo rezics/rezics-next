@@ -143,7 +143,14 @@ export type Launcher = LauncherApi & {
     revision: string,
     control?: PackageInstallControl,
   ): Promise<Instance>;
-  repairOpenSourceGame(instanceId: string, signal?: AbortSignal): Promise<Instance>;
+  repairOpenSourceGame(instanceId: string, signal?: AbortSignal, beginCommit?: () => void): Promise<Instance>;
+  createSnapshot(
+    instanceId: string,
+    label?: string,
+    selection?: SaveSelection,
+    signal?: AbortSignal,
+    beginCommit?: () => void,
+  ): Promise<Snapshot>;
   listOverlayExtensions(): Promise<InstalledOverlayExtension[]>;
   repairOverlayExtension(id: string, revision: string, signal?: AbortSignal): Promise<void>;
   reorderOverlayExtensions(packageIds: string[], orderRevision: string): Promise<void>;
@@ -460,12 +467,18 @@ export function createLauncher(options: LauncherOptions): Launcher {
     };
   }
 
-  function backup(id: string, label?: string, selection?: SaveSelection) {
+  function backup(
+    id: string,
+    label?: string,
+    selection?: SaveSelection,
+    signal?: AbortSignal,
+    beginCommit?: () => void,
+  ) {
     return withSaves(
       id,
       async (saves, roots, instance) => {
         const selected = await scopedSaveRoots(instance, roots, selection);
-        return saves.create(selected, await snapshotContext(instance), label, selection);
+        return saves.create(selected, await snapshotContext(instance), label, selection, signal, beginCommit);
       },
       true,
     );
@@ -1665,8 +1678,14 @@ export function createLauncher(options: LauncherOptions): Launcher {
         },
         true,
       ),
-    createSnapshot: (id, label, selection) =>
-      backup(id, label?.trim() ? humanText(label, 120, 'snapshot label') : undefined, selection),
+    createSnapshot: (
+      id: string,
+      label?: string,
+      selection?: SaveSelection,
+      signal?: AbortSignal,
+      beginCommit?: () => void,
+    ) =>
+      backup(id, label?.trim() ? humanText(label, 120, 'snapshot label') : undefined, selection, signal, beginCommit),
     setSnapshotPinned: (id, snapshotId, pinned) => withSaveStore(id, (saves) => saves.setPinned(snapshotId, pinned)),
     deleteSnapshot: (id, snapshotId) => withSaveStore(id, (saves) => saves.delete(snapshotId)),
     exportSnapshot: (id, snapshotId, destination) =>
@@ -1714,10 +1733,10 @@ export function createLauncher(options: LauncherOptions): Launcher {
       await options.openExternal(`${repository}/commit/${commit}`);
     },
     installOpenSourceRelease: (review, control) => openSource.install(review, control),
-    repairOpenSourceGame(id, signal?: AbortSignal) {
+    repairOpenSourceGame(id, signal?: AbortSignal, beginCommit?: () => void) {
       return locks.run(instanceLock(id), async () => {
         closed(id);
-        return openSource.repair(await instances.find(id), signal);
+        return openSource.repair(await instances.find(id), signal, beginCommit);
       });
     },
     listInstalled(instanceId) {
