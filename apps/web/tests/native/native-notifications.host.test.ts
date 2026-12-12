@@ -314,7 +314,7 @@ nativeTest(
       postId: watchedPost.id,
       threadTitle: 'Watched discussion',
     });
-    expect(watchNotice.target?.boardTitle).toBeTruthy();
+    expect(watchNotice.target?.boardTitle).toBeNull();
 
     for (const viewport of [INBOX_PHONE_VIEWPORT, INBOX_DESKTOP_VIEWPORT]) {
       const sized = await aliceJourney.context.newPage();
@@ -430,23 +430,17 @@ nativeTest(
     ).toBeVisible();
     expect(aliceNetwork.failures.filter((failure) => !failure.includes('_serverFn'))).toEqual([]);
 
-    const protectedBoard = await fixture.createBoard('protected', 'Native protected notification board');
-    await fixture.grant(protectedBoard, aliceId, 'board:read');
-    await fixture.grant(protectedBoard, aliceId, 'thread:create');
-    await fixture.grant(protectedBoard, bobId, 'board:read');
+    const protectedRealm = await fixture.createRealm('protected', 'Native protected notification Realm');
+    await fixture.grantRealmRead(protectedRealm, aliceId);
+    await fixture.grantRealmRead(protectedRealm, bobId);
     const protectedThread = await fixture.createThread(
       'alice',
       'Access checked notification thread',
-      protectedBoard.id,
-      protectedBoard.route,
+      protectedRealm.id,
     );
-    await fixture.grant(protectedThread, bobId, 'thread:read');
-    await fixture.grant({ id: protectedThread.firstPostId, route: protectedThread.route }, bobId, 'post:read');
     const protectedOpeningPost = await stack.kernel(`/v1/posts/${protectedThread.firstPostId}`, undefined, 'bob');
     expect(protectedOpeningPost.status).toBe(200);
-    await fixture.revoke(protectedBoard, bobId, 'board:read');
-    await fixture.revoke(protectedThread, bobId, 'thread:read');
-    await fixture.revoke({ id: protectedThread.firstPostId, route: protectedThread.route }, bobId, 'post:read');
+    await fixture.revokeRealmRead(protectedRealm, bobId);
     expect((await stack.kernel(`/v1/posts/${protectedThread.firstPostId}`, undefined, 'bob')).status).toBe(404);
     const hiddenBeforeDelivery = await fixture.createPost('alice', protectedThread, {
       parentId: protectedThread.firstPostId,
@@ -463,23 +457,17 @@ nativeTest(
       false,
     );
 
-    await fixture.grant(protectedBoard, bobId, 'board:read');
-    await fixture.grant(protectedThread, bobId, 'thread:read');
-    await fixture.grant({ id: protectedThread.firstPostId, route: protectedThread.route }, bobId, 'post:read');
+    await fixture.grantRealmRead(protectedRealm, bobId);
     const deliveredBeforeRevocation = await fixture.createPost('alice', protectedThread, {
       parentId: protectedThread.firstPostId,
       mentionIds: [bobId],
       text: 'Hidden after notification delivery',
     });
-    await fixture.grant({ id: deliveredBeforeRevocation.id, route: protectedThread.route }, bobId, 'post:read');
     const readableBeforeRevocation = await stack.kernel(`/v1/posts/${deliveredBeforeRevocation.id}`, undefined, 'bob');
     expect(readableBeforeRevocation.status).toBe(200);
     expect(await readableBeforeRevocation.text()).toContain('Hidden after notification delivery');
     await waitForNotice(bobId, (item) => item.postId === deliveredBeforeRevocation.id, 'bob');
-    await fixture.revoke(protectedBoard, bobId, 'board:read');
-    await fixture.revoke(protectedThread, bobId, 'thread:read');
-    await fixture.revoke({ id: protectedThread.firstPostId, route: protectedThread.route }, bobId, 'post:read');
-    await fixture.revoke({ id: deliveredBeforeRevocation.id, route: protectedThread.route }, bobId, 'post:read');
+    await fixture.revokeRealmRead(protectedRealm, bobId);
     expect(
       (await fixture.readInbox(bobId, 'bob')).items.some(({ postId }) => postId === deliveredBeforeRevocation.id),
     ).toBe(false);
@@ -528,7 +516,7 @@ nativeTest(
     ] as const) {
       while (unrelatedResources < scale) {
         unrelatedResources += 1;
-        await fixture.createBoard('published', `Unrelated inbox fixture ${unrelatedResources}`);
+        await fixture.createRealm('public', `Unrelated inbox fixture ${unrelatedResources}`);
       }
       const bobRows = (await fixture.readInbox(bobId, 'bob')).items.length;
       await stack.refreshKernelRequests();

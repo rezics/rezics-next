@@ -1,5 +1,6 @@
 import { bundledDigest } from '@rezics/definitions/bundled';
 import { fromPlainText, normalizeDocument } from '@rezics/document';
+import { questionRealmOwnerScopes } from '../../scripts/first-public-scope-fixture.ts';
 import {
   decodeInboxPage,
   decodeUnreadCount,
@@ -9,6 +10,7 @@ import {
   type UnreadCountReady,
 } from '../../src/inbox/inbox-decode';
 import { startAuthStack, type AuthJourney, type NativeAuthStack } from './auth-stack.ts';
+import { trustAccount } from './publish-attachment-reply-fixture.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
 export const INBOX_NATIVE_LOCALES = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const;
@@ -20,6 +22,7 @@ const jsonHeaders = { 'content-type': 'application/json' };
 const idempotency = () => JSON.stringify(crypto.randomUUID());
 
 export type NotificationPersona = 'alice' | 'bob' | 'editor' | 'governor';
+type NoticeRealm = { id: string; route: number };
 export type NativeNoticeThread = { id: string; route: number; firstPostId: string };
 export type NativeInboxQuery = { limit?: number; cursor?: string; selection?: InboxSelection };
 
@@ -30,15 +33,8 @@ export type NativeNotificationFixture = {
   bobId: string;
   aliceJourney: AuthJourney;
   bobJourney: AuthJourney;
-  boardId: string;
-  boardRoute: number;
-  createBoard(visibility: 'published' | 'protected', title: string): Promise<{ id: string; route: number }>;
-  createThread(
-    actor: NotificationPersona,
-    title: string,
-    boardId?: string,
-    boardRoute?: number,
-  ): Promise<NativeNoticeThread>;
+  createRealm(visibility: 'public' | 'protected', title: string): Promise<NoticeRealm>;
+  createThread(actor: NotificationPersona, title: string, placeId?: string): Promise<NativeNoticeThread>;
   createPost(
     actor: NotificationPersona,
     thread: NativeNoticeThread,
@@ -46,8 +42,8 @@ export type NativeNotificationFixture = {
   ): Promise<{ id: string; threadId: string; nativeResponse: { path: string; status: number; body: unknown } }>;
   takeDownThread(thread: NativeNoticeThread, reason: string): Promise<void>;
   watchThread(actor: NotificationPersona, thread: NativeNoticeThread): Promise<void>;
-  grant(resource: { id: string; route: number }, accountId: string, action: string): Promise<void>;
-  revoke(resource: { id: string; route: number }, accountId: string, action: string): Promise<void>;
+  grantRealmRead(realm: NoticeRealm, accountId: string): Promise<void>;
+  revokeRealmRead(realm: NoticeRealm, accountId: string): Promise<void>;
   readInbox(accountId: string, actor: NotificationPersona, query?: NativeInboxQuery): Promise<ResolvedInboxPage>;
   readCount(accountId: string, actor: NotificationPersona): Promise<UnreadCountReady>;
   markNotice(accountId: string, actor: NotificationPersona, noticeId: string): Promise<void>;
@@ -86,10 +82,9 @@ function body(text: string, mentionIds: string[] = []) {
 async function json<T>(
   stack: NativeWebStack,
   path: string,
-  actor: NotificationPersona,
+  actor: NotificationPersona | { authorization: string },
   method = 'GET',
   data?: unknown,
-  extraHeaders: Record<string, string> = {},
 ) {
   const response = await stack.kernel(
     path,
@@ -98,13 +93,13 @@ async function json<T>(
       headers: {
         ...(data === undefined ? {} : jsonHeaders),
         ...(method === 'GET' ? {} : { 'idempotency-key': idempotency() }),
-        ...extraHeaders,
+        ...(typeof actor === 'string' ? {} : { authorization: actor.authorization }),
       },
       ...(data === undefined ? {} : { body: JSON.stringify(data) }),
     },
-    actor,
+    typeof actor === 'string' ? actor : undefined,
   );
-  if (!response.ok) throw new Error(`${method} ${path} returned ${response.status}: ${await response.text()}`);
+  if (!response.ok) throw new Error(`${method} ${path} returned ${response.status}`);
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
@@ -170,107 +165,49 @@ export async function startNativeNotificationFixture(
         `Native notifications fixture definition mismatch: expected ${bundledDigest}, received ${active}`,
       );
 
-    const schemeResult = await json<{ subject: { id: string } }>(stack, '/v1/subjects', 'editor', 'POST', {
-      type: 'skos:ConceptScheme',
-      labels: { en: `Native notification scheme ${crypto.randomUUID()}` },
-    });
-    const conceptResult = await json<{ subject: { id: string } }>(stack, '/v1/subjects', 'editor', 'POST', {
-      type: 'skos:Concept',
-      labels: { en: `Native notifications ${crypto.randomUUID()}` },
-      statements: {
-        'skos:inScheme': [
-          {
-            property: { id: 'skos:inScheme' },
-            value: { type: 'value', content: schemeResult.subject.id },
-          },
-        ],
-      },
-    });
-    const conceptId = conceptResult.subject.id;
-
-    const spaceResult = await json<{ space: { spaceId: string } }>(stack, '/v1/spaces', 'governor', 'POST', {
-      title: 'Native notification host Space',
-      summary: 'Host for native notification boards.',
-    });
-    const realmResult = await json<{
-      realm: { realmId: string; headRevisionId: string };
-    }>(stack, '/v1/realms', 'governor', 'POST', {
-      spaceId: spaceResult.space.spaceId,
-      title: 'Native notification host Realm',
-      summary: 'Host for native notification boards.',
-      visibility: 'public',
-      contextId: globalContext,
-    });
-    const realmId = realmResult.realm.realmId;
-    await json(
-      stack,
-      `/v1/realms/${realmId}/boardScheme`,
-      'governor',
-      'PUT',
-      { schemeId: schemeResult.subject.id },
-      {
-        'if-match': JSON.stringify(realmResult.realm.headRevisionId),
-      },
-    );
-
-    async function createBoard(visibility: 'published' | 'protected', title: string) {
-      const result = await json<{ board: { id: string; route?: number } }>(
-        stack,
-        `/v1/realms/${realmId}/audiences`,
-        'governor',
-        'POST',
-        { conceptId, title, visibility },
-      );
-      const board = result.board;
-      return { id: board.id, route: board.route ?? routeOf(board.id) };
-    }
-    const grants = new Set<string>();
-    const grantKey = (resource: { id: string; route: number }, accountId: string, action: string) =>
-      `${resource.route}/${resource.id}/${accountId}/${action}`;
-    async function grant(resource: { id: string; route: number }, accountId: string, action: string) {
-      const key = grantKey(resource, accountId, action);
-      if (grants.has(key)) return;
-      await json(stack, '/v1/grants', 'governor', 'POST', {
-        resource: { id: resource.id, route: resource.route },
-        subject: { kind: 'account', id: accountId },
-        actions: [action],
-        valid: '(,)',
-      });
-      grants.add(key);
-    }
-    async function revoke(resource: { id: string; route: number }, accountId: string, action: string) {
-      const key = grantKey(resource, accountId, action);
-      if (!grants.has(key)) return;
-      await json(stack, '/v1/grants:revoke', 'governor', 'POST', {
-        resource: { id: resource.id, route: resource.route },
-        subject: { kind: 'account', id: accountId },
-        actions: [action],
-        valid: '(,)',
-      });
-      grants.delete(key);
-    }
-
-    const publicBoard = await createBoard('published', 'Native notification discussion');
-    for (const accountId of [aliceIdentity.accountId, bobIdentity.accountId]) {
-      await grant(publicBoard, accountId, 'thread:create');
-    }
+    const owner = await stack.authPersona('inbox-owner');
     const editor = await stack.authPersona('editor');
-    await grant(publicBoard, editor.accountId, 'thread:create');
+    for (const identity of [aliceIdentity, bobIdentity, editor, owner]) {
+      await trustAccount(stack, identity.accountId);
+    }
+    await json(stack, '/v1/grants', 'governor', 'POST', {
+      resource: { route: 0, id: globalContext },
+      subject: { kind: 'account', id: owner.accountId },
+      actions: ['realm:create'],
+      valid: '(,)',
+    });
+    const creator = await stack.authPersona('inbox-owner', [...questionRealmOwnerScopes, 'access:grant']);
+    async function createRealm(visibility: 'public' | 'protected', title: string) {
+      const { realm } = await json<{ realm: { realmId: string } }>(stack, '/v1/realms', creator, 'POST', {
+        title,
+        visibility,
+        contextId: globalContext,
+      });
+      return { id: realm.realmId, route: routeOf(realm.realmId) };
+    }
 
+    // Exercise the ordinary place boundary both before and after notice delivery.
+    async function changeRealmRead(resource: NoticeRealm, accountId: string, revoke: boolean) {
+      await json(stack, revoke ? '/v1/grants:revoke' : '/v1/grants', creator, 'POST', {
+        resource,
+        subject: { kind: 'account', id: accountId },
+        actions: ['realm:read'],
+        valid: '(,)',
+      });
+    }
+    const publicRealm = await createRealm('public', 'Native notification discussion');
     async function createThread(
       actor: NotificationPersona,
       title: string,
-      boardId = publicBoard.id,
-      boardRoute = publicBoard.route,
+      placeId = publicRealm.id,
     ): Promise<NativeNoticeThread> {
-      await grant({ id: boardId, route: boardRoute }, (await stack.authPersona(actor)).accountId, 'thread:create');
       const result = await json<{
         thread: { id: string; route?: number; firstPost: { id: string } };
       }>(stack, '/v1/threads', actor, 'POST', {
-        boardId,
+        placeId,
         title,
         body: body(`${title} opening post`),
-        licence: 'MIT',
+        licence: 'CC0-1.0',
         subjectIds: [],
         visibility: 'published',
       });
@@ -283,8 +220,6 @@ export async function startNativeNotificationFixture(
       thread: NativeNoticeThread,
       options: { parentId?: string; mentionIds?: string[]; text?: string } = {},
     ) {
-      const actorId = (await stack.authPersona(actor)).accountId;
-      await grant(thread, actorId, 'post:create');
       const path = `/v1/threads/${thread.id}/posts`;
       const response = await stack.kernel(
         path,
@@ -294,7 +229,7 @@ export async function startNativeNotificationFixture(
           body: JSON.stringify({
             ...(options.parentId ? { parentId: options.parentId } : {}),
             body: body(options.text ?? 'Native notification reply', options.mentionIds),
-            licence: 'MIT',
+            licence: 'CC0-1.0',
             subjectIds: [],
           }),
         },
@@ -314,9 +249,6 @@ export async function startNativeNotificationFixture(
       await json(stack, `/v1/threads/${thread.id}:takeDown`, 'governor', 'POST', { reason });
     }
     async function watchThread(actor: NotificationPersona, thread: NativeNoticeThread) {
-      const accountId = (await stack.authPersona(actor)).accountId;
-      await grant(thread, accountId, 'thread:read');
-      await grant(thread, accountId, 'thread:watch');
       await json(stack, `/v1/threads/${thread.id}/watch`, actor, 'PUT');
     }
     return {
@@ -326,15 +258,13 @@ export async function startNativeNotificationFixture(
       bobId: bobIdentity.accountId,
       aliceJourney: alice,
       bobJourney: bob,
-      boardId: publicBoard.id,
-      boardRoute: publicBoard.route,
-      createBoard,
+      createRealm,
       createThread,
       createPost,
       takeDownThread,
       watchThread,
-      grant,
-      revoke,
+      grantRealmRead: (realm, accountId) => changeRealmRead(realm, accountId, false),
+      revokeRealmRead: (realm, accountId) => changeRealmRead(realm, accountId, true),
       readInbox: (accountId, actor, query) => readInbox(stack, accountId, actor, query),
       readCount: (accountId, actor) => readCount(stack, accountId, actor),
       async markNotice(accountId, actor, noticeId) {
