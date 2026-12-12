@@ -1,17 +1,24 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
+import * as v from 'valibot';
 import type { Locale } from '../src/paraglide/runtime.js';
 import type { HistoricalReaderObservation, HistoricalReaderSource } from '../src/threads/historical-reader-provenance';
 import type { HostedOwnedBook } from '../src/studio/hosted-contract';
 import type { StudioResult } from '../src/studio/contract';
-import type { ReleaseProgress } from '../src/studio/hosted-release-preparation-contract';
-import type {
-  ActivationProgress,
-  ActivationRequest,
-  ComparisonBody,
-  ComparisonPage,
-  ComparisonRequest,
-  HostedReleaseActivationOperations,
+import {
+  releaseProgress,
+  releaseReadiness,
+  type ReleaseProgress,
+} from '../src/studio/hosted-release-preparation-contract';
+import {
+  activationRequest,
+  comparisonPage,
+  type ActivationProgress,
+  type ActivationRequest,
+  type ComparisonBody,
+  type ComparisonPage,
+  type ComparisonRequest,
+  type HostedReleaseActivationOperations,
 } from '../src/studio/hosted-release-activation-contract';
 import { createHostedReleaseActivationTransport } from '../src/studio/hosted-release-activation-native';
 import { HostedReleaseActivationVisit, preparedActivationReview } from '../src/studio/hosted-release-activation';
@@ -29,7 +36,7 @@ const { HostedReleaseActivationEntry } = await import('../src/studio/hosted-rele
 const { HostedReleasePreparationView } = await import('../src/studio/hosted-release-preparation-view');
 afterAll(() => dom.restore());
 const id = (n: number) => `00000000-0000-8000-8000-12ab${String(n).padStart(8, '0')}`;
-const owner: HostedOwnedBook = {
+const owner = {
   viewer: { accountId: id(10), authnEpoch: 2 },
   scope: { kind: 'all-homes', route: 0, crossHome: 'complete' },
   item: {
@@ -41,6 +48,20 @@ const owner: HostedOwnedBook = {
     title: 'Field notes from the northern coast',
     postVisibility: 'published',
     createdAt: '2026-11-13T09:00:00Z',
+  },
+} satisfies HostedOwnedBook;
+const original: HostedOwnedBook = {
+  viewer: owner.viewer,
+  scope: owner.scope,
+  item: {
+    catalogueId: id(1),
+    threadId: null,
+    documentRevisionId: id(3),
+    headRevisionId: id(4),
+    publicationId: id(5),
+    title: 'Night ferry',
+    visibility: 'published',
+    createdAt: owner.item.createdAt,
   },
 };
 const prepared: ReleaseProgress = {
@@ -120,11 +141,15 @@ function session() {
     },
   };
 }
-function fixture({ restart = false, lose = false } = {}) {
+function fixture({
+  restart = false,
+  lose = false,
+  book = owner,
+}: { restart?: boolean; lose?: boolean; book?: HostedOwnedBook } = {}) {
   const identity = session();
   const calls: { kind: string; input: Omit<ActivationRequest, 'kind'>; signal: AbortSignal; csrf: string }[] = [];
   const receipts = new Map<string, ActivationProgress>();
-  let current = owner;
+  let current = book;
   let value = progress();
   let restarted = false;
   let readFailure = false;
@@ -153,7 +178,7 @@ function fixture({ restart = false, lose = false } = {}) {
       if (kind === 'activate') {
         value = restart && !restarted ? progress('restart', '22') : progress('activated', '22', value.passId);
         if (value.state === 'activated')
-          current = { ...owner, item: { ...owner.item, publicationId: value.publicationId } };
+          current = { ...book, item: { ...book.item, publicationId: value.publicationId } };
       }
       receipts.set(input.idempotencyKey, value);
       if (lose && value.state === 'activated') {
@@ -184,8 +209,8 @@ function fixture({ restart = false, lose = false } = {}) {
   };
   const native = createHostedReleaseActivationTransport(operations);
   const options = {
-    owner,
-    review: preparedActivationReview(owner, prepared)!,
+    owner: book,
+    review: preparedActivationReview(book, prepared)!,
     source: identity.source,
     csrfToken: 'original-csrf',
     locale: 'en' as const,
@@ -404,8 +429,10 @@ test('external activation progress is bound to the exact native intent and rejec
     candidateGenerationId: id(31),
     expectedViewer: owner.viewer,
     idempotencyKey: crypto.randomUUID(),
-    body: { stageId: id(20) },
+    body: {},
   };
+  expect(v.is(activationRequest, request)).toBe(true);
+  expect(v.is(activationRequest, { ...request, body: { stageId: request.stageId } })).toBe(false);
   const signal = new AbortController().signal;
   const invalid = [
     { ...progress('activated', '22'), catalogueId: id(80) },
@@ -558,6 +585,29 @@ test('session retirement and operand replacement abort private effects and fence
   }
 });
 
+test('preparation rejects contradictory readiness before offering sealing or activation', () => {
+  const candidate = prepared.candidate!;
+  expect(v.is(releaseProgress, prepared)).toBe(true);
+  expect(releaseReadiness(prepared)).toBe('prepared');
+  const ready = { ...prepared, candidateReady: false, candidate: { ...candidate, sealed: false } };
+  expect(v.is(releaseProgress, ready)).toBe(true);
+  expect(releaseReadiness(ready)).toBe('ready');
+  expect(preparedActivationReview(owner, ready)).toBeNull();
+  const invalid: ReleaseProgress[] = [
+    { ...prepared, candidate: null },
+    { ...prepared, stage: { ...prepared.stage, state: 'building' } },
+    { ...prepared, candidate: { ...candidate, coverageComplete: false } },
+    { ...prepared, candidateReady: false },
+    { ...prepared, candidate: { ...candidate, placementCount: '21' } },
+    { ...ready, candidateReady: true },
+  ];
+  for (const progress of invalid) {
+    expect(v.is(releaseProgress, progress)).toBe(false);
+    expect(releaseReadiness(progress)).toBe('invalid');
+    expect(preparedActivationReview(owner, progress)).toBeNull();
+  }
+});
+
 test('only sealed candidates enter activation, private or empty releases have no reader, and denied or replaced admission retires the visit', async () => {
   expect(preparedActivationReview(owner, { ...prepared, candidateReady: false })).toBeNull();
   expect(
@@ -568,7 +618,7 @@ test('only sealed candidates enter activation, private or empty releases have no
     sourceRevisionId: id(4),
     expectedPublicationId: id(5),
   });
-  for (const mode of ['private', 'empty', 'foreign-publication'] as const) {
+  for (const mode of ['private', 'empty', 'foreign-publication', 'foreign-source'] as const) {
     const f = fixture();
     if (mode === 'private')
       f.current({ ...owner, item: { ...owner.item, publicationId: id(60), postVisibility: 'draft' } });
@@ -578,15 +628,15 @@ test('only sealed candidates enter activation, private or empty releases have no
       native: {
         ...f.native,
         command: async () => ({ ok: true, value: progress('activated', '22') }),
-        ...(mode === 'foreign-publication'
+        ...(mode === 'foreign-publication' || mode === 'foreign-source'
           ? {
               readMetadata: async () => ({
                 ok: true as const,
                 value: {
                   catalogueId: id(1),
                   kind: 'publication' as const,
-                  revisionId: id(90),
-                  sourceRevisionId: id(4),
+                  revisionId: mode === 'foreign-publication' ? id(90) : id(60),
+                  sourceRevisionId: mode === 'foreign-source' ? id(90) : id(4),
                 },
               }),
             }
@@ -794,5 +844,119 @@ test('comparison fences foreign responses and discards in-flight pages on activa
       visit.dispose();
       f.visit.dispose();
     }
+  }
+});
+
+test('mixed release comparison keeps native order and distinguishes exact sources, title edits and changed bytes', async () => {
+  const f = fixture({ book: original });
+  const post = bodyPin('At the pier', 72);
+  const target = { catalogueId: id(1), documentId: id(71), revisionId: id(72), sha256: post.target.sha256 };
+  const chapter = { ...post, target };
+  const replacement = { language: 'fr', change: 'replaced', before: chapter };
+  const page = v.parse(comparisonPage, {
+    ...comparisonAnchors,
+    items: [
+      { ...replacement, occurrenceId: id(86), after: { ...chapter, title: 'Jetée' } },
+      { ...replacement, occurrenceId: id(84), after: { ...chapter, target: { ...target, sha256: 'b'.repeat(64) } } },
+      { ...replacement, occurrenceId: id(81), after: post },
+    ],
+    nextCursor: null,
+  });
+  const visit = new HostedReleaseActivationVisit({
+    ...f.options,
+    native: { ...f.native, readComparison: async () => ({ ok: true, value: page }) },
+  });
+  try {
+    await visit.readComparison();
+    await mounted(async (container, root) => {
+      await act(async () => root.render(<HostedReleaseActivationView visit={visit} locale="en" />));
+      const copy = comparisonCopy.en;
+      const report = within(getByRole(container, 'region', { name: copy.heading }));
+      const [title, bytes, mixed] = report.getAllByRole('listitem').map((row) => within(row));
+      expect(title!.getByText(id(86))).toBeDefined();
+      expect(title!.getByText(copy.details)).toBeDefined();
+      expect(title!.getAllByText(copy.documentId)).toHaveLength(2);
+      expect(title!.queryByText('Post ID')).toBeNull();
+      expect(bytes!.getByText(copy.replaced)).toBeDefined();
+      expect(bytes!.getByText('b'.repeat(64))).toBeDefined();
+      expect(mixed!.getByText(copy.replaced)).toBeDefined();
+      expect(mixed!.getByText(copy.documentId)).toBeDefined();
+      expect(mixed!.getByText('Post ID')).toBeDefined();
+      expect(mixed!.getAllByText(id(71))).toHaveLength(2);
+      expect(f.calls).toHaveLength(0);
+    });
+  } finally {
+    visit.dispose();
+    f.visit.dispose();
+  }
+});
+
+test('release comparison rejects foreign, opening and mixed-identity documents on either side', () => {
+  const target = { catalogueId: id(1), documentId: id(71), revisionId: id(72), sha256: 'b'.repeat(64) };
+  const chapter = { title: 'Night ferry', isDefault: true, target };
+  for (const bad of [
+    { ...target, catalogueId: id(2) },
+    { ...target, documentId: id(1) },
+    { ...target, threadId: id(70), postId: id(71) },
+    { ...target, sha256: 'short' },
+    { ...target, revisionId: id(72).replace('12ab', '47ab') },
+  ]) {
+    for (const side of ['before', 'after']) {
+      const item = {
+        occurrenceId: id(81),
+        language: null,
+        change: 'replaced',
+        before: chapter,
+        after: chapter,
+        [side]: { ...chapter, target: bad },
+      };
+      expect(v.is(comparisonPage, { ...comparisonAnchors, items: [item], nextCursor: null })).toBe(false);
+    }
+  }
+});
+
+test('original activation requires a separate command and current owner before anonymous reader admission', async () => {
+  const f = fixture({ book: original });
+  try {
+    await ready(f.visit);
+    expect(f.calls.map(({ kind }) => kind)).toEqual(['start', 'advance', 'advance']);
+    expect(f.visit.readerLink.snapshot()).toBeNull();
+    await f.visit.activate();
+    expect(f.visit.readerLink.snapshot()).toEqual({ catalogueId: id(1), releaseRevisionId: id(60) });
+    expect(f.operations.readOwn).toHaveBeenCalledWith(id(10), id(1), expect.any(AbortSignal), original.viewer);
+    f.current({ ...original, viewer: { ...original.viewer, authnEpoch: 3 } });
+    await f.visit.readPublication();
+    expect(f.visit.readerLink.snapshot()).toBeNull();
+    expect(f.visit.snapshot()).toEqual({ kind: 'ended', reason: 'denied' });
+    expect(f.operations.admitPublic).toHaveBeenCalledTimes(1);
+  } finally {
+    f.visit.dispose();
+  }
+});
+
+test('a private original opening gives visibility guidance without publishing an article or starting a reader', async () => {
+  const f = fixture({ book: original });
+  const visit = new HostedReleaseActivationVisit({
+    ...f.options,
+    native: {
+      ...f.native,
+      command: async () => ({
+        ok: false,
+        error: { kind: 'stale', reason: 'catalogue_not_public', message: 'Opening is private' },
+      }),
+    },
+  });
+  try {
+    await visit.start();
+    await mounted(async (container, root) => {
+      await act(async () => root.render(<HostedReleaseActivationView visit={visit} locale="en" />));
+      expect(getByRole(container, 'alert').textContent).toBe(activationCopy.en.privateOpening);
+      expect(container.textContent).not.toContain(activationCopy.en.catalogue_not_public);
+      expect(queryByRole(container, 'button', { name: activationCopy.en.activate })).toBeNull();
+      expect(f.operations.admitPublic).not.toHaveBeenCalled();
+    });
+  } finally {
+    visit.dispose();
+    f.visit.dispose();
   }
 });

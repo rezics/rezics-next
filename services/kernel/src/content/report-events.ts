@@ -34,6 +34,7 @@ export const REPORT_EVENTS = {
 
         Type.Literal('realm'),
         Type.Literal('account'),
+        Type.Literal('manuscript'),
       ]),
       targetId: UUID,
       revisionId: Type.Optional(UUID),
@@ -51,6 +52,7 @@ export const REPORT_EVENTS = {
 
         Type.Literal('realm'),
         Type.Literal('account'),
+        Type.Literal('manuscript'),
       ]),
       targetId: UUID,
     },

@@ -1,0 +1,454 @@
+import { fromPlainText, hasDocumentContent } from '@rezics/document';
+import type { Locale } from '../paraglide/runtime.js';
+import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
+import type { StudioFailure, StudioResult } from './contract';
+import {
+  sameHostedTarget,
+  sameHostedViewer,
+  type HostedBookNative,
+  type HostedDocumentTarget,
+  type HostedDraftPointNative,
+  type HostedOwnedBook,
+  type HostedOwnerViewer,
+  type HostedRootAppendNative,
+} from './hosted-contract';
+import { hostedOccurrenceId } from './hosted-structure';
+import type { ManuscriptInput, ManuscriptNative, ManuscriptReceipt, ManuscriptView } from './manuscript-contract';
+
+export type ManuscriptBinding = {
+  viewer: HostedOwnerViewer;
+  locale: Locale;
+  csrfToken: string;
+  source: HistoricalReaderSource;
+};
+
+export function manuscriptReaderCurrent({ viewer, source, csrfToken }: ManuscriptBinding) {
+  const origin = source.read();
+  const admitted = (now: typeof origin) =>
+    now.healthy &&
+    now.credentialMode === 'session' &&
+    now.csrfReady &&
+    now.state === 'signed-in' &&
+    now.subject === viewer.accountId &&
+    now.sourceId === origin.sourceId &&
+    now.generation === origin.generation;
+  return () => Boolean(csrfToken) && admitted(origin) && admitted(source.read());
+}
+
+export type ManuscriptPlacement = {
+  occurrenceId: string;
+  title: string;
+  target: HostedDocumentTarget;
+  revisionId: string;
+};
+export type ManuscriptSelection =
+  | { kind: 'create' }
+  | { kind: 'opening'; catalogueId: string }
+  | { kind: 'chapter'; catalogueId: string; documentId?: string; placement?: ManuscriptPlacement };
+
+type Ports = {
+  native: ManuscriptNative;
+  books: Pick<HostedBookNative, 'readOwn'> & HostedRootAppendNative & HostedDraftPointNative;
+};
+type Intent =
+  | { kind: 'save'; body: ManuscriptInput; base: ManuscriptView | null }
+  | { kind: 'visibility'; base: ManuscriptView; visibility: 'published' | 'draft' }
+  | { kind: 'append' | 'repin'; base: ManuscriptView; title: string; occurrenceId: string; expectedRevisionId: string };
+type Command = Intent & { idempotencyKey: string };
+
+type EditorState = {
+  phase:
+    | 'opening'
+    | 'editing'
+    | 'preparing'
+    | 'review'
+    | 'sending'
+    | 'uncertain'
+    | 'confirming'
+    | 'failed-read'
+    | 'created'
+    | 'placed'
+    | 'ended';
+  working: ManuscriptInput;
+  snapshot: 'ready' | 'pending' | 'invalid';
+  dirty: boolean;
+  uploading: boolean;
+  saved: ManuscriptView | null;
+  error: StudioFailure | null;
+  review: Exclude<Command, { kind: 'save' }> | null;
+  created: HostedOwnedBook | null;
+  placementRevision: string | null;
+  acknowledged: boolean;
+};
+
+const blank = (): ManuscriptInput => ({
+  title: '',
+  body: fromPlainText('', 'blocks'),
+  licence: 'LicenseRef-rezics-terms',
+  subjectIds: [],
+});
+
+export function validManuscriptTitle(title: string) {
+  return Boolean(title.trim()) && [...title.trim()].length <= 256;
+}
+
+export function exactTarget({ catalogueId, documentId, revisionId, sha256 }: ManuscriptView): HostedDocumentTarget {
+  return { catalogueId, documentId, revisionId, sha256 };
+}
+
+const unavailable: StudioFailure = { kind: 'unavailable', message: '' };
+const stale: StudioFailure = { kind: 'stale', message: '' };
+
+/** One editor owns one active request. Acknowledgement retires the write before any readback. */
+export class ManuscriptEditorVisit {
+  private state: EditorState = {
+    phase: 'opening',
+    working: blank(),
+    snapshot: 'ready',
+    uploading: false,
+    dirty: false,
+    saved: null,
+    error: null,
+    review: null,
+    created: null,
+    placementRevision: null,
+    acknowledged: false,
+  };
+  private readonly listeners = new Set<() => void>();
+  private readonly request = new AbortController();
+  private readonly readerCurrent;
+  private readonly address;
+  private command: Command | null = null;
+  private receipt: ManuscriptReceipt | null = null;
+  private visibility: ManuscriptView['visibility'] = 'draft';
+  private readonly unsubscribe: () => void;
+
+  constructor(
+    readonly selection: ManuscriptSelection,
+    private readonly binding: ManuscriptBinding,
+    private readonly ports: Ports,
+    private readonly active: () => boolean,
+  ) {
+    this.readerCurrent = manuscriptReaderCurrent(binding);
+    this.address = { expectedViewer: { ...binding.viewer }, locale: binding.locale };
+    this.unsubscribe = binding.source.subscribe(() => {
+      if (!this.isCurrent()) this.dispose();
+    });
+  }
+
+  snapshot = () => this.state;
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+  isCurrent = () => !this.request.signal.aborted && this.readerCurrent() && this.active();
+  private update(patch: Partial<EditorState>) {
+    this.state = { ...this.state, ...patch };
+    for (const listener of this.listeners) listener();
+  }
+  dispose = () => {
+    if (this.request.signal.aborted) return;
+    this.unsubscribe();
+    this.request.abort();
+    this.command = null;
+    this.receipt = null;
+    this.update({ phase: 'ended', saved: null, working: blank(), review: null, created: null, dirty: false });
+  };
+  private fail(error: StudioFailure) {
+    if (error.kind === 'denied' || error.kind === 'withdrawn') return this.dispose();
+    this.command = null;
+    this.update({ error, phase: 'editing', review: null });
+  }
+
+  private async owner(catalogueId: string) {
+    const viewer = this.address.expectedViewer;
+    const result = await this.ports.books.readOwn(viewer.accountId, catalogueId, this.request.signal, viewer);
+    if (!result.ok) return result;
+    const { item, viewer: actual } = result.value;
+    if (item.threadId !== null || item.catalogueId !== catalogueId || !sameHostedViewer(viewer, actual))
+      return { ok: false as const, error: { kind: 'denied' as const, message: '' } };
+    return result;
+  }
+
+  private async head(catalogueId: string, documentId: string): Promise<StudioResult<ManuscriptView>> {
+    const result = await this.ports.native.readDocument(
+      { ...this.address, catalogueId, documentId },
+      this.request.signal,
+    );
+    if (!result.ok) return result;
+    const view = result.value;
+    if (
+      view.catalogueId !== catalogueId ||
+      view.documentId !== documentId ||
+      view.authorId !== this.address.expectedViewer.accountId ||
+      view.headRevisionId !== view.revisionId ||
+      (catalogueId !== documentId && view.visibility !== 'draft')
+    )
+      return { ok: false, error: { kind: 'denied', message: '' } };
+    return result;
+  }
+
+  open = async () => {
+    if (!this.isCurrent() || this.state.phase !== 'opening') return;
+    const selection = this.selection;
+    if (selection.kind === 'chapter' && selection.placement && !selection.documentId) return this.dispose();
+    if (selection.kind === 'create' || (selection.kind === 'chapter' && !selection.documentId)) {
+      this.update({ phase: 'editing' });
+      return;
+    }
+    const documentId = selection.kind === 'opening' ? selection.catalogueId : selection.documentId!;
+    if (
+      selection.kind === 'chapter' &&
+      (documentId === selection.catalogueId ||
+        (selection.placement &&
+          (selection.placement.target.catalogueId !== selection.catalogueId ||
+            selection.placement.target.documentId !== documentId)))
+    )
+      return this.dispose();
+    await this.readSaved(selection.catalogueId, documentId);
+  };
+
+  private async readSaved(catalogueId: string, documentId: string) {
+    const failed = (error: StudioFailure) => {
+      if (error.kind === 'denied' || error.kind === 'withdrawn') return this.dispose();
+      this.update({ phase: 'failed-read', error });
+    };
+    this.update({ phase: 'confirming', error: null });
+    try {
+      if (this.selection.kind === 'create') {
+        const result = await this.owner(catalogueId);
+        if (!this.isCurrent()) return;
+        if (!result.ok) return failed(result.error);
+        // A replay can acknowledge the original creation after a later edit or publication.
+        const { item } = result.value;
+        if (item.threadId !== null || item.documentRevisionId !== this.receipt?.revisionId || item.visibility !== 'draft')
+          return failed(stale);
+        this.update({ phase: 'created', created: result.value });
+        return;
+      }
+      const result = await this.head(catalogueId, documentId);
+      if (!this.isCurrent()) return;
+      if (!result.ok) return failed(result.error);
+      if (
+        this.receipt &&
+        (!sameHostedTarget(result.value, this.receipt) || this.visibility !== result.value.visibility)
+      )
+        return failed(stale);
+      const { title, body, licence, subjectIds } = result.value;
+      this.update({
+        phase: 'editing',
+        saved: result.value,
+        working: { title, body, licence, subjectIds },
+        dirty: false,
+        snapshot: 'ready',
+        acknowledged: Boolean(this.receipt),
+      });
+    } catch {
+      if (this.isCurrent()) failed(unavailable);
+    }
+  }
+
+  edit = (patch: Partial<ManuscriptInput>, snapshot = this.state.snapshot) => {
+    if (!this.isCurrent() || this.state.phase !== 'editing' || this.state.saved?.visibility === 'published') return;
+    this.update({
+      working: { ...this.state.working, ...patch },
+      snapshot,
+      dirty: true,
+      acknowledged: false,
+      error: this.state.error?.kind === 'stale' ? this.state.error : null,
+    });
+  };
+  uploadState = (uploading: boolean) => {
+    if (this.isCurrent() && this.state.phase === 'editing' && uploading !== this.state.uploading)
+      this.update({ uploading });
+  };
+  canSave = () => {
+    const { phase, dirty, working, snapshot, saved, error } = this.state;
+    return (
+      phase === 'editing' &&
+      !this.state.uploading &&
+      dirty &&
+      snapshot === 'ready' &&
+      saved?.visibility !== 'published' &&
+      error?.kind !== 'stale' &&
+      validManuscriptTitle(working.title) &&
+      Boolean(working.licence.trim()) &&
+      working.licence.length <= 128 &&
+      working.subjectIds.length <= 128 &&
+      hasDocumentContent(working.body)
+    );
+  };
+
+  save = async () => {
+    if (!this.isCurrent() || !this.canSave()) return;
+    const { working, saved } = this.state;
+    const body = structuredClone({ ...working, title: working.title.trim(), licence: working.licence.trim() });
+    await this.send({ kind: 'save', body, base: saved, idempotencyKey: crypto.randomUUID() });
+  };
+
+  /** Check the current outline before review. An observed occurrence stays bound to its original outline revision. */
+  review = async (title?: string) => {
+    const { phase, dirty, saved, error } = this.state;
+    if (!this.isCurrent() || phase !== 'editing' || !saved || dirty || this.state.uploading || error?.kind === 'stale')
+      return;
+    const idempotencyKey = crypto.randomUUID();
+    if (this.selection.kind === 'opening') {
+      this.update({
+        phase: 'review',
+        error: null,
+        review: {
+          kind: 'visibility',
+          base: saved,
+          idempotencyKey,
+          visibility: saved.visibility === 'draft' ? 'published' : 'draft',
+        },
+      });
+      return;
+    }
+    if (this.selection.kind !== 'chapter' || !title || !validManuscriptTitle(title)) return;
+    const placement = this.selection.placement;
+    if (placement && sameHostedTarget(placement.target, saved)) return;
+    this.update({ phase: 'preparing', error: null });
+    try {
+      const owner = await this.owner(saved.catalogueId);
+      if (!this.isCurrent()) return;
+      if (!owner.ok) return this.fail(owner.error);
+      const expectedRevisionId = owner.value.item.headRevisionId;
+      if (placement && placement.revisionId !== expectedRevisionId) return this.fail(stale);
+      const occurrenceId = placement?.occurrenceId ?? (await hostedOccurrenceId(saved.catalogueId, idempotencyKey));
+      if (!this.isCurrent()) return;
+      this.update({
+        phase: 'review',
+        review: {
+          kind: placement ? 'repin' : 'append',
+          base: saved,
+          idempotencyKey,
+          expectedRevisionId,
+          occurrenceId,
+          title: title.trim(),
+        },
+      });
+    } catch {
+      if (this.isCurrent()) this.fail(unavailable);
+    }
+  };
+
+  cancelReview = () => {
+    if (this.isCurrent() && this.state.phase === 'review') this.update({ phase: 'editing', review: null });
+  };
+  confirm = async (review: EditorState['review']) => {
+    if (!review || !this.isCurrent() || this.state.phase !== 'review' || this.state.review !== review) return;
+    if (review.kind !== 'visibility') {
+      // This is the last observation before pinning. An uncertain write retries the reviewed exact target directly.
+      this.update({ phase: 'preparing' });
+      const result = await this.head(review.base.catalogueId, review.base.documentId).catch(() => ({
+        ok: false as const,
+        error: unavailable,
+      }));
+      if (!this.isCurrent()) return;
+      if (!result.ok) return this.fail(result.error);
+      if (!sameHostedTarget(result.value, review.base)) return this.fail(stale);
+    }
+    await this.send(review);
+  };
+
+  private writeDocument(command: Extract<Command, { kind: 'visibility' | 'save' }>) {
+    const { native } = this.ports;
+    const { signal } = this.request;
+    const { csrfToken } = this.binding;
+    const envelope = { ...this.address, idempotencyKey: command.idempotencyKey };
+    if (command.kind === 'visibility')
+      return native.setVisibility(
+        {
+          ...envelope,
+          catalogueId: command.base.catalogueId,
+          expectedRevisionId: command.base.revisionId,
+          visibility: command.visibility,
+        },
+        signal,
+        csrfToken,
+      );
+    const { body, base } = command;
+    if (base)
+      return native.reviseDocument(
+        {
+          ...envelope,
+          catalogueId: base.catalogueId,
+          documentId: base.documentId,
+          expectedRevisionId: base.revisionId,
+          body,
+        },
+        signal,
+        csrfToken,
+      );
+    if (this.selection.kind === 'create') return native.createBook({ ...envelope, body }, signal, csrfToken);
+    if (this.selection.kind !== 'chapter') throw new Error('Missing manuscript head');
+    return native.createDocument({ ...envelope, catalogueId: this.selection.catalogueId, body }, signal, csrfToken);
+  }
+
+  private async send(command: Command) {
+    const replay = this.command === command;
+    this.command = command;
+    this.update({ phase: 'sending', error: null });
+    const uncertain = () => this.update({ phase: 'uncertain', error: { kind: 'uncertain', message: '' } });
+    // A transient failure before a retry reaches the server cannot settle a previous lost response.
+    const rejected = (error: StudioFailure) =>
+      error.kind === 'uncertain' || (replay && error.kind === 'unavailable') ? uncertain() : this.fail(error);
+    try {
+      if (command.kind !== 'save' && command.kind !== 'visibility') {
+        const { title, occurrenceId, expectedRevisionId, idempotencyKey, base } = command;
+        const data = {
+          catalogueId: base.catalogueId,
+          idempotencyKey,
+          expectedViewer: this.address.expectedViewer,
+          body: { title, occurrenceId, expectedRevisionId, target: exactTarget(base) },
+        };
+        const { books } = this.ports;
+        const { signal } = this.request;
+        const { csrfToken } = this.binding;
+        const result =
+          command.kind === 'append'
+            ? await books.appendRootChapter(data, signal, csrfToken)
+            : await books.writeDraftPoint({ ...data, kind: 'update' }, signal, csrfToken);
+        if (!this.isCurrent()) return;
+        if (!result.ok) return rejected(result.error);
+        if (result.value.catalogueId !== base.catalogueId || result.value.revisionId === expectedRevisionId)
+          return uncertain();
+        this.command = null;
+        this.update({ phase: 'placed', placementRevision: result.value.revisionId, review: null });
+        return;
+      }
+      const result = await this.writeDocument(command);
+      if (!this.isCurrent()) return;
+      if (!result.ok) return rejected(result.error);
+      const receipt = result.value;
+      const { catalogueId, documentId } = receipt;
+      if (
+        (this.selection.kind !== 'create' && this.selection.catalogueId !== catalogueId) ||
+        (this.selection.kind === 'chapter') !== (catalogueId !== documentId) ||
+        (command.base && (command.base.documentId !== documentId || command.base.revisionId === receipt.revisionId)) ||
+        (command.kind === 'visibility' && receipt.sha256 !== command.base.sha256)
+      )
+        return uncertain();
+      this.command = null;
+      this.receipt = receipt;
+      this.visibility = command.kind === 'visibility' ? command.visibility : 'draft';
+      this.update({ review: null, acknowledged: true, dirty: false });
+      await this.readSaved(catalogueId, documentId);
+    } catch {
+      if (this.isCurrent() && this.command === command) uncertain();
+    }
+  }
+
+  retry = async () => {
+    if (!this.isCurrent()) return;
+    if (this.state.phase === 'uncertain' && this.command) await this.send(this.command);
+    else if (this.state.phase === 'failed-read') {
+      if (this.receipt) await this.readSaved(this.receipt.catalogueId, this.receipt.documentId);
+      else {
+        this.update({ phase: 'opening' });
+        await this.open();
+      }
+    }
+  };
+}

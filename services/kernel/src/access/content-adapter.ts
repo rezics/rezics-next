@@ -14,12 +14,22 @@ export type {
 } from '../request/access.ts';
 /** Native Access producer for Content's chosen operations. Composition installs it before use. */
 import type { ContentAccessPort } from '../content/access-port.ts';
-import { shareAccount } from './account-share.ts';
-export type { shareAccount } from './account-share.ts';
+import { shareAccount, shareAdmittedAccount } from './account-share.ts';
+export type { shareAccount, shareAdmittedAccount } from './account-share.ts';
 import { accessRoot } from './derived-access.ts';
 export type { accessRoot } from './derived-access.ts';
-import { readAccount, readPublicIdentities, readPublicIdentityObservations } from './account-data.ts';
-export type { readAccount, readPublicIdentities, readPublicIdentityObservations } from './account-data.ts';
+import {
+  readAccount,
+  readAccountCommandState,
+  readPublicIdentities,
+  readPublicIdentityObservations,
+} from './account-data.ts';
+export type {
+  readAccount,
+  readAccountCommandState,
+  readPublicIdentities,
+  readPublicIdentityObservations,
+} from './account-data.ts';
 import { readPublicAccountReportSource } from './public-identity.ts';
 export type { readPublicAccountReportSource } from './public-identity.ts';
 import { readAccountDiscoverySummaries } from './account-discovery-source.ts';
@@ -132,6 +142,7 @@ export function createNativeContentAccess(): ContentAccessPort {
     prepareKnowledgeCollaboratorRecipient,
     purgeKnowledgeCollaborationRoles,
     readAccount,
+    readAccountCommandState,
     readAccountDiscoverySummaries,
     readAssignment,
     readErasureStatus,
@@ -149,6 +160,7 @@ export function createNativeContentAccess(): ContentAccessPort {
     resourceAuthorization,
     resourceAuthorizationPage,
     shareAccount,
+    shareAdmittedAccount,
     verifiedBearerExpiry,
     within,
   };

@@ -5,19 +5,22 @@ import {
 import type { AccessClient } from '../request/access.ts';
 import type { HostedLanguageSnapshotRow } from './hosted-chapter-languages.ts';
 import type { HostedDependencies, OrderedHostedPlacement } from './hosted-chapters-model.ts';
-import { hostedTargetKey } from './hosted-chapters-disclosure.ts';
-import { observeHostedPublicationActivationTarget } from './hosted-publication-point-eligibility.ts';
-import { ContentNotFoundError, readPostMetadata, snapshot } from './reads.ts';
+import { hostedTargetKey, validateHostedTarget } from './hosted-target.ts';
+import {
+  hostedPublicationOpeningTarget,
+  observeHostedPublicationActivationTarget,
+} from './hosted-publication-point-eligibility.ts';
+import { ContentNotFoundError, snapshot } from './reads.ts';
 import type { ReleaseKey } from './hosted-chapter-release-store.ts';
 
 export type ReleaseEvidence = (client: AccessClient) => Promise<readonly ReleaseKey[]>;
 
-/** A direct selection may include private references. Record only anonymous or
- * Book-consented selections, without changing direct publication admission. */
+/** Direct publication may select unavailable Post references. A manuscript
+ * release requires a public opening and live proof for each selected document. */
 export async function prepareHostedChapterReleases(
   deps: HostedDependencies,
   catalogueId: string,
-  threadId: string,
+  threadId: string | null,
   publicationId: string,
   placements: readonly OrderedHostedPlacement[],
   languages: readonly HostedLanguageSnapshotRow[] | null,
@@ -39,17 +42,22 @@ export async function prepareHostedChapterReleases(
     ...(languages ?? []),
   ];
   const none = async () => [];
-  if (!targets.length) return none;
+  if (!placements.length && !targets.length) return none;
+  for (const { target } of targets) validateHostedTarget(target, catalogueId);
+  const original = threadId === null;
+  if (!original && targets.some(({ target }) => 'documentId' in target)) throw new ContentNotFoundError();
+  if (!original && !targets.length) return none;
   const context = { actor: { kind: 'anonymous' as const }, deadline };
-  const vector = (await snapshot(deps, catalogueId, context, capturePublicationAuthorityVector)).value;
-  let opening;
-  try {
-    opening = (await readPostMetadata(deps, threadId, catalogueId, context)).value;
-  } catch (error) {
-    if (error instanceof ContentNotFoundError) return none;
-    throw error;
+  const {
+    value: { vector, opening },
+  } = await snapshot(deps, catalogueId, context, async (client) => ({
+    vector: await capturePublicationAuthorityVector(client),
+    opening: await hostedPublicationOpeningTarget(client, catalogueId, threadId),
+  }));
+  if (!opening) {
+    if (original) throw new ContentNotFoundError();
+    return none;
   }
-  if (opening?.visibility !== 'published' || opening.documentKind !== 'opening') return none;
   const authority = await observeHostedPublicationActivationTarget(
     deps,
     {
@@ -57,11 +65,14 @@ export async function prepareHostedChapterReleases(
       activationRevisionId: publicationId,
       occurrenceId: catalogueId,
       catalogueOpening: true,
-      target: { threadId, postId: catalogueId, revisionId: opening.revisionId, sha256: opening.sha256 },
+      target: opening,
     },
     context,
   );
-  if (!authority) return none;
+  if (!authority) {
+    if (original) throw new ContentNotFoundError();
+    return none;
+  }
 
   const homes = new Set(authority.homes);
   const eligible = new Map<string, boolean>();
@@ -79,11 +90,16 @@ export async function prepareHostedChapterReleases(
         },
         context,
       );
+      if (!observation && 'documentId' in target) throw new ContentNotFoundError();
       eligible.set(key, observation !== null);
       for (const home of observation?.homes ?? []) homes.add(home);
     }
     if (eligible.get(key)) keys.push({ occurrenceId, language, ...(chapterRole === undefined ? {} : { chapterRole }) });
   }
   const observed = vector.filter(({ home }) => homes.has(home));
-  return async (client) => ((await lockAndComparePublicationAuthorityHomes(client, observed)).matches ? keys : []);
+  return async (client) => {
+    if ((await lockAndComparePublicationAuthorityHomes(client, observed)).matches) return keys;
+    if (original) throw new ContentNotFoundError();
+    return [];
+  };
 }

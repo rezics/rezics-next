@@ -1,3 +1,4 @@
+import { hostedCatalogueAuthorization } from './hosted-catalogue-authorization.ts';
 import type { QueryResultRow } from 'pg';
 import { publishHostedLanguageNamespace } from './hosted-chapter-language-namespace.ts';
 import type { Actor, AccessClient } from '../request/access.ts';
@@ -21,18 +22,24 @@ import {
   type PublicationAuthorityEpoch,
 } from '../database/publication-authority.ts';
 import { partitionOf, routeOf, newId } from '../route/route.ts';
-import {
-  ContentNotFoundError,
-  RevisionPreconditionError,
-  hostedPostAuthorization,
-  type ContentCommandDependencies,
-} from './commands.ts';
+import { ContentNotFoundError, RevisionPreconditionError, type ContentCommandDependencies } from './commands.ts';
 import { snapshot, type ContentReadDependencies } from './reads.ts';
+import {
+  hostedDocumentId,
+  hostedSourceKey,
+  hostedTargetFromKey,
+  sameHostedTarget,
+  validateHostedTarget,
+} from './hosted-target.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import type { HostedChapterTarget, HostedCommandContext } from './hosted-chapters-model.ts';
-import { observeHostedPublicationActivationTarget } from './hosted-publication-point-eligibility.ts';
+import {
+  hostedPublicationOpeningTarget,
+  observeHostedPublicationActivationTarget,
+} from './hosted-publication-point-eligibility.ts';
 import {
   lockHostedPublicationStagingForActivation,
+  readActivationPageForPreparation,
   readHostedPublicationStagingActivationTargets,
 } from './hosted-publication-staging.ts';
 import type {
@@ -78,13 +85,13 @@ type ActivationRow = QueryResultRow & {
   candidate_chapter_root_id: string | null;
   candidate_placement_count: string;
   candidate_chapter_count: string;
-  target_after_thread_id: string | null;
-  target_after_post_id: string | null;
+  target_after_source_key: string | null;
+  target_after_document_id: string | null;
   target_after_revision_id: string | null;
   target_after_sha256: Buffer | null;
   target_checked_count: string;
   target_total_count: string;
-  opening_thread_id: string | null;
+  opening_source_key: string | null;
   opening_revision_id: string | null;
   opening_sha256: Buffer | null;
   opening_checked: boolean;
@@ -236,7 +243,7 @@ async function activationCommand(
     key: context.idempotencyKey,
     digest: requestDigest(kind, actor, { catalogueId, stageId, input: intent }),
   };
-  const baseAuthorization = hostedPostAuthorization(deps, actor, initial.thread_id, catalogueId, context, receipt);
+  const baseAuthorization = hostedCatalogueAuthorization(deps, actor, initial.thread_id, catalogueId, context);
   let prepared: PreparedActivationAdvance | null = null;
   let preparationFailed = false;
   const authorization = (includeAdvancePreparation: boolean): CommandAuthorization => ({
@@ -365,8 +372,8 @@ async function readActivation(
          activation_revision_id,source_revision_id,expected_head_revision_id,expected_publication_id,
          candidate_generation_id,candidate_sequence::text,candidate_preorder_root_id,candidate_chapter_root_id,
          candidate_placement_count::text,candidate_chapter_count::text,
-         target_after_thread_id,target_after_post_id,target_after_revision_id,target_after_sha256,
-         target_checked_count::text,target_total_count::text,opening_thread_id,opening_revision_id,
+         target_after_source_key,target_after_document_id,target_after_revision_id,target_after_sha256,
+         target_checked_count::text,target_total_count::text,opening_source_key,opening_revision_id,
          opening_sha256,opening_checked,state,publication_id
        FROM content.hosted_publication_activation
        WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3${lock ? ' FOR UPDATE' : ''}`,
@@ -400,19 +407,33 @@ function candidateMatches(row: ActivationRow, candidate: CandidateRow, actor: Ac
 }
 
 function targetCursor(row: ActivationRow): HostedPublicationTargetCursor | null {
+  if (!row.opening_checked) return null;
   if (
-    row.target_after_thread_id === null ||
-    row.target_after_post_id === null ||
-    row.target_after_revision_id === null ||
-    row.target_after_sha256 === null
+    !row.target_after_source_key ||
+    !row.target_after_document_id ||
+    !row.target_after_revision_id ||
+    !row.target_after_sha256
   )
-    return null;
-  return {
-    threadId: row.target_after_thread_id,
-    postId: row.target_after_post_id,
-    revisionId: row.target_after_revision_id,
-    sha256: row.target_after_sha256.toString('hex'),
-  };
+    throw new HostedPublicationActivationConflictError('The checked target frontier is incomplete');
+  const target = hostedTargetFromKey(
+    row.target_after_source_key,
+    row.target_after_document_id,
+    row.target_after_revision_id,
+    row.target_after_sha256.toString('hex'),
+  );
+  validateHostedTarget(target, row.catalogue_id);
+  return target;
+}
+
+function retainedOpening(row: ActivationRow): HostedChapterTarget {
+  if (!row.opening_checked || !row.opening_source_key || !row.opening_revision_id || !row.opening_sha256)
+    throw new HostedPublicationActivationConflictError('The checked opening is unavailable');
+  return hostedTargetFromKey(
+    row.opening_source_key,
+    row.catalogue_id,
+    row.opening_revision_id,
+    row.opening_sha256.toString('hex'),
+  );
 }
 
 async function insertVector(
@@ -574,125 +595,8 @@ async function retainDependencies(
   );
 }
 
-async function openingTarget(
-  tx: CommandTransaction,
-  route: number,
-  catalogueId: string,
-  threadId: string,
-): Promise<HostedChapterTarget> {
-  const row = (
-    await tx.query<{ head_revision_id: string; sha256: string }>(
-      `SELECT p.head_revision_id,encode(r.body_sha256,'hex') AS sha256
-       FROM content.post p
-       JOIN content.revision r ON r.route=p.route AND r.thread_id=p.thread_id
-        AND r.post_id=p.post_id AND r.revision_id=p.head_revision_id
-       WHERE p.route=$1 AND p.thread_id=$2 AND p.post_id=$3`,
-      [route, threadId, catalogueId],
-    )
-  ).rows[0];
-  if (!row) throw new HostedPublicationActivationIneligibleError('catalogue_not_public');
-  return { threadId, postId: catalogueId, revisionId: row.head_revision_id, sha256: row.sha256 };
-}
-
-/** Read the locked staging reader's exact page shape without taking its stage
- * fence; the command repeats this page under the fence before accepting results. */
-async function readActivationPageForPreparation(
-  client: AccessClient,
-  route: number,
-  catalogueId: string,
-  stageId: string,
-  after: HostedPublicationTargetCursor | null,
-  limit: number,
-): Promise<
-  Readonly<{ items: readonly HostedPublicationActivationTarget[]; next: HostedPublicationTargetCursor | null }>
-> {
-  const rows = (
-    await client.query<
-      QueryResultRow & {
-        thread_id: string;
-        post_id: string;
-        target_revision_id: string;
-        sha256: string;
-        occurrence_id: string;
-        author_account_id: string;
-        licence: string;
-        observed_at: string;
-      }
-    >(
-      `SELECT t.thread_id,t.post_id,t.target_revision_id,encode(t.body_sha256,'hex') AS sha256,
-         candidate.occurrence_id,t.author_account_id,t.licence,
-         to_char(t.observed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS observed_at
-       FROM (
-         SELECT thread_id,post_id,target_revision_id,body_sha256,author_account_id,licence,observed_at
-         FROM content.hosted_publication_staging_target
-         WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3
-           AND ($4::uuid IS NULL OR ROW(thread_id,post_id,target_revision_id,body_sha256)>
-             ROW($4::uuid,$5::uuid,$6::uuid,decode($7,'hex')))
-         ORDER BY thread_id,post_id,target_revision_id,body_sha256
-         LIMIT $8
-       ) t
-       JOIN LATERAL (
-         SELECT c.occurrence_id
-         FROM content.hosted_publication_staging_candidate c
-         WHERE c.route=$1 AND c.catalogue_id=$2 AND c.stage_id=$3 AND c.kind='chapter'
-           AND c.thread_id=t.thread_id AND c.post_id=t.post_id
-           AND c.target_revision_id=t.target_revision_id AND c.body_sha256=t.body_sha256
-         UNION ALL
-         SELECT language.occurrence_id FROM content.hosted_publication_language_target language
-         WHERE language.route=$1 AND language.catalogue_id=$2 AND language.stage_id=$3
-           AND language.thread_id=t.thread_id AND language.post_id=t.post_id
-           AND language.target_revision_id=t.target_revision_id AND language.body_sha256=t.body_sha256
-         ORDER BY occurrence_id
-         LIMIT 1
-       ) candidate ON true
-       ORDER BY t.thread_id,t.post_id,t.target_revision_id,t.body_sha256
-       LIMIT $8`,
-      [
-        route,
-        catalogueId,
-        stageId,
-        after?.threadId ?? null,
-        after?.postId ?? null,
-        after?.revisionId ?? null,
-        after?.sha256 ?? null,
-        limit + 1,
-      ],
-    )
-  ).rows;
-  const more = rows.length > limit;
-  const items = rows.slice(0, limit).map((row) => ({
-    target: { threadId: row.thread_id, postId: row.post_id, revisionId: row.target_revision_id, sha256: row.sha256 },
-    occurrenceId: row.occurrence_id,
-    authorId: row.author_account_id,
-    licence: row.licence,
-    observedAt: row.observed_at,
-  }));
-  const last = items.at(-1);
-  return {
-    items,
-    next:
-      more && last
-        ? {
-            threadId: last.target.threadId,
-            postId: last.target.postId,
-            revisionId: last.target.revisionId,
-            sha256: last.target.sha256,
-          }
-        : null,
-  };
-}
-
-function sameTarget(left: HostedChapterTarget, right: HostedChapterTarget): boolean {
-  return (
-    left.threadId === right.threadId &&
-    left.postId === right.postId &&
-    left.revisionId === right.revisionId &&
-    left.sha256 === right.sha256
-  );
-}
-
 function sameCursor(left: HostedPublicationTargetCursor | null, right: HostedPublicationTargetCursor | null): boolean {
-  return (left === null && right === null) || (left !== null && right !== null && sameTarget(left, right));
+  return (left === null && right === null) || (left !== null && right !== null && sameHostedTarget(left, right));
 }
 
 function sameActivationFrontier(left: ActivationRow, right: ActivationRow): boolean {
@@ -714,13 +618,13 @@ function sameActivationFrontier(left: ActivationRow, right: ActivationRow): bool
     left.candidate_chapter_root_id === right.candidate_chapter_root_id &&
     left.candidate_placement_count === right.candidate_placement_count &&
     left.candidate_chapter_count === right.candidate_chapter_count &&
-    left.target_after_thread_id === right.target_after_thread_id &&
-    left.target_after_post_id === right.target_after_post_id &&
+    left.target_after_source_key === right.target_after_source_key &&
+    left.target_after_document_id === right.target_after_document_id &&
     left.target_after_revision_id === right.target_after_revision_id &&
     sameBytes(left.target_after_sha256, right.target_after_sha256) &&
     left.target_checked_count === right.target_checked_count &&
     left.target_total_count === right.target_total_count &&
-    left.opening_thread_id === right.opening_thread_id &&
+    left.opening_source_key === right.opening_source_key &&
     left.opening_revision_id === right.opening_revision_id &&
     sameBytes(left.opening_sha256, right.opening_sha256) &&
     left.opening_checked === right.opening_checked &&
@@ -748,6 +652,7 @@ function sameCandidate(left: CandidateRow, right: CandidateRow): boolean {
     left.status === right.status &&
     left.stage_status === right.stage_status &&
     left.target_observation_count === right.target_observation_count &&
+    left.language_occurrence_count === right.language_occurrence_count &&
     left.stage_expires_at === right.stage_expires_at &&
     left.stage_expired === right.stage_expired
   );
@@ -761,7 +666,7 @@ function samePage(left: PreparedActivationAdvance['page'], right: PreparedActiva
       const other = right.items[index];
       return (
         other !== undefined &&
-        sameTarget(item.target, other.target) &&
+        sameHostedTarget(item.target, other.target) &&
         item.occurrenceId === other.occurrenceId &&
         item.authorId === other.authorId &&
         item.licence === other.licence &&
@@ -776,7 +681,7 @@ function observationsMatchPage(prepared: PreparedActivationAdvance): boolean {
   if (prepared.openingNeedsObservation)
     expected.push({ target: prepared.opening, occurrenceId: prepared.frontier.catalogue_id });
   for (const item of prepared.page.items)
-    if (!sameTarget(item.target, prepared.opening))
+    if (!sameHostedTarget(item.target, prepared.opening))
       expected.push({ target: item.target, occurrenceId: item.occurrenceId });
   return (
     expected.length === prepared.observations.length &&
@@ -784,7 +689,7 @@ function observationsMatchPage(prepared: PreparedActivationAdvance): boolean {
       const observation = prepared.observations[index];
       return (
         observation !== undefined &&
-        sameTarget(observation.target, item.target) &&
+        sameHostedTarget(observation.target, item.target) &&
         observation.occurrenceId === item.occurrenceId
       );
     })
@@ -824,14 +729,11 @@ async function prepareActivationAdvance(
       if (openingNeedsObservation) {
         const catalogue = await hostedCatalogue(client, catalogueId);
         if (!catalogue) throw new ContentNotFoundError();
-        opening = await openingTarget(readClient, route, catalogueId, catalogue.thread_id);
+        const head = await hostedPublicationOpeningTarget(client, catalogueId, catalogue.thread_id);
+        if (!head) throw new HostedPublicationActivationIneligibleError('catalogue_not_public');
+        opening = head;
       } else {
-        opening = {
-          threadId: frontier.opening_thread_id!,
-          postId: catalogueId,
-          revisionId: frontier.opening_revision_id!,
-          sha256: frontier.opening_sha256!.toString('hex'),
-        };
+        opening = retainedOpening(frontier);
       }
       const pageLimit = openingNeedsObservation ? AUTHORITY_PAGE_SIZE - 1 : AUTHORITY_PAGE_SIZE;
       const page = await readActivationPageForPreparation(client, route, catalogueId, stageId, cursor, pageLimit);
@@ -872,7 +774,12 @@ async function prepareActivationAdvance(
   }
   if (!refusal) {
     for (const item of plan.page.items) {
-      if (sameTarget(item.target, plan.opening)) continue;
+      validateHostedTarget(item.target, catalogueId);
+      if ('documentId' in item.target && !('documentId' in plan.opening)) {
+        refusal = 'chapter_not_eligible';
+        break;
+      }
+      if (sameHostedTarget(item.target, plan.opening)) continue;
       const observed = await observeHostedPublicationActivationTarget(
         deps,
         {
@@ -915,9 +822,9 @@ async function resetPass(
   );
   await tx.query(
     `UPDATE content.hosted_publication_activation
-     SET pass_id=$4,target_after_thread_id=NULL,target_after_post_id=NULL,
+     SET pass_id=$4,target_after_source_key=NULL,target_after_document_id=NULL,
        target_after_revision_id=NULL,target_after_sha256=NULL,target_checked_count=0,
-       target_total_count=$5,opening_thread_id=NULL,opening_revision_id=NULL,
+       target_total_count=$5,opening_source_key=NULL,opening_revision_id=NULL,
        opening_sha256=NULL,opening_checked=false,state='checking',updated_at=transaction_timestamp()
      WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
     [row.route, row.catalogue_id, row.stage_id, passId, (targetCount + 1n).toString()],
@@ -966,8 +873,12 @@ export function advanceHostedPublicationActivationAuthority(
       if (prepared.openingNeedsObservation) {
         const catalogue = await hostedCatalogue(tx as AccessClient, catalogueId);
         if (!catalogue) throw new ContentNotFoundError();
-        const currentOpening = await openingTarget(tx, route, catalogueId, catalogue.thread_id);
-        if (!sameTarget(currentOpening, prepared.opening))
+        const currentOpening = await hostedPublicationOpeningTarget(
+          tx as AccessClient,
+          catalogueId,
+          catalogue.thread_id,
+        );
+        if (!currentOpening || !sameHostedTarget(currentOpening, prepared.opening))
           throw new HostedPublicationActivationConflictError('The prepared opening source changed');
       }
 
@@ -995,7 +906,7 @@ export function advanceHostedPublicationActivationAuthority(
       let total = BigInt(row.target_total_count);
       if (prepared.openingNeedsObservation) checked += 1n;
       for (const item of targetPage.items) {
-        const duplicateOpening = sameTarget(item.target, opening);
+        const duplicateOpening = sameHostedTarget(item.target, opening);
         if (duplicateOpening) {
           total -= 1n;
           continue;
@@ -1013,27 +924,27 @@ export function advanceHostedPublicationActivationAuthority(
         throw new HostedPublicationActivationConflictError('The authority pass did not cover its exact target set');
       await tx.query(
         `UPDATE content.hosted_publication_activation
-       SET target_after_thread_id=$4,target_after_post_id=$5,target_after_revision_id=$6,
-         target_after_sha256=CASE WHEN $4::uuid IS NULL THEN NULL ELSE decode($7,'hex') END,
+       SET target_after_source_key=$4,target_after_document_id=$5,target_after_revision_id=$6,
+         target_after_sha256=CASE WHEN $4::text IS NULL THEN NULL ELSE decode($7,'hex') END,
          target_checked_count=$8::bigint,target_total_count=$9::bigint,
-         opening_thread_id=COALESCE($11::uuid,opening_thread_id),
+         opening_source_key=COALESCE($11::text,opening_source_key),
          opening_revision_id=COALESCE($12::uuid,opening_revision_id),
-         opening_sha256=CASE WHEN $11::uuid IS NULL THEN opening_sha256 ELSE decode($13,'hex') END,
-         opening_checked=opening_checked OR ($11::uuid IS NOT NULL),
+         opening_sha256=CASE WHEN $11::text IS NULL THEN opening_sha256 ELSE decode($13,'hex') END,
+         opening_checked=opening_checked OR ($11::text IS NOT NULL),
          state=$10,updated_at=transaction_timestamp()
        WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
         [
           route,
           catalogueId,
           stageId,
-          last?.target.threadId ?? null,
-          last?.target.postId ?? null,
+          last ? hostedSourceKey(last.target) : null,
+          last ? hostedDocumentId(last.target) : null,
           last?.target.revisionId ?? null,
           last?.target.sha256 ?? null,
           checked.toString(),
           total.toString(),
           complete ? 'ready' : 'checking',
-          prepared.openingNeedsObservation ? opening.threadId : null,
+          prepared.openingNeedsObservation ? hostedSourceKey(opening) : null,
           prepared.openingNeedsObservation ? opening.revisionId : null,
           prepared.openingNeedsObservation ? opening.sha256 : null,
         ],
@@ -1084,25 +995,20 @@ export function activateHostedPublicationCandidate(
        ORDER BY home_no`,
         [route, catalogueId, stageId, row.pass_id],
       );
-      if (dependencies.rows.length === 0)
-        throw new HostedPublicationActivationConflictError('No native authority dependencies were retained');
+      // Each exact observation retains the catalogue home, including the opening.
+      const book = dependencies.rows.find((entry) => entry.home_no === partitionOf(route));
+      if (
+        !book ||
+        book.observation_count !== row.target_total_count ||
+        row.target_checked_count !== row.target_total_count
+      )
+        throw new HostedPublicationActivationConflictError('The retained authority pass is incomplete');
       const locked = await lockAndComparePublicationAuthorityHomes(
         tx as AccessClient,
         dependencies.rows.map((entry) => ({ home: entry.home_no, generation: entry.generation, epoch: entry.epoch })),
       );
       // Restart is useful only while the locked catalogue still admits this exact selection.
-      const current = (
-        await tx.query<{ head_revision_id: string; publication_id: string | null; opening_published: boolean }>(
-          `SELECT c.head_revision_id,c.publication_id,EXISTS (
-             SELECT 1 FROM content.thread t
-             JOIN content.post p ON p.route=t.route AND p.thread_id=t.thread_id AND p.post_id=t.first_post_id
-             WHERE t.route=c.route AND t.thread_id=c.thread_id AND p.post_id=c.catalogue_id
-               AND p.visibility='published' AND t.visibility='published'
-           ) AS opening_published
-           FROM content.hosted_catalogue c WHERE c.route=$1 AND c.catalogue_id=$2 FOR UPDATE OF c`,
-          [route, catalogueId],
-        )
-      ).rows[0];
+      const current = await hostedCatalogue(tx as AccessClient, catalogueId, true);
       if (
         !current ||
         current.head_revision_id !== row.expected_head_revision_id ||
@@ -1120,7 +1026,9 @@ export function activateHostedPublicationCandidate(
         if (!restart) throw new HostedPublicationActivationConflictError();
         return activationProgressEffect(progress(restart));
       }
-      if (!current.opening_published) throw new HostedPublicationActivationIneligibleError('catalogue_not_public');
+      const opening = await hostedPublicationOpeningTarget(tx as AccessClient, catalogueId, current.thread_id);
+      if (!opening || !sameHostedTarget(opening, retainedOpening(row)))
+        throw new HostedPublicationActivationIneligibleError('catalogue_not_public');
 
       const activationSnapshot = {
         route,

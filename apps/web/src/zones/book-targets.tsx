@@ -11,7 +11,12 @@ import {
 } from '@rezics/ui/shadcn/dialog';
 import { X } from 'lucide-react';
 import * as v from 'valibot';
-import { hostedBookHref, hostedBookVisitSchema, type HostedBookVisitInput } from '../books/reader/address';
+import {
+  hostedBookHref,
+  hostedBookVisitSchema,
+  pinnedBookSelection,
+  type HostedBookVisitInput,
+} from '../books/reader/address';
 import { createNativeHostedBookSource } from '../books/reader/native-source';
 import { readHostedBookVisit } from '../books/reader/native-visit';
 import {
@@ -44,18 +49,34 @@ export type BookReviewTargetProps = Omit<BookTargetProps, 'title'> & {
   author?: string;
   excerpt?: string;
 };
-export type BookChapterDestination = Readonly<{
-  workId: string;
-  title: string;
-  editionId?: string | null;
-  catalogueId: string;
-  releaseRevisionId: string;
-  occurrenceId: string;
-  language: string | null;
-  targetPostId: string;
-  targetRevisionId: string;
-  targetSha256: string;
-}>;
+type ChapterSource = { targetDocumentId: string } | { targetPostId: string };
+
+export function chapterSource(input: Record<string, unknown>): ChapterSource | undefined {
+  if ('targetDocumentId' in input) {
+    if (
+      'targetPostId' in input ||
+      typeof input.targetDocumentId !== 'string' ||
+      input.targetDocumentId === input.catalogueId
+    )
+      return;
+    return { targetDocumentId: input.targetDocumentId };
+  }
+  if (typeof input.targetPostId === 'string') return { targetPostId: input.targetPostId };
+}
+
+export type BookChapterDestination = Readonly<
+  ChapterSource & {
+    workId: string;
+    title: string;
+    editionId?: string | null;
+    catalogueId: string;
+    releaseRevisionId: string;
+    occurrenceId: string;
+    language: string | null;
+    targetRevisionId: string;
+    targetSha256: string;
+  }
+>;
 
 export type BookChapterTargetProps = Omit<BookTargetProps, 'workId' | 'title'> & {
   target: BookChapterDestination;
@@ -152,27 +173,12 @@ export function BookChapterTarget({ target, ...props }: BookChapterTargetProps) 
     releaseRevisionId,
     occurrenceId,
     language,
-    targetPostId,
     targetRevisionId,
     targetSha256,
   } = target;
-  if (
-    !isZoneSubjectId(workId) ||
-    editionId === workId ||
-    !title.trim() ||
-    !releaseRevisionId ||
-    !occurrenceId ||
-    !targetPostId ||
-    !targetRevisionId ||
-    !targetSha256 ||
-    language === undefined
-  )
+  const source = chapterSource(target);
+  if (!source || !isZoneSubjectId(workId) || editionId === workId || !title.trim() || language === undefined)
     return null;
-  const selection: BookSelection = {
-    occurrenceId,
-    ...(language ? { bodyLanguage: language } : {}),
-    body: { postId: targetPostId, revisionId: targetRevisionId, sha256: targetSha256 },
-  };
   const input = v.safeParse(hostedBookVisitSchema, {
     catalogueId,
     locale: props.locale,
@@ -182,12 +188,14 @@ export function BookChapterTarget({ target, ...props }: BookChapterTargetProps) 
       subject: editionId ?? workId,
       occurrence: occurrenceId,
       ...(language === null ? {} : { bodyLanguage: language }),
-      bodyPost: targetPostId,
+      ...('targetDocumentId' in source ? { bodyDocument: source.targetDocumentId } : { bodyPost: source.targetPostId }),
       bodyRevision: targetRevisionId,
       bodySha256: targetSha256,
     },
   });
   if (!input.success) return null;
+  const selection = pinnedBookSelection(input.output.search);
+  if (!selection) return null;
   const href = hostedBookHref(catalogueId, props.locale, input.output.search);
   return (
     <ChapterRow

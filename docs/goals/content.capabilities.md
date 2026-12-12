@@ -380,7 +380,20 @@ requirement is added. Native acceptance uses the same notification command above
 ## Closed scope and verification
 
 **Articles, hosted works and media** stays closed behind grants until polished under [public scope](../scope.md);
-media claims are covered by `threads-and-boards`.
+media claims for Posts are covered by `threads-and-boards`.
+
+The [original Book journeys](../../services/kernel/test/content/support/manuscript-journey.md) cover three
+separate outcomes under the existing exposure rules.
+
+- An author with only manuscript permissions saves an opening and chapter, revises the draft and releases
+  the exact selected bytes without a Thread. A document from another Book in the same account is refused.
+- A Book can include a real private Post with exact source consent. A second Book needs its own consent.
+  Revocation withholds the Post without changing the manuscript chapters.
+- A reader finds the released Book by Subject and returns through Library. Withdrawal and moderation
+  take effect even when the discovery index still contains the old entry.
+
+These cases require mounted author, reader and moderator requests. Reader and Studio interactions remain
+separate Web acceptance work.
 
 Run the new native acceptance with a real binding as documented above. Until then the specification validation
 command is:

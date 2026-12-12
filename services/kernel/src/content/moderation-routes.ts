@@ -20,6 +20,9 @@ import {
   ModerationHistoryPageSchema,
   ModerationHistoryQuerySchema,
 } from './moderation-history.ts';
+import { routeOf } from '../route/route.ts';
+import { eraseManuscript } from './manuscript-protection-erase-command.ts';
+import { restrictManuscript } from './manuscript-protection.ts';
 import { erasePost, restrictPostRevision, takedown } from './moderation.ts';
 import type { ModerationDependencies } from './moderation.ts';
 import { beginAuthorErasure, postEraseReceiptAccess, readOperation } from './operations.ts';
@@ -135,10 +138,15 @@ function writeFailures() {
 function writeRate() {
   return memoizedValue(writeRate, () => defineRateLimit({ family: 'write', units: 1 }));
 }
-function detail(operationId: string, action: 'moderation:takedown' | 'post:erase', type: 'board' | 'thread' | 'post') {
+function detail(
+  operationId: string,
+  action: 'moderation:takedown' | 'post:erase',
+  type: 'board' | 'thread' | 'post' | 'manuscript',
+) {
   return {
     operationId,
     'x-resource-types': [`content.${type}`],
+    ...(type === 'manuscript' ? { 'x-authority-resource-types': ['semantic.context'] } : {}),
     'x-exposure': 'public' as const,
     'x-action': action,
     'x-rate-limit': writeRate(),
@@ -257,7 +265,10 @@ export function moderationRoutes(
       '/v1/publication-places/:placeId/moderation-history',
       {
         params: placeParams,
-        query: t.Object({ ...ModerationHistoryQuerySchema.properties, kind: publicationKind }, { additionalProperties: false }),
+        query: t.Object(
+          { ...ModerationHistoryQuerySchema.properties, kind: publicationKind },
+          { additionalProperties: false },
+        ),
         response: {
           200: withHeaders(strictContentSchema(ModerationHistoryPageSchema()), {
             ...sessionHeader(),
@@ -278,7 +289,13 @@ export function moderationRoutes(
         return admission.run('normal', job, async () => {
           const { kind, ...page } = query;
           const policyId = await resolvePolicy(deps, placeId, kind, job.deadline);
-          const result = await listModerationHistory(deps, policyId, placeId, { actor, request, deadline: job.deadline }, page);
+          const result = await listModerationHistory(
+            deps,
+            policyId,
+            placeId,
+            { actor, request, deadline: job.deadline },
+            page,
+          );
           session.record(result.anchor);
           return result.value;
         });
@@ -409,6 +426,93 @@ export function moderationRoutes(
             });
             session.record(result);
             return result.value;
+          }),
+        );
+      },
+    )
+    .post(
+      customMethod('/v1/manuscripts/:catalogueId/documents/:documentId', 'erase'),
+      {
+        ...pointOptions,
+        params: t.Object(
+          { catalogueId: ContentIdSchema, documentId: ContentIdSchema },
+          { additionalProperties: false },
+        ),
+        headers: t.Object({ ...headers().properties, 'if-match': t.String() }, { additionalProperties: true }),
+        body: strictContentSchema(t.Object({}, { additionalProperties: false })),
+        response: reviewedTakedownOptions.response,
+        detail: {
+          operationId: 'manuscript.erase',
+          'x-resource-types': ['content.manuscript'],
+          'x-action': 'manuscript:erase',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-rate-limit': writeRate(),
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async ({ params: { catalogueId, documentId }, actor, request, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        const etag = request.headers.get('if-match');
+        if (!etag || etag[0] !== '"' || etag.at(-1) !== '"' || routeOf(etag.slice(1, -1)) === null)
+          throw new ProblemError('invalid_request');
+        set.headers['cache-control'] = 'private, no-store';
+        return command(() =>
+          admission.run('normal', job, async () => {
+            const result = await eraseManuscript(
+              deps,
+              actor,
+              { catalogueId, documentId, expectedRevisionId: etag.slice(1, -1) },
+              context(request, job.deadline),
+            );
+            session.record(result);
+            return result.value;
+          }),
+        );
+      },
+    )
+    .post(
+      customMethod('/v1/manuscript-documents/:id', 'takeDown'),
+      {
+        ...reviewedTakedownOptions,
+        response: { ...reviewedTakedownOptions.response, 409: problemSchema('conflict') },
+        detail: detail('manuscript.takedown', 'moderation:takedown', 'manuscript'),
+      },
+      async ({ params: { id }, actor, body, request, admission, job, session }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        return command(() =>
+          admission.run('normal', job, async () => {
+            const result = await restrictManuscript(
+              deps,
+              actor,
+              { documentId: id, ...body },
+              context(request, job.deadline),
+            );
+            session.record(result);
+            return { securityRevision: result.value.securityRevision };
+          }),
+        );
+      },
+    )
+    .post(
+      customMethod('/v1/manuscript-documents/:id', 'restrictRevision'),
+      {
+        ...revisionRestrictionOptions,
+        response: { ...revisionRestrictionOptions.response, 409: problemSchema('conflict') },
+        detail: detail('manuscript.restrict_revision', 'moderation:takedown', 'manuscript'),
+      },
+      async ({ params: { id }, actor, body, request, admission, job, session }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        return command(() =>
+          admission.run('normal', job, async () => {
+            const result = await restrictManuscript(
+              deps,
+              actor,
+              { documentId: id, ...body },
+              context(request, job.deadline),
+            );
+            session.record(result);
+            return { securityRevision: result.value.securityRevision };
           }),
         );
       },

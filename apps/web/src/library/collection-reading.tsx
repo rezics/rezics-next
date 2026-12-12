@@ -132,6 +132,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     pageReady,
   );
   const detailId = useId();
+  const finishedFilterId = useId();
   const [selection, setSelection] = useState<{
     key: string;
     pageKey: string;
@@ -295,16 +296,24 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
       className="min-w-0 space-y-2"
     >
       {completedPositions.size > 0 && viewerProjection?.state === 'current' ? (
-        <label className="flex min-h-10 w-fit cursor-pointer items-center gap-3 text-sm">
+        <div className="flex w-fit items-center gap-3 text-sm">
           <Checkbox
+            id={finishedFilterId}
+            aria-labelledby={`${finishedFilterId}-label`}
             checked={hideFinished}
             onCheckedChange={(checked) => {
               setFinishedFilter(checked ? { pageKey, source: returnSource, rows: viewerProjection.rows } : undefined);
               if (checked && completedPositions.has(selectedIndex)) setSelection(undefined);
             }}
           />
-          {m.library_collection_hide_finished_books()}
-        </label>
+          <label
+            id={`${finishedFilterId}-label`}
+            htmlFor={finishedFilterId}
+            className="flex min-h-10 cursor-pointer items-center"
+          >
+            {m.library_collection_hide_finished_books()}
+          </label>
+        </div>
       ) : null}
       {hideFinished && !visibleMemberCount ? (
         <p role="status" className="text-sm text-muted-foreground">

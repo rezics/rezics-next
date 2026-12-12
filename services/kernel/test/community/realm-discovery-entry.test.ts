@@ -1,4 +1,5 @@
 import { productionActions } from '../support/production-actions.ts';
+import { actionCatalogue } from '../../src/http/request.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -46,7 +47,7 @@ test('Realm discovery admits UUID entry before address claim and retires stale o
   const path = `/v1/realms/${realm.realmId}`;
   const runtime = {
     resources: new Map([['community.realm', realmViewerActionResource]]),
-    bindings: compileViewerActionBindings(system.kernel.routes),
+    bindings: compileViewerActionBindings(system.kernel.routes, actionCatalogue(system.kernel)),
   };
   const read = () =>
     readRealmDiscoveryEntryBatch(

@@ -43,7 +43,7 @@ export type HostedVersionSnapshotRoots = Readonly<{
 
 export class InvalidHostedVersionIdentityError extends Error {
   constructor() {
-    super('Hosted version identity does not match its catalogue route');
+    super('Invalid hosted catalogue, occurrence or revision identity');
     this.name = 'InvalidHostedVersionIdentityError';
   }
 }

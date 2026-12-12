@@ -5,6 +5,7 @@ export type HostedBodyLanguageQuery = Readonly<{
     language?: string;
     preferredLanguages?: string;
     targetPostId?: string;
+    targetDocumentId?: string;
     targetRevisionId?: string;
     targetSha256?: string;
 }>;

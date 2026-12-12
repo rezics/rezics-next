@@ -28,6 +28,7 @@ import claimNotice from './claim-report-outcome-notice.sql';
 import read from './read-report-outcome.sql';
 import lockOwnedReport from './lock-owned-report.sql';
 import resolve from './resolve-report-outcome.sql';
+import manuscriptDecision from './manuscript-protection-report-decision.sql';
 import decision from './decision-report-outcome.sql';
 import progress from './read-report-outcome-progress.sql';
 import checkpoint from './checkpoint-report-outcome.sql';
@@ -37,6 +38,7 @@ import { EVENT_TYPES } from '../events/catalogue.ts';
 import subjectActionRead from './report-subject-action-read.sql';
 import subjectActionUpsert from './report-subject-action-upsert.sql';
 
+const manuscriptRestricted = 'com.rezics.content.manuscript.restricted.v1';
 const takedown = 'com.rezics.content.moderation.takedown.v1';
 const resolved = 'com.rezics.content.report.resolved.v1';
 const withdrawn = 'com.rezics.content.report.withdrawn.v1';
@@ -48,6 +50,7 @@ type Decision = {
   decider_account_id: string | null;
   decided_at: string | null;
   work_id?: string;
+  manuscript_revision_id?: string | null;
 };
 const subjectVisibility = 'com.rezics.subject.visibility_changed.v1';
 
@@ -140,9 +143,7 @@ export async function dismissReport(deps: ReportDependencies, actor: Actor, id: 
   const route = routeOf(id)!;
   const targetRoute = routeOf(reference.target_id)!;
   const nativeTarget =
-    reference.target_kind === 'realm'
-      ? ({ kind: reference.target_kind, id: reference.target_id } as const)
-      : null;
+    reference.target_kind === 'realm' ? ({ kind: reference.target_kind, id: reference.target_id } as const) : null;
   const nativeRead = nativeTarget
     ? await communityReportReadCheck(deps, nativeTarget, { actor, deadline: context.deadline })
     : null;
@@ -160,7 +161,7 @@ export async function dismissReport(deps: ReportDependencies, actor: Actor, id: 
               );
             },
           }
-        : reference.target_kind === 'subject'
+        : reference.target_kind === 'subject' || reference.target_kind === 'manuscript'
           ? globalContextAnchor
           : {
               resource: { route: targetRoute, id: reference.target_id },
@@ -271,6 +272,7 @@ async function actionReport(pool: Pool, id: string, target: ReportTarget, chosen
       !row ||
       row.target_kind !== target.kind ||
       row.target_id !== target.id ||
+      (chosen.manuscript_revision_id != null && chosen.manuscript_revision_id !== row.revision_id) ||
       row.outcome ||
       row.created_at! > chosen.decided_at!
     )
@@ -344,7 +346,7 @@ async function verifiedSource(pool: Pool, event: CloudEvent, id: string) {
 export function createReportOutcomeEffect(pool: Pool): Effect {
   return {
     name: 'content_report_outcome',
-    types: [takedown, resolved, projected, subjectVisibility],
+    types: [takedown, manuscriptRestricted, resolved, projected, subjectVisibility],
     async run(event) {
       if (event.type === subjectVisibility) {
         if (!Value.Check(EVENT_TYPES()[subjectVisibility], event.data))
@@ -377,7 +379,7 @@ export function createReportOutcomeEffect(pool: Pool): Effect {
         );
       }
       if (
-        ![takedown, resolved, projected].includes(event.type) ||
+        ![takedown, manuscriptRestricted, resolved, projected].includes(event.type) ||
         !Value.Check(CONTENT_EVENTS()[event.type as keyof ReturnType<typeof CONTENT_EVENTS>], event.data)
       )
         throw new TypeError('Invalid report outcome event');
@@ -412,6 +414,17 @@ export function createReportOutcomeEffect(pool: Pool): Effect {
         return;
       }
       if (target.kind === 'realm' || target.kind === 'account') return;
+      if (target.kind === 'manuscript' && event.type === projected) {
+        const record = await report(pool, data.reportId);
+        if (!record || record.target_kind !== target.kind || record.target_id !== target.id || !record.revision_id)
+          throw new Error('Missing manuscript report source');
+        const revisionId = record.revision_id;
+        const applicable = await atPartition(pool, route, false, (client) =>
+          manuscriptDecision.run(client, { route, target_id: target.id, revision_id: revisionId }),
+        );
+        if (applicable) await actionReport(pool, data.reportId, target, applicable);
+        return;
+      }
       const chosen = await atPartition(pool, route, false, (client) =>
         decision.run(client, {
           route,
@@ -421,7 +434,8 @@ export function createReportOutcomeEffect(pool: Pool): Effect {
         }),
       );
       if (!chosen) {
-        if (event.type === takedown) throw new Error('Report outcome decision missing');
+        if (event.type === takedown || event.type === manuscriptRestricted)
+          throw new Error('Report outcome decision missing');
         return;
       }
       // A late reverse projection must not fall behind a completed takedown cursor.

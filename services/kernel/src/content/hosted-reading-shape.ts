@@ -1,4 +1,9 @@
-import type { HostedReadingAddress, HostedReadingResume } from '../library/contract/hosted-reading.ts';
+import type {
+  HostedChapterAddress,
+  HostedReadingAddress,
+  HostedReadingResume,
+} from '../library/contract/hosted-reading.ts';
+import { routeOf } from '../route/route.ts';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import {
   HOSTED_READING_POSITION_BLOCK_MAX,
@@ -6,7 +11,7 @@ import {
 } from '../library/contract/hosted-reading.ts';
 
 function digest(value: string): boolean {
-  return /^[0-9a-f]{64}$/.test(value);
+  return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 }
 
 export function hostedReadingUnavailable(
@@ -19,6 +24,7 @@ export function hostedReadingUnavailable(
 export function hostedReadingPositionIsBounded(position: HostedReadingAddress['documentPosition']): boolean {
   if (position === null) return true;
   return (
+    typeof position === 'object' &&
     typeof position.blockId === 'string' &&
     position.blockId.length >= 1 &&
     position.blockId.length <= HOSTED_READING_POSITION_BLOCK_MAX &&
@@ -30,15 +36,26 @@ export function hostedReadingPositionIsBounded(position: HostedReadingAddress['d
   );
 }
 
-export function hostedReadingSelectionShape(selection: HostedReadingAddress): boolean {
+export function hostedChapterShape(selection: HostedChapterAddress): boolean {
+  const route = routeOf(selection.catalogueId);
   return (
-    typeof selection.catalogueId === 'string' &&
-    typeof selection.publicationRevisionId === 'string' &&
-    typeof selection.occurrenceId === 'string' &&
-    typeof selection.targetPostId === 'string' &&
-    typeof selection.targetRevisionId === 'string' &&
-    (selection.bodyLanguage === undefined || canonicalLanguageKey(selection.bodyLanguage) === selection.bodyLanguage) &&
-    digest(selection.targetSha256) &&
-    hostedReadingPositionIsBounded(selection.documentPosition)
+    route !== null &&
+    routeOf(selection.publicationRevisionId) === route &&
+    routeOf(selection.occurrenceId) === route &&
+    ('targetDocumentId' in selection
+      ? !('targetPostId' in selection) &&
+        selection.targetDocumentId !== selection.catalogueId &&
+        routeOf(selection.targetDocumentId) === route &&
+        routeOf(selection.targetRevisionId) === route
+      : routeOf(selection.targetPostId) !== null &&
+        routeOf(selection.targetRevisionId) === routeOf(selection.targetPostId)) &&
+    (selection.bodyLanguage === undefined ||
+      (typeof selection.bodyLanguage === 'string' &&
+        canonicalLanguageKey(selection.bodyLanguage) === selection.bodyLanguage)) &&
+    digest(selection.targetSha256)
   );
+}
+
+export function hostedReadingSelectionShape(selection: HostedReadingAddress): boolean {
+  return hostedChapterShape(selection) && hostedReadingPositionIsBounded(selection.documentPosition);
 }

@@ -171,7 +171,7 @@ test('target observations run outside command checkout and stale pages cannot ad
   const observer = spyOn(activationEligibility, 'observeHostedPublicationActivationTarget').mockImplementation(
     async (...args) => {
       const result = await observe(...args);
-      if (args[1].target.postId === pageEndTarget.postId && result) {
+      if ('postId' in args[1].target && args[1].target.postId === pageEndTarget.postId && result) {
         arrivals += 1;
         if (arrivals === 2) bothPrepared();
         await held;

@@ -2,7 +2,7 @@ import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { routeOf } from '../route/route.ts';
 import type { AccessClient } from '../request/access.ts';
-import type { HostedChapterTarget } from './hosted-chapters-model.ts';
+import type { HostedChapterTarget, HostedPostTarget } from './hosted-chapters-model.ts';
 import { snapshot, type ContentReadDependencies } from './reads.ts';
 import { observeRevisionDisclosureSource, revisionDisclosureSourceCurrent } from './revision-disclosure-source.ts';
 import { revisionDisclosureSourceHome } from './revision-disclosure-store.ts';
@@ -17,6 +17,11 @@ export type ProtectedWorkReleaseSource = Readonly<{
   target: HostedChapterTarget;
 }>;
 
+// Private placement and consent bind only the exact Thread and Post incarnation.
+export function isProtectedWorkPost(target: HostedChapterTarget): target is HostedPostTarget {
+  return 'threadId' in target && 'postId' in target && !('catalogueId' in target || 'documentId' in target);
+}
+
 type ConsentRow = Readonly<{
   consent_id: string;
   consent_revision: string;
@@ -25,7 +30,7 @@ type ConsentRow = Readonly<{
 const preparedSource: unique symbol = Symbol('prepared-protected-work-source');
 export type ProtectedWorkSourceGuard = Readonly<{
   [preparedSource]: true;
-  target: HostedChapterTarget;
+  target: HostedPostTarget;
   check(client: AccessClient): Promise<boolean>;
   recheck(): Promise<boolean>;
 }>;
@@ -40,7 +45,9 @@ export async function prepareProtectedWorkReleaseSource(
   input: ProtectedWorkReleaseSource,
   deadline: number,
 ): Promise<ProtectedWorkSourceGuard | null> {
-  const selected = Object.freeze({ ...input, target: Object.freeze({ ...input.target }) });
+  const target = Object.freeze({ ...input.target });
+  if (!isProtectedWorkPost(target)) return null;
+  const selected = Object.freeze({ ...input, target });
   const route = revisionDisclosureSourceHome(selected.target);
   const workRoute = routeOf(selected.workId);
   const catalogueRoute = routeOf(selected.catalogueId);

@@ -55,6 +55,7 @@ const { within } = await import('@testing-library/dom');
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
+const { RecentSearchBinding } = await import('../src/session/recent-search-binding');
 const { performanceAmbientTree } = await import('./performance-ambient');
 const { AppShell } = await import('../src/shell/shell');
 const { ContinueExample, continueExamples } = await import('../src/stories/library-continue/example');
@@ -91,7 +92,7 @@ async function mount(navigation = false, state: Parameters<typeof ContinueExampl
       createElement(
         QueryClientProvider,
         { client: cache },
-        performanceAmbientTree(createElement(RouterProvider, { router })),
+        performanceAmbientTree(createElement(RecentSearchBinding, null, createElement(RouterProvider, { router }))),
       ),
     );
   });

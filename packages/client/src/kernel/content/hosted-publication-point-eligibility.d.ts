@@ -14,6 +14,9 @@ export type HostedPointDisclosureEligibility = Readonly<{
     /** Recheck public sources and exact private-source consent in the Book transaction. */
     final(client: AccessClient): Promise<boolean>;
 }>;
+/** Locate the exact opening in the Book snapshot. This is only a locator.
+ * Eligibility always requires the native anonymous observation below. */
+export declare function hostedPublicationOpeningTarget(client: AccessClient, catalogueId: string, threadId: string | null): Promise<HostedChapterTarget | null>;
 /**
  * Prepare public eligibility independently of the private command admission.
  * The caller supplies only newly selected chapter targets; unchanged public
@@ -23,9 +26,9 @@ export type HostedPointDisclosureEligibility = Readonly<{
  */
 export declare function prepareHostedPointPublicEligibility(deps: HostedDependencies, catalogueOpening: HostedChapterTarget, newlySelectedTargets: readonly HostedChapterTarget[], context: ReadContext): Promise<HostedPointPublicEligibility | null>;
 /**
- * Observe one exact target through current anonymous public eligibility. Only
- * chapters can use exact Book-scoped consent. Record every native
- * home whose state can close the proof: source, account, Board, Realm.
+ * Observe one exact target through current native publication eligibility.
+ * Only included Posts can use exact Book-scoped consent. Retain the source
+ * and account homes, plus publication policy and Realm dependencies on the Post path.
  * The caller must have captured its fixed home vector before calling this.
  */
 export declare function observeHostedPublicationActivationTarget(deps: HostedDependencies, input: Readonly<{

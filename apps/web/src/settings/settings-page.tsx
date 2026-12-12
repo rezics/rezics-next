@@ -804,7 +804,7 @@ function OwnedSettingsPage({
   watchesIO,
   mutedDiscussionsIO,
   content,
-  onRetry,
+  recovery,
   ShelfCard = BoundShelfPreferencesCard,
   PrivacySection = BoundCollectionPrivacySection,
 }: {
@@ -815,7 +815,7 @@ function OwnedSettingsPage({
   watchesIO?: WatchManagementIO | undefined;
   mutedDiscussionsIO?: MutedDiscussionsIO | undefined;
   content: SettingsContentPort;
-  onRetry: () => void;
+  recovery: ReactNode;
   ShelfCard?: typeof BoundShelfPreferencesCard;
   PrivacySection?: typeof BoundCollectionPrivacySection;
 }) {
@@ -835,7 +835,7 @@ function OwnedSettingsPage({
     return (
       <>
         <PageHeading>{m.settings_heading()}</PageHeading>
-        <SettingsSessionRecovery state="unavailable" onRetry={onRetry} />
+        {recovery}
       </>
     );
   return (
@@ -919,6 +919,21 @@ export function SettingsPageView({
       .catch(() => setRetryFailed(true))
       .finally(() => setRetrying(false));
   };
+  // A synchronous viewer change can retire the mounted owner while the query already shows the
+  // original subject again. Keep the same local controls and directory return in both recovery paths.
+  const recovery = (
+    <SettingsSessionRecovery
+      state={ready ? 'unavailable' : session.state}
+      sessionRead={sessionRead}
+      retrying={retrying}
+      retryFailed={retryFailed}
+      managedBackHref={
+        page.signedIn && requestedManagedTarget !== undefined ? accountsDirectoryHref(location.publicHref) : undefined
+      }
+      onRetry={retry}
+      editorPreferences={<EditorPreferencesCard />}
+    />
+  );
   return (
     <article className="mx-auto w-full min-w-0 max-w-3xl space-y-5 px-1 text-foreground sm:px-4">
       {!ready && <PageHeading>{m.settings_heading()}</PageHeading>}
@@ -932,7 +947,7 @@ export function SettingsPageView({
           watchesIO={watchesIO}
           mutedDiscussionsIO={mutedDiscussionsIO}
           content={content}
-          onRetry={retry}
+          recovery={recovery}
           ShelfCard={ShelfCard}
           PrivacySection={PrivacySection}
         />
@@ -943,19 +958,7 @@ export function SettingsPageView({
           editorPreferences={<EditorPreferencesCard />}
         />
       ) : (
-        <SettingsSessionRecovery
-          state={session.state}
-          sessionRead={sessionRead}
-          retrying={retrying}
-          retryFailed={retryFailed}
-          managedBackHref={
-            page.signedIn && requestedManagedTarget !== undefined
-              ? accountsDirectoryHref(location.publicHref)
-              : undefined
-          }
-          onRetry={retry}
-          editorPreferences={<EditorPreferencesCard />}
-        />
+        recovery
       )}
     </article>
   );

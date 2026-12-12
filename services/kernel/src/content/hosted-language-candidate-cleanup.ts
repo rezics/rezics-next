@@ -24,14 +24,14 @@ export async function cleanupHostedLanguageCandidate(
        SELECT namespace_id FROM content.hosted_chapter_language_namespace
        WHERE route=$1 AND catalogue_id=$2 AND namespace_id=$3 AND stage_id=$3 AND state<>'published'
      ), page AS MATERIALIZED (
-       SELECT s.occurrence_id,s.language FROM namespace n CROSS JOIN LATERAL (
-         SELECT occurrence_id,language FROM content.hosted_chapter_language_snapshot
+       SELECT s.row_id FROM namespace n CROSS JOIN LATERAL (
+         SELECT ctid AS row_id FROM content.hosted_chapter_language_snapshot
          WHERE route=$1 AND catalogue_id=$2 AND namespace_id=n.namespace_id
          ORDER BY occurrence_id,language LIMIT $4
        ) s
-     ) DELETE FROM content.hosted_chapter_language_snapshot s USING page p
+     ) DELETE FROM content.hosted_chapter_language_snapshot s
      WHERE s.route=$1 AND s.catalogue_id=$2 AND s.namespace_id=$3
-       AND (s.occurrence_id,s.language)=(p.occurrence_id,p.language) RETURNING s.language`,
+       AND s.ctid = ANY(ARRAY(SELECT row_id FROM page)) RETURNING s.language`,
     [...identity, limit],
   );
   deletedRows += snapshots.rows.length;
@@ -49,14 +49,13 @@ export async function cleanupHostedLanguageCandidate(
   if (deletedRows < limit) {
     const members = await client.query(
       `WITH page AS MATERIALIZED (
-         SELECT thread_id,post_id,target_revision_id,body_sha256,occurrence_id
+         SELECT ctid AS row_id
          FROM content.hosted_publication_language_target
          WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3
-         ORDER BY thread_id,post_id,target_revision_id,body_sha256,occurrence_id LIMIT $4
-       ) DELETE FROM content.hosted_publication_language_target t USING page p
+         ORDER BY source_key,document_id,target_revision_id,body_sha256,occurrence_id LIMIT $4
+       ) DELETE FROM content.hosted_publication_language_target t
        WHERE t.route=$1 AND t.catalogue_id=$2 AND t.stage_id=$3
-         AND (t.thread_id,t.post_id,t.target_revision_id,t.body_sha256,t.occurrence_id)=
-             (p.thread_id,p.post_id,p.target_revision_id,p.body_sha256,p.occurrence_id)
+         AND t.ctid = ANY(ARRAY(SELECT row_id FROM page))
        RETURNING t.occurrence_id`,
       [...identity, limit - deletedRows],
     );

@@ -181,6 +181,73 @@ test('only approved editorial targets and notes survive a page reread', () => {
   }
 });
 
+test('the guide binds a manuscript chapter to its declared catalogue and preserves the scoped Work return', () => {
+  const entry = {
+    id: 'opening-night',
+    workId: work,
+    chapterId: concept,
+    catalogueId: scheme,
+    note: { en: 'A turning point' },
+  };
+  const summary = {
+    id: work,
+    type: 'schema:Book',
+    types: ['schema:Book'],
+    label: { value: '歸途', language: 'zh-Hant' },
+    creativeWork: true,
+    cover: null,
+  };
+  const chapter = {
+    ...entry,
+    summary,
+    title: 'The crossing',
+    releaseRevisionId: zoneId,
+    occurrenceId: concept,
+    language: 'fr',
+    targetRevisionId: genre.scheme,
+    targetSha256: 'b'.repeat(64),
+  };
+  const guide = (source: Record<string, unknown>) =>
+    render({
+      ...page,
+      document: {
+        root: { props: {} },
+        content: [{ type: 'BookEditorial', props: { id: 'editors', section: 'guide', entries: [entry] } }],
+      },
+      reads: { r0: { status: 200, body: { entries: [{ ...chapter, ...source }] } } },
+    });
+  const document = guide({ targetDocumentId: work });
+  const links = document.querySelectorAll('[data-book-row="opening-night"] a');
+  expect(links).toHaveLength(2);
+  const href = new URL(links[0]!.getAttribute('href')!, 'https://example.org');
+  expect(href.pathname).toBe('/zh-Hant/books/' + scheme + '/read');
+  expect(Object.fromEntries(href.searchParams)).toEqual({
+    subject: work,
+    view: 'chapter',
+    release: zoneId,
+    occurrence: concept,
+    bodyLanguage: 'fr',
+    bodyDocument: work,
+    bodyRevision: genre.scheme,
+    bodySha256: chapter.targetSha256,
+  });
+  const origin = new URL(links[1]!.getAttribute('href')!, 'https://example.org');
+  expect(parseZoneVisit(origin.searchParams.get('via')!)?.focus).toBe('editors.' + work + '.' + entry.id);
+  for (const invalid of [
+    {},
+    { targetDocumentId: work, targetPostId: work },
+    { targetDocumentId: scheme },
+    { targetDocumentId: work, catalogueId: concept },
+    { targetDocumentId: work, occurrenceId: zoneId },
+    { targetDocumentId: work, targetRevisionId: undefined },
+    { targetDocumentId: work, targetSha256: '' },
+  ]) {
+    const hidden = guide(invalid);
+    expect(hidden.body.textContent).not.toContain(chapter.title);
+    expect(hidden.querySelector('[data-book-row] a')).toBeNull();
+  }
+});
+
 test('a BookFeed tab renders the exact review alongside its independent scoped Work destination', () => {
   const feed = {
     type: 'BookFeed',

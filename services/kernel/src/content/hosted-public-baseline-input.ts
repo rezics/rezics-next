@@ -7,6 +7,8 @@ import { ContentNotFoundError, hostedPostAuthorization, RevisionPreconditionErro
 import { discloseHostedTargetMetadata, hostedTargetKey } from './hosted-chapters-disclosure.ts';
 import type { HostedCommandDependencies } from './hosted-chapters-commands.ts';
 import type { HostedChapterTarget, HostedCommandContext } from './hosted-chapters-model.ts';
+import { hostedStoredTarget } from './hosted-version-target.ts';
+import { sameHostedTarget } from './hosted-target.ts';
 import { snapshot } from './reads.ts';
 import readLastOrdinal from './hosted-public-baseline-input-last.sql';
 import readOrdinalKeys from './hosted-public-baseline-input-keys.sql';
@@ -32,7 +34,7 @@ type OrdinalRow = { ordinal: string };
 type PublicCatalogueRow = {
   route: number;
   catalogue_id: string;
-  thread_id: string;
+  thread_id: string | null;
   publication_id: string | null;
 };
 type ManifestRow = {
@@ -45,6 +47,7 @@ type ManifestRow = {
   kind: 'part' | 'chapter';
   thread_id: string | null;
   post_id: string | null;
+  document_id: string | null;
   target_revision_id: string | null;
   sha256: string | null;
 };
@@ -115,20 +118,13 @@ async function admittedCatalogue(
   actor: Actor,
   catalogueId: string,
   context: HostedCommandContext,
-  receipt: Readonly<{ kind: string; key: string; digest: Uint8Array }>,
 ) {
   requireAccount(actor);
   const observed = await snapshot(dependencies, catalogueId, context, (client) => publicCatalogue(client, catalogueId));
-  if (!observed.value || routeOf(observed.value.thread_id) !== routeOf(catalogueId))
+  // Retained manifest capture cannot reinterpret an original ordered publication as Post data.
+  if (!observed.value?.thread_id || routeOf(observed.value.thread_id) !== routeOf(catalogueId))
     throw new HostedPublicBaselineInputUnavailableError();
-  const authorization = hostedPostAuthorization(
-    dependencies,
-    actor,
-    observed.value.thread_id,
-    catalogueId,
-    context,
-    receipt,
-  );
+  const authorization = hostedPostAuthorization(dependencies, actor, observed.value.thread_id, catalogueId, context);
   return { threadId: observed.value.thread_id, authorization };
 }
 
@@ -192,7 +188,7 @@ export async function captureHostedPublicBaselineInput(
     key: context.idempotencyKey,
     digest: requestDigest(CAPTURE_KIND, actor, input),
   };
-  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context);
   return runCommand<HostedPublicBaselineCaptureResult>(
     dependencies.pool,
     {
@@ -292,15 +288,10 @@ async function scanPage(
   };
 }
 
-function targetOf(row: ManifestRow): HostedChapterTarget | null {
+function targetOf(source: HostedPublicBaselineSource, row: ManifestRow): HostedChapterTarget | null {
   if (row.kind !== 'chapter') return null;
-  if (!row.thread_id || !row.post_id || !row.target_revision_id || !row.sha256) return null;
-  return {
-    threadId: row.thread_id,
-    postId: row.post_id,
-    revisionId: row.target_revision_id,
-    sha256: row.sha256,
-  };
+  if (row.target_revision_id === null && row.sha256 === null) return null;
+  return hostedStoredTarget(source.catalogueId, row);
 }
 
 function stableAddressMatches(initial: ManifestRow, current: ManifestRow): boolean {
@@ -310,17 +301,6 @@ function stableAddressMatches(initial: ManifestRow, current: ManifestRow): boole
     initial.parent_id === current.parent_id &&
     initial.position === current.position &&
     initial.kind === current.kind
-  );
-}
-
-function sameTarget(left: HostedChapterTarget | null, right: HostedChapterTarget | null): boolean {
-  return (
-    left !== null &&
-    right !== null &&
-    left.threadId === right.threadId &&
-    left.postId === right.postId &&
-    left.revisionId === right.revisionId &&
-    left.sha256 === right.sha256
   );
 }
 
@@ -361,12 +341,12 @@ function projectRow(
   };
   if (current.kind === 'part') return { ...common, availability: 'available', kind: 'part', title: current.title };
 
-  const initialTarget = targetOf(initial);
-  const currentTarget = targetOf(current);
+  const initialTarget = targetOf(source, initial);
+  const currentTarget = targetOf(source, current);
   if (
     !initialTarget ||
     !currentTarget ||
-    !sameTarget(initialTarget, currentTarget) ||
+    !sameHostedTarget(initialTarget, currentTarget) ||
     visibleTargets.get(hostedTargetKey(initialTarget)) !== true
   )
     return unavailable(source, current);
@@ -385,7 +365,7 @@ async function recheckPage(
     key: context.idempotencyKey,
     digest: requestDigest(`${PAGE_KIND}.read`, actor, { source, interval }),
   };
-  const admission = await admittedCatalogue(dependencies, actor, source.catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, source.catalogueId, context);
   const result = await runCommand<RecheckedPage>(
     dependencies.pool,
     {
@@ -438,7 +418,7 @@ export async function readHostedPublicBaselineInputPage(
     key: context.idempotencyKey,
     digest: requestDigest(PAGE_KIND, actor, { source, frontier: page.frontier, limit }),
   };
-  const admission = await admittedCatalogue(dependencies, actor, source.catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, source.catalogueId, context);
   if (admission.threadId !== source.threadId) throw new HostedPublicBaselineInputUnavailableError();
   const scanned = await runCommand<ScannedPage>(
     dependencies.pool,
@@ -454,7 +434,7 @@ export async function readHostedPublicBaselineInputPage(
 
   const visibleTargets = new Map<string, boolean>();
   for (const row of scanned.value.rows) {
-    const target = targetOf(row);
+    const target = targetOf(source, row);
     if (!target || row.title === null || row.title_redacted) continue;
     const key = hostedTargetKey(target);
     if (!visibleTargets.has(key)) {

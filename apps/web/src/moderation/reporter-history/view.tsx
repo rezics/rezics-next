@@ -391,6 +391,12 @@ function ReporterHistoryResults({
   );
 }
 
+function historyTargetLabel({ target, targetSummary }: ReporterHistoryEntry): string {
+  if (targetSummary.state === 'unavailable') return m.reporter_history_item_unavailable();
+  if (target.kind === 'manuscript') return m.reporter_status_manuscript();
+  return targetSummary.label || (target.kind === 'account' ? m.public_account_heading() : m.reporter_status_target());
+}
+
 function HistoryEntry({
   entry,
   selected,
@@ -407,10 +413,7 @@ function HistoryEntry({
   const summary = entry.targetSummary;
   const accountTarget = entry.target.kind === 'account';
   const targetHref = summary.state === 'available' ? (accountTarget ? localizeHref(summary.href) : summary.href) : null;
-  const targetLabel =
-    summary.state === 'available'
-      ? summary.label || (accountTarget ? m.public_account_heading() : m.reporter_status_target())
-      : m.reporter_history_item_unavailable();
+  const targetLabel = historyTargetLabel(entry);
   const statusHref = selected ? localizeHref(reporterHistoryStatusHref(entry.id, query.cursor)) : undefined;
   return (
     <ContentItem

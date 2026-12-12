@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { hostedBookHref } from '../books/reader/address';
-import { sameExact, type ExactDocument, type PublicationRecord } from './contract';
+import { bodySearch, hostedBookHref } from '../books/reader/address';
+import { sameBookDocument, type BookDocument, type PublicationRecord } from './contract';
 import { HostedBookReaderLink } from '../books/reader/link';
 import { m } from '../paraglide/messages.js';
 import { getLocale, type Locale } from '../paraglide/runtime.js';
-import type { HostedReleaseReaderBinding } from './hosted-release-reader-link';
+import { publishedChapterEntries, type HostedReleaseReaderBinding } from './hosted-release-reader-link';
 import { PublicationIndexStatus } from './publication-index-status';
 
 /** The destination always performs ordinary reader admission; this action conveys only exact coordinates. */
@@ -17,14 +17,13 @@ export function HostedReleaseReaderLink({
 }: {
   binding: HostedReleaseReaderBinding;
   publication?: PublicationRecord | null;
-  selected?: ExactDocument | undefined;
+  selected?: BookDocument | undefined;
   locale?: Locale;
 }) {
   const address = useSyncExternalStore(binding.subscribe, binding.snapshot, binding.snapshot);
   if (!address) return null;
-  const entries =
-    publication?.state === 'published' && publication.revision === address.releaseRevisionId ? publication.entries : [];
-  const chapter = entries.find(({ document }) => selected && sameExact(document, selected)) ?? entries[0];
+  const entries = publishedChapterEntries(address.catalogueId, address.releaseRevisionId, publication);
+  const chapter = entries.find(({ document }) => selected && sameBookDocument(document, selected)) ?? entries[0];
   return (
     <div className="studio-stack">
       <div className="studio-action-row">
@@ -43,9 +42,7 @@ export function HostedReleaseReaderLink({
               occurrence: chapter.occurrenceId,
               view: 'chapter',
               ...(chapter.bodyLanguage ? { bodyLanguage: chapter.bodyLanguage } : {}),
-              bodyPost: chapter.document.postId,
-              bodyRevision: chapter.document.revisionId,
-              bodySha256: chapter.document.sha256,
+              ...bodySearch(chapter.document),
             })}
             target="_blank"
             rel="noopener"

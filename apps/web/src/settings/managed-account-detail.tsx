@@ -28,7 +28,7 @@ import {
 } from './managed-account-detail-read';
 
 // These controls grow with localized labels instead of clipping at the shared button height.
-const recoveryButtonClassName = 'h-auto max-w-full shrink whitespace-normal wrap-anywhere text-center min-h-7';
+const recoveryButtonClassName = 'h-auto max-w-full shrink whitespace-normal wrap-anywhere text-center min-h-11 min-w-11';
 const statusClassName = 'min-w-0 max-w-full py-3 text-sm text-muted-foreground wrap-anywhere';
 
 function identityName(account: ManagementIdentity | null) {

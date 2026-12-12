@@ -1,0 +1,226 @@
+import { createKernelClient } from '@rezics/client';
+import { fromPlainText } from '@rezics/document';
+import * as v from 'valibot';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { editionDocumentDigest } from '../../../content-editions/edition-model';
+import { ownDraftStoryIds } from '../../../kernel/fake/own-drafts';
+import {
+  hostedRootAppend,
+  sameHostedTarget,
+  type HostedOutlineWindowPage,
+  type HostedOwnerBook,
+  type HostedOwnerBinding,
+} from '../../../studio/hosted-contract';
+import { manuscriptNative } from '../../../studio/manuscript-actions';
+import {
+  manuscriptInput,
+  type ManuscriptInput,
+  type ManuscriptReceipt,
+  type ManuscriptView,
+} from '../../../studio/manuscript-contract';
+import { createManuscriptNative } from '../../../studio/manuscript-native';
+
+const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
+export const author = { accountId: ownDraftStoryIds.accountId, authnEpoch: 7 };
+const binding: HostedOwnerBinding = {
+  viewer: author,
+  scope: { kind: 'all-homes', route: 0, crossHome: 'complete' },
+};
+const catalogueId = id(71);
+export const bookPath = `/studio?catalogueId=${catalogueId}&ownerAccount=${author.accountId}&ownerEpoch=${author.authnEpoch}`;
+export const opening = {
+  title: 'The Last Ferry',
+  text: 'The ferry stopped running in September. Every evening since, someone has lit the landing lamps.',
+};
+export const chapter = {
+  title: 'A ticket for two',
+  text: 'On the first night of frost, I found two new tickets tucked into the latch of the empty booth.',
+};
+
+const inventory = `/v1/accounts/${author.accountId}/hostedCatalogues`;
+const catalogue = `/v1/hostedCatalogues/${catalogueId}`;
+const manuscripts = '/v1/manuscripts';
+const documents = `${manuscripts}/${catalogueId}/documents`;
+const date = '2026-11-02T17:10:00Z';
+const missing = () => Response.json({}, { status: 404 });
+const stale = () => Response.json({}, { status: 412 });
+const target = ({ documentId, revisionId, sha256 }: ManuscriptView): ManuscriptReceipt => ({
+  catalogueId,
+  documentId,
+  revisionId,
+  sha256,
+});
+
+type Scenario = 'empty' | 'saved' | 'published' | 'changed-outline';
+
+/** One original book, one bounded page per list and separate document and outline revisions per visit. */
+async function manuscriptResponses(scenario: Scenario) {
+  let sequence = 100;
+  let headRevisionId = id(72);
+  let changed = scenario === 'changed-outline';
+  const items: HostedOutlineWindowPage['items'] = [];
+  const versions = new Map<string, ManuscriptView[]>();
+
+  async function save(documentId: string, input: ManuscriptInput, visibility: ManuscriptView['visibility'] = 'draft') {
+    const revisionId = id(++sequence);
+    const view: ManuscriptView = {
+      ...input,
+      catalogueId,
+      documentId,
+      revisionId,
+      headRevisionId: revisionId,
+      authorId: author.accountId,
+      sha256: await editionDocumentDigest(input.body),
+      visibility,
+    };
+    const history = versions.get(documentId) ?? [];
+    if (history.length >= 20) return missing();
+    versions.set(documentId, [view, ...history]);
+    return Response.json(target(view), { status: history.length ? 200 : 201 });
+  }
+
+  if (scenario !== 'empty') {
+    for (const [documentId, { title, text }] of [
+      [catalogueId, opening],
+      [id(73), chapter],
+    ] as const) {
+      await save(
+        documentId,
+        { title, body: fromPlainText(text, 'blocks'), licence: 'LicenseRef-rezics-terms', subjectIds: [] },
+        scenario === 'published' && documentId === catalogueId ? 'published' : 'draft',
+      );
+    }
+  }
+
+  function page(views: ManuscriptView[]) {
+    return Response.json({
+      items: views.map((view) => ({ ...target(view), title: view.title, updatedAt: date })),
+      nextCursor: null,
+    });
+  }
+
+  return async (request: Request) => {
+    const { pathname, searchParams } = new URL(request.url);
+    const { method, headers } = request;
+    const first = versions.get(catalogueId)?.[0];
+    const book: HostedOwnerBook | undefined = first && {
+      catalogueId,
+      threadId: null,
+      title: first.title,
+      documentRevisionId: first.revisionId,
+      visibility: first.visibility,
+      headRevisionId,
+      publicationId: null,
+      createdAt: date,
+    };
+    if (searchParams.has('cursor')) return missing();
+    if (method === 'GET' && pathname === inventory)
+      return Response.json({ ...binding, items: book ? [book] : [], nextCursor: null });
+    if (method === 'POST' && pathname === manuscripts && !first)
+      return save(catalogueId, v.parse(manuscriptInput, await request.json()));
+    if (!book || !first) return missing();
+    if (method === 'GET' && pathname === `${inventory}/${catalogueId}`)
+      return Response.json({ ...binding, item: book });
+    if (method === 'GET' && (pathname === catalogue || pathname === `${catalogue}/outline`)) {
+      const selected = searchParams.get('revisionId');
+      if (searchParams.get('kind') !== 'structure' || (selected && selected !== headRevisionId)) return missing();
+      const revision = { catalogueId, revisionId: headRevisionId, kind: 'structure', sourceRevisionId: null };
+      return Response.json(pathname === catalogue ? revision : { ...revision, items, nextCursor: null });
+    }
+    if (method === 'POST' && pathname === `${catalogue}:appendRootChapter`) {
+      const body = v.parse(hostedRootAppend, await request.json());
+      if (changed) {
+        changed = false;
+        headRevisionId = id(++sequence);
+      }
+      const pinned = body.target;
+      if (
+        body.expectedRevisionId !== headRevisionId ||
+        !('documentId' in pinned) ||
+        !versions.get(pinned.documentId)?.some((view) => sameHostedTarget(view, pinned))
+      )
+        return stale();
+      if (items.length >= 20) return missing();
+      items.push({
+        kind: 'chapter',
+        availability: 'available',
+        occurrenceId: body.occurrenceId,
+        parentId: null,
+        position: items.length,
+        title: body.title,
+        target: pinned,
+      });
+      headRevisionId = id(++sequence);
+      return Response.json({ catalogueId, revisionId: headRevisionId });
+    }
+    if (pathname === documents) {
+      if (method === 'GET')
+        return page([...versions.entries()].filter(([key]) => key !== catalogueId).map(([, history]) => history[0]!));
+      if (method === 'POST' && versions.size <= 20)
+        return save(id(++sequence), v.parse(manuscriptInput, await request.json()));
+    }
+    if (method === 'PUT' && pathname === `${manuscripts}/${catalogueId}/visibility`) {
+      if (headers.get('if-match') !== JSON.stringify(first.revisionId)) return stale();
+      const { visibility } = v.parse(
+        v.strictObject({ visibility: v.picklist(['draft', 'published']) }),
+        await request.json(),
+      );
+      return save(catalogueId, first, visibility);
+    }
+    if (pathname.startsWith(documents + '/')) {
+      const documentId = pathname.slice(documents.length + 1).split('/')[0]!;
+      const history = versions.get(documentId);
+      const head = history?.[0];
+      if (!history || !head) return missing();
+      if (method === 'GET' && pathname === `${documents}/${documentId}/revisions`) return page(history);
+      if (pathname !== `${documents}/${documentId}`) return missing();
+      if (method === 'GET') {
+        const selected = searchParams.get('revisionId') ?? head.revisionId;
+        const view = history.find((version) => version.revisionId === selected);
+        if (!view) return missing();
+        return Response.json(
+          { ...view, headRevisionId: head.revisionId },
+          { headers: { etag: JSON.stringify(head.revisionId) } },
+        );
+      }
+      if (method === 'PUT') {
+        if (headers.get('if-match') !== JSON.stringify(head.revisionId) || head.visibility === 'published')
+          return stale();
+        return save(documentId, v.parse(manuscriptInput, await request.json()));
+      }
+    }
+    return missing();
+  };
+}
+
+export function prepareManuscript(scenario: Scenario) {
+  return () => {
+    const respond = manuscriptResponses(scenario);
+    const previous = globalThis.fetch;
+    const recorded = new Proxy(previous, {
+      async apply(fetch, _receiver, [input, init]: [RequestInfo | URL, RequestInit?]) {
+        const url = new URL(input instanceof Request ? input.url : input, window.location.href);
+        if (
+          url.origin === storyKernelOrigin &&
+          [inventory, catalogue, manuscripts].some((prefix) => url.pathname.startsWith(prefix))
+        ) {
+          return (await respond)(new Request(input, init));
+        }
+        return fetch(input, init);
+      },
+    });
+    // The recorded Website session has no token epoch. Bind only the manuscript port to this
+    // constructed author. The installed client still validates the selected viewer, bytes and receipts.
+    const native = createManuscriptNative(createKernelClient(storyKernelOrigin, { fetch: recorded }), author);
+    const original = { ...manuscriptNative };
+    const release = prepareStoryServerRequests();
+    Object.assign(manuscriptNative, native);
+    globalThis.fetch = recorded;
+    return () => {
+      if (globalThis.fetch === recorded) globalThis.fetch = previous;
+      if (manuscriptNative.readDocument === native.readDocument) Object.assign(manuscriptNative, original);
+      release();
+    };
+  };
+}

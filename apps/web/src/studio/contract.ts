@@ -9,6 +9,21 @@ export type ExactDocument = Readonly<{
   revisionId: string;
   sha256: string;
 }>;
+/** Book reviews preserve the manuscript's owning catalogue. Only Posts use the discussion editor. */
+export type BookDocument =
+  | ExactDocument
+  | Readonly<{ catalogueId: string; documentId: string; revisionId: string; sha256: string }>;
+
+export function sameBookSource(left: BookDocument, right: BookDocument): boolean {
+  return 'documentId' in left
+    ? 'documentId' in right && left.catalogueId === right.catalogueId && left.documentId === right.documentId
+    : 'postId' in right && left.postId === right.postId;
+}
+
+export function sameBookDocument(left: BookDocument, right: BookDocument): boolean {
+  return sameBookSource(left, right) && left.revisionId === right.revisionId && left.sha256 === right.sha256;
+}
+
 /** Native metadata projection. Post revisions carry no historical title. */
 export type StudioRevisionHeader = Readonly<{
   exact: ExactDocument;
@@ -75,13 +90,13 @@ export type StudioFailure = Readonly<{
 export type StudioResult<T> = { ok: true; value: T } | { ok: false; error: StudioFailure };
 export type StudioPage<T> = Readonly<{ items: readonly T[]; nextCursor: string | null }>;
 
-/** Sibling order is array order. Part occurrences have no Post and contain no duplicate body storage. */
+/** Sibling order is array order. Part occurrences have no source and contain no duplicate body storage. */
 export type BookPlacement = Readonly<{
   occurrenceId: string;
   parentOccurrenceId: string | null;
   title: string;
   defaultLanguage?: string;
-  target: { kind: 'part' } | { kind: 'chapter'; document: ExactDocument };
+  target: { kind: 'part' } | { kind: 'chapter'; document: BookDocument };
 }>;
 export type BookStructure = Readonly<{
   catalogueId: string;
@@ -100,13 +115,13 @@ export type BookStructureChange =
     }
   | { kind: 'move'; occurrenceId: string; parentOccurrenceId: string | null; beforeOccurrenceId: string | null }
   | { kind: 'rename'; occurrenceId: string; title: string }
-  | { kind: 'pin'; occurrenceId: string; document: ExactDocument }
+  | { kind: 'pin'; occurrenceId: string; document: BookDocument }
   | {
       kind: 'bind-language';
       occurrenceId: string;
       language: string;
       title: string;
-      document: ExactDocument;
+      document: BookDocument;
       makeDefault: boolean;
     }
   | { kind: 'remove-language'; occurrenceId: string; language: string }
@@ -114,7 +129,7 @@ export type BookStructureChange =
   | { kind: 'remove'; occurrenceId: string };
 
 export type StudioProfile =
-  | Readonly<{ kind: 'book'; structure: BookStructure | null }>
+  | Readonly<{ kind: 'book'; structure: BookStructure | null; manuscript?: 'draft' | 'published' }>
   | Readonly<{ kind: 'articles'; seriesTitle: string | null }>;
 export type PublicationTarget =
   | Readonly<{
@@ -122,7 +137,7 @@ export type PublicationTarget =
       catalogueId: string;
       structureRevision: string;
       /** Explicit selection only. The native review includes required ancestors in the frozen TOC. */
-      chapters: readonly { occurrenceId: string; document: ExactDocument }[];
+      chapters: readonly { occurrenceId: string; document: BookDocument }[];
     }>
   | Readonly<{ kind: 'article'; document: ExactDocument }>;
 export type PublicationRecord = Readonly<{
@@ -131,7 +146,7 @@ export type PublicationRecord = Readonly<{
   /** The hosted API currently omits publication timestamps. */
   publishedAt: string | null;
   state: 'published' | 'withdrawn';
-  entries: readonly { occurrenceId: string | null; title: string; document: ExactDocument; bodyLanguage?: string }[];
+  entries: readonly { occurrenceId: string | null; title: string; document: BookDocument; bodyLanguage?: string }[];
   /** Present only after account article publication has been acknowledged and read back. */
   readbackSelection?: StudioSelection;
 }>;
@@ -155,7 +170,7 @@ export type PublicationReview = Readonly<{
   expiresAt: string;
   /** Frozen selected book outline, including ancestor parts; articles carry no synthetic TOC. */
   bookOutline: Omit<BookStructure, 'canOrganize'> | null;
-  entries: readonly { occurrenceId: string | null; title: string; document: ExactDocument }[];
+  entries: readonly { occurrenceId: string | null; title: string; document: BookDocument }[];
   notices: readonly string[];
 }>;
 export type DraftSave = Readonly<{
@@ -206,7 +221,7 @@ export type StudioInput = Readonly<{
   canPublish: boolean;
   /** Admitted current Book release, independent of paged publication history. */
   currentBookPublication?: PublicationRecord | null;
-  /** The catalogue Post itself was admitted as published by the native owner reader. */
+  /** The catalogue opening was admitted as published by the native owner reader. */
   canWithdrawBook?: boolean;
   /** A missing native publication flow must not render an empty history as an admitted result. */
   publicationUnavailableReason?: string;

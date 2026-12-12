@@ -97,15 +97,10 @@ async function begin(
 }
 
 async function advance(locator: HostedPublicationStagingLocator, stepId = f.newOccurrenceId()) {
+  const deadline = Date.now() + 120_000;
+  const actor = await f.native.authenticate('author', deadline);
   return transaction((client) =>
-    advanceHostedPublicationStaging(
-      dependencies(),
-      client,
-      f.native.author.actor,
-      locator,
-      stepId,
-      Date.now() + 120_000,
-    ),
+    advanceHostedPublicationStaging(dependencies(), client, actor, locator, stepId, deadline),
   );
 }
 

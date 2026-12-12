@@ -498,9 +498,12 @@ test('Offer first-page recovery for a failed managed detail continuation preserv
     expect(reader.snapshot()[sibling]).toBe(retained);
     const label = section === 'members' ? m.managed_holders_title() : m.managed_operated_title();
     const html = markup(reader);
-    expect(html).toContain(`aria-label="${m.settings_retry()} · ${label}"`);
-    expect(html.split(`aria-label="${m.settings_managed_start_first_page()} · ${label}"`)).toHaveLength(2);
-    expect(html).toContain('min-h-11 min-w-11');
+    for (const action of [m.settings_retry(), m.settings_managed_start_first_page()]) {
+      const buttons = html.match(/<button\b[^>]*>/g)?.filter((tag) => tag.includes(`aria-label="${action} · ${label}"`));
+      expect(buttons).toHaveLength(1);
+      expect(buttons![0]).toContain('min-h-11 min-w-11');
+      expect(buttons![0]).toContain('whitespace-normal');
+    }
     expect(html).not.toContain(section === 'members' ? 'Current native owner' : 'Current indexer');
     await reader.load(section, reader.snapshot()[section].cursor);
     expect(inputs[3]).toEqual(inputs[2]); // Retry preserves the exact viewer, target, feed and opaque cursor.

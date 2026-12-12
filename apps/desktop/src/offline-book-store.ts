@@ -258,6 +258,7 @@ function chapterEntry(href: string, manifest: unknown): ChapterEntry | null {
       ['selectedLanguage'],
     ) ||
     resolution.kind !== 'publication' ||
+    !catalogueId ||
     resolution.catalogueId !== catalogueId ||
     resolution.revisionId !== searchParams.get('release') ||
     !isHostedId(resolution.sourceRevisionId) ||
@@ -284,9 +285,7 @@ function chapterEntry(href: string, manifest: unknown): ChapterEntry | null {
     return null;
   const { target } = occurrence;
   if (
-    !exactObject(target, ['threadId', 'postId', 'revisionId', 'sha256']) ||
-    !isHostedId(target.threadId) ||
-    target.postId !== searchParams.get('bodyPost') ||
+    !matchesSource(target, searchParams, catalogueId) ||
     target.revisionId !== searchParams.get('bodyRevision') ||
     target.sha256 !== sha ||
     !exactObject(document, ['encoding', 'canonicalBytes', 'sha256', 'authorId', 'licence']) ||
@@ -298,6 +297,25 @@ function chapterEntry(href: string, manifest: unknown): ChapterEntry | null {
   )
     return null;
   return { href, publicationTitle: manifest.publicationTitle, chapterTitle: occurrence.title };
+}
+
+function matchesSource(
+  target: unknown,
+  query: URLSearchParams,
+  catalogueId: string,
+): target is Record<string, unknown> {
+  const documentId = query.get('bodyDocument');
+  if (documentId !== null)
+    return (
+      exactObject(target, ['catalogueId', 'documentId', 'revisionId', 'sha256']) &&
+      target.catalogueId === catalogueId &&
+      target.documentId === documentId
+    );
+  return (
+    exactObject(target, ['threadId', 'postId', 'revisionId', 'sha256']) &&
+    isHostedId(target.threadId) &&
+    target.postId === query.get('bodyPost')
+  );
 }
 
 function matchesDocument(encoded: unknown, sha: string | null): boolean {

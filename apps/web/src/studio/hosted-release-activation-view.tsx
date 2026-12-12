@@ -35,7 +35,12 @@ export function HostedReleaseActivationView({
     ready: copy.ready,
     restart: copy.restart,
     unknown: copy.unknown,
-    blocked: state.error?.reason ? copy[state.error.reason] : copy.blocked,
+    blocked:
+      state.error?.reason === 'catalogue_not_public' && review.manuscriptOpening
+        ? copy.privateOpening
+        : state.error?.reason
+          ? copy[state.error.reason]
+          : copy.blocked,
     activated: copy.activated,
   }[state.phase];
   const readback = {

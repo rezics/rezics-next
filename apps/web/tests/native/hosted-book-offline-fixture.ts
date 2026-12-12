@@ -52,6 +52,7 @@ export async function createHostedBookOfflineFixture(
     occurrence.availability !== 'available' ||
     occurrence.occurrenceId !== book.occurrenceId ||
     occurrence.title !== chapterTitle ||
+    !('postId' in occurrence.target) ||
     occurrence.target.threadId !== book.chapter.threadId ||
     occurrence.target.postId !== book.chapter.postId ||
     occurrence.target.revisionId !== book.chapter.revisionId ||

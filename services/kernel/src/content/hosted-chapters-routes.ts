@@ -14,11 +14,14 @@ import {
   failures,
   readDetail,
   ownerDetail,
+  authorDetail,
+  createDetail,
   writeDetail,
   operation,
   commandContext,
 } from './hosted-chapter-http.ts';
 import { hostedChapterLanguageRoutes } from './hosted-chapter-language-routes.ts';
+import { manuscriptRoutes } from './manuscript-routes.ts';
 import { HostedLanguageOccurrenceQuerySchema } from './hosted-chapter-language-schemas.ts';
 import {
   createHostedCatalogue,
@@ -105,7 +108,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
     return response;
   });
   const activationRoutes = hostedPublicationActivationRoutes(preparationRoutes, deps);
-  return hostedChapterLanguageRoutes(activationRoutes, deps)
+  return manuscriptRoutes(hostedChapterLanguageRoutes(activationRoutes, deps), deps)
     .get(
       '/v1/accounts/:accountId/hostedCatalogues',
       {
@@ -163,7 +166,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         headers,
         body: strictContentSchema(HostedCreateSchema),
         response: { 201: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders), ...failures() },
-        detail: { ...writeDetail(), operationId: 'hosted_catalogue.create' },
+        detail: { ...createDetail(), operationId: 'hosted_catalogue.create' },
       },
       async ({ actor, body, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -416,10 +419,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         query: strictContentSchema(HostedHistoryQuerySchema),
         response: { 200: withHeaders(strictContentSchema(HostedHistoryPageSchema), responseHeaders), ...failures() },
         detail: {
-          'x-exposure': 'public',
-          'x-resource-types': ['content.post'],
-          'x-action': 'post:revise',
-          security: [{ bearerAuth: [] }],
+          ...authorDetail,
           operationId: 'hosted_catalogue.history',
         },
       },
@@ -449,10 +449,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         query: strictContentSchema(HostedOutlineQuerySchema),
         response: { 200: withHeaders(strictContentSchema(HostedPageSchema), responseHeaders), ...failures() },
         detail: {
-          'x-exposure': 'public',
-          'x-resource-types': ['content.post'],
-          'x-action': 'post:revise',
-          security: [{ bearerAuth: [] }],
+          ...authorDetail,
           operationId: 'hosted_catalogue.outline',
         },
       },

@@ -28,7 +28,7 @@ type Current = Extract<PeopleRead, { ok: true }>;
 type Created = Extract<CreateResult, { ok: true }>;
 type Session = 'unknown' | 'signed-in' | 'signed-out' | 'unavailable';
 
-const peopleActionTarget = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const peopleActionTarget = 'h-auto min-h-9 max-w-full whitespace-normal [overflow-wrap:anywhere] max-md:min-h-11';
 
 function createdIdentity(result: Created): CreatedCreditIdentity | undefined {
   const identity = result.reader.state === 'ready' ? result.reader.identity : undefined;
@@ -347,7 +347,7 @@ export function PeopleCreate({
     }
   }
   return (
-    <section className="mx-auto min-w-0 w-full max-w-3xl space-y-6 [overflow-wrap:anywhere]">
+    <section className="mx-auto min-w-0 w-full max-w-3xl space-y-6 [overflow-wrap:anywhere] [&_[data-slot=profile-work-reference]_a]:min-h-9 max-md:[&_[data-slot=profile-work-reference]_a]:min-h-11 pointer-coarse:[&_[data-slot=profile-work-reference]_a]:min-h-11">
       <ViewHeading
         label={m.people_profile_title({}, o)}
         headingClassName="font-sans"
@@ -355,11 +355,6 @@ export function PeopleCreate({
         headingTabIndex={-1}
       />
       {current && intro}
-      {created && (
-        <p role="status">
-          {m.people_profile_created_id({}, o)} <code className="break-all">{created.id}</code>
-        </p>
-      )}
       <CreateSubjectForm
         locale={locale}
         session={session}
