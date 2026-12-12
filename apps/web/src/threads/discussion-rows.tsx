@@ -6,6 +6,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { ResourceMoreActions } from '../report/content-actions';
 import type { VerificationConfig } from '../report/turnstile';
 import { ConversationKind } from './conversation-presentation';
+import { DiscussionRowActions } from './discussion-row-actions';
 import { QuestionStatus } from './question-status';
 import { Byline } from './byline';
 import type { DiscussionPage } from './publication-discussions';
@@ -18,15 +19,18 @@ export function DiscussionRows({
   page,
   returnHref,
   verification,
+  actions,
 }: {
   page: ReadyPage;
   returnHref: string;
   verification: VerificationConfig;
+  actions?: { reader: string | null; origin: { key: string; isCurrent: () => boolean } } | null;
 }) {
   const locale = getLocale();
   const questions = new Map(page.questions.map(({ threadId, status }) => [threadId, status]));
   function row(thread: ReadyPage['threads'][number], pinned: boolean) {
     const status = questions.get(thread.id);
+    const href = threadLocation(locale, thread, undefined, undefined, undefined, returnHref);
     return (
       <ContentItem
         key={thread.id}
@@ -36,7 +40,7 @@ export function DiscussionRows({
         primaryLinkDataSlot="discussion"
         headingLevel={pinned ? 3 : 2}
         title={thread.title ?? m.threads_untitled()}
-        href={threadLocation(locale, thread, undefined, undefined, undefined, returnHref)}
+        href={href}
         className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] py-3 [overflow-wrap:anywhere] [&_[data-content-item-slot=metadata]]:mt-1 [&_[data-content-item-slot=preview]]:mt-1 [&_[data-content-item-slot=title]]:text-base [&_[data-content-item-slot=title]]:leading-snug sm:[&_[data-content-item-slot=title]]:text-[17px]"
         metadata={
           <>
@@ -58,11 +62,22 @@ export function DiscussionRows({
           ) : undefined
         }
         actions={
-          <ResourceMoreActions
-            target={{ kind: 'thread', id: thread.id }}
-            canonicalHref={threadLocation(locale, thread)}
-            {...(thread.revisionId ? { revisionId: thread.revisionId, verification } : {})}
-          />
+          actions ? (
+            <DiscussionRowActions
+              key={actions.origin.key}
+              thread={thread}
+              href={href}
+              verification={verification}
+              origin={actions.origin}
+              reader={actions.reader}
+            />
+          ) : (
+            <ResourceMoreActions
+              target={{ kind: 'thread', id: thread.id }}
+              canonicalHref={threadLocation(locale, thread)}
+              {...(thread.revisionId ? { revisionId: thread.revisionId, verification } : {})}
+            />
+          )
         }
       />
     );
