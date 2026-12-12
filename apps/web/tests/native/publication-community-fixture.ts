@@ -1,4 +1,5 @@
 import { fromPlainText } from '@rezics/document';
+import { routeOf } from '../../../../services/kernel/src/route/route.ts';
 import { threadHref } from '../../src/threads/thread-href.ts';
 import type { PublicationFixture } from '../../../../specs/web-publication-driver';
 
@@ -13,9 +14,10 @@ type Topic = { id: string; label: string };
 type ContentInventory = Omit<Inventory, 'eligible'> & { eligible: (Inventory['eligible'][number] & { id: string })[] };
 
 export type CommunityPublicationInventory = {
-  sitemap: Pick<PublicationFixture['sitemap'], 'collection' | 'realm' | 'space'> &
-    Record<'board' | 'thread', ContentInventory>;
-  nativeIds: Record<'collection' | 'realm' | 'space' | 'board' | 'thread', string[]>;
+  sitemap: Pick<PublicationFixture['sitemap'], 'collection' | 'realm'> & { thread: ContentInventory };
+  nativeIds: Record<'collection' | 'realm' | 'thread', string[]>;
+  bannedRead: string;
+  privateCollection: string;
   topics: Topic[];
   verified?: VerifiedPublication;
 };
@@ -57,10 +59,6 @@ function localePaths(origin: string, path: string, locales: Locales): string[] {
   return locales.map((locale) => new URL(`/${encodeURIComponent(locale)}${path}`, origin).href);
 }
 
-function numbered(kind: string, index: number): string {
-  return `${kind}${String(index).padStart(2, '0')}`;
-}
-
 export async function openPublicationVerification(kernel: Kernel): Promise<void> {
   const response = await kernel(
     '/v1/platform/exposure/agent_verification:open',
@@ -72,126 +70,81 @@ export async function openPublicationVerification(kernel: Kernel): Promise<void>
   await response.body?.cancel();
 }
 
-async function createSpace(kernel: Kernel, title: string): Promise<{ spaceId: string; headRevisionId: string }> {
-  const created = await writeJson<{ space: { spaceId: string; headRevisionId: string } }>(kernel, '/v1/spaces', {
-    title,
-    summary: `${title} host.`,
-  });
-  if (!created.space?.spaceId || !created.space.headRevisionId)
-    throw new Error(`Space create omitted identity for ${title}`);
-  return created.space;
-}
+type Realm = { realmId: string; headRevisionId: string };
 
-async function claimAddress(
-  kernel: Kernel,
-  space: { spaceId: string; headRevisionId: string },
-  address: string,
-): Promise<{ spaceId: string; headRevisionId: string }> {
-  const claimed = await putJson<{ space: { spaceId: string; headRevisionId: string } }>(
-    kernel,
-    `/v1/spaces/${space.spaceId}/address`,
-    { address },
-    { 'if-match': JSON.stringify(space.headRevisionId) },
-  );
-  if (!claimed.space?.headRevisionId) throw new Error(`Space ${space.spaceId} address claim omitted its head`);
-  return claimed.space;
-}
-
-async function createRealm(
-  kernel: Kernel,
-  spaceId: string,
-  title: string,
-  visibility: 'public' | 'protected',
-): Promise<{ realmId: string; headRevisionId: string }> {
-  const created = await writeJson<{ realm: { realmId: string; headRevisionId: string } }>(kernel, '/v1/realms', {
-    spaceId,
+async function createRealm(kernel: Kernel, title: string, visibility: 'public' | 'protected', address?: string) {
+  const { realm } = await writeJson<{ realm: Realm }>(kernel, '/v1/realms', {
     title,
     summary: `${title} discussion.`,
     visibility,
     contextId: globalContext,
   });
-  if (!created.realm?.realmId || !created.realm.headRevisionId)
-    throw new Error(`Realm create omitted identity for ${title}`);
-  return created.realm;
-}
-
-async function setBoardScheme(
-  kernel: Kernel,
-  realm: { realmId: string; headRevisionId: string },
-  schemeId: string,
-): Promise<string> {
-  const updated = await putJson<{ realm?: { headRevisionId?: string } }>(
+  if (!realm?.realmId || !realm.headRevisionId) throw new Error(`Realm create omitted identity for ${title}`);
+  if (!address) return realm;
+  const claimed = await putJson<{ realm: Realm & { address: string } }>(
     kernel,
-    `/v1/realms/${realm.realmId}/boardScheme`,
-    { schemeId },
+    `/v1/realms/${realm.realmId}/address`,
+    { address },
     { 'if-match': JSON.stringify(realm.headRevisionId) },
   );
-  return updated.realm?.headRevisionId ?? realm.headRevisionId;
+  if (claimed.realm.realmId !== realm.realmId || claimed.realm.address !== address)
+    throw new Error(`Realm address claim failed for ${title}`);
+  return claimed.realm;
 }
 
-async function createBoard(
-  kernel: Kernel,
-  realmId: string,
-  schemeId: string,
-  title: string,
-  visibility: 'published' | 'protected',
-): Promise<{ id: string; topic: Topic }> {
-  // A Realm can host only one Board for a given Concept.
-  const label = `${title} topic`;
-  const concept = await writeJson<{ subject: { id: string } }>(kernel, '/v1/subjects', {
-    type: 'skos:Concept',
-    labels: { en: label },
-    statements: {
-      'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: schemeId } }],
-    },
+async function banReader(kernel: Kernel, realmId: string, accountId: string, sentinel: string) {
+  const path = `/v1/realms/${realmId}`;
+  await writeJson(kernel, '/v1/grants', {
+    resource: { route: routeOf(realmId), id: realmId },
+    subject: { kind: 'account', id: accountId },
+    actions: ['realm:read'],
+    valid: '(,)',
   });
-  if (!concept.subject?.id) throw new Error(`Board Concept create omitted identity for ${title}`);
-  const created = await writeJson<{ board: { id: string } }>(kernel, `/v1/realms/${realmId}/audiences`, {
-    conceptId: concept.subject.id,
-    title,
-    visibility,
-  });
-  if (!created.board?.id) throw new Error(`Board create omitted identity for ${title}`);
-  return { id: created.board.id, topic: { id: concept.subject.id, label } };
+  const before = await readJson<{ realm: { title: string } }>(await kernel(path, {}, 'alice'), 'Granted Realm read');
+  if (before.realm.title !== sentinel) throw new Error('The independent Realm grant did not disclose the fixture');
+  await putJson(kernel, `${path}/bans/${accountId}`, { reason: 'Publication fixture ban' });
+  const after = await kernel(path, {}, 'alice');
+  if (after.status !== 404 || (await after.text()).includes(sentinel))
+    throw new Error(`Banned Realm read did not conceal the fixture: ${after.status}`);
+}
+
+async function removeRealm(kernel: Kernel, { realmId, headRevisionId }: Realm) {
+  const path = `/v1/realms/${realmId}`;
+  const lifecycle = await readJson<{ container: { version: string } }>(
+    await kernel(`${path}/lifecycle`),
+    'Read Realm lifecycle',
+  );
+  await readJson(
+    await kernel(`${path}/removal`, {
+      method: 'POST',
+      headers: jsonHeaders({
+        'idempotency-key': JSON.stringify(crypto.randomUUID()),
+        'if-match': JSON.stringify(headRevisionId),
+      }),
+      body: JSON.stringify({ expectedVersion: lifecycle.container.version, reason: 'Publication fixture exclusion' }),
+    }),
+    'Remove Realm',
+  );
 }
 
 async function createThread(
   kernel: Kernel,
-  boardId: string,
+  placeId: string,
   title: string,
-  visibility: 'published' | 'draft' | 'protected',
+  visibility: 'published' | 'draft',
+  subjectId?: string,
 ): Promise<{ id: string; title: string | null }> {
-  const created = await writeJson<{ thread: { id: string; title?: string | null } }>(kernel, '/v1/threads', {
-    boardId,
+  const created = await writeJson<{ thread: { id: string; title: string | null } }>(kernel, '/v1/threads', {
+    placeId,
+    kind: 'discussion',
+    ...(subjectId ? { subjectId } : {}),
     title,
     body: fromPlainText(`${title} opening post`),
     licence: 'MIT',
-    subjectIds: [],
     visibility,
   });
-  if (!created.thread?.id) throw new Error(`Thread create omitted identity for ${title}`);
-  return { id: created.thread.id, title: created.thread.title ?? title };
-}
-
-async function removeContainer(kernel: Kernel, kind: 'space' | 'realm', id: string, headRevisionId: string) {
-  const lifecycle = await readJson<{ container: { version: string; headRevisionId: string } }>(
-    await kernel(`/v1/${kind}s/${id}/lifecycle`),
-    `GET /v1/${kind}s/${id}/lifecycle`,
-  );
-  const response = await kernel(`/v1/${kind}s/${id}/removal`, {
-    method: 'POST',
-    headers: jsonHeaders({
-      'idempotency-key': JSON.stringify(crypto.randomUUID()),
-      'if-match': JSON.stringify(headRevisionId || lifecycle.container.headRevisionId),
-    }),
-    body: JSON.stringify({ expectedVersion: lifecycle.container.version, reason: 'Publication fixture exclusion' }),
-  });
-  if (!response.ok) throw new Error(`Could not remove ${kind} ${id}: ${response.status} ${await response.text()}`);
-  await response.body?.cancel();
-}
-
-async function takeDown(kernel: Kernel, kind: 'board' | 'thread', id: string) {
-  await writeJson(kernel, `/v1/${kind}s/${id}:takeDown`, { reason: 'Publication fixture exclusion' }, 'governor');
+  if (!created.thread?.id || created.thread.title !== title) throw new Error(`Thread create failed for ${title}`);
+  return created.thread;
 }
 
 async function createCollection(
@@ -293,14 +246,11 @@ export async function provisionCommunityPublication(input: {
   publicOrigin: string;
   locales: Locales;
   eligiblePerKind: number;
+  aliceId: string;
+  sentinel: string;
   provisionVerified?: () => Promise<VerifiedPublication>;
 }): Promise<CommunityPublicationInventory> {
   const { kernel, publicOrigin, locales, eligiblePerKind } = input;
-
-  const scheme = await writeJson<{ subject: { id: string } }>(kernel, '/v1/subjects', {
-    type: 'skos:ConceptScheme',
-    labels: { en: 'Publication board scheme' },
-  });
 
   const collectionIds: string[] = [];
   const collectionEligible: Inventory['eligible'] = [];
@@ -320,133 +270,94 @@ export async function provisionCommunityPublication(input: {
   );
   await deleteCollection(kernel, takenCollection);
 
-  const publicHost = await createSpace(kernel, 'Public lantern board host');
-  const publicRealm = await createRealm(kernel, publicHost.spaceId, 'Public lantern board realm', 'public');
-  await setBoardScheme(kernel, publicRealm, scheme.subject.id);
-
-  const realmIds = [publicRealm.realmId];
-  const realmEligible = localeUrls(publicOrigin, `/realms/${encodeURIComponent(publicRealm.realmId)}`, locales);
-  for (let index = 2; index <= eligiblePerKind; index++) {
-    const host = await createSpace(kernel, `Public lantern realm host ${index}`);
-    const realm = await createRealm(kernel, host.spaceId, `Public lantern realm ${index}`, 'public');
+  const realmIds: string[] = [];
+  const realmEligible: Inventory['eligible'] = [];
+  const realmExcluded: string[] = [];
+  for (let index = 1; index <= eligiblePerKind; index++) {
+    const address = index === 1 ? 'lanternclub' : undefined;
+    const realm = await createRealm(kernel, `Public lantern realm ${index}`, 'public', address);
     realmIds.push(realm.realmId);
-    realmEligible.push(...localeUrls(publicOrigin, `/realms/${encodeURIComponent(realm.realmId)}`, locales));
+    const idPath = `/realms/${realm.realmId}`;
+    const path = address ? `/realms/by-address/${address}` : idPath;
+    realmEligible.push(...localeUrls(publicOrigin, path, locales));
+    if (address) realmExcluded.push(...localePaths(publicOrigin, idPath, locales));
   }
-  const protectedHost = await createSpace(kernel, 'Protected lantern realm host');
-  const protectedRealm = await createRealm(kernel, protectedHost.spaceId, 'Protected lantern realm', 'protected');
-  await setBoardScheme(kernel, protectedRealm, scheme.subject.id);
-  const removedRealmHost = await createSpace(kernel, 'Removed lantern realm host');
-  const removedRealm = await createRealm(kernel, removedRealmHost.spaceId, 'Taken-down lantern realm', 'public');
-  const realmExcluded = [
-    ...localePaths(publicOrigin, `/realms/${encodeURIComponent(protectedRealm.realmId)}`, locales),
-    ...localePaths(publicOrigin, `/realms/${encodeURIComponent(removedRealm.realmId)}`, locales),
-  ];
-  await removeContainer(kernel, 'realm', removedRealm.realmId, removedRealm.headRevisionId);
+  const protectedRealm = await createRealm(kernel, input.sentinel, 'protected', 'privateclub');
+  const removedRealm = await createRealm(kernel, 'Taken-down lantern realm', 'public', 'removedclub');
+  realmExcluded.push(
+    ...localePaths(publicOrigin, `/realms/${protectedRealm.realmId}`, locales),
+    ...localePaths(publicOrigin, '/realms/by-address/privateclub', locales),
+    ...localePaths(publicOrigin, `/realms/${removedRealm.realmId}`, locales),
+    ...localePaths(publicOrigin, '/realms/by-address/removedclub', locales),
+  );
 
-  const spaceIds: string[] = [];
-  const spaceEligible: Inventory['eligible'] = [];
-  for (let index = 1; index <= eligiblePerKind; index++) {
-    const space = await createSpace(kernel, `Standalone lantern space ${index}`);
-    const addressed = await claimAddress(kernel, space, numbered('pubspace', index));
-    spaceIds.push(addressed.spaceId);
-    spaceEligible.push(
-      ...localeUrls(publicOrigin, `/realms/by-address/${encodeURIComponent(numbered('pubspace', index))}`, locales),
-    );
-  }
-  const unreadable = await createSpace(kernel, 'Unreadable lantern space');
-  const unreadableAddress = 'unreadspace';
-  const unreadableAddressed = await claimAddress(kernel, unreadable, unreadableAddress);
-  await createRealm(kernel, unreadableAddressed.spaceId, 'Unreadable lantern realm', 'protected');
-  const removedSpace = await createSpace(kernel, 'Taken-down lantern space');
-  const removedAddress = 'removedspace';
-  const removedAddressed = await claimAddress(kernel, removedSpace, removedAddress);
-  const spaceExcluded = [
-    ...localePaths(publicOrigin, `/realms/by-address/${encodeURIComponent(unreadableAddress)}`, locales),
-    ...localePaths(publicOrigin, `/realms/by-address/${encodeURIComponent(removedAddress)}`, locales),
-  ];
-  await removeContainer(kernel, 'space', removedAddressed.spaceId, removedAddressed.headRevisionId);
-
-  const boardIds: string[] = [];
   const threadIds: string[] = [];
-  const boardEligible: ContentInventory['eligible'] = [];
   const threadEligible: ContentInventory['eligible'] = [];
-  const topics: Topic[] = [];
-  for (let index = 1; index <= eligiblePerKind; index++) {
-    const { id: boardId, topic } = await createBoard(
-      kernel,
-      publicRealm.realmId,
-      scheme.subject.id,
-      `Public lantern board ${index}`,
-      'published',
-    );
-    const thread = await createThread(kernel, boardId, `Public lantern thread ${index}`, 'published');
-    topics.push(topic);
-    boardIds.push(boardId);
+  for (const [index, placeId] of realmIds.entries()) {
+    const thread = await createThread(kernel, placeId, `Public lantern thread ${index + 1}`, 'published');
     threadIds.push(thread.id);
-    boardEligible.push(
-      ...localeUrls(publicOrigin, `/audiences/${encodeURIComponent(boardId)}`, locales).map((entry) => ({
-        ...entry,
-        id: boardId,
-      })),
-    );
     threadEligible.push(
-      ...localeUrls(publicOrigin, threadHref({ id: thread.id, title: thread.title }), locales).map((entry) => ({
-        ...entry,
-        id: thread.id,
-      })),
+      ...localeUrls(publicOrigin, threadHref(thread), locales).map((entry) => ({ ...entry, id: thread.id })),
     );
   }
-  const { id: protectedBoardId, topic: protectedTopic } = await createBoard(
+
+  // Withdrawing a discussion or its Realm must not withdraw the independent catalogue Subject.
+  const topics: Topic[] = [];
+  async function topic(label: string) {
+    const { subject } = await writeJson<{ subject: { id: string } }>(kernel, '/v1/subjects', {
+      type: 'skos:Concept',
+      labels: { en: label },
+      statements: {
+        'schema:url': [
+          {
+            property: { id: 'schema:url' },
+            value: { type: 'value', content: `https://example.test/lantern/topic-${topics.length}` },
+          },
+        ],
+      },
+    });
+    topics.push({ id: subject.id, label });
+    return subject.id;
+  }
+  const protectedThread = await createThread(
     kernel,
     protectedRealm.realmId,
-    scheme.subject.id,
-    'Protected lantern board',
-    'protected',
-  );
-  const protectedThread = await createThread(kernel, protectedBoardId, 'Protected lantern thread', 'published');
-  const draftThread = await createThread(kernel, boardIds[0]!, 'Draft lantern thread', 'draft');
-  const { id: takenBoardId, topic: takenTopic } = await createBoard(
-    kernel,
-    publicRealm.realmId,
-    scheme.subject.id,
-    'Taken-down lantern board',
+    'Protected lantern thread',
     'published',
+    await topic('Protected discussion topic'),
   );
-  const takenBoardThread = await createThread(kernel, takenBoardId, 'Thread on taken-down board', 'published');
-  const takenThread = await createThread(kernel, boardIds[0]!, 'Taken-down lantern thread', 'published');
-  const boardExcluded = [
-    ...localePaths(publicOrigin, `/audiences/${encodeURIComponent(protectedBoardId)}`, locales),
-    ...localePaths(publicOrigin, `/audiences/${encodeURIComponent(takenBoardId)}`, locales),
-  ];
-  const threadExcluded = [
-    ...localePaths(publicOrigin, threadHref({ id: draftThread.id, title: draftThread.title }), locales),
-    ...localePaths(publicOrigin, threadHref({ id: protectedThread.id, title: protectedThread.title }), locales),
-    ...localePaths(publicOrigin, threadHref({ id: takenBoardThread.id, title: takenBoardThread.title }), locales),
-    ...localePaths(publicOrigin, threadHref({ id: takenThread.id, title: takenThread.title }), locales),
-  ];
-  await takeDown(kernel, 'board', takenBoardId);
-  await takeDown(kernel, 'thread', takenThread.id);
-  // Board privacy does not withdraw the independently published catalogue topic.
-  topics.push(protectedTopic, takenTopic);
+  const removedThread = await createThread(
+    kernel,
+    removedRealm.realmId,
+    'Thread in a removed Realm',
+    'published',
+    await topic('Removed discussion topic'),
+  );
+  const draftThread = await createThread(kernel, realmIds[0]!, 'Draft lantern thread', 'draft');
+  const takenThread = await createThread(kernel, realmIds[0]!, 'Taken-down lantern thread', 'published');
+  await writeJson(
+    kernel,
+    `/v1/threads/${takenThread.id}:takeDown`,
+    { reason: 'Publication fixture exclusion' },
+    'governor',
+  );
+  await removeRealm(kernel, removedRealm);
+  await banReader(kernel, protectedRealm.realmId, input.aliceId, input.sentinel);
+  const threadExcluded = [draftThread, protectedThread, removedThread, takenThread].flatMap((thread) =>
+    localePaths(publicOrigin, threadHref(thread), locales),
+  );
 
   const verified = await input.provisionVerified?.();
-
   return {
     topics,
+    bannedRead: new URL('/en/realms/by-address/privateclub', publicOrigin).href,
+    privateCollection: new URL(`/en/collections/${privateCollection.id}`, publicOrigin).href,
     sitemap: {
       collection: { eligible: collectionEligible, excluded: collectionExcluded },
       realm: { eligible: realmEligible, excluded: realmExcluded },
-
-      board: { eligible: boardEligible, excluded: boardExcluded },
       thread: { eligible: threadEligible, excluded: threadExcluded },
     },
-    nativeIds: {
-      collection: collectionIds,
-      realm: realmIds,
-
-      board: boardIds,
-      thread: threadIds,
-    },
+    nativeIds: { collection: collectionIds, realm: realmIds, thread: threadIds },
     ...(verified ? { verified } : {}),
   };
 }

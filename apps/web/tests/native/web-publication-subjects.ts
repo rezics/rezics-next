@@ -164,7 +164,7 @@ export async function preparePublicationWriters(
     'context:create',
     'context:accept',
     'context:adopt',
-    ...(!selection || selection.sitemap ? ['space:create', 'realm:create'] : []),
+    ...(!selection || selection.sitemap ? ['realm:create'] : []),
   ]);
   const batchWriter =
     !selection || (selection.view && labelTypes.has(selection.view))
@@ -232,8 +232,7 @@ export async function seedPublicationSubjects(
 
   // The native feed requires a selected public fact. One scalar per page
   // supplies that proof without authoring metadata-only related Subjects.
-  const sitemapFacts = (key: string) =>
-    selection?.sitemap ? [snak('schema:url', `https://example.test/lantern/${key}`)] : [];
+  const sitemapFacts = (key: string) => [snak('schema:url', `https://example.test/lantern/${key}`)];
   if (selection?.sitemap) {
     for (const key of Object.keys(data.subjects) as PublishedSubject[]) {
       const { title, description } = data.subjects[key];
@@ -469,15 +468,13 @@ export async function seedPublicationSubjects(
       'Taken-down lantern',
       sitemapFacts('excluded-taken-down'),
     );
-    if (selection?.sitemap) {
-      await selectPrivateSitemapFact(kernel, baseWriter, privateOnly.id);
-      await json(
-        await post(kernel, `/v1/subjects/${withheld.id}:hide`, { reason: 'Publication fixture exclusion' }, 'governor'),
-        200,
-        'Withhold sitemap Subject',
-      );
-      await takeDownSitemapSubject(kernel, takenDown.id, 'Publication fixture exclusion');
-    }
+    await selectPrivateSitemapFact(kernel, baseWriter, privateOnly.id);
+    await json(
+      await post(kernel, `/v1/subjects/${withheld.id}:hide`, { reason: 'Publication fixture exclusion' }, 'governor'),
+      200,
+      'Withhold sitemap Subject',
+    );
+    await takeDownSitemapSubject(kernel, takenDown.id, 'Publication fixture exclusion');
   }
 
   const book = created.get('book');
