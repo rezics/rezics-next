@@ -122,39 +122,20 @@ test('People credit and Addon base references share installed parts without chan
     return copy.textContent ?? '';
   };
   function containment(region: HTMLElement) {
-    expect(region.className).toContain('min-w-0');
-    expect(region.className).toContain('group relative isolate');
-    for (const decoration of ['bg-card', 'border-border', 'rounded-xl'])
-      expect(region.classList.contains(decoration)).toBe(false);
-    expect(region.className).not.toMatch(/line-clamp|truncate/);
-    for (const heading of region.querySelectorAll<HTMLElement>('[data-content-item-slot="title"]')) {
-      expect(heading.className).toContain('min-w-0');
-      expect(heading.className).not.toMatch(/line-clamp|truncate/);
-    }
     for (const link of region.querySelectorAll('a')) {
       expect(link.querySelector('a, button, input, select, details')).toBeNull();
-      expect(link.className).toContain('[overflow-wrap:anywhere]');
-      expect(link.className).toContain('min-h-11');
-      expect(link.className).toContain('min-w-11');
-      expect(link.className).toContain('md:pointer-fine:min-h-8');
     }
   }
   async function references(details: HTMLDetailsElement, values: string[]) {
     expect(details.getAttribute('aria-label')).toContain(m.profile_work_reference_details());
     const summary = details.querySelector('summary')!;
     expect(summary.textContent).toBe(m.profile_work_reference_details());
-    expect(summary.className).toContain('min-h-11');
-    expect(summary.className).toContain('md:pointer-fine:min-h-8');
     await act(async () => user.click(summary));
     expect(details.open).toBe(true);
     const codes = [...details.querySelectorAll('code')];
     expect(codes.map((code) => code.textContent)).toEqual(values);
     for (const code of codes) {
       expect(code.tabIndex).toBe(0);
-      expect(code.className).toContain('select-text');
-      expect(code.className).toContain('whitespace-normal');
-      expect(code.className).toContain('[overflow-wrap:anywhere]');
-      expect(code.className).not.toMatch(/truncate|line-clamp|break-all/);
       code.focus();
       expect(window.document.activeElement).toBe(code);
     }

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { m } from '../../src/paraglide/messages.js';
 import type { Locator, Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
@@ -19,11 +20,11 @@ afterAll(async () => {
   await stack?.stop();
 }, 180_000);
 
-async function addPart(group: Locator, property: string, label: RegExp, value: string) {
-  await group.getByLabel('Add citation part', { exact: true }).selectOption(property);
+async function addPart(group: Locator, value: string) {
+  await group.getByLabel(m.correction_add_part(), { exact: true }).click();
+  await group.page().getByRole('option', { name: 'URL', exact: true }).click();
   await group.getByRole('button', { name: 'Add', exact: true }).click();
-  const part = group.locator('div[data-statement-addition]').filter({ hasText: label }).last();
-  await part.getByRole('textbox').fill(value);
+  await group.getByRole('textbox', { name: m.correction_url() }).fill(value);
 }
 
 async function confirmCreate(page: Page) {
@@ -51,29 +52,28 @@ test('Add-on creation reviews evidenced facts, copies a reference, and retries u
   const token = crypto.randomUUID().slice(0, 8);
   const label = `Native evidenced add-on ${token}`;
   await page.locator('#create-label-0').fill(label);
-  await page.getByLabel('Add fact', { exact: true }).selectOption('schema:url');
-  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
-  await page.getByLabel('Add fact', { exact: true }).selectOption('schema:sameAs');
-  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  for (const name of ['URL', 'exact match']) {
+    await page.getByLabel(m.character_add_fact(), { exact: true }).click();
+    await page.getByRole('option', { name, exact: true }).click();
+    await page.getByRole('button', { name: m.correction_add(), exact: true }).first().click();
+  }
   const facts = page.locator('[data-slot="addon-initial-facts"]');
   const urlRow = facts.locator('[data-slot="game-initial-fact"]').nth(0);
   const sameRow = facts.locator('[data-slot="game-initial-fact"]').nth(1);
   await urlRow.getByLabel('URL', { exact: true }).first().fill(`https://example.org/addon/${token}`);
   await urlRow.getByRole('button', { name: 'Add citation', exact: true }).click();
   const urlRefs = urlRow.getByRole('group', { name: /Citations 1/ });
-  await addPart(urlRefs, 'schema:url', /URL/i, `https://example.org/addon-source/${token}`);
+  await addPart(urlRefs, `https://example.org/addon-source/${token}`);
   await sameRow.getByLabel('URL', { exact: true }).first().fill(`https://example.org/also/${token}`);
   await sameRow.getByRole('button', { name: 'Add citation', exact: true }).click();
   await addPart(
     sameRow.getByRole('group', { name: /Citations 1/ }),
-    'schema:url',
-    /URL/i,
     `https://example.org/also-source/${token}`,
   );
   await urlRefs.getByRole('button', { name: /Reuse this reference/ }).click();
   const panel = page.locator('[data-fact-reuse]');
   await panel.waitFor({ state: 'visible' });
-  await playExpect(panel.getByText('does not export an editable copy-target holder', { exact: false })).toBeVisible();
+  await playExpect(panel.getByRole('checkbox')).toHaveCount(1);
   await panel.getByRole('checkbox').first().click();
   await panel.getByRole('button', { name: 'Copy onto selected drafts', exact: true }).click();
   await playExpect(panel.getByText('Copied onto 1 drafts.')).toBeVisible();
@@ -121,7 +121,7 @@ test('guest, unavailable observation, and revoked grant keep add-on descriptors 
   const guest = await (await auth.context('anonymous')).newPage();
   guest.setDefaultTimeout(30_000);
   await guest.goto(`${stack.web}/en/catalogue/addon`, { waitUntil: 'domcontentloaded' });
-  await guest.getByText(/sign in to create a catalogue identity/i).waitFor({ state: 'visible' });
+  await guest.getByText(m.identity_intake_authority_guest()).waitFor({ state: 'visible' });
   expect(await guest.locator('#create-label-0').count()).toBeGreaterThan(0);
   expect(await guest.locator('#create-subject-submit').isDisabled()).toBe(true);
   await guest.close();
@@ -136,10 +136,10 @@ test('guest, unavailable observation, and revoked grant keep add-on descriptors 
     body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
   });
   await page.goto(`${stack.web}/en/catalogue/addon`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/required service is unavailable/i).waitFor({ state: 'visible' });
+  await page.getByText(m.identity_intake_authority_unknown()).waitFor({ state: 'visible' });
   expect(await page.locator('#create-label-0').count()).toBeGreaterThan(0);
   expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
-  await page.getByRole('button', { name: /retry creation eligibility/i }).click();
+  await page.getByRole('button', { name: m.identity_intake_authority_retry() }).click();
   await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
 
   const alice = await stack.authPersona('alice');
@@ -159,7 +159,7 @@ test('guest, unavailable observation, and revoked grant keep add-on descriptors 
   );
   expect([200, 201, 204, 409]).toContain(revoked.status);
   await page.goto(`${stack.web}/en/catalogue/addon`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/does not allow creating a catalogue identity/i).waitFor({ state: 'visible' });
+  await page.getByText(m.identity_intake_authority_refused_permission()).waitFor({ state: 'visible' });
   const refusedLabel = `Refused add-on ${crypto.randomUUID().slice(0, 8)}`;
   await page.locator('#create-label-0').fill(refusedLabel);
   expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
