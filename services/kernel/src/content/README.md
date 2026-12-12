@@ -2043,22 +2043,26 @@ boards live in other partitions.
 
 ### Accepted answers on the configured Board
 
-The Kernel HTTP configuration can name one discussion Board by its routed UUID in
+The Kernel HTTP configuration can name one publication place (Global or a Realm) by its routed UUID in
 `CONTENT_ACCEPTED_ANSWER_PLACE_ID`. With the setting absent, the accepted-answer endpoint returns 404 and the
-ordinary reading page does not look up a selection. The command and both reads bind the exact Board on the
-native Thread. The ordinary Board, Thread and reply disclosure rules still apply.
+ordinary reading page does not look up a selection. The command and both reads bind the exact place on the
+native Thread. The ordinary place, Thread and reply disclosure rules still apply.
 
-An author with current revise authority on the opening Post or a moderator with current takedown authority on
-the Board's Realm or Global Board can choose one exact current reply revision or clear the observed selection.
+An author with current revise authority on the opening Post or a moderator with current takedown authority at
+the configured place can choose one exact current reply revision or clear the observed selection.
 Each change checks the selection ID and a successful withdrawal retains a new selection ID. The reading page
 shows the selected revision only while it remains readable and suppresses excerpts for spoiler content. The
 reader links to the exact revision. Votes and ratings are independent.
 
-The accepted-answer point read is private and no-store. If a reply remains selected and its exact revision is
-concealed, the point read supplies `canClear: true` only after proving that the current caller can clear that exact
-selection. The response carries the opaque selection ID and a null answer. A completed withdrawal retains a selection
-ID for the next conditional change but has no clear capability. The existing command rechecks the writer and selection
-when applying a withdrawal.
+`GET /v1/threads/{id}/accepted-answer` is private and no-store. It includes `canChange: true` only for a signed-in
+caller who passes the command's current discussion and writer checks against the same selection in the final read.
+This applies before the first choice, after withdrawal and while a visible or concealed reply is selected.
+The command rechecks authority, the expected selection ID and any proposed reply revision when applying a change.
+
+A visible answer carries its exact reply reference and selection ID. Otherwise the answer is null. Only a proven
+writer receives the opaque selection ID after withdrawal or while the reply is concealed. Only the concealed
+selection also carries `canClear: true` for that writer. Other readers see the same null selection ID and null
+answer as an empty discussion, without either capability.
 
 The same setting enables public question states in the Board reading and discussion-search responses. The native
 list and search accept an optional `questionStatus` operand and return `questions` for the configured Board,
