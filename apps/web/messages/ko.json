@@ -3801,6 +3801,8 @@
   "exact_revision_heading": "기록된 버전",
   "exact_revision_id": "버전",
   "exact_revision_loading": "기록된 버전을 불러오는 중…",
+  "exact_revision_open_post": "스레드에서 이 게시물 열기",
+  "exact_revision_permalink_hint": "스레드의 게시물은 내용이 다를 수 있습니다. 이 버전을 인용하려면 버전 링크를 복사하세요.",
   "exact_revision_post": "게시물",
   "exact_revision_problem": "이 버전을 불러오지 못했습니다. 다시 시도해 주세요.",
   "exact_revision_read_only": "이 게시물의 기록된 버전입니다.",

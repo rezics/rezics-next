@@ -2,9 +2,13 @@
 
 A valid history return leads the reader back to their place. A lost selection shows recovery text. Direct visits
 have no selection to restore and skip that notice. The ready result alone supplies the current thread
-link and its available title, the recorded byline and licence, and the immutable body. A changed head is identified
-separately from the recorded revision. Displaying this context requires no extra read. Support references remain
-selectable in a disclosure.
+link and its available title, the recorded byline and licence, and the immutable body. Only the available opening post can
+confirm a different revision in the thread read. A reply may differ, and the reader makes no claim about which
+revision is newer. No additional read is needed. Support references remain selectable in a disclosure.
+
+After the body, readers can copy the localized exact revision address without a history receipt or open the
+post in the live thread. The thread link targets the post by ID and leaves current disclosure to the thread
+reader. Both actions disappear with the ready result.
 
 The route loader captures the original post, immutable revision, locale and credential mode together with a
 read-only session-cache observation before the existing exact read starts. That serializable binding travels to

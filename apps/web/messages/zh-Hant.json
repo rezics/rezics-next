@@ -3801,6 +3801,8 @@
   "exact_revision_heading": "已記錄的修訂版本",
   "exact_revision_id": "修訂版本",
   "exact_revision_loading": "正在載入已記錄的修訂版本…",
+  "exact_revision_open_post": "在討論串中開啟此貼文",
+  "exact_revision_permalink_hint": "討論串中的貼文內容可能有所不同。如需引用此版本，請複製此修訂版本的連結。",
   "exact_revision_post": "貼文",
   "exact_revision_problem": "無法載入此修訂版本，請重試。",
   "exact_revision_read_only": "這是此貼文已記錄的版本。",

@@ -3801,6 +3801,8 @@
   "exact_revision_heading": "記録された版",
   "exact_revision_id": "改訂",
   "exact_revision_loading": "記録された版を読み込み中…",
+  "exact_revision_open_post": "スレッドでこの投稿を開く",
+  "exact_revision_permalink_hint": "スレッドの投稿は内容が異なる場合があります。この版を引用するには、版へのリンクをコピーしてください。",
   "exact_revision_post": "投稿",
   "exact_revision_problem": "この版を読み込めませんでした。もう一度お試しください。",
   "exact_revision_read_only": "この投稿の記録された版です。",

@@ -3801,6 +3801,8 @@
   "exact_revision_heading": "Revisión registrada",
   "exact_revision_id": "Revisión",
   "exact_revision_loading": "Cargando la revisión registrada…",
+  "exact_revision_open_post": "Abrir esta publicación en el hilo",
+  "exact_revision_permalink_hint": "La publicación del hilo puede ser distinta. Para citar esta versión, copia el enlace a la revisión.",
   "exact_revision_post": "Publicación",
   "exact_revision_problem": "No se pudo cargar esta revisión. Inténtalo de nuevo.",
   "exact_revision_read_only": "Esta es una versión guardada de esta publicación.",

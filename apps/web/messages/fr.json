@@ -3801,6 +3801,8 @@
   "exact_revision_heading": "Version enregistrée",
   "exact_revision_id": "Révision",
   "exact_revision_loading": "Chargement de la version enregistrée…",
+  "exact_revision_open_post": "Ouvrir ce message dans la discussion",
+  "exact_revision_permalink_hint": "Le message dans la discussion peut être différent. Pour citer cette version, copiez le lien vers la révision.",
   "exact_revision_post": "Message",
   "exact_revision_problem": "Impossible de charger cette version. Réessayez.",
   "exact_revision_read_only": "Ceci est une version enregistrée de ce message.",

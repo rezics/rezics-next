@@ -3801,6 +3801,8 @@
   "exact_revision_heading": "Recorded revision",
   "exact_revision_id": "Revision",
   "exact_revision_loading": "Loading recorded revision…",
+  "exact_revision_open_post": "Open this post in the thread",
+  "exact_revision_permalink_hint": "The post in the thread may differ. To cite this version, copy the revision link.",
   "exact_revision_post": "Post",
   "exact_revision_problem": "We could not load this revision. Try again.",
   "exact_revision_read_only": "This is a recorded version of this post.",

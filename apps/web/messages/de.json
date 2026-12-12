@@ -3801,6 +3801,8 @@
   "exact_revision_heading": "Gespeicherte Version",
   "exact_revision_id": "Revision",
   "exact_revision_loading": "Gespeicherte Version wird geladen…",
+  "exact_revision_open_post": "Diesen Beitrag im Thema öffnen",
+  "exact_revision_permalink_hint": "Der Beitrag im Thema kann abweichen. Kopiere zum Zitieren den Link zu dieser Version.",
   "exact_revision_post": "Beitrag",
   "exact_revision_problem": "Diese Version konnte nicht geladen werden. Bitte erneut versuchen.",
   "exact_revision_read_only": "Dies ist eine gespeicherte Version dieses Beitrags.",
