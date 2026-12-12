@@ -454,6 +454,54 @@ Keep [scope](models/w2_page_scope.csv), [viewer and language](models/w2_page_cel
 [order](models/w2_page_order.csv) and [selection phase](models/w2_page_phase.csv)
 separate with `context_snapshots.py --pages`.
 
+### Explaining a correction on A
+
+The [production visit](../../../apps/web/tests/native/character-correction.host.test.ts)
+at `32d9264e1e410` fixed one Character, the original statement, a proposed replacement,
+an inheriting Realm and a second Realm pinned to the original. All
+[22 editor and reader calls](models/private/32d9264/correction_commands.csv) returned their
+expected status. Acceptance took 96 ms. The old reading still held. Explicit selection
+took 120 ms. Withdrawing the new source took 49 ms. Reading its old revision then
+returned 404. Both Realm associations still existed. Association withdrawal is
+[measured separately](web-visits.md#following-the-same-links-after-the-member-target-change).
+
+The [52 production openings](models/private/32d9264/correction_visits.csv) crossed guest
+and member, phone and desktop. The clock runs from navigation through the required
+visible statement or refusal, hydration, current viewer and a second check. Only
+40 of 44 supported openings had complete evidence. The other eight offers asked
+Why this value for a local choice on a route that accepts only Global. Four returned
+the required refusal with complete evidence. A refusal cannot explain a local fact.
+
+| State | View | Verified / offered | Ready p50 / p95 / p99 ms |
+| --- | --- | ---: | --- |
+| Accepted, first visit | Changes | 4 / 4 | 6,517 / 6,579 / 6,579 |
+| Accepted | Inherited Sources | 4 / 4 | 1,640 / 2,313 / 2,313 |
+| Selected | Changes | 4 / 4 | 826 / 1,386 / 1,386 |
+| Selected | Global explanation | 4 / 4 | 1,046 / 1,684 / 1,684 |
+| Selected | Inherited Sources | 4 / 4 | 903 / 1,161 / 1,161 |
+| Selected | Pinned Sources | 4 / 4 | 1,126 / 1,250 / 1,250 |
+| Withdrawn | Changes | 4 / 4 | 1,142 / 1,261 / 1,261 |
+| Withdrawn | Global explanation | 4 / 4 | 759 / 1,018 / 1,018 |
+| Withdrawn | Inherited Sources | 4 / 4 | 746 / 801 / 801 |
+| Withdrawn | Pinned Sources | 4 / 4 | 901 / 994 / 994 |
+| Withdrawn | Global Sources | 0 / 4 | Unavailable |
+
+All four first visits began on Changes. The later timings include reuse. Initial requests
+started 86 ms after selection and 112 ms after withdrawal. This sequential schedule
+cannot establish a general visibility deadline. Of the [343 calls](models/private/32d9264/correction_summary.csv)
+five were refused, six fell outside the visit windows and none remained open.
+All withdrawn DOM checks held. Of 171 response bodies captured after withdrawal,
+150 could be read and none showed the withdrawn value, attribution or citation.
+The 21 unread responses affected all four Global Sources visits and all four local
+explanation refusals after withdrawal. The host case failed. Keep those eight visits
+unverified. The observer now tracks in-flight requests and charges a separate drain
+after the visible check, before replacing a document.
+
+From [models](models/correction_browser.py) run `python3 correction_browser.py CHECK_LOG`
+with `--table commands`, `visits` or `summary`. Preserve the complete schedule when
+a viewer cannot enter or an explanation fails. A local correction or historical
+citation must never borrow an answer from another Context.
+
 ## What belongs to the links receiver?
 
 Each changed credit in the [projection check](../../../services/kernel/test/semantic/growth-inverse-projection.test.ts)
