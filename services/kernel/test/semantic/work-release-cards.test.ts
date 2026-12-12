@@ -1,5 +1,6 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledDigest } from '@rezics/definitions/bundled';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { HttpResponse, StatementInput } from '../../../../specs/semantic-driver.ts';
 import {
   createReleasedDiscoveryFixture,
@@ -9,7 +10,6 @@ import {
   type ReleasedDiscoveryFixture,
 } from '../support/released-discovery.ts';
 
-const fixturePromise = createReleasedDiscoveryFixture({ version: 1 });
 let fixture: ReleasedDiscoveryFixture;
 function body(response: HttpResponse, status = 200) {
   expect(response.status, JSON.stringify(response.body)).toBe(status);
@@ -24,13 +24,16 @@ async function selected(subject: CreatedSubject, fact: Fact) {
   return result;
 }
 
+beforeAll(async () => {
+  fixture = await createReleasedDiscoveryFixture({ version: 1 });
+  await fixture.grant('steward', ['moderation:hide'], GLOBAL_CONTEXT);
+});
+
 afterAll(async () => {
-  fixture ??= await fixturePromise;
-  await fixture.close();
+  await fixture?.close();
 });
 
 test('native comparison composes exact public work membership, current release evidence and current work advice', async () => {
-  fixture = await fixturePromise;
   const work = await fixture.createSubject('wd:Q689445', 'Native VN work');
   const release = await fixture.createSubject('wd:Q20631656', 'Japanese Windows release');
   const sparse = await fixture.createSubject('wd:Q20631656', 'Sparse actual release');
@@ -147,7 +150,6 @@ test('native comparison composes exact public work membership, current release e
   expect(advice.viewerActions.state).toBe('available');
   expect(JSON.stringify(advice.viewerActions)).not.toMatch(/publish/i);
 
-  await fixture.grant('steward', ['moderation:hide'], developer.id);
   body(
     await fixture.request(
       'steward',
@@ -170,4 +172,55 @@ test('native comparison composes exact public work membership, current release e
   )!;
   expect(hiddenCard.fields['wdt:P178'].state).toBe('withheld');
   expect(JSON.stringify(hiddenCard)).not.toContain(developer.id);
+});
+
+test('withholding a multi-developer field leaves only independently disclosed card summaries', async () => {
+  const driver = fixture;
+  const work = await driver.createSubject('wd:Q689445', 'Shared development');
+  const first = await driver.createSubject('schema:Organization', 'River studio');
+  const second = await driver.createSubject('schema:Organization', 'Hill studio');
+  const publisher = await driver.createSubject('schema:Organization', 'Third party publisher');
+  const release = await driver.createSubject('wd:Q20631656', 'Co-produced release', {
+    'schema:exampleOfWork': [named('schema:exampleOfWork', work.id)],
+    'wdt:P178': [named('wdt:P178', first.id), named('wdt:P178', second.id)],
+    'schema:publisher': [named('schema:publisher', publisher.id)],
+  });
+  await driver.catchUp([work, release, first, second, publisher]);
+  const visit = async () => {
+    const page = body(
+      await driver.request(
+        'anonymous',
+        'GET',
+        `/v1/subjects/${work.id}/links?property=schema%3AexampleOfWork&limit=20&language=en`,
+      ),
+    );
+    expect(page.workReleaseCards.state).toBe('available');
+    expect(page.workReleaseCards.cards).toHaveLength(1);
+    const card = page.workReleaseCards.cards[0];
+    expect(card.subject).toBe(release.id);
+    expect(card.related[publisher.id].id).toBe(publisher.id);
+    return card;
+  };
+  const original = await visit();
+  const developers = original.fields['wdt:P178'].statements.map(
+    (statement: { value: { content: string } }) => statement.value.content,
+  ) as string[];
+  expect([...developers].sort()).toEqual([first.id, second.id].sort());
+  for (const id of developers) expect(original.related[id].id).toBe(id);
+  const concealed = developers[1] === first.id ? first : second;
+  const visible = concealed === first ? second : first;
+  body(
+    await driver.request(
+      'steward',
+      'POST',
+      `/v1/subjects/${concealed.id}:hide`,
+      { reason: 'Conceal one co-developer' },
+      discoveryKey(),
+    ),
+  );
+  await driver.catchUp([concealed]);
+  const current = await visit();
+  expect(current.fields['wdt:P178']).toEqual({ state: 'withheld' });
+  expect(body(await driver.read(visible, 'anonymous')).subject.id).toBe(visible.id);
+  for (const id of developers) expect(current.related[id]).toBeUndefined();
 });

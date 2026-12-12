@@ -32,12 +32,7 @@ export async function creditFixture() {
     const digest = await bootstrapRelease(db.pool, bundledRelease);
     const editor = await createRealAccess(db.admin, { editor: newId(route) }, ['subject:create']);
     await editor.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'subject:create');
-    for (const [id, at, type] of [
-      [anchor, route, 'schema:Person'],
-      [role, route, 'skos:Concept'],
-      [arc, route, 'wd:Q2620972'],
-      [holder, route + 16, 'schema:Book'],
-    ] as const) {
+    const create = async (id: string, at: number, type: string) => {
       await createSubject(db.pool, {
         ...(await subjectIdentityEditor(db.pool, editor, 'editor')),
         target: { route: at, id },
@@ -45,8 +40,13 @@ export async function creditFixture() {
         item: { type, labels: { en: id } },
         release: { digest, release: bundledRelease },
       });
-    }
-    return { db, anchor, route, holder, role, arc };
+      return id;
+    };
+    await create(anchor, route, 'schema:Person');
+    await create(role, route, 'skos:Concept');
+    await create(arc, route, 'wd:Q2620972');
+    await create(holder, route + 16, 'schema:Book');
+    return { db, anchor, route, holder, role, arc, person: (at: number) => create(newId(at), at, 'schema:Person') };
   } catch (error) {
     await db.close();
     throw error;

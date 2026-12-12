@@ -8,8 +8,10 @@ SELECT wanted.id::text AS subject, wanted.property, wanted.candidate::text AS ca
 FROM jsonb_to_recordset(:entries::jsonb) wanted(route integer, home integer, id uuid, property text, candidate uuid)
 CROSS JOIN input
 JOIN LATERAL (
+ -- Constrain the requested home independently of the exact stored point.
+ -- A second range on the stored route can turn into a route-only scan.
  SELECT type FROM semantic.subject WHERE route=wanted.route AND subject_id=wanted.id AND visibility='visible'
-   AND route>=wanted.home*16 AND route<(wanted.home+1)*16 LIMIT 1
+   AND wanted.route>=wanted.home*16 AND wanted.route<(wanted.home+1)*16 LIMIT 1
 ) subject ON true
 LEFT JOIN LATERAL (
  SELECT target FROM semantic.redirect WHERE route=wanted.route AND subject_id=wanted.id
@@ -49,7 +51,7 @@ JOIN LATERAL (
  JOIN LATERAL (
    SELECT release,revision FROM semantic.revision WHERE route=wanted.route AND subject_id=wanted.id
      AND recorded_transaction_id=compact.recorded_transaction_id
-     AND route>=wanted.home*16 AND route<(wanted.home+1)*16 LIMIT 1
+     AND wanted.route>=wanted.home*16 AND wanted.route<(wanted.home+1)*16 LIMIT 1
  ) r ON true WHERE compact.operation='assert'
  UNION ALL
  SELECT c.statement || jsonb_build_object('rank', selected.entry->>'rank'), c.release,c.revision
@@ -65,7 +67,7 @@ JOIN LATERAL (
 ) live ON true
 JOIN LATERAL (
  SELECT source FROM semantic.revision WHERE route=wanted.route AND subject_id=wanted.id AND revision=live.revision
-   AND route>=wanted.home*16 AND route<(wanted.home+1)*16 LIMIT 1
+   AND wanted.route>=wanted.home*16 AND wanted.route<(wanted.home+1)*16 LIMIT 1
 ) origin ON true
 WHERE redirect.target IS NULL AND COALESCE(live.body->>'rank','normal')<>'deprecated'
  AND (input.context='00000000-0000-8000-8000-000000000000' OR local_adoption.mode='replace'

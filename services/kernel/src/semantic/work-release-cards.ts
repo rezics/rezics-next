@@ -413,10 +413,12 @@ export async function readNativeWorkReleaseCards(input: WorkReleaseCardsInput): 
               break;
             }
             fieldRelated[statement.value.content] = relatedSummary;
-            cardRelated[statement.value.content] = relatedSummary;
           }
           statements.push(statement);
         }
+        // Do not reveal a visible prefix of a withheld relationship through
+        // the card's shared summaries. Other disclosed fields keep their own.
+        if (!withheld) Object.assign(cardRelated, fieldRelated);
         fields[property] = withheld
           ? { state: 'withheld' }
           : statements.length

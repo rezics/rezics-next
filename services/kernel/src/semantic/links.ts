@@ -56,7 +56,7 @@ import type { SessionComponent } from '../tokens/session.ts';
 import type { AccessCheck } from '../request/access.ts';
 import { SubjectNotFoundError } from './contract/subject-errors.ts';
 import { moveMergePage } from './merge-moves.ts';
-import { redirectOf } from './subject-redirect.ts';
+import readLinkRedirects from './read-link-redirects.sql';
 import { SubjectRedirectError } from './contract/subject-errors.ts';
 import { accountAgentsForSubjects } from './agents.ts';
 import {
@@ -434,8 +434,14 @@ async function applyChangesAtHome(
     const command = await runSemanticCopyCommand(pool, options, async (tx, transactionId, roles) => {
       const forwarded: StoredChange[] = [];
       const local: StoredChange[] = [];
+      const subjects = [...new Set(page.map((change) => change.subjectId))];
+      const heads = await readLinkRedirects.run(tx, {
+        routes: subjects.map((id) => routeOf(id)!),
+        subjects,
+      });
+      const redirects = new Map(heads.map((row) => [row.subject_id, row.target]));
       for (const change of page) {
-        const redirect = await redirectOf(tx, change.subjectId);
+        const redirect = redirects.get(change.subjectId);
         if (redirect) forwarded.push({ ...change, subjectId: redirect, route: routeOf(redirect)! });
         else local.push(change);
       }
