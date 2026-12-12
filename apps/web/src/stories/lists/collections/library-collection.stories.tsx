@@ -810,6 +810,18 @@ export const PublicVisitor: Story = {
       'src',
       `/media/${subjectRecording.summary.cover.media}/webp-320`,
     );
+    const { credit } = subjectRecording.summary.cover;
+    const article = identity!.closest('article')!;
+    await expect(view.getByText(credit.rightsHolder)).toBeVisible();
+    await expect(article.lastElementChild).toHaveTextContent(credit.rightsHolder);
+    const title = view.getByRole('heading', { level: 1 }).textContent!;
+    const open = view.getByRole('button', { name: m.subject_cover_open({ title }) });
+    await userEvent.click(open);
+    const dialog = await within(context.canvasElement.ownerDocument.body).findByRole('dialog', { name: title });
+    await expect(dialog).toHaveTextContent(credit.rightsHolder);
+    await expect(dialog).toHaveTextContent(credit.license);
+    await userEvent.click(within(dialog).getByRole('button', { name: m.subject_cover_close() }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
   },
 };
 

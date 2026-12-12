@@ -66,6 +66,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { CoverSources } from '../shell/cover-credit';
 import { useSession } from '../session';
 import {
   useCollectionCurrentAdmission,
@@ -2632,6 +2633,7 @@ function CollectionPageLifetime({
             laterPage={cursor !== undefined}
           />
         ) : null}
+        {!editing ? <CoverSources cover={page.cover} locale={getLocale()} /> : null}
       </article>
     </div>
   );

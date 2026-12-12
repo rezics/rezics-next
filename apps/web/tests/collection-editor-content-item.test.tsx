@@ -404,10 +404,16 @@ test('owner preview retains loaded occurrences and authentic cover choices, inde
     ).toEqual(['5:7', '16:9', '1:1', '1:1']);
     expect(host.textContent).not.toContain('private withheld note');
     expect(host.querySelector('[data-preview-availability="unavailable"] a')).toBeNull();
-    const native = host.querySelector('[data-cover-reading="saved"]')!.innerHTML;
+    const saved = host.querySelector('[data-cover-reading="saved"]')!;
+    const draft = host.querySelector('[data-cover-reading="draft"]')!;
+    expect(saved.textContent).toContain(outsideCover.credit!.rightsHolder);
+    expect(draft.querySelector('[data-cover-credit]')).toBeNull();
+    const native = saved.innerHTML;
     const radio = host.querySelector<HTMLInputElement>(`[data-cover-options] input[value="${media}"]`)!;
     await act(async () => radio.click());
     expect(chosen).toBe(media);
+    expect(draft.textContent).toContain(coverMember.subject!.cover!.credit!.rightsHolder);
+    expect(draft.textContent).not.toContain(outsideCover.credit!.rightsHolder);
     expect(host.querySelector('[data-cover-reading="saved"]')!.innerHTML).toBe(native);
     expect(host.querySelector('[data-cover-preview-state]')?.getAttribute('data-cover-preview-state')).toBe('loaded');
     expect(host.querySelectorAll('[data-preview-occurrence]')).toHaveLength(members.length);
@@ -415,6 +421,8 @@ test('owner preview retains loaded occurrences and authentic cover choices, inde
     await show();
     expect(host.querySelector<HTMLSelectElement>('select[id$="-cover"]')!.value).toBe(media);
     expect(host.textContent).toContain(m.collection_choice_draft_cover_outside_page());
+    expect(draft.querySelector('[data-cover-credit]')).toBeNull();
+    expect(saved.textContent).toContain(outsideCover.credit!.rightsHolder);
     expect(host.querySelector('[data-cover-preview-state]')?.getAttribute('data-cover-preview-state')).toBe(
       'unavailable',
     );

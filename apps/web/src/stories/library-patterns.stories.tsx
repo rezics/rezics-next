@@ -6,6 +6,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Toaster } from '@rezics/ui/shadcn/toast';
 import { createStoryFetch } from '../../.storybook/cloudflare-workers';
 import { createRecordedKernelFetch } from '../kernel/fake';
+import { collectionStoryMembers } from '../kernel/fake/collection-stories';
 import { setContinueStorySize } from '../kernel/fake/library-continue';
 import { setLibraryEntriesStoryMode } from '../kernel/fake/library-entries-story';
 import { setLibraryNavigationStoryState } from '../kernel/fake/library-pins';
@@ -35,7 +36,9 @@ const release = definitions.release as unknown as Release;
 const filteredEntry = entries.libraryEntries.find((entry) => entry.state === 'planned')!;
 const clients = new WeakMap<Element, QueryClient>();
 
-/** Illustrative HTTP bodies retain source order, IDs, revisions and dates; only the named presentation varies. */
+const recordedCovers = new Map(collectionStoryMembers.map(({ subject }) => [subject.id, subject.cover]));
+
+/** Match artwork by recorded Subject ID, including when a localized dataset uses different IDs. */
 function illustrativeEntries(source: typeof entries, state: FixtureState) {
   return {
     ...source,
@@ -46,6 +49,7 @@ function illustrativeEntries(source: typeof entries, state: FixtureState) {
           ? null
           : {
               ...entry.subject,
+              cover: recordedCovers.get(entry.subject.id) ?? entry.subject.cover,
               label: {
                 ...entry.subject.label,
                 value:
@@ -205,7 +209,14 @@ async function expectRecordedDestinations(canvasElement: HTMLElement, display: S
   const titles = sourceEntries().map((entry) => displayLibraryTitle(entry.subject.label, getLocale()).text);
   const subjectLinks = canvas.getAllByRole('link').filter((link) => titles.includes(link.textContent ?? ''));
   expect(subjectLinks.map((link) => link.textContent)).toEqual(titles);
+  const shelf = canvasElement.querySelector('fieldset[aria-busy]')!;
+  await expect(shelf.querySelector('[data-cover-credit]')).toBeNull();
   for (const entry of sourceEntries()) {
+    const cover = recordedCovers.get(entry.subject.id);
+    if (cover) {
+      await expect(shelf.querySelector(`img[src*="/media/${cover.media}/"]`)).toBeInTheDocument();
+      await expect(shelf).not.toHaveTextContent(cover.credit.rightsHolder);
+    }
     const title = displayLibraryTitle(entry.subject.label, getLocale()).text;
     await expect(canvas.getByRole('link', { name: title })).toHaveAttribute(
       'href',

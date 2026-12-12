@@ -2,6 +2,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Cover, ReadingDisclosureScope, type CoverSummary } from '@rezics/ui/cover';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { CoverCredit } from '../../shell/cover-credit';
 import { coverSrc } from '../../media/cover-src';
 import { pageText } from '../../features/pages/shared';
 import { libraryTitleValue } from '../title';
@@ -30,17 +31,20 @@ function CollectionCoverFrame({
 }) {
   const presentation = kind ? listPresentations?.[kind] : undefined;
   return (
-    <div className="w-24 shrink-0 self-start sm:w-32">
-      <Cover
-        subject={{ id: 'collection-presentation-review', title: m.subject_cover(), types: kind ? [kind] : [] }}
-        cover={cover}
-        size="fill"
-        src={coverSrc}
-        ratio={collectionMemberRatio(kind ? { type: kind } : null, undefined, listPresentations)}
-        {...(presentation ? { listPresentation: presentation } : {})}
-        labels={coverLabels()}
-        decorative
-      />
+    <div className="min-w-0 space-y-2">
+      <div className="w-24 sm:w-32">
+        <Cover
+          subject={{ id: 'collection-presentation-review', title: m.subject_cover(), types: kind ? [kind] : [] }}
+          cover={cover}
+          size="fill"
+          src={coverSrc}
+          ratio={collectionMemberRatio(kind ? { type: kind } : null, undefined, listPresentations)}
+          {...(presentation ? { listPresentation: presentation } : {})}
+          labels={coverLabels()}
+          decorative
+        />
+      </div>
+      <CoverCredit cover={cover} locale={getLocale()} full />
     </div>
   );
 }

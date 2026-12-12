@@ -214,6 +214,9 @@ Collection shortcuts have their own loading and failure feedback. Retry reads on
 current viewer and address, keeping the shelf and pins in place. Show the Collection count only when both
 the shortcut read and summary are available.
 
+Personal and label shelves keep work creators beside the title across grid, list and table layouts. The linked
+Subject page owns the cover credit.
+
 Continue follows the shelf. Layout and column changes retain the installed page, cursor and selection. Shared
 shelf primitives keep their existing interfaces. A shelf row omits absent progress, unknown type and missing
 personal scores. Keep a real zero on the same numeric scale as the Book page. A supplied progress session
