@@ -148,6 +148,8 @@ export async function settingsPageGrowthFixture() {
       (await f.db.admin.query(`SELECT * FROM ${table} WHERE route=$1 AND ${column}=$2`, [at, id])).rows[0]!;
     const realm = await row('community.realm', 'realm_id', s.realmId);
     const revision = await row('community.realm_revision', 'revision_id', s.head);
+    delete realm.context_key;
+    delete revision.context_key;
     const postRoute = routeOf(s.postId)!;
     const postRevision = await row('content.revision', 'revision_id', s.postHead, postRoute);
     const selectedMediaId = s.presentation.avatarMediaId;
@@ -386,7 +388,7 @@ export async function settingsPageGrowthFixture() {
         const page = JSON.parse(body);
         expect(page.realm.realmId).toBe(s.realmId);
         expect(page.current.reference).toEqual(s.pin);
-        expect(page.destinations.items.length).toBeLessThanOrEqual(20);
+        expect(page).not.toHaveProperty('destinations');
         expect(Buffer.byteLength(serializeDocument(page.current.body))).toBe(65_536);
         return responseBytes(response, body);
       },

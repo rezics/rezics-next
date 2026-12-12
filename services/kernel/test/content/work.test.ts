@@ -43,6 +43,7 @@ import { runCommand, type CommandOutcome } from '../../src/command/command.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { KERNEL_WORK_MODULES } from '../support/default-work-modules.ts';
+import { installNativeHistoryPreload } from '../../src/composition/preload.ts';
 import type { WorkModule } from '../../src/work/registry.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import { startWorker } from '../../src/worker.ts';
@@ -85,6 +86,7 @@ function contentWithStepRetryDelay(stepRetryDelaySeconds: number): WorkModule {
 }
 
 if (process.argv.includes('--content-worker')) {
+  installNativeHistoryPreload();
   const nativeFetch = globalThis.fetch;
   const storageEndpoint = `https://${'a'.repeat(32)}.r2.cloudflarestorage.com`;
   const consentEndpoint = 'https://consent.example.test';
@@ -113,9 +115,10 @@ if (process.argv.includes('--content-worker')) {
       poolSize: 10,
       ...(process.env.CONTENT_TEST_NOW ? { clock: () => new Date(process.env.CONTENT_TEST_NOW!) } : {}),
     },
-    KERNEL_WORK_MODULES.map((module) =>
-      module.name === registerContent.name ? contentWithStepRetryDelay(STEP_RETRY_DELAY_SECONDS) : module,
-    ),
+    (modules) =>
+      modules.map((module) =>
+        module.name === registerContent.name ? contentWithStepRetryDelay(STEP_RETRY_DELAY_SECONDS) : module,
+      ),
     workerTestEnv({
       CONTENT_R2_ENDPOINT: storageEndpoint,
       CONTENT_R2_BUCKET: 'media-test',
