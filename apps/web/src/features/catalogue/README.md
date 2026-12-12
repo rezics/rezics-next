@@ -56,6 +56,23 @@ Rechecking replaces the old links before the read starts. A failure leaves an in
 page departure or reader replacement retires pending results. A changed or concealed statement cannot seed
 another correction under the original address.
 
+### Compare names
+
+Choose an entry and select **Compare names for this entry**. A signed-in reader can keep up to three entries
+in this tab, separately from citation tasks. Each request uses the existing [Terms reads](subject-terms-actions.ts)
+for the exact Subject and current reader's editing access. The [comparison](encyclopedia-label-read.ts) shows
+the name under the exact interface language tag, up to three aliases under that tag and up to three names
+under other tags. Each spelling retains its role and language. Only the address may use a fallback title.
+
+An unseen name may have restricted support. A sparse reading says which names were visible. An unavailable
+reading clears that row and offers a retry. **Edit the name** opens the current [Terms editor](subject-terms-page.tsx)
+in a new tab with this language selected and Name first. The link requires current Terms authority and carries
+no draft or patch. The editor rereads the Subject and checks access again. Verified profiles open their account.
+
+Return here to check again after editing. **Reviewed this visit** is a reversible reminder for this reading
+only. It submits nothing. Rechecking clears the mark and prior links before loading. [Both lists](encyclopedia-tasks.tsx)
+discard removed rows, ignore late responses and clear on page departure or reader replacement.
+
 ## Catalogue reading and creation decisions
 
 Decision: Screen profile and episode continuation construct through the Semantic-owned reading application (`screen-reading-application.tsx`). Navigation descriptors in `screen-episode-reader/navigation.ts` are dependency-free values. Search installs the page-value, spoiler, href and visit-return port at `OverviewRoot` and `ScreenReadingBoundary`.

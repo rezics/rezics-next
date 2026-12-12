@@ -171,7 +171,7 @@ export const StaleDraft: Story = {
       'draft',
     );
     const italian = within(resolution.getByRole('group', { name: `it: ${m.catalogue_create_aliases()}` }));
-    await expect(italian.getByText(m.catalogue_terms_absent())).toBeVisible();
+    await expect(italian.getByText(m.gaplabels_term_unseen())).toBeVisible();
     await expect(italian.getByText('Titolo provvisorio Prima edizione')).toHaveAttribute('lang', 'it');
     await expect(italian.getByText('Primo Secondo')).toHaveAttribute('lang', 'it');
     const jump = resolution.getByRole('button', { name: m.rwtermsresolve_jump() });
