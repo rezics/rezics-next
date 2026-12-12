@@ -24,8 +24,8 @@ import {
 import { hostedOwnerBookHref } from './hosted-inventory';
 import { manuscriptNative } from './manuscript-actions';
 import { manuscriptCopy } from './manuscript-editor-copy';
-import { ManuscriptList, ManuscriptReadOnly } from './manuscript-editor-history';
-import { manuscriptUploader, useManuscriptImages } from './manuscript-editor-media';
+import { ManuscriptList, ManuscriptReadOnly, ManuscriptVersions } from './manuscript-editor-history';
+import { manuscriptImagesAvailable, manuscriptUploader, useManuscriptImages } from './manuscript-editor-media';
 import {
   ManuscriptEditorVisit,
   validManuscriptTitle,
@@ -105,7 +105,8 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
   const alreadyPinned = saved && placement && sameHostedTarget(saved, placement.target);
   const published = saved?.visibility === 'published';
   const sending = phase === 'sending';
-  const pending = sending || phase === 'preparing' || phase === 'confirming' || phase === 'opening';
+  const pending =
+    sending || phase === 'preparing' || phase === 'confirming' || phase === 'opening' || phase === 'copying';
   const unresolved = () => ['sending', 'uncertain'].includes(visit.snapshot().phase);
   const busy = phase !== 'editing';
   const stale = error?.kind === 'stale';
@@ -115,11 +116,15 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
   const returning = useRef(false);
   const completion = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const copyNotice = useRef<HTMLDivElement>(null);
+  const imageSource = state.copiedFrom ?? saved;
   const renderImage = useManuscriptImages(
     binding,
-    published || state.placementRevision ? null : saved,
+    published || state.placementRevision ? null : imageSource,
     visit.isCurrent,
   );
+  const placementDirty =
+    placementTitle !== undefined && !state.placementRevision && title !== (placement?.title ?? saved?.title);
   const upload = useMemo(
     () => (selection.kind !== 'create' ? manuscriptUploader(visit, binding, selection.catalogueId) : undefined),
     [visit, binding, selection],
@@ -132,10 +137,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
   const departure = useAuthoringDeparture(
     () =>
       visit.isCurrent() &&
-      (visit.snapshot().dirty ||
-        visit.snapshot().uploading ||
-        unresolved() ||
-        (placementTitle !== undefined && !state.placementRevision && title !== (placement?.title ?? saved?.title))),
+      (visit.snapshot().dirty || visit.snapshot().uploading || unresolved() || placementDirty),
     unresolved,
     id,
     leave,
@@ -145,6 +147,9 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
     (location) => JSON.stringify([location.pathname, location.search]),
   );
   useLoadingFeedback(pending, pending && !state.acknowledged && !dirty && !saved ? 'cover' : 'activity');
+  useEffect(() => {
+    if (state.copiedFrom) copyNotice.current?.focus();
+  }, [state.copiedFrom]);
   useEffect(() => {
     back.current?.focus();
   }, [visit]);
@@ -233,6 +238,12 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
             if (disclosure) disclosure.open = true;
           }}
         >
+          {state.copiedFrom && saved && dirty ? (
+            <div role="status" tabIndex={-1} ref={copyNotice} className="studio-stack">
+              <p>{m.studio_workspace_restored({}, options)}</p>
+              <ManuscriptVersions head={saved} source={state.copiedFrom} locale={locale} />
+            </div>
+          ) : null}
           <p className="studio-help">{opening ? m.studio_workspace_private_help({}, options) : copy.saveHelp}</p>
           <Field>
             <FieldLabel htmlFor={id + '-title'}>
@@ -260,7 +271,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
             value={working.body}
             disabled={busy}
             renderImage={renderImage}
-            mediaVisitKey={saved?.revisionId}
+            mediaVisitKey={imageSource?.revisionId}
             {...(upload ? { upload } : {})}
             onUploadState={(value) => visit.uploadState(value !== 'ready')}
             onSnapshotPending={() => visit.edit({}, 'pending')}
@@ -360,6 +371,23 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
               catalogueId={saved.catalogueId}
               documentId={saved.documentId}
               pinned={placement?.target}
+              head={saved}
+              copyBlocked={
+                stale
+                  ? copy.stale
+                  : uploading
+                    ? m.studio_workspace_upload_pending({}, options)
+                    : placementDirty || !visit.canCopyVersion()
+                      ? m.studio_revision_unsaved({}, options)
+                      : undefined
+              }
+              copyVersion={(source) => {
+                if (placementDirty || !visit.canCopyVersion()) return;
+                setHistory(false);
+                setSubjects(undefined);
+                setOverLimit(false);
+                void visit.copyVersion(source, (view, signal) => manuscriptImagesAvailable(binding, view, signal));
+              }}
               current={visit.isCurrent}
               denied={visit.dispose}
             />
@@ -429,17 +457,19 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
       ) : null}
       {pending && !loading ? (
         <p role="status">
-          {phase === 'confirming'
-            ? copy.confirming
-            : phase === 'preparing'
-              ? m.studio_draft_point_loading({}, options)
-              : review?.kind === 'visibility'
-                ? review.visibility === 'published'
-                  ? m.studio_workspace_publishing({}, options)
-                  : m.studio_withdraw_pending({}, options)
-                : review
-                  ? m.studio_workspace_saving_outline({}, options)
-                  : m.studio_workspace_saving({}, options)}
+          {phase === 'copying'
+            ? m.studio_workspace_reading_version({}, options)
+            : phase === 'confirming'
+              ? copy.confirming
+              : phase === 'preparing'
+                ? m.studio_draft_point_loading({}, options)
+                : review?.kind === 'visibility'
+                  ? review.visibility === 'published'
+                    ? m.studio_workspace_publishing({}, options)
+                    : m.studio_withdraw_pending({}, options)
+                  : review
+                    ? m.studio_workspace_saving_outline({}, options)
+                    : m.studio_workspace_saving({}, options)}
         </p>
       ) : null}
       {error ? (

@@ -298,6 +298,7 @@
   "album_tracks_unavailable": "This page of the album is unavailable. Try this page again.",
   "album_tracks_unconfigured": "Track or release details are unavailable. No track list has been assumed.",
   "album_tracks_withheld": "This album or membership is not disclosed to you.",
+  "arc_author_copy_help": "Copy the title, text, licence and Subject references into an unsaved draft. The outline and published versions stay unchanged.",
   "arc_history_back_to_book": "Back to “{title}”",
   "arc_history_check_reader": "Check reader access",
   "arc_history_checking": "Checking the public release…",

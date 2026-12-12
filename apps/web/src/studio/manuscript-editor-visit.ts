@@ -60,6 +60,7 @@ type EditorState = {
   phase:
     | 'opening'
     | 'editing'
+    | 'copying'
     | 'preparing'
     | 'review'
     | 'sending'
@@ -74,6 +75,7 @@ type EditorState = {
   dirty: boolean;
   uploading: boolean;
   saved: ManuscriptView | null;
+  copiedFrom: ManuscriptView | null;
   error: StudioFailure | null;
   review: Exclude<Command, { kind: 'save' }> | null;
   created: HostedOwnedBook | null;
@@ -108,6 +110,7 @@ export class ManuscriptEditorVisit {
     uploading: false,
     dirty: false,
     saved: null,
+    copiedFrom: null,
     error: null,
     review: null,
     created: null,
@@ -152,7 +155,15 @@ export class ManuscriptEditorVisit {
     this.request.abort();
     this.command = null;
     this.receipt = null;
-    this.update({ phase: 'ended', saved: null, working: blank(), review: null, created: null, dirty: false });
+    this.update({
+      phase: 'ended',
+      saved: null,
+      copiedFrom: null,
+      working: blank(),
+      review: null,
+      created: null,
+      dirty: false,
+    });
   };
   private fail(error: StudioFailure) {
     if (error.kind === 'denied' || error.kind === 'withdrawn') return this.dispose();
@@ -238,6 +249,7 @@ export class ManuscriptEditorVisit {
       this.update({
         phase: 'editing',
         saved: result.value,
+        copiedFrom: null,
         working: { title, body, licence, subjectIds },
         dirty: false,
         snapshot: 'ready',
@@ -262,6 +274,65 @@ export class ManuscriptEditorVisit {
     if (this.isCurrent() && this.state.phase === 'editing' && uploading !== this.state.uploading)
       this.update({ uploading });
   };
+  canCopyVersion = () => {
+    const { phase, saved, dirty, snapshot, uploading, error } = this.state;
+    return (
+      this.isCurrent() &&
+      phase === 'editing' &&
+      saved?.visibility === 'draft' &&
+      !dirty &&
+      !uploading &&
+      snapshot === 'ready' &&
+      error?.kind !== 'stale'
+    );
+  };
+
+  /** Recheck the inspected bytes and the current head. Save still targets the original editing baseline. */
+  copyVersion = async (
+    source: ManuscriptView,
+    imagesAvailable: (view: ManuscriptView, signal: AbortSignal) => Promise<boolean>,
+  ) => {
+    const { saved } = this.state;
+    if (
+      !saved ||
+      !this.canCopyVersion() ||
+      source.authorId !== this.address.expectedViewer.accountId ||
+      source.catalogueId !== saved.catalogueId ||
+      source.documentId !== saved.documentId ||
+      source.visibility !== 'draft' ||
+      source.revisionId === saved.revisionId
+    )
+      return;
+    if (source.headRevisionId !== saved.revisionId) return this.fail(stale);
+    this.update({ phase: 'copying', error: null });
+    const { signal } = this.request;
+    try {
+      const { catalogueId, documentId, revisionId } = source;
+      const result = await this.ports.native.readDocument(
+        { ...this.address, catalogueId, documentId, revisionId },
+        signal,
+      );
+      if (!this.isCurrent()) return;
+      if (!result.ok) return this.fail(result.error);
+      const version = result.value;
+      if (version.authorId !== source.authorId || !sameHostedTarget(version, source)) return this.dispose();
+      if (version.headRevisionId !== saved.revisionId || version.visibility !== 'draft') return this.fail(stale);
+      const ready = await imagesAvailable(version, signal);
+      if (!this.isCurrent()) return;
+      if (!ready) return this.fail(unavailable);
+      const { title, body, licence, subjectIds } = version;
+      this.update({
+        phase: 'editing',
+        working: structuredClone({ title, body, licence, subjectIds }),
+        copiedFrom: version,
+        dirty: true,
+        acknowledged: false,
+      });
+    } catch {
+      if (this.isCurrent()) this.fail(unavailable);
+    }
+  };
+
   canSave = () => {
     const { phase, dirty, working, snapshot, saved, error } = this.state;
     return (

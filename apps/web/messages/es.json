@@ -298,6 +298,7 @@
   "album_tracks_unavailable": "Esta página del álbum no está disponible. Vuelve a intentar esta página.",
   "album_tracks_unconfigured": "Los detalles de pistas o ediciones no están disponibles. No se ha supuesto ninguna lista de pistas.",
   "album_tracks_withheld": "Este álbum o esta pertenencia no se te divulga.",
+  "arc_author_copy_help": "Copia el título, el texto, la licencia y las referencias a temas en un borrador sin guardar. El índice y las versiones publicadas no cambian.",
   "arc_history_back_to_book": "Volver a «{title}»",
   "arc_history_check_reader": "Comprobar el acceso de los lectores",
   "arc_history_checking": "Comprobando la versión pública…",

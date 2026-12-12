@@ -25,6 +25,19 @@ update just the selected occurrence after a fresh document check against the rev
 write against the observed outline revision. The return to the outline reads the current owner and outline page.
 A stale draft or outline requires a new review. Copy any unsaved text before discarding it.
 
+## Reuse an earlier version
+
+Open **Version history** and choose **Inspect version**. You can inspect a version while editing. To reuse it,
+finish any uploads and save your current edits first, or discard them through **Close editor** and reopen the
+document. A published opening must be withdrawn before it can be edited.
+
+Compare **Current saved draft** and **Selected version**, then choose **Copy into working draft**. Studio checks
+the exact version and its private images again. The title, text, licence and Subject references become unsaved
+changes in the same document. A changed draft or unavailable source prevents the copy.
+
+Review the working copy and choose **Save draft** to create a new revision. Save still requires the current
+saved revision you started from. Copying and saving leave the outline, visibility and releases unchanged.
+
 ## Opening visibility and publication
 
 **Book opening** edits the title, opening text, licence and Subject references. **Review visibility** shows the

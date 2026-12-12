@@ -298,6 +298,7 @@
   "album_tracks_unavailable": "专辑的此页不可用。请重试此页。",
   "album_tracks_unconfigured": "曲目或发行详情不可用。并未假定存在曲目列表。",
   "album_tracks_withheld": "此专辑或成员关系未向你披露。",
+  "arc_author_copy_help": "将标题、正文、许可和主题引用复制到尚未保存的草稿。目录和已发布的版本不会更改。",
   "arc_history_back_to_book": "返回《{title}》",
   "arc_history_check_reader": "确认读者能否阅读",
   "arc_history_checking": "正在确认公开版本…",

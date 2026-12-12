@@ -298,6 +298,7 @@
   "album_tracks_unavailable": "이 앨범 페이지를 사용할 수 없습니다. 이 페이지를 다시 시도하세요.",
   "album_tracks_unconfigured": "트랙 또는 발매 정보를 사용할 수 없습니다. 트랙 목록은 가정하지 않았습니다.",
   "album_tracks_withheld": "이 앨범 또는 소속은 회원님에게 공개되지 않습니다.",
+  "arc_author_copy_help": "제목, 본문, 라이선스, 주제 참조를 저장하지 않은 초안에 복사합니다. 목차와 공개된 버전은 그대로 유지됩니다.",
   "arc_history_back_to_book": "《{title}》로 돌아가기",
   "arc_history_check_reader": "독자 열람 권한 확인",
   "arc_history_checking": "공개 버전을 확인하는 중…",

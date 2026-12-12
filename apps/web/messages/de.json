@@ -298,6 +298,7 @@
   "album_tracks_unavailable": "Diese Seite des Albums ist nicht verfügbar. Versuche diese Seite erneut.",
   "album_tracks_unconfigured": "Angaben zu Tracks oder Veröffentlichungen sind nicht verfügbar. Es wurde keine Titelliste angenommen.",
   "album_tracks_withheld": "Dieses Album oder diese Zugehörigkeit ist dir nicht offengelegt.",
+  "arc_author_copy_help": "Kopiere Titel, Text, Lizenz und Subjektverweise in einen ungespeicherten Entwurf. Das Inhaltsverzeichnis und die veröffentlichten Versionen bleiben unverändert.",
   "arc_history_back_to_book": "Zurück zu „{title}“",
   "arc_history_check_reader": "Lesezugriff prüfen",
   "arc_history_checking": "Die öffentliche Ausgabe wird geprüft…",
