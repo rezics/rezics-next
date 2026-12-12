@@ -12294,6 +12294,7 @@
   "rwdecisionretry_unresolved": "未解决的决定",
   "rwdiaryspot_back": "返回 {date}（UTC）",
   "rwdiaryspot_choose": "选择本页记录",
+  "rwdirectoryfix_unavailable": "本次访问无法确认你的登录状态。请重新加载页面，检查能否查看你已撤回的提案。",
   "rwdraftcontinue_changed": "打开列表后，这份草稿已被修改。",
   "rwdraftcontinue_reload": "刷新本页草稿",
   "rwdraftfind_clear": "清除草稿搜索",

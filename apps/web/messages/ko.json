@@ -12294,6 +12294,7 @@
   "rwdecisionretry_unresolved": "미해결 결정",
   "rwdiaryspot_back": "{date}(UTC)로 돌아가기",
   "rwdiaryspot_choose": "이 페이지에서 기록 선택",
+  "rwdirectoryfix_unavailable": "이 페이지에서 로그인 상태를 확인하지 못했습니다. 페이지를 새로고침하여 철회한 제안에 접근할 수 있는지 확인하세요.",
   "rwdraftcontinue_changed": "목록을 연 후 이 초안이 변경되었습니다.",
   "rwdraftcontinue_reload": "현재 초안 목록 페이지 새로고침",
   "rwdraftfind_clear": "초안 검색어 지우기",

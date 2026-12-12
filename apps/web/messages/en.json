@@ -12294,6 +12294,7 @@
   "rwdecisionretry_unresolved": "Unresolved decisions",
   "rwdiaryspot_back": "Back to {date} (UTC)",
   "rwdiaryspot_choose": "Choose an entry on this page",
+  "rwdirectoryfix_unavailable": "Your sign-in couldn’t be confirmed for this visit. Reload to check access to your withdrawn proposals.",
   "rwdraftcontinue_changed": "This draft has changed since you opened the list.",
   "rwdraftcontinue_reload": "Reload this page of drafts",
   "rwdraftfind_clear": "Clear draft search",

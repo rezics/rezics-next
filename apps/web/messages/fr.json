@@ -12294,6 +12294,7 @@
   "rwdecisionretry_unresolved": "Décisions en suspens",
   "rwdiaryspot_back": "Retour au {date} (UTC)",
   "rwdiaryspot_choose": "Choisir une entrée sur cette page",
+  "rwdirectoryfix_unavailable": "Impossible de confirmer votre connexion pour cette visite. Rechargez la page pour vérifier l’accès à vos propositions retirées.",
   "rwdraftcontinue_changed": "Ce brouillon a été modifié depuis l’ouverture de la liste.",
   "rwdraftcontinue_reload": "Recharger cette page de brouillons",
   "rwdraftfind_clear": "Effacer la recherche de brouillons",
