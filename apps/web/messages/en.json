@@ -10648,6 +10648,8 @@
   "post_quote_copy_failed": "Could not copy automatically. Select the quote and revision link, then copy them manually.",
   "post_quote_copy_pending": "Copying quote…",
   "post_quote_manual": "Quote and revision link",
+  "post_quote_reply": "Quote in reply",
+  "post_quote_reply_unavailable": "Could not add the quote to your reply. Try again.",
   "post_quote_select": "Select quote and revision link",
   "post_references_back": "Back to references",
   "post_references_close": "Close references",

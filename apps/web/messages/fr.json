@@ -10648,6 +10648,8 @@
   "post_quote_copy_failed": "La copie automatique a échoué. Sélectionnez la citation et le lien vers cette version, puis copiez-les manuellement.",
   "post_quote_copy_pending": "Copie de la citation…",
   "post_quote_manual": "Citation et lien vers cette version",
+  "post_quote_reply": "Citer dans la réponse",
+  "post_quote_reply_unavailable": "Impossible d’ajouter la citation à votre réponse. Réessayez.",
   "post_quote_select": "Sélectionner la citation et le lien vers cette version",
   "post_references_back": "Retour aux références",
   "post_references_close": "Fermer les références",
