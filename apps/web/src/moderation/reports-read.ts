@@ -10,10 +10,8 @@ import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
 import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from './private-reader-origin';
 import { preparePrivateReaderRead, type PrivateReaderRead } from './private-reader-lifetime';
+import type { ModerationEvidence } from './target-context';
 
-import { enrichModerationTargets, type ModerationEvidence } from './target-context';
-
-export const MODERATION_REPORTS_PAGE_SIZE = 20;
 export type ReportSelection = {
   status: 'all' | 'pending' | 'resolved';
   targetKind: 'all' | 'board' | 'thread' | 'post';
@@ -31,13 +29,13 @@ export function reportSelection(input: Record<string, unknown>): ReportSelection
   };
 }
 export type CommunityReportTarget = { kind: 'realm'; id: string };
-export type BoardReportReadInput = Partial<ReportSelection> & {
+type BoardReportReadInput = Partial<ReportSelection> & {
   boardId: string;
   container?: never;
   threadId?: string;
   postId?: string;
   cursor?: string;
-  reportId?: string;
+  reportId: string;
 };
 type CommunityReportReadInput = Partial<ReportSelection> & {
   container: CommunityReportTarget;
@@ -58,66 +56,19 @@ export function communityReportTarget(value: unknown): CommunityReportTarget | n
     ? { kind: target.kind, id: target.id }
     : null;
 }
-export function moderationReportInput(boardId: string, search: Record<string, unknown>): BoardReportReadInput {
-  return {
-    boardId,
-    ...reportSelection(search),
-    ...(typeof search.thread === 'string' && search.thread.length <= 128 ? { threadId: search.thread } : {}),
-    ...(typeof search.post === 'string' && search.post.length <= 128 ? { postId: search.post } : {}),
-    ...(typeof search.cursor === 'string' && search.cursor.length <= 4096 && search.cursor
-      ? { cursor: search.cursor }
-      : {}),
-  };
-}
 /** A response may render only for the route generation that requested it. */
 export function reportPageIsCurrent(page: { readKey: string }, input: ReportReadInput): boolean {
   return page.readKey === reportReadKey(input);
 }
-/** The route uses the same normalized identity as the read, including empty/sparse pages. */
+/** Queue filters and the return cursor do not select the report or grant scope. */
 export function reportReadKey(input: ReportReadInput): string {
-  if (input.reportId)
-    return JSON.stringify([
-      'report-inspection',
-      input.reportId,
-      ...(input.container ? [input.container.kind, input.container.id] : ['publication', input.boardId]),
-    ]);
-  const selection = reportSelection(input);
   return JSON.stringify([
-    input.boardId,
-    input.threadId ?? '',
-    input.postId ?? '',
-    input.cursor ?? '',
-    selection.status,
-    selection.targetKind,
-    selection.order,
+    'report-inspection',
+    input.reportId,
+    ...(input.container ? [input.container.kind, input.container.id] : ['publication', input.boardId]),
   ]);
 }
 export type ReportReadState = 'ready' | 'loading' | 'denied' | 'error' | 'stale' | 'unavailable';
-class ReportReadFailure extends Error {
-  constructor(readonly state: 'denied' | 'error' | 'stale') {
-    super(state);
-  }
-}
-function reportResult(result: {
-  status: number;
-  data?: NativeReportList | null;
-  error?: { value: unknown } | null;
-}): ReportPage {
-  if (result.error) {
-    const { status } = result;
-    const { value } = result.error;
-    if (
-      value &&
-      typeof value === 'object' &&
-      'code' in value &&
-      ((status === 400 && value.code === 'invalid_cursor') || (status === 409 && value.code === 'stale_cursor'))
-    )
-      throw new ReportReadFailure('stale');
-    throw new ReportReadFailure([401, 403, 404].includes(status) ? 'denied' : 'error');
-  }
-  if (!result.data) throw new ReportReadFailure('error');
-  return { next: result.data.next, reports: publishedReports(result.data.reports) };
-}
 export type Report = {
   id: string;
   target: { kind: 'board' | 'thread' | 'post' | 'realm'; id: string };
@@ -129,22 +80,6 @@ export type Report = {
   resolvedAt: string | null;
 };
 type ReportRecord = Omit<Report, 'target'> & { target: { kind: string; id: string } };
-export type ReportPage = { reports: Report[]; next: string | null };
-type NativeReportList = NonNullable<
-  Awaited<ReturnType<ReturnType<KernelClient['publication-places']>['reports']['get']>>['data']
->;
-type ReportSourcePage = { reports: readonly ReportRecord[]; next: string | null };
-export type ReportReadSource = {
-  boardReports: (id: string, cursor?: string, selection?: ReportSelection) => Promise<ReportSourcePage>;
-  threadReports: (id: string, cursor?: string, selection?: ReportSelection) => Promise<ReportSourcePage>;
-  postReports: (id: string, cursor?: string, selection?: ReportSelection) => Promise<ReportSourcePage>;
-};
-export type ReportTargetReads = {
-  post: (id: string) => Promise<ReportTargetValue | null>;
-  thread: (id: string) => Promise<ReportTargetValue | null>;
-  board: (id: string) => Promise<ReportTargetValue | null>;
-};
-
 export function reportTargetsContainer(report: ReportRecord, target: CommunityReportTarget): boolean {
   return report.target.kind === target.kind && report.target.id === target.id;
 }
@@ -168,7 +103,7 @@ export type ReportInspectionRead = Readonly<{
 }>;
 
 /** Board/thread/post queues keep those kinds; subject reports stay on the catalogue reports surface. */
-function publishedReports(reports: readonly ReportRecord[]): Report[] {
+export function publishedReports(reports: readonly ReportRecord[]): Report[] {
   return reports.flatMap(({ id, target, revisionId, reason, evidence, createdAt, outcome, resolvedAt }) => {
     const kind = target.kind;
     if (kind !== 'board' && kind !== 'thread' && kind !== 'post') return [];
@@ -176,66 +111,14 @@ function publishedReports(reports: readonly ReportRecord[]): Report[] {
   });
 }
 
-/** Keeps report records private and resolves repeated target identities with one existing read each. */
-export async function readModerationReports(source: ReportReadSource, input: ReportReadInput): Promise<ReportPage> {
-  if (!input.boardId) throw new ReportReadFailure('error');
-  const selection = reportSelection(input);
-  const page = input.postId
-    ? await source.postReports(input.postId, input.cursor, selection)
-    : input.threadId
-      ? await source.threadReports(input.threadId, input.cursor, selection)
-      : await source.boardReports(input.boardId, input.cursor, selection);
-  return { next: page.next, reports: publishedReports(page.reports) };
-}
-
-export async function resolveReportTargets(
-  reports: Report[],
-  reads: ReportTargetReads,
-): Promise<ResolvedReportTarget[]> {
-  const unique = new Map<string, Report['target']>();
-  for (const report of reports) unique.set(`${report.target.kind}:${report.target.id}`, report.target);
-  return Promise.all(
-    [...unique].map(async ([key, target]) => ({
-      key,
-      kind: target.kind,
-      value: target.kind === 'realm' ? null : await reads[target.kind](target.id).catch(() => null),
-    })),
-  );
-}
-
 export type ReportedRevision = { reportId: string; value: ReportTargetValue | null };
-
-/** Exact revision reads are deduplicated, never inferred from a revision's route or ID. */
-export async function resolveReportedRevisions(
-  reports: Report[],
-  read: (postId: string, revisionId: string) => Promise<ReportTargetValue | null>,
-): Promise<ReportedRevision[]> {
-  const reads = new Map<string, Promise<ReportTargetValue | null>>();
-  return Promise.all(
-    reports.map(async (report) => {
-      if (!report.revisionId || report.target.kind !== 'post') return { reportId: report.id, value: null };
-      const key = `${report.target.id}:${report.revisionId}`;
-      let result = reads.get(key);
-      if (!result) {
-        result = read(report.target.id, report.revisionId).catch(() => null);
-        reads.set(key, result);
-      }
-      return { reportId: report.id, value: await result };
-    }),
-  );
-}
-
-const auth = (authorization: string) => ({ headers: { authorization }, fetch: { cache: 'no-store' as const } });
 
 export const loadModerationReports = createServerFn({ method: 'GET' })
   .validator((input: unknown): ReportReadInput => {
     if (!input || typeof input !== 'object') throw notFound();
     const value = input as Record<string, unknown>;
-    const reportId =
-      typeof value.reportId === 'string' && value.reportId.length > 0 && value.reportId.length <= 128
-        ? value.reportId
-        : undefined;
-    if (!reportId) throw notFound();
+    const reportId = value.reportId;
+    if (typeof reportId !== 'string' || !reportId || reportId.length > 128) throw notFound();
     if (value.threadId !== undefined && (typeof value.threadId !== 'string' || value.threadId.length > 128))
       throw notFound();
     if (value.postId !== undefined && (typeof value.postId !== 'string' || value.postId.length > 128)) throw notFound();
@@ -246,12 +129,7 @@ export const loadModerationReports = createServerFn({ method: 'GET' })
       if (value[key] !== undefined && value[key] !== selection[key]) throw notFound();
     if (value.container !== undefined) {
       const container = communityReportTarget(value.container);
-      if (
-        !container ||
-        value.boardId !== undefined ||
-        value.threadId !== undefined ||
-        value.postId !== undefined
-      )
+      if (!container || value.boardId !== undefined || value.threadId !== undefined || value.postId !== undefined)
         throw notFound();
       return {
         ...selection,
@@ -272,33 +150,23 @@ export const loadModerationReports = createServerFn({ method: 'GET' })
   })
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
-    return loadModerationReportsRequest(getRequest(), env as Partial<SessionEnv>, data);
+    const request = getRequest();
+    await prepareSession(request, env as Partial<SessionEnv>);
+    const authorization = viewerCredential(request);
+    const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
+    if (!authorization || !readerOrigin) throw notFound();
+    return readModerationReportPage(kernelClient(), data, authorization, readerOrigin.subject, readerOrigin);
   });
 
-/** Once-prepared production boundary; tests defer only the native/session transport. */
-export async function loadModerationReportsRequest(
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  data: ReportReadInput,
-  client: () => KernelClient = kernelClient,
-) {
-  await prepareSession(request, sessionEnv);
-  const authorization = viewerCredential(request);
-  const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
-  if (!authorization || !readerOrigin) throw notFound();
-  return readModerationReportPage(client(), data, authorization, readerOrigin.subject, readerOrigin);
-}
-
-/** Default native composition, also used by the focused transport-to-render regression. */
+/** The exact receipt supplies both independent content observations and action advice. */
 export async function readModerationReportPage(
-  nativeClient: KernelClient,
+  client: KernelClient,
   data: ReportReadInput,
   authorization: string,
   viewerId: string,
   readerOrigin?: PrivateReaderOrigin | null,
   options?: { includeRelatedCases: true; signal: AbortSignal },
 ) {
-  const client = nativeClient;
   const identity = {
     readerOrigin: readerOrigin ?? null,
     readKey: reportReadKey(data),
@@ -306,129 +174,47 @@ export async function readModerationReportPage(
     generation: crypto.randomUUID(),
     input: { ...data, ...reportSelection(data) },
   };
+  const closed = (state: 'error' | 'denied' | 'unavailable') => ({
+    ...identity,
+    state,
+    reports: [],
+    next: null,
+    targets: [],
+    revisions: [],
+    inspection: undefined,
+  });
   try {
-    const headers = auth(authorization);
-    if (data.reportId) {
-      const result = await client.reports({ id: data.reportId }).get(
-        options
-          ? {
-              ...headers,
-              query: { includeRelatedCases: 'true' },
-              fetch: { ...headers.fetch, signal: options.signal },
-            }
-          : headers,
-      );
-      if (result.error) {
-        return {
-          reports: [],
-          next: null,
-          targets: [],
-          revisions: [],
-          ...identity,
-          inspection: undefined,
-          state:
-            result.status === 404
-              ? ('unavailable' as const)
-              : result.status === 401 || result.status === 403
-                ? ('denied' as const)
-                : ('error' as const),
-        };
-      }
-      const inspected = reportInspectionEnvelope(result.data, data.reportId);
-      if (
-        !inspected ||
-        (data.container
-          ? !reportTargetsContainer(inspected.report, data.container)
-          : inspected.report.target.kind === 'realm' ||
-            (inspected.inspection.destination !== null && inspected.inspection.destination.placeId !== data.boardId))
-      ) {
-        return {
-          reports: [],
-          next: null,
-          targets: [],
-          revisions: [],
-          ...identity,
-          inspection: undefined,
-          state: 'unavailable' as const,
-        };
-      }
-      return {
-        reports: [inspected.report],
-        next: null,
-        targets: [inspected.target],
-        revisions: [{ reportId: inspected.report.id, value: inspected.revision }],
-        ...identity,
-        inspection: inspected.inspection,
-        ...(options ? { relatedCases: result.data?.inspection?.relatedCases } : {}),
-        state: 'ready' as const,
-      };
+    const result = await client.reports({ id: data.reportId }).get({
+      headers: { authorization },
+      fetch: { cache: 'no-store', ...(options ? { signal: options.signal } : {}) },
+      ...(options ? { query: { includeRelatedCases: 'true' as const } } : {}),
+    });
+    if (result.error) {
+      if (result.status === 404) return closed('unavailable');
+      return closed(result.status === 401 || result.status === 403 ? 'denied' : 'error');
     }
-    if (!data.boardId) throw new ReportReadFailure('error');
-    const page = await readModerationReports(
-      {
-        boardReports: async (id, cursor, selection) => {
-          const result = await client['publication-places']({ placeId: id }).reports.get({
-            ...headers,
-            query: {
-              ...selection,
-              kind: 'discussion',
-              limit: MODERATION_REPORTS_PAGE_SIZE,
-              ...(cursor ? { cursor } : {}),
-            },
-          });
-          return reportResult(result);
-        },
-        threadReports: async (id, cursor, selection) => {
-          const result = await client.threads({ id }).reports.get({
-            ...headers,
-            query: { ...selection, limit: MODERATION_REPORTS_PAGE_SIZE, ...(cursor ? { cursor } : {}) },
-          });
-          return reportResult(result);
-        },
-        postReports: async (id, cursor, selection) => {
-          const result = await client.posts({ id }).reports.get({
-            ...headers,
-            query: { ...selection, limit: MODERATION_REPORTS_PAGE_SIZE, ...(cursor ? { cursor } : {}) },
-          });
-          return reportResult(result);
-        },
-      },
-      data,
-    );
-    if (page.reports.length > MODERATION_REPORTS_PAGE_SIZE) throw new ReportReadFailure('error');
-    const targets = await resolveReportTargets(page.reports, {
-      post: async (id) => {
-        const result = await client.posts({ id }).get(headers);
-        return result.error ? null : ((result.data as ReportTargetValue | null | undefined) ?? null);
-      },
-      thread: async (id) => {
-        const result = await client.threads({ id }).get(headers);
-        return result.error ? null : ((result.data as ReportTargetValue | null | undefined) ?? null);
-      },
-      board: async () => null,
-    });
-    const revisions = await resolveReportedRevisions(page.reports, async (postId, revisionId) => {
-      const result = await nativeClient.posts({ id: postId }).revisions({ revisionId }).get(headers);
-      return result.error ? null : (result.data ?? null);
-    });
-    const enriched = await enrichModerationTargets(
-      nativeClient,
-      targets,
-      revisions,
-      page.reports,
-      authorization,
-      viewerId,
-    );
-    return { ...page, ...enriched, ...identity, state: 'ready' as const };
-  } catch (error) {
+    const inspected = reportInspectionEnvelope(result.data, data.reportId);
+    if (!inspected) return closed('unavailable');
+    const { report, inspection, target, revision } = inspected;
+    if (
+      data.container
+        ? !reportTargetsContainer(report, data.container)
+        : report.target.kind === 'realm' ||
+          (inspection.destination !== null && inspection.destination.placeId !== data.boardId)
+    )
+      return closed('unavailable');
     return {
-      reports: [],
-      next: null,
-      targets: [],
-      revisions: [],
       ...identity,
-      state: error instanceof ReportReadFailure ? error.state : ('error' as const),
+      reports: [report],
+      next: null,
+      targets: [target],
+      revisions: [{ reportId: report.id, value: revision }],
+      inspection,
+      ...(options ? { relatedCases: result.data?.inspection?.relatedCases } : {}),
+      state: 'ready' as const,
     };
+  } catch {
+    return closed('error');
   }
 }
 
@@ -436,7 +222,7 @@ function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
 
-/** Public response seam until the shared client declaration includes inspection. */
+/** Only the requested report and independently disclosed observations enter the private case. */
 function reportInspectionEnvelope(
   value: unknown,
   requestedId: string,
@@ -462,6 +248,7 @@ function reportInspectionEnvelope(
     !viewer ||
     rawReport.id !== requestedId ||
     typeof rawTarget.id !== 'string' ||
+    !rawTarget.id ||
     (rawTarget.kind !== 'board' &&
       rawTarget.kind !== 'thread' &&
       rawTarget.kind !== 'post' &&
@@ -491,37 +278,69 @@ function reportInspectionEnvelope(
   if (!['available', 'taken-down', 'erased', 'withheld', 'unavailable'].includes(currentState)) return null;
   const reportedState = revision.state as ReportInspectionRead['currentState'];
   if (!['available', 'taken-down', 'erased', 'withheld', 'unavailable'].includes(reportedState)) return null;
-  const currentValue = currentState === 'available' ? current.value : null;
-  const targetValue = record(currentValue);
-  if (targetValue && targetValue.id !== report.target.id) return null;
-  const revisionValue = reportedState === 'available' ? (revision.value as ReportTargetValue | null) : null;
-  const postRevision = record(revisionValue);
-  if (report.revisionId && postRevision?.revisionId && postRevision.revisionId !== report.revisionId) return null;
+  const content = report.target.kind === 'post' || report.target.kind === 'thread';
+  const targetValue = content && currentState === 'available' ? record(current.value) : null;
+  let destination: ReportInspectionRead['destination'] = null;
+  if (content && currentState === 'available') {
+    const address = record(current.destination);
+    if (
+      !targetValue ||
+      targetValue.id !== report.target.id ||
+      !address ||
+      typeof address.placeId !== 'string' ||
+      !address.placeId ||
+      typeof address.threadId !== 'string' ||
+      !address.threadId ||
+      (report.target.kind === 'thread' && address.threadId !== report.target.id) ||
+      (targetValue.placeId !== undefined && targetValue.placeId !== address.placeId) ||
+      (targetValue.threadId !== undefined && targetValue.threadId !== address.threadId)
+    )
+      return null;
+    destination = { placeId: address.placeId, threadId: address.threadId };
+  }
+  const postRevision = content && reportedState === 'available' ? record(revision.value) : null;
+  if (
+    reportedState === 'available' &&
+    (!report.revisionId ||
+      !postRevision ||
+      typeof postRevision.id !== 'string' ||
+      !postRevision.id ||
+      postRevision.revisionId !== report.revisionId ||
+      (report.target.kind === 'post'
+        ? postRevision.id !== report.target.id
+        : postRevision.threadId !== report.target.id))
+  )
+    return null;
   return {
     report,
     target: {
       key: `${report.target.kind}:${report.target.id}`,
       kind: report.target.kind,
-      value: currentValue as ReportTargetValue | null,
+      value: targetValue as ReportTargetValue | null,
     },
-    revision: revisionValue,
+    revision: postRevision as ReportTargetValue | null,
     inspection: {
       currentState,
       reportedRevisionState: report.revisionId ? reportedState : null,
-      destination:
-        !isContainer && currentState === 'available'
-          ? (record(current.destination) as ReportInspectionRead['destination'])
-          : null,
+      destination,
       canDismiss: viewer.canDismiss,
-      canTakeDown: !isContainer && currentState === 'available' && viewer.canTakeDown,
+      canTakeDown: content && currentState === 'available' && viewer.canTakeDown,
     },
   };
 }
 
-export type PrivateReportPage = Awaited<ReturnType<typeof readModerationReportPage>> &
-  PrivateReaderRead & {
-    inspection?: ReportInspectionRead;
-  };
+export type PrivateReportPage = PrivateReaderRead & {
+  readKey: string;
+  viewerId: string;
+  generation: string;
+  input: ReportReadInput;
+  state: ReportReadState;
+  reports: Report[];
+  next: null;
+  targets: ResolvedReportTarget[];
+  revisions: ReportedRevision[];
+  inspection?: ReportInspectionRead | undefined;
+};
 
 export async function prepareModerationReportRead(
   client: QueryClient,
@@ -538,6 +357,7 @@ export async function prepareModerationReportRead(
         targets: [],
         revisions: [],
         next: null,
+        inspection: undefined,
         state: page.readerBinding.retired ? 'denied' : 'error',
       }
     : page;

@@ -3,7 +3,8 @@ import { dirname } from 'node:path';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
-import type { KernelClient } from '@rezics/client';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createKernelClient, type KernelClient } from '@rezics/client';
 import type { ReportReadInput } from '../src/moderation/reports-read';
 import { m } from '../src/paraglide/messages.js';
 
@@ -114,6 +115,71 @@ test('a stable case request performs one exact report GET and keeps the captured
     canDismiss: true,
     canTakeDown: false,
   });
+});
+
+test('thread inspection shows the reported opening post and pins the independent current revision', async () => {
+  const { selected, later, current } = await import('../src/stories/exact-revision/fixture');
+  const { reviewedModerationRevision } = await import('../src/moderation/target-content');
+  const calls: Request[] = [];
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      calls.push(new Request(input, init));
+      return Response.json({
+        report: {
+          ...envelope.report,
+          target: { kind: 'thread', id: current.thread.id },
+          revisionId: selected.revisionId,
+        },
+        inspection: {
+          reportedRevision: { state: 'available', value: selected, destination: null },
+          currentTarget: {
+            state: 'available',
+            value: current.thread,
+            destination: { placeId: current.thread.placeId, threadId: current.thread.id },
+          },
+          viewer: { canDismiss: false, canTakeDown: true },
+        },
+      });
+    },
+  });
+  const input = { reportId, boardId: current.thread.placeId };
+  const page = await readModerationReportPage(client, input, 'Bearer moderator', 'viewer-1');
+  expect(calls.map((request) => [request.method, request.url])).toEqual([
+    ['GET', `https://kernel.test/v1/reports/${reportId}`],
+  ]);
+  expect(page.state).toBe('ready');
+  const markup = renderToStaticMarkup(<WorkbenchCasePage reportId={reportId} page={page} input={input} />);
+  expect(markup).toContain('The original edition leaves room for the reader to pause.');
+  expect(markup).toContain('The later edition makes the ending more explicit.');
+  expect(markup).toContain(`/threads/${current.thread.id}`);
+  expect(markup).toContain(`/posts/${selected.id}/revisions/${selected.revisionId}`);
+  expect(markup).toContain(m.moderation_take_down());
+  expect(markup).not.toContain(m.moderation_dismiss());
+  expect(reviewedModerationRevision(page.targets[0]!)).toBe(later.revisionId);
+});
+
+test('a mismatched report, post, revision or destination admits no evidence or commands', async () => {
+  const { reportedRevision, currentTarget } = envelope.inspection;
+  for (const patch of [
+    { reportedRevision: { ...reportedRevision, value: { ...reportedRevision.value, revisionId: 'wrong' } } },
+    { reportedRevision: { ...reportedRevision, value: { ...reportedRevision.value, id: 'wrong' } } },
+    { currentTarget: { ...currentTarget, value: { ...currentTarget.value, id: 'wrong' } } },
+    { currentTarget: { ...currentTarget, value: { ...currentTarget.value, threadId: 'wrong' } } },
+    { currentTarget: { ...currentTarget, destination: { ...currentTarget.destination, placeId: 'wrong' } } },
+    null,
+  ]) {
+    const client = createKernelClient('https://kernel.test', {
+      fetch: async () =>
+        Response.json({
+          report: patch ? envelope.report : { ...envelope.report, id: 'wrong' },
+          inspection: { ...envelope.inspection, ...patch },
+        }),
+    });
+    const input = { reportId, boardId: 'board-opened' };
+    const page = await readModerationReportPage(client, input, 'Bearer moderator', 'viewer-1');
+    expect(page).toMatchObject({ state: 'unavailable', reports: [], targets: [], revisions: [] });
+    expect(page.inspection).toBeUndefined();
+  }
 });
 
 test('the exact report reader shares 404 for concealed and unknown IDs without scanning', async () => {

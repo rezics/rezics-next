@@ -4,7 +4,7 @@ import { Withheld } from '@rezics/ui/withheld';
 import type { ReactNode } from 'react';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
-import { getLocale, localizeHref } from '../paraglide/runtime.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
 import { Byline } from '../threads/byline';
 import { PostImageSources } from '../threads/document-image-credit';
@@ -12,7 +12,7 @@ import { NativeDocumentImage } from '../threads/document-media';
 import { exactRevisionHref } from '../threads/exact-revision-href';
 import { revisionDocumentImage } from '../threads/exact-revision-media';
 import { threadLocation } from '../threads/thread-href';
-import type { ResolvedReportTarget } from './reports-read';
+import type { Report, ReportTargetValue, ResolvedReportTarget } from './reports-read';
 import { isReporterStatusId } from './reporter-status-model';
 import { moderationEvidence, type ModerationEvidence } from './target-context';
 
@@ -63,6 +63,37 @@ export function reviewedModerationRevision(target: ModerationTarget): string | n
   }
 }
 
+/** A reported thread revision belongs to its opening post, whose ID differs from the thread ID. */
+export function reportedContent(report: Report, revision: ReportTargetValue): ReactNode {
+  const post = object(revision);
+  const opening = report.target.kind === 'thread' && post?.threadId === report.target.id;
+  const postId = opening && typeof post?.id === 'string' ? post.id : report.target.id;
+  const content = moderationTargetContent({ key: `post:${postId}`, kind: 'post', value: revision });
+  const revisionId = report.revisionId;
+  if (
+    !isReporterStatusId(postId) ||
+    !isReporterStatusId(revisionId) ||
+    !availablePost(post) ||
+    post?.id !== postId ||
+    post.revisionId !== revisionId ||
+    (report.target.kind !== 'post' && !opening)
+  )
+    return content;
+  return (
+    <>
+      {content}
+      <a
+        className="mt-2 flex min-h-11 w-fit items-center underline underline-offset-4"
+        href={exactRevisionHref({ postId, revisionId }, getLocale())}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {m.revision_history_open_exact()}
+      </a>
+    </>
+  );
+}
+
 /** Production presentation boundary shared by reports, appeals and their canonical stories. */
 export function moderationTargetContent(target: ModerationTarget | undefined): ReactNode {
   const evidence = moderationEvidence(target?.value);
@@ -71,7 +102,6 @@ export function moderationTargetContent(target: ModerationTarget | undefined): R
       return m.moderation_target_unavailable();
     return <EvidenceContent evidence={evidence} />;
   }
-  // Older component recordings have no native identity or enrichment. They still use the same document renderer.
   if (!target?.value || typeof target.value !== 'object') return m.moderation_target_unavailable();
   const resource = nativeTarget(target);
   if (!resource) return m.moderation_target_unavailable();
@@ -149,15 +179,11 @@ function EvidenceContent({ evidence }: { evidence: ModerationEvidence['moderatio
   const destination = thread ? threadLocation(locale, thread, undefined, postId) : undefined;
   return (
     <div className="w-full min-w-0 max-w-prose space-y-3 [overflow-wrap:anywhere]">
-      <div className="space-y-1 text-sm">
-        {thread ? (
-          <a className="block underline underline-offset-4" href={destination}>
-            {thread.title || m.threads_untitled()}
-          </a>
-        ) : evidence.kind !== 'board' ? (
-          <p className="text-muted-foreground">{m.moderation_target_unavailable()}</p>
-        ) : null}
-      </div>
+      {thread ? (
+        <a className="block text-sm underline underline-offset-4" href={destination}>
+          {thread.title || m.threads_untitled()}
+        </a>
+      ) : null}
       {post ? (
         <PostImageSources locale={locale} enabled={post.mediaIds.length > 0} headingLevel={4}>
           <Byline
