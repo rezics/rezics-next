@@ -319,6 +319,24 @@ that predicts only 50–75 ms. Keep the independent body authorization and
 Price this separately from the indicator, using the same first paragraph,
 release, locale and browser start.
 
+For the current release, one fresh description at each boundary can prove both
+the exact selected publication and the live head. The Web reader requires
+the same catalogue, release and source structure at that boundary. It repeats
+the observation after resolving the body, navigation and media. A historical
+selection still has two independent admissions at each boundary. A changed
+or rejected head can add a sequential lookup so the retained selection keeps
+its failure precedence. There is no reuse across boundaries or visits.
+
+This predicts [at most 94 fewer calls](models/private/32d9264/reading_calls.csv)
+in 50 turns, with 11 → 9 on each ordinary Next. Parallel work may hide the
+entire saving. Even removing the whole wait between admission and body in
+[each observed Next](models/private/32d9264/reading_components.csv) leaves
+0/20 first paragraphs within 500 ms and a p95 of 758 ms. A further 50 ms of
+exposed savings per pair predicts 6/20 and a p95 of 658 ms. These are
+sensitivities. Measure the two cuts around one exact body, historical
+denials, all visits, the enclosing session and first paragraph separately.
+Reject any loss of withdrawal, selection or visible content.
+
 ## J5 and J6 · Author and guest observations
 
 B `mxjmtyg6-68d36905` completed three of seven mounted cases. Keep four Studio and prepublished
