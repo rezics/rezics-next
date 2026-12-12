@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { systemClock } from '../../src/clock.ts';
+import { createPublicFilterConsumerOperations } from '../../src/search/public-filter-consumer.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { subjectConsumer } from '../../src/search/runner.ts';
 import { publicFilterSource } from '../../src/semantic/public-filter-source.ts';
@@ -9,6 +10,7 @@ import {
   createPublicFilterCustody,
   readPublicFilterConsumerCustody,
   readPublicFilterRepairSettlement,
+  withPublicFilterRepairAllowance,
   decodePublicFilterNativeState,
 } from '../../src/search/public-filter-custody.ts';
 import type {
@@ -26,7 +28,9 @@ const forged: NativePublicFilterRepairSettlement = { id: randomUUID() };
 void forged;
 
 async function setup(populate = true) {
-  const f = await fixture();
+  // Every physical target must start from its own original Source population.
+  // Earlier writers would turn the empty-window case into a second repair.
+  const f = await fixture({ isolated: true });
   const source = publicFilterSource(f.config);
   let author: string | undefined;
   let book: string | undefined;
@@ -48,12 +52,18 @@ async function setup(populate = true) {
   });
   async function capture() {
     const plan = { sort: 'id' as const, size: 20, text: undefined, filterDocument: { type: { in: ['schema:Book'] } } };
-    for (let step = 0; step < 256; step++) {
-      const result = await native.operations.capture({ plan, snapshot: 'pit' }, context());
-      if (result.status === 'captured') return result;
-      expect(result.status).toBe('preparing');
-      if (result.status !== 'preparing') throw new Error(`Native capture ${result.status}`);
-      await native.operations.repairStep(result.repair, context());
+    const opening = await native.operations.capture({ plan, snapshot: 'pit' }, context());
+    if (opening.status === 'captured') return opening;
+    if (opening.status !== 'preparing') throw new Error(`Native capture ${opening.status}`);
+    // The worker keeps the original locator through enrollment, the private
+    // PIT handoff, the complete repair chain and all receiver acknowledgements.
+    for (let step = 0; step < 20_000; step++) {
+      const result = await native.operations.repairStep(opening.repair, context());
+      if (result.status === 'progress') continue;
+      if ('reason' in result) throw new Error(`Native capture repair ${result.status}/${result.reason}`);
+      const current = await native.operations.capture({ plan, snapshot: 'pit' }, context());
+      if (current.status !== 'captured') throw new Error(`Native capture after settlement ${current.status}`);
+      return current;
     }
     throw new Error('Finite native bootstrap did not capture');
   }
@@ -65,8 +75,28 @@ async function setup(populate = true) {
     search,
     native,
     capture,
-    read: (queried: PublicFilterQueriedObservation, execution: string) =>
-      readPublicFilterRepairSettlement(f.db.pool, { queried, execution }, context()),
+    // An independent receiver verification is a maintenance turn. As in
+    // repairStep, every native input funds its own bounded row and point work.
+    read: (queried: PublicFilterQueriedObservation, execution: string, spentInputs = 0) =>
+      withPublicFilterRepairAllowance(
+        {
+          inputKeys: spentInputs,
+          candidates: 0,
+          accessPoints: 0,
+          dependencyPoints: 0,
+          engineSearches: 0,
+          engineIteratorSteps: 0,
+          outputSlots: 0,
+          resultWrites: 0,
+          frontierWrites: 0,
+          rows: 0,
+          bytes: 0,
+          engineRequests: 0,
+          statements: 0,
+        },
+        () => readPublicFilterRepairSettlement(f.db.pool, { queried, execution }, context()),
+        true,
+      ),
     async close() {
       try {
         await native.close();
@@ -81,19 +111,32 @@ type Native = Awaited<ReturnType<typeof setup>>;
 test('an unpublished PIT keeps its original repair job across capture retries', async () => {
   const n = await setup(false);
   const plan = { sort: 'id' as const, size: 20, text: undefined, filterDocument: { type: { in: ['schema:Book'] } } };
+  const first = await createPublicFilterConsumerOperations({
+    pool: n.f.db.pool,
+    source: n.source,
+    binding: createPublicFilterSourceBinding(n.f.db.pool, n.f.config.routeKey, n.f.config.access),
+    search: n.native.transport,
+    clock: systemClock,
+    context: context(),
+    physicalTarget: n.native.physicalTarget,
+    meaning: n.f.meaning,
+  });
   try {
     for (let step = 0; step < 256; step++) {
-      const result = await n.native.operations.capture({ plan, snapshot: 'pit' }, context());
+      const result = await first.capture({ plan, snapshot: 'pit' }, context());
       expect(result.status).toBe('preparing');
       if (result.status !== 'preparing') throw new Error('Expected an unpublished observation');
       if (result.repair.job.includes(':bootstrap:')) {
         if (step === 0) {
-          const competing = await n.native.operations.capture({ plan, snapshot: 'prepared' }, context());
+          const competing = await first.capture({ plan, snapshot: 'prepared' }, context());
           expect(competing).toMatchObject({ status: 'preparing', repair: result.repair });
         }
-        await n.native.operations.repairStep(result.repair, context());
+        await first.repairStep(result.repair, context());
         continue;
       }
+      // Retire the actual factory that opened the PIT. A separate native
+      // request must recover the same committed registration and lease.
+      await first.close(context());
       const original = await n.f.db.pool.query<{ bootstrap: string; queried: string }>(
         `SELECT r.consumer_bootstrap AS bootstrap,o.queried FROM search.public_filter_registration r
          JOIN search.public_filter_observation o
@@ -131,12 +174,22 @@ test('an unpublished PIT keeps its original repair job across capture retries', 
     }
     throw new Error('Original bootstrap did not transfer to its Search observation');
   } finally {
-    await n.close();
+    try {
+      await first.close(context());
+    } finally {
+      await n.close();
+    }
   }
 }, 120_000);
 
 async function execute(n: Native) {
   const captured = await n.capture();
+  // Reopen the original observation before the standalone page consumes its own lease.
+  const status = await n.native.operations.readStatus({ queried: captured.queried }, context());
+  expect(status.status).toBe('observed');
+  expect(status.cost.inputKeys).toBeGreaterThan(0);
+  expect(status.cost.inputKeys).toBeLessThanOrEqual(1000);
+  expect(status.cost.candidates).toBe(0);
   const query = await n.native.operations.query(captured.queried, context());
   expect(query.status).toBe('queried');
   if (query.status !== 'queried') throw new Error(`Native query ${query.status}`);
@@ -163,7 +216,9 @@ async function finish(
     if (result.status === 'progress') continue;
     const settled = await n.read(queried, execution);
     if (settled.status === 'settled') return settled;
-    throw new Error(`Native repair could not close: ${result.status}/${settled.status}`);
+    throw new Error(
+      `Native repair could not close: ${result.status}/${settled.status}/${settled.reason}/${JSON.stringify(settled.cost)}`,
+    );
   }
   throw new Error('Finite native repair did not close its retained Source window');
 }
@@ -308,6 +363,11 @@ test('zero repair effects require a retained complete Source window and native f
     expect((await n.read(query.queried, query.execution)).status).not.toBe('settled');
     const settled = await finish(n, captured.repair, query.queried, query.execution);
     expect(settled.execution).toEqual(retained.execution!);
+    const effects = await n.f.db.pool.query(
+      'SELECT 1 FROM search.public_filter_repair_effect WHERE (partition_no,observation,execution)=($1,$2,$3) LIMIT 1',
+      [Number(query.queried.snapshot.observation.split(':')[0]), query.queried.snapshot.observation, query.execution],
+    );
+    expect(effects.rowCount).toBe(0);
     const last = (
       await n.f.db.pool.query(
         `SELECT intent FROM search.public_filter_repair_page
@@ -324,6 +384,7 @@ test('zero repair effects require a retained complete Source window and native f
       )
     ).rows[0];
     expect(step).toEqual({ complete: true, predecessor: intent.predecessor });
+    expect((await n.read(query.queried, query.execution, 1000)).status).toBe('unavailable');
     const second = await n.read(query.queried, query.execution);
     expect(second.status).toBe('settled');
     if (second.status === 'settled') expect(second.settlement.id).toBe(settled.settlement.id);
@@ -339,6 +400,9 @@ test('zero repair effects require a retained complete Source window and native f
     ).toMatchObject({ covered: retained.covered });
     const use = await n.read(query.queried, query.execution);
     expect(use.status).toBe('settled');
+    if (use.status !== 'settled') throw new Error('Historical repair: ' + use.reason + ' ' + JSON.stringify(use.cost));
+    expect(use.settlement.id).toBe(settled.settlement.id);
+    expect(use.execution).toEqual(retained.execution!);
     expect(use.cost.engineRequests).toBeGreaterThan(0);
   } finally {
     await n.close();
