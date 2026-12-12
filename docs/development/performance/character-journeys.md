@@ -201,6 +201,30 @@ transaction setup on each of two short snapshots would save at most 504 submissi
 Do not hide a retry in the page budget. The [reducer](models/character_children.py)
 checks the original dispatch order, child statuses and paid calls.
 
+### When the same policy supplies the discussion
+
+For a Global discussion the authorized Board comes from the exact
+[`publication_policy` row](../../../services/kernel/src/content/read-chain.sql).
+The [entry reader](../../../services/kernel/src/content/subject-entry.ts) can
+use that row and partition for the source in each phase. It still resolves
+the destination, obtains fresh Board authorization on both sides of page
+work and compares the complete source, advice and policy revision. Keep
+the extra read after a separate Realm presentation. A change to the Subject
+position still fails the discussion.
+
+This removes a checkout and five submissions for each reached Global source
+probe, at most two per page. Even if every Overview above reached both probes,
+the reduction would be at most 2,520 of 20,752 discussion submissions, or
+3.60% of the whole page work. As a sensitivity, assume unrelated commits
+arrive independently at a constant rate and assume the exposed interval
+shrinks in proportion to discussion calls. The expected misses would be
+`252 × (1 − (231/252)^(1 − 2520/20752)) = 18.55`. Falling below one expected
+miss would require leaving less than 4.57% of the original exposure under
+that model. The observed work arrives in bursts. These are assumptions for
+rejecting an insufficient strategy, not a reliability forecast. Compare the
+same width, first-use order and background load, track both source cuts, and
+reject any stale placement, permission or policy after a change.
+
 ## What does an approved correction cost?
 
 The [editor race](../../../services/kernel/test/community/character-edit-race-http.test.ts) offers
