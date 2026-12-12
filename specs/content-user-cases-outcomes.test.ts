@@ -8,6 +8,7 @@ import type {
   ContentUserCasesDriver,
   Figure,
   Fixture,
+  PageFixture,
   PageRequest,
   Persona,
   Post,
@@ -33,6 +34,9 @@ beforeEach(async () => {
     throw new Error('Content user cases driver must export createContentUserCasesDriver');
   }
   current = driver = await binding.createContentUserCasesDriver();
+  serial = 0;
+});
+async function provision() {
   fixture = await driver.provision();
   expect(fixture.voters).toHaveLength(data.personas.voters.length);
   expect(fixture.voters[0]!.id).toBe(fixture.reader.id);
@@ -41,8 +45,7 @@ beforeEach(async () => {
   expect(fixture.priorSubjectIds).toHaveLength(data.subjects.priorSubjects.length);
   const voters = [...fixture.voters, ...fixture.priorVoters, ...fixture.privateVoters, fixture.unpublishedVoter];
   expect(new Set(voters.map((voter) => voter.id)).size).toBe(voters.length);
-  serial = 0;
-});
+}
 afterEach(async () => {
   const closing = current;
   current = undefined;
@@ -60,13 +63,6 @@ function ok<T>(result: ApiResult<T>, status = 200): T {
   expect(result.value).not.toBeNull();
   return result.value!;
 }
-function present(result: ApiResult<unknown>, status = 200): void {
-  expect(result.response.status).toBe(status);
-  expect(result.value).not.toBeNull();
-}
-function written<T>(result: ApiResult<T>, status = 200): T {
-  return ok(result, status);
-}
 async function concealed(result: ApiResult<unknown>) {
   expect(result.response.status).toBe(404);
   expect(result.value).toBeNull();
@@ -74,7 +70,7 @@ async function concealed(result: ApiResult<unknown>) {
   expect(await result.response.clone().json()).toMatchObject({ status: 404 });
 }
 async function vote(actor: Persona, subjectId = fixture.subjectId, units = data.rating.thresholdVoteUnits) {
-  const result = written(await driver.putVote(subjectId, fixture.standardQuestionId, units, options(actor)));
+  const result = ok(await driver.putVote(subjectId, fixture.standardQuestionId, units, options(actor)));
   expect(result.units).toBe(units);
   expect(typeof result.at).toBe('string');
   expect(result.revision).toBeGreaterThan(0);
@@ -88,19 +84,19 @@ const citation = (value: Citation): Citation => ({
 async function review(
   actor = fixture.reader,
   input: {
-    boardId?: string;
+    placeId?: string;
     subjectId?: string;
-    visibility?: 'published' | 'draft';
+    visibility?: 'published' | 'draft' | 'protected';
     voteCitation?: Citation;
   } = {},
 ) {
   return ok(
     await driver.createThread(
       {
-        boardId: input.boardId ?? fixture.publicReviewsBoardId,
+        placeId: input.placeId ?? fixture.globalContextId,
         title: `Controlled review ${++serial}`,
         kind: 'review',
-        subjectIds: [input.subjectId ?? fixture.subjectId],
+        subjectId: input.subjectId ?? fixture.subjectId,
         body: body('Controlled review body'),
         licence: data.content.licences[0]!,
         visibility: input.visibility ?? 'published',
@@ -144,6 +140,7 @@ async function publishedReviews() {
 }
 
 describe('review-from-vote', () => {
+  beforeEach(provision);
   test('review-from-vote: PUT vote then POST review and change vote; anonymous reads correctly targeted reviews through every relay continuation', async () => {
     const { first, visible } = await publishedReviews();
     const other = await review(fixture.reader, { subjectId: fixture.otherSubjectId });
@@ -155,7 +152,8 @@ describe('review-from-vote', () => {
     for (const item of result.items) {
       expect(item.kind).toBe('review');
       expect(item.subjectIds).toEqual([fixture.subjectId]);
-      expect(item.boardId).toBe(fixture.publicReviewsBoardId);
+      expect(item.placeId).toBe(fixture.globalContextId);
+      expect(item.boardId).toBe(fixture.globalReviewPolicyId);
     }
     expect(result.items.find((item) => item.id === first.id)?.firstPost.id).toBe(first.firstPost.id);
     await driver.effects('replay');
@@ -179,11 +177,14 @@ describe('review-from-vote', () => {
   test('review-from-vote: hidden and protected posts stay out of public pages while immutable revisions and licences survive', async () => {
     const { first, originalVote, visible } = await publishedReviews();
     const draft = await review(fixture.outsider, { visibility: 'draft' });
-    const protectedReview = await review(fixture.reader, { boardId: fixture.protectedReviewsBoardId });
+    const protectedReview = await review(fixture.priorVoters[0]!, { visibility: 'protected' });
+    ok(await driver.joinPrivateRealm(fixture.reader, options(fixture.moderator)), 202);
+    await driver.effects('drain');
+    const privateReview = await review(fixture.reader, { placeId: fixture.privateRealmId });
     const hidden = await review(fixture.moderator);
-    written(await driver.takedown({ kind: 'post', id: hidden.firstPost.id }, options(fixture.moderator)));
+    ok(await driver.takeDownPost(hidden.firstPost.id, options(fixture.moderator)));
     const before = ok(await driver.readRevision(first.firstPost.id, first.firstPost.revisionId, null));
-    const revised = written(
+    const revised = ok(
       await driver.revise(
         first.firstPost,
         {
@@ -198,7 +199,16 @@ describe('review-from-vote', () => {
     const listed = await reviews();
     expect(listed.pages).toBeGreaterThan(1);
     expect(listed.items.map((item) => item.id).sort()).toEqual(visible.map((item) => item.id).sort());
-    for (const item of [draft, protectedReview, hidden]) {
+    const privatePage = (actor: Persona | null) =>
+      driver.subjectReviews(fixture.subjectId, fixture.privateRealmId, { limit: data.content.pageLimit }, actor);
+    expect(ok(await privatePage(fixture.reader)).items.map((item) => item.id)).toEqual([privateReview.id]);
+    expect(privateReview.placeId).toBe(fixture.privateRealmId);
+    for (const viewer of [null, fixture.outsider]) await concealed(await privatePage(viewer));
+    const privatePost = privateReview.firstPost;
+    expect(ok(await driver.readPost(privatePost.id, fixture.reader)).revisionId).toBe(privatePost.revisionId);
+    await concealed(await driver.readPost(privatePost.id, fixture.outsider));
+    await concealed(await driver.readRevision(privatePost.id, privatePost.revisionId, fixture.outsider));
+    for (const item of [draft, protectedReview, privateReview, hidden]) {
       await concealed(await driver.readPost(item.firstPost.id, null));
       await concealed(await driver.readRevision(item.firstPost.id, item.firstPost.revisionId, null));
       expect(JSON.stringify(listed.items)).not.toContain(item.firstPost.id);
@@ -228,7 +238,7 @@ function context(figure: Figure, count: number) {
     questionId: fixture.standardQuestionId,
     populationId: fixture.globalPopulationId,
     count,
-    units: { minimum: 0, maximum: 20, displayStep: 1 },
+    scale: { min: 0, max: 20, displayStep: 1 },
   });
 }
 async function matchingFigures(subjectId: string, count: number) {
@@ -241,11 +251,12 @@ async function matchingFigures(subjectId: string, count: number) {
 }
 function noNumber(figure: Figure) {
   expect(['insufficient_data', 'updating']).toContain(figure.state);
-  expect(figure.mean ?? null).toBeNull();
-  expect(figure.score ?? null).toBeNull();
+  expect(figure.mean).toBeNull();
+  expect(figure.score).toBeNull();
 }
 
 describe('subject-rating-context', () => {
+  beforeEach(provision);
   test('subject-rating-context: subject page and search card agree on standard question Global population units and count with a real prior', async () => {
     await prior();
     for (const actor of fixture.voters) await vote(actor);
@@ -263,11 +274,12 @@ describe('subject-rating-context', () => {
     for (const actor of fixture.voters.slice(0, 4)) await vote(actor, fixture.belowThresholdSubjectId);
     await driver.effects('drain');
     noNumber(await matchingFigures(fixture.belowThresholdSubjectId, 4));
+    await driver.effects('pause');
     // Pending votes are not a licence to fabricate an already-published number.
     await vote(fixture.unpublishedVoter, fixture.belowThresholdSubjectId, 20);
     noNumber(ok(await driver.subjectFigure(fixture.belowThresholdSubjectId, null)));
     noNumber(ok(await driver.searchCard(fixture.belowThresholdSubjectId, null)).figure);
-    written(await driver.suspend(fixture.unpublishedVoter, options(fixture.moderator)));
+    ok(await driver.suspend(fixture.unpublishedVoter, options(fixture.moderator)));
     await driver.effects('drain');
     noNumber(await matchingFigures(fixture.belowThresholdSubjectId, 4));
     await vote(fixture.voters[4]!, fixture.belowThresholdSubjectId);
@@ -296,7 +308,7 @@ describe('subject-rating-context', () => {
       await driver.subjectFigure(fixture.subjectId, null),
       await driver.searchCard(fixture.subjectId, null),
     ]) {
-      present(result);
+      ok<unknown>(result);
       const wire = await result.response.clone().text();
       expect(wire).not.toContain(fixture.reader.id);
       expect(wire).not.toContain('voteCitation');
@@ -312,7 +324,7 @@ describe('subject-rating-context', () => {
     const before = await matchingFigures(fixture.subjectId, 15);
     expect(before.mean).toBe(8);
     for (const actor of fixture.privateVoters) {
-      written(await driver.joinPrivateRealm(actor, options(fixture.moderator)), 202);
+      ok(await driver.joinPrivateRealm(actor, options(fixture.moderator)), 202);
     }
     await driver.effects('drain');
     const privateFigure = ok(await driver.realmFigure(fixture.subjectId, fixture.privateRealmId, fixture.moderator));
@@ -347,26 +359,23 @@ describe('subject-rating-context', () => {
   });
 });
 
-async function pageData(protectedBoard: boolean) {
-  const board = ok(
-    await driver.createBoard(protectedBoard ? 'protected' : 'published', options(fixture.moderator)),
-    201,
-  );
+async function pageData(fixture: PageFixture, visibility: 'public' | 'protected') {
+  const { realmId } = ok(await driver.createRealm(visibility, options(fixture.moderator)), 201);
   const threads: Thread[] = [];
   const posts: Post[] = [];
   for (let i = 0; i < 5; i++) {
     const thread = ok(
       await driver.createThread(
         {
-          boardId: board.id,
+          placeId: realmId,
           title: `Controlled barrier thread ${++serial}`,
           kind: 'discussion',
-          subjectIds: [fixture.subjectId],
+          subjectId: fixture.subjectId,
           body: body('Controlled barrier opening'),
           licence: 'MIT',
           visibility: 'published',
         },
-        options(),
+        options(fixture.author),
       ),
       201,
     );
@@ -381,7 +390,7 @@ async function pageData(protectedBoard: boolean) {
               body: body(`Controlled barrier reply ${j}`),
               licence: 'MIT',
             },
-            options(),
+            options(fixture.author),
           ),
           201,
         ),
@@ -389,52 +398,50 @@ async function pageData(protectedBoard: boolean) {
     }
   }
   await driver.effects('drain');
-  return { board, threads, posts };
+  return { realmId, threads, posts };
 }
-async function pageCase(kind: Sort | 'posts', change: 'takedown' | 'grant' | 'none', protectedControl = false) {
-  // Separate boards make first-page and continuation revocations independent.
+async function pageCase(kind: Sort | 'posts', visibility: 'public' | 'protected') {
+  const fixture = await driver.provisionPages();
+  // A separate Realm keeps the first and continuation mutations independent.
   for (const continuation of [false, true]) {
-    const setup = await pageData(change === 'grant' || protectedControl);
+    const setup = await pageData(fixture, visibility);
     let request: PageRequest =
       kind === 'posts'
-        ? { kind: 'posts', boardId: setup.board.id, threadId: setup.threads[0]!.id, actor: fixture.reader, limit: 2 }
-        : { kind: 'board', boardId: setup.board.id, sort: kind, actor: fixture.reader, limit: 2 };
+        ? { kind: 'posts', threadId: setup.threads[0]!.id, actor: fixture.reader, limit: 2 }
+        : { kind: 'threads', realmId: setup.realmId, sort: kind, actor: fixture.reader, limit: 2 };
     const first = ok(await driver.page(request));
     expect(first.items).toHaveLength(2);
     expect(first.next).not.toBeNull();
     if (continuation) request = { ...request, cursor: first.next! };
     const baseline = ok(await driver.page(request));
     expect(baseline.items).toHaveLength(2);
+    const control = await driver.holdPage(request);
+    try {
+      await control.reached;
+    } finally {
+      await control.release();
+    }
+    expect(ok(await control.response)).toEqual(baseline);
     const held = await driver.holdPage(request);
     try {
       await held.reached;
-      if (change === 'takedown') {
-        written(await driver.takedown({ kind: 'board', id: setup.board.id }, options(fixture.moderator)));
-      } else if (change === 'grant') {
-        written(await driver.revokeBoardRead(setup.board.id, fixture.reader, options(fixture.moderator)));
+      if (visibility === 'public') {
+        ok(await driver.removeRealm(setup.realmId, options(fixture.moderator)));
+      } else {
+        ok(await driver.revokeRealmRead(setup.realmId, fixture.reader, options(fixture.moderator)));
       }
     } finally {
       await held.release();
     }
     const result = await held.response;
-    if (change === 'none') {
-      expect(ok(result)).toEqual(baseline);
-      continue;
-    }
-    expect([200, 404]).toContain(result.response.status);
-    if (result.response.status === 200) {
-      const empty = ok(result);
-      expect(empty.items).toEqual([]);
-      expect(empty.next).toBeNull();
-      expect(empty.count ?? 0).toBe(0);
-      expect(empty.summary ?? null).toBeNull();
-      expect(empty.sources ?? []).toEqual([]);
-    } else await concealed(result);
+    await concealed(result);
     const raw = await result.response.clone().json();
     function noMaterial(value: unknown) {
       if (value === null || typeof value !== 'object') return;
       for (const [name, child] of Object.entries(value)) {
-        if (/^(?:count|total|totalCount|summary|sources?|cursor|next|nextCursor)$/i.test(name)) {
+        if (
+          /^(?:items|threads|posts|count|total|totalCount|summary|sources?|cursor|next|nextCursor)$/i.test(name)
+        ) {
           expect(child === null || child === 0 || (Array.isArray(child) && child.length === 0)).toBe(true);
         }
         noMaterial(child);
@@ -443,11 +450,12 @@ async function pageCase(kind: Sort | 'posts', change: 'takedown' | 'grant' | 'no
     noMaterial(raw);
     const wire = `${JSON.stringify(raw)} ${JSON.stringify([...result.response.headers])}`;
     const secrets = [
-      setup.board.id,
+      setup.realmId,
+      'reactionCounts',
       fixture.subjectId,
       first.next!,
       baseline.next,
-      ...setup.threads.flatMap((thread) => [thread.id, thread.title]),
+      ...setup.threads.flatMap((thread) => [thread.id, thread.boardId, thread.title]),
       ...setup.posts.flatMap((post) => [post.id, post.revisionId]),
       'Controlled barrier opening',
       'Controlled barrier reply',
@@ -457,44 +465,11 @@ async function pageCase(kind: Sort | 'posts', change: 'takedown' | 'grant' | 'no
 }
 
 describe('late-board-revocation-pages', () => {
-  test('late-board-revocation-pages: hot board first and continuation pages conceal a late takedown', async () => {
-    await pageCase('hot', 'takedown');
-  });
-  test('late-board-revocation-pages: active board first and continuation pages conceal a late takedown', async () => {
-    await pageCase('active', 'takedown');
-  });
-  test('late-board-revocation-pages: newest board first and continuation pages conceal a late takedown', async () => {
-    await pageCase('newest', 'takedown');
-  });
-  test('late-board-revocation-pages: hot protected board first and continuation pages conceal a late read-grant revocation', async () => {
-    await pageCase('hot', 'grant');
-  });
-  test('late-board-revocation-pages: active protected board first and continuation pages conceal a late read-grant revocation', async () => {
-    await pageCase('active', 'grant');
-  });
-  test('late-board-revocation-pages: newest protected board first and continuation pages conceal a late read-grant revocation', async () => {
-    await pageCase('newest', 'grant');
-  });
-  test('late-board-revocation-pages: thread post first and continuation pages conceal a late board takedown', async () => {
-    await pageCase('posts', 'takedown');
-  });
-  test('late-board-revocation-pages: thread post first and continuation pages conceal a late protected board read-grant revocation', async () => {
-    await pageCase('posts', 'grant');
-  });
-  test('late-board-revocation-pages: unchanged hot board first and continuation pages answer normally', async () => {
-    await pageCase('hot', 'none');
-    await pageCase('hot', 'none', true);
-  });
-  test('late-board-revocation-pages: unchanged active board first and continuation pages answer normally', async () => {
-    await pageCase('active', 'none');
-    await pageCase('active', 'none', true);
-  });
-  test('late-board-revocation-pages: unchanged newest board first and continuation pages answer normally', async () => {
-    await pageCase('newest', 'none');
-    await pageCase('newest', 'none', true);
-  });
-  test('late-board-revocation-pages: unchanged thread post first and continuation pages answer normally', async () => {
-    await pageCase('posts', 'none');
-    await pageCase('posts', 'none', true);
-  });
+  for (const visibility of ['public', 'protected'] as const) {
+    for (const sort of ['hot', 'active', 'newest', 'posts'] as const) {
+      test(`late-board-revocation-pages: signed-in ${visibility} ${sort} pages before and after late Realm access loss`, async () => {
+        await pageCase(sort, visibility);
+      });
+    }
+  }
 });
