@@ -14,6 +14,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
   writeSync,
 } from 'node:fs';
@@ -661,16 +662,20 @@ function storeHas(store: string, oid: string) {
   );
 }
 function ageStore(store: string) {
+  const now = Date.now();
+  const day = 86_400_000;
+  const objectTime = new Date(now - 8 * day);
+  const lastCollection = new Date(now - 2 * day);
   const objects = join(store, 'objects');
   for (const name of readdirSync(objects)) {
     const path = join(objects, name);
     const info = statSync(path);
-    if (info.isFile()) Bun.spawnSync(['touch', '-d', '8 days ago', path]);
+    if (info.isFile()) utimesSync(path, objectTime, objectTime);
     if (!info.isDirectory()) continue;
-    for (const child of readdirSync(path)) Bun.spawnSync(['touch', '-d', '8 days ago', join(path, child)]);
+    for (const child of readdirSync(path)) utimesSync(join(path, child), objectTime, objectTime);
   }
   const timestamp = join(store, 'gc.timestamp');
-  if (existsSync(timestamp)) Bun.spawnSync(['touch', '-d', '2 days ago', timestamp]);
+  if (existsSync(timestamp)) utimesSync(timestamp, lastCollection, lastCollection);
 }
 function pokeFifo(path: string) {
   try {
