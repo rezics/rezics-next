@@ -1563,9 +1563,12 @@ Phones put the picker first. Deletion and restoration stay separate from Subject
 link back to Editorial Contexts. Catalogue entries with a validated Subject and slug also offer a return to
 that Subject. Neither path transfers permission.
 
-Names, policy selection and review share one creation draft across widths. Filtering policies keeps the selected
-option available even outside the matching page. Enter in that filter never creates a Context. If the chosen
-policy disappears, withhold its preview and require a new selection or an explicit return to built-in defaults.
+Names, policy selection and review share one creation draft across widths. The form shows pending or denied
+creation access before the name fields. A confirmed response uses the returned name when available and
+offers an explicit link to the Context before the captured policy. Opening it checks current access again.
+Filtering policies keeps the selected option available even outside the matching page. Enter in that filter
+never creates a Context. If the chosen policy disappears, withhold its preview and require a new selection or
+an explicit return to built-in defaults.
 
 `/{locale}/my/contexts/{id}` reads the native Context and read-only settings/defaults. A disclosed subject picker
 links to the existing subject Context review with the selected Context; reading grants no acceptance or adoption.
@@ -1598,7 +1601,8 @@ removed on actor retirement, logout and denial, and hidden during current reread
 the same phone390/desktop1280 behavior stories. Ordinary Web visual review receives these exact story IDs, each
 reviewed at both widths through viewport globals:
 
-- `context-workspace--directory`, `context-workspace--empty`, `context-workspace--search-empty`
+- `context-workspace--directory`, `context-workspace--directory-return`, `context-workspace--multilingual-directory`
+- `context-workspace--deleted-directory`, `context-workspace--empty`, `context-workspace--search-empty`
 - `context-workspace--loading`, `context-workspace--unavailable`, `context-workspace--stale-cursor`
 - `context-workspace--create`, `context-workspace--create-denied`, `context-workspace--active`
 - `context-workspace--global`, `context-workspace--read-only`, `context-workspace--permission-unavailable`
@@ -1921,8 +1925,11 @@ Decision: render the existing composition-owned header and primary actions once 
    When a subject has no summary, About shows its short description instead, and the header never shows one.
    Long summaries start with a plain excerpt of at most 420 characters and two paragraphs, excluding spoiler-marked
    text. A native Read more / Show less disclosure preserves the complete rich document, links and inline spoiler
-   controls without clipping focusable content. An unavailable document keeps its actual unavailable state; a short
-   description may accompany it. The first eight template-selected fact groups show at most three values each, with
+   controls without clipping focusable content. While other sections load, the same reader keeps the selected
+   synopsis, disclosure state and keyboard focus for the same supplied response. Its evidence link returns to that
+   exact selection and expansion. A replacement response starts a new reading unless an exact return applies.
+   Keep the unavailable state when a document cannot be read. A short description may accompany it.
+   The first eight template-selected fact groups show at most three values each, with
    up to six ordinary tags and six spoiler-gated tags. Link shortened fact rows to the complete Details, including all
    additional values, qualifiers, references and tags. Spoiler buttons name their current Show / Hide action.
 3. **Parts.** For types with parts: the next part for this reader, then the ordered list preview.

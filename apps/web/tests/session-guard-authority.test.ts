@@ -29,6 +29,32 @@ test('studio and Realm insights are private from the first localized page read',
   expect(isSignedInPath('/fr/realms/by-address/insights')).toBe(false);
 });
 
+test('private writers and operators skip public exposure preparation without claiming nearby reading pages', () => {
+  for (const prefix of ['', '/zh-Hant', '/fr']) {
+    for (const path of [
+      '/achievements',
+      '/platform/achievements',
+      '/moderation/publication-signals/place',
+      '/discussions/new/place',
+      '/subjects/work/publish/place/book',
+    ]) {
+      expect(isSignedInPath(prefix + path)).toBe(true);
+      expect(isSignedInPath(prefix + path + '/')).toBe(true);
+    }
+    for (const path of [
+      '/discussions',
+      '/realms/place/discussions',
+      '/subjects/work/publish',
+      '/subjects/work/publish/overview',
+      '/subjects/work/achievements',
+      '/realms/by-address/achievements',
+      '/editions/edition',
+    ]) {
+      expect(isSignedInPath(prefix + path)).toBe(false);
+    }
+  }
+});
+
 test('a successful guard-seeded observation admits the current signed-in page', async () => {
   const queryClient = client();
   try {

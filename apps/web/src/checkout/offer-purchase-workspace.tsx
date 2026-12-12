@@ -7,6 +7,7 @@ type OfferPurchaseWorkspaceProps = {
   back: ReactNode;
   productIdentity: ReactNode;
   priceDecision: ReactNode;
+  revision: string;
   benefitReview: ReactNode;
   supportingDetails: ReactNode;
   fullTitlesOpen: boolean;
@@ -19,6 +20,7 @@ export function OfferPurchaseWorkspace({
   back,
   productIdentity,
   priceDecision,
+  revision,
   benefitReview,
   supportingDetails,
   fullTitlesOpen,
@@ -71,17 +73,21 @@ export function OfferPurchaseWorkspace({
         </div>
 
         <section
+          data-slot="offer-decision"
           aria-labelledby={`${panelId}-price`}
           className="min-w-0 space-y-2 border-t pt-5 @min-[48rem]/buyer:border-t-0 @min-[48rem]/buyer:border-s @min-[48rem]/buyer:pt-0 @min-[48rem]/buyer:ps-8"
         >
-          <h2
-            id={`${panelId}-price`}
-            ref={priceHeadingRef}
-            tabIndex={-1}
-            className="text-sm font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {m.offer_price()}
-          </h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            <h2
+              id={`${panelId}-price`}
+              ref={priceHeadingRef}
+              tabIndex={-1}
+              className="font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {m.offer_price()}
+            </h2>
+            <p>{revision}</p>
+          </div>
           {priceDecision}
         </section>
       </div>

@@ -82,9 +82,17 @@ export const Mixed: Story = {
     );
     const reason = row.querySelector<HTMLDetailsElement>('details[data-inbox-reason]')!;
     await expect(reason.open).toBe(false);
-    reason.querySelector('summary')!.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(entry.getByText(m.inbox_notice_reason_reply())).toBeVisible();
+    const disclosure = entry.getByText(m.rw_messages_delivery(), { selector: 'summary' });
+    await userEvent.click(disclosure);
+    await expect(reason.open).toBe(true);
+    await waitFor(() => expect(entry.getByText(m.inbox_notice_reason_reply())).toBeVisible());
+    disclosure.focus();
+    await userEvent.tab();
+    await expect(
+      entry.getByRole('link', {
+        name: `${m.inbox_notification_preferences()} · ${m.settings_notification_reply()}`,
+      }),
+    ).toHaveFocus();
     await expect(entry.getByRole('button', { name: m.inbox_conversation_mute_options() })).toBeVisible();
     await expect(entry.getByRole('button', { name: m.inbox_notice_mark_seen() })).toBeEnabled();
     await expect(row).toHaveAttribute('data-unread', 'true');

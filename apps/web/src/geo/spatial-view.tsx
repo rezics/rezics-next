@@ -188,7 +188,7 @@ export function SpatialAnnotationsView({
         </Button>
       )}
       {page && page.items.length > 0 && (
-        <ul role="list" className="divide-y border-y">
+        <ul role="list" className="divide-y border-y px-1">
           {page.items.map((item) => (
             <SpatialAnnotationRow key={item.binding.versionId} item={item} />
           ))}

@@ -333,6 +333,15 @@ test('a saved results page keeps unique subjects, omits counts, notes and the bu
   expect(text).not.toMatch(/\b\d+ items?\b/);
   expect(text).not.toMatch(/\bAdd\b/);
   expect(text).not.toMatch(/\bNote\b/);
+  const noRuleUpdate = renderPage(
+    {
+      ...savedPage,
+      viewerActions: { state: 'ready', actions: [{ action: 'collection:update', operations: ['collection.update'] }] },
+    },
+    'owner',
+  );
+  expect(noRuleUpdate).not.toContain('/collections/saved/rule');
+  expect(noRuleUpdate).toContain('/collections/saved/publish');
   expect(renderPage(savedPage, 'reader')).not.toContain('/collections/saved/rule');
   expect(renderPage(savedPage, 'reader')).not.toContain('/collections/saved/publish');
   expect(renderPage({ ...savedPage, builtinKind: 'everything' })).toContain(m.library_collection_builtin_rule());
@@ -394,9 +403,15 @@ test('restarted cursors and named stories keep recovery, empty, denied and unava
   const html = renderPage({ ...savedPage, cursor: 'expired', cursorRestarted: true, next: 'more' });
   expect(html).toContain(m.library_collections_cursor_reset());
   expect(html).toContain(m.library_dynamic_page_reader_first_page());
+  const owner = renderPage({ ...savedPage, cursor: 'expired', cursorRestarted: true, next: 'more' }, 'owner');
+  const edit = owner.match(/href="([^"]+\/saved\/rule\?returnTo=[^"]+)"/)?.[1];
+  expect(edit).toBeDefined();
+  const address = new URL(edit!, 'https://site.test').searchParams.get('returnTo');
+  expect(address).toBe(savedQueryResultsAddress(getLocale(), 'saved', undefined));
   const story = source('../src/stories/lists/collections/library-saved-query-results.stories.tsx');
   expect([...story.matchAll(/export const (\w+): Story/g)].map((match) => match[1])).toEqual([
     'OwnerReady',
+    'OwnerWithoutRuleGrant',
     'Empty',
     'Preparing',
     'Denied',

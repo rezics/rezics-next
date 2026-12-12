@@ -140,7 +140,8 @@ const meta = {
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const main = canvasElement.querySelector<HTMLElement>('[data-slot="companion-page-sample"]')!;
+    const main = await canvas.findByRole('main');
+    await expect(main).toHaveAttribute('data-slot', 'companion-page-sample');
     const header = main.querySelector<HTMLElement>('[data-slot="subject-header"]')!;
     const titleLink = header.querySelector<HTMLAnchorElement>('a')!;
     const library = main.querySelector<HTMLElement>('[data-slot="subject-library"]')!;
@@ -214,9 +215,17 @@ const meta = {
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
     await expect(titleLink.scrollWidth).toBeLessThanOrEqual(titleLink.clientWidth + 1);
     const focusTarget = async (target: HTMLElement) => {
+      await expect(target).toBeVisible();
       await expect(target.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
       await expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-      for (let step = 0; step < 100 && target.ownerDocument.activeElement !== target; step++) await userEvent.tab();
+      for (let step = 0; step < 100 && target.ownerDocument.activeElement !== target; step++) {
+        const before = target.ownerDocument.activeElement;
+        await userEvent.tab();
+        // Simulated Tab can try a link in closed native details. Traverse it by keyboard if focus stalls.
+        if (before === target.ownerDocument.activeElement && before?.matches('details:not([open]) > summary')) {
+          await userEvent.keyboard('{Enter}');
+        }
+      }
       await expect(target).toHaveFocus();
       const style = getComputedStyle(target);
       await expect(

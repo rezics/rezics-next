@@ -93,7 +93,13 @@ export const Rich: Story = {
     await pageReady(context);
     const canvas = scope(context);
     await canvas.findByRole('heading', { level: 1, name: fieldnotes.label });
-    const media = await canvas.findByRole('region', { name: m.subject_gallery() });
+    // Reader admission can replace the pending gallery. Resolve the image inside the live region.
+    const gallery = () => canvas.getByRole('region', { name: m.subject_gallery() });
+    const first = fieldnotesScreenshots[0]!;
+    const image = await waitFor(() => within(gallery()).getByRole('img', { name: new RegExp(first.caption) }));
+    await expect(image).toBeVisible();
+    await expect(image).toHaveAttribute('src', `/media/${first.id}/webp-960`);
+    const media = gallery();
     const about = canvas.getByRole('region', { name: fieldnotesPresentation.subtitle });
     const releases = canvas.getByRole('region', { name: fieldnotesPresentation.release.title });
     const linkRegion = canvas.getByRole('region', { name: m.agent_links() });
@@ -104,7 +110,6 @@ export const Rich: Story = {
     ] as const) {
       await expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
-    await expect(await within(media).findByRole('img')).toBeVisible();
     await expect(
       within(media).getByRole('group', { name: m.subject_gallery_choose() }).querySelectorAll('button'),
     ).toHaveLength(3);
@@ -118,7 +123,8 @@ export const Rich: Story = {
     for (const { label, href } of fieldnotesPresentation.links)
       await expect(within(linkRegion).getByRole('link', { name: new RegExp(label) })).toHaveAttribute('href', href);
     await expect(within(linkRegion).getAllByRole('link')).toHaveLength(5);
-    await expect(about.querySelectorAll('details[open]')).toHaveLength(0);
+    await expect(within(about).getByText(fieldnotesLastParagraph, { exact: false })).toBeVisible();
+    await expect(about.querySelector('details')).toBeNull();
     await expect(subjectTabs(context).getByRole('link', { name: m.subject_overview() })).toHaveAttribute(
       'aria-current',
       'page',

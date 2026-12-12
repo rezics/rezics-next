@@ -122,9 +122,19 @@ const meta = {
   ),
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { level: 1, name: m.realms_heading() })).toBeVisible();
-    await expect(canvas.getByRole('heading', { level: 2, name: args.page.realms[0]!.name })).toBeVisible();
-    await expect(canvas.getByText(args.page.realms[0]!.current.description)).toBeVisible();
+    await expect(await canvas.findByRole('heading', { level: 1, name: m.realms_heading() })).toBeVisible();
+    for (const realm of args.page.realms) {
+      const row = within(canvas.getByRole('article', { name: realm.name }));
+      await expect(row.getByRole('heading', { level: 2, name: realm.name })).toBeVisible();
+      await expect(row.getByText(realm.current.description)).toBeVisible();
+      const open = row.queryByRole('link', { name: m.my_realms_open() });
+      if (realm.current.actions.enter.state === 'available') {
+        await expect(open).toBeVisible();
+        await expect(open).toHaveAttribute('href', `/${getLocale()}/realms/${realm.realmId}`);
+      } else await expect(open).toBeNull();
+      await expect(row.queryByRole('link', { name: m.my_realms_manage() })).toBeNull();
+      await expect(row.getByText(m.my_realms_action_prohibited({ action: m.my_realms_manage() }))).toBeVisible();
+    }
     if (args.currentController?.review?.phase === 'pending') {
       const review = canvasElement.querySelector('[data-slot="my-realms-leave-review"]');
       await expect(review).toHaveAttribute('data-phase', 'pending');
@@ -138,11 +148,8 @@ const meta = {
         within(review as HTMLElement).getByRole('button', { name: m.realm_leave_retry_same() }),
       ).toBeVisible();
     } else {
-      const row = canvasElement.querySelector('[data-slot="my-realms-item"]');
-      const enter = args.page.realms[0]!.current.actions.enter;
-      if (enter.state === 'available')
-        await expect(within(row as HTMLElement).getByRole('link', { name: m.my_realms_open() })).toBeVisible();
-      else await expect(within(row as HTMLElement).queryByRole('link', { name: m.my_realms_open() })).toBeNull();
+      await expect(canvas.getByText(m.realm_leave_owner_required())).toBeVisible();
+      await expect(canvas.queryByRole('button', { name: m.realm_leave() })).toBeNull();
     }
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
   },
@@ -175,15 +182,17 @@ export const UncertainExactRetry: Story = {
   globals: phone,
   play: async ({ canvasElement, args }) => {
     const view = within(canvasElement);
-    const leaves = view.getAllByRole('button', { name: m.realm_leave() });
+    const leaves = await view.findAllByRole('button', { name: m.realm_leave() });
+    await expect(leaves).toHaveLength(2);
     const leave = leaves[1]!;
+    leave.scrollIntoView({ block: 'center' });
     const top = leave.getBoundingClientRect().top;
     await userEvent.click(leave);
     await expect(leave.getBoundingClientRect().top).toBe(top);
     const focus = fn(leave.focus.bind(leave));
     leave.focus = focus;
     const review = view.getByRole('region', { name: m.my_realms_leave_review() });
-    await expect(review.previousElementSibling).toContainElement(leave);
+    await expect(review.previousElementSibling).toBe(leave);
     await expect(leave).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     await expect(review).toBeVisible();
@@ -199,9 +208,9 @@ export const UncertainExactRetry: Story = {
     await expect(leave).toHaveFocus();
     await expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     await userEvent.click(leaves[0]!);
-    await expect(
-      view.getByRole('region', { name: m.my_realms_leave_review() }).previousElementSibling,
-    ).toContainElement(leaves[0]!);
+    await expect(view.getByRole('region', { name: m.my_realms_leave_review() }).previousElementSibling).toBe(
+      leaves[0]!,
+    );
     await userEvent.click(leave);
     await expect(view.getAllByRole('region', { name: m.my_realms_leave_review() })).toHaveLength(1);
     await userEvent.click(
@@ -349,8 +358,24 @@ export const RoutedSparseContinuation: Story = {
     await expect(new URL(next.getAttribute('href')!, location.origin).searchParams.get('cursor')).toBe(
       interfaceCursors.next,
     );
-    await userEvent.click(next);
+    await expect(view.queryByRole('link', { name: m.prq_previous() })).toBeNull();
+    next.focus();
+    await userEvent.keyboard('{Enter}');
     await expect(await view.findByRole('heading', { level: 2, name: interfaceRealmTitle })).toBeVisible();
-    await expect(view.getByRole('link', { name: m.prq_previous() })).toBeVisible();
+    await waitFor(() => expect(view.getByRole('heading', { level: 1, name: m.realms_heading() })).toHaveFocus());
+    const previous = view.getByRole('link', { name: m.prq_previous() });
+    await expect(previous).toBeVisible();
+    await expect(new URL(previous.getAttribute('href')!, location.origin).searchParams.get('cursor')).toBe(
+      interfaceCursors.sparse,
+    );
+    await userEvent.click(previous);
+    await expect(await view.findByText(m.realm_list_details_sparse_page_empty())).toBeVisible();
+    await expect(view.queryByRole('link', { name: m.prq_previous() })).toBeNull();
+    await expect(view.getByRole('link', { name: m.realms_first_page() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms`,
+    );
+    await userEvent.click(view.getByRole('link', { name: m.realms_more() }));
+    await expect(await view.findByRole('link', { name: m.prq_previous() })).toBeVisible();
   },
 };

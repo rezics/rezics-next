@@ -13,7 +13,51 @@ import { selectedQueueFixture, postReport } from '../src/stories/moderation/queu
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
-afterAll(() => mock.restore());
+
+// Select detects the document when its module loads. Keep that document through
+// all portal interactions and give each view its own React root and query cache.
+const { Window } = await import(
+  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+);
+const window = new Window({ url: 'https://site.test/en/moderation/workbench?place=community' });
+const globals = {
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  HTMLElement: window.HTMLElement,
+  HTMLInputElement: window.HTMLInputElement,
+  HTMLSelectElement: window.HTMLSelectElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  Element: window.Element,
+  Node: window.Node,
+  Document: window.Document,
+  DocumentFragment: window.DocumentFragment,
+  ShadowRoot: window.ShadowRoot,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  Event: window.Event,
+  NodeFilter: window.NodeFilter,
+  KeyboardEvent: window.KeyboardEvent,
+  FocusEvent: window.FocusEvent,
+  MouseEvent: window.MouseEvent,
+  PointerEvent: window.PointerEvent,
+  CSS: window.CSS,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+afterAll(async () => {
+  mock.restore();
+  await window.happyDOM.close();
+  for (const [key, descriptor] of saved) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else Reflect.deleteProperty(globalThis, key);
+  }
+});
 const { ModerationReportsPage, ModerationReportsView } = await import('../src/moderation/reports-page');
 const { ModerationAppealsView } = await import('../src/moderation/appeals-tab');
 const { DEFAULT_REPORT_SELECTION, loadModerationReportsRequest, prepareModerationReportRead } =
@@ -21,51 +65,14 @@ const { DEFAULT_REPORT_SELECTION, loadModerationReportsRequest, prepareModeratio
 type Props = ComponentProps<typeof ModerationReportsView>;
 type Selection = NonNullable<Props['selection']>;
 
-// Authored UNRUN. Happy DOM checks mounted semantics and interaction; real layout, native
-// authority and browser accessibility remain integration obligations, with story observations below.
 async function withView(
   run: (context: {
     host: HTMLElement;
     cache: QueryClient;
     render: (node: ReactNode) => Promise<void>;
     user: ReturnType<typeof userEvent.setup>;
-    window: { document: Document };
   }) => Promise<void>,
 ) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/moderation/workbench?place=community' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLInputElement: window.HTMLInputElement,
-    HTMLSelectElement: window.HTMLSelectElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    ShadowRoot: window.ShadowRoot,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    Event: window.Event,
-    NodeFilter: window.NodeFilter,
-    KeyboardEvent: window.KeyboardEvent,
-    FocusEvent: window.FocusEvent,
-    MouseEvent: window.MouseEvent,
-    PointerEvent: window.PointerEvent,
-    CSS: window.CSS,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const require = createRequire(import.meta.url);
   const storybook = createRequire(require.resolve('storybook/test'));
   const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
@@ -81,16 +88,12 @@ async function withView(
     act(async () => root.render(<QueryClientProvider client={cache}>{node}</QueryClientProvider>));
   try {
     await setLocale('en', { reload: false });
-    await run({ host, cache, render, user, window });
+    await run({ host, cache, render, user });
   } finally {
     await act(async () => root.unmount());
+    host.remove();
     cache.clear();
     await setLocale(locale, { reload: false });
-    await window.happyDOM.close();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
   }
 }
 
@@ -135,6 +138,10 @@ test('Board tasks keep discussion and filter operands without exposing sibling t
   });
 });
 
+function selectedLabel(trigger: HTMLButtonElement) {
+  return trigger.querySelector('[data-slot="select-value"]')!.textContent!;
+}
+
 function controls(host: HTMLElement) {
   const fieldset = host.querySelector('fieldset')!;
   fieldset.closest('details')!.open = true;
@@ -147,7 +154,7 @@ function controls(host: HTMLElement) {
 }
 
 test('Moderator queue navigation and filter controls remain independently accessible across supplied states', async () => {
-  await withView(async ({ host, render, user, window }) => {
+  await withView(async ({ host, render, user }) => {
     const calls: Selection[] = [];
     const destinations: string[] = [];
     host.addEventListener('click', (event) => {
@@ -187,7 +194,7 @@ test('Moderator queue navigation and filter controls remain independently access
       expect(back.getAttribute('href')).toBe('/en/realms/community%20%2F%3F');
       const { fieldset, selects, reset, summary } = controls(host);
       expect(fieldset.querySelector('legend')?.textContent).toBe(m.moderation_filter_label());
-      expect(selects.map((select) => select.textContent)).toEqual([
+      expect(selects.map(selectedLabel)).toEqual([
         m.moderation_filter_pending(),
         m.moderation_queue_post(),
         m.moderation_filter_oldest(),
@@ -215,7 +222,7 @@ test('Moderator queue navigation and filter controls remain independently access
       back.focus();
       for (const next of links) {
         await act(async () => user.tab());
-        expect(window.document.activeElement).toBe(next);
+        expect(document.activeElement).toBe(next);
       }
       for (const link of [back, ...links]) {
         link.focus();
@@ -270,7 +277,7 @@ test('Moderator queue navigation and filter controls remain independently access
         />,
       );
       const supplied = controls(host);
-      for (const select of supplied.selects) expect(supplied.summary.textContent).toContain(select.textContent!);
+      for (const select of supplied.selects) expect(supplied.summary.textContent).toContain(selectedLabel(select));
     }
     await render(
       <ModerationReportsView
@@ -313,7 +320,7 @@ test('Localized selected labels remain complete in wrapping control groups at ph
           for (const select of selects) {
             expect(select.className).toContain('min-w-0');
             expect(select.className).toContain('max-w-full');
-            expect(summary.textContent).toContain(select.textContent!);
+            expect(summary.textContent).toContain(selectedLabel(select));
           }
           expect(reset.className).toContain('whitespace-normal');
           expect(summary.closest('article')?.className).toContain('[overflow-wrap:anywhere]');

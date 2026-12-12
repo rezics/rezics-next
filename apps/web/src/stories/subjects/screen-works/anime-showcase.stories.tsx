@@ -18,13 +18,14 @@ import {
   animeSeasons,
   animeSpecial,
   animeSummary,
+  animeSynopsisDocument,
   filmCastSize,
   filmClips,
   filmStills,
 } from '../../../kernel/fixtures/anime-showcase';
 import { selectAnimeShowcase, type AnimeScenario } from '../../../kernel/fake/anime-showcase';
 import { screenEpisodeSubjectHref } from '../../../features/catalogue/screen-episode-reader/navigation';
-import { subjectVisitReturn } from '../../../features/pages/subject-visit-navigation';
+import { subjectVisitReturn, summaryReadingReturn } from '../../../features/pages/subject-visit-navigation';
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
@@ -160,13 +161,39 @@ export const Series: Story = {
       'href',
       subjectHref(animeCharacter, locale).href,
     );
-    const synopsis = within(slot('summary-disclosure') as HTMLElement);
-    const thirdParagraph = /The first season follows a year of departures and reunions/;
-    await expect(synopsis.getByText(thirdParagraph)).not.toBeVisible();
-    await userEvent.click(synopsis.getByText(m.subject_summary_expand()));
-    await expect(synopsis.getByText(thirdParagraph)).toBeVisible();
-    await userEvent.click(synopsis.getByText(m.subject_summary_collapse()));
-    await expect(synopsis.getByText(thirdParagraph)).not.toBeVisible();
+    const passage = slot('summary-disclosure') as HTMLElement;
+    const synopsis = within(passage);
+    const preview = passage.querySelector('[data-disclosure-preview]');
+    const thirdParagraph = synopsis.getByText(/The first season follows a year of departures and reunions/);
+    const more = synopsis.getByText(m.subject_summary_expand());
+    const toggle = more.closest('summary')!;
+    const evidence = () =>
+      within(canvasElement).getByRole<HTMLAnchorElement>('link', { name: m.subject_synopsis_evidence() });
+    const returnSelection = () => {
+      const via = new URL(evidence().href).searchParams.get('via');
+      return via ? summaryReadingReturn(new URL(via, document.baseURI).hash) : undefined;
+    };
+    const { id: documentId, candidateId, digest } = animeSynopsisDocument();
+    const selection = { documentId, candidateId, digest, locale, focus: 'evidence' };
+    await expect(more).toBeVisible();
+    await expect(preview).toBeVisible();
+    await expect(thirdParagraph).not.toBeVisible();
+    await expect(evidence()).toBeVisible();
+    await expect(returnSelection()).toMatchObject(selection);
+    await expect(returnSelection()?.expanded).toBeUndefined();
+    await userEvent.click(toggle);
+    await waitFor(() => expect(returnSelection()).toMatchObject({ ...selection, expanded: true }));
+    await expect(toggle).toHaveFocus();
+    await expect(synopsis.getByText(m.subject_summary_collapse())).toBeVisible();
+    await expect(preview).not.toBeVisible();
+    await expect(thirdParagraph).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(returnSelection()?.expanded).toBeUndefined());
+    await expect(returnSelection()).toMatchObject(selection);
+    await expect(toggle).toHaveFocus();
+    await expect(more).toBeVisible();
+    await expect(preview).toBeVisible();
+    await expect(thirdParagraph).not.toBeVisible();
 
     const episodes = canvasElement.querySelector('[data-screen-episode-list]')!;
     const metadata = slot('screen-metadata')!;

@@ -61,6 +61,7 @@ export function KnowledgeNavigationReturnLink({
     <div className={embedded ? 'min-w-0' : 'mx-auto w-full min-w-0 max-w-6xl px-4 pt-4 sm:px-6'}>
       <Link
         to="/knowledge/notebooks/$notebookId"
+        activeOptions={{ exact: true }}
         params={{ notebookId: address.notebookId }}
         preload={false}
         className={`${knowledgeNavigationLink} min-h-10 gap-2 text-sm`}

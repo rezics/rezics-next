@@ -35,9 +35,11 @@ import { libraryTitleValue } from './title';
 export function CollectionReadingTools({ actions, details }: { actions: ReactNode; details: ReactNode }) {
   return (
     <div className="min-w-0 space-y-2 border-t border-border pt-3" data-collection-reading-tools>
-      <NativeDisclosure label={m.collection_reading_bulk_actions()} data-collection-reading-disclosure="actions">
-        <div className="min-w-0 space-y-4">{actions}</div>
-      </NativeDisclosure>
+      {actions ? (
+        <NativeDisclosure label={m.collection_reading_bulk_actions()} data-collection-reading-disclosure="actions">
+          <div className="min-w-0 space-y-4">{actions}</div>
+        </NativeDisclosure>
+      ) : null}
       <NativeDisclosure label={m.collection_reading_view_details()} data-collection-reading-disclosure="details">
         {details}
       </NativeDisclosure>

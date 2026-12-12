@@ -48,7 +48,8 @@ function initialForCurrentCaller(
     initial.callerSessionDataUpdatedAt === sessionDataUpdatedAt;
   if (!exactSourceMatches && !hydrationTransferMatches) return undefined;
   if (initial.kind !== 'ready') return { kind: initial.kind } satisfies RealmClaimReviewRead;
-  if (!realmClaimReviewPage(initial.page, realmId)) return { kind: 'unavailable' } satisfies RealmClaimReviewRead;
+  // A page for a different Realm cannot count as a completed read for this visit.
+  if (!realmClaimReviewPage(initial.page, realmId)) return undefined;
   return { kind: 'ready', page: initial.page } satisfies RealmClaimReviewRead;
 }
 

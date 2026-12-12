@@ -21,6 +21,7 @@ const otherRole = '00000000-0000-8000-8000-000000000103';
 const otherActor = '00000000-0000-8000-8000-000000000104';
 export type RelationScenario =
   | 'ready'
+  | 'consent'
   | 'empty'
   | 'denied'
   | 'invalid'
@@ -52,7 +53,9 @@ function exactDescriptor(release: Release, typeId: string, digest: string): Rela
 export function relationFixture(scenario: RelationScenario = 'ready', locale = 'en') {
   const release = definitions.release as unknown as Release;
   const publicRead = structuredClone(recording) as unknown as SubjectRead;
-  publicRead.subject.type = 'schema:Movie';
+  publicRead.subject.type =
+    scenario === 'consent' ? 'schema:Person' : scenario === 'unresolved' ? 'schema:Book' : 'schema:Movie';
+  if (scenario === 'consent') publicRead.subject.labels = { en: 'Mira Sato', ja: '佐藤ミラ' };
   publicRead.subject.context = candidateContext;
   let descriptor = exactDescriptor(release, publicRead.subject.type, publicRead.subject.release);
   let descriptorAvailable = true;
@@ -82,10 +85,9 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
     original.qualifiers = [snak('schema:sameAs', 'https://example.org/people/original', 'url')];
     // Use an actually released relation that admits sameAs for this unresolved source record.
     original.property.id = 'schema:author';
-    publicRead.subject.type = 'schema:Book';
   }
   publicRead.subject.statements[relationProperty] =
-    scenario === 'empty' || scenario === 'unresolved' ? [] : [original, sibling, neighbor];
+    scenario === 'empty' || scenario === 'unresolved' || scenario === 'consent' ? [] : [original, sibling, neighbor];
   if (scenario === 'unresolved') publicRead.subject.statements['schema:author'] = [original];
   for (const [target, label, type] of [
     [relationActor, 'Aoi Yuki', 'schema:Person'],
@@ -106,7 +108,7 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
     rank: null,
     statement: { ...structuredClone(original), id: '00000000-0000-8000-8000-000000000301' },
   };
-  const candidates = scenario === 'empty' ? [] : [candidate];
+  const candidates = scenario === 'empty' || scenario === 'consent' ? [] : [candidate];
   let adoptionHead = 7;
   let revision = 2;
   let adopted = false;

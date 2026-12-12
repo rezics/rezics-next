@@ -656,12 +656,15 @@ export async function loadEditableCollectionPage(
     })),
     ...(canonical
       ? {
-          filteredMembers: canonical.members.map((member, index) => ({
-            subject: subjectOf(member.subject as Parameters<typeof subjectOf>[0]),
-            subjectId: member.subjectId,
-            viewerRowKey: String(index),
-            ...(member.subject && member.facts !== undefined ? { facts: member.facts } : {}),
-          })),
+          // Preserve the native row keys for viewer facts when a visitor cannot see every subject.
+          filteredMembers: canonical.members
+            .map((member, index) => ({
+              subject: subjectOf(member.subject as Parameters<typeof subjectOf>[0]),
+              subjectId: member.subjectId,
+              viewerRowKey: String(index),
+              ...(member.subject && member.facts !== undefined ? { facts: member.facts } : {}),
+            }))
+            .filter((member) => owner || member.subject !== null),
         }
       : {}),
     ...(viewerFacts ? { viewerFacts } : {}),
