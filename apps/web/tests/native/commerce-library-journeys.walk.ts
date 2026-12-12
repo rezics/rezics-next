@@ -6,10 +6,11 @@
  *
  * Kernel /v1/definitions/active must return a digest, identity-epoch topology
  * remaining must be zero, then an importer fence and a subject write must
- * succeed, before seed. Leftover seed journals are retired first. A 404 or
- * sign-in mismatch is a page failure except anonymous private pages, which
- * must leave the member shell.
+ * succeed, before seed. Leftover seed journals are retired first. Verify
+ * private access after hydration, including anonymous sign-in and concealment.
  */
+import en from '../../messages/en.json';
+import { waitForSignedInAccountMenu } from '../support/account-menu.ts';
 import { registerWalkReader, signInWalkReader } from '../../scripts/walk-website-browser.ts';
 import { readWalkShowcase, walkSeedEnvironment, waitForSeedIdentity } from '../../scripts/walk-showcase.ts';
 import { walkWebsiteIdentity } from '../../scripts/walk-website.ts';
@@ -188,80 +189,117 @@ function privatePath(path: string): boolean {
   );
 }
 
-function expandPath(path: string, identities: WalkIdentities): string | undefined {
-  if (path.includes(':id')) {
-    const id = path.startsWith('/offers/')
-      ? identities.offer?.id
-      : path.startsWith('/orders/')
-        ? identities.orderId
-        : path.startsWith('/collections/')
-          ? (identities.ownedCollectionId ?? identities.collectionId)
-          : path.startsWith('/library/progress/')
-            ? identities.sessionId
-            : path.startsWith('/logs/')
-              ? identities.publishedLogId
-              : path.startsWith('/creator/statements/')
-                ? undefined
-                : identities.workId;
-    if (!id) return undefined;
-    return path.replace(':id', id);
-  }
-  return path;
-}
-
-async function openPage(
-  page: Page,
-  stack: Stack,
-  path: string,
-): Promise<{ url: string; status: number | null; main: boolean; title: string; heading: string }> {
-  const href = `${stack.web}${localize(path)}`;
-  const response = await page.goto(href, { waitUntil: 'domcontentloaded', timeout: 120_000 });
-  await page
-    .locator('main')
-    .waitFor({ state: 'visible', timeout: 120_000 })
-    .catch(() => undefined);
-  const heading = (
-    (await page
-      .locator('main h1, main h2')
-      .first()
-      .textContent()
-      .catch(() => '')) ?? ''
-  ).trim();
-  return {
-    url: page.url(),
-    status: response?.status() ?? null,
-    main: (await page.locator('main').count()) > 0,
-    title: await page.title(),
-    heading,
+function expandPath(path: string, identities: WalkIdentities): string {
+  const ids: Record<string, string | undefined> = {
+    '/offers/:id': identities.offer?.id,
+    '/orders/:id': identities.orderId,
+    '/collections/:id': identities.ownedCollectionId ?? identities.collectionId,
+    '/library/progress/:id': identities.sessionId,
+    '/logs/:id': identities.publishedLogId,
   };
+  const id = ids[path];
+  return id ? path.replace(':id', id) : path;
 }
 
-function pageMismatch(
-  opened: { url: string; status: number | null; main: boolean; title: string; heading: string },
-  path: string,
-  viewer: Viewer,
-  stack: Stack,
-): string | undefined {
-  const url = new URL(opened.url);
-  const expected = localize(path).split('?')[0]!;
-  const missing = /not found|404/i.test(`${opened.title} ${opened.heading}`);
+class VisitFailure extends Error {}
+
+async function openPage(page: Page, stack: Stack, path: string, viewer: Viewer, identities: WalkIdentities) {
+  const expected = localize(path);
+  const response = await page.goto(stack.web + expected, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  const url = new URL(page.url());
+  // A sign-in redirect carries authorization parameters. Never record the query or fragment.
+  const status = response?.status();
+  const observed = { url: url.origin + url.pathname, status };
   if (viewer === 'anonymous' && privatePath(path)) {
-    const signedOut =
-      url.origin === stack.issuer ||
-      url.pathname.includes('/auth/sign-in') ||
-      opened.status === 401 ||
-      opened.status === 403;
-    if (signedOut) return undefined;
-    return `anonymous reached ${opened.status} ${opened.url}`;
+    if (
+      (url.origin === stack.issuer && url.pathname === '/login' && status === 200) ||
+      (url.origin === stack.web && (url.pathname === '/auth/sign-in' || status === 401 || status === 403))
+    )
+      return { ...observed, access: 'signed out' };
+    throw new VisitFailure(`anonymous reached ${status} ${observed.url}`);
   }
-  if (opened.status === 404 || (opened.status !== null && opened.status >= 400))
-    return `HTTP ${opened.status} ${opened.url}`;
-  if (url.origin !== stack.web) return `left web origin: ${opened.url}`;
-  if (url.origin === stack.issuer || url.pathname.includes('/auth/sign-in')) return `sign-in redirect ${opened.url}`;
-  if (!url.pathname.startsWith(expected)) return `path ${url.pathname} not ${expected}`;
-  if (!opened.main) return 'main landmark missing';
-  if (missing) return `missing page ${opened.title || opened.heading}`;
-  return undefined;
+  const samePath =
+    url.pathname === expected ||
+    url.pathname === expected + '/' ||
+    (path.startsWith('/subjects/') && url.pathname.startsWith(expected + '/'));
+  if (url.origin !== stack.web || !samePath) throw new VisitFailure(`unexpected destination ${observed.url}`);
+
+  // The public loader conceals a private Collection even from its owner. Only a
+  // fresh session read can recover it. A foreign order stays concealed throughout.
+  const collection = path === `/collections/${identities.ownedCollectionId}`;
+  const foreignOrder = viewer === 'other' && path === `/orders/${identities.orderId}`;
+  if (status !== 200 && !(status === 404 && (collection || foreignOrder)))
+    throw new VisitFailure(`HTTP ${status} ${observed.url}`);
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+  if (viewer !== 'anonymous') await waitForSignedInAccountMenu(page);
+  const main = page.locator('main');
+  await main.waitFor({ timeout: 120_000 });
+  if (foreignOrder || (collection && viewer !== 'owner')) {
+    await main.locator('[data-route-state="missing"]').waitFor();
+    const title = identities.ownedCollectionTitle;
+    if (collection && title && (await main.textContent())?.includes(title))
+      throw new VisitFailure('concealed Collection title disclosed');
+    if (foreignOrder && (await main.getByRole('link', { name: en.benefit_open_reader }).count()))
+      throw new VisitFailure('edition reader on concealed order');
+    return { ...observed, access: 'concealed' };
+  }
+  if (collection) {
+    if (!identities.ownedCollectionTitle) throw new VisitFailure('missing Collection title');
+    await main.getByRole('heading', { name: identities.ownedCollectionTitle, exact: true }).waitFor();
+  }
+  if (viewer === 'other' && path === `/entitlements/${identities.entitlementId}`) {
+    await main.getByRole('alert').getByText(en.entitlements_denied, { exact: true }).waitFor();
+    if (await main.getByRole('link', { name: en.benefit_open_reader }).count())
+      throw new VisitFailure('edition reader on denied entitlement');
+    return { ...observed, access: 'denied' };
+  }
+  if (path === '/orders' || path === '/entitlements') {
+    const id = path === '/orders' ? identities.orderId : identities.entitlementId;
+    const detail = main.locator(`a[href="${expected}/${id}"]`);
+    if (viewer === 'owner') await detail.first().waitFor();
+    else {
+      await main.getByText(path === '/orders' ? en.orders_empty : en.entitlements_empty, { exact: true }).waitFor();
+      if (await detail.count()) throw new VisitFailure('foreign buyer record disclosed');
+    }
+  }
+  const offer = identities.offer;
+  if (offer && (path === '/creator/offers' || path === '/creator/sales')) {
+    const offers = path === '/creator/offers';
+    const row = offers
+      ? main.locator(`a[href="/en/offers/${offer.id}"]`).first()
+      : main.getByRole('heading', { name: offer.body.title, exact: true });
+    if (viewer === 'owner') await row.waitFor();
+    else {
+      // Sales report partial projection coverage even when no rows are visible.
+      const notice = offers ? en.creator_offers_empty : en.creator_sales_preparing;
+      const denied = offers ? en.creator_offers_denied : en.creator_sales_denied;
+      await main.getByText(notice, { exact: true }).or(main.getByText(denied, { exact: true })).waitFor();
+      if (await row.count()) throw new VisitFailure('foreign seller record disclosed');
+    }
+  }
+  if (offer && path === `/offers/${offer.id}`) {
+    await main.getByRole('heading', { name: offer.body.title, exact: true }).waitFor();
+    if ((await main.textContent())?.includes(offer.text)) throw new VisitFailure('protected body on public offer');
+  }
+  const heading = await main.locator('h1, h2').first().innerText();
+  if (await main.locator('[data-route-state]').count()) throw new VisitFailure('route recovery instead of page');
+  return { ...observed, heading, title: await page.title() };
+}
+
+async function visitEdition(page: Page, stack: Stack, path: string, offer: NonNullable<WalkIdentities['offer']>) {
+  const readerPath = localize(`/editions/${offer.body.contentEditionId}`);
+  const open = page.getByRole('link', { name: en.benefit_open_reader, exact: true });
+  if ((await open.getAttribute('href')) !== readerPath) throw new VisitFailure('wrong edition reader');
+  await open.click();
+  await page.waitForURL(stack.web + readerPath);
+  await page.locator('main').getByText(offer.text, { exact: true }).waitFor();
+  const name = path.startsWith('/orders/') ? en.content_edition_return_order : en.content_edition_return_entitlement;
+  const back = page.getByRole('link', { name, exact: true }).first();
+  if ((await back.getAttribute('href')) !== localize(path)) throw new VisitFailure('wrong buyer return');
+  await back.click();
+  await page.waitForURL(stack.web + localize(path));
+  await open.waitFor();
+  return { readerPath, returnedTo: localize(path) };
 }
 
 function failSetup(
@@ -314,7 +352,7 @@ async function seedCatalog(stack: Stack, env: Record<string, string>): Promise<v
 
 async function reviewJourneyPages(
   spec: (typeof FIRST_PUBLIC_JOURNEYS)[number],
-  native: Pick<JourneyWalkRow, 'pages'>,
+  templates: readonly string[],
   identities: WalkIdentities,
   stack: Stack,
   viewers: Record<Viewer, BrowserContext>,
@@ -323,67 +361,48 @@ async function reviewJourneyPages(
   failure?: JourneyWalkRow['firstDiffering'];
 }> {
   const pages: { path: string; viewer: Viewer; observed: unknown }[] = [];
-  const templates = native.pages.length ? native.pages : spec.pages;
-  const roles: Viewer[] = spec.personas.includes('anonymous')
-    ? ['owner', 'anonymous']
-    : spec.personas.includes('other')
-      ? ['owner', 'other']
-      : ['owner'];
-  for (const viewer of roles) {
+  const visits: { viewer: Viewer; phone?: boolean }[] = [];
+  for (const viewer of spec.personas) {
+    if (viewer === 'owner' || viewer === 'other' || viewer === 'anonymous') visits.push({ viewer });
+  }
+  if (spec.id === 'everything-and-filters' || spec.id === 'offer-management')
+    visits.push({ viewer: 'owner', phone: true });
+  for (const { viewer, phone } of visits) {
     const page = await viewers[viewer].newPage();
+    let command = `served page as ${viewer}`;
     try {
-      for (const template of templates) {
+      if (phone) await page.setViewportSize({ width: 390, height: 844 });
+      for (const template of phone ? templates.slice(0, 1) : templates) {
         const path = expandPath(template, identities);
-        if (!path) continue;
-        const opened = await openPage(page, stack, path);
-        pages.push({ path, viewer, observed: opened });
-        const mismatch = pageMismatch(opened, path, viewer, stack);
-        if (mismatch) {
-          return {
-            pages,
-            failure: {
-              command: `GET ${localize(path)} as ${viewer}`,
-              expected: 'intended served page',
-              observed: mismatch,
-            },
-          };
+        const visit = { path: phone ? `${path}#phone-390` : path, viewer };
+        command = `GET ${localize(visit.path)} as ${viewer}`;
+        if (path.includes(':id')) throw new VisitFailure('missing native identity');
+        const observed = await openPage(page, stack, path, viewer, identities);
+        pages.push({ ...visit, observed });
+        if (
+          spec.id === 'owned-use' &&
+          viewer === 'owner' &&
+          (path === `/orders/${identities.orderId}` || path === `/entitlements/${identities.entitlementId}`)
+        ) {
+          command = `open edition and return to ${localize(path)}`;
+          if (!identities.offer) throw new VisitFailure('missing purchased edition');
+          const reader = await visitEdition(page, stack, path, identities.offer);
+          pages.push({ path: reader.readerPath, viewer, observed: reader });
         }
       }
     } catch (error) {
+      // Playwright errors can include a protected text locator or a full authorization URL.
       return {
         pages,
         failure: {
-          command: `served page as ${viewer}`,
-          expected: 'page opens',
-          observed: error instanceof Error ? error.message : String(error),
+          command,
+          expected: 'intended served page and viewer access',
+          observed:
+            error instanceof VisitFailure ? error.message : error instanceof Error ? error.name : 'visit failed',
         },
       };
     } finally {
       await page.close();
-    }
-  }
-  if (spec.id === 'everything-and-filters' || spec.id === 'offer-management') {
-    const phonePage = await viewers.owner.newPage();
-    try {
-      await phonePage.setViewportSize({ width: 390, height: 844 });
-      const path = expandPath(templates[0] ?? spec.pages[0]!, identities);
-      if (path) {
-        const opened = await openPage(phonePage, stack, path);
-        pages.push({ path: `${path}#phone-390`, viewer: 'owner', observed: opened });
-        const mismatch = pageMismatch(opened, path, 'owner', stack);
-        if (mismatch) {
-          return {
-            pages,
-            failure: {
-              command: `GET ${localize(path)} phone-390`,
-              expected: 'intended served page',
-              observed: mismatch,
-            },
-          };
-        }
-      }
-    } finally {
-      await phonePage.close();
     }
   }
   return { pages };
@@ -431,9 +450,11 @@ async function main() {
         ...(showcase.offerId ? [`/offers/${showcase.offerId}`] : []),
       ];
       for (const path of publicPaths) {
-        const opened = await openPage(anonymousPage, stack, path);
-        const mismatch = pageMismatch(opened, path, 'anonymous', stack);
-        if (mismatch) throw new Error(`anonymous ${path}: ${mismatch}`);
+        try {
+          await openPage(anonymousPage, stack, path, 'anonymous', identities);
+        } catch (error) {
+          throw new Error(`anonymous ${path}: ${error instanceof VisitFailure ? error.message : 'visit failed'}`);
+        }
       }
     } finally {
       await anonymousPage.close();
@@ -491,13 +512,13 @@ async function main() {
       const owner = buyer ? buyerVisit : sellerJourneys.has(spec.id) ? sellerVisit : libraryVisit;
       const lifecycle = spec.id === 'financial-lifecycle';
       const other = lifecycle ? sellerVisit : buyer ? libraryVisit : buyerVisit;
-      const review = (pages: string[]) =>
-        reviewJourneyPages(spec, { pages }, identities, stack, {
+      const review = (pages: readonly string[]) =>
+        reviewJourneyPages(spec, pages, identities, stack, {
           owner: owner.context,
           other: other.context,
           anonymous: anonymousContext,
         });
-      const living = lifecycle ? await review([...spec.pages]) : undefined;
+      const living = lifecycle ? await review(spec.pages) : undefined;
       const native = await runJourney(
         { kernel, revision, owner: owner.identity, other: other.identity, identities },
         spec.id,
