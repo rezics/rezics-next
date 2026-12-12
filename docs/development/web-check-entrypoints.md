@@ -192,7 +192,6 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/agent-handle-forwarding.test.ts`             | 33, 66, 88                                              | vite-dev-preview                   |
 | `apps/web/tests/anonymous-reads.test.ts`                     | 64, 129, 173, 207                                       | vite-dev-preview                   |
 | `apps/web/tests/auth-binding.host.test.ts`                   | 50, 133                                                 | inspect                            |
-| `apps/web/tests/bottom-sheets.test.ts`                       | 54, 120, 139, 174                                       | vite-dev-preview                   |
 | `apps/web/tests/check-fresh.host.test.ts`                    | 12, 25                                                  | inspect                            |
 | `apps/web/tests/checkout-cost.test.ts`                       | 129, 280, 295                                           | vite-dev-preview                   |
 | `apps/web/tests/checkout.test.ts`                            | 234, 354, 374, 443                                      | vite-dev-preview                   |
