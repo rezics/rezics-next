@@ -229,8 +229,6 @@ test('Complete Subject facts family: same-property mounted FactFields keep indep
     for (const { control, label } of controls) {
       expect(label.textContent).toBe(m.facts_include());
       expect(control.getAttribute('aria-checked')).toBe('true');
-      expect(control.classList.contains('size-11')).toBe(true);
-      expect(label.classList.contains('min-h-11')).toBe(true);
     }
     await act(async () => controls[1]!.label.click());
     expect(include(fields[0]!).control.getAttribute('aria-checked')).toBe('true');

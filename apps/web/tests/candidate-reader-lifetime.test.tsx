@@ -1,8 +1,10 @@
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, createContext, useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { pickText } from '@rezics/composition';
 import { createKernelClient } from '@rezics/client';
 import type { CandidateCommand, CandidateRead, CandidateResult } from '../src/subject/candidates';
 import * as start from '../.storybook/react-start';
@@ -181,6 +183,12 @@ async function mounted(path = '/', initialSession?: Promise<ReturnType<typeof si
     navigator: window.navigator,
     scrollTo: window.scrollTo.bind(window),
     HTMLElement: window.HTMLElement,
+    HTMLInputElement: window.HTMLInputElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    DocumentFragment: window.DocumentFragment,
+    ResizeObserver: window.ResizeObserver,
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     Element: window.Element,
     Node: window.Node,
     MutationObserver: window.MutationObserver,
@@ -234,12 +242,9 @@ async function mounted(path = '/', initialSession?: Promise<ReturnType<typeof si
     });
   };
   const field = async (property: string) => {
-    await act(async () => {
-      const select = host.querySelector('#candidate-field')! as InstanceType<typeof window.HTMLSelectElement>;
-      expect(select).not.toBeNull();
-      select.value = property;
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    const fields = recorded.release.properties;
+    const label = pickText(fields[property as keyof typeof fields].labels, 'en').text;
+    await chooseSelect(host.querySelector('#candidate-field'), label);
   };
   const update = async (
     observed: ReturnType<typeof signedIn> | { state: 'signed-out' | 'unavailable'; subject: null; csrfToken: null },
@@ -601,11 +606,7 @@ test('original-reader candidate admission, late replies, queued ABA, exact retri
     );
     await ui.click(m.candidate_entry());
     await ui.until(() => !!ui.host.querySelector('#context-mode'));
-    await act(async () => {
-      const mode = ui.host.querySelector('#context-mode')! as InstanceType<typeof ui.window.HTMLSelectElement>;
-      mode.value = 'suppress';
-      mode.dispatchEvent(new ui.window.Event('change', { bubbles: true }));
-    });
+    await chooseSelect(ui.host.querySelector('#context-mode'), m.context_suppress());
     await ui.click(m.context_adopt());
     const contextLost = delay('confirm');
     await ui.click(m.context_adopt());

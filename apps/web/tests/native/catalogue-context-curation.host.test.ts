@@ -1,3 +1,5 @@
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Page } from 'playwright';
 import {
@@ -58,6 +60,20 @@ async function openReview(page: Page, subject: CatalogueContextSubject, search: 
   await page.locator('[data-context-comparison]').waitFor({ state: 'visible', timeout: 60_000 });
 }
 
+function deniedReload(page: Page) {
+  return page
+    .getByRole('status')
+    .filter({ hasText: m.candidate_action_denied() })
+    .getByRole('button', { name: m.candidate_reload() });
+}
+
+async function reloadContext(page: Page) {
+  const review = page.getByRole('region', { name: m.candidate_title(), exact: true });
+  await review.getByRole('button', { name: m.candidate_reload(), exact: true }).click();
+  await review.getByText(m.candidate_loading(), { exact: true }).waitFor({ state: 'hidden' });
+  await review.locator('[data-context-comparison]').waitFor({ state: 'visible', timeout: 60_000 });
+}
+
 async function confirmNamed(page: Page, name: string): Promise<void> {
   const region = await openConfirmation(page, name);
   await region.getByRole('button', { name, exact: true }).click();
@@ -65,24 +81,20 @@ async function confirmNamed(page: Page, name: string): Promise<void> {
 
 async function openConfirmation(page: Page, name: string) {
   await page.getByRole('button', { name, exact: true }).first().click();
-  const region = page.locator('section').filter({ has: page.getByRole('heading', { name: `Confirm: ${name}` }) });
+  const region = page.getByRole('region', {
+    name: m.candidate_confirm_title({ action: name }),
+    exact: true,
+  });
   await region.waitFor({ state: 'visible' });
   return region;
 }
 
 async function applyMode(page: Page, mode: 'replace' | 'inherit' | 'suppress'): Promise<void> {
-  await page.getByLabel('Selection mode').selectOption(mode);
+  const modes = { replace: m.context_replace(), inherit: m.context_inherit(), suppress: m.context_suppress() };
+  await chooseBrowserSelect(page.getByLabel(m.context_mode()), modes[mode]);
   await confirmNamed(page, 'Apply to this Context');
-  await page
-    .getByText(
-      'Context selection saved. Reload to review the current reading. This does not publish the whole Context.',
-      {
-        exact: true,
-      },
-    )
-    .waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: 'Reload current values', exact: true }).click();
-  await page.locator('[data-context-comparison]').waitFor({ state: 'visible', timeout: 60_000 });
+  await page.getByText(m.context_saved(), { exact: true }).waitFor();
+  await reloadContext(page);
 }
 
 function values(read: SubjectRead, property: string): unknown[] {
@@ -95,9 +107,7 @@ test('community Context review compares Global independently and replace inherit
   const page = await alice.context.newPage();
   const before = stack.kernelRequests().length;
   await openReview(page, journey, `context=${journey.contextId}&property=schema:inLanguage`);
-  await page
-    .getByText('This slot inherits Global values, subject to this Context’s decisions.', { exact: true })
-    .waitFor();
+  await page.getByText(m.context_inherited(), { exact: true }).waitFor();
   await page.getByText('Current public Global values', { exact: true }).waitFor();
   await page.getByText('Community Context', { exact: true }).waitFor();
   await page.locator('[data-context-comparison]').getByText('ja', { exact: true }).first().waitFor();
@@ -111,28 +121,23 @@ test('community Context review compares Global independently and replace inherit
 
   await page.getByRole('button', { name: 'Review suggestion', exact: true }).click();
   await confirmNamed(page, 'Accept suggestion');
-  await page
-    .getByText('Suggestion accepted in this Context. Selection remains a separate decision.', { exact: true })
-    .waitFor();
+  await page.getByText(m.context_accepted(), { exact: true }).waitFor();
   const accepted = (await liveRequests(before)).filter(
     (request) => request.method === 'POST' && request.url.includes(':accept'),
   );
   expect(accepted).toHaveLength(1);
   expect(accepted[0]!.url).toContain(journey.languageCandidate);
 
-  await page.getByRole('button', { name: 'Reload current values', exact: true }).click();
-  await page.locator('[data-candidate-draft]').waitFor({ state: 'visible' });
+  await reloadContext(page);
   await page.locator('#include-' + journey.languageCandidate).waitFor({ state: 'visible' });
   await page.locator(`#include-${journey.languageCandidate}`).click();
   await applyMode(page, 'replace');
-  await page.getByText('This slot uses its own replacement selection.', { exact: true }).waitFor();
+  await page.getByText(m.context_replaced(), { exact: true }).waitFor();
 
   await applyMode(page, 'inherit');
-  await page
-    .getByText('This slot inherits Global values, subject to this Context’s decisions.', { exact: true })
-    .waitFor();
+  await page.getByText(m.context_inherited(), { exact: true }).waitFor();
   await applyMode(page, 'suppress');
-  await page.getByText('This slot suppresses inherited values.', { exact: true }).waitFor();
+  await page.getByText(m.context_suppressed(), { exact: true }).waitFor();
 
   const global = await kernelJson<SubjectRead>(`/v1/subjects/${journey.id}`);
   expect(global.subject.context).toBe('00000000-0000-8000-8000-000000000000');
@@ -146,14 +151,7 @@ test('community Context review compares Global independently and replace inherit
 
   const slotStart = stack.kernelRequests().length;
   await openReview(page, journey, `context=${journey.contextId}&property=schema:author&target=${journey.authorId}`);
-  await page
-    .getByText(
-      'Relation resolution describes the whole field. These values show only the addressed slot’s disclosed preview.',
-      {
-        exact: true,
-      },
-    )
-    .waitFor();
+  await page.getByText(m.context_relation_resolution(), { exact: true }).waitFor();
   const candidateReads = (await liveRequests(slotStart)).filter(
     (request) => request.method === 'GET' && request.url.includes('/candidates'),
   );
@@ -180,7 +178,7 @@ test('stale comparison keeps draft and mode; uncertain confirmation preserves th
   const alice = await auth.signIn('alice');
   const page = await alice.context.newPage();
   await openReview(page, seams, `context=${seams.contextId}&property=schema:inLanguage`);
-  await page.getByLabel('Selection mode').selectOption('suppress');
+  await chooseBrowserSelect(page.getByLabel(m.context_mode()), m.context_suppress());
   const competition = await kernelJson<{ adoption: { head: number } | null }>(
     `/v1/subjects/${seams.id}/candidates?context=${seams.contextId}&property=schema:inLanguage&limit=20`,
     'alice',
@@ -203,23 +201,13 @@ test('stale comparison keeps draft and mode; uncertain confirmation preserves th
   );
   expect(concurrent.status).toBe(200);
   await confirmNamed(page, 'Apply to this Context');
-  await page
-    .getByText(
-      'The comparison changed. Your selection draft is preserved. Reload, compare again, then explicitly confirm a new request.',
-      {
-        exact: true,
-      },
-    )
-    .waitFor();
-  const stale = (await liveRequests(staleStart)).find(
-    (request) => request.method === 'POST' && request.url === adoptPath,
-  );
-  expect(stale?.failure?.status).toBe(409);
-  expect(JSON.parse(stale!.body!).expected_head).toBe(competition.adoption?.head ?? null);
-  expect(await page.getByLabel('Selection mode').inputValue()).toBe('suppress');
-  await page.getByRole('button', { name: 'Reload current values', exact: true }).click();
-  await page.locator('[data-candidate-draft]').waitFor({ state: 'visible' });
-  expect(await page.getByLabel('Selection mode').inputValue()).toBe('suppress');
+  await page.getByText(m.candidate_draft_stale(), { exact: true }).waitFor();
+  const stale = await liveRequests(staleStart);
+  expect(stale.some((request) => request.method === 'GET' && request.url.includes('/candidates'))).toBe(true);
+  expect(stale.filter((request) => request.method === 'POST' && request.url === adoptPath)).toHaveLength(0);
+  expect(await page.getByLabel(m.context_mode()).innerText()).toBe(m.context_suppress());
+  await reloadContext(page);
+  expect(await page.getByLabel(m.context_mode()).innerText()).toBe(m.context_suppress());
 
   const uncertainStart = stack.kernelRequests().length;
   await stack.injectKernelFailureOnce({
@@ -239,18 +227,17 @@ test('stale comparison keeps draft and mode; uncertain confirmation preserves th
   await confirmNamed(page, 'Apply to this Context');
   await page.getByRole('button', { name: 'Retry confirmation', exact: true }).waitFor({ state: 'visible' });
   await page.getByRole('button', { name: 'Retry confirmation', exact: true }).click();
-  await page
-    .getByText(
-      'Context selection saved. Reload to review the current reading. This does not publish the whole Context.',
-      {
-        exact: true,
-      },
-    )
-    .waitFor();
+  await page.getByText(m.context_saved(), { exact: true }).waitFor();
   const retries = (await liveRequests(uncertainStart)).filter(
     (request) => request.method === 'POST' && request.url === adoptPath,
   );
-  expect(retries.length).toBeGreaterThanOrEqual(2);
+  expect(retries).toHaveLength(2);
+  expect(JSON.parse(retries[0]!.body!)).toMatchObject({
+    mode: 'suppress',
+    context: seams.contextId,
+    property: 'schema:inLanguage',
+    selection: [],
+  });
   expect(retries[0]!.idempotencyKey).toBe(retries[1]!.idempotencyKey);
   expect(retries[0]!.idempotencyKey).toBeTruthy();
   expect(retries[0]!.body).toBe(retries[1]!.body);
@@ -274,13 +261,8 @@ test('stale comparison keeps draft and mode; uncertain confirmation preserves th
     }),
   });
   await openReview(bobPage, seams, `context=${seams.contextId}&property=schema:inLanguage`);
-  await bobPage
-    .getByText('Current review and selection permissions could not be confirmed. Affected actions are disabled.', {
-      exact: true,
-    })
-    .waitFor();
-  await bobPage.getByRole('button', { name: 'Reload current values', exact: true }).click();
-  await bobPage.locator('[data-context-comparison]').waitFor({ state: 'visible', timeout: 60_000 });
+  await bobPage.getByText(m.candidate_actions_unavailable(), { exact: true }).waitFor();
+  await reloadContext(bobPage);
   const actionRequests = (await liveRequests(actionStart)).filter(
     (request) => request.method === 'POST' && request.url.endsWith('/v1/viewerActions'),
   );
@@ -294,29 +276,27 @@ test('stale comparison keeps draft and mode; uncertain confirmation preserves th
   const acceptConfirmation = await openConfirmation(bobPage, 'Accept suggestion');
   await fixture!.revokeContext(fixture!.bobAccountId, seams.contextId, ['context:accept']);
   await acceptConfirmation.getByRole('button', { name: 'Accept suggestion', exact: true }).click();
-  await bobPage.getByText('You do not have permission for this operation.', { exact: true }).waitFor();
+  await deniedReload(bobPage).waitFor();
   const deniedAcceptance = (await liveRequests(actionStart)).filter(
     (request) => request.method === 'POST' && request.url.endsWith(':accept'),
   );
-  expect(deniedAcceptance.some((request) => request.failure?.status === 403)).toBe(true);
-  await bobPage.getByRole('button', { name: 'Reload current values', exact: true }).click();
-  await bobPage.locator('[data-context-comparison]').waitFor({ state: 'visible', timeout: 60_000 });
+  expect(deniedAcceptance).toHaveLength(0);
+  await reloadContext(bobPage);
   await bobPage.getByRole('button', { name: 'Review suggestion', exact: true }).click();
-  expect(await bobPage.getByRole('button', { name: 'Accept suggestion', exact: true }).isDisabled()).toBe(true);
+  expect(await bobPage.getByRole('button', { name: 'Accept suggestion', exact: true }).count()).toBe(0);
   expect(await bobPage.getByRole('button', { name: 'Apply to this Context', exact: true }).isDisabled()).toBe(false);
 
-  await bobPage.getByLabel('Selection mode').selectOption('suppress');
+  await chooseBrowserSelect(bobPage.getByLabel(m.context_mode()), m.context_suppress());
   const adoptionConfirmation = await openConfirmation(bobPage, 'Apply to this Context');
   await fixture!.revokeContext(fixture!.bobAccountId, seams.contextId, ['context:adopt']);
   await adoptionConfirmation.getByRole('button', { name: 'Apply to this Context', exact: true }).click();
-  await bobPage.getByText('You do not have permission for this operation.', { exact: true }).waitFor();
+  await deniedReload(bobPage).waitFor();
   const deniedAdoption = (await liveRequests(actionStart)).filter(
     (request) => request.method === 'POST' && request.url === adoptPath,
   );
-  expect(deniedAdoption.some((request) => request.failure?.status === 403)).toBe(true);
-  await bobPage.getByRole('button', { name: 'Reload current values', exact: true }).click();
-  await bobPage.locator('[data-context-comparison]').waitFor({ state: 'visible', timeout: 60_000 });
-  expect(await bobPage.getByRole('button', { name: 'Apply to this Context', exact: true }).isDisabled()).toBe(true);
+  expect(deniedAdoption).toHaveLength(0);
+  await reloadContext(bobPage);
+  expect(await bobPage.getByRole('button', { name: 'Apply to this Context', exact: true }).count()).toBe(0);
   const global = await kernelJson<SubjectRead>(`/v1/subjects/${seams.id}`);
   expect(values(global, 'schema:inLanguage')).toEqual(['ja']);
   await page.close();

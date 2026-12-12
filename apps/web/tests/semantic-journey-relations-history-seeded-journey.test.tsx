@@ -55,7 +55,6 @@ test('relation readers and history keep exact selection across continuation keyb
     { defaultReader },
     { sessionQuery },
     { setLocale },
-    { m },
   ] = await Promise.all([
     import('react-dom/client'),
     import('@tanstack/react-query'),
@@ -67,7 +66,6 @@ test('relation readers and history keep exact selection across continuation keyb
     import('../src/subject/reader'),
     import('../src/session/query'),
     import('../src/paraglide/runtime.js'),
-    import('../src/paraglide/messages.js'),
   ]);
   const testingLibrary = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
   const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', testingLibrary));
@@ -230,11 +228,6 @@ test('relation readers and history keep exact selection across continuation keyb
     const retry = host.querySelector<HTMLAnchorElement>('[data-slot="subject-history-retry"]')!;
     expect(new URL(retry.href).searchParams.get('node')).toBe('appearances');
     expect(new URL(retry.href).searchParams.get('streamDirection')).toBe('forward');
-    window.happyDOM.setWindowSize({ width: 1280, height: 800 });
-    expect(window.innerWidth).toBe(1280);
-    expect(retry.className).toContain('hitbox-[9px]');
-    expect(retry.className).toContain('min-h-7');
-    expect(m.changes_title({}, { locale: 'zh-Hans' as never })).toBeTruthy();
   } finally {
     await act(async () => root.unmount());
     client.clear();

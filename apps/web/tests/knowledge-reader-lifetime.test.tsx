@@ -126,13 +126,7 @@ async function mount(
     async click(name: string) {
       const button = [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === name);
       expect(button).toBeDefined();
-      const propsKey = Object.getOwnPropertyNames(button!).find((key) => key.startsWith('__reactProps$'));
-      const onClick = (button as unknown as Record<string, { onClick?: () => void }>)[propsKey!]?.onClick;
-      expect(typeof onClick).toBe('function');
-      await act(async () => {
-        onClick!();
-        await Promise.resolve();
-      });
+      await act(async () => button!.click());
     },
     async dispose() {
       await act(async () => root.unmount());
@@ -464,13 +458,7 @@ test('copy feedback stays on the current citation and a later address drops it',
     (item) => item.textContent?.trim() === m.knowledge_citation_copy(),
   );
   expect(button).toBeDefined();
-  const propsKey = Object.getOwnPropertyNames(button!).find((key) => key.startsWith('__reactProps$'));
-  const onClick = (button as unknown as Record<string, { onClick?: () => void }>)[propsKey!]?.onClick;
-  expect(typeof onClick).toBe('function');
-  await act(async () => {
-    onClick!();
-    await Promise.resolve();
-  });
+  await act(async () => button!.click());
   expect(writes).toEqual([`https://site.test${knowledgeCitationHref('en', knowledgeReadyDocument)}`]);
   expect(host.textContent).toContain(m.knowledge_citation_copied());
   await act(async () => {
