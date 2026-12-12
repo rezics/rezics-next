@@ -83,8 +83,10 @@ page seeks by route, discussion policy, descending creation time and thread ID. 
 `includePublicReplies=1` on that discussion read. The optional projection receives only the visible
 window. One [public activity batch](../../../../../services/kernel/src/content/README.md#installed-conversation-activity-batch)
 selects and confirms its eligible openings. The producer can retain the opening publication time at zero.
-The consumer verifies public disclosure, rechecks the current reader and opening sources and confirms
-the publication policy. It returns only `threadId` and `none`, `present` or `unavailable` for each row.
+The [consumer](../../../../../services/kernel/src/content/board-public-replies.ts) checks up to two recent
+candidates per thread in a single batch. A positive observation needs an anonymously readable reply and
+parent chain. A missing witness leaves the status unavailable. The page rechecks reader and public opening
+disclosure and confirms publication policy. It returns only `threadId` and `none`, `present` or `unavailable` for each row.
 Web discards out-of-period IDs, treats a conflict with question evidence as unconfirmed and never uses a
 missing reply status as a count. There is no refill, per-item activity read, new index, event store or
 background work. Web projects at most 56 complete days and keeps

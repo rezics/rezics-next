@@ -47,4 +47,7 @@ Realm directory. The panel derives no totals or combined cursor.
 
 Refresh replaces the selected windows. A failed source retains its numbered slot and loses its previous title,
 links and openings. Retry requests just that source and keeps other successful pages in place. If the reader
-envelope is unavailable or mismatched the panel retires all selected results.
+envelope is refused or mismatched the panel retires all selected results. A transport failure on a
+single retry clears only that source. A change to a title or follow invalidates a previous list preview,
+including a late response from a concurrent open. A retry after an uncertain write retains the original
+intent and key through temporary unavailability. Loss of reader admission clears the entire visit.
