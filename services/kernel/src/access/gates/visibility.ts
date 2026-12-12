@@ -129,7 +129,7 @@ async function discover(input: DiscoveryInput): Promise<readonly ExposureOperati
   for (const operation of operations) {
     if (operation.exposure.kind !== 'gate') continue;
     const group = operation.exposure.group;
-    if (!scopedActions.has(group) && exposureClientScope(input.viewer, group, operation.action))
+    if (!scopedActions.has(group) && exposureClientScope(input.viewer, group, operation.action, operation.operationId))
       scopedActions.set(group, operation.action);
   }
   const at = input.clock();
@@ -181,7 +181,7 @@ async function discover(input: DiscoveryInput): Promise<readonly ExposureOperati
       exposure: operation.exposure,
       open: group !== undefined && open.has(group),
       actor: input.viewer.kind,
-      clientScope: exposureClientScope(input.viewer, group, operation.action),
+      clientScope: exposureClientScope(input.viewer, group, operation.action, operation.operationId),
       gateAuthority: group !== undefined && held.has(group),
     }).allowed;
   });

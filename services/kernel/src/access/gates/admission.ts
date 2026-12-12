@@ -27,9 +27,14 @@ export async function admitAnonymousGroups(pool: Pool, groups: readonly string[]
   if (!(await areExposureGroupsOpen(pool, groups, at, deadline))) throw new PlatformClosedError();
 }
 
-export function exposureClientScope(actor: Actor, group: string | undefined, action: string): boolean {
+export function exposureClientScope(
+  actor: Actor,
+  group: string | undefined,
+  action: string,
+  operationId?: string,
+): boolean {
   if (actor.kind !== 'account' || !actor.scopes.includes(action)) return false;
-  if (group === 'application_data') return applicationDataClient(actor, action);
+  if (group === 'application_data') return applicationDataClient(actor, action, operationId);
   if (group === KNOWLEDGE_COLLABORATION_GATE && action === 'knowledge_notebook:revise')
     return actor.scopes.includes('knowledge_notebook:read');
   return true;

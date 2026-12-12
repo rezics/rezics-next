@@ -7,7 +7,19 @@ import {
   isLauncherPreferences,
   launcherShortcuts,
 } from '../../src/application-data/contract.ts';
+import { applicationDataClient, atlasAccess, launcherAccess } from '../../src/application-data/access.ts';
 import { isGameSaveKey, isGameSaveValue } from '../../src/application-data/game-saves.ts';
+
+test('application discovery also honors the product when the launcher and website share scopes', () => {
+  const website = { clientId: atlasAccess.clientId, requestedBy: null };
+  const device = { clientId: launcherAccess.clientId, requestedBy: null };
+  expect(applicationDataClient(website, 'app_data:read', 'application_data.atlas_read')).toBe(true);
+  expect(applicationDataClient(website, 'app_data:read', 'application_data.list')).toBe(false);
+  expect(applicationDataClient(website, 'game_save:write', 'game_save.write')).toBe(true);
+  expect(applicationDataClient(device, 'game_save:write', 'game_save.write')).toBe(false);
+  expect(applicationDataClient(device, 'app_data:write', 'application_data.atlas_write')).toBe(false);
+  expect(applicationDataClient(device, 'app_data:write', 'application_data.clear')).toBe(true);
+});
 
 test('browser games use lowercase keys and distinct, case-sensitive names within one decoded budget', () => {
   const game = 'c592ab51-b5a0-8f31-8b3e-6d067330307b';
@@ -24,7 +36,10 @@ test('browser games use lowercase keys and distinct, case-sensitive names within
   expect(isGameSaveValue({ slots: [full, { ...slot, data: 'AA==' }] })).toBe(false);
   expect(
     isGameSaveValue({
-      slots: [{ ...full, data: 'AAAA'.repeat(32767) + '/w==' }, { ...slot, data: '//8=' }],
+      slots: [
+        { ...full, data: 'AAAA'.repeat(32767) + '/w==' },
+        { ...slot, data: '//8=' },
+      ],
     }),
   ).toBe(true);
   for (const value of [
