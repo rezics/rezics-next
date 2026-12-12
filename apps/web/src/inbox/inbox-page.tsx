@@ -118,8 +118,14 @@ function unreadNoticeFocus(intent: InboxPageIntent, event: MouseEvent<HTMLButton
   };
 }
 
-function kindLabel(item: ResolvedInboxPage['items'][number]) {
-  return inboxKindLabel(item);
+function supplementalKind(item: ResolvedInboxPage['items'][number], title: string) {
+  const label = inboxKindLabel(item);
+  if (item.kind === 'geo_subscription' || label === title) return null;
+  if (!item.watch && !item.reportId) {
+    if (item.kind === 'reply' && title === m.inbox_notice_reply_summary()) return null;
+    if (item.kind === 'mention' && title === m.inbox_notice_mention_summary()) return null;
+  }
+  return label;
 }
 
 function mutableConversation(item: ResolvedInboxPage['items'][number]): string | null {
@@ -152,7 +158,6 @@ export function InboxRows({
   page,
   content,
   groupConversations = false,
-  onLoadMore,
   loading = false,
   onMarkSeen,
   onRetrySeen,
@@ -174,7 +179,6 @@ export function InboxRows({
   page: Pick<ResolvedInboxPage, 'items' | 'next'>;
   content: InboxContentPort;
   groupConversations?: boolean;
-  onLoadMore?: () => void;
   loading?: boolean;
   onMarkSeen?: (noticeId: string, event: MouseEvent<HTMLButtonElement>) => void;
   onRetrySeen?: (event: MouseEvent<HTMLButtonElement>) => void;
@@ -257,10 +261,10 @@ export function InboxRows({
             },
             content.initials,
           );
-          const kind = kindLabel(item);
           const text = hiddenLegacyItem
             ? m.inbox_unavailable_item()
             : (inboxNoticeSummary(item) ?? item.text ?? m.inbox_unavailable_item());
+          const kind = supplementalKind(item, text);
           const reason =
             hasComposedDisclosure || item.threadId || item.watch ? inboxNoticeReason(item, !!href) : undefined;
           const readState = item.unread ? m.inbox_notice_unread() : m.inbox_notice_read();
@@ -320,8 +324,12 @@ export function InboxRows({
                       className="min-w-0 wrap-anywhere"
                     >
                       <bdi className="font-medium text-foreground">{actor.label}</bdi>
-                      <span aria-hidden="true"> · </span>
-                      <span>{kind}</span>
+                      {kind ? (
+                        <>
+                          <span aria-hidden="true"> · </span>
+                          <span>{kind}</span>
+                        </>
+                      ) : null}
                     </span>
                     <span aria-hidden="true">
                       <RelativeTime value={item.createdAt} locale={locale} timeZone="UTC" />
@@ -421,16 +429,6 @@ export function InboxRows({
         <span role="status" aria-atomic="true" className="sr-only">
           {endMessage}
         </span>
-      ) : null}
-      {page.next && onLoadMore ? (
-        <Button
-          variant="outline"
-          className="mt-5 h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
-          onClick={onLoadMore}
-          disabled={loading}
-        >
-          {m.inbox_load_more()}
-        </Button>
       ) : null}
     </>
   );
