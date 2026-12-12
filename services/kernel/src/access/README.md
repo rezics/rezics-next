@@ -402,6 +402,12 @@ and inspection require both read and revise, a live opening, and the original au
 same private checks across at most 100 catalogue IDs on the author's route. Generic grant management omits
 these resources, including after publication. Media reservation also requires the media creation scope.
 
+One catalogue operation may act on a Post or an original Book. Its public route can name the second
+resource and its existing action in `x-alternate-resource-actions`. Viewer advice checks that the action
+already admits that resource type and shares the primary route's authentication requirements. It then
+evaluates only the action for the requested resource. The declaration adds no client scope or grant.
+The command selects its authority from the stored opening. Creating a catalogue from a Post stays Post-only.
+
 Before a write or receipt lookup the writer locks the admitted account,
 compares the authentication floor and operator, checks the Content erasure fence and repeats current grant
 checks. An existing opening permits creation receipt lookup only after the owner checks pass.
