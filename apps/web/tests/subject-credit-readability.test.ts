@@ -51,7 +51,7 @@ async function render(
 // This is DOM/content coverage; actual layout at phone390 and desktop1280 remains in the populated stories.
 test('Subject credits preserve readable person role character and credited-as information and relation headings and continuations use recognizable labels', async () => {
   const page = longCreditPage();
-  const plan = planReads(platformRegistry, page.document, pageContext(page));
+  const plan = planReads(platformRegistry, page.document as CompositionDocument, pageContext(page));
   const cast = page.reads[plan.nodes.cast!]!.body as {
     relations: { target: string; label: string; statement: Stmt; summary: { id: string; label: { value: string } } }[];
   };
