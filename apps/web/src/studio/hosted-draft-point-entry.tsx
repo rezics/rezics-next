@@ -4,13 +4,15 @@ import { ownDraftNativeReader } from '../threads';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import type { HostedOutlineWindow } from './hosted-outline-window';
 import type { HostedOwnedBook } from './hosted-contract';
 import { hostedBookNative, hostedDraftPointNative, hostedPublicationPointNative } from './hosted-actions';
 import { HostedDraftPicker } from './hosted-draft-picker';
 import { manuscriptNative } from './manuscript-actions';
 import { createPostDocumentPort } from './post-document-port';
 import { HostedDraftPointVisit, type EditableHostedChapter } from './hosted-draft-points';
-import { HostedPointOccurrence } from './hosted-draft-point-version-view';
+import { readDraftPointLocation } from './hosted-draft-point-location';
+import { HostedPointOccurrence, HostedPointPin } from './hosted-draft-point-version-view';
 import { HostedDraftPointView } from './hosted-draft-point-view';
 import { HostedPublicationPointVisit } from './hosted-publication-point';
 import { HostedPublicationPointView } from './hosted-publication-point-view';
@@ -105,6 +107,11 @@ export function HostedDraftPointEntry(props: Props) {
           csrfToken,
           picker,
           native: hostedDraftPointNative,
+          readLocation: (revisionId, occurrenceId, signal) =>
+            readDraftPointLocation({
+              data: { catalogueId: owner.item.catalogueId, revisionId, occurrenceId, expectedViewer: owner.viewer },
+              signal,
+            }),
           readVersion: (selection, signal) =>
             documents().revision({ projectId: owner.item.catalogueId, document: selection.revision.exact }, signal),
           readTarget: (target, signal) =>
@@ -167,6 +174,76 @@ export function HostedDraftPointEntry(props: Props) {
   return <p role="status">{m.studio_draft_point_loading({}, { locale })}</p>;
 }
 
+type ChangedChapter = Pick<EditableHostedChapter['item'], 'occurrenceId' | 'target'>;
+
+function ChapterLocation({
+  change,
+  visit,
+  outline,
+  locale,
+  onOpen,
+}: {
+  change: ChangedChapter;
+  visit: HostedDraftPointVisit;
+  outline: HostedOutlineWindow;
+  locale: Locale;
+  onOpen: ((occurrenceId: string, opener: HTMLButtonElement) => void) | undefined;
+}) {
+  const page = useSyncExternalStore(outline.subscribe, outline.snapshot, outline.snapshot);
+  const [result, setResult] = useState<EditableHostedChapter['item'] | 'loading' | 'failed' | null>(null);
+  const request = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    setResult(null);
+    return () => {
+      request.current?.abort();
+      request.current = null;
+      visit.clearLocation();
+    };
+  }, [visit, page, change]);
+  if (page.kind !== 'ready') return null;
+  const locate = async () => {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    visit.clearLocation();
+    setResult('loading');
+    const item = await visit.locate(change, controller.signal).catch(() => null);
+    if (controller.signal.aborted || !visit.isCurrent()) return;
+    request.current = null;
+    setResult(item ?? 'failed');
+  };
+  const options = { locale };
+  return (
+    <section className="studio-stack mx-auto w-full max-w-4xl px-4 pt-4" aria-busy={result === 'loading'}>
+      <div className="studio-action-row">
+        <Button type="button" variant="outline" disabled={result === 'loading'} onClick={() => void locate()}>
+          {m.arc_point_find_chapter({}, options)}
+        </Button>
+      </div>
+      {result === 'failed' ? <p role="alert">{m.studio_draft_point_unavailable({}, options)}</p> : null}
+      {result && typeof result === 'object' ? (
+        <div className="studio-stack" aria-live="polite">
+          <dl className="grid min-w-0 gap-2 break-all sm:grid-cols-[auto_minmax(0,1fr)]">
+            <HostedPointOccurrence item={result} locale={locale} />
+          </dl>
+          <HostedPointPin item={result} locale={locale} />
+          {onOpen ? (
+            <div className="studio-action-row">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={(event) => onOpen(result.occurrenceId, event.currentTarget)}
+              >
+                {m.studio_book_edit_chapter({ title: result.title }, options)}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function HostedDraftPointWorkspace({
   visit,
   owner,
@@ -185,8 +262,21 @@ function HostedDraftPointWorkspace({
   narrataChoices: Props['narrataChoices'];
 }) {
   const [selection, setSelection] = useState<{ visit: HostedDraftPointVisit; chapter: EditableHostedChapter }>();
-  const current = useSyncExternalStore(visit.subscribe, visit.isCurrent, visit.isCurrent);
-  const chapter = current && selection?.visit === visit ? selection.chapter : null;
+  const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
+  const chapter = state.kind === 'active' && selection?.visit === visit ? selection.chapter : null;
+  const [change, setChange] = useState<ChangedChapter | null>(null);
+  const acknowledged = state.kind === 'active' && state.phase === 'acknowledged' ? state.intent?.request : null;
+  useLayoutEffect(() => {
+    if (!acknowledged) return;
+    const { body } = acknowledged;
+    const target =
+      acknowledged.kind === 'update'
+        ? acknowledged.body.target
+        : acknowledged.kind === 'insert' && acknowledged.body.placement.kind === 'chapter'
+          ? acknowledged.body.placement.target
+          : null;
+    setChange(target ? { occurrenceId: body.occurrenceId, target } : null);
+  }, [acknowledged]);
   const draft = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   const history = useMemo(
@@ -204,20 +294,30 @@ function HostedDraftPointWorkspace({
     returnFocus.current = null;
     if (visit.isCurrent()) (target.isConnected ? target : draft.current)?.focus();
   }, [chapter, visit]);
+  const openChapter = (occurrenceId: string, opener: HTMLButtonElement) => {
+    const selected = visit.chapterForEditor(occurrenceId);
+    if (!selected) return;
+    returnFocus.current = opener;
+    setSelection({ visit, chapter: selected });
+  };
   return (
     <>
       <div ref={draft} tabIndex={-1} hidden={chapter !== null} inert={chapter !== null}>
+        {change && state.kind === 'active' && (state.phase === 'idle' || acknowledged) && !state.refreshing ? (
+          <ChapterLocation
+            change={change}
+            visit={visit}
+            outline={state.outline}
+            locale={locale}
+            onOpen={acknowledged ? undefined : openChapter}
+          />
+        ) : null}
         <HostedDraftPointView
           visit={visit}
           locale={locale}
           onPublication={onPublication}
           history={history}
-          onOpenChapter={(occurrenceId, opener) => {
-            const selected = visit.chapterForEditor(occurrenceId);
-            if (!selected) return;
-            returnFocus.current = opener;
-            setSelection({ visit, chapter: selected });
-          }}
+          onOpenChapter={openChapter}
         />
       </div>
       {chapter && 'documentId' in chapter.item.target ? (
@@ -234,7 +334,13 @@ function HostedDraftPointWorkspace({
           csrfToken={csrfToken}
           locale={locale}
           narrataChoices={'postId' in chapter.item.target ? narrataChoices?.(chapter) : undefined}
-          onBack={() => setSelection(undefined)}
+          onBack={() => {
+            const now = visit.snapshot();
+            if (now.kind === 'active' && (now.phase === 'next-edit' || now.head !== chapter.revisionId)) {
+              setChange({ occurrenceId: chapter.item.occurrenceId, target: chapter.item.target });
+            }
+            setSelection(undefined);
+          }}
         />
       ) : null}
     </>

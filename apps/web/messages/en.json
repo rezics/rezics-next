@@ -306,6 +306,7 @@
   "arc_import_outline_more": "More outline entries remain. Check the next page to continue. Studio will add the saved chapter only if it is missing from the entire outline.",
   "arc_language_chapters": "When you change chapters, the reader will try {language} first.",
   "arc_language_preferred": "{language} preferred",
+  "arc_point_find_chapter": "Find the last edited chapter in this draft",
   "arc_point_publish_manuscript": "Confirming makes this exact chapter version public together with all attached language alternatives.",
   "arc_point_renew_consent": "Renew permission for this version and Book",
   "arc_point_replace_help": "Replacement keeps the public title, parent and order. It uses the draft’s pinned text, default language and attached language alternatives.",

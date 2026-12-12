@@ -306,6 +306,7 @@
   "arc_import_outline_more": "大綱中還有項目。請檢查下一頁以繼續。只有確認整份大綱中都沒有已儲存的章節時，Studio 才會加入該章節。",
   "arc_language_chapters": "切換章節時，閱讀器會優先尋找 {language} 版本。",
   "arc_language_preferred": "首選 {language}",
+  "arc_point_find_chapter": "在此草稿中尋找上次編輯的章節",
   "arc_point_publish_manuscript": "確認後會公開此章節的這個版本，以及所有已連結的其他語言版本。",
   "arc_point_renew_consent": "重新允許這本書使用此版本",
   "arc_point_replace_help": "替換時會保留已公開的標題、上層項目和順序，並採用草稿中固定的正文、預設語言和已連結的其他語言版本。",

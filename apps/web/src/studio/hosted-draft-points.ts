@@ -7,6 +7,7 @@ import {
   type PointVersionReader,
 } from './hosted-draft-point-version';
 import {
+  sameHostedSource,
   sameHostedTarget,
   type HostedDraftPointNative,
   type HostedDraftPointRequest,
@@ -46,6 +47,11 @@ type Options = Omit<
 > &
   PointVersionReader & {
     native: DraftPointTransport;
+    readLocation?(
+      revisionId: string,
+      occurrenceId: string,
+      signal: AbortSignal,
+    ): Promise<EditableHostedChapter['item'] | null>;
     readTarget?(target: HostedPostTarget, signal: AbortSignal): Promise<StudioResult<StudioRevision>>;
     readDraft?(postId: string, signal: AbortSignal): Promise<StudioResult<StudioSelection>>;
     readVersion(selection: StudioSelection, signal: AbortSignal): Promise<StudioResult<StudioRevision>>;
@@ -262,12 +268,46 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
     await this.startNextEdit();
   };
 
+  // An explicit metadata read can open one chapter outside the page. It never becomes an outline cursor.
+  private located: EditableHostedChapter | null = null;
+
+  locate = async (change: Pick<EditableHostedChapter['item'], 'occurrenceId' | 'target'>, signal: AbortSignal) => {
+    const { readLocation } = this.pointOptions;
+    const state = this.state;
+    if (!this.current() || state.kind !== 'active' || !readLocation || signal.aborted) return null;
+    const { head, outline } = state;
+    const page = outline.snapshot();
+    if (page.kind !== 'ready' || page.page.revisionId !== head) return null;
+    const row = page.page.items.find((item) => item.occurrenceId === change.occurrenceId);
+    const item = row ?? (await readLocation(head, change.occurrenceId, signal));
+    if (
+      !this.current() ||
+      signal.aborted ||
+      this.state !== state ||
+      outline.snapshot() !== page ||
+      item?.availability !== 'available' ||
+      item.kind !== 'chapter' ||
+      item.occurrenceId !== change.occurrenceId ||
+      !sameHostedSource(item.target, change.target)
+    )
+      return null;
+    this.located = { revisionId: head, item };
+    return item;
+  };
+
+  clearLocation = () => {
+    this.located = null;
+  };
+
   chapterForEditor = (occurrenceId: string): EditableHostedChapter | null => {
     if (!this.current() || !this.canEdit() || this.state.kind !== 'active' || this.state.phase === 'review')
       return null;
     const page = this.state.outline.snapshot();
     if (page.kind !== 'ready' || page.page.revisionId !== this.state.head) return null;
-    const item = page.page.items.find((row) => row.occurrenceId === occurrenceId);
+    const located = this.located;
+    const item =
+      page.page.items.find((row) => row.occurrenceId === occurrenceId) ??
+      (located?.revisionId === this.state.head && located.item.occurrenceId === occurrenceId ? located.item : null);
     if (item?.availability !== 'available' || item.kind !== 'chapter') return null;
     if ('documentId' in item.target && !isPointManuscript(this.options.owner, item.target)) return null;
     return { revisionId: this.state.head, item };
