@@ -89,9 +89,15 @@ async function openConfirmation(page: Page, name: string) {
   return region;
 }
 
-async function applyMode(page: Page, mode: 'replace' | 'inherit' | 'suppress'): Promise<void> {
+async function applyMode(page: Page, mode: 'replace' | 'inherit' | 'suppress', candidate?: string): Promise<void> {
   const modes = { replace: m.context_replace(), inherit: m.context_inherit(), suppress: m.context_suppress() };
   await chooseBrowserSelect(page.getByLabel(m.context_mode()), modes[mode]);
+  if (candidate) {
+    const draft = page.locator('[data-candidate-draft]');
+    const included = draft.getByRole('checkbox', { checked: true });
+    if (await included.count()) await included.click();
+    await draft.locator(`#include-${candidate}`).click();
+  }
   await confirmNamed(page, 'Apply to this Context');
   await page.getByText(m.context_saved(), { exact: true }).waitFor();
   await reloadContext(page);
@@ -131,10 +137,10 @@ test('community Context review compares Global independently and replace inherit
   expect(accepted[0]!.url).toContain(journey.languageCandidate);
 
   await reloadContext(page);
-  await page.locator('#include-' + journey.languageCandidate).waitFor({ state: 'visible' });
-  await page.locator(`#include-${journey.languageCandidate}`).click();
-  await applyMode(page, 'replace');
+  await applyMode(page, 'replace', journey.languageCandidate);
   await page.getByText(m.context_replaced(), { exact: true }).waitFor();
+  const replacement = await kernelJson<SubjectRead>(`/v1/subjects/${journey.id}?context=${journey.contextId}`, 'alice');
+  expect(values(replacement, 'schema:inLanguage')).toEqual(['en']);
 
   await applyMode(page, 'inherit');
   await page.getByText(m.context_inherited(), { exact: true }).waitFor();

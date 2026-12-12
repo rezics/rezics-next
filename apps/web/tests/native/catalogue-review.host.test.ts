@@ -154,16 +154,13 @@ nativeTest(
     expect(await suggestion(page, 'Korean').count()).toBe(1);
 
     await reviewSuggestion(page, 'Japanese');
-    expect(await page.locator('[data-candidate-panel="current"]').innerText()).toContain('No current public value.');
+    expect(await page.locator('[data-candidate-panel="current"]').innerText()).toContain(m.candidate_no_current());
     const accepted = await confirmAction(page, 'Accept suggestion');
     const acceptedBody = (await accepted.json()) as { ok: boolean; kind?: string; session?: string };
     expect(accepted.status()).toBe(200);
     expect(acceptedBody).toMatchObject({ ok: true, kind: 'accepted' });
     expect(typeof acceptedBody.session).toBe('string');
-    await page.getByRole('status').filter({ hasText: 'Suggestion accepted' }).waitFor({ state: 'visible' });
-    expect(await page.getByRole('status').innerText()).toContain(
-      'Suggestion accepted. Reload to review its public selection separately.',
-    );
+    await page.getByRole('status').filter({ hasText: m.candidate_accepted() }).waitFor({ state: 'visible' });
     expect(await page.getByRole('link', { name: 'View public subject' }).count()).toBe(0);
 
     const afterAccept = publicLanguages((await readPublicSubject(stack, subject.id)).subject);
