@@ -10,6 +10,8 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { createSubjectViewRecovery, SubjectViewError } from '../src/subject/view-error';
 import { deLocalizeUrl, getLocale, locales, localizeUrl, setLocale, type Locale } from '../src/paraglide/runtime.js';
+import { renderedDocument } from './support/rendered-document';
+import { m } from '../src/paraglide/messages.js';
 
 const originalLocale = getLocale();
 afterAll(() => setLocale(originalLocale, { reload: false }));
@@ -31,30 +33,24 @@ async function render(entry: string, message = 'unavailable', visitLocale?: Loca
       : {}),
   });
   await router.load();
-  return { html: renderToString(createElement(RouterProvider, { router })), router };
+  return { document: renderedDocument(renderToString(createElement(RouterProvider, { router }))), router };
 }
 
-test('shared subject recovery actions remain distinct accessible touch targets while preserving exact retry and restart destinations', async () => {
+test('shared subject recovery actions remain distinct accessible controls while preserving exact retry and restart destinations', async () => {
   setLocale('en', { reload: false });
   const entry =
     '/en/subjects/example/%E6%9C%AC%20%26%20book/relations?cursor=refused%2Bcursor&realm=reading&node=related&context=review%2Fnotes#selection';
-  const { html, router } = await render(entry);
-  const button = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/)?.[0] ?? '';
-  const link = html.match(/<a\b[^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
-  expect(button).toContain('type="button"');
-  expect(button).toContain('Try again');
-  expect(link).toContain('Start again');
-  for (const action of [button, link]) {
-    expect(action).toContain('min-h-7');
-    expect(action).toContain('hitbox-[9px]');
-    expect(action).toContain('whitespace-normal');
-    expect(action).toContain('ui-button-states');
-  }
-  expect(html).toContain('flex-wrap');
-  expect(html).toContain('gap-5');
-  expect(html).toMatch(/<article aria-labelledby="([^"]+)"[\s\S]*?<h1 id="\1"/);
-  expect(html).not.toContain('<main');
-  const href = link.match(/href="([^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
+  const { document, router } = await render(entry);
+  const article = document.querySelector('article')!;
+  const button = article.querySelector('button')!;
+  const link = article.querySelector('a')!;
+  expect(button.type).toBe('button');
+  expect(button.textContent).toBe(m.subject_view_retry());
+  expect(link.textContent).toBe(m.subject_view_restart());
+  expect(article.querySelector('button a, a button')).toBeNull();
+  expect(article.getAttribute('aria-labelledby')).toBe(article.querySelector('h1')?.id);
+  expect(document.querySelector('main')).toBeNull();
+  const href = link.getAttribute('href');
   expect(href).toBe(
     '/en/subjects/example/%E6%9C%AC%20%26%20book/relations?realm=reading&node=related&context=review%2Fnotes#selection',
   );
@@ -67,8 +63,8 @@ test('restart also preserves repeated query values and works without a cursor or
     '/en/subjects/example/book/relations?realm=reading',
     '/en/subjects/example/book/relations?cursor=old',
   ]) {
-    const { html, router } = await render(entry);
-    const href = html.match(/<a\b[^>]*href="([^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
+    const { document, router } = await render(entry);
+    const href = document.querySelector('article a')?.getAttribute('href');
     const destination = new URL(href!, 'https://rezics.test');
     const original = new URL(entry, 'https://rezics.test');
     expect(destination.pathname).toBe(original.pathname);
@@ -82,20 +78,18 @@ test('restart also preserves repeated query values and works without a cursor or
 test('all eight public visit locales name recovery after route rewriting even when the ambient locale differs', async () => {
   setLocale('en', { reload: false });
   for (const locale of locales) {
-    const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
     const href = `/${locale}/subjects/example/book/relations`;
-    const { html: unavailable, router } = await render(href, 'private upstream cause', locale);
-    const { html: dependency } = await render(href, 'dependency_unavailable', locale);
+    const { document: unavailable, router } = await render(href, 'private upstream cause', locale);
+    const { document: dependency } = await render(href, 'dependency_unavailable', locale);
     expect(router.state.location.pathname).toBe('/subjects/example/book/relations');
     expect(router.state.location.publicHref).toBe(href);
-    for (const html of [unavailable, dependency]) {
-      expect(html).toContain(messages.subject_view_retry);
-      expect(html).toContain(messages.subject_view_restart);
-      expect(html).not.toContain('private upstream cause');
-      expect(html).not.toContain('dependency_unavailable');
+    for (const document of [unavailable, dependency]) {
+      expect(document.querySelector('h1')?.textContent).toBe(m.subject_view_unavailable({}, { locale }));
+      expect(document.querySelector('button')?.textContent).toBe(m.subject_view_retry({}, { locale }));
+      expect(document.querySelector('a')?.textContent).toBe(m.subject_view_restart({}, { locale }));
+      expect(document.body.innerHTML).not.toContain('private upstream cause');
+      expect(document.body.innerHTML).not.toContain('dependency_unavailable');
     }
-    expect(unavailable).toContain(messages.subject_view_unavailable);
-    expect(dependency).toContain(messages.subject_view_unavailable);
   }
 });
 

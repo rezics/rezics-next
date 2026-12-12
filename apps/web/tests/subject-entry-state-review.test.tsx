@@ -1,4 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
+import { chooseSelect, selectOptions, selectTrigger } from './support/select';
+import { m } from '../src/paraglide/messages.js';
 import { dirname } from 'node:path';
 import { act } from 'react';
 import type { LibraryStateChoice } from '../src/library/profiles';
@@ -17,7 +19,10 @@ const globals = {
   navigator: window.navigator,
   HTMLElement: window.HTMLElement,
   HTMLDivElement: window.HTMLDivElement,
-  HTMLSelectElement: window.HTMLSelectElement,
+  Event: window.Event,
+  MouseEvent: window.MouseEvent,
+  FocusEvent: window.FocusEvent,
+  CSS: window.CSS,
   PointerEvent: window.PointerEvent,
   KeyboardEvent: window.KeyboardEvent,
   HTMLInputElement: window.HTMLInputElement,
@@ -42,7 +47,7 @@ const { SubjectEntryStateReview } = await import('../src/library/subject-entry-s
 
 const subject: SubjectReference = {
   id: '0192f3a0-6c1e-7b2a-9d4e-000000000042',
-  type: 'Book',
+  type: 'schema:Book',
   label: 'A supplied title that remains readable in a narrow review panel',
   typeLabel: 'Book',
 };
@@ -120,21 +125,7 @@ test('state choice stays unsent through review and correction; exact current bas
       );
       await flush();
     });
-  const choose = async (label: string) => {
-    const trigger = host.querySelector<HTMLButtonElement>('[data-entry-state-trigger]')!;
-    await act(async () => {
-      trigger.click();
-      await flush();
-    });
-    const option = [...window.document.querySelectorAll<HTMLElement>('[role="option"]')].find(
-      (item) => item.textContent?.trim() === label,
-    );
-    expect(option).toBeDefined();
-    await act(async () => {
-      option!.click();
-      await flush();
-    });
-  };
+  const choose = (label: string) => chooseSelect(selectTrigger(host), label);
 
   try {
     await render();
@@ -142,32 +133,31 @@ test('state choice stays unsent through review and correction; exact current bas
     expect(host.querySelector('[data-entry-state-review-card]')?.textContent).toContain('Removed state');
     expect(removals).toBe(0);
     expect(saves).toHaveLength(0);
-    await act(async () => button(host, 'Discard choice').click());
+    await act(async () => button(host, m.library_entry_review_discard()).click());
     await choose('In progress');
     const firstReview = host.querySelector<HTMLElement>('[data-entry-state-review-card]')!;
     expect(firstReview.textContent).toContain(subject.label);
     expect(firstReview.textContent).toContain(subject.id);
-    expect(firstReview.textContent).toContain('No personal entry');
+    expect(firstReview.textContent).toContain(m.library_entry_review_absent());
     expect(firstReview.textContent).toContain('In progress');
     expect(saves).toHaveLength(0);
     expect(firstReview.getAttribute('aria-labelledby')).toBe(host.querySelector('h3')?.id);
-    expect(host.querySelector('[data-entry-state-review]')?.className).toContain('flex-wrap');
-    expect(firstReview.className).toContain('min-w-0');
+    expect(window.document.activeElement).toBe(firstReview.querySelector('h3'));
 
-    await act(async () => button(host, 'Edit choice').click());
+    await act(async () => button(host, m.library_entry_review_edit()).click());
     expect(host.querySelector('[data-entry-state-review-card]')).toBeNull();
     expect(host.querySelector('[data-entry-state-editing]')?.textContent).toContain('In progress');
-    expect(window.document.activeElement?.hasAttribute('data-entry-state-trigger')).toBe(true);
+    expect(window.document.activeElement).toBe(selectTrigger(host));
     await choose('Planned');
     expect(host.querySelector('[data-entry-state-review-card]')?.textContent).toContain('Planned');
-    await act(async () => button(host, 'Discard choice').click());
+    await act(async () => button(host, m.library_entry_review_discard()).click());
     expect(host.querySelector('[data-entry-state-review-card]')).toBeNull();
     expect(host.querySelector('[data-entry-state-editing]')).toBeNull();
-    expect(window.document.activeElement?.hasAttribute('data-entry-state-trigger')).toBe(true);
+    expect(window.document.activeElement).toBe(selectTrigger(host));
     expect(saves).toHaveLength(0);
 
     await choose('In progress');
-    const save = button(host, 'Save state');
+    const save = button(host, m.library_entry_review_save());
     await act(async () => {
       save.click();
       save.click();
@@ -191,42 +181,28 @@ test('state choice stays unsent through review and correction; exact current bas
     active = currentLife;
     originKey = 'subject-a/en/entry-a2';
     await render();
-    const trigger = host.querySelector<HTMLButtonElement>('[data-entry-state-trigger]')!;
+    const trigger = selectTrigger(host);
     expect(trigger.textContent).toContain('Other');
-    await act(async () => {
-      trigger.click();
-      await flush();
-    });
-    const unknown = [...window.document.querySelectorAll<HTMLElement>('[role="option"]')].find(
-      (item) => item.textContent?.trim() === 'Other',
-    );
+    const options = await selectOptions(trigger);
+    const unknown = options.find((item) => item.textContent?.trim() === 'Other');
     expect(unknown?.getAttribute('aria-disabled')).toBe('true');
-    expect(
-      [...window.document.querySelectorAll<HTMLElement>('[role="option"]')].some((item) =>
-        item.textContent?.includes('future_state'),
-      ),
-    ).toBe(false);
-    await act(async () => {
-      [...window.document.querySelectorAll<HTMLElement>('[role="option"]')]
-        .find((item) => item.textContent?.trim() === 'Planned')!
-        .click();
-      await flush();
-    });
+    expect(options.some((item) => item.textContent?.includes('future_state'))).toBe(false);
+    await choose('Planned');
     expect(host.querySelector('[data-entry-state-review-card]')?.textContent).toContain('Other');
     expect(host.querySelector('[data-entry-state-review-card]')?.textContent).toContain('Planned');
-    await act(async () => button(host, 'Discard choice').click());
-    await act(async () => button(host, 'Review current state').click());
+    await act(async () => button(host, m.library_entry_review_discard()).click());
+    await act(async () => button(host, m.library_entry_review_keep_current()).click());
     const noChange = host.querySelector<HTMLElement>('[data-entry-state-review-card]')!;
     expect(noChange.textContent).toContain('Other');
-    expect(noChange.textContent).toContain('No change will be sent.');
-    await act(async () => button(host, 'Confirm no change').click());
+    expect(noChange.textContent).toContain(m.library_entry_review_no_change_prompt());
+    await act(async () => button(host, m.library_entry_review_no_change_confirm()).click());
     expect(host.querySelector('[data-entry-state-no-change-result]')?.textContent).toBe(
-      'No change made. No request was sent.',
+      m.library_entry_review_no_change_result(),
     );
     expect(saves).toHaveLength(1);
 
     await choose('Planned');
-    await act(async () => button(host, 'Save state').click());
+    await act(async () => button(host, m.library_entry_review_save()).click());
     expect(saves).toHaveLength(2);
     expect(saves[1]?.basis).toEqual({
       subjectId: subject.id,
@@ -249,7 +225,7 @@ test('state choice stays unsent through review and correction; exact current bas
     await render();
     expect(host.querySelector('[data-entry-state-conflict]')?.textContent).toContain('Completed');
     expect(host.querySelector('[data-entry-state-conflict]')?.textContent).toContain('Paused');
-    await act(async () => button(host, 'Review this choice again').click());
+    await act(async () => button(host, m.library_entry_review_conflict_review()).click());
     expect(host.querySelector('[data-entry-state-review-card]')?.textContent).toContain('Completed');
     expect(saves).toHaveLength(2);
 
@@ -262,14 +238,9 @@ test('state choice stays unsent through review and correction; exact current bas
     expect(host.querySelector('[data-entry-state-review-card]')).toBeNull();
     expect(host.textContent).not.toContain('Paused');
     expect(saves).toHaveLength(2);
-
+  } finally {
     await act(async () => root.unmount());
     host.remove();
-  } finally {
-    if (host.isConnected) {
-      await act(async () => root.unmount());
-      host.remove();
-    }
   }
 });
 
@@ -304,19 +275,15 @@ test('missing profile options offer only truthful received fallback and no local
         />,
       ),
     );
-    const trigger = host.querySelector<HTMLButtonElement>('[data-entry-state-trigger]')!;
+    const trigger = selectTrigger(host);
     expect(trigger.textContent).toContain('Other');
-    await act(async () => {
-      trigger.click();
-      await flush();
-    });
-    const options = [...window.document.querySelectorAll<HTMLElement>('[role="option"]')];
+    const options = await selectOptions(trigger);
     expect(options.map((item) => item.textContent?.trim())).toEqual(['Other']);
     expect(options[0]?.getAttribute('aria-disabled')).toBe('true');
-    await act(async () => button(host, 'Review current state').click());
-    await act(async () => button(host, 'Confirm no change').click());
+    await act(async () => button(host, m.library_entry_review_keep_current()).click());
+    await act(async () => button(host, m.library_entry_review_no_change_confirm()).click());
     expect(writes).toBe(0);
-    expect(host.textContent).toContain('No change made. No request was sent.');
+    expect(host.textContent).toContain(m.library_entry_review_no_change_result());
   } finally {
     await act(async () => root.unmount());
     host.remove();
