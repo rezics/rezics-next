@@ -1,9 +1,93 @@
 import { expect, test } from 'bun:test';
 import { deferred, follow, mountFollowing, page, realmId, spaceId } from './helpers/following-reading';
 import { m } from '../src/paraglide/messages.js';
-import { followingReturnFrontier, followingReturnLocationState } from '../src/library/following-reading/return-context';
+import {
+  followingListHref,
+  followingReturnFrontier,
+  followingReturnLocationState,
+} from '../src/library/following-reading/return-context';
 
 const zone = { ...follow('zone'), destination: { kind: 'zone' as const, zoneId: spaceId } };
+
+test.each(['subject', 'organization', 'zone', 'collection'] as const)(
+  'Back from a %s follows the same row through replacement of a filtered page',
+  async (identity) => {
+    const kind = identity === 'organization' ? 'subject' : identity;
+    const selected = kind === 'zone' ? zone : follow(kind);
+    if (identity === 'organization') {
+      selected.target = {
+        id: spaceId,
+        accountKind: 'organization',
+        type: 'organization',
+        types: ['organization'],
+        label: 'Spring Press',
+        cover: null,
+      };
+    }
+    const cursor = 'private/current+';
+    const address = followingListHref('en', cursor, kind)!;
+    const h = await mountFollowing(page(selected));
+    try {
+      await h.settle(() => h.router.navigate({ to: '/library/following', search: { kind, cursor } }));
+      h.window.history.replaceState({ retained: true }, '', address);
+      const inspect = () =>
+        h.host.querySelector<HTMLButtonElement>(`[data-follow-target="${spaceId}"] [data-following-inspect]`)!;
+      const original = inspect();
+      const link = h.host.querySelector<HTMLAnchorElement>(`[data-follow-target="${spaceId}"] a`)!;
+      const { subjectHref } = await import('../src/subject/subject-href');
+      const expected =
+        kind === 'subject'
+          ? subjectHref({ id: spaceId, label: identity === 'organization' ? '' : 'subject title' }, 'en').href
+          : `/en/${kind === 'zone' ? 'zones' : 'collections'}/${spaceId}`;
+      expect(link.getAttribute('href')).toBe(expected);
+      link.addEventListener('click', (event) => event.preventDefault(), { once: true });
+      await h.settle(() => link.click());
+      expect(h.window.history.state.followingReturn).toEqual({
+        locale: 'en',
+        subject: 'owner',
+        kind,
+        cursor,
+        targetId: spaceId,
+      });
+      await h.settle(() => h.window.dispatchEvent(new h.window.Event('pagehide')));
+      const show = new h.window.Event('pageshow');
+      Object.defineProperty(show, 'persisted', { value: true });
+      await h.settle(() => h.window.dispatchEvent(show));
+      expect(h.window.document.activeElement).toBe(original);
+      expect(h.host.querySelector('[data-follow-target] a')).toBeNull();
+      expect(h.window.history.state).toEqual({ retained: true });
+      await h.replace({ ...page(follow(kind, realmId), selected), next: 'changed/next+' });
+      expect(original.isConnected).toBe(false);
+      expect(h.window.document.activeElement).toBe(inspect());
+      expect(inspect().getAttribute('aria-expanded')).toBe('false');
+      expect(h.window.location.pathname + h.window.location.search).toBe(address);
+      expect(h.refreshes).toBe(1);
+    } finally {
+      await h.dispose();
+    }
+  },
+);
+
+test('moving focus to private counts cancels row focus while the returned page is refreshing', async () => {
+  const h = await mountFollowing(page(zone));
+  try {
+    const frontier = followingReturnFrontier('en', 'owner', null, 'all', spaceId)!;
+    h.window.history.replaceState(followingReturnLocationState(frontier), '', '/en/library/following');
+    await h.settle(() => h.window.dispatchEvent(new h.window.Event('pagehide')));
+    const show = new h.window.Event('pageshow');
+    Object.defineProperty(show, 'persisted', { value: true });
+    await h.settle(() => h.window.dispatchEvent(show));
+    expect(h.window.document.activeElement).toBe(h.host.querySelector('[data-following-inspect]'));
+    const counts = h.host.querySelector<HTMLAnchorElement>('a[href="/en/library/follow-counts"]')!;
+    counts.focus();
+    expect(h.window.document.activeElement).toBe(counts);
+    await h.replace({ ...page(zone), next: 'changed/next+' });
+    expect(h.window.document.activeElement).not.toBe(h.host.querySelector('[data-following-inspect]'));
+    expect(h.host.querySelector('[role="dialog"]')).toBeNull();
+  } finally {
+    await h.dispose();
+  }
+});
 
 test('Zone continuation and return keep the kind and suspend opening until a fresh native page', async () => {
   const h = await mountFollowing({ ...page(zone), next: 'native/next+' });
@@ -80,7 +164,7 @@ test('a fresh translated page restores the returned target by identity rather th
       h.setLocale('ja');
       h.window.history.replaceState(followingReturnLocationState(frontier), '', '/ja/library/following');
     });
-    await h.replace(page(follow('subject')));
+    await h.replace({ ...page(follow('subject')), next: 'translated/page+' });
     const trigger = h.host.querySelector<HTMLButtonElement>('button[data-following-inspect]')!;
     expect(trigger.getAttribute('aria-label')).toBe('subject title の詳細');
     expect(h.window.document.activeElement).toBe(trigger);
