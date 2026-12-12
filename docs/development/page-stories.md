@@ -1,5 +1,9 @@
 # Page story coverage map
 
+Each preview keeps its interface language in its own document. Check a second preview in a different
+language, then open a menu in the first one. Its labels, links and actions must keep the original locale.
+The Storybook toolbar and scripted language changes leave the site's language cookie alone.
+
 ## Book Library visit
 
 `apps/web/src/stories/library/reading/book-library-catalogue.stories.tsx` mounts the public `/books` entry and its installed destination
