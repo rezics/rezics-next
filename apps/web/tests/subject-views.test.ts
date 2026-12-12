@@ -11,6 +11,7 @@ import { renderedDocument } from './support/rendered-document';
 import { createFakeKernelFetch, type Fixtures } from '../src/kernel/fake.ts';
 import fixtures from '../src/kernel/fixtures.json';
 import { pageContext } from '../src/features/pages/page-model';
+import { projectReadingDocument } from '../src/features/pages/reading-overview';
 import { subjectPageMessages, viewTabLabels } from '../src/features/pages/route-support';
 import { m } from '../src/paraglide/messages.js';
 import {
@@ -152,7 +153,15 @@ test('incomplete edition counts, concealed community reads and a restricted temp
   expect(nav.querySelector('[data-view="editions"] [data-slot="count"]')?.textContent).toBe('12+');
   expect(nav.querySelector('[data-view="reviews"], [data-view="discussion"]')).toBeNull();
   expect(document.querySelector('a[href*="/questions"], a[href*="#write-review"]')).toBeNull();
-  const restricted = await renderPage({ ...page, views: ['overview', 'details'] });
+  const closed = new Set(['RatingSummary', 'ReviewList', 'ThreadList']);
+  const restricted = await renderPage({
+    ...page,
+    views: ['overview', 'details'],
+    document: projectReadingDocument(page.document, (node) => closed.has(node.type)),
+  });
+  for (const slot of ['rating-summary', 'review-list', 'thread-list']) {
+    expect(restricted.querySelector(`[data-slot="${slot}"]`)).toBeNull();
+  }
   const links = restricted.querySelectorAll('nav[data-slot="view-tabs"] a');
   expect([...links].map((link) => link.getAttribute('href'))).toEqual([
     subjectViewHref(book, 'en', 'overview'),
@@ -164,10 +173,25 @@ test('screen navigation retains Relations without suggesting undisclosed discuss
   const page = await loaded(mushishi);
   const document = await renderPage(page);
   expect(document.querySelector('h1')?.textContent).toBe('Mushishi');
+  const tabs = subjectTabs(page).map(({ view }) => view);
+  expect(tabs).not.toContain('reviews');
+  expect(tabs).not.toContain('discussion');
   expect(document.querySelector('nav a[href$="/relations"]')).not.toBeNull();
   expect(
-    document.querySelector('a[href$="/questions"],nav a[href$="/discussion"],[data-slot="invitation"]'),
+    document.querySelector(
+      'a[href$="/questions"],nav a[href$="/discussion"],nav a[href$="/reviews"],[data-slot="invitation"]',
+    ),
   ).toBeNull();
+});
+
+test('admitted empty review and discussion lists keep their destinations without advertising a count', () => {
+  const page = bookShowcasePage();
+  const plan = planReads(platformRegistry, page.document as CompositionDocument, pageContext(page));
+  for (const [key, read] of Object.entries(plan.reads)) {
+    if (read.kind === 'subjectThreads') page.reads[key] = { status: 200, body: { threads: [], next: null } };
+  }
+  const tabs = subjectTabs(page);
+  for (const view of ['reviews', 'discussion']) expect(tabs).toContainEqual({ view });
 });
 
 test('a generic subject discloses alternate names in their own language without repeating either title', async () => {
