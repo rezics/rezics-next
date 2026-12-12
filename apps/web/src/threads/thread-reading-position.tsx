@@ -2,6 +2,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 import {
   createContext,
   type ReactNode,
+  type SyntheticEvent,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -18,16 +19,23 @@ import { threadLocation } from './thread-href';
 import type { DiscussionPosition, PositionIntent, PositionResult } from './thread-reading-position-request';
 
 type State =
-  | { kind: 'ready'; position: DiscussionPosition; confirmed?: 'saved' | 'cleared' }
+  | { kind: 'ready'; position: DiscussionPosition; notice?: 'saved' | 'cleared' | 'changed' | 'checking' }
   | { kind: 'loading' | 'denied' | 'unavailable' }
   | { kind: 'uncertain'; intent: PositionIntent };
 type Controls = Readonly<{
   state: State;
   isCurrent(): boolean;
+  resume(href: string): void;
   save(postId: string): void;
   clear(): void;
   retry(): void;
 }>;
+
+function samePosition(left: DiscussionPosition, right: DiscussionPosition) {
+  return left.state === 'saved'
+    ? right.state === 'saved' && left.postId === right.postId
+    : left.state === right.state;
+}
 
 const PositionContext = createContext<Controls | null>(null);
 
@@ -82,13 +90,13 @@ export function DiscussionPositionProvider({
     return mounted.current && owner === currentOwner.current && revision === source.snapshot() && current.current();
   }
 
-  async function load(intent?: PositionIntent) {
+  async function load(intent?: PositionIntent, jump?: { href: string; from: string; expected: DiscussionPosition }) {
     if (!owner || active.current || !usable()) return;
     const { threadId, viewerId, csrfToken } = owner;
     const attempt = {};
     active.current = attempt;
     const setState = (state: State) => setObservation({ owner, state });
-    setState({ kind: 'loading' });
+    setState(jump ? { kind: 'ready', position: jump.expected, notice: 'checking' } : { kind: 'loading' });
     const stillCurrent = () => active.current === attempt && usable();
 
     async function request(operation?: PositionIntent): Promise<PositionResult> {
@@ -107,11 +115,25 @@ export function DiscussionPositionProvider({
     try {
       let result = await request(intent);
       if (!stillCurrent()) return;
-      const confirmed = intent && result.kind === 'confirmed' ? (intent.postId ? 'saved' : 'cleared') : undefined;
+      const confirmed = intent && result.kind === 'confirmed' ? intent : undefined;
       if (confirmed) result = await request();
       if (!stillCurrent()) return;
       if (result.kind === 'ready') {
-        setState({ kind: 'ready', position: result.position, ...(confirmed ? { confirmed } : {}) });
+        const position = result.position;
+        if (jump) {
+          const unchanged = samePosition(jump.expected, position);
+          setState(unchanged ? { kind: 'ready', position } : { kind: 'ready', position, notice: 'changed' });
+          // Never silently redirect a reader to a different post or to the opening.
+          if (unchanged && window.location.href === jump.from) window.location.assign(jump.href);
+        } else if (confirmed) {
+          const expected: DiscussionPosition = confirmed.postId
+            ? { state: 'saved', postId: confirmed.postId }
+            : { state: 'none' };
+          const notice = expected.state === 'saved' ? 'saved' : 'cleared';
+          setState({ kind: 'ready', position, notice: samePosition(expected, position) ? notice : 'changed' });
+        } else {
+          setState({ kind: 'ready', position });
+        }
       } else if (result.kind === 'uncertain' && intent) {
         setState({ kind: 'uncertain', intent });
       } else {
@@ -134,6 +156,10 @@ export function DiscussionPositionProvider({
           ? {
               state,
               isCurrent: usable,
+              resume: (href) => {
+                if (state.kind === 'ready' && state.position.state !== 'none')
+                  void load(undefined, { href, from: window.location.href, expected: state.position });
+              },
               save: write,
               clear: () => write(null),
               retry: () => void load(state.kind === 'uncertain' ? state.intent : undefined),
@@ -158,7 +184,7 @@ export function SaveDiscussionPosition({ postId }: { postId: string }) {
       type="button"
       variant="ghost"
       size="sm"
-      disabled={position.state.kind !== 'ready' || saved}
+      disabled={position.state.kind !== 'ready' || position.state.notice === 'checking' || saved}
       onClick={() => position.save(postId)}
     >
       {m.thread_reading_position_save()}
@@ -177,7 +203,19 @@ export function DiscussionPositionEntry({
   if (!position || position.state.kind === 'denied') return null;
   const state = position.state;
   const saved = state.kind === 'ready' && state.position.state !== 'none' ? state.position : null;
-  const confirmed = state.kind === 'ready' ? state.confirmed : undefined;
+  const href = threadLocation(
+    getLocale(),
+    thread,
+    undefined,
+    saved?.state === 'saved' ? saved.postId : undefined,
+    undefined,
+    placeReturn,
+  );
+  const notice = state.kind === 'ready' ? state.notice : undefined;
+  const checking = notice === 'checking';
+  const guard = (event: SyntheticEvent<HTMLAnchorElement>) => {
+    if (checking || !position.isCurrent()) event.preventDefault();
+  };
   const unsettled = state.kind === 'uncertain' || state.kind === 'unavailable';
   return (
     <div className="flex flex-wrap items-center gap-2" data-slot="discussion-position">
@@ -185,21 +223,29 @@ export function DiscussionPositionEntry({
         <>
           <a
             className="inline-flex rounded-sm px-2 py-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
-            href={threadLocation(
-              getLocale(),
-              thread,
-              undefined,
-              saved.state === 'saved' ? saved.postId : undefined,
-              undefined,
-              placeReturn,
-            )}
+            href={href}
+            aria-disabled={checking}
+            onAuxClick={guard}
+            onContextMenu={guard}
+            onDragStart={guard}
             onClick={(event) => {
-              if (!position.isCurrent()) event.preventDefault();
+              guard(event);
+              if (
+                event.defaultPrevented ||
+                event.button !== 0 ||
+                event.altKey ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey
+              )
+                return;
+              event.preventDefault();
+              position.resume(href);
             }}
           >
             {saved.state === 'saved' ? m.thread_reading_position_resume() : m.thread_reading_position_restart()}
           </a>
-          <Button type="button" variant="ghost" size="sm" onClick={position.clear}>
+          <Button type="button" variant="ghost" size="sm" disabled={checking} onClick={position.clear}>
             {m.thread_reading_position_clear()}
           </Button>
         </>
@@ -214,9 +260,14 @@ export function DiscussionPositionEntry({
           </Button>
         </>
       ) : null}
-      {confirmed ? (
+      {notice || saved?.state === 'restart' ? (
         <span role="status" className="text-sm">
-          {confirmed === 'saved' ? m.thread_reading_position_saved() : m.thread_reading_position_cleared()}
+          {notice === 'checking' && m.thread_reading_position_checking()}
+          {!checking && saved?.state === 'restart' && m.thread_reading_position_missing()}
+          {notice === 'changed' && !saved && m.thread_reading_position_cleared()}
+          {notice === 'changed' && saved?.state === 'saved' && m.thread_reading_position_changed()}
+          {notice === 'saved' && m.thread_reading_position_saved()}
+          {notice === 'cleared' && m.thread_reading_position_cleared()}
         </span>
       ) : null}
     </div>

@@ -1,13 +1,11 @@
 import type { ReadingPageResponse } from '@rezics/client';
 import type { DocumentNode } from '@rezics/document';
 import type { DocumentMentions } from '@rezics/editor/reader';
+import { firstIdentityRows, isMentionHandle } from '../kernel/mention-handles';
 import type { ThreadPost } from './thread-page';
 
 export type ThreadMentionProjection = NonNullable<ReadingPageResponse['mentions']>;
 export type ThreadDocumentMentions = Pick<ThreadMentionProjection, 'state' | 'sources' | 'identities'>;
-type MentionIdentity = ThreadMentionProjection['identities'][number];
-
-const handlePattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 function referencedInPost(post: Extract<ThreadPost, { availability: 'available' }>, references: readonly string[]) {
   const expected = new Set(references);
@@ -22,22 +20,12 @@ function referencedInPost(post: Extract<ThreadPost, { availability: 'available' 
   return found;
 }
 
-function admittedIdentities(projection: ThreadDocumentMentions) {
-  const identities = new Map<MentionIdentity['id'], MentionIdentity>();
-  for (const identity of projection.identities) {
-    // The wire schema bounds identities but does not require unique IDs. The first
-    // disclosed row is the authority for that account on this page.
-    if (!identities.has(identity.id)) identities.set(identity.id, identity);
-  }
-  return identities;
-}
-
 function receiveMentions(
   projection: ThreadDocumentMentions | undefined,
   postAt: (pageIndex: number) => ThreadPost | undefined,
 ): DocumentMentions {
   if (!projection || projection.state !== 'current') return {};
-  const identities = admittedIdentities(projection);
+  const identities = firstIdentityRows(projection.identities);
   const resolved: Record<string, { handle: string }> = {};
   for (const source of projection.sources) {
     const post = postAt(source.pageIndex);
@@ -53,7 +41,7 @@ function receiveMentions(
     const actualReferences = referencedInPost(post, source.references);
     for (const id of actualReferences) {
       const identity = identities.get(id);
-      if (identity?.state === 'active' && identity.handle && handlePattern.test(identity.handle))
+      if (identity?.state === 'active' && isMentionHandle(identity.handle))
         resolved[id] ??= { handle: identity.handle };
     }
   }

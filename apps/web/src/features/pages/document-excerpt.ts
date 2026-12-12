@@ -41,18 +41,23 @@ export function documentExcerpt(
   let text = '';
   let complete = true;
   let paragraphs = 0;
+  // Omitted inline content separates visible words, even when the author supplied no spaces.
+  let pendingSpace = false;
   function visit(node: DocumentNode): void {
     if (text.length >= probeLimit || paragraphs > maxParagraphs) {
       complete = false;
       return;
     }
     if (concealed(node)) {
+      pendingSpace = true;
       complete = false;
       return;
     }
     if (plain && node.marks?.length) complete = false;
     if (node.type === 'text') {
       const content = node.text ?? '';
+      if (pendingSpace && text && content && !/\s$/u.test(text) && !/^\s/u.test(content)) text += ' ';
+      pendingSpace = false;
       const remaining = probeLimit - text.length;
       text += content.slice(0, remaining);
       if (content.length > remaining) complete = false;
@@ -67,6 +72,7 @@ export function documentExcerpt(
       if (text) text += paragraphSeparator;
     } else if (node.type === 'hardBreak') text += paragraphSeparator === ' ' ? ' ' : '\n';
     else if (node.type !== 'doc') {
+      pendingSpace = true;
       complete = false;
       return;
     }

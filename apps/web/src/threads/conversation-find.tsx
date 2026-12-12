@@ -32,14 +32,15 @@ export function ConversationFind({
   onJump: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const id = useId();
-  const firstMatch = useRef<HTMLAnchorElement>(null);
+  const nextMatch = useRef<HTMLAnchorElement>(null);
   const [text, setText] = useState('');
-  const [participant, setParticipant] = useState('');
+  const [participantId, setParticipantId] = useState('');
+  const [lastJump, setLastJump] = useState<{ id: string; index: number } | null>(null);
   const { entries, participants } = useMemo(() => {
     const people = new Map<string, { value: string; label: string }>();
     const entries = model.rows.flatMap((row) => {
       const post = posts.get(row.id);
-      if (!row.readable || post?.availability !== 'available') return [];
+      if (!row.readable || post?.availability !== 'available' || post.id !== row.id) return [];
       const author = post.authorId && authors?.[post.authorId];
       let value = '';
       if (author && author.state !== 'deleted' && author.id === post.authorId) {
@@ -52,8 +53,14 @@ export function ConversationFind({
       }
       return [{ row, body: post.body, participant: value }];
     });
-    return { entries, participants: [...people.values()] };
+    return { entries, participants: people };
   }, [model, posts, authors]);
+  // Positions are public labels, not stable identities when a reply disappears.
+  const participant = participants.get(participantId)?.value ?? '';
+  if (participantId && !participant) {
+    setParticipantId('');
+    setLastJump(null);
+  }
   const query = normalized(text);
   const searchText = Boolean(query);
   // Avoid traversing documents until the reader types. Each run ends at spoilers and non-text nodes.
@@ -68,6 +75,11 @@ export function ConversationFind({
           (!query || runs[index]?.some((run) => run.includes(query))),
       )
     : [];
+  // A changed post can stop matching but still occupy its row. A removed row can
+  // leave its successor at the very same position.
+  const previous = lastJump && model.byId.get(lastJump.id);
+  const start = previous ? previous.index + 1 : (lastJump?.index ?? 0);
+  const next = matches.find(({ row }) => row.index >= start) ?? matches[0];
   return (
     <ConversationInspection label={m.thread_find_title()} className="max-w-full open:basis-full">
       <div role="search" aria-label={m.thread_find_title()} className="min-w-0 space-y-2">
@@ -85,25 +97,32 @@ export function ConversationFind({
               aria-describedby={`${id}-scope`}
               className="pointer-coarse:min-h-11"
               value={text}
-              onChange={(event) => setText(event.currentTarget.value)}
+              onChange={(event) => {
+                setText(event.currentTarget.value);
+                setLastJump(null);
+              }}
               onKeyDown={(event) => {
                 if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
                 event.preventDefault();
-                firstMatch.current?.click();
+                nextMatch.current?.click();
               }}
             />
           </Field>
-          {participants.length > 0 ? (
+          {participants.size > 0 ? (
             <Field className="min-w-0 flex-[1_1_12rem] gap-1">
               <FieldLabel htmlFor={`${id}-participant`}>{m.thread_find_participant()}</FieldLabel>
               <NativeSelect
                 id={`${id}-participant`}
                 className="w-full max-w-full pointer-coarse:[&_select]:min-h-11"
                 value={participant}
-                onChange={(event) => setParticipant(event.currentTarget.value)}
+                onChange={(event) => {
+                  const selected = [...participants].find(([, person]) => person.value === event.currentTarget.value);
+                  setParticipantId(selected?.[0] ?? '');
+                  setLastJump(null);
+                }}
               >
                 <NativeSelectOption value="">{m.thread_find_any()}</NativeSelectOption>
-                {participants.map(({ value, label }) => (
+                {[...participants.values()].map(({ value, label }) => (
                   <NativeSelectOption key={value} value={value}>
                     {label} · #{value}
                   </NativeSelectOption>
@@ -118,7 +137,8 @@ export function ConversationFind({
               className="h-auto min-h-9 max-w-full whitespace-normal pointer-coarse:min-h-11"
               onClick={() => {
                 setText('');
-                setParticipant('');
+                setParticipantId('');
+                setLastJump(null);
                 inputRef.current?.focus();
               }}
             >
@@ -131,18 +151,22 @@ export function ConversationFind({
         </p>
         {matches.length > 0 ? (
           <div className="flex min-w-0 flex-wrap gap-1">
-            {matches.map(({ row }, index) => (
+            {matches.map(({ row }) => (
               <a
                 key={row.key}
-                ref={index === 0 ? firstMatch : undefined}
+                ref={row === next?.row ? nextMatch : undefined}
+                aria-current={row.id === lastJump?.id ? 'true' : undefined}
                 href={`#${row.anchorId}`}
                 aria-label={m.thread_branch_position({ position: row.index + 1 })}
                 className={buttonVariants({
                   size: 'sm',
-                  variant: 'outline',
+                  variant: row.id === lastJump?.id ? 'default' : 'outline',
                   className: 'min-h-9 tabular-nums pointer-coarse:min-h-11 pointer-coarse:min-w-11',
                 })}
-                onClick={onJump}
+                onClick={(event) => {
+                  onJump(event);
+                  if (event.defaultPrevented) setLastJump({ id: row.id, index: row.index });
+                }}
               >
                 #{row.index + 1}
               </a>
