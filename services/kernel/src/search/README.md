@@ -2344,6 +2344,14 @@ Successful comparison renews native keep-alive. Every logical member still expir
 from its own conservative dispatch time. A search response must identify the identical PIT and
 one complete shard. No successor spelling can acquire ownership outside that group.
 
+The HTTP server enables this comparison on a configured or default single primary
+with the [packaged receiver](../../db/search/opensearch/Dockerfile). That receiver
+registers the Discovery route independently of signed Book ranking. The live shard
+proof remains mandatory. A missing receiver or malformed response aborts the borrow.
+An explicit multi-primary configuration keeps independent openings. The
+[public visit comparison](../../../../docs/development/performance/shared-subject-journeys.md#preparing-public-lists-before-the-first-request)
+prices initial compilation, release and application CPU separately.
+
 The [membership statements](discovery-reader-lease.ts) reserve a donor with a durable, expiring
 reference. Retention validates that reference against the original observation, open state and
 locator in the same transaction that enrolls the member. First-window handoff schedules its claim

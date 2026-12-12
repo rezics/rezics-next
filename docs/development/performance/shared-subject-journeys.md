@@ -533,7 +533,8 @@ CPU rose from 30.61 to 31.44 seconds. These include drain and settlement.
 Each run separately spent 410 submissions on saved-reading withdrawal and
 resume. The counters exclude independent worker SQL and worker and database
 CPU. The enclosing command shared resources with other journeys. Its samples
-cannot establish M1 memory demand or sustainable throughput.
+cannot establish M1 memory demand or sustainable throughput. Reproduce with
+`python3 release_confirmation.py ARTIFACTS --out NEW_DIRECTORY` in the models directory.
 
 ## Capacity controls
 
@@ -1018,6 +1019,52 @@ including preparation and publication with peak memory of 7,300 MiB. See the
 [HTTP work](models/retire_routes.csv), [completion periods](models/retire_pressure.csv),
 [inner costs](models/retire_phases.csv), [listener periods](models/retire_listener.csv),
 [page work](models/retire_pages.csv) and [identity counts](models/retire_identity.csv).
+
+### Preparing public lists before the first request
+
+A `mxkuyy3i-7b2f1986` restored the same seed for each listener at
+`32c29d0557f3a` with diagnostic overlays. Six 120 s offers at 12 visits/s
+used fresh independent publication. The runner exited zero. All six issuers
+failed their thresholds. Count 100 ms per ordinary visit and 200 ms for the
+two-page journey, including redirects. Never infer a successful mix from the
+[per-route samples](models/sweep_visits.csv).
+
+| Cumulative change | Correct / offered | Timely | Home / direct Subject / two pages, valid p95 ms | Listener CPU s |
+| --- | ---: | ---: | --- | ---: |
+| Deferred validation | 1,432 / 1,441 | 245 | 326 / 63 / 516 | 87.95 |
+| Prefer an older donor | 1,428 / 1,440 | 296 | 503 / 42 / 564 | 87.19 |
+| Prepare three lists | 1,441 / 1,441 | 358 | 201 / 21 / 373 | 74.66 |
+| Group Account mappings | 1,441 / 1,441 | 283 | 234 / 24 / 431 | 81.91 |
+| Group Account sources | 1,440 / 1,440 | 373 | 224 / 49 / 382 | 73.82 |
+| Physical alias | 1,440 / 1,440 | 362 | 237 / 22 / 426 | 76.48 |
+
+The two deferred arms had eight and twelve [503s](models/sweep_failures.csv)
+and the first had one incomplete Home. Their first three response compiler
+intervals totalled 1.14 and 1.24 s. In the other four arms those
+[compilations](models/sweep_sites.csv) took 0.81–0.92 s before admission.
+All 960 direct Subject visits there met 100 ms. The remaining routes still
+missed most deadlines. Keep preparation. Neither a donor preference nor
+the alias established a consistent advantage. This three-validator offer
+cannot price additional routes in the current server.
+
+All arms used the [single-primary comparison](../../../services/kernel/src/search/README.md).
+The [engine](models/sweep_contexts.csv) reported zero capacity rejections.
+The [last observations](models/sweep_leases.csv) showed 922 or 923 successful
+comparisons per arm, no remaining owned member and one release. The aggregate
+engine gauge still ended at one through six across the six successive arms.
+Do not infer complete engine reclamation from ledger settlement. All
+[listener shutdowns](models/sweep_shutdown.csv) completed. Initial and next
+pages were independently correct and changed languages were [refused](models/sweep_replay.csv).
+Although identities and order matched, the separate publications produced
+different whole-hit digests. They do not give an identical-output Account
+latency comparison.
+
+The outer job cost 7,688 CPU seconds across 3,431 s and peaked at 8,192 MiB.
+[Listener samples](models/sweep_resources.csv) and [SQL](models/sweep_routes.csv)
+exclude publisher startup. Preserve the [initial intervals](models/sweep_onset.csv),
+[listener periods](models/sweep_listener.csv), [stalls](models/sweep_stalls.csv),
+[phase times](models/sweep_phases.csv) and [physical samples](models/sweep_pressure.csv)
+with the unsuccessful attempts.
 
 ### A fixed mix below the target
 
