@@ -59,3 +59,44 @@ export async function createAuthDatabase(baseUrl: string, name: string): Promise
   url.pathname = `/${name}`;
   return url.toString();
 }
+
+export async function cloneAuthDatabase(
+  prefix: string,
+  options: { workflowSystem?: boolean } = {},
+): Promise<{ url: string; close(): Promise<void> }> {
+  const base = process.env.DATABASE_URL!;
+  const name = `${prefix}_auth_${Bun.randomUUIDv7().replaceAll('-', '')}`;
+  const drop = async () => {
+    const admin = new URL(base);
+    admin.pathname = '/postgres';
+    const owner = new Client({ connectionString: admin.toString() });
+    const failures: unknown[] = [];
+    try {
+      await owner.connect();
+      if (options.workflowSystem) await dropTestDatabase(owner, `${name}_system`);
+      await dropTestDatabase(owner, name);
+    } catch (error) {
+      failures.push(error);
+    }
+    try {
+      await owner.end();
+    } catch (error) {
+      failures.push(error);
+    }
+    if (failures.length === 1) throw failures[0];
+    if (failures.length > 1) throw new AggregateError(failures, 'Native Auth database cleanup failed');
+  };
+  try {
+    const url = await createAuthDatabase(base, name);
+    return { url, close: drop };
+  } catch (error) {
+    try {
+      await drop();
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], 'Native Auth database construction and cleanup failed', {
+        cause: error,
+      });
+    }
+    throw error;
+  }
+}

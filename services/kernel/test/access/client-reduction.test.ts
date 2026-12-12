@@ -8,33 +8,14 @@ import {
   type AuthService,
 } from '@rezics/auth';
 import { exportJWK, generateKeyPair } from 'jose';
-import { Client, Pool } from 'pg';
-import { createAuthDatabase } from '../support/auth-database.ts';
+import { Pool } from 'pg';
+import { cloneAuthDatabase } from '../support/auth-database.ts';
 import { createReceiptTestPool } from '../support/receipt-test-pool.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createNativeAccountBindings } from '../../src/access/native-account-bindings.ts';
 import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
 import { LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
 import { createWorkflowApprovals, WORKFLOW_APPROVAL_ACTIONS } from '../../src/access/workflow-approvals.ts';
-
-async function cloneAuthDatabase(): Promise<{ url: string; close(): Promise<void> }> {
-  const name = `client_reduction_auth_${Bun.randomUUIDv7().replaceAll('-', '')}`;
-  const url = await createAuthDatabase(process.env.DATABASE_URL!, name);
-  return {
-    url,
-    async close() {
-      const admin = new URL(process.env.DATABASE_URL!);
-      admin.pathname = '/postgres';
-      const owner = new Client({ connectionString: admin.toString() });
-      await owner.connect();
-      try {
-        await owner.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-      } finally {
-        await owner.end();
-      }
-    },
-  };
-}
 
 const pool = createReceiptTestPool(process.env.DATABASE_URL!);
 const issuer = 'https://client-management.auth.test';
@@ -119,7 +100,7 @@ async function client() {
   return clientId;
 }
 beforeAll(async () => {
-  database = await cloneAuthDatabase();
+  database = await cloneAuthDatabase('client_reduction');
   const authPool = new Pool({ connectionString: database.url });
   const proofs = createNativeWorkflowProofPorts({ database: authPool });
   const bindings = createNativeAccountBindings({

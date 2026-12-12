@@ -1,117 +1,29 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
-import pg from 'pg';
-import { bundledRelease } from '@rezics/definitions/bundled';
-import { createPool } from '../../src/database/pool.ts';
-import { startRelays } from '../../src/events/relays.ts';
-import { createKernel } from '../../src/http/kernel.ts';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { ensureAccountAgent, accountAgentId } from '../../src/semantic/index.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { expect, test } from 'bun:test';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { readCandidateDisclosure } from '../../src/semantic/disclosure.ts';
-import { linkProjection } from '../../src/semantic/links.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
-import { createRealAccess } from './real-access.ts';
+import { createPenNameFixture } from './support/pen-name-fixture.ts';
 
-const url = process.env.DATABASE_URL;
-if (!url) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(url);
-const admin = new pg.Pool({ connectionString: url, max: 2 });
-const accounts = { person: newId(21000), editor: newId(21016), moderator: newId(21032) };
-const actions = [
-  'subject:create',
-  'subject:read',
-  'statement:propose',
-  'context:accept',
-  'context:adopt',
-  'context:create',
-  'moderation:hide',
-];
-const real = await createRealAccess(admin, accounts, actions);
-const kernel = createKernel({
+const {
   pool,
-  access: real.access,
-  writeRate: real.writeRate,
-  tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(72)]]) },
-  routeKey: new Uint8Array(32).fill(73),
-});
-const projection = linkProjection(pool);
-const relays = startRelays(pool, [projection], { intervalMs: 20 });
-const property = 'rezics:penNameOf';
-const target = accountAgentId(accounts.person);
-const snak = (id: string, content: unknown) => ({ property: { id }, value: { type: 'value', content } });
-const reference = { parts: [snak('schema:url', 'https://example.test/biography')] };
-const statement = (sourced: boolean) => ({
-  ...snak(property, target),
-  qualifiers: [],
-  references: sourced ? [reference] : [],
-});
-const sessions = new Map<string, string>();
-type Persona = keyof typeof accounts;
-async function call(method: string, path: string, as?: Persona, body?: unknown, key = randomUUID()) {
-  const headers: Record<string, string> = {};
-  if (as) {
-    headers.authorization = `Bearer ${real.bearer(as)}`;
-    const session = sessions.get(as);
-    if (session) headers['rezics-session-token'] = session;
-  }
-  if (method === 'POST') headers['idempotency-key'] = `"${key}"`;
-  if (body !== undefined) headers['content-type'] = 'application/json';
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers,
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    }),
-  );
-  const session = response.headers.get('rezics-session-token');
-  if (as && session) sessions.set(as, session);
-  return { status: response.status, body: (await response.json()) as any };
-}
-async function created(type = 'schema:Person', statements = {}, as: Persona = 'editor') {
-  const result = await call('POST', '/v1/subjects', as, { type, labels: { en: `Agent ${randomUUID()}` }, statements });
-  expect(result.status, JSON.stringify(result.body)).toBe(201);
-  return result.body.subject;
-}
-async function read(id: string, as?: Persona, context?: string) {
-  const result = await call('GET', `/v1/subjects/${id}${context ? `?context=${context}` : ''}`, as);
-  expect(result.status, JSON.stringify(result.body)).toBe(200);
-  return result.body.subject;
-}
-async function page(path: string, as?: Persona) {
-  const result = await call('GET', path, as);
-  expect(result.status, JSON.stringify(result.body)).toBe(200);
-  return result.body;
-}
-async function catchUp(id: string) {
-  for (let i = 0; i < 200; i++) {
-    const result = await projection.run(partitionOf(routeOf(id)!));
-    if (result.status === 'read' && result.envelopes === 0) return;
-    await Bun.sleep(5);
-  }
-  throw new Error('Projection did not drain');
-}
-const subjectIds = (subject: any) => (subject.statements[property] ?? []).map((row: any) => row.id);
-const relations = (id: string) => `/v1/subjects/${id}/relations?property=${encodeURIComponent(property)}`;
-const inverse = () => `/v1/subjects/${target}/links?property=${encodeURIComponent(property)}`;
-const candidates = (id: string) =>
-  `/v1/subjects/${id}/candidates?property=${encodeURIComponent(property)}&target=${target}`;
-async function proposed(id: string, as: Persona, sourced = false) {
-  return call('POST', `/v1/subjects/${id}/candidates`, as, { statement: statement(sourced) });
-}
-
-beforeAll(async () => {
-  await bootstrapRelease(pool, bundledRelease);
-  for (const as of ['person', 'editor'] as const)
-    for (const action of ['subject:create', 'statement:propose', 'context:accept', 'context:adopt', 'context:create'])
-      await real.grant({ route: 0, id: GLOBAL_CONTEXT }, as, action);
-  await real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'moderator', 'moderation:hide');
-  await ensureAccountAgent(pool, { account: accounts.person, kind: 'person', name: 'The person behind the name' });
-});
-afterAll(async () => {
-  await relays.stop();
-  await Promise.all([pool.end(), admin.end()]);
-});
+  admin,
+  property,
+  target,
+  call,
+  created,
+  read,
+  page,
+  catchUp,
+  subjectIds,
+  relations,
+  inverse,
+  candidates,
+  proposed,
+  statement,
+  snak,
+  reference,
+} = await createPenNameFixture();
 
 test('a pen name or collective name is an agent with its own page and credits', async () => {
   for (const type of ['schema:Person', 'schema:Organization']) {
