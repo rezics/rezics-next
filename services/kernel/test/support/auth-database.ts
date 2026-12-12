@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
 import { migrate } from '../../../auth/scripts/database.ts';
-import { dropTestDatabase } from './drop-test-database.ts';
+import { closeDatabaseResources, dropTestDatabase } from './drop-test-database.ts';
 
 const migrations = resolve(import.meta.dir, '../../../auth/db/migrations');
 
@@ -58,4 +58,40 @@ export async function createAuthDatabase(baseUrl: string, name: string): Promise
   }
   url.pathname = `/${name}`;
   return url.toString();
+}
+
+export async function cloneAuthDatabase(
+  prefix: string,
+  options: { workflowSystem?: boolean } = {},
+): Promise<{ url: string; close(): Promise<void> }> {
+  const base = process.env.DATABASE_URL!;
+  const name = `${prefix}_auth_${Bun.randomUUIDv7().replaceAll('-', '')}`;
+  const drop = async () => {
+    const admin = new URL(base);
+    admin.pathname = '/postgres';
+    const owner = new Client({ connectionString: admin.toString() });
+    await closeDatabaseResources(
+      async () => {
+        await owner.connect();
+        await closeDatabaseResources(
+          () => (options.workflowSystem ? dropTestDatabase(owner, `${name}_system`) : undefined),
+          () => dropTestDatabase(owner, name),
+        );
+      },
+      () => owner.end(),
+    );
+  };
+  try {
+    const url = await createAuthDatabase(base, name);
+    return { url, close: drop };
+  } catch (error) {
+    try {
+      await drop();
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], 'Native Auth database construction and cleanup failed', {
+        cause: error,
+      });
+    }
+    throw error;
+  }
 }

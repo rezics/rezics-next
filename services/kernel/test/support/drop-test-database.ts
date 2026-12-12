@@ -1,5 +1,19 @@
 import type { Pool } from 'pg';
 
+/** Stop clients before dropping their databases. A failure must not strand the other owned resources. */
+export async function closeDatabaseResources(...steps: Array<() => unknown>): Promise<void> {
+  const failures: unknown[] = [];
+  for (const release of steps) {
+    try {
+      await release();
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1) throw new AggregateError(failures, 'Test database cleanup failed');
+}
+
 function quote(identifier: string): string {
   return `"${identifier.replaceAll('"', '""')}"`;
 }

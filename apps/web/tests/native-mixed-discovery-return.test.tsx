@@ -3,12 +3,10 @@ import { dirname } from 'node:path';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { KernelClient } from '@rezics/client';
-import { ContentItem } from '@rezics/ui/content-item';
 import type { HomeRealmResult } from '../src/features/pages/home-feed-realms';
 import type { FeedInput, FeedItem, FeedPage, HomeFeedResult } from '../src/features/pages/home-feed-read';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { HomeFeed, HomeFeedConsumer } = await import('../src/features/pages/home-feed');
-const { homeFeedItemPresentation } = await import('../src/features/feed/home-feed-item');
 const { createHomeRealmSelection } = await import('../src/features/pages/home-feed-realms');
 const { discoveryCollectionCard } = await import('../src/kernel/fake/discovery-collection-card');
 const {
@@ -19,7 +17,6 @@ const {
   readHomeFeedPage,
   readHomeFeedNavigationDescriptor,
 } = await import('../src/features/pages/home-feed-read');
-const { locales, setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
 
 const location = { origin: 'https://example.test', pathname: '/en/' };
@@ -27,7 +24,7 @@ const selection: FeedInput = {
   stream: 'home',
   cursor: 'signed-native-frontier',
   kind: 'schema:Book',
-  spaceId: '01a1a000-0000-7000-8000-000000000811',
+  realmId: '01a1a000-0000-7000-8000-000000000811',
   ratingQuestionId: '01a1a000-0000-7000-8000-000000000812',
 };
 
@@ -47,7 +44,7 @@ const collectionId = '01a1a000-0000-7000-8000-000000000821';
 const reviewId = '01a1a000-0000-7000-8000-000000000822';
 const discussionId = '01a1a000-0000-7000-8000-000000000823';
 const subjectId = '01a1a000-0000-7000-8000-000000000824';
-const spaceId = '01a1a000-0000-7000-8000-000000000825';
+const realmId = '01a1a000-0000-7000-8000-000000000825';
 
 function mixedRows(): FeedItem[] {
   const collection: FeedItem = {
@@ -99,75 +96,21 @@ function mixedRows(): FeedItem[] {
     },
     destination: { kind: 'thread', id: '01a1a000-0000-7000-8000-000000000827', title: 'A discussion' },
   };
-  const space: FeedItem = {
-    id: `discovery:content:${spaceId}`,
+  const realm: FeedItem = {
+    id: `discovery:community:${realmId}`,
     source: 'discovery',
-    key: { owner: 'content', kind: 'space', route: 4660, id: spaceId },
+    key: { owner: 'community', kind: 'realm', route: 0, id: realmId },
     occurredAt: null,
     summary: {
-      id: spaceId,
+      id: realmId,
       title: 'Quiet room',
       address: 'quiet-room',
       summary: 'A quiet reading room.',
-      realm: { id: '01a1a000-0000-7000-8000-000000000826', title: 'Atlas Realm' },
     },
-    destination: { kind: 'space', id: spaceId, title: 'Quiet room', address: 'quiet-room' },
+    destination: { kind: 'realm', id: realmId, title: 'Quiet room', address: 'quiet-room' },
   };
-  return [collection, review, followingReview, discussion, space];
+  return [collection, review, followingReview, discussion, realm];
 }
-
-test('native Collection, review and Space cards keep their supplied context and destinations', () => {
-  const rows = mixedRows();
-  const cards = rows.map((item) => renderToStaticMarkup(<ContentItem {...homeFeedItemPresentation(item, 'en')} />));
-  const collection = cards[0]!;
-  const review = cards[1]!;
-  const followedReview = cards[2]!;
-  const discussion = cards[3]!;
-  const space = cards[4]!;
-  expect(collection).toContain('Reading shelf');
-  expect(collection).toContain('Short novels.');
-  expect(collection).toContain('/en/collections/01a1a000-0000-7000-8000-000000000821');
-  expect(collection).not.toContain('data-collection-member-id');
-  expect(collection).toContain(m.discovery_collection_preview_unavailable({}, { locale: 'en' }));
-  expect(review).toContain('Review');
-  expect(review).toContain('A careful reread');
-  expect(review).toContain('Current Reader');
-  expect(review).toContain('The opening holds.');
-  expect(review).toContain(`/en/subjects/${subjectId}`);
-  expect(followedReview).toContain('A followed review');
-  expect(discussion).toContain('A discussion');
-  expect(space).toContain('Quiet room');
-  expect(space).toContain('A quiet reading room.');
-  expect(space).toContain('Atlas Realm');
-  expect(space).toContain('/en/realms/by-address/quiet-room');
-  expect(space).toContain('/en/realms/01a1a000-0000-7000-8000-000000000826');
-  const result = renderToStaticMarkup(
-    <HomeFeed
-      result={{
-        state: 'ready',
-        page: {
-          feedItems: rows,
-          next: 'opaque-next',
-          asOf: '2026-11-03T00:00:00Z',
-          sources: { discovery: 'ready', following: 'ready', continue: 'not_requested' },
-        },
-      }}
-      locale="en"
-    />,
-  );
-  expect(result.indexOf('Reading shelf')).toBeLessThan(result.indexOf('A careful reread'));
-  expect(result.indexOf('A careful reread')).toBeLessThan(result.indexOf('A followed review'));
-  expect(result.indexOf('A followed review')).toBeLessThan(result.indexOf('A discussion'));
-  expect(result.indexOf('A discussion')).toBeLessThan(result.indexOf('Quiet room'));
-  for (const locale of locales) {
-    const collectionLocale = renderToStaticMarkup(<ContentItem {...homeFeedItemPresentation(rows[0]!, locale)} />);
-    const reviewLocale = renderToStaticMarkup(<ContentItem {...homeFeedItemPresentation(rows[1]!, locale)} />);
-    const spaceLocale = renderToStaticMarkup(<ContentItem {...homeFeedItemPresentation(rows[4]!, locale)} />);
-    expect(collectionLocale).toContain(m.library_following_kind_collection({}, { locale }));
-    expect(reviewLocale).toContain(m.home_feed_kind_review({}, { locale }));
-    expect(spaceLocale).toContain(m.library_following_kind_realm({}, { locale }));
-  }
-});
 
 test('owner return restores only a bounded same-origin selection and opaque frontier', async () => {
   const descriptor = homeFeedNavigationDescriptor(selection, location, 'en')!;
@@ -181,7 +124,7 @@ test('owner return restores only a bounded same-origin selection and opaque fron
   const oversized = homeFeedNavigationDescriptor({ ...selection, cursor: 'x'.repeat(32_769) }, location, 'en');
   expect(oversized).toMatchObject({
     frontierUnavailable: true,
-    input: { kind: selection.kind, spaceId: selection.spaceId },
+    input: { kind: selection.kind, realmId: selection.realmId },
   });
   expect(oversized?.input).not.toHaveProperty('cursor');
   expect(
@@ -289,7 +232,7 @@ test('a mounted anonymous Home adopts a ready server seed and retires its late b
     read: (_input: FeedInput, signal: AbortSignal) =>
       new Promise<HomeFeedResult>((resolve) => pending.push({ identity, signal, resolve })),
     readKinds: async () => ({ status: 'unavailable' as const }),
-    readSpace: async () => ({ status: 'unavailable' as const }),
+    readRealm: async () => ({ status: 'unavailable' as const }),
     readQuestions: async () => ({ status: 'unavailable' as const, code: 'unavailable' }),
     readQuestion: async () => ({ status: 'unavailable' as const, code: 'unavailable' }),
   });
@@ -312,12 +255,14 @@ test('a mounted anonymous Home adopts a ready server seed and retires its late b
     await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(pending.map(({ identity }) => identity)).toEqual(['anonymous', 'member']);
     const seededReader = host.querySelector('[data-identity="seeded"] main')!;
-    expect(seededReader.getAttribute('data-home-feed-mounted')).toBe('true');
+    expect(seededReader.querySelector(`a[href="/en/collections/${collectionId}"]`)).not.toBeNull();
+    expect(seededReader.querySelector(`a[href^="/en/threads/${reviewId}/"]`)).not.toBeNull();
+    expect(seededReader.querySelector('a[href="/en/realms/by-address/quiet-room"]')).not.toBeNull();
+    expect(seededReader.textContent).not.toContain('A followed review');
     expect(seededReader.getAttribute('aria-busy')).toBe('false');
     for (const identity of ['anonymous', 'member'] as const) {
       const reader = host.querySelector(`[data-identity="${identity}"] main`)!;
       expect(reader.getAttribute('aria-busy')).toBe('true');
-      expect(reader.getAttribute('data-home-feed-mounted')).toBe('true');
     }
     expect(pending).toHaveLength(2);
     await act(async () =>
@@ -374,32 +319,31 @@ test('a mounted anonymous Home adopts a ready server seed and retires its late b
   }
 });
 
-test('return revalidates Space access and shows restart for an expired native frontier', async () => {
-  const returnedSpace = {
-    spaceId,
+test('return revalidates Realm access and shows restart for an expired native frontier', async () => {
+  const returnedRealm = {
+    realmId,
     title: 'Quiet room',
     address: 'quiet-room',
     headRevisionId: '01a1a000-0000-7000-8000-000000000827',
-    realmId: '01a1a000-0000-7000-8000-000000000828',
   };
   let reads = 0;
   const outcomes: HomeRealmResult[] = [
-    { status: 'ready', space: returnedSpace },
-    { status: 'denied', spaceId },
+    { status: 'ready', realm: returnedRealm },
+    { status: 'denied', realmId },
   ];
-  const spaces = createHomeRealmSelection(
+  const realms = createHomeRealmSelection(
     async () => {
       reads++;
       return outcomes.shift()!;
     },
     () => undefined,
   );
-  await spaces.restore(spaceId);
-  expect(spaces.snapshot().selected?.spaceId).toBe(spaceId);
-  await spaces.restore(spaceId);
+  await realms.restore(realmId);
+  expect(realms.snapshot().selected?.realmId).toBe(realmId);
+  await realms.restore(realmId);
   expect(reads).toBe(2);
-  expect(spaces.snapshot()).toMatchObject({ status: 'denied', available: false });
-  expect(spaces.snapshot().selected).toBeUndefined();
+  expect(realms.snapshot()).toMatchObject({ status: 'denied', available: false });
+  expect(realms.snapshot().selected).toBeUndefined();
 
   const expired = {
     feedItems: {
@@ -413,74 +357,39 @@ test('return revalidates Space access and shows restart for an expired native fr
   expect(recovery).toContain(m.home_feed_restart({}, { locale: 'en' }));
 });
 
-test('the Web reader keeps one bounded request and one page at fixed response size', async () => {
-  const measurements: Array<{
-    population: number;
-    requestComponents: number;
-    queryValues: number;
-    projectedRows: number;
-    projectedBytes: number;
-    metadataRows: number;
-    retainedBytes: number;
-  }> = [];
-  for (const population of [32, 256, 2_048]) {
-    const calls: Array<Record<string, unknown>> = [];
-    const nativePage: FeedPage = {
-      feedItems: [],
-      next: 'opaque-next',
-      asOf: '2026-11-03T00:00:00Z',
-      sources: { discovery: 'ready', following: 'not_requested', continue: 'not_requested' },
-    };
-    const client = {
-      feedItems: {
-        get: async (request: { query: Record<string, unknown> }) => {
-          calls.push(request.query);
-          return { status: 200, data: nativePage, error: undefined };
-        },
+test('repeated Next shares one native read, replaces the page and rejects oversized responses', async () => {
+  const rows = mixedRows().filter((item) => item.source === 'discovery');
+  let nativePage: FeedPage = {
+    feedItems: rows.slice(0, 1),
+    next: 'opaque-next',
+    asOf: '2026-11-03T00:00:00Z',
+    sources: { discovery: 'ready', following: 'not_requested', continue: 'not_requested' },
+  };
+  const calls: unknown[] = [];
+  const client = {
+    feedItems: {
+      get: async ({ query }: { query: unknown }) => {
+        calls.push(query);
+        return { status: 200, data: nativePage };
       },
-    } as unknown as KernelClient;
-    const input: FeedInput = {
-      stream: 'home',
-      cursor: 'opaque-current',
-      kind: 'schema:Book',
-      spaceId: selection.spaceId,
-    };
-    const controller = createHomeFeedWindow({ state: 'loading', code: 'loading' }, (request, signal) =>
-      readHomeFeedPage(client, request, undefined, signal),
-    );
-    await controller.load(input);
-    const result = controller.snapshot().result;
-    expect(result.state).toBe('ready');
-    if (result.state !== 'ready') continue;
-    expect(result.page.next).toBe('opaque-next');
-    measurements.push({
-      population,
-      requestComponents: calls.length,
-      queryValues: Object.keys(calls[0] ?? {}).length,
-      projectedRows: result.page.feedItems.length,
-      projectedBytes: new TextEncoder().encode(JSON.stringify(result.page.feedItems)).byteLength,
-      metadataRows: 0,
-      retainedBytes: new TextEncoder().encode(JSON.stringify(controller.snapshot())).byteLength,
-    });
-  }
-  // Population labels are fixture inputs only: this proves the Web projection and retention bound,
-  // not the producer's indexed scan cost.
-  expect(
-    measurements.map(
-      ({ requestComponents, queryValues, projectedRows, metadataRows, projectedBytes, retainedBytes }) => [
-        requestComponents,
-        queryValues,
-        projectedRows,
-        metadataRows,
-        projectedBytes,
-        retainedBytes,
-      ],
-    ),
-  ).toEqual([
-    [1, 5, 0, 0, 2, measurements[0]!.retainedBytes],
-    [1, 5, 0, 0, 2, measurements[0]!.retainedBytes],
-    [1, 5, 0, 0, 2, measurements[0]!.retainedBytes],
+    },
+  } as unknown as KernelClient;
+  const controller = createHomeFeedWindow({ state: 'loading', code: 'loading' }, (request, signal) =>
+    readHomeFeedPage(client, request, undefined, signal),
+  );
+  await Promise.all([controller.load(selection), controller.load(selection)]);
+  expect(calls).toEqual([{ ...selection, limit: 20 }]);
+  expect(controller.snapshot().result).toMatchObject({ state: 'ready', page: { next: 'opaque-next' } });
+
+  const next = { ...selection, cursor: 'opaque-next' };
+  nativePage = { ...nativePage, feedItems: rows.slice(1), next: null };
+  await controller.load(next);
+  expect(calls).toEqual([
+    { ...selection, limit: 20 },
+    { ...next, limit: 20 },
   ]);
-  expect(measurements.map(({ population }) => population)).toEqual([32, 256, 2_048]);
-  expect(HOME_FEED_LIMIT).toBe(20);
+  expect(controller.snapshot().result).toEqual({ state: 'ready', page: nativePage });
+
+  nativePage = { ...nativePage, feedItems: Array.from({ length: HOME_FEED_LIMIT + 1 }, () => rows[0]!) };
+  expect(await readHomeFeedPage(client, next)).toEqual({ state: 'unavailable', code: 'invalid_feed_response' });
 });

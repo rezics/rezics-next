@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { ownDraftStoryEntry, ownDraftStoryIds, ownDraftStoryPage } from '../../../kernel/fake/own-drafts';
+import { classicBooks } from '../../../kernel/fixtures/classic-books';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import type { HostedOwnerInventory } from '../../../studio/hosted-contract';
@@ -11,25 +12,26 @@ import { PageStory } from '../../page';
 const { accountId } = ownDraftStoryIds;
 const draft = ownDraftStoryEntry({ title: 'How we mapped the winter shoreline' });
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
+const titles = ['war-and-peace', 'les-miserables'].map(
+  (key) => classicBooks.find((book) => book.key === key)!.title.en!,
+);
 const books: HostedOwnerInventory = {
-  scope: { kind: 'all-homes', route: 1, crossHome: 'partial' },
+  scope: { kind: 'all-homes', route: 1, crossHome: 'complete' },
   viewer: { accountId, authnEpoch: 7 },
-  items: ['The lighthouse keeper’s notebook', 'Salt marshes and the returning tide'].map(
-    (title, i): HostedOwnerInventory['items'][number] => ({
-      title,
-      catalogueId: id(10 + i),
-      threadId: id(20 + i),
-      postRevisionId: id(30 + i),
-      headRevisionId: id(40 + i),
-      postVisibility: i === 0 ? 'draft' : 'published',
-      publicationId: i === 0 ? null : id(50),
-      createdAt: i === 0 ? '2026-10-27T10:00:00Z' : '2026-09-12T09:00:00Z',
-    }),
-  ),
+  items: titles.map((title, i): HostedOwnerInventory['items'][number] => ({
+    title,
+    catalogueId: id(10 + i),
+    threadId: id(20 + i),
+    postRevisionId: id(30 + i),
+    headRevisionId: id(40 + i),
+    postVisibility: i === 0 ? 'draft' : 'published',
+    publicationId: i === 0 ? null : id(50),
+    createdAt: i === 0 ? '2026-10-27T10:00:00Z' : '2026-09-12T09:00:00Z',
+  })),
   nextCursor: null,
 };
 
-function prepareStudio(scenario: 'empty' | 'partial' | 'unavailable' | 'drafts-unavailable') {
+function prepareStudio(scenario: 'complete' | 'empty' | 'partial' | 'unavailable' | 'drafts-unavailable') {
   return () => {
     const previous = globalThis.fetch;
     let failed = false;
@@ -81,8 +83,10 @@ function prepareStudio(scenario: 'empty' | 'partial' | 'unavailable' | 'drafts-u
             return Promise.resolve(
               Response.json(
                 scenario === 'empty'
-                  ? { ...books, scope: { ...books.scope, crossHome: 'complete' }, items: [] }
-                  : books,
+                  ? { ...books, items: [] }
+                  : scenario === 'partial'
+                    ? { ...books, scope: { ...books.scope, crossHome: 'partial' } }
+                    : books,
               ),
             );
           }
@@ -98,12 +102,13 @@ function prepareStudio(scenario: 'empty' | 'partial' | 'unavailable' | 'drafts-u
   };
 }
 
+const complete = prepareStudio('complete');
 const empty = prepareStudio('empty');
 const partial = prepareStudio('partial');
 const unavailable = prepareStudio('unavailable');
 const draftsUnavailable = prepareStudio('drafts-unavailable');
 
-function StudioPage({ path = '/studio', fixture = partial }) {
+function StudioPage({ path = '/studio', fixture = complete }) {
   return (
     <PageStory
       path={path}
@@ -139,10 +144,11 @@ export const Overview: Story = {
     const canvas = within(canvasElement);
     const resume = await canvas.findByRole('link', { name: /How we mapped the winter shoreline/ });
     await expect(resume).toHaveAttribute('href', expect.stringContaining(`/studio?postId=${draft.id}`));
-    await expect(await canvas.findByText(m.studio_books_partial())).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: titles[0]! })).toHaveAttribute(
+      'href',
+      expect.stringContaining(`catalogueId=${books.items[0]!.catalogueId}`),
+    );
     await expect(canvasElement.querySelector('header a[href$="/insights/studio"]')).toBeVisible();
-    await expect(canvas.getByText(m.rw_studio_no_release())).toBeVisible();
-    await expect(canvas.getByText(m.rw_studio_release_record())).toBeVisible();
     await expect(canvas.queryByRole('form', { name: m.studio_account_create() })).not.toBeInTheDocument();
   },
 };
@@ -189,12 +195,13 @@ export const SectionMenu: Story = {
 export const Empty: Story = { render: () => <StudioPage fixture={empty} /> };
 export const Drafts: Story = { render: () => <StudioPage path="/studio?section=drafts" /> };
 export const Works: Story = { render: () => <StudioPage path="/studio?books=1" /> };
+export const PartialWorks: Story = { render: () => <StudioPage path="/studio?books=1" fixture={partial} /> };
 export const PublicationHistory: Story = {
   render: () => <StudioPage path="/studio?section=history" />,
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const book = await canvas.findByRole('link', { name: 'Salt marshes and the returning tide' });
+    const book = await canvas.findByRole('link', { name: titles[1]! });
     const row = within(book.closest('li')!);
     await expect(row.queryByText(m.studio_book_history_current_release())).not.toBeInTheDocument();
     await userEvent.click(row.getByRole('button', { name: m.studio_book_history_show() }));
@@ -211,7 +218,7 @@ export const DraftsUnavailable: Story = {
     const canvas = within(canvasElement);
     const section = within(await canvas.findByRole('region', { name: m.own_drafts_title() }));
     await expect(section.getByRole('alert')).toHaveTextContent(m.rw_studio_drafts_unavailable());
-    const book = await canvas.findByRole('link', { name: 'The lighthouse keeper’s notebook' });
+    const book = await canvas.findByRole('link', { name: titles[0]! });
     const retry = section.getByRole('button', { name: m.rw_studio_retry_drafts() });
     retry.focus();
     await userEvent.keyboard('{Enter}');
@@ -243,7 +250,10 @@ export const Unavailable: Story = {
     const canvas = within(canvasElement);
     const draftLink = await canvas.findByRole('link', { name: /How we mapped the winter shoreline/ });
     await userEvent.click(await canvas.findByRole('button', { name: m.studio_books_retry() }));
-    await expect(await canvas.findByText(m.studio_books_partial())).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: titles[0]! })).toHaveAttribute(
+      'href',
+      expect.stringContaining(`catalogueId=${books.items[0]!.catalogueId}`),
+    );
     await expect(draftLink).toBeVisible();
   },
 };

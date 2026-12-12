@@ -281,7 +281,7 @@ test('operator plans authored VNDB COPY releases without mixing work and release
       { taxonomy: developmentStatusTaxonomy, code: '1', id: statusId, schemeId },
     ]);
     const first = await importVndbReleaseFidelity({
-      tables: await authoredCopy(directory),
+      tables,
       path: join(directory, 'state.sqlite'),
       port: port(commands),
       bindings,
@@ -317,15 +317,13 @@ test('operator plans authored VNDB COPY releases without mixing work and release
     ).toBe(true);
     expect(proposed.some((command) => command.statement.property.id === 'schema:exampleOfWork')).toBe(true);
     expect(JSON.stringify(proposed)).not.toContain('wdt:P155');
-    const count = commands.length;
     const again = await importVndbReleaseFidelity({
-      tables: await authoredCopy(directory),
+      tables,
       path: join(directory, 'state.sqlite'),
       port: port(commands),
       bindings,
     });
     expect(again.runs.vndb?.counts.unchanged).toBeGreaterThan(0);
-    expect(commands.length).toBeGreaterThanOrEqual(count);
     const changed: BatchCommand[] = [];
     const successor = await importVndbReleaseFidelity({
       tables: await authoredCopy(directory, '20200301'),

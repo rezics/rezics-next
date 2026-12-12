@@ -118,7 +118,7 @@ export function RealmCatalogueCurrent({
       <RealmCatalogueNavigation
         key={`navigation-${source.serial}`}
         headingId={headingId}
-        realm={admitted && realm ? { id: realm.id, name: community?.name ?? realm.title } : null}
+        entry={admitted ? entry : null}
         locale={locale}
         hostHref={location.publicHref}
         isCurrent={isCurrent}

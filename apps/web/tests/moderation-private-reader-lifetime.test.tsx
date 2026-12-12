@@ -3,13 +3,11 @@ import { dirname } from 'node:path';
 import { act, StrictMode, type ReactNode } from 'react';
 import * as bridge from '../.storybook/react-start';
 
-// Complete connected campaign, authored UNRUN. Only platform credentials and native HTTP are
-// deferred. These are the actual route loaders, server-function handlers, clients and consumers.
-// JSON transfer/createRoot below is deliberately not a hydrateRoot/private-first-paint proof.
+// Use the installed moderation readers and server handlers. Credentials and native HTTP are controlled here.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/audiences/one/moderation' });
+const window = new Window({ url: 'https://site.test/en/moderation/workbench' });
 const globals = {
   window,
   document: window.document,
@@ -108,7 +106,12 @@ mock.module('@tanstack/react-start', () => ({
     return chain;
   },
 }));
-mock.module('@tanstack/react-start/server', () => ({ ...bridge, getRequest: () => request }));
+const responseHeaders = new Headers();
+mock.module('@tanstack/react-start/server', () => ({
+  ...bridge,
+  getRequest: () => request,
+  setResponseHeader: (key: string, value: string) => responseHeaders.set(key, value),
+}));
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider, QueryObserver } = await import('@tanstack/react-query');
 const { sessionQuery } = await import('../src/session/query');
@@ -118,11 +121,13 @@ const { ModerationReportsPage } = await import('../src/moderation/reports-page')
 const { ModerationAppealsPage } = await import('../src/moderation/appeals-tab');
 const { DecisionPageView } = await import('../src/moderation/decision-page');
 const { ReporterStatusCurrent } = await import('../src/moderation/reporter-status-view');
-const { Route: boardRoute } = await import('../src/routes/audiences/$id_.moderation');
+const { Route: workbenchRoute } = await import('../src/routes/moderation/workbench');
+const { Route: caseRoute } = await import('../src/routes/moderation/cases.$id');
 const { Route: decisionRoute } = await import('../src/routes/moderation/decisions.$id');
 const { Route: reporterRoute } = await import('../src/routes/moderation/reports.$id');
-const { prepareModerationReportRead } = await import('../src/moderation/reports-read');
-const { loadModerationAppealsRequest } = await import('../src/moderation/appeals-read');
+const { loadModerationReports, prepareModerationReportRead } = await import('../src/moderation/reports-read');
+const { loadModerationAppeals } = await import('../src/moderation/appeals-read');
+const { prepareModerationAppealRead } = await import('../src/moderation/appeals-read-model');
 const { loadDecisionPageRequest } = await import('../src/moderation/decision-read');
 const { loadReporterStatusRequest } = await import('../src/moderation/reporter-status-read');
 const scope = {
@@ -243,31 +248,27 @@ const host = window.document.createElement('main') as unknown as HTMLElement;
 window.document.body.append(host);
 type Kind = 'reports' | 'appeals' | 'decision' | 'reporter';
 type ReportsPage = Awaited<ReturnType<typeof prepareModerationReportRead>>;
-type AppealsPage = Awaited<ReturnType<typeof loadModerationAppealsRequest>>;
+type AppealsPage = Awaited<ReturnType<typeof prepareModerationAppealRead>>;
 type DecisionPage = Awaited<ReturnType<typeof loadDecisionPageRequest>>;
 type ReporterPage = Awaited<ReturnType<typeof loadReporterStatusRequest>>;
 type Page = ReportsPage | AppealsPage | DecisionPage | ReporterPage;
 const kinds: Kind[] = ['reports', 'appeals', 'decision', 'reporter'];
-const location = { href: window.location.href, state: { __TSR_key: 'original-navigation' } };
 async function load(kind: Kind, client = cache): Promise<Page> {
-  // Execute the actual production loader, including preparation-before-await and the original signal.
-  const route = kind === 'decision' ? decisionRoute : kind === 'reporter' ? reporterRoute : boardRoute;
-  const loader = route.options.loader as unknown as (input: unknown) => Promise<Page>;
+  if (kind === 'reports')
+    return prepareModerationReportRead(client, scope, (data) => loadModerationReports({ data }), abort.signal);
+  if (kind === 'appeals')
+    return prepareModerationAppealRead(client, scope, (data) => loadModerationAppeals({ data }), abort.signal);
+  const route = kind === 'decision' ? decisionRoute : reporterRoute;
+  const loader = route.options.loader;
+  if (typeof loader !== 'function') throw new Error('Expected a private moderation reader');
+  const target = kind === 'decision' ? decision.id : report.id;
+  const publicHref = `/en/moderation/${kind === 'decision' ? 'decisions' : 'reports'}/${target}`;
   return loader({
-    params: { id: kind === 'decision' ? decision.id : kind === 'reporter' ? report.id : scope.boardId },
-    deps: {
-      status: scope.status,
-      targetKind: scope.targetKind,
-      order: scope.order,
-      thread: scope.threadId,
-      post: scope.postId,
-      cursor: scope.cursor,
-      ...(kind === 'appeals' ? { tab: 'appeals' } : {}),
-    },
+    params: { id: target },
     context: { queryClient: client },
     abortController: abort,
-    location,
-  });
+    location: { publicHref, searchStr: '', state: { __TSR_key: 'original-navigation' } },
+  } as never);
 }
 function view(kind: Kind, page: Page): ReactNode {
   if (kind === 'reports')
@@ -284,6 +285,7 @@ function view(kind: Kind, page: Page): ReactNode {
       <ModerationAppealsPage
         page={page as AppealsPage}
         input={scope}
+        onRestart={() => navigations.push('restart')}
         navigation={navigation}
         onNext={(cursor) => navigations.push(cursor)}
       />
@@ -378,11 +380,33 @@ afterAll(async () => {
   }
 });
 
+test('the workbench and exact case redirect guests and stay out of search results', async () => {
+  cache.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
+  for (const [route, pathname] of [
+    [workbenchRoute, '/moderation/workbench'],
+    [caseRoute, `/moderation/cases/${report.id}`],
+  ] as const) {
+    const { beforeLoad, head } = route.options;
+    if (!beforeLoad || !head) throw new Error('Expected a protected moderation route');
+    const publicHref = `/en${pathname}`;
+    const access = beforeLoad({ context: { queryClient: cache }, location: { publicHref } } as never);
+    await expect(access).rejects.toMatchObject({
+      options: { statusCode: 302, href: `/auth/sign-in?return_to=${encodeURIComponent(publicHref)}` },
+    });
+    const document = await head({ match: { pathname } } as never);
+    expect(document?.meta).toContainEqual({ name: 'robots', content: 'noindex, nofollow' });
+  }
+  expect(nativeReads).toHaveLength(0);
+});
+
 for (const kind of kinds) {
   test(`${kind}: actual once-prepared origin, bounded native reads and default structural sharing remain healthy`, async () => {
     for (let n = 0; n < 3; n++) {
       const before = nativeReads.length;
+      responseHeaders.delete('cache-control');
       const next = await load(kind);
+      if (kind === 'reports' || kind === 'appeals')
+        expect(responseHeaders.get('cache-control')).toBe('private, no-store');
       expect(next.readerOrigin).toEqual({ subject: id(1), csrfFingerprint: await privateReaderFingerprint(token) });
       expect(credentials).toBe(n + 1);
       expect(JSON.stringify(next)).not.toContain(token);
@@ -392,7 +416,7 @@ for (const kind of kinds) {
       await paint(kind, committed);
       expect(host.textContent).toContain(evidence(kind));
       const count = nativeReads.length;
-      expect(count - before).toBe(kind === 'reports' ? 3 : kind === 'appeals' ? 2 : 1);
+      expect(count - before).toBe(kind === 'reports' ? 3 : 1);
       await paint(kind, { ...committed });
       // Observer activity is ordinary; no session success is committed here. Keep this extra
       // observer disabled so it cannot introduce an identity read on a later mount.
@@ -541,7 +565,7 @@ for (const kind of kinds) {
     credentialGate = undefined;
     await paint(kind, await load(kind));
     expect(host.textContent).toContain(evidence(kind));
-    expect(nativeReads.length - count).toBe(kind === 'reports' ? 3 : kind === 'appeals' ? 2 : 1);
+    expect(nativeReads.length - count).toBe(kind === 'reports' ? 3 : 1);
   });
 
   test(`${kind}: matching distinguished null admits reads and sends zero native commands`, async () => {
@@ -808,7 +832,7 @@ for (const kind of ['reports', 'appeals'] as const) {
         ? { status: scope.status, targetKind: scope.targetKind, order: scope.order, cursor: scope.cursor, limit: '20' }
         : { cursor: scope.cursor, limit: '20' },
     );
-    expect(nativeReads).toHaveLength(kind === 'reports' ? 3 : 2);
+    expect(nativeReads).toHaveLength(kind === 'reports' ? 3 : 1);
     reports = [];
     appeals = [];
     const page = await load(kind);
@@ -969,6 +993,18 @@ for (const settlement of ['success', 'failure'] as const) {
   });
 }
 
+test('a stale appeal cursor hides the private queue and only restarts on request', async () => {
+  responseStatus = 409;
+  await paint('appeals', await load('appeals'));
+  hidden('appeals');
+  expect(host.textContent).toContain(m.moderation_appeals_read_stale());
+  expect(navigations).toEqual([]);
+  await click(m.moderation_appeals_read_restart());
+  expect(navigations).toEqual(['restart']);
+  expect(nativeReads).toHaveLength(1);
+  expect(nativeWrites).toHaveLength(0);
+});
+
 test('Appeals refresh hides old content and refreshes terminal empty pages within the original bounds', async () => {
   await paint('appeals', await load('appeals'));
   const urls = nativeReads.map((request) => request.url);
@@ -1049,7 +1085,7 @@ for (const kind of ['appeals', 'reporter'] as const) {
       const page = await load(kind);
       await paint(kind, page);
       expect(credentials).toBe(1);
-      expect(nativeReads).toHaveLength(initial === 'ready' ? 2 : 0);
+      expect(nativeReads).toHaveLength(initial === 'ready' ? 1 : 0);
       preparationOutage = false;
       nativeGate = deferred<void>();
       await click(
@@ -1072,7 +1108,7 @@ for (const kind of ['appeals', 'reporter'] as const) {
         await tick();
       });
       expect(host.textContent).toContain(evidence(kind));
-      expect(nativeReads).toHaveLength(count + (kind === 'appeals' && settlement === 'success' ? 1 : 0));
+      expect(nativeReads).toHaveLength(count);
       expect(nativeWrites).toHaveLength(0);
     });
   }

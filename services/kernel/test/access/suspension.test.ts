@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
-import { Client, Pool } from 'pg';
+import { Pool } from 'pg';
 import { createAuthHost, type AuthService } from '@rezics/auth';
 import { decodeJwt, exportJWK, generateKeyPair, importJWK, SignJWT } from 'jose';
-import { createAuthDatabase } from '../support/auth-database.ts';
+import { cloneAuthDatabase } from '../support/auth-database.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { authoritativeTimeValue } from '../../src/command/command.ts';
@@ -21,25 +21,6 @@ import { ACCESS_EVENTS } from '../../src/access/events.ts';
 import { EVENT_TYPES } from '../../src/events/log.ts';
 import { Value } from 'typebox/value';
 import { readPublicAccount } from '../../src/access/public-identity.ts';
-
-async function cloneAuthDatabase(): Promise<{ url: string; close(): Promise<void> }> {
-  const name = `suspension_auth_${Bun.randomUUIDv7().replaceAll('-', '')}`;
-  const url = await createAuthDatabase(process.env.DATABASE_URL!, name);
-  return {
-    url,
-    async close() {
-      const admin = new URL(process.env.DATABASE_URL!);
-      admin.pathname = '/postgres';
-      const owner = new Client({ connectionString: admin.toString() });
-      await owner.connect();
-      try {
-        await owner.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-      } finally {
-        await owner.end();
-      }
-    },
-  };
-}
 
 const issuer = 'https://suspension.auth.test';
 const audience = 'https://suspension.api.test';
@@ -163,7 +144,7 @@ beforeAll(async () => {
   });
   const actions = actionCatalogue(kernel);
   scopes = [...actions.keys()].filter((action) => action !== 'media:complete');
-  authDatabase = await cloneAuthDatabase();
+  authDatabase = await cloneAuthDatabase('suspension');
   authPool = new Pool({ connectionString: authDatabase.url });
   signingKey = {
     ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),

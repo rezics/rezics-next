@@ -118,11 +118,9 @@ test('both public profiles publish the footnote nodes and accept their linked sn
   }
 });
 
-test('published schemas are generated from the source and omit retired attributes', async () => {
-  const check = Bun.spawnSync(['bun', 'scripts/schema.ts', '--check'], { cwd: root, stdout: 'pipe', stderr: 'pipe' });
-  expect(check.exitCode).toBe(0);
-  for (const name of ['rezics-document-core-v1', 'rezics-text-v1', 'rezics-blocks-v1']) {
-    const text = await Bun.file(join(root, 'schema', `${name}.schema.json`)).text();
+test('document schemas omit retired media and work attributes', () => {
+  for (const profile of ['core', 'text', 'blocks'] as const) {
+    const text = JSON.stringify(documentJsonSchema(profile));
     for (const retired of ['representationId', 'mediaUseId', 'rv:work']) expect(text).not.toContain(retired);
   }
 });

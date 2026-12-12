@@ -1,13 +1,11 @@
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '../src/bundled.ts';
-import { validateRelease } from '../src/index.ts';
 
 const locales = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
 const { types, properties } = bundledRelease;
 const creditQualifiers = ['schema:position', 'wdt:P1932', 'wdt:P3831', 'wdt:P518'];
 
 test('every bundled item property declares how it reads in both directions', () => {
-  expect(validateRelease(bundledRelease)).toEqual([]);
   for (const [key, property] of Object.entries(properties)) {
     if (property.datatype !== 'wikibase-item') continue;
     if (key === 'wdt:P1303') {

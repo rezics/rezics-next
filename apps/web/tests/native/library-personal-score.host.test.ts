@@ -1,7 +1,8 @@
 import { afterAll, afterEach, expect, setDefaultTimeout, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { chromium, type Browser, type Page } from 'playwright';
+import type { Page } from 'playwright';
+import { expect as browserExpect } from 'playwright/test';
 import { startAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll } from './lifecycle.ts';
 import { createLibraryEntry, grantGlobalCatalogueWrite } from './library-navigation-fixture.ts';
@@ -9,7 +10,6 @@ import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
 const stacks: NativeWebStack[] = [];
 const authStacks: Awaited<ReturnType<typeof startAuthStack>>[] = [];
-const browsers: Browser[] = [];
 const lifecycle = new NativeTestLifecycle('native personal-score library walk');
 const standardQuestion = '00000000-0000-7000-8000-000000000001';
 const evidence = resolve(import.meta.dir, '../../../../.temp/library-personal-score');
@@ -27,7 +27,6 @@ afterEach(async () => {
 }, 180_000);
 
 afterAll(async () => {
-  for (const browser of browsers.splice(0).reverse()) await browser.close();
   for (const stack of stacks.splice(0).reverse()) await stack.stop();
 }, 180_000);
 nativeAfterAll(lifecycle, 180_000);
@@ -62,19 +61,17 @@ async function prepareScore(stack: NativeWebStack, persona: string) {
   throw new Error('Score order preparation did not install');
 }
 
-async function waitForRatingIdle(page: Page) {
-  await page.waitForFunction(
-    () => document.querySelector('[data-slot="rating-control-reserved"]')?.getAttribute('aria-busy') === 'false',
+async function seedVote(stack: NativeWebStack, subjectId: string, actor: string, units: number) {
+  const saved = await stack.kernel(
+    `/v1/subjects/${subjectId}/ratings/${standardQuestion}/vote`,
+    {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'idempotency-key': key() },
+      body: JSON.stringify({ units }),
+    },
+    actor,
   );
-}
-
-async function saveRating(page: Page, unitsFromMin: number) {
-  const control = page.getByRole('slider', { name: /rating/i });
-  await control.waitFor({ state: 'visible' });
-  await control.press('Home');
-  for (let step = 0; step < unitsFromMin; step++) await page.keyboard.press('ArrowRight');
-  await page.getByRole('button', { name: 'Save rating', exact: true }).click();
-  await waitForRatingIdle(page);
+  expect(saved.status, await saved.clone().text()).toBe(200);
 }
 
 async function publicFigure(stack: NativeWebStack, subjectId: string) {
@@ -84,26 +81,21 @@ async function publicFigure(stack: NativeWebStack, subjectId: string) {
 async function openScoreOrder(page: Page, stack: NativeWebStack) {
   await page.getByRole('link', { name: 'Library', exact: true }).click();
   await page.getByRole('heading', { name: 'Library' }).waitFor({ state: 'visible' });
-  const sort = page.locator('select[name="orderBy"]');
-  await sort.waitFor({ state: 'visible' });
-  await sort.selectOption('personalScore');
+  await page.locator('[data-shelf-sort] summary').click();
+  await page.getByRole('combobox', { name: 'Sort by', exact: true }).click();
+  await page.getByRole('option', { name: 'Personal score', exact: true }).click();
   await page.getByRole('button', { name: 'Apply sort', exact: true }).click();
+  await page.waitForURL((url) => url.searchParams.get('orderBy') === 'personalScore');
   const prepare = page.getByRole('button', {
     name: /prepare personal score order|continue preparation|retry this step/i,
   });
+  const member = page.getByRole('link', { name: label, exact: true });
+  const unavailable = page.locator('[data-shelf-score-state="unavailable"]');
   for (let attempt = 0; attempt < 8; attempt++) {
-    const score = page.locator('[data-library-own-score]');
-    const unavailable = page.locator('[data-shelf-score-state="unavailable"]');
-    if (await score.isVisible().catch(() => false)) return;
-    if (await unavailable.isVisible().catch(() => false)) {
-      throw new Error(`Score order is not current: ${await unavailable.innerText()}`);
-    }
-    if (await prepare.isVisible().catch(() => false)) {
-      await prepare.click();
-      await page.getByRole('status').waitFor({ state: 'visible' });
-      continue;
-    }
-    await page.getByRole('heading', { name: 'Library' }).waitFor({ state: 'visible' });
+    await member.or(unavailable).or(prepare).first().waitFor({ state: 'visible' });
+    if (await unavailable.isVisible()) throw new Error(`Score order is not current: ${await unavailable.innerText()}`);
+    if (await member.isVisible()) return;
+    await prepare.click();
   }
   const native = await scorePage(stack, 'alice');
   throw new Error(`Score order page did not settle; native ${native.status} ${await native.text()}`);
@@ -116,6 +108,14 @@ test('signed-in voters rate a work and read the same current score in Library, L
   expect(grant.status, await grant.clone().text()).toBe(201);
   const alice = await stack.authPersona('alice');
   const subject = await createLibraryEntry(stack, 'alice', alice.authorization, 'steward');
+  const progress = await stack.kernel(
+    '/v1/platform/exposure/reading_progress:open',
+    { method: 'POST', headers: { 'idempotency-key': key() } },
+    'governor',
+  );
+  expect(progress.status).toBe(200);
+  // A stored zero is valid even though the Book buttons offer one to five stars.
+  await seedVote(stack, subject.id, 'alice', 0);
   const { subjectHref } = await import('../../src/subject/subject-href.ts');
   const pageUrl = `${stack.web}${subjectHref({ id: subject.id, label }, 'en').href}`;
   const auth = await startAuthStack(stack);
@@ -125,9 +125,9 @@ test('signed-in voters rate a work and read the same current score in Library, L
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(pageUrl, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
-  await saveRating(page, 0);
-  await page.locator('[data-slot="own-rating"]').waitFor({ state: 'visible' });
-  expect(await page.locator('[data-slot="own-rating"]').innerText()).toMatch(/\b0\b/);
+  const rating = page.locator('#book-ratings-and-reviews [data-slot="rating-control-reserved"]');
+  const star = rating.getByRole('button', { name: 'Rate 4 out of 5 stars', exact: true });
+  await browserExpect(rating).toContainText('Your rating: 0 out of 10');
   const zeroVote = await vote(stack, subject.id, 'alice');
   expect(zeroVote.status, await zeroVote.clone().text()).toBe(200);
   expect(await zeroVote.json()).toMatchObject({ units: 0 });
@@ -142,8 +142,7 @@ test('signed-in voters rate a work and read the same current score in Library, L
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
-  await page.locator('[data-slot="own-rating"]').waitFor({ state: 'visible' });
-  expect(await page.locator('[data-slot="own-rating"]').innerText()).toMatch(/\b0\b/);
+  await browserExpect(rating).toContainText('Your rating: 0 out of 10');
   const refreshedZero = await vote(stack, subject.id, 'alice');
   expect(refreshedZero.status, await refreshedZero.clone().text()).toBe(200);
   expect(await refreshedZero.json()).toMatchObject({ units: 0 });
@@ -179,29 +178,28 @@ test('signed-in voters rate a work and read the same current score in Library, L
       request_id: crypto.randomUUID(),
     }),
   });
-  await saveRating(page, 15);
-  await page.getByRole('status').waitFor({ state: 'visible' });
-  expect(await page.getByRole('status').innerText()).toMatch(/uncertain/i);
-  const retrySave = page.getByRole('button', { name: 'Save rating', exact: true });
-  expect(await retrySave.isEnabled()).toBe(true);
+  await star.click();
+  const retrySave = page.getByRole('button', { name: 'Retry original save', exact: true });
+  await browserExpect(retrySave).toBeEnabled();
+  await browserExpect(page.locator('a[href="#book-ratings-and-reviews"]')).not.toContainText('Your rating: 8');
   await capture(page, 'alice-subject-uncertain');
   await retrySave.click();
-  await waitForRatingIdle(page);
-  await page.locator('[data-slot="own-rating"]').waitFor({ state: 'visible' });
-  expect(await page.locator('[data-slot="own-rating"]').innerText()).toContain('7.5');
+  await browserExpect(retrySave).toHaveCount(0);
+  await browserExpect(star).toHaveAttribute('aria-pressed', 'true');
+  await browserExpect(rating).toContainText('Your rating: 8 out of 10');
   const changedVote = await vote(stack, subject.id, 'alice');
   expect(changedVote.status, await changedVote.clone().text()).toBe(200);
-  expect(await changedVote.json()).toMatchObject({ units: 15 });
+  expect(await changedVote.json()).toMatchObject({ units: 16 });
 
   await openScoreOrder(page, stack);
   await shelfScore.waitFor({ state: 'visible' });
-  expect(await shelfScore.innerText()).toContain('7.5');
+  expect(await shelfScore.innerText()).toMatch(/\b8\b/);
   const changedList = await scorePage(stack, 'alice');
   expect(changedList.status, await changedList.clone().text()).toBe(200);
   const changedBody = (await changedList.json()) as {
     libraryEntries: Array<{ subjectId: string; personalScore: number | null }>;
   };
-  expect(changedBody.libraryEntries.find((entry) => entry.subjectId === subject.id)?.personalScore).toBe(15);
+  expect(changedBody.libraryEntries.find((entry) => entry.subjectId === subject.id)?.personalScore).toBe(16);
 
   const likedWrite = await stack.kernel(
     `/v1/subjects/${subject.id}/reaction`,
@@ -228,21 +226,19 @@ test('signed-in voters rate a work and read the same current score in Library, L
   await page.getByRole('link', { name: label }).waitFor({ state: 'visible' });
   const likedScore = page.locator('[data-liked-own-score]');
   await likedScore.waitFor({ state: 'visible' });
-  expect(await likedScore.innerText()).toMatch(/7\.5|15/);
+  expect(await likedScore.innerText()).toMatch(/\b8\b/);
   await capture(page, 'alice-liked-score');
 
   await page.goto(pageUrl, { waitUntil: 'domcontentloaded' });
-  const persisted = page.getByRole('slider', { name: /rating/i });
-  await persisted.waitFor({ state: 'visible' });
-  await persisted.press('Delete');
-  await page.locator('[data-slot="own-rating"]').waitFor({ state: 'detached' });
+  await rating.getByRole('button', { name: 'Clear your rating', exact: true }).click();
+  await browserExpect(star).toHaveAttribute('aria-pressed', 'false');
+  await browserExpect(rating).toHaveAttribute('aria-busy', 'false');
   const cleared = await vote(stack, subject.id, 'alice');
   expect(cleared.status).toBe(404);
 
   await openScoreOrder(page, stack);
   await page.getByText(label).waitFor({ state: 'visible' });
-  await shelfScore.waitFor({ state: 'visible' });
-  expect(await shelfScore.innerText().catch(() => '')).not.toContain('7.5');
+  await browserExpect(shelfScore).toHaveCount(0);
   const clearedList = await scorePage(stack, 'alice');
   expect(clearedList.status, await clearedList.clone().text()).toBe(200);
   const clearedBody = (await clearedList.json()) as {
@@ -250,22 +246,8 @@ test('signed-in voters rate a work and read the same current score in Library, L
   };
   expect(clearedBody.libraryEntries.find((entry) => entry.subjectId === subject.id)?.personalScore ?? null).toBeNull();
 
-  await page.goto(pageUrl, { waitUntil: 'domcontentloaded' });
-  await saveRating(page, 0);
-  const restored = await vote(stack, subject.id, 'alice');
-  expect(restored.status, await restored.clone().text()).toBe(200);
-  expect(await restored.json()).toMatchObject({ units: 0 });
-
-  const bobVote = await stack.kernel(
-    `/v1/subjects/${subject.id}/ratings/${standardQuestion}/vote`,
-    {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json', 'idempotency-key': key() },
-      body: JSON.stringify({ units: 15 }),
-    },
-    'bob',
-  );
-  expect(bobVote.status, await bobVote.clone().text()).toBe(200);
+  await seedVote(stack, subject.id, 'alice', 0);
+  await seedVote(stack, subject.id, 'bob', 15);
   const bobOwn = await vote(stack, subject.id, 'bob');
   expect(await bobOwn.json()).toMatchObject({ units: 15 });
   const aliceOwn = await vote(stack, subject.id, 'alice');
@@ -274,9 +256,9 @@ test('signed-in voters rate a work and read the same current score in Library, L
   const bobAuth = await auth.signIn('bob', { returnTo: new URL(pageUrl).pathname });
   const bobPage = bobAuth.context.pages().at(-1)!;
   await bobPage.goto(pageUrl, { waitUntil: 'domcontentloaded' });
-  await bobPage.locator('[data-slot="own-rating"]').waitFor({ state: 'visible' });
-  expect(await bobPage.locator('[data-slot="own-rating"]').innerText()).toContain('7.5');
-  expect(await bobPage.locator('[data-slot="own-rating"]').innerText()).not.toMatch(/Your rating:\s*0\b/);
+  const bobRating = bobPage.locator('#book-ratings-and-reviews [data-slot="rating-control-reserved"]');
+  await browserExpect(bobRating).toContainText('Your rating: 7.5 out of 10');
+  await browserExpect(bobPage.getByText('Your rating: 0 out of 10', { exact: true })).toHaveCount(0);
   await capture(bobPage, 'bob-subject-own-score');
 
   const anonymous = await stack.request(pageUrl);
@@ -287,8 +269,8 @@ test('signed-in voters rate a work and read the same current score in Library, L
   expect(html).toContain('data-slot="rating-summary"');
   const figure = await publicFigure(stack, subject.id);
   expect(figure.status, await figure.clone().text()).toBe(200);
-  const figureBody = (await figure.json()) as { figure: { count: number; populationId?: string } };
-  expect(figureBody.figure.count).toBeGreaterThanOrEqual(0);
+  const figureBody = (await figure.json()) as { figure: { mean: number | null } };
+  expect(figureBody.figure.mean).toBeNull();
   await writeFile(
     resolve(evidence, 'readback.json'),
     `${JSON.stringify(
@@ -313,8 +295,7 @@ test('signed-in voters rate a work and read the same current score in Library, L
     await page.goto(`${stack.web}/${locale}/library?orderBy=personalScore&direction=desc`, {
       waitUntil: 'domcontentloaded',
     });
-    await page.locator('select[name="orderBy"]').waitFor({ state: 'visible' });
-    expect(await page.locator('select[name="orderBy"]').innerText()).toContain(scoreLabel);
+    await browserExpect(page.locator('[data-shelf-sort] summary')).toContainText(scoreLabel);
     await capture(page, shot);
   }
   await page.setViewportSize({ width: 1440, height: 900 });

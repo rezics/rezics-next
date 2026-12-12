@@ -205,8 +205,12 @@ function BookReviewRatings({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <p className="flex items-center gap-3 tabular-nums">
           <BookRatingMarks value={stars} className="text-xl sm:text-2xl" />
-          <strong className="text-3xl font-semibold tracking-tight">{number.format(stars)}</strong>
-          <span className="sr-only"> / {number.format(5)}</span>
+          <strong className="text-xl font-semibold tracking-tight">
+            {m.rating_public_mean(
+              { mean: number.format(headline.mean), maximum: number.format(PUBLIC_RATING_SCALE.max) },
+              options,
+            )}
+          </strong>
         </p>
         <p className="text-sm text-muted-foreground tabular-nums">
           {m.work_rating_count({ count: number.format(headline.count) }, options)}

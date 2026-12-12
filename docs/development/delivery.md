@@ -10,6 +10,9 @@ This is the default for development on `dev`. It takes precedence over routine d
 - Work in parallel on disjoint changes. Workers send commits, conflicts and [questions](#worker-questions) to their
   manager. The manager resolves routine decisions and manually integrates ready commits without waiting for the
   rest of the batch. Managers sharing files agree on one integration owner.
+- Keep a user journey, its fixtures and its behavior checks together when splitting work. One owner can fold
+  small corrections and shared edits such as translation keys and test selectors into integration. Reuse the
+  current worker for related fixes. Open another lane when its independent output can shorten delivery.
 - If the change can be merged manually, merge it without tests. Skip routine tests, typechecks, builds,
   browser sweeps and benchmarks both before and after integration. Never queue a catch-up run for a skipped
   check. Retire redundant pending requests you own before they start.
@@ -66,7 +69,8 @@ merge stops only dependent ref publication. Product, urgent, stabilize, specific
 can continue on `dev` while a release is qualified or repaired. Target-specific control-plane publication follows
 [checkout discipline](#checkout-and-landing-discipline).
 
-Preserve existing tests, product contracts, authorization, money invariants and production input validation.
+Preserve [meaningful coverage](verification.md#test-value), product contracts, authorization, money invariants
+and production input validation.
 Route observed blockers to the owner while unrelated landings continue. The publisher qualifies and advances
 the pinned release independently. Behind platform grants, choose evidence by impact on shared behavior and granted users.
 [Public exposure](../scope.md) follows its own scope rules.

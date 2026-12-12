@@ -3,7 +3,6 @@ import type { FollowWriteInput, FollowWriteResult } from '../../library/follow-r
 import type { ExpectedReader } from '../../session/expected-reader';
 import type { InferOutput } from 'valibot';
 import type { collectionFollows } from '../collection-context/schema';
-import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 
 /** Uncertain responses retain FollowControl's original intent/key for exact retry.
@@ -32,6 +31,7 @@ export function AccountFollowControl({
       <FollowControl
         targetId={row.targetId}
         initial={{ state: 'ready', following: row.following }}
+        locale={options.locale}
         canFollow={row.actions.follow}
         canRemove={row.actions.unfollow}
         ready={current()}
@@ -43,9 +43,6 @@ export function AccountFollowControl({
           return current() ? result : { ok: false, reason: 'unavailable' };
         }}
       />
-      {!row.actions.follow && !row.actions.unfollow ? (
-        <p role="status">{m.library_follow_forbidden({}, options)}</p>
-      ) : null}
     </div>
   );
 }

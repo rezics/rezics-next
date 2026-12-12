@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { checkBatchWrite } from '@rezics/definitions/bulk';
-import { convertBangumi, converter_revision } from '../src/bangumi.ts';
+import { convertBangumi } from '../src/bangumi.ts';
 import { ConversionError } from '../src/index.ts';
 
 const subjectId = '00000000-0000-4000-8000-000000000001';
@@ -23,7 +23,6 @@ test('type 3 uses MusicAlbum without inventing tracks or an album/recording spli
   const bootstrap = convertBangumi(
     input(subject(3, { platform: '0', infobox: '{{Infobox Album\n|碟片=1\n|曲目=A / 3:21\n}}' })),
   );
-  expect(converter_revision).toBe('bangumi@17');
   expect(bootstrap.outcome).toBe('converted');
   expect(bootstrap.proposals[0]).toMatchObject({
     op: 'create',

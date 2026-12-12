@@ -5,6 +5,7 @@ import { RelativeTime } from '@rezics/ui/relative-time';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { CoverCredit } from '../shell/cover-credit';
 import { PageHeading } from '../shell/page-heading';
 import { AccountRef, type AccountReference } from './account-ref';
 import { CollectionDescriptionReader } from './collection-description-reader';
@@ -31,6 +32,7 @@ export function CollectionHeader({
   curatorHref,
   headingRef,
   memberCount,
+  kindLabel,
   visibility,
   updatedAt,
   attribution,
@@ -42,6 +44,7 @@ export function CollectionHeader({
   curator?: AccountReference | null;
   curatorHref?: string | undefined;
   headingRef?: Ref<HTMLHeadingElement>;
+  kindLabel?: string | undefined;
   memberCount?: number | null | undefined;
   visibility?: CollectionVisibility | null | undefined;
   updatedAt?: string;
@@ -77,7 +80,7 @@ export function CollectionHeader({
         >
           {title}
         </PageHeading>
-        {curator !== undefined ? (
+        {curator?.displayName?.trim() || curator?.handle?.trim() ? (
           <div className="flex min-w-0 text-sm text-muted-foreground" data-collection-owner>
             {curatorHref ? (
               <a href={curatorHref} className="min-w-0 [overflow-wrap:anywhere] hover:text-foreground">
@@ -88,11 +91,12 @@ export function CollectionHeader({
             )}
           </div>
         ) : null}
-        {memberCount != null || visibility || updatedAt ? (
+        {memberCount != null || kindLabel || visibility || updatedAt ? (
           <MetaLine
             className="block text-sm leading-5 text-muted-foreground"
             items={[
               memberCount == null ? null : m.library_member_count({ count: memberCount }),
+              kindLabel,
               visibility ? visibilityLabel(visibility) : null,
               updatedAt ? (
                 <span>
@@ -102,6 +106,7 @@ export function CollectionHeader({
             ]}
           />
         ) : null}
+        <CoverCredit cover={cover} locale={getLocale()} />
       </div>
       {description || attribution ? (
         <div className="col-span-full min-w-0 max-w-prose space-y-2 sm:col-start-2">
@@ -109,12 +114,14 @@ export function CollectionHeader({
           {attribution}
         </div>
       ) : null}
-      <div
-        data-slot="collection-actions"
-        className="col-span-full flex min-w-0 flex-wrap items-center gap-2 sm:col-start-2 [&_button]:max-w-full [&_button]:whitespace-normal"
-      >
-        {actions}
-      </div>
+      {actions ? (
+        <div
+          data-slot="collection-actions"
+          className="col-span-full flex min-w-0 flex-wrap items-center gap-2 sm:col-start-2 [&_button]:max-w-full [&_button]:whitespace-normal"
+        >
+          {actions}
+        </div>
+      ) : null}
       {children ? <div className="col-span-full min-w-0 space-y-3">{children}</div> : null}
     </header>
   );

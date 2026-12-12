@@ -261,12 +261,8 @@ afterAll(() => {
   }
 });
 
-test('production composition keeps the shelves and rating link distinct and hands the Realm query to shared Search', async () => {
+test('the catalogue jump focuses the section and Browse opens Search scoped to this Realm', async () => {
   await mount();
-  expect(host.querySelectorAll('h1')).toHaveLength(1);
-  expect(host.textContent).toContain(m.realm_catalogue_publications_context());
-  expect(region().textContent).toContain(m.realm_catalogue_ratings_context());
-  expect(region().querySelector('form, input, button')).toBeNull();
   const jump = [...host.querySelectorAll<HTMLButtonElement>('[data-slot="community-section-navigation"] button')].find(
     (button) => button.textContent === m.realm_catalogue_heading(),
   )!;
@@ -276,11 +272,7 @@ test('production composition keeps the shelves and rating link distinct and hand
   await act(async () => jump.click());
   expect(window.document.activeElement).toBe(catalogueHeading);
   expect(router.state.location.publicHref).toBe(visit);
-  expect(
-    host.querySelector('[data-slot="community-public-discovery"] input[name="q"]:not([type="hidden"])'),
-  ).toBeNull();
-  expect(region().querySelectorAll('a')).toHaveLength(2);
-  expect(region().querySelectorAll('a')[1]!.href).toBe(browse().href);
+  expect(browse().textContent?.trim()).toBe(m.realm_catalogue_browse());
   const browseAddress = new URL(browse().href);
   expect(browseAddress.pathname).toBe('/en/realms/by-address/reading');
   const browseState = searchLoaderDeps(parseSearch(searchOverlayAt(browseAddress.href)!.search));
@@ -398,7 +390,6 @@ test('bounded navigation is independent of 1/6/12 supplied publications and does
       expect(host.querySelectorAll('a[href*="/subjects/"]')).toHaveLength(size);
       expect(browse().href).toBe(href);
       expect(host.textContent).toContain(m.realm_publications_more());
-      expect(region().querySelectorAll('a')).toHaveLength(2);
       expect(formRequest()).toMatchObject({ query: '', resourceScope: { kind: 'realm', id: id(2) } });
     }
     expect(reads).not.toHaveBeenCalled();
@@ -513,20 +504,6 @@ test('observed account, same-account credential, readiness and equal session rep
       client.setQueryData(sessionQuery.queryKey, actor);
     });
     expect(host.querySelector('[data-slot="realm-catalogue-navigation"]')).toBeNull();
-  }
-});
-
-test('long localized community names stay in wrapping context with labelled controls and no copied result list', async () => {
-  const value = page();
-  value.realm!.title = 'LongUnbrokenCommunityName'.repeat(40);
-  await mount(value);
-  await replace(value, 'de');
-  expect(region().textContent).toContain(value.realm!.title);
-  expect(region().className).toContain('[overflow-wrap:anywhere]');
-  expect(region().querySelector('ul, [role="list"], [role="listbox"], form')).toBeNull();
-  for (const link of region().querySelectorAll('a')) {
-    expect(link.className).toContain('min-h-11');
-    expect(link.getAttribute('aria-describedby')).toBeTruthy();
   }
 });
 

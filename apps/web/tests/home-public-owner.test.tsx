@@ -11,7 +11,7 @@ import {
   type HomeFeedResult,
 } from '../src/features/pages/home-feed-read';
 import { discoveryCollectionCard } from '../src/kernel/fake/discovery-collection-card';
-import { locales, setLocale } from '../src/paraglide/runtime.js';
+import { setLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -19,7 +19,7 @@ const { HomeFeed, HomeFeedConsumer } = await import('../src/features/pages/home-
 const { homeFeedDestination } = await import('../src/features/pages/home-feed-destination');
 
 const id = '00000000-0000-7000-8000-000000000001';
-const spaceId = '00000000-0000-7000-8000-000000000002';
+const realmId = '00000000-0000-7000-8000-000000000002';
 const collection: FeedItem = {
   id: 'collection:1',
   source: 'discovery',
@@ -33,15 +33,7 @@ const collection: FeedItem = {
   },
   destination: { kind: 'collection', id, title: 'Curated books' },
 };
-const space: FeedItem = {
-  id: 'space:1',
-  source: 'discovery',
-  occurredAt: null,
-  key: { owner: 'content', kind: 'space', route: 0, id: spaceId },
-  summary: { id: spaceId, title: 'Reading room', address: 'reading-room', summary: '', realm: null },
-  destination: { kind: 'space', id: spaceId, title: 'Reading room', address: 'reading-room' },
-};
-const result = (feedItems = [collection, space]) => ({
+const result = (feedItems: FeedItem[] = [collection]) => ({
   state: 'ready' as const,
   page: {
     feedItems,
@@ -51,30 +43,16 @@ const result = (feedItems = [collection, space]) => ({
   } satisfies FeedPage,
 });
 
-test('Home public owners keep supplied text, empty and unavailable context, exact links and no inferred follow actions in every locale', () => {
-  for (const locale of locales) {
-    setLocale(locale, { reload: false });
-    const anonymous = renderToStaticMarkup(<HomeFeed result={result()} locale={locale} />);
-    expect(anonymous).toContain('A careful selection &lt;script&gt;.');
-    expect(anonymous).toContain('data-owner-description="empty"');
-    expect(anonymous).toContain(`/${locale}/realms/by-address/reading-room`);
-    expect(anonymous).toContain(m.home_owner_carrier_none({}, { locale }));
-    expect(anonymous).toContain(m.home_owner_follow_context({}, { locale }));
-    expect(anonymous).not.toContain(m.library_follow_unavailable({}, { locale }));
-    const prepared = renderToStaticMarkup(<HomeFeed result={result()} locale={locale} signedIn />);
-    expect(prepared).toContain(m.library_follow_unavailable({}, { locale }));
-    expect(prepared).not.toContain('data-slot="follow-control"');
-    expect(prepared.indexOf('data-feed-id="collection:1"')).toBeLessThan(prepared.indexOf('data-feed-id="space:1"'));
-  }
+test('public Collection descriptions stay escaped and sign-in alone grants no follow action', () => {
   setLocale('en', { reload: false });
-  const unavailable = { ...collection, summary: { ...collection.summary, description: null } };
-  expect(renderToStaticMarkup(<HomeFeed result={result([unavailable])} locale="en" />)).toContain(
-    'data-owner-description="unavailable"',
-  );
-  const replaced = { ...collection, destination: { kind: 'collection' as const, id: spaceId, title: 'Replacement' } };
+  const html = renderToStaticMarkup(<HomeFeed result={result()} locale="en" signedIn />);
+  expect(html).toContain('A careful selection &lt;script&gt;.');
+  expect(html).not.toContain(m.library_follow_unavailable());
+  expect(html).not.toContain('data-slot="follow-control"');
+  const replaced = { ...collection, destination: { kind: 'collection' as const, id: realmId, title: 'Replacement' } };
   expect(homeFeedDestination(replaced, 'en')).toBeUndefined();
   expect(renderToStaticMarkup(<HomeFeed result={result([replaced])} locale="en" />)).not.toContain(
-    `/collections/${spaceId}`,
+    `/collections/${realmId}`,
   );
 });
 
@@ -108,7 +86,7 @@ test('mounted Home controls restore the exact owner return selection and same cu
   const input: FeedInput = {
     stream: 'following',
     kind: 'collection',
-    spaceId,
+    realmId,
     ratingQuestionId: id,
     cursor: 'exact-native-frontier',
   };
@@ -130,9 +108,9 @@ test('mounted Home controls restore the exact owner return selection and same cu
             origin="https://site.test"
             read={read}
             readKinds={async () => ({ status: 'unavailable' })}
-            readSpace={async () => ({
+            readRealm={async () => ({
               status: 'ready',
-              space: { spaceId, realmId: id, headRevisionId: id, title: 'Room', address: 'reading-room' },
+              realm: { realmId, headRevisionId: id, title: 'Room', address: 'reading-room' },
             })}
             readQuestions={async () => ({ status: 'unavailable', code: 'unavailable' })}
             readQuestion={async () => ({
@@ -155,14 +133,15 @@ test('mounted Home controls restore the exact owner return selection and same cu
     )!;
     await act(async () => retry.click());
     expect(reads).toEqual([input, input]);
-    const open = host.querySelector<HTMLAnchorElement>('[data-home-public-owner-actions] a')!;
-    expect(open.getAttribute('href')).toBe(`/en/collections/${id}`);
+    const links = host.querySelectorAll(`li[data-feed-id] a[href="/en/collections/${id}"]`);
+    expect(links).toHaveLength(1);
+    expect(links[0]!.textContent).toContain('Curated books');
     expect(window.history.state).toEqual({ [HOME_FEED_HISTORY_KEY]: descriptor, retained: 'entry' });
     // Returning to this history entry restores the same frontier through the existing page owner.
     await act(async () => window.dispatchEvent(new window.PopStateEvent('popstate')));
     expect(reads).toEqual([input, input]);
     expect(host.querySelector('[aria-pressed="true"]')?.textContent).toContain(m.home_feed_following());
-    expect(host.textContent).toContain(m.library_follow_unavailable());
+    expect(host.textContent).toContain('Curated books');
   } finally {
     await act(async () => root.unmount());
     client.clear();
@@ -173,4 +152,30 @@ test('mounted Home controls restore the exact owner return selection and same cu
     }
     await window.happyDOM.close();
   }
+});
+
+const realmItem = (id: string, address: string | null): Extract<FeedItem, { summary: { address: string | null } }> => ({
+  id: `discovery:community:${id}`,
+  source: 'discovery',
+  occurredAt: null,
+  key: { owner: 'community', kind: 'realm', route: 0, id },
+  summary: { id, title: 'Reading room', address, summary: 'Notes on books.' },
+  destination: { kind: 'realm', id, title: 'Reading room', address },
+});
+
+test('Home opens the same Realm by admitted address or identity and rejects changed discovery data', () => {
+  const id = '00000000-0000-7000-8000-000000000011';
+  const current = realmItem(id, 'reading-room');
+  const unnamed = realmItem(id, null);
+  expect(homeFeedDestination(current, 'en')).toBe('/en/realms/by-address/reading-room');
+  expect(homeFeedDestination(unnamed, 'en')).toBe(`/en/realms/${id}`);
+  const changed = { ...current, destination: { ...current.destination, address: 'changed' } };
+  expect(homeFeedDestination(changed, 'en')).toBeUndefined();
+  const render = (realm: FeedItem) => renderToStaticMarkup(<HomeFeed result={result([realm])} locale="en" />);
+  expect(render(changed)).not.toContain('/realms/by-address/changed');
+  expect(render(current)).toContain('href="/en/realms/by-address/reading-room"');
+  const html = render(unnamed);
+  expect(html).toContain(`href="/en/realms/${id}"`);
+  expect(html).toContain('Reading room');
+  expect(html).not.toContain('data-slot="follow-control"');
 });

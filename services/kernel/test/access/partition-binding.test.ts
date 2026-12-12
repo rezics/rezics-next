@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
-import { checkKeys, checkSqlFiles } from '../support/partition-binding.ts';
 
 await import('reylo/register');
 const { readPublicIdentities } = await import('../../src/access/account-data.ts');
@@ -10,15 +9,6 @@ const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 });
 afterAll(() => pool.end());
-
-test('every Access statement is bound to one partition', async () => {
-  const results = await checkSqlFiles(pool, new URL('../../src/access/', import.meta.url).pathname);
-  expect(results.filter((result) => 'bound' in result.binding && !result.binding.bound)).toEqual([]);
-});
-
-test('every Access unique key leads with route or partition_no', async () => {
-  expect((await checkKeys(pool)).filter((key) => key.startsWith('access.'))).toEqual([]);
-});
 
 test('public identity batches retain request order and disclosure across partition probes', async () => {
   const client = await pool.connect();

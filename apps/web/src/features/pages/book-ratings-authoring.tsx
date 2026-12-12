@@ -1,6 +1,5 @@
 import { useContext, useId, type ContextType } from 'react';
-import { UserRound } from 'lucide-react';
-import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
+import { Avatar, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
@@ -127,20 +126,13 @@ export function BookRatingsAuthoring(props: BookRatingsAuthoringProps) {
       headingClassName="font-work-title"
       className="scroll-mt-24 space-y-0 border-t border-border pt-6 sm:pt-8"
     >
-      <div className="flex min-w-0 flex-col items-center gap-4 px-2 py-8 text-center sm:gap-5 sm:py-10">
-        <Avatar aria-hidden="true" className="size-12">
-          {personal?.session === 'signed-in' && avatarUrl && <AvatarImage alt="" src={avatarUrl} />}
-          <AvatarFallback>
-            <UserRound className="size-6" />
-          </AvatarFallback>
-        </Avatar>
-        <p className="font-work-title text-2xl leading-tight font-semibold text-balance sm:text-3xl">
-          {m.subject_book_rating_invitation({}, options)}
-        </p>
-        <div
-          data-slot="book-ratings-actions"
-          className="flex w-full min-w-0 flex-wrap items-start justify-center gap-x-7 gap-y-3"
-        >
+      <div className="flex min-w-0 items-start gap-4 py-5 sm:gap-5">
+        {personal?.session === 'signed-in' && avatarUrl ? (
+          <Avatar aria-hidden="true" className="size-12">
+            <AvatarImage alt="" src={avatarUrl} />
+          </Avatar>
+        ) : null}
+        <div data-slot="book-ratings-actions" className="flex w-full min-w-0 flex-wrap items-start gap-x-7 gap-y-3">
           <div className="min-w-0 max-w-sm">
             {question?.kind === 'ready' && personal ? (
               <SubjectRatingControl
@@ -159,24 +151,21 @@ export function BookRatingsAuthoring(props: BookRatingsAuthoringProps) {
                     ? { initialFailure: true }
                     : {})}
               />
+            ) : question && question.kind !== 'ready' && question.kind !== 'idle' ? (
+              <RatingSourceStatus
+                showLabel={false}
+                source="question"
+                locale={locale}
+                outcome={question}
+                owner={{ subject: subjectId }}
+                retry={recover ? () => recover('question') : undefined}
+              />
             ) : (
-              <>
-                <BookRatingStars
-                  state={{ kind: question?.kind === 'idle' || question === undefined ? 'unknown' : 'unavailable' }}
-                  locale={locale}
-                  returnTo={returnTo}
-                />
-                {question && question.kind !== 'ready' && question.kind !== 'idle' && (
-                  <RatingSourceStatus
-                    showLabel={false}
-                    source="question"
-                    locale={locale}
-                    outcome={question}
-                    owner={{ subject: subjectId }}
-                    retry={recover ? () => recover('question') : undefined}
-                  />
-                )}
-              </>
+              <BookRatingStars
+                state={{ kind: question?.kind === 'idle' || question === undefined ? 'unknown' : 'unavailable' }}
+                locale={locale}
+                returnTo={returnTo}
+              />
             )}
           </div>
           <div className="min-w-0 max-w-sm">

@@ -98,7 +98,27 @@ Verify the initial load and a change of reading scope separately.
 
 ## Information placement
 
-Start with the page's audience and primary task. Put what almost everyone needs (roughly 90%) on the overview.
+Start with the audience and the decision each region supports. A reader scans a feed to decide what to open.
+A hero identifies the destination and offers the main next action. In Library, the same reader compares progress
+and organizes works. A fact worth a column in Library may distract from the title in a feed.
+
+For each visible element, ask what a person would miss if it disappeared here. Keep what helps them understand,
+choose, act or avoid a consequential mistake. Weigh the cost of repetition across a full list and the space it
+takes from primary content on a phone. Review the populated page alongside the destination. Available data,
+component slots and existing assertions carry no display requirement of their own.
+
+Group facts with the content they describe. Place a count or state beside an action when it describes that
+action, such as a reply count on a discussion link. Keep progress with the work. Distinguish personal judgments
+from public totals. Give supporting details a destination or disclosure only when readers need them.
+
+Preserve absent, unknown, withheld and unavailable values in the model. An optional fact can disappear quietly
+when the distinction changes no decision. Never imply a zero, a negative answer or a grant. Explain blocked
+tasks, uncertain writes, consequences and recovery where the user encounters them. Keep mandatory notices and
+image-specific obligations with the affected content. Leave internal policy explanations in the owner document.
+
+### Page structure
+
+Put what almost everyone needs (roughly 90%) on the overview.
 For a Book, show identity, synopsis, ratings and a few reviews. Link to the full list and a separate related works view.
 
 **Give independent tasks their own pages.** A route, a permission or a new feature never earns a tab by itself.

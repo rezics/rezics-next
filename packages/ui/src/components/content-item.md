@@ -12,7 +12,9 @@ frame shows hover, focus and press feedback, and a cover tile keeps its artwork 
 ## Reading hierarchy
 
 Lead with the item's identity and primary destination. Keep supplied context and distinguishing facts beside that
-identity, with independent personal actions in the action rail. Long notes, full supplied facts and technical
+identity. Put reading progress and personal scores in metadata. Reserve the control rail for actions, their
+state and feedback. With `railPlacement="below"` it spans both the visual and the text. Empty metadata and
+preview regions leave no space. Long notes, full supplied facts and technical
 references belong to deliberate detail selection rather than every compact summary. Preserve essential warnings,
 affected identity, confirmation and uncertain outcomes beside the action that owns them.
 

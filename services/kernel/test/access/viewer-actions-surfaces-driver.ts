@@ -11,6 +11,7 @@ import { createKernelRuntimeDefaults } from '../../src/server.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import type { Access } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { closeDatabaseResources, dropTestDatabase } from '../support/drop-test-database.ts';
 import { createPersonas } from '../support/personas.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { registerTestClient, type TestKernel } from '../support/test-kernel.ts';
@@ -48,21 +49,13 @@ export async function createViewerActionsSurfacesDriver(): Promise<NativeSurface
   let staff: Persona;
   const grown = new Map<string, number>();
   const historyEnd = Date.now() - 60_000;
-  async function close() {
-    try {
-      await auth?.close();
-    } finally {
-      try {
-        await database?.close();
-      } finally {
-        try {
-          if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
-        } finally {
-          await admin.end();
-        }
-      }
-    }
-  }
+  const close = () =>
+    closeDatabaseResources(
+      () => auth?.close(),
+      () => database?.close(),
+      () => (created ? dropTestDatabase(admin, name) : undefined),
+      () => admin.end(),
+    );
   async function request(credential: string | null, path: string, init: RequestInit = {}) {
     const headers = new Headers(init.headers);
     if (credential !== null) headers.set('authorization', `Bearer ${credential}`);

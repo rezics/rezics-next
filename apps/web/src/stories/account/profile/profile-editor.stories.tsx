@@ -166,7 +166,11 @@ export const Organization: Story = {
     const readback = Promise.withResolvers<void>();
     traffic.readback = readback;
     try {
-      const review = await openConfirmation(canvasElement, m.account_profile_confirm_title(), m.account_profile_cancel());
+      const review = await openConfirmation(
+        canvasElement,
+        m.account_profile_confirm_title(),
+        m.account_profile_cancel(),
+      );
       await userEvent.click(review.getByRole('button', { name: m.account_profile_confirm() }));
       const profile = within(await canvas.findByRole('region', { name: m.settings_profile_heading() }));
       await expect(await profile.findByText(m.settings_profile_confirming())).toBeVisible();
@@ -203,7 +207,11 @@ export const Organization: Story = {
     await expect(speakers).toBeChecked();
     await expect(canvas.queryByText(m.rwprofileview_open())).toBeNull();
     await userEvent.click(controls.getByRole('button', { name: m.settings_profile_save_activity() }));
-    const activity = await openConfirmation(canvasElement, m.account_profile_confirm_title(), m.account_profile_cancel());
+    const activity = await openConfirmation(
+      canvasElement,
+      m.account_profile_confirm_title(),
+      m.account_profile_cancel(),
+    );
     await expect(activity.getByText(m.settings_public_speakers())).toBeVisible();
     await expect(activity.getByText(m.rw_identity_show())).toBeVisible();
     await expect(activity.queryByText(m.settings_profile_display_name())).toBeNull();
@@ -292,7 +300,6 @@ export const Limited: Story = {
 
 export const LongIdentity: Story = {
   render: editor('long'),
-  globals: { locale: 'de', viewport: { value: 'phone390', isRotated: false } },
   play: async ({ canvasElement }) => {
     const heading = await within(canvasElement).findByText(/AtelierDesÉditionsIndépendantes/);
     const article = heading.closest('article')!;

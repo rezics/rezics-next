@@ -182,11 +182,6 @@ async function placed(
 }
 
 test('the kernel check uses the shared placement decision', async () => {
-  const source = readFileSync(resolve(import.meta.dir, '../scripts/check.ts'), 'utf8');
-  expect(source).toContain('placeKernelCheck(plan)');
-  expect(source).not.toContain('remoteHostsFile');
-  expect(source).not.toContain('KERNEL_CHECK_ON_REMOTE');
-
   const { directory, env, workspace } = prepare();
   const plan = { files: ['test/check-remote-placement.test.ts'], tests: ['test/check-remote-placement.test.ts'] };
   const remote = await placed(env, plan, workspace, join(workspace, 'src'));

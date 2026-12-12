@@ -129,7 +129,10 @@ export async function appearanceRecording(
               value: { ...snapshot.presentation.rules, body, licence: 'CC-BY-4.0', sha256 },
             }
           : snapshot.rules,
-      members: { state: 'unknown', count: null, version: null },
+      members:
+        snapshot === available
+          ? { state: 'current', count: 128, version: '1' }
+          : { state: 'unknown', count: null, version: null },
       join: { membership: 'unknown', action: null },
     },
   };

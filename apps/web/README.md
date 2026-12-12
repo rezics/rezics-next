@@ -1001,7 +1001,7 @@ The search route keeps its schema in `search/search-params.ts`; its query key in
 - **Touches:** One `POST /v1/subjects:search` with `sort: rating` for each page. An outdated cursor causes one additional first-page search request; the result envelope and facet reads stay the same.
 - **Bound:** One search read per page view, two at most after a stale cursor. The public Global score is displayed only when the result contains a score; a missing figure stays blank.
 - **Presentation:** Relevance remains the default and is omitted from the URL; Top rated preserves the query and filters. The page follows returned facet order and displays no search total, facet value count or count-relation metadata under either sort.
-- **Growth check:** `apps/web/tests/search-rating-sort.test.ts` covers the rating request, the single stale-cursor restart, retained facet retry control, absent count display and result-row targets.
+- **Growth check:** `tests/search-rating-sort.test.ts` covers the rating request and a single stale-cursor restart. See `tests/search-recovery.test.ts` for retry and `tests/search-results.test.ts` for result navigation.
 
 **Collections**: `/collections/{id}` renders anonymously with the collection title, its locale description, the first member's cover (or the default card), and a `CollectionPage`/`ItemList` plus site-curator-collection breadcrumbs. Cursor pages are `noindex, follow`. The route validates `cursor` and declares it in `loaderDeps`. Curator state and controls come from a `personalRead` after hydration; a private collection stays 404 to anonymous readers and is retried with the browser session after a signed-in not-found.
 
@@ -1293,7 +1293,7 @@ Each server render and browser session has its own query cache. Public reads sta
 - **Touches:** One `POST /v1/subjects:search` with `sort: rating` for each page. An outdated cursor causes one additional first-page search request; the result envelope and facet reads stay the same.
 - **Bound:** One search read per page view, two at most after a stale cursor. The public Global score is displayed only when the result contains a score; a missing figure stays blank.
 - **Presentation:** Relevance remains the default and is omitted from the URL; Top rated preserves the query and filters. The page follows returned facet order and displays no search total, facet value count or count-relation metadata under either sort.
-- **Growth check:** `apps/web/tests/search-rating-sort.test.ts` covers the rating request, the single stale-cursor restart, retained facet retry control, absent count display and result-row targets.
+- **Growth check:** `tests/search-rating-sort.test.ts` covers the rating request and a single stale-cursor restart. See `tests/search-recovery.test.ts` for retry and `tests/search-results.test.ts` for result navigation.
 
 ### Suggestions (shell typeahead)
 
@@ -1420,34 +1420,27 @@ defines the publication contract.
 
 ### Thread page (`/<locale>/threads/<id>`)
 
-- **Touches:** Root preferences/D and thread plus post-page K reads started together, then one batched identity read
-  for the page's authors; render each page body locally with `DocumentBody`. Reactions add no read, because counts and
-  the viewer's kind come with the thread and post-page reads. Each post draws its byline with the shadcn `avatar` and
-  puts its reactions beside the overflow menu, which holds copy-link and report (or edit and delete for the author).
-  A signed-in page read resolves the session credential once and sends it on those two reads
-- **Bound:** ≤3 K (thread and one page of at most s ≤ 100 posts started together, then at most one identity read),
-  plus the subject reads of Thread subjects, ≤1 D, 0 R/A; work is O(total body size of the page), each body capped at
-  2 MiB (ADR-0036)
-- **Growth check:** `tests/request-cost.test.ts`: `thread page stays within its bound as s grows`
-  `tests/reactions-cost.test.ts`: `thread page reads stay within their bound as s grows`
+The anonymous reader requests one `GET /v1/threads/{id}/reading-page`. It supplies the opening post,
+a bounded reply window, authors, reaction counts and document references. A Realm thread also reads its
+Realm context. An explicit slug and cursor may require a thread lookup before consuming that cursor.
+A post anchor may need a location read. The reader renders the admitted documents locally.
+
+`tests/request-cost.test.ts` checks the anonymous reader and Realm request budget.
+`tests/reactions-cost.test.ts` holds the reply window fixed while earlier history and counts grow.
 
 ### Thread personal state
 
-- **Touches:** Public thread HTML reads use anonymous kernel requests and do not resolve the reader's session. Once
-  hydrated, a signed-in thread reader makes one `personalRead` for the reader id and one reaction read for the thread
-  plus each post on the visible page. It supplies own-post edit/delete controls, reaction selections and the reply
-  composer. Signed-out readers make no personal thread read and receive the sign-in reply link.
-- **Bound:** At most `s + 1` personal kernel reads for a thread page with `s` posts, independent of reaction counts;
-  0 personal reads for a signed-out reader. The thread public HTML is identical across session states apart
-  from the CSP nonce.
-- **Growth check:** `tests/thread-personal.test.ts` verifies anonymous server rendering, browser-only personal data,
-  reserved personal-control space and query updates after reply, edit, delete and reaction.
+Signed-in reads bind the composed page to its viewer. The reader rejects an unexpected account.
+The signed-out page offers sign-in for replies. `tests/thread-personal.test.ts` covers account state,
+composed reactions, revision votes and cancellation without a reaction lookup for each visible post.
 
 ### Thread page mentions
 
-- **Touches:** One additional public `GET /v1/accounts?ids=` in the thread page's server read when a rendered post mentions someone; none otherwise. All posts share the resulting current-handle map, with a plain `@` for missing or deleted accounts
-- **Bound:** At most 100 distinct account ids, collected in document order in O(page document nodes); ids beyond that bound remain unresolved. This adds at most 1 K to the thread page bound above. The post composer's exact `GET /v1/accounts?handle=` lookup waits for a 200 ms typing pause and aborts stale requests, with at most one request in flight
-- **Growth check:** `tests/mentions.test.ts` loads pages mentioning 0, 1, 10, 100 and 120 distinct accounts; `packages/editor/tests/editor-mention.test.ts` covers one lookup for a quickly typed ten-character handle, cancellation, selection and accessibility
+The reading page supplies mention references and current identities. `tests/thread-document-mentions.test.ts`
+checks that those references belong to the visible posts. An exact historical revision can instead resolve
+up to 100 distinct account IDs in document order through one optional public read. `tests/mentions.test.ts`
+covers that bound, missing accounts and cancellation of exact-handle lookups. The Thread media stories
+exercise mention display and composer submission in the browser.
 
 ### Discussion context
 
@@ -1684,7 +1677,7 @@ lifecycle tests cover both fresh reads and uncertain command recovery.
   public Realm data already rendered by the page. A protected Realm marks the page `noindex, follow`.
 - **Bound:** 0 additional K, D, R or A; constant local work per page.
 - **Growth check:** `tests/community-seo.test.ts`: unique localized metadata, public visibility, one WebPage and
-  BreadcrumbList graph, and no server session reread.
+  BreadcrumbList graph.
 
 ### Realm leave recovery
 
@@ -2519,11 +2512,11 @@ checks the single exact create/replay call at 1, 8 and 64 unrelated records; nat
 
 ### Storybook (`bun run storybook`)
 
-- **Touches:** Static story modules replay committed kernel responses, including the board, thread page, post page,
-  matching search and empty search, through `createRecordedKernelFetch`; page and shell browser checks use local
-  Chromium
-- **Bound:** No request-path work; development tooling only; each recording is one kernel request per listed entry
-- **Growth check:** `tests/page-stories.test.ts`: browser accessibility and replay checks run through the root gate
+`tests/page-stories.test.ts` runs the Web Vitest catalogue once with the desktop and phone projects.
+Stories own their interactions and accessibility checks. Dedicated browser checks cover router history,
+cross-preview locale isolation, authenticated destinations and one Home visit in each supported language.
+The story index and the published IDs connect these checks to the rendered catalogue. Keep the full
+locale and theme screenshot matrix in the review workflow.
 
 ### Recording (`bun run record`)
 
@@ -3143,10 +3136,8 @@ Web's ordinary 390/1280 light/dark review inputs use these exact CSF sources and
 
 These reuse the existing page main and Pattern. Incomplete native ownership responses remain unavailable rather
 than being upgraded to owned/ready by the consumer. No screenshot, browser, native or visual approval is claimed.
-`tests/space-home-presentation.test.ts` retains its original cases and adds the orphan read/write separation
-acceptance, actual denial/removal/source-change and optional availability cases for integration. Verification for
-this slice is limited to the local Web type check: `bun run --cwd apps/web typecheck` completed with no type errors.
-Acceptance execution remains with integration.
+The Realm Home header and native visit cases exercise membership, known zero counts, orphaned authority,
+denial and source changes in `tests/realm-home-header-interface.test.tsx` and `tests/realm-home-native-visit.test.tsx`.
 
 Source reading for this connection: the original Content presentation reader/model, Community Realm routes,
 Board parser/shared presentation parts, native claim/lifecycle binders, and the adopted research's read-only Lemmy

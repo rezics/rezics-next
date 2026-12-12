@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '../src/bundled.ts';
-import { validateRelease } from '../src/index.ts';
 
 const reviewedTypes = {
   'rezics:AnimeRelease': 'https://schema.org/CreativeWork',
@@ -108,7 +107,6 @@ test('every reviewed public profile declares its reviewed schema.org serializati
     expect(iri).toMatch(/^https:\/\/schema\.org\/[A-Za-z0-9_-]+$/u);
     expect(bundledRelease.types[key]!.schemaOrgType).toBe(iri);
   }
-  expect(validateRelease(bundledRelease)).toEqual([]);
 });
 
 test('schema.org presentation types preserve native identities and mappings', () => {

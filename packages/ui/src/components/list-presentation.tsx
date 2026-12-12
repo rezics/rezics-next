@@ -242,6 +242,11 @@ export function MemberReadingItem({
             <p data-slot="collection-member-position" className="mt-2 line-clamp-1 text-xs text-muted-foreground">
               {position}
             </p>
+            {evidence != null && (
+              <div className={cn('mt-2 min-w-0 wrap-anywhere empty:hidden', independentControlsClassName)}>
+                {evidence}
+              </div>
+            )}
           </div>
           <ListRowControl
             data-content-item-slot="actions"

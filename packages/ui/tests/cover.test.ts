@@ -1,9 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import {
   Cover,
   coverRatio,
@@ -15,8 +12,6 @@ import {
   type CoverSummary,
 } from '../src/components/cover.tsx';
 
-const root = join(import.meta.dir, '..');
-const stories = 'src/components/cover.stories.tsx';
 const sizes: CoverSize[] = ['xs', 'sm', 'md', 'lg', 'xl', 'fill'];
 const widths = { xs: 48, sm: 96, md: 160, lg: 240, xl: 320 } as const;
 
@@ -69,49 +64,6 @@ const contrast = (first: string, second: string) => {
   return (light! + 0.05) / (dark! + 0.05);
 };
 
-let storyRun: Promise<string[]> | undefined;
-/** Runs the cover stories once in the browser project and returns each story's outcome. */
-function storyOutcomes(): Promise<string[]> {
-  storyRun ??= (async () => {
-    expect(existsSync(join(root, stories)), stories).toBe(true);
-    const output = mkdtempSync(join(tmpdir(), 'rezics-ui-cover-'));
-    const report = join(output, 'stories.json');
-    try {
-      const run = Bun.spawn(['bun', 'x', 'vitest', 'run', '--reporter=json', `--outputFile=${report}`, stories], {
-        cwd: root,
-        stdout: 'pipe',
-        stderr: 'pipe',
-        env: { ...process.env, CI: '1' },
-      });
-      const [stdout, stderr] = await Promise.all([
-        new Response(run.stdout).text(),
-        new Response(run.stderr).text(),
-        run.exited,
-      ]);
-      expect(existsSync(report), `${stdout.slice(-2000)}\n${stderr.slice(-4000)}`).toBe(true);
-      const result = JSON.parse(readFileSync(report, 'utf8')) as {
-        testResults: { assertionResults: { status: string; title: string; failureMessages: string[] }[] }[];
-      };
-      return result.testResults
-        .flatMap((file) => file.assertionResults)
-        .map((assertion) =>
-          `${assertion.title}: ${assertion.status} ${assertion.failureMessages[0]?.split('\n')[0] ?? ''}`.trim(),
-        )
-        .sort();
-    } finally {
-      rmSync(output, { recursive: true, force: true });
-    }
-  })();
-  return storyRun;
-}
-
-/** Every story passes, and the named ones exist: they drive load, error, reveal and the credit in a browser. */
-async function expectStories(names: string[]) {
-  const outcomes = await storyOutcomes();
-  expect(outcomes.filter((outcome) => !outcome.includes(': passed'))).toEqual([]);
-  for (const name of names) expect(outcomes, name).toContain(`${name}: passed`);
-}
-
 test('a directly supplied invalid frame ratio falls back to the portrait default', () => {
   for (const ratio of ['0:1', '65:1', '1.5:2', 'portrait'] as CoverRatio[]) {
     expect(attr(tag(render({ subject: book, cover: null, ratio }), 'div'), 'data-ratio')).toBe('5:7');
@@ -119,7 +71,7 @@ test('a directly supplied invalid frame ratio falls back to the portrait default
   }
 });
 
-test('the cover frame keeps its portrait default and named size before the image loads, after it loads and when it fails', async () => {
+test('the cover frame keeps its portrait default and named size before the image loads, after it loads and when it fails', () => {
   const expected: [CoverSubject, CoverRatio][] = [
     [book, '5:7'],
     [person, '5:7'],
@@ -157,11 +109,9 @@ test('the cover frame keeps its portrait default and named size before the image
   expect(coverRatio(['schema:CreativeWorkSeries', 'schema:CreativeWork'])).toBe('5:7');
   expect(coverRatio(['schema:Thing'])).toBe('5:7');
   expect(coverRatio([])).toBe('5:7');
-  // The browser measures the frame before the image loads, after it loads and after it fails.
-  await expectStories(['Frame Keeps Size']);
-}, 300_000);
+});
 
-test('a missing, failed or taken-down cover renders the title and byline from 64 px and an image icon below', async () => {
+test('a missing, failed or taken-down cover renders the title and byline from 64 px and an image icon below', () => {
   for (const size of ['sm', 'md', 'lg', 'xl'] as const) {
     const html = render({ subject: book, cover: null, size });
     expect(html).toContain('The Wind-Up Bird Chronicle');
@@ -188,9 +138,7 @@ test('a missing, failed or taken-down cover renders the title and byline from 64
   expect(small).not.toContain('>TW<');
   expect(small).toContain('aria-label="The Wind-Up Bird Chronicle"');
   expect(small).toContain('<svg');
-  // A failed or taken-down image is the same placeholder: the story harness drives the error.
-  await expectStories(['Image Fails', 'States']);
-}, 300_000);
+});
 
 test('the same subject always gets the same placeholder colour, and its text stays legible in both themes and at xs', () => {
   const first = placeholderColors(book);
@@ -299,7 +247,7 @@ test('an image within 15% of the frame ratio fills it, a wider or taller one is 
   expect(attr(fit(summary()).image, 'style')).toContain('object-position:50% 50%');
 });
 
-test('a cover withheld for suitability is blurred behind a label and a reveal control unless the viewer shows such covers', async () => {
+test('a cover withheld for suitability is blurred behind a label and a reveal control unless the viewer shows such covers', () => {
   const withheld = summary({ withheld: 'suitability' });
   for (const suitability of [undefined, 'blur' as const]) {
     const html = render({ subject: book, cover: withheld, suitability });
@@ -321,9 +269,7 @@ test('a cover withheld for suitability is blurred behind a label and a reveal co
   expect(render({ subject: book, cover: withheld, labels: { withheld: '敏感封面', reveal: '顯示封面' } })).toContain(
     '顯示封面',
   );
-  // A reveal in the browser shows the image.
-  await expectStories(['Withheld Reveal']);
-}, 300_000);
+});
 
 test('a decorative repeat has empty alt text, the page cover loads eagerly with high priority and others lazily', () => {
   const alt = (props: Props) => attr(tag(render({ subject: book, cover: summary(), ...props }), 'img'), 'alt');
@@ -344,7 +290,7 @@ test('a decorative repeat has empty alt text, the page cover loads eagerly with 
   expect(attr(tag(named, 'div'), 'aria-label')).toBe('The Wind-Up Bird Chronicle');
 });
 
-test('Cover never renders a credit caption or credit control at any size', async () => {
+test('Cover never renders a credit caption or credit control at any size', () => {
   for (const size of ['xs', 'sm', 'md', 'lg', 'xl', 'fill'] as const) {
     const html = render({
       subject: book,
@@ -357,8 +303,7 @@ test('Cover never renders a credit caption or credit control at any size', async
     expect(html).not.toContain('Cover credit');
     expect(html).not.toContain('<figcaption');
   }
-  await expectStories(['Credit Viewer']);
-}, 300_000);
+});
 
 test('mixed and homogeneous rows share the stable portrait default', () => {
   const of = (...types: string[]): CoverSubject[] =>

@@ -4,7 +4,7 @@ import { act, type ComponentProps } from 'react';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 import { changeReactionRequest, readReactionRequest, type ChangeReactionInput } from '../src/threads/reaction-request';
-import { boardOpeningCard } from '../src/threads/board-opening-fixtures';
+import { interfaceRealmHome } from '../src/kernel/fake/realm-home-interface';
 import { boardOpeningReaction } from '../src/threads/board-opening';
 import type { SessionEnv } from '../src/session/client';
 
@@ -87,15 +87,22 @@ async function settle(call: Call, result: unknown = { ok: true }) {
     else call.resolve(result);
   });
 }
-function boardReaction(isCurrent: () => boolean = () => true) {
-  const card = boardOpeningCard(1);
-  card.actions.react = 'allowed';
-  card.interaction = {
-    ...card.interaction,
-    counts: { state: 'as-of', values: { upvote: 3 }, source: { epoch: 2, position: '12' } },
-    viewer: { state: 'current', reaction: null },
-  };
-  return boardOpeningReaction(card, true, { key: 'board-visit', reader: 'reader', isCurrent });
+function realmReaction(isCurrent: () => boolean = () => true) {
+  const { discussions } = interfaceRealmHome(true);
+  if (discussions.state !== 'current') throw new Error('Expected the signed-in Realm discussion preview');
+  const { interaction, actions } = discussions.threads[0]!;
+  return boardOpeningReaction(
+    {
+      actions,
+      interaction: {
+        ...interaction,
+        counts: { state: 'as-of', values: { upvote: 3 }, source: { epoch: 2, position: '12' } },
+        viewer: { state: 'current', reaction: null },
+      },
+    },
+    true,
+    { key: 'realm-visit', reader: 'reader', isCurrent },
+  );
 }
 afterEach(async () => {
   if (root) await act(async () => root!.unmount());
@@ -112,9 +119,9 @@ afterAll(async () => {
   }
 });
 
-test('a replaced Board reader discards the late mutation before its current-target readback', async () => {
+test('a replaced Realm reader discards the late mutation before its current-target readback', async () => {
   let current = true;
-  await paint(boardReaction(() => current));
+  await paint(realmReaction(() => current));
   await click(m.reaction_upvote());
   current = false;
   await settle(writes[0]!);
@@ -122,8 +129,8 @@ test('a replaced Board reader discards the late mutation before its current-targ
   expect(reads).toHaveLength(0);
 });
 
-test('a failed Board readback retries the exact target and reader without repeating the acknowledged write', async () => {
-  await paint(boardReaction());
+test('a failed Realm readback retries the exact target and reader without repeating the acknowledged write', async () => {
+  await paint(realmReaction());
   await click(m.reaction_upvote());
   await settle(writes[0]!);
   expect(reads[0]!.data).toEqual(writes[0]!.data);

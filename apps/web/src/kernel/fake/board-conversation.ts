@@ -38,6 +38,11 @@ const authors = [
     avatar: null,
   },
 ];
+export function conversationAuthor(id: string) {
+  const { displayName, handle } = authors.find((author) => author.id === id)!;
+  return { displayName, handle, avatar: null };
+}
+
 const questionAuthor = { ...authors[0]!, id: id(23) };
 const questionAuthors = [...authors, questionAuthor];
 type SuppliedReactions = { reactions: { like: number }; viewerReaction: null };

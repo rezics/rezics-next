@@ -25,7 +25,7 @@
   },
   "scripts": {
     "storybook": "bun ../../apps/web/scripts/storybook-dev.ts --ui --port 6007",
-    "check": "oxfmt --check . && bun check --no-script -p tsconfig.json && bun run test #bun test",
+    "check": "oxfmt --check . && bun check --no-script -p tsconfig.json && bun run test",
     "test": "bun scripts/isolated.ts bun test",
     "test:stories:slow-frames": "bun scripts/isolated.ts bun x vitest run --config vitest.slow-frames.config.ts",
     "shadcn:sync": "bun scripts/shadcn-sync.ts",

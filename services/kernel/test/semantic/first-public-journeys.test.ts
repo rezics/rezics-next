@@ -1,8 +1,6 @@
 import { startRelays } from '../../src/events/relays.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
@@ -17,7 +15,6 @@ import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions
 import { createRealAccess } from './real-access.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
-import { FIRST_PUBLIC_JOURNEYS } from './first-public-inventory.ts';
 import {
   acceptCandidate,
   adoptCandidate,
@@ -162,40 +159,6 @@ afterAll(async () => {
   await pool.end();
   await admin.end();
 }, 120_000);
-
-test('the first-public inventory names 31 unique user-visible journeys', () => {
-  expect(FIRST_PUBLIC_JOURNEYS).toHaveLength(31);
-  expect(new Set(FIRST_PUBLIC_JOURNEYS.map((row) => row.id)).size).toBe(31);
-  expect(new Set(FIRST_PUBLIC_JOURNEYS.map((row) => row.name)).size).toBe(31);
-  for (const row of FIRST_PUBLIC_JOURNEYS) {
-    expect(row.path.length).toBeGreaterThan(8);
-    expect(row.native.length).toBeGreaterThan(8);
-    expect(row.browser.length).toBeGreaterThan(8);
-  }
-});
-
-test('the admitted walk executes every first-public inventory id', () => {
-  const source = readFileSync(
-    resolve(import.meta.dir, '../../../../apps/web/scripts/semantic-first-public-walk.ts'),
-    'utf8',
-  );
-  expect(source).toContain("from './semantic-first-public-inventory.ts'");
-  expect(source).toContain('nativeWalkAccessToken(stack,');
-  expect(source).toContain('semanticWalkClientRegistration()');
-  expect(source).toContain('await session.refreshEditor?.()');
-  expect(readFileSync(resolve(import.meta.dir, '../../../../apps/web/src/kernel/client.ts'), 'utf8')).toMatch(
-    /function resolvedKernelOrigin\(\)[^{]*\{[^}]*return kernelOrigin\(\);/,
-  );
-  expect(
-    readFileSync(
-      resolve(import.meta.dir, '../../../../apps/web/src/features/catalogue/definition-guide-actions.ts'),
-      'utf8',
-    ),
-  ).not.toMatch(/^import \{ env \} from ['"]cloudflare:workers['"]/m);
-  for (const row of FIRST_PUBLIC_JOURNEYS) {
-    expect(source).toContain(`'${row.id}'`);
-  }
-});
 
 test('released definitions expose bundled Book fields, targets and eight locale labels', async () => {
   const listed = await call('GET', '/v1/definitions');

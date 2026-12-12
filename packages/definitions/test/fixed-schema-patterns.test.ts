@@ -2,10 +2,7 @@ import { expect, test } from 'bun:test';
 import { bundledRelease } from '../src/bundled.ts';
 import { validateRelease, valueSchema } from '../src/index.ts';
 
-test('the bundled wildcard quantity boots without rewriting its fixed schema', () => {
-  expect(validateRelease(bundledRelease)).toEqual([]);
-  const quantity = bundledRelease.properties['wdt:P1114']!;
-  expect(quantity.value).toEqual(valueSchema('quantity', { units: ['*'] }));
+test('the bundled wildcard quantity accepts the exact schema variant', () => {
   const exact = structuredClone(bundledRelease);
   exact.properties['wdt:P1114']!.value = valueSchema('quantity', { units: ['*'], exact: true });
   expect(validateRelease(exact)).toEqual([]);

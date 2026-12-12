@@ -86,30 +86,23 @@ The focused tests cover all fixed source combinations with 0/10/20 rows, explici
 source explanation, retained row actions and focus during refresh. Existing Home lifetime tests retain
 ownership of native request and session retirement.
 
-Home's native `FeedItem` projection is `homeFeedItemPresentation(item, locale)`, typed from the generated Kernel
-client. It retains the supplied title, canonical destination, cover/avatar, language, preview, source and occurrence
-attributes, Continue progress. Discovery Collections use the Commerce owner identity and
-open `/collections/{id}`; reviews keep their Content thread identity and current admitted work/citation; replies keep
-their exact post identity and may show a disclosed immediate parent; Spaces
-keep the exact admitted identity and address, and link a supplied Realm carrier by its native id. Discovery Collection
-curator, owner presentation, cover and preview come from the installed card; review ratings stay absent until a
-public summary supplies them. The adapter performs no
-reads, does not rank or apply public/private predicates, and omits missing descriptive fields. Following
-Collections and Content thread/post summaries keep their existing native identities and actions.
+Home projects each native `FeedItem` into the existing card slots without new reads, inference or reordering.
+The supplied occurrence, language and owner identity determine the title and destination. Replies open the
+exact post, reviews open the thread and Realm addresses open the admitted Realm. A review may also identify its
+work and cite a rating. The [information placement rule](../../../../../docs/development/feature-design.md#information-placement)
+applies to every kind.
 
-Decision: On a Space card, missing Realm facts stay unavailable, explicit null says no Realm is attached, and a
-supplied Realm identity remains linked when its title is null or empty; null and empty titles stay distinct.
-
-Decision: a Collection card shows the installed curator (linked only through a same-application `/@handle`), its
-owner presentation, its cover with the cover's own credit, and up to three preview members. Each member link carries
-its occurrence in the return address. Empty, withheld and unavailable previews keep distinct copy. Following Collection
-rows carry no card and keep only the unavailable curator line.
+Discovery Collections use the installed card for the curator, presentation, cover and up to three preview
+members. Member links carry their occurrence in the return address. Only a local `/@handle` links a curator.
+Following Collections use their supplied curator and cover. Both omit missing details and empty descriptions.
+Realm cards show the address and a useful summary when available. The primary link opens the Realm or
+Collection once. An independent follow control appears when there is an action, a current follow or recovery. The result of a membership action belongs to the membership control.
 
 Home discussion and review cards also consume the selected thread's `conversationActivity` summary. A current
 public cohort shows its admitted reply count. On a thread card the count appears
 in the reply action. On a reply card the count describes the whole conversation and stays in the activity metadata.
-Lower-bound counts retain a visible `+` and the exact accessible operand. Withheld activity shows no count or time
-and keeps retry on the exact conversation destination. The page adapter performs no additional reply reads.
+Lower-bound counts retain a visible `+` and the exact accessible operand. Withheld activity leaves conversation
+navigation intact and omits the count. The page adapter performs no additional reply reads.
 The Web activity parser reads the installed `conversationActivity` value as unknown and fails closed on missing or
 malformed fields.
 
@@ -165,7 +158,7 @@ another choice. An empty list means denial. The shared control displays the choi
 the advised subset. Only upvote and downvote use arrows. Other choices would keep the picker even at zero.
 
 Subject and Zone headers still show historical Subject reaction counts and the reader's own selection.
-Home offers the same upvote and downvote controls on every Subject, including books. Open the book to read.
+Home offers vote controls for an admitted target with a native reaction projection. Open the book to read.
 Library's Liked inventory and Rating retain their own read and write contracts.
 
 `VoteControl` delegates to `ThreadReactions` and the shared queue. Fresh feed votes reconcile by one bounded point
@@ -286,19 +279,19 @@ and four in a two-by-two grid. Additional photos are counted on the last tile. E
 
 ## Reading a mixed Home card
 
-Decision: the title is Home's only stretched primary link. Supplied visual, context and native action links remain
-independent and usable above that link. Human kind/source labels describe only disclosed context. Text-only
+The title and decorative cover or avatar share one stretched link and one keyboard stop.
+Reveal controls and secondary destinations stay above the link. Human kind/source labels describe only disclosed context. Text-only
 discussions have no blank visual column, and missing images never create fabricated content; the shared cover/avatar
 placeholder retains its explicit absence meaning. Home adds no resting border, divider or card background.
 Subject and supplied Collection covers use 88 px on phone, 112 px at the small breakpoint and 128 px on desktop.
 Account avatars use 64 px on phone and 80 px on desktop. The supplied images keep their proportions.
 
 `homeFeedItemPresentation` composes `card-presentation` and `card-attribution` into the existing ContentItem slots.
-Put author and date together above the post title. Keep source accessible without repeating it as a visible
-line. Show the summary and admitted media before the actions. Work covers and account avatars have independent destination links, alongside the primary row/title
-link. Author, verified identity, reviewed Subject and image-credit links remain independent keyboard stops at the
-official control size, and long labels wrap. Continue keeps its progress state. FeedResults
-and the reaction owner retain the actions slot; card reading adds no writes or action store.
+Put author and creation date above the post title. Keep source accessible. A work groups its progress and
+current reader’s score beside its title. The action row holds commands and counts that describe those commands.
+The bookmark carries saved state and opens the Library destination. No card adds a personal lookup or writer.
+Keep the author, reviewed Subject, verified identity and required attribution links independently operable.
+Long labels wrap.
 
 Decision: Home shows only available review citations and admitted parent data; withheld context stays generic,
 removed parents keep only their admitted post anchor, and spoiler excerpts wait for explicit reveal.
@@ -306,20 +299,13 @@ removed parents keep only their admitted post anchor, and spoiler excerpts wait 
 Show only a valid creation date on conversations. Omit missing dates, feed occurrence and last activity.
 Work cards prioritize title, cover, available description and reading progress. They show no feed date.
 
-The installed destination discriminant selects work/Subject, discussion, reply, review, Collection, account or Space
-presentation. A Subject is labelled Work only when `creativeWork` is supplied. Replies open their exact post query
-and fragment, reviews open their thread rather than their reviewed Subject, and Spaces open their own admitted
-address with a separate link to a supplied carrier Realm. An unreadable destination stays unlinked. Source copy names
-only Discover,
-Following or Continue; it does not invent a followed person, endorsement, publication event or recommendation cause.
+A Subject is labelled Work only when `creativeWork` is supplied. An unreadable destination stays unlinked.
+Keep the supplied title language and localized fallback. A missing author implies no deletion. Preserve
+explicit identity labels, including deleted identities. Never fetch additional details to fill a row.
 
-Only current supplied data is projected. Missing Content authors use Unknown account, not a claim of deletion;
-provided identity labels are preserved, including labels describing deleted identities. A missing title retains the
-owner's localized fallback. Missing cover/avatar renders the shared placeholder. No missing preview, author, count,
-rating or Collection rule is hydrated or guessed. Image credit remains alongside the image with its licence and
-HTTP(S) provider link; a non-web URL stays text. A suitability-withheld cover owns its reveal control and is not
-wrapped in another interactive control or accompanied by hidden image credit. Long text wraps and previews retain
-line breaks with a four-line visual bound. Title language remains the supplied label language.
+A missing cover uses the shared placeholder. A suitability-withheld image owns its reveal control and
+withholds its credit. Public previews use `CoverCredit` for explicit image obligations only. An editor can show
+the full credit. Only HTTP(S) source links are actionable. Previews preserve line breaks and wrap long text.
 
 Projection is O(N) in admitted rows plus supplied image variants: one cover or up to four post
 photos and at most one author avatar per row. A single photo fits within a bounded frame. Pairs sit side by
@@ -333,8 +319,9 @@ Decision: signed-in Home Thread/Post reactions require native per-row action adv
 
 - Content supplies author and excerpt on its installed thread/post summary. The current FeedAuthor has no deletion
   discriminator: web cannot distinguish deleted from unknown when no identity is delivered.
-- Semantic summaries supply kind, selected label and cover, but no work credits, publication time, excerpt, ratings
-  or endorsement counts. Those remain unavailable until supplied by the native feed contract.
+- Semantic summaries supply kind, selected label and cover. The feed adds subject reaction counts when available.
+  Current reader scores come from the personal page projection. A pending page change disables commands and
+  retires personal data. Explain a failed read only once the replacement has settled.
 - Search's current Review summary supplies author name/handle, excerpt and optional reviewed Subject. It supplies no
   avatar or rating; Home does not infer either fact or fetch the Subject separately.
 
@@ -344,17 +331,17 @@ through the existing Home port. Web adds no second renderer or private Library m
 The [Home work Library receiver](home-work-library/README.md) defines the single-page boundary, exact association,
 reader retirement and remaining native composition and command integration. Do not mount per-card Subject reads.
 
-- Home receives public Collection, Review and Space cards through the generated Feed response. Search owns its
-  public summaries and eligibility; Community owns the current Space/Realm tuple. Feed does not infer readiness from
+- Home receives public Collection, Review and Realm cards through the generated Feed response. Search owns its
+  public summaries and eligibility. Community owns Realm identity and addresses. Feed does not infer readiness from
   missing fields or empty pages.
 - For Content review and reply cards, the current native `reviewContext` and `parentContext` control their related
   display. Missing, absent, withheld or unavailable review context never falls back to discovery metadata, and a reply
   shows only its exact immediate parent with the supplied identity, language, spoiler state and native links.
 
-`10-feed-card-reading` stories use visibly prepared native-shaped examples, not native source evidence.
-They exercise the same shared FeedResults projection at 390 and 1280, in light/dark, long text and keyboard states.
-The focused reading tests pin all installed branches, creation date selection, independent destinations, missing
-metadata and 1/10/20-row read cost; existing Home lifetime tests retain ownership of request and session retirement.
+The Content Cards stories reuse the routed Home examples and add an account and an exact reply.
+The reader can compare guest and member cards, switch streams, navigate by keyboard and inspect longer text.
+The focused reading tests cover creation date selection, destinations, missing metadata and bounded read cost.
+Home lifetime tests own request and session retirement.
 
 ## Home selection context
 

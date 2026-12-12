@@ -195,12 +195,25 @@ test('an exemption is a first-line comment that gives its reason', () => {
   expect(exemption('SELECT 1\n-- unbound: too late')).toBeNull();
 });
 
+// Only these Semantic statements may use the first-line exemption. Removing a need for one is safe.
+const semanticExemptions = new Set([
+  'semantic/links-scan-read-demand.sql', // One expiring relay hint per topology home.
+  'semantic/private-links.sql', // The target inverse spans indexed holder partitions.
+  'semantic/private-subject-disclosure.sql', // One snapshot covers exact account and subject keys.
+  'semantic/search-selected-rebuild.sql', // search_rebuild_one folds one fact or adoption for one subject.
+  'semantic/summary-position-events.sql', // Bounded diagnostic sample without subject data.
+]);
+
 test('every statement under src is bound to one partition or exempt with a reason', async () => {
   const client = await pool.connect();
   try {
     const results = await checkSqlFiles(client, new URL('../src/', import.meta.url).pathname);
     expect(results).toContainEqual({ file: 'partition/read.sql', binding: partition });
     expect(results.filter((result) => 'bound' in result.binding && !result.binding.bound)).toEqual([]);
+    const unexpected = results.filter(
+      ({ file, binding }) => file.startsWith('semantic/') && 'exempt' in binding && !semanticExemptions.has(file),
+    );
+    expect(unexpected).toEqual([]);
   } finally {
     client.release();
   }

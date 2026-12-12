@@ -81,19 +81,4 @@ export function collectionViewerVoteCurrent(row: CollectionViewerFact, question:
   );
 }
 
-/** The installed members.get row has no actions field. Facts never imply a grant.
- * Keep controls unavailable until the producer publishes its typed occurrence/account-bound closure.
- */
-export function collectionViewerActionsState(_row: CollectionViewerFact | undefined): 'current' | 'unavailable' {
-  return 'unavailable';
-}
-
-/** The original Subject hosts remain the only Entry/progress/vote writers. */
-export function collectionViewerHasPersonalAction(
-  _row: CollectionViewerFact | undefined,
-  _question: CollectionViewerQuestion,
-): boolean {
-  return false;
-}
-
 export { collectionMemberReturnAddress, collectionViewerActionHref } from '../../subject/collection-return';

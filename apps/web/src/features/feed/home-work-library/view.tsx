@@ -1,9 +1,9 @@
-import { bundledLibraryStateLabels } from '@rezics/definitions/bundled-display';
-import { localizedLibraryLabel } from '../../../library/profiles';
+import { displayRating } from '../../../ratings/question-contract';
+import { PersonalRating } from '../../../shell/reader-facts';
 import { AccountActionDialog } from '../../../session/account-action-dialog';
 import { createContext, useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { pillClass } from '../action-bar';
-import { BookmarkIcon } from 'lucide-react';
+import { BookmarkIcon, StarIcon } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -13,6 +13,7 @@ import type { Locale } from '../../../paraglide/runtime.js';
 import { createHomeWorkLibraryAdmission } from './admission';
 import {
   homeWorkLibraryRow,
+  homeRatingScale,
   isValidProjection,
   sameHomeWorkLibraryScope,
   homeWorkLibraryFeedProjection,
@@ -133,125 +134,79 @@ export function HomeWorkLibraryProvider({
   );
 }
 
-/** One existing Library destination plus only controls backed by a current, admitted work row. */
+/** An admitted personal score describes this work, independently of bookmark or voting permissions. */
+export function HomeWorkRating({ rowKey, subjectId, locale }: { rowKey: string; subjectId: string; locale: string }) {
+  const { projection } = useContext(HomeWorkLibraryContext);
+  const score = homeWorkLibraryRow(projection, rowKey, subjectId)?.score;
+  if (
+    score?.state !== 'present' ||
+    score.value.kind !== 'ready' ||
+    score.value.provisional ||
+    score.value.units === null
+  )
+    return null;
+  return (
+    <span className="inline-flex items-center gap-1.5 tabular-nums" data-slot="home-work-library-score">
+      <StarIcon aria-hidden className="size-3.5 shrink-0" />
+      <PersonalRating locale={locale} score={displayRating(score.value.units, homeRatingScale)} />
+    </span>
+  );
+}
+
+/** Catalogue links have no occurrence and cannot borrow a private fact from another row for this work. */
 export function HomeWorkLibraryAction({
   rowKey,
   subjectId,
-  subjectType,
   href,
   locale,
   signedIn: signedInProp,
 }: {
-  /** Omitted for catalogue navigation: a Subject ID never substitutes for a native occurrence. */
   rowKey?: string;
   subjectId: string;
-  subjectType?: string | undefined;
   href: string;
   locale: string;
   signedIn?: boolean;
 }) {
   const context = useContext(HomeWorkLibraryContext);
-  const projection = context.projection;
   const signedIn = signedInProp ?? context.signedIn;
-  const row = signedIn ? homeWorkLibraryRow(projection, rowKey, subjectId) : undefined;
   const options = { locale: locale as Locale };
-  const state =
-    row?.entry.state === 'present' && subjectType
-      ? localizedLibraryLabel(bundledLibraryStateLabels(subjectType, row.entry.value.state), locale)
-      : undefined;
-  const entry =
-    row?.entry.state === 'present' ? (
-      <>
-        {m.library_subject_entry({}, options)} ·{' '}
-        <bdi lang={state?.lang}>{state?.text ?? m.library_other({}, options)}</bdi>
-      </>
-    ) : row?.entry.state === 'absent' ? (
-      m.discovery_not_in_library({}, options)
-    ) : null;
-  const score =
-    row?.score.state === 'present' && row.score.value.kind === 'ready'
-      ? row.score.value.units === null
-        ? m.subject_rating_control_unrated({}, options)
-        : `${new Intl.NumberFormat(locale).format(row.score.value.units / 2)} / 10`
-      : row?.score.state === 'absent'
-        ? m.subject_rating_control_unrated({}, options)
-        : null;
-  const unavailable: { slot: string; reason: string }[] = [];
-  if (signedIn) {
-    if (entry === null) unavailable.push({ slot: 'entry', reason: m.library_rich_entry_unavailable({}, options) });
-    if (score === null) unavailable.push({ slot: 'score', reason: m.library_my_ratings_unavailable({}, options) });
-    if (row?.actions.state === 'unavailable')
-      unavailable.push({ slot: 'actions', reason: m.collection_viewer_actions_unavailable({}, options) });
-  }
+  const label = m.feed_action_library({}, options);
+  if (!signedIn)
+    return (
+      <AccountActionDialog
+        returnTo={href}
+        trigger={
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            title={m.favorites_save({}, options)}
+            data-slot="feed-library-action"
+            className={pillClass}
+          >
+            <BookmarkIcon aria-hidden />
+            <span className="sr-only">{label}</span>
+          </Button>
+        }
+      />
+    );
+  const entry = homeWorkLibraryRow(context.projection, rowKey, subjectId)?.entry.state;
+  const saved = entry === 'present';
+  const action = saved
+    ? m.collection_viewer_heading({}, options)
+    : entry === 'absent'
+      ? label
+      : m.library_heading({}, options);
   return (
-    <div className="contents" data-slot="home-work-library-action">
-      {signedIn ? (
-        <a
-          href={href}
-          className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), pillClass)}
-          title={m.favorites_save({}, options)}
-          data-slot="feed-library-action"
-        >
-          <BookmarkIcon aria-hidden />
-          <span className="sr-only">
-            {row?.entry.state === 'present'
-              ? m.collection_viewer_heading({}, options)
-              : m.feed_action_library({}, options)}
-          </span>
-        </a>
-      ) : (
-        <AccountActionDialog
-          returnTo={href}
-          trigger={
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              title={m.favorites_save({}, options)}
-              data-slot="feed-library-action"
-              className={pillClass}
-            >
-              <BookmarkIcon aria-hidden />
-              <span className="sr-only">{m.feed_action_library({}, options)}</span>
-            </Button>
-          }
-        />
-      )}
-      {entry !== null ? (
-        <span className="text-xs" data-slot="home-work-library-entry">
-          {entry}
-        </span>
-      ) : null}
-      {score !== null ? (
-        <span
-          className="text-xs"
-          aria-label={m.subject_rating_control_label({}, options)}
-          data-slot="home-work-library-score"
-        >
-          {score}
-        </span>
-      ) : null}
-      {unavailable.length ? (
-        <span
-          className="text-xs text-muted-foreground"
-          role="status"
-          title={unavailable.map(({ reason }) => reason).join(' ')}
-          data-slot="home-work-library-unavailable"
-        >
-          <span aria-hidden>
-            {unavailable.length === 1 && unavailable[0]?.slot === 'score'
-              ? `${m.subject_rating_control_label({}, options)} · `
-              : null}
-            {m.library_subject_unavailable({}, options)}
-          </span>
-          {unavailable.map(({ slot, reason }) => (
-            <span className="sr-only" key={slot} data-slot={`home-work-library-${slot}-unavailable`}>
-              {reason}{' '}
-            </span>
-          ))}
-        </span>
-      ) : null}
-    </div>
+    <a
+      href={href}
+      className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), pillClass)}
+      title={action}
+      data-slot="feed-library-action"
+    >
+      <BookmarkIcon aria-hidden fill={saved ? 'currentColor' : 'none'} />
+      <span className="sr-only">{action}</span>
+    </a>
   );
 }
 

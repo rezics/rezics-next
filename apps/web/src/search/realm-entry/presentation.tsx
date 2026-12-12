@@ -1,13 +1,10 @@
 import { useState } from 'react';
-import { m } from '../../paraglide/messages.js';
-import { locales } from '../../paraglide/runtime.js';
 import { coverSrc } from '../../media/cover-src';
 import type { RealmEntryPresentation } from './contract';
 
-export function RealmEntryAvatar({ presentation, locale }: { presentation: RealmEntryPresentation; locale: string }) {
+export function RealmEntryAvatar({ presentation }: { presentation: RealmEntryPresentation }) {
   const [failed, setFailed] = useState(false);
   const image = presentation.avatar;
-  const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   return (
     <div className="w-[72px] space-y-1 sm:w-24">
       <div
@@ -25,9 +22,6 @@ export function RealmEntryAvatar({ presentation, locale }: { presentation: Realm
           <span className="text-2xl">{[...presentation.identity.name].slice(0, 2).join('')}</span>
         )}
       </div>
-      {failed || image.state === 'unavailable' || image.state === 'withheld' ? (
-        <span className="text-xs text-muted-foreground">{m.search_realm_image_unavailable({}, options)}</span>
-      ) : null}
     </div>
   );
 }

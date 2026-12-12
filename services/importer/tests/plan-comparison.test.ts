@@ -1,7 +1,6 @@
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { countedSample, countedViolations, type CountedCheck } from '../../kernel/test/support/growth-counters.ts';
@@ -9,88 +8,9 @@ import { DumpPreview } from '../src/ops/planning/dump-preview.ts';
 import { compareRetainedProjections, type SideProjection } from '../src/ops/planning/plan-comparison-diff.ts';
 import { PlanComparison } from '../src/ops/planning/plan-comparison.ts';
 import { COMPARISON_TABLES, PlanComparisonStore } from '../src/ops/planning/plan-comparison-store.ts';
-import { RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
-
-const fixture = (path: string) => new URL(`../../../specs/fixtures/imports/${path}`, import.meta.url);
-
-function archive(): Uint8Array {
-  const encoder = new TextEncoder();
-  const member = (path: string, bytes: Uint8Array) => {
-    const header = new Uint8Array(512);
-    const put = (offset: number, text: string) => header.set(encoder.encode(text), offset);
-    put(0, path);
-    for (const offset of [100, 108, 116]) put(offset, '0000644\0');
-    put(124, `${bytes.length.toString(8).padStart(11, '0')}\0`);
-    put(136, '00000000000\0');
-    put(148, '        ');
-    put(156, '0');
-    put(257, 'ustar\0');
-    put(263, '00');
-    put(
-      148,
-      `${header
-        .reduce((sum, byte) => sum + byte, 0)
-        .toString(8)
-        .padStart(6, '0')}\0 `,
-    );
-    return Buffer.concat([header, bytes, new Uint8Array((512 - (bytes.length % 512)) % 512)]);
-  };
-  const parts: Uint8Array[] = [];
-  for (const name of ['vn.header', 'vn', 'vn_titles.header', 'vn_titles', 'entry_meta.header', 'entry_meta']) {
-    parts.push(member(`db/${name}`, readFileSync(fixture(`vndb-tables/db/${name}`))));
-  }
-  parts.push(new Uint8Array(1024));
-  return Buffer.concat(parts);
-}
-
-async function dumpFile(directory: string, name: string, bytes: string | Uint8Array) {
-  const path = join(directory, name);
-  await writeFile(path, bytes);
-  return path;
-}
-
-function wikidataItems(count: number, title = (index: number) => `Item ${index}`) {
-  const items = Array.from({ length: count }, (_, index) => ({
-    type: 'item',
-    id: `Q${1000 + index}`,
-    lastrevid: 10 + index,
-    labels: { en: { language: 'en', value: title(index) } },
-    descriptions: {},
-    aliases: {},
-    claims: {},
-    sitelinks: {},
-  }));
-  return `[\n${items.map((item) => JSON.stringify(item)).join(',\n')}\n]\n`;
-}
-
-async function completedBaseline(path: string, keys: string[], generationHint = 'wikidata@1') {
-  const database = new Database(path, { create: true, strict: true });
-  const store = new RunStore<SourceProjection>(database, { projectionMode: 'source-record' });
-  const source = 'wikidata';
-  const run = store.begin(source);
-  if (run === 'busy') throw new Error('expected generation');
-  for (const key of keys) {
-    store.stage(run, {
-      row: {
-        source,
-        recordKey: key,
-        recordRevision: '10',
-        digest: 'a'.repeat(64),
-        converter_revision: generationHint,
-        state: 'present',
-      },
-      projection: { sourceKind: 'wikidata', normalizedRecord: { id: key, labels: { en: key } } },
-    });
-  }
-  expect(store.seal(run, { complete: true }).status).toBe('ready');
-  for (const key of keys) {
-    store.classify(run, key, { commands: [] });
-    store.acknowledgeNoEffects(run, key, { reason: 'no-owned-candidates' });
-  }
-  expect(store.finalize(run, 100)).toBe('complete');
-  store.close();
-}
+import { fixture, vndbArchive } from './support/dump-fixtures.ts';
+import { completedBaseline, dumpFile, wikidataItems } from './support/preview.ts';
 
 async function persistPreview(
   directory: string,
@@ -254,7 +174,7 @@ test('structured diff reports nested native values, unresolved targets and order
   expect(equalFields.parts.some((part) => part.address === 'retained-limit')).toBe(true);
 });
 
-test('four launch sources compare completed persistent plans without credentials', async () => {
+test('four launch sources preview first imports and compare persistent plans without credentials', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'plan-compare-sources-'));
   try {
     const bangumiBytes = `${(await readFile(fixture('dumps/bangumi-subject.jsonlines'), 'utf8')).trim()}\n`;
@@ -263,10 +183,20 @@ test('four launch sources compare completed persistent plans without credentials
       ['bangumi', await dumpFile(directory, 'bangumi.jsonl', rated)],
       ['openlibrary', await dumpFile(directory, 'ol.tsv', await readFile(fixture('dumps/openlibrary.tsv')))],
       ['wikidata', await dumpFile(directory, 'wd.json', await readFile(fixture('dumps/wikidata.json')))],
-      ['vndb', await dumpFile(directory, 'vndb.tar', archive())],
+      ['vndb', await dumpFile(directory, 'vndb.tar', vndbArchive())],
     ] as const;
     for (const [source, dump] of cases) {
-      const left = await persistPreview(directory, `${source}-left`, { source, dump });
+      const left = join(directory, `${source}-left`);
+      const preview = await DumpPreview.build({ source, dump, outputDir: left });
+      try {
+        expect(preview.plan.complete, source).toBe(true);
+        expect(preview.plan.viewKind).toBe('first-import');
+        expect(preview.plan.admitted).toBeGreaterThan(0);
+        expect(preview.plan.vanishedCount).toBe(0);
+        expect(preview.plan.sourceKind).toBe(source);
+      } finally {
+        await preview.close();
+      }
       const right = await persistPreview(directory, `${source}-right`, { source, dump });
       const comparison = await PlanComparison.build({
         leftDir: left,

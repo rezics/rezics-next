@@ -236,7 +236,7 @@ test('Collection, review and Realm rows keep native identity and omit missing en
   expect(html[1]).toContain('8 units');
   expect(html[2]).toContain(m.library_following_kind_realm({}, { locale: 'en' }));
   expect(html[2]).toContain('Home Reading Room');
-  expect(html[2]).toContain('data-home-realm-address="home-reading-room"');
+  expect(html[2]).toContain('>home-reading-room<');
   expect(html[2]).toContain('A quiet room.');
   expect(html[2]).toContain('href="/en/realms/by-address/home-reading-room"');
   expect(collection.visual).toBeUndefined();

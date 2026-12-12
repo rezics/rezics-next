@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
+import { renderedDocument } from './support/rendered-document';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { m } from '../src/paraglide/messages.js';
 import { locales } from '../src/paraglide/runtime.js';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
 import { DiscoveryResults } from '../src/search/discovery-results';
@@ -29,21 +30,8 @@ function collectionCard(id: string, title: string, description: string | null) {
     preview: { state: 'unavailable' as const },
     presentationKind: null,
     presentationKindSource: 'owner' as const,
-    cover: {
-      media: id,
-      width: 600,
-      height: 900,
-      placeholder: { thumbhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj', color: '#225577' },
-      variants: [{ format: 'webp' as const, width: 320 }],
-      focalPoint: null,
-      credit: {
-        rightsHolder: 'Mira',
-        via: { name: 'Mira', url: 'https://example.test' },
-        license: 'CC BY',
-        obligations: [],
-      },
-    },
-    coverSource: 'owner' as const,
+    cover: null,
+    coverSource: 'none' as const,
     membershipKind: 'curated' as const,
     memberCount: 7,
     orderEpoch: 2,
@@ -99,15 +87,14 @@ function mixedPage(): DiscoveryPage {
       },
     },
     {
-      key: { owner: 'community', kind: 'space', route: 5, id: sameId },
+      key: { owner: 'community', kind: 'realm', route: 5, id: sameId },
       summary: {
-        kind: 'space',
+        kind: 'realm',
         value: {
           id: sameId,
           title: 'Mira Reading Room',
           address: 'mira-reading-room',
-          summary: 'A supplied Space summary.',
-          realm: { id: subjectId, title: 'Public Reading' },
+          summary: 'A supplied Realm summary.',
         },
       },
     },
@@ -120,7 +107,7 @@ function mixedPage(): DiscoveryPage {
       count: { kind: 'collection', value: 8, exact: true },
     },
     { id: 'review', labels: { en: 'Review' }, icon: 'review', count: { kind: 'review', value: 12, exact: false } },
-    { id: 'space', labels: { en: 'Space' }, icon: 'space', count: { kind: 'space', unavailable: true } },
+    { id: 'realm', labels: { en: 'Realm' }, icon: 'realm', count: { kind: 'realm', unavailable: true } },
   );
   const subjects = page.hits.filter((hit) => hit.summary.kind === 'subject');
   page.viewerFacts = {
@@ -169,65 +156,42 @@ test('one mixed native page renders the five kinds in order with current summari
   if (discovery.status !== 'ready') throw new Error('Mixed Search page was unavailable');
 
   const keys = discovery.page.hits.map(discoveryKey);
-  expect(new Set(keys).size).toBe(7);
-  expect(keys[0]).toBe(JSON.stringify(['semantic', 'schema:Person', 0, page.hits[0]!.key.id]));
-  expect(keys[4]).toBe(JSON.stringify(['library', 'collection', 3, page.hits[0]!.key.id]));
+  expect(new Set(keys).size).toBe(page.hits.length);
   const html = renderToStaticMarkup(createElement(DiscoveryResults, { state: discovery, locale: 'en' }));
-  expect(html.match(/data-slot="list-row"/g)).toHaveLength(7);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const { document } = new Window();
-  document.body.innerHTML = html;
+  const document = renderedDocument(html);
   const hits = Array.from(document.querySelectorAll('[data-slot="discovery-results"] > li'));
   expect(hits).toHaveLength(discovery.page.hits.length);
-  for (const hit of hits) expect(hit.querySelectorAll('[data-slot="list-row"]')).toHaveLength(1);
-  expect(hits.some((hit) => hit.querySelector('[data-slot="discovery-viewer-facts"]'))).toBe(true);
-  expect(html).toContain('/en/collections/00000000-0000-4000-8000-000000000811');
-  expect(html).toContain('/en/threads/00000000-0000-4000-8000-000000000811/notes-on-the-atlas');
-  expect(html).toContain('/en/subjects/00000000-0000-4000-8000-000000000813/');
-  expect(html).toContain('/en/realms/by-address/mira-reading-room');
-  expect(html).toContain('A current public collection.');
-  expect(html).toContain('A current description for this release.');
-  expect(html).toContain('Fantasy');
-  expect(html).toContain('data-slot="public-rating-figure"');
-  expect(html).toContain('7 items');
-  expect(html).toContain('Your rating: 0');
-  expect(html).toContain('In progress');
-  expect(html).toContain('Not rated');
-  expect(html).toContain('Not in your Library.');
-  expect(html).toContain('A supplied current excerpt.');
-  expect(html).toContain('Mira’s Atlas');
-  expect(html).toContain('Public Reading');
-  expect(html.indexOf('data-discovery-collection')).toBeLessThan(html.indexOf('data-discovery-review'));
-  expect(html.indexOf('data-discovery-review')).toBeLessThan(html.indexOf('data-discovery-space'));
+
+  const [collection, review, realm] = hits.slice(-3);
+  const sameId = page.hits[0]!.key.id;
+  const bookId = page.hits[3]!.key.id;
+  expect(collection!.querySelector(`a[href="/en/collections/${sameId}"]`)).not.toBeNull();
+  expect(collection!.textContent).toContain('A current public collection.');
+  expect(collection!.textContent).toContain('7 items');
+  expect(review!.querySelector(`a[href="/en/threads/${sameId}/notes-on-the-atlas"]`)).not.toBeNull();
+  expect(review!.querySelector(`a[href^="/en/subjects/${bookId}/"]`)?.textContent).toContain('Mira’s Atlas');
+  expect(review!.textContent).toContain('A supplied current excerpt.');
+  expect(realm!.querySelector('a[href="/en/realms/by-address/mira-reading-room"]')).not.toBeNull();
+  expect(realm!.textContent).toContain('A supplied Realm summary.');
+  expect(hits[3]!.textContent).toContain('A current description for this release.');
+  expect(hits[3]!.textContent).toContain('Fantasy');
+  expect(hits[3]!.querySelector('[data-slot="public-rating-figure"]')).not.toBeNull();
+  expect(hits[0]!.textContent).toContain('Your rating: 0');
+  expect(hits[0]!.textContent).toContain('In progress');
+  expect(hits[3]!.querySelector('[data-slot="discovery-viewer-facts"]')).toBeNull();
   expect(calls).toEqual([request]);
-  expect(html).not.toMatch(/rule|privateVote|realmRank|ratingFigure/i);
 });
 
-test('an unavailable private envelope hides prior viewer rows but keeps public results and a localized notice', async () => {
+test('lost viewer facts keep public results and one localized notice without private rows', () => {
   const page = mixedPage();
   page.viewerFacts = { state: 'unavailable', reason: 'currentness', retryable: true };
-  const html = renderToStaticMarkup(
-    createElement(DiscoveryResults, { state: { status: 'ready', page }, locale: 'en' }),
-  );
-  expect(html).toContain('Your Library and rating details are unavailable.');
-  expect(html).toContain('A current public collection.');
-  expect(html).not.toContain('Your rating:');
-});
-
-test('current viewer state and its unavailable notice render in every supported locale', () => {
-  const current = mixedPage();
-  const unavailable = structuredClone(current);
-  unavailable.viewerFacts = { state: 'unavailable', reason: 'identity', retryable: true };
   for (const locale of locales) {
-    const currentHtml = renderToStaticMarkup(
-      createElement(DiscoveryResults, { state: { status: 'ready', page: current }, locale }),
-    );
-    const unavailableHtml = renderToStaticMarkup(
-      createElement(DiscoveryResults, { state: { status: 'ready', page: unavailable }, locale }),
-    );
-    expect(currentHtml).toContain('data-slot="discovery-viewer-facts"');
-    expect(unavailableHtml).toContain('role="status"');
-    expect(currentHtml + unavailableHtml).not.toContain('undefined');
+    const html = renderToStaticMarkup(createElement(DiscoveryResults, { state: { status: 'ready', page }, locale }));
+    const document = renderedDocument(html);
+    const notices = Array.from(document.querySelectorAll('[role=status]'), (element) => element.textContent);
+    expect(notices.filter((notice) => notice === m.discovery_viewer_unavailable({}, { locale }))).toHaveLength(1);
+    expect(document.body.textContent).toContain('A current public collection.');
+    expect(html).not.toContain('data-slot="discovery-viewer-facts"');
   }
 });
 
@@ -272,7 +236,7 @@ test('unknown kinds, owner or summary mismatches, malformed pages and missing hy
     expect(discovery.status).toBe('unavailable');
     const html = renderToStaticMarkup(createElement(DiscoveryResults, { state: discovery, locale: 'en' }));
     expect(html).not.toContain('Mira’s public shelf');
-    expect(html).not.toContain('data-slot="list-row"');
+    expect(html).not.toContain('A supplied current excerpt.');
   }
   const failedHydration = await readDiscovery(request, async () => ({ status: 503, error: { code: 'unavailable' } }));
   expect(failedHydration.discovery.status).toBe('unavailable');
@@ -301,6 +265,4 @@ test('sparse and empty pages retain native continuation and supplied kind-count 
   expect(emptyRead.discovery.page.hits).toEqual([]);
   expect(emptyRead.discovery.page.next).toBe('native-empty-continuation');
   expect(emptyRead.discovery.page.kinds.values[3]?.count).toEqual({ kind: 'collection', value: 8, exact: true });
-  const html = renderToStaticMarkup(createElement(DiscoveryResults, { state: emptyRead.discovery, locale: 'en' }));
-  expect(html).not.toContain('data-slot="list-row"');
 });

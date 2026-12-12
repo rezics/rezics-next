@@ -287,13 +287,11 @@ test('release form validation uses exact locale/category pointers and Unicode co
 });
 
 test('bundled countable units carry all eight authored locale maps and percent descriptors stay unchanged', async () => {
-  const { bundledSources, bundledRelease } = await import('../src/bundled.ts');
+  const { bundledRelease } = await import('../src/bundled.ts');
   const expected: Record<keyof LibraryLabels, Record<string, LibraryCountForms>> = (
     await import('./fixtures/library-count-forms.json')
   ).default;
-  const release = await compileCatalogue(bundledSources());
-  expect(release).toEqual(bundledRelease);
-  for (const profile of Object.values(release.libraryProfiles!))
+  for (const profile of Object.values(bundledRelease.libraryProfiles!))
     for (const mode of profile.progress?.allowed ?? [])
       for (const unit of mode.units) {
         if (unit.dimension === 'percent') {

@@ -1,3 +1,4 @@
+import { bookRatingText } from '../../../features/pages/book-rating-stars';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { holdClassicBookReviewPage } from '../../../kernel/fake/classic-books';
@@ -397,9 +398,9 @@ export const RateBook: Story = {
     const control = section.querySelector('[data-slot="rating-control-reserved"]')!;
     const saved = async (stars: number) => {
       await waitFor(() => expect(control).toHaveAttribute('aria-busy', 'false'));
-      await expect(
-        rating.getByText(m.subject_book_rating_current({ stars: number.format(stars) }), { exact: true }),
-      ).toBeVisible();
+      const name = bookRatingText(stars * 2, getLocale());
+      await expect(rating.getByText(name, { exact: true })).toBeVisible();
+      await expect(await within(actions).findByRole('link', { name })).toBeVisible();
     };
     await userEvent.click(four);
     await expect(four).toHaveAttribute('aria-pressed', 'true');
@@ -413,7 +414,7 @@ export const RateBook: Story = {
     await userEvent.click(rating.getByRole('button', { name: m.subject_rating_control_clear() }));
     await waitFor(() => expect(control).toHaveAttribute('aria-busy', 'false'));
     await expect(two).toHaveAttribute('aria-pressed', 'false');
-    await expect(rating.getByText(m.subject_book_rate_label(), { selector: 'p', exact: true })).toBeVisible();
+    await expect(await within(actions).findByRole('link', { name: m.subject_book_rate_label() })).toBeVisible();
   },
 };
 

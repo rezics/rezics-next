@@ -1,10 +1,10 @@
-import { expect, test } from 'bun:test';
-import { join } from 'node:path';
+import { afterEach, expect, test } from 'bun:test';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import { collectionLongNotesSparse, setCollectionStoryMode } from '../src/kernel/fake/collection-page-stories';
 import collection from '../src/kernel/recorded/library-collection.json' with { type: 'json' };
 
-const storiesPath = join(import.meta.dir, '../src/stories/lists/collections/library-collection.stories.tsx');
+afterEach(() => setCollectionStoryMode('many'));
+
 const collectionId = collection.collection.id;
 
 type MemberPage = {
@@ -18,13 +18,6 @@ type MemberPage = {
   next: string | null;
 };
 
-function storyBlock(source: string, name: string) {
-  const start = source.indexOf(`export const ${name}`);
-  expect(start).toBeGreaterThanOrEqual(0);
-  const next = source.indexOf('\nexport const ', start + 1);
-  return source.slice(start, next === -1 ? undefined : next);
-}
-
 async function membersPage(cursor?: string) {
   const fetchKernel = createStoryRecordedKernelFetch();
   const url = new URL(`http://kernel.local/v1/collections/${collectionId}/members`);
@@ -34,14 +27,7 @@ async function membersPage(cursor?: string) {
   return (await response.json()) as MemberPage;
 }
 
-test('Collection browse review exposes unlisted visitor and long-note sparse continuation', async () => {
-  const source = await Bun.file(storiesPath).text();
-  expect(storyBlock(source, 'UnlistedVisitor')).not.toContain('!dev');
-  expect(storyBlock(source, 'LongNotesSparseContinuation')).toContain("render('long-notes-sparse')");
-  expect(source).toContain('function render(');
-  expect(source).toContain('<PageStory visitor={visitor} path={path}');
-  expect(storyBlock(source, 'NotesAndDuplicates')).toContain('A second occurrence with its own note.');
-
+test('Collection duplicates keep distinct notes and concealed occurrences across a sparse continuation', async () => {
   setCollectionStoryMode('notes-duplicates');
   const shortNotes = await membersPage();
   expect(shortNotes.members.some((member) => member.note === 'A second occurrence with its own note.')).toBe(true);

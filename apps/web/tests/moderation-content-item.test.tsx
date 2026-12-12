@@ -171,7 +171,7 @@ async function makeWindow() {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
-  const window = new Window({ url: 'https://site.test/en/audiences/community/moderation' });
+  const window = new Window({ url: 'https://site.test/en/moderation/workbench?place=community' });
   window.document.documentElement.lang = 'en';
   const globals = {
     window,
@@ -712,7 +712,7 @@ test('the default Reports visit hides its private case when the same account rec
       input,
       (data) =>
         loadModerationReportsRequest(
-          new Request('https://site.test/boards/moderation', {
+          new Request('https://site.test/en/moderation/workbench', {
             headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
           }),
           environment,

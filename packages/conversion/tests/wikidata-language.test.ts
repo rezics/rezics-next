@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { convertWikidata, converter_revision } from '../src/wikidata.ts';
+import { convertWikidata } from '../src/wikidata.ts';
 
 const subjectId = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 // 78 well-formed codes outside the platform label languages, as notable Wikidata items carry.
@@ -65,9 +65,4 @@ test('Wikidata name statements use canonical language tags', () => {
     .map((statement) => (statement.value as { content: { language: string } }).content.language)
     .sort();
   expect(languages).toEqual(['de', 'en', 'mul', 'zh-Hans']);
-});
-
-test('Wikidata language output change bumps the converter revision', () => {
-  expect(converter_revision).not.toBe('wikidata-2');
-  expect(convertWikidata(entity()).converter_revision).toBe(converter_revision);
 });

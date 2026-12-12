@@ -10,38 +10,39 @@ export const categoryPresentation = {
   characters: {
     icon: UserRound,
     title: () => m.character_person_characters(),
-    guide: () => m.rw_discover_characters(),
     description: () => m.rwcatbrowse_character_about(),
     accent: 'border-s-chart-1',
   },
   works: {
     icon: BookOpen,
     title: () => m.rwcatbrowse_works(),
-    guide: () => m.rwcatbrowse_work_guide(),
     description: () => m.rwcatbrowse_work_about(),
     accent: 'border-s-chart-2',
   },
   concepts: {
     icon: Lightbulb,
     title: () => m.rwcatbrowse_concepts(),
-    guide: () => m.rwcatbrowse_concept_guide(),
     description: () => m.rwcatbrowse_concept_about(),
     accent: 'border-s-chart-3',
   },
-} satisfies Record<RealmPublicationCategory, {
-  icon: LucideIcon;
-  title: () => string;
-  guide: () => string;
-  description: () => string;
-  accent: string;
-}>;
+} satisfies Record<
+  RealmPublicationCategory,
+  {
+    icon: LucideIcon;
+    title: () => string;
+    description: () => string;
+    accent: string;
+  }
+>;
 
 export function subjectTitle(subject: PublishedSubject, locale: string) {
   return (
     subject.labels[locale]?.trim() ||
     subject.label?.trim() ||
     subject.labels.en?.trim() ||
-    Object.values(subject.labels).find((label) => label.trim())?.trim()
+    Object.values(subject.labels)
+      .find((label) => label.trim())
+      ?.trim()
   );
 }
 

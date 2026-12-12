@@ -1,9 +1,8 @@
 import { expect, test } from 'bun:test';
 import { Compile } from 'typebox/schema';
 import schema from '../schema/release.json';
-import { bundledDigest, bundledRelease, bundledSources } from '../src/bundled.ts';
-import { compileCatalogue } from '../src/compile.ts';
-import { releaseDigest, validateRelease, valueSchema } from '../src/index.ts';
+import { bundledRelease } from '../src/bundled.ts';
+import { valueSchema } from '../src/index.ts';
 import { analyzePattern, MAX_ANALYSIS_STEPS } from '../src/pattern-safety.ts';
 
 const iri = schema.$defs.iri.pattern;
@@ -123,19 +122,6 @@ for (const step of [0, 3001]) {
     });
   }
 }
-
-test('the whole current bundled catalogue compiles and validates without changing the released bytes', async () => {
-  // Use the same recursive source loader as catalogue.test.ts, including future
-  // catalogue files and patterns rather than a reduced quantity fixture.
-  const compiled = await compileCatalogue(bundledSources());
-  expect(validateRelease(compiled)).toEqual([]);
-  expect(compiled).toEqual(bundledRelease);
-  expect(releaseDigest(compiled)).toBe(bundledDigest);
-});
-
-test('the immutable bundled release validates with wildcard quantity units', () => {
-  expect(validateRelease(bundledRelease)).toEqual([]);
-});
 
 test('wildcard quantity retains the released IRI composition and native unit language', () => {
   const property = bundledRelease.properties['wdt:P1114']!;

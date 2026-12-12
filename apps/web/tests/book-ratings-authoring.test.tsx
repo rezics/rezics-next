@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { RatingQuestion } from '../src/ratings/question-contract';
+import { renderedDocument } from './support/rendered-document';
 import type { CommunityEntry, SubjectCommunity } from '../src/features/pages/subject-community';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -37,8 +38,13 @@ function renderAuthoring(session: 'signed-in' | 'signed-out', entry?: CommunityE
         threads: [],
         next: null,
         reactionsAsOf: null,
-        context: { subjectId, subjectLabel: 'The Atlas of Borrowed Days',
-          place: placeId === GLOBAL ? { kind: 'global', id: GLOBAL } : { kind: 'realm', id: placeId, spaceId: reader, title: 'Reading Realm' },
+        context: {
+          subjectId,
+          subjectLabel: 'The Atlas of Borrowed Days',
+          place:
+            placeId === GLOBAL
+              ? { kind: 'global', id: GLOBAL }
+              : { kind: 'realm', id: placeId, title: 'Reading Realm' },
         },
         request: {
           kind: 'subjectThreads',
@@ -80,15 +86,17 @@ function renderAuthoring(session: 'signed-in' | 'signed-out', entry?: CommunityE
   }
 }
 
-test('Book authoring mounts an avatar, invitation, five guest stars and two native sign-in returns', () => {
-  const html = renderAuthoring('signed-out', { state: 'current', policy: { title: 'Reviews', revision: '1' }, action: 'sign-in' });
-  expect(html).toContain('Ratings &amp; Reviews');
-  expect(html).toContain('What do you think?');
-  expect(html).toContain('data-slot="avatar-fallback"');
-  expect(html.match(/data-slot="book-rating-star"/g)).toHaveLength(5);
-  expect(html.match(/href="\/auth\/sign-in\?/g)).toHaveLength(2);
-  expect(html).toContain(encodeURIComponent(returnTo));
-  expect(html).toContain('Write a review');
+test('guests can sign in to rate or review the displayed Book', () => {
+  const html = renderAuthoring('signed-out', {
+    state: 'current',
+    policy: { title: 'Reviews', revision: '1' },
+    action: 'sign-in',
+  });
+  const document = renderedDocument(html);
+  const links = Array.from(document.querySelectorAll('a[href^="/auth/sign-in?"]'));
+  expect(links).toHaveLength(2);
+  expect(links.some((link) => link.getAttribute('href')?.includes(encodeURIComponent(returnTo)))).toBe(true);
+  expect(links.some((link) => link.textContent?.includes('Write a review'))).toBe(true);
 });
 
 test('Book authoring uses the native place and Subject, and requires current publication advice', () => {
@@ -120,7 +128,8 @@ test('five Book stars represent valid native choices and retain an exact current
       bookStars
     />,
   );
-  expect(html.match(/data-slot="book-rating-star"/g)).toHaveLength(5);
-  expect(html).toContain('Your rating: 3.75 out of 5');
-  expect(html).toContain('Clear your rating');
+  const document = renderedDocument(html);
+  expect(document.querySelectorAll('button[data-slot=book-rating-star]')).toHaveLength(5);
+  expect(document.body.textContent).toContain('Your rating: 7.5 out of 10');
+  expect(document.body.textContent).toContain('Clear your rating');
 });

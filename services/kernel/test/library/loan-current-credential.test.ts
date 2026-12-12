@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { GrantDeniedError } from '../../src/access/contract/errors.ts';
+import * as copyContext from '../../src/library/copy-list-context.ts';
 import { createLoanCommands } from '../../src/library/loan-commands.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { accountToken } from '../support/admitted-access.ts';
@@ -9,16 +10,8 @@ import { createProfileEntryFixture, type NativeProfileFixture } from './support/
 let native: NativeProfileFixture;
 let loans: ReturnType<typeof createLoanCommands>;
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
 beforeAll(async () => {
-  native = await createProfileEntryFixture({ ownerScopes: ['copy:list'] });
+  native = await createProfileEntryFixture({ ownerScopes: ['copy:create', 'copy:list'] });
   loans = createLoanCommands({
     pool: native.pool,
     access: native.access,
@@ -35,36 +28,62 @@ test('current owner reads every page shape; a floor advance during enrichment de
   for (const filter of ['open', 'history'] as const)
     expect((await loans.listLoans(owner, { filter, limit: 20 })).items).toEqual([]);
 
+  const subjectId = await native.createSubject('game');
+  const created = await native.send('owner', 'POST', '/v1/copies', { subjectId, kind: 'physical', status: 'owned' });
+  expect(created.status).toBe(201);
+  const { copy } = (await created.json()) as { copy: { id: string } };
+  const person = await native.send(
+    'owner',
+    'POST',
+    '/v1/subjects',
+    { type: 'schema:Person', labels: { en: 'Open counterparty' } },
+    native.homeKey(owner.accountId),
+  );
+  expect(person.status).toBe(201);
+  const { subject } = (await person.json()) as { subject: { id: string } };
+  await native.awaitCurrentIdentity(subject.id);
   const openLoanId = newId(route);
   const historyLoanId = newId(route);
   await native.pool.query(
     `INSERT INTO library.copy_loan
-       (route,loan_id,account_id,copy_id,direction,counterparty_kind,counterparty_name,started_on,due_on,
-        returned_on,created_at,updated_at,transaction_id)
-     VALUES ($1,$2,$3,$4,'lent','name','Open counterparty','2026-10-01','2026-10-20',NULL,now(),now(),$5),
-            ($1,$6,$3,$7,'borrowed','name','History counterparty','2026-09-01','2026-09-20',
+       (route,loan_id,account_id,copy_id,direction,counterparty_kind,counterparty_name,counterparty_person_id,
+        started_on,due_on,returned_on,created_at,updated_at,transaction_id)
+     VALUES ($1,$2,$3,$4,'lent','person',NULL,$9,'2026-10-01','2026-10-20',NULL,now(),now(),$5),
+            ($1,$6,$3,$7,'borrowed','name','History counterparty',NULL,'2026-09-01','2026-09-20',
              '2026-09-15',now(),now(),$8)`,
-    [route, openLoanId, owner.accountId, newId(route), newId(route), historyLoanId, newId(route), newId(route)],
+    [route, openLoanId, owner.accountId, copy.id, newId(route), historyLoanId, newId(route), newId(route), subject.id],
   );
 
-  const pageReady = deferred();
-  const enrichment = deferred();
   const exact = await loans.readLoanWithObservation(owner, openLoanId);
   expect(exact.item.loan.id).toBe(openLoanId);
-  const delayedResponse = (async () => {
-    const page = await loans.listLoans(owner, { filter: 'open', limit: 20 });
-    pageReady.resolve();
-    await enrichment.promise;
-    await loans.assertCurrentOwner(owner);
-    return page;
-  })();
-  await pageReady.promise;
-  await native.pool.query('UPDATE access.account SET minimum_authn_epoch=2 WHERE route=$1 AND account_id=$2', [
-    route,
-    owner.accountId,
-  ]);
-  enrichment.resolve();
-  await expect(delayedResponse).rejects.toBeInstanceOf(GrantDeniedError);
+  const open = () => native.send('owner', 'GET', '/v1/copy-loans?filter=open');
+  expect(await (await open()).json()).toMatchObject({
+    items: [{ loan: { id: openLoanId, counterparty: { displayName: 'Open counterparty' } }, copy: { id: copy.id } }],
+  });
+
+  // Retire the real bearer after enrichment has revalidated the selected page, before HTTP can disclose it.
+  const enrich = copyContext.attachCopyListContext;
+  let retired = false;
+  const context = spyOn(copyContext, 'attachCopyListContext').mockImplementation(async (...args) => {
+    const rows = await enrich(...args);
+    if (rows.some((row) => row.subjectId === subjectId)) {
+      await native.pool.query('UPDATE access.account SET minimum_authn_epoch=2 WHERE route=$1 AND account_id=$2', [
+        route,
+        owner.accountId,
+      ]);
+      retired = true;
+    }
+    return rows;
+  });
+  try {
+    const response = await open();
+    expect(retired).toBe(true);
+    expect(response.status).toBe(403);
+    const body = await response.text();
+    for (const value of [openLoanId, copy.id, subject.id, 'Open counterparty']) expect(body).not.toContain(value);
+  } finally {
+    context.mockRestore();
+  }
   await expect(exact.revalidate()).rejects.toBeInstanceOf(GrantDeniedError);
 
   const currentOwner = { ...owner, authnEpoch: 2 };
@@ -115,4 +134,4 @@ test('current owner reads every page shape; a floor advance during enrichment de
     expect((await getLoans(currentBearer, filter)).status).toBe(200);
     await expect(loans.listLoans(owner, { filter, limit: 20 })).rejects.toBeInstanceOf(GrantDeniedError);
   }
-});
+}, 120_000);

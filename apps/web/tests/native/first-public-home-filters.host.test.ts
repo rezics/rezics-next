@@ -10,6 +10,7 @@ import {
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
+import { waitForRealmMembership } from './native-realms-spaces-fixture.ts';
 import { prepareNativeWebSearch } from './search-fixture.ts';
 import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
 
@@ -24,7 +25,6 @@ nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
   await prepareNativeWebSearch('first-public-home-filters');
   stack = await startNativeWebStack({
     bundledClient: true,
-    localShowcaseBoardCreation: true,
     mixedDiscovery: true,
   });
   auth = await startAuthStack(stack);
@@ -58,7 +58,7 @@ function write<T>(persona: string, path: string, body?: unknown, method: 'POST' 
 
 async function waitForSearchPopulation(
   address: string,
-  scope: { spaceId: string; kind: string },
+  scope: { realmId: string; kind: string },
   subjectIds: readonly string[],
 ) {
   const query = new URLSearchParams({ stream: 'home', limit: '20', ...scope });
@@ -77,7 +77,7 @@ async function waitForSearchPopulation(
   throw new Error(`W13 native Discovery did not serve both published Books from ${address}: ${observation}`);
 }
 
-async function observeSpaceSelection(page: Page, from: number, spaceId: string, subjectIds: readonly string[]) {
+async function observeRealmSelection(page: Page, from: number, realmId: string, subjectIds: readonly string[]) {
   const browserReads = async () =>
     (await stack.sampleKernelRequests())
       .slice(from)
@@ -88,7 +88,7 @@ async function observeSpaceSelection(page: Page, from: number, spaceId: string, 
           {
             stream: searchParams.get('stream'),
             kind: searchParams.has('kind') ? (searchParams.get('kind') === kind ? kind : 'other') : null,
-            space: searchParams.has('spaceId') ? (searchParams.get('spaceId') === spaceId ? spaceId : 'other') : null,
+            realm: searchParams.has('realmId') ? (searchParams.get('realmId') === realmId ? realmId : 'other') : null,
             limit: searchParams.get('limit'),
             question: searchParams.has('ratingQuestionId'),
             cursor: searchParams.has('cursor'),
@@ -107,35 +107,16 @@ async function observeSpaceSelection(page: Page, from: number, spaceId: string, 
       busy: result?.getAttribute('aria-busy') ?? null,
       sources: result?.getAttribute('data-feed-source-state') ?? null,
       empty: result?.querySelector('[data-feed-empty-state]')?.getAttribute('data-feed-empty-state') ?? null,
-      spaceSelected: Boolean(home?.querySelector('[data-home-filter-remove="space"]')),
+      realmSelected: Boolean(home?.querySelector('[data-home-filter-remove="realm"]')),
       typeSelected: Boolean(home?.querySelector('[data-home-filter-remove="kind"]')),
       books: ids.filter((id) => result?.querySelector(`[data-feed-source] a[href^="/en/subjects/${id}/"]`)),
     };
   }, subjectIds);
-  const readAlice = async () => {
-    const query = new URLSearchParams({ stream: 'home', kind, spaceId, limit: '20' });
-    const response = await stack.kernel(
-      `/v1/feedItems?${query}`,
-      { headers: { 'accept-language': 'en' }, signal: AbortSignal.timeout(20_000) },
-      'alice',
-    );
-    const data = (await response.json().catch(() => null)) as (Partial<FeedPage> & { code?: string }) | null;
-    return {
-      status: response.status,
-      problem: data?.code && /^[a-z_]{1,48}$/u.test(data.code) ? data.code : null,
-      sources: data?.sources ?? null,
-      books:
-        data?.feedItems
-          ?.filter(({ key }) => subjectIds.includes(key.id))
-          .map(({ key, source }) => ({ id: key.id, source })) ?? [],
-    };
-  };
-  const [browser, dom, alice] = await Promise.all([
+  const [browser, dom] = await Promise.all([
     settledWithin(browserReads(), 5_000).catch(() => null),
     settledWithin(documentState, 5_000).catch(() => null),
-    settledWithin(readAlice(), 23_000).catch(() => null),
   ]);
-  console.info('W13 exact Space selection evidence', JSON.stringify({ spaceId, subjectIds, browser, dom, alice }));
+  console.info('W13 exact Realm selection evidence', JSON.stringify({ realmId, subjectIds, browser, dom }));
 }
 
 async function openPublicDiscoverySubject(subject: { id: string; label: string }) {
@@ -164,7 +145,7 @@ async function openPublicDiscoverySubject(subject: { id: string; label: string }
         address.pathname === '/v1/feedItems' &&
         address.searchParams.get('stream') === 'home' &&
         address.searchParams.get('limit') === '20' &&
-        !address.searchParams.has('spaceId') &&
+        !address.searchParams.has('realmId') &&
         !address.searchParams.has('kind') &&
         !address.searchParams.has('ratingQuestionId')
       );
@@ -199,7 +180,7 @@ async function selectOption(page: Page, picker: Locator, label: string) {
 }
 
 nativeTest(
-  'W13 combines Type, exact Space and rating question on Home and retries the same native selection',
+  'W13 combines Type, exact Realm and rating question on Home and retries the same native selection',
   420_000,
   async () => {
     for (const group of ['personal_library', 'reading_progress'])
@@ -208,23 +189,23 @@ nativeTest(
     await write('governor', '/v1/grants', {
       resource: GLOBAL_CONTEXT_RESOURCE,
       subject: { kind: 'account', id: accountId },
-      actions: ['space:create', 'realm:create', 'board:create', 'subject:create'],
+      actions: ['realm:create', 'subject:create'],
       valid: '(,)',
     });
 
-    const spaceTitle = 'W13 Reader Space';
-    const { space } = await write<{ space: { spaceId: string; headRevisionId: string } }>('bob', '/v1/spaces', {
-      title: spaceTitle,
-    });
-    const { spaceId } = space;
-    const address = `w13-reader-${crypto.randomUUID().slice(0, 8)}`;
-    await write('bob', `/v1/spaces/${spaceId}/address`, { address }, 'PUT', space.headRevisionId);
-    const { realm } = await write<{ realm: { realmId: string } }>('bob', '/v1/realms', {
-      spaceId,
-      title: 'W13 Reading Realm',
+    const realmTitle = 'W13 Reader Realm';
+    const { realm } = await write<{ realm: { realmId: string; headRevisionId: string } }>('bob', '/v1/realms', {
+      title: realmTitle,
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,
     });
+    const { realmId } = realm;
+    const address = `w13-reader-${crypto.randomUUID().slice(0, 8)}`;
+    await write('bob', `/v1/realms/${realmId}/address`, { address }, 'PUT', realm.headRevisionId);
+    const membership = await request<{ state: string }>('bob', `/v1/realms/${realmId}/members/me`, 'GET');
+    if (membership.state !== 'member') await write('bob', `/v1/realms/${realmId}/membership`);
+    await waitForRealmMembership(stack, realmId, 'bob', 'member');
+
     const makeSubject = (type: string, label: string) =>
       write<{ subject: { id: string } }>('bob', '/v1/subjects', { type, labels: { en: label } });
     const eligibleTitle = 'W13 Lantern Review Book';
@@ -232,16 +213,9 @@ nativeTest(
     const { subject: eligible } = await makeSubject(kind, eligibleTitle);
     const { subject: control } = await makeSubject(kind, controlTitle);
     for (const subjectId of [eligible.id, control.id]) {
-      await write('bob', `/v1/realms/${realm.realmId}/publications`, { subjectId });
+      await write('bob', `/v1/realms/${realmId}/publications`, { subjectId });
     }
 
-    const { subject: boardConcept } = await makeSubject('skos:Concept', 'W13 Book reviews');
-    const { board } = await write<{ board: { id: string } }>('bob', '/v1/audiences', {
-      conceptId: boardConcept.id,
-      title: 'W13 Book reviews',
-      purpose: 'reviews',
-      visibility: 'published',
-    });
     const { units, revision } = await write<{ units: number; revision: number }>(
       'bob',
       `/v1/subjects/${eligible.id}/ratings/${STANDARD_QUESTION_ID}/vote`,
@@ -253,7 +227,7 @@ nativeTest(
       title: 'W13 cited Book review',
       body: fromPlainText('A review of the eligible Book with the exact counted question citation.'),
       licence: 'CC-BY-4.0',
-      boardId: board.id,
+      placeId: realmId,
       subjectIds: [eligible.id],
       visibility: 'published',
       voteCitation: { questionId: STANDARD_QUESTION_ID, units, revision },
@@ -268,7 +242,7 @@ nativeTest(
       `/v1/rating-questions/${STANDARD_QUESTION_ID}`,
       'GET',
     );
-    await waitForSearchPopulation(address, { kind, spaceId }, [eligible.id, control.id]);
+    await waitForSearchPopulation(address, { kind, realmId }, [eligible.id, control.id]);
     let discoveryFailure: Error | undefined;
     if (process.env.NATIVE_WEB_HOME_FILTERS_ONLY !== '1') {
       try {
@@ -297,18 +271,18 @@ nativeTest(
       await type.getByRole('button', { name: 'More types', exact: true }).waitFor({ state: 'visible' });
       await selectOption(page, type.getByRole('combobox', { name: 'Type', exact: true }), kindLabel);
 
-      const spaceFilter = filters.getByRole('region', { name: 'Space address or URL', exact: true });
-      await spaceFilter.getByRole('textbox', { name: 'Space address or URL', exact: true }).fill(address);
-      await spaceFilter.getByRole('button', { name: 'Look up Space', exact: true }).click();
-      await spaceFilter
-        .getByText(`${spaceTitle} /realms/by-address/${address}`, { exact: true })
+      const realmFilter = filters.getByRole('region', { name: 'Realm address or URL', exact: true });
+      await realmFilter.getByRole('textbox', { name: 'Realm address or URL', exact: true }).fill(address);
+      await realmFilter.getByRole('button', { name: 'Look up Realm', exact: true }).click();
+      await realmFilter
+        .getByText(`${realmTitle} /realms/by-address/${address}`, { exact: true })
         .waitFor({ state: 'visible' });
-      await spaceFilter.getByRole('button', { name: 'Use this Space', exact: true }).click();
+      await realmFilter.getByRole('button', { name: 'Use this Realm', exact: true }).click();
       try {
         await positiveCard.waitFor({ state: 'visible' });
         await negativeCard.waitFor({ state: 'visible' });
       } catch (cause) {
-        await observeSpaceSelection(page, signedInOffset, spaceId, [eligible.id, control.id]);
+        await observeRealmSelection(page, signedInOffset, realmId, [eligible.id, control.id]);
         throw cause;
       }
       expect(await negativeCard.getAttribute('href')).toBe(
@@ -320,7 +294,7 @@ nativeTest(
       await question.getByRole('button', { name: 'Next questions', exact: true }).waitFor({ state: 'visible' });
       const questionPicker = question.getByRole('combobox', { name: 'Rating question', exact: true });
 
-      const expected = { stream: 'home', kind, spaceId, ratingQuestionId: STANDARD_QUESTION_ID, limit: '20' };
+      const expected = { stream: 'home', kind, realmId, ratingQuestionId: STANDARD_QUESTION_ID, limit: '20' };
       const selectedRequests = async () =>
         (await stack.sampleKernelRequests()).filter(({ url, method, fixtureRequest }) => {
           if (fixtureRequest || method !== 'GET') return false;
@@ -367,7 +341,7 @@ nativeTest(
         requests.every(({ url, authorization }) => url === first.url && authorization?.startsWith('Bearer ')),
       ).toBe(true);
       console.info(
-        `W13 mounted selected Home retained Space ${spaceId}, question ${STANDARD_QUESTION_ID}, and Book ${eligible.id} through native 200/503/200`,
+        `W13 mounted selected Home retained Realm ${realmId}, question ${STANDARD_QUESTION_ID}, and Book ${eligible.id} through native 200/503/200`,
       );
     } finally {
       await journey.context.close();

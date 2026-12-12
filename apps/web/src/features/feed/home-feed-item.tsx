@@ -10,7 +10,7 @@ import { feedConversationActivity, formatConversationReplyCount } from '../../th
 import { homeFeedDestination, homeFeedTitle } from '../pages/home-feed-destination';
 import type { FeedItem } from '../pages/home-feed-read';
 import type { FeedItemPresentation } from './feed-results';
-import { FeedCardAttribution } from './card-attribution';
+import { FeedCardAccount, FeedCardAttribution, FeedImageNotice } from './card-attribution';
 import {
   FeedCardContext,
   FeedCardParentContext,
@@ -20,14 +20,21 @@ import {
   feedCardKind,
 } from './card-presentation';
 import type { FeedActionBarProps } from './action-bar';
-import { HomePublicOwnerContext } from './home-public-owner/view';
+import { admittedFeedWorkId } from './home-work-library/contract';
+import { HomeWorkRating } from './home-work-library/view';
+import { HomeCollectionPreview, HomePublicOwnerContext } from './home-public-owner/view';
 
 function readingProgress(item: Extract<FeedItem, { source: 'continue' }>, locale: string) {
   const session = continueProgress(item.continue.activeProgressSession);
-  if (!session || session.mode !== 'completed_units' || session.unitLabel) return progressView(session, locale);
-  // Supply the localized noun for the stored pair. A count never implies a chapter position or a total.
-  const profile = progressSessionProfile(bundledRelease, item.summary.type, session.mode, session.unit, locale);
-  return progressView({ ...profile, ...session }, locale);
+  if (!session) return null;
+  const profile = session.unitLabel
+    ? undefined
+    : progressSessionProfile(bundledRelease, item.summary.type, session.mode, session.unit, locale);
+  const progress = progressView({ ...profile, ...session }, locale);
+  // A completed count is not the current chapter or the length of the book.
+  if (progress && session.mode === 'completed_units' && session.unit === 'chapter')
+    return m.home_card_read({ amount: progress.text }, { locale: locale as Locale });
+  return progress?.text;
 }
 
 /** A current-page projection: no hydration, retained identity, source inference or reordering. */
@@ -47,7 +54,7 @@ export function homeFeedItemPresentation(
       : null;
   const kind = feedCardKind(item);
   const conversation = kind === 'discussion' || kind === 'review' || kind === 'reply';
-  const visual = FeedCardVisual({ item, title, href, locale });
+  const visual = FeedCardVisual({ item, title });
   const parentContext = 'parentContext' in summary ? summary.parentContext : undefined;
   const parent = parentContext?.kind === 'reply' ? parentContext.parent : undefined;
   const parentKey = [
@@ -57,6 +64,8 @@ export function homeFeedItemPresentation(
     parent && 'id' in parent ? parent.id : '',
     parent?.state === 'available' ? parent.revisionId : '',
   ].join(':');
+  const workId = admittedFeedWorkId(item);
+  const publicOwner = kind === 'collection' || kind === 'realm';
   const progress = item.source === 'continue' ? readingProgress(item, locale) : null;
   return {
     'data-feed-id': item.id,
@@ -72,19 +81,25 @@ export function homeFeedItemPresentation(
         ? 'sm:gap-6 sm:py-6 [&_[data-content-item-slot=title]]:font-serif [&_[data-content-item-slot=title]]:text-2xl [&_[data-content-item-slot=title]]:leading-tight sm:[&_[data-content-item-slot=title]]:text-[2rem]'
         : !conversation &&
             'sm:gap-5 [&_[data-content-item-slot=title]]:text-xl sm:[&_[data-content-item-slot=title]]:text-2xl',
-      visual &&
-        'grid grid-cols-[auto_minmax(0,1fr)] gap-y-3 sm:gap-y-3 [&>div:last-child]:contents [&>div:last-child>div+div]:col-span-full [&>div:last-child>div+div]:mt-0',
     ),
     visual,
     context: (
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <FeedCardContext item={item} kind={kind} locale={locale} />
-        {conversation && <FeedCardAttribution item={item} kind={kind} locale={locale} />}
+        {conversation && <FeedCardAttribution item={item} locale={locale} />}
       </div>
     ),
     metadata: (
       <>
-        {!conversation && <FeedCardAttribution item={item} kind={kind} locale={locale} />}
+        {kind === 'account' && <FeedCardAccount item={item} locale={locale} />}
+        {publicOwner && <HomePublicOwnerContext item={item} locale={locale} />}
+        {progress && (
+          <span className="font-medium text-foreground tabular-nums" data-feed-progress>
+            {progress}
+          </span>
+        )}
+        {workId && <HomeWorkRating rowKey={item.id} subjectId={workId} locale={locale} />}
+        <FeedImageNotice item={item} locale={locale} />
         <FeedCardSubjectContext item={item} locale={locale} />
         {activity?.state === 'current' && item.destination.kind !== 'thread' ? (
           <p data-slot="conversation-activity" className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
@@ -101,29 +116,13 @@ export function homeFeedItemPresentation(
               {m.board_thread_replies({ count: formatConversationReplyCount(activity.count, locale) }, options)}
             </span>
           </p>
-        ) : activity && activity.state !== 'current' ? (
-          <div
-            data-slot="conversation-activity"
-            role="status"
-            className="flex flex-wrap gap-x-3 text-sm text-muted-foreground"
-          >
-            <span>{m.board_thread_activity_unavailable({}, options)}</span>
-            {href ? (
-              <a href={href} className="text-foreground underline underline-offset-4">
-                {m.subject_section_retry({}, options)}
-              </a>
-            ) : null}
-          </div>
         ) : null}
       </>
     ),
     preview: (
       <>
-        {kind === 'collection' || kind === 'realm' ? (
-          <HomePublicOwnerContext item={item} locale={locale} />
-        ) : (
-          <FeedCardPreview key={origin?.key} item={item} locale={locale} />
-        )}
+        {(!publicOwner || href) && <FeedCardPreview key={origin?.key} item={item} locale={locale} />}
+        {kind === 'collection' && <HomeCollectionPreview item={item} locale={locale} />}
         {href && 'photos' in summary && summary.photos?.length ? (
           <div className="mt-2">
             <PostImageGallery images={summary.photos} href={href} locale={locale} />
@@ -132,8 +131,5 @@ export function homeFeedItemPresentation(
         <FeedCardParentContext key={parentKey} item={item} locale={locale} {...(origin ? { origin } : {})} />
       </>
     ),
-    state: progress?.text ? (
-      <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium tabular-nums">{progress.text}</span>
-    ) : undefined,
   };
 }

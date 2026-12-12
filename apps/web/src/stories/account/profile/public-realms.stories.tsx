@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { PublicRealmsPage } from '../../../accounts/public-profile/view';
 import type { PublicRealms } from '../../../accounts/public-profile/read';
 import realmRecording from '../../../kernel/recorded/realm.json';
@@ -24,7 +24,7 @@ async function realmsPageReady({ canvasElement }: { canvasElement: HTMLElement }
   await expect(canvas.getAllByRole('main')).toHaveLength(1);
   const page = within(main);
   await expect(page.getByRole('heading', { level: 1, name: m.public_account_realms() })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: m.public_account_realms() })).toHaveClass('font-sans');
+  await expect(page.getByRole('link', { name: 'Mira' })).toHaveAttribute('href', `/${getLocale()}/@mira`);
 }
 
 const meta = {
@@ -64,21 +64,14 @@ export const Populated: Story = {
     const canvas = within(canvasElement);
     const row = within(within(canvas.getByRole('main')).getByRole('listitem'));
     await expect(row.getByRole('heading', { level: 2, name: realmRecording.realm.title })).toBeVisible();
-    await expect(row.getAllByRole('heading')).toHaveLength(1);
-    await expect(row.getAllByRole('link')).toHaveLength(1);
     await expect(row.getByText(m.public_account_realm_member())).toBeVisible();
     if (realmRecording.realm.summary) await expect(row.getByText(realmRecording.realm.summary)).toBeVisible();
-    await expect(row.queryByRole('img')).toBeNull();
-    await expect(row.queryByRole('button')).toBeNull();
-    await expect(canvas.getByRole('link', { name: realmRecording.realm.title })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/realms/${realmRecording.realm.realmId}`,
-    );
     const titleLink = row.getByRole('link', { name: realmRecording.realm.title });
+    await expect(titleLink).toHaveAttribute('href', `/${getLocale()}/realms/${realmRecording.realm.realmId}`);
     titleLink.focus();
     await expect(titleLink).toHaveFocus();
     const next = canvas.getByRole('link', { name: m.public_account_next() });
-    next.focus();
+    await userEvent.tab();
     await expect(next).toHaveFocus();
   },
 };
@@ -100,7 +93,6 @@ export const HiddenRows: Story = {
     const page = within(within(canvasElement).getByRole('main'));
     await expect(page.getByRole('status')).toHaveTextContent(m.public_account_realms_more());
     await expect(page.queryByRole('listitem')).toBeNull();
-    await expect(within(canvasElement).getByRole('link', { name: m.public_account_next() })).toBeVisible();
     await expect(within(canvasElement).queryByText(m.public_account_realms_empty())).toBeNull();
     await expect(page.getByRole('link', { name: m.public_account_next() })).toHaveAttribute(
       'href',
@@ -108,7 +100,18 @@ export const HiddenRows: Story = {
     );
   },
 };
-export const ExpiredContinuation: Story = { args: { result: { state: 'invalid-cursor' } } };
+export const ExpiredContinuation: Story = {
+  args: { result: { state: 'invalid-cursor' } },
+  play: async ({ canvasElement }) => {
+    await realmsPageReady({ canvasElement });
+    const page = within(within(canvasElement).getByRole('main'));
+    await expect(page.getByRole('status')).toHaveTextContent(m.public_account_cursor_expired());
+    await expect(page.getByRole('link', { name: m.public_account_start_again() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/@mira/realms`,
+    );
+  },
+};
 export const Denied: Story = {
   args: { result: { state: 'denied' } },
   play: async ({ canvasElement }) => {

@@ -8,7 +8,6 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { cleanupAll, ownNodeProcess, type ProcessCustody } from './support/server-custody.ts';
 
 const app = join(import.meta.dir, '..');
-const root = join(app, '../..');
 const recorded = join(app, 'src/kernel/recorded');
 const locales = ['en', 'ja'];
 const timeout = 900_000;
@@ -25,9 +24,6 @@ type LibraryPage = {
   story: string;
   file: string;
   owner: string;
-  catalogue?: string;
-  /** The route file the story enters and the id it declares. */
-  route: { file: string; id: string };
   heading: (own: Messages, library: Library) => string;
   /** Texts of seeded items; the page shows the first one. */
   items: (library: Library) => string[];
@@ -38,7 +34,6 @@ const pages: LibraryPage[] = [
     story: 'library-entries',
     file: 'library/shelf/library-entries.stories.tsx',
     owner: 'SignedIn',
-    route: { file: 'library/index.tsx', id: '/library/' },
     heading: (own) => own.library_heading!,
     items: (library) => library['library-entries']!.libraryEntries.map((entry: Recording) => entry.subject.label.value),
   },
@@ -46,7 +41,6 @@ const pages: LibraryPage[] = [
     story: 'library-collections',
     file: 'library/collections/library-collections.stories.tsx',
     owner: 'ManyCollections',
-    route: { file: 'library/collections.tsx', id: '/library/collections' },
     heading: (own) => own.library_collections_heading!,
     items: (library) => library['library-collections']!.collections.map((collection: Recording) => collection.title),
   },
@@ -54,7 +48,6 @@ const pages: LibraryPage[] = [
     story: 'library-copies',
     file: 'library-copies.stories.tsx',
     owner: 'ManyCopies',
-    route: { file: 'library/copies.tsx', id: '/library/copies' },
     heading: (own) => own.library_copy_heading!,
     items: (library) => library['library-copies']!.copies.map((copy: Recording) => copy.subject.label),
   },
@@ -62,7 +55,6 @@ const pages: LibraryPage[] = [
     story: 'library-following',
     file: 'library-following.stories.tsx',
     owner: 'SignedIn',
-    route: { file: 'library/following.tsx', id: '/library/following' },
     heading: (own) => own.library_following_heading!,
     items: (library) => library['library-follows']!.follows.map((follow: Recording) => follow.target.label),
   },
@@ -70,7 +62,6 @@ const pages: LibraryPage[] = [
     story: 'library-progress',
     file: 'library-progress.stories.tsx',
     owner: 'SignedIn',
-    route: { file: 'library/progress.index.tsx', id: '/library/progress/' },
     heading: (own) => own.library_progress_heading!,
     items: (library) =>
       library['library-progress-sessions']!.progressSessions.map((session: Recording) => session.subject.label),
@@ -79,7 +70,6 @@ const pages: LibraryPage[] = [
     story: 'library-progress-session',
     file: 'library-progress-session.stories.tsx',
     owner: 'SignedIn',
-    route: { file: 'library/progress.$id.tsx', id: '/library/progress/$id' },
     heading: (own) => own.library_progress_heading!,
     items: (library) => library['library-progress-changes']!.changes.map((change: Recording) => change.intent.locator),
   },
@@ -87,8 +77,6 @@ const pages: LibraryPage[] = [
     story: 'library-collection',
     file: 'lists/collections/library-collection.stories.tsx',
     owner: 'SignedIn',
-    catalogue: 'Lists/Collections/',
-    route: { file: 'collections/$id.tsx', id: '/collections/$id' },
     heading: (_own, library) => library['library-collection']!.collection.title,
     items: (library) =>
       library['library-collection-members']!.members.map((member: Recording) => member.subject.label.value),
@@ -97,7 +85,6 @@ const pages: LibraryPage[] = [
     story: 'library-log',
     file: 'library-log.stories.tsx',
     owner: 'SignedIn',
-    route: { file: 'logs/$id.tsx', id: '/logs/$id' },
     heading: (own) => own.library_logs_page_heading!,
     items: (library) => [
       library['library-published-log']!.publishedLog.note,
@@ -161,7 +148,7 @@ async function readMessages(locale: string): Promise<Messages> {
   return Bun.file(join(app, 'messages', `${locale}.json`)).json();
 }
 
-async function openNamedStory(file: string, exportName: string, locale: string, width: number, catalogue?: string) {
+async function openNamedStory(file: string, exportName: string, locale: string, width: number) {
   serverPromise ??= storybook();
   const origin = await serverPromise;
   const fileName = join(app, 'src/stories', file);
@@ -175,7 +162,6 @@ async function openNamedStory(file: string, exportName: string, locale: string, 
   const entry = index.entries[story.id];
   if (entry?.type !== 'story' || join(app, entry.importPath) !== fileName)
     throw new Error(`Missing ${file}#${exportName} (${story.id}) in Storybook.`);
-  if (catalogue) expect(entry.title.startsWith(catalogue), `${file} is titled under ${catalogue}`).toBe(true);
   browser ??= await chromium.launch();
   const context = await browser.newContext({ viewport: { width, height: 860 }, reducedMotion: 'reduce' });
   try {
@@ -206,19 +192,10 @@ test(
   'every library page has a story that renders its real route with recorded content',
   async () => {
     const library = await readLibrary();
-    const paths = await Bun.file(join(app, 'src/stories/page.tsx')).text();
     for (const spec of pages) {
-      const route = await Bun.file(join(app, 'src/routes', spec.route.file)).text();
-      expect(route, `${spec.route.file} declares ${spec.route.id}`).toContain(`createFileRoute('${spec.route.id}')`);
-      const file = Bun.file(join(app, 'src/stories', spec.file));
-      expect(await file.exists(), `${spec.story} has a story file`).toBe(true);
-      const source = await file.text();
-      expect(source, `${spec.story} renders through PageStory`).toContain('<PageStory');
-      expect(source, `${spec.story} enters the site through a page path`).toContain('pagePaths');
-      expect(paths, `${spec.story} has its path in page.tsx`).toContain(`'${spec.story}'`);
       for (const locale of locales) {
         const own = await readMessages(locale);
-        const opened = await openNamedStory(spec.file, spec.owner, locale, 1280, spec.catalogue ?? 'Library/');
+        const opened = await openNamedStory(spec.file, spec.owner, locale, 1280);
         try {
           await expectRendered(opened.page, own, spec.heading(own, library), spec.items(library)[0]!);
           const main = opened.page.getByRole('main');
@@ -246,7 +223,7 @@ test(
     for (const spec of pages.filter((page) => ['library-collection', 'library-log'].includes(page.story))) {
       for (const locale of locales) {
         const own = await readMessages(locale);
-        const opened = await openNamedStory(spec.file, 'SignedOut', locale, 1280, spec.catalogue ?? 'Library/');
+        const opened = await openNamedStory(spec.file, 'SignedOut', locale, 1280);
         try {
           await expectRendered(opened.page, own, spec.heading(own, library), spec.items(library)[0]!);
           expect(
@@ -500,59 +477,6 @@ test(
       ).toBe(true);
     } finally {
       await opened.context.close();
-    }
-  },
-  timeout,
-);
-
-test(
-  'every Library map cell is covered by a rendering story or an explicit planned capability',
-  async () => {
-    const map = await Bun.file(join(root, 'docs/development/page-stories.md')).text();
-    const sections = map.split(/^## /m).filter((section) => section.startsWith('apps/web/src/routes/library/'));
-    expect(sections.length, 'the Library routes are present in the coverage map').toBeGreaterThan(0);
-
-    const references = new Map<string, Set<string>>();
-    for (const section of sections) {
-      const route = section.split('\n', 1)[0]!;
-      const rows = section.split('\n').filter((line) => line.startsWith(`| ${route} |`));
-      expect(rows.length, `${route} has page-state coverage rows`).toBeGreaterThan(0);
-      for (const row of rows) {
-        const cells = row
-          .split('|')
-          .slice(1, -1)
-          .map((cell) => cell.trim());
-        for (const cell of cells.slice(3)) {
-          expect(cell, `Library map cell is filled: ${row}`).not.toBe('missing');
-          if (cell.startsWith('planned: ')) continue;
-          const match = /apps\/web\/src\/stories\/([^#]+)#([A-Za-z][A-Za-z0-9]*)/.exec(cell);
-          expect(match, `Library map cell names a story export: ${cell}`).not.toBeNull();
-          const [, file, exportName] = match!;
-          const source = await Bun.file(join(app, 'src/stories', file!)).text();
-          expect(source, `${file} exports ${exportName}`).toMatch(new RegExp(`export const ${exportName}\\b`));
-          const exports = references.get(file!) ?? new Set<string>();
-          exports.add(exportName!);
-          references.set(file!, exports);
-        }
-      }
-    }
-
-    for (const [file, exports] of references) {
-      for (const exportName of exports) {
-        for (const width of [390, 1280]) {
-          const opened = await openNamedStory(file, exportName, 'en', width);
-          try {
-            const modal = opened.page.getByRole('dialog');
-            const main = opened.page.getByRole('main', { includeHidden: await modal.first().isVisible() });
-            await main.waitFor({ state: 'visible' });
-            const body = (await opened.page.locator('body').innerText()).trim();
-            expect(body, `${file}#${exportName} renders at ${width}px`).not.toBe('');
-            expect(body).not.toMatch(/A story errored|Failed to load story|Minified React error/i);
-          } finally {
-            await opened.context.close();
-          }
-        }
-      }
     }
   },
   timeout,

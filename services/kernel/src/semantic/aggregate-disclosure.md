@@ -129,7 +129,7 @@ page read descriptors in `packages/composition/src/registry.ts` and their execut
 `subject-uncovered.json`, `subject-page.json`, `realm-subjects.json`, `agent-page.json` and
 `agent-page-reader.json` need matching optional-field fixtures; production acceptance must stay native. Client fixture coverage includes `packages/client/tests/client.test.ts`.
 Web acceptance includes `apps/web/tests/view-tabs-fit.test.ts` and page/list fixtures in
-`home-search-rebuild.test.ts`. Generated OpenAPI and all Eden declaration outputs must be regenerated together.
+`apps/web/tests/home-page.test.ts` and `apps/web/tests/search-results.test.ts`. Generated OpenAPI and all Eden declaration outputs must be regenerated together.
 
 Existing native tests that assert list counts, relation maps, graph totals or their derived responses:
 `links.test.ts`, `inverse-pages.test.ts`, `relations-uncapped.test.ts`, `relation-page-summaries.test.ts`,

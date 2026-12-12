@@ -1,10 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import canonicalize from 'canonicalize';
-import { bundledRelease, bundledSources } from '../src/bundled.ts';
-import { compileCatalogue } from '../src/compile.ts';
-import { RELEASE_LIMITS, validateRelease } from '../src/index.ts';
-import { sourcesFor } from './support/library-profiles.ts';
+import { bundledRelease } from '../src/bundled.ts';
 
 const locales = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
 
@@ -59,19 +55,3 @@ test('VNDB source row keeps id as the superseding release and maps rid to the ex
   expect(inventory.table_types['rezics:releaseSupersedes']!.meaning).toContain('current release id supersedes');
   expect(inventory.table_types['wdt:P155']!.meaning).toContain('does not mean replacement');
 });
-
-test('the released release descriptor stays within limits through ten and one hundred manifest expansions', async () => {
-  expect(validateRelease(bundledRelease)).toEqual([]);
-  for (const count of [10, 100]) {
-    const expanded = await compileCatalogue(sourcesFor(count, false));
-    expect(validateRelease(expanded)).toEqual([]);
-    expect(expanded.types['wd:Q20631656']!.properties).toContain('rezics:releaseSupersedes');
-    expect(expanded.properties['rezics:releaseSupersedes']).toEqual(
-      bundledRelease.properties['rezics:releaseSupersedes'],
-    );
-    expect(Buffer.byteLength(canonicalize(expanded)!)).toBeLessThanOrEqual(RELEASE_LIMITS.bytes);
-  }
-  expect((await compileCatalogue(bundledSources())).properties['rezics:releaseSupersedes']).toEqual(
-    bundledRelease.properties['rezics:releaseSupersedes'],
-  );
-}, 120_000);

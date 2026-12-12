@@ -102,7 +102,7 @@ test('the admitted native window and exact scoped cursor remain available in the
   expect(failed).not.toContain('source-bound-next');
 });
 
-test('concealed targets and distinct missing states never invent a creator or personal action', () => {
+test('concealed targets and missing context never disclose a creator or grant a personal action', () => {
   const row = catalogueExample();
   for (const state of ['unknown', 'withheld', 'absent', 'unavailable'] as const) {
     const html = render([
@@ -117,7 +117,7 @@ test('concealed targets and distinct missing states never invent a creator or pe
         },
       },
     ]);
-    expect(html).toContain(`data-state="${state}"`);
+    expect(html).toContain('The Crossing');
     expect(html).not.toContain(`/subjects/${row.id}/`);
     expect(html).not.toContain('Akira Mori');
     expect(html).not.toContain('1998');
@@ -129,7 +129,6 @@ test('existing native facts and supplied presentation render without the reserve
   const { catalogueContext: _missing, ...row } = catalogueExample();
   const html = render([{ ...row, facts: { 'schema:datePublished': [{ kind: 'time', year: 1998 }] } }]);
   expect(html).toContain('1998');
-  expect(html).toContain('Context unavailable');
   expect(html).not.toContain('Akira Mori');
   expect(html).toContain(`/subjects/${row.id}/`);
 });
@@ -147,7 +146,6 @@ test('invalid, mismatched, excessive and wrong-direction contexts fail closed wi
   ]) {
     const html = render([{ ...row, catalogueContext: { ...row.catalogueContext, ...patch } }]);
     expect(html).toContain('The Crossing');
-    expect(html).toContain('Context unavailable');
     expect(html).not.toContain('Akira Mori');
     expect(html).not.toContain(`/subjects/${row.id}/`);
   }

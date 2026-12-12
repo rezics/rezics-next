@@ -9,14 +9,8 @@ import {
 } from '../../src/library/adapters/follow-count-observation.ts';
 import { createFollowCountsDriver } from './support/follow-counts-driver.ts';
 
-const location = new URL('./support/follow-counts-driver.ts', import.meta.url);
-process.env.FOLLOW_COUNTS_DRIVER = location.href;
+process.env.FOLLOW_COUNTS_DRIVER = new URL('./support/follow-counts-driver.ts', import.meta.url).href;
 await import('../../../../specs/follow-counts-outcomes.test.ts');
-
-test('Follow acceptance binds the native factory by its actual file URL', async () => {
-  expect(process.env.FOLLOW_COUNTS_DRIVER).toBe(location.href);
-  expect(typeof (await import('./support/follow-counts-driver.ts')).createFollowCountsDriver).toBe('function');
-});
 
 test('private Follow admission bounds owner and home locks and discards expired checkouts', async () => {
   const driver = await createFollowCountsDriver();

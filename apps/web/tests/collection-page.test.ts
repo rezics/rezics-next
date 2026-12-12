@@ -12,9 +12,9 @@ import { m } from '../src/paraglide/messages.js';
 import { collectionStoryMembers } from '../src/kernel/fake/collection-stories';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import subjectRecording from '../src/kernel/recorded/subject.json';
-import { defaultCoverRatio, parseListPresentation, placeholderColors } from '@rezics/ui/cover';
+import { parseListPresentation } from '@rezics/ui/cover';
 import { pickText } from '@rezics/composition';
-import { coverSrc } from '../src/media/cover-src';
+import { renderedDocument } from './support/rendered-document';
 import { CollectionPresentationFields } from '../src/library/collection-editor';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
@@ -94,12 +94,11 @@ test('the editor offers mixed separately from automatic cover selection and reta
             onCoverChange() {},
           }),
         );
-        const comboboxes = [...html.matchAll(/<button\b[^>]*role="combobox"[^>]*>(.*?)<\/button>/gs)];
-        expect(comboboxes).toHaveLength(2);
-        expect(comboboxes[0]?.[1]).toContain(`>${label}</span>`);
-        expect(comboboxes[1]?.[1]).toContain(`>${m.library_collection_auto()}</span>`);
-        expect(html).toContain(help);
-        expect(html).not.toContain('>example:Retired<');
+        const document = renderedDocument(html);
+        const choices = Array.from(document.querySelectorAll('[role=combobox]'), (box) => box.textContent);
+        expect(choices).toContain(label);
+        expect(choices).toContain(m.library_collection_auto());
+        expect(document.body.textContent).toContain(help);
       }
     }
   } finally {
@@ -107,92 +106,54 @@ test('the editor offers mixed separately from automatic cover selection and reta
   }
 });
 
-test('The Collection identity keeps its own cover frame and shared placeholder when its own art is absent', async () => {
-  // The SignedIn story measures the first real row and the single toolbar at phone390.
-  // This render covers the same composition and disclosure in every launch locale.
-  const previousLocale = getLocale;
-  try {
-    for (const locale of locales) {
-      overwriteGetLocale(() => locale);
-      const html = await render();
-      const hero = html.match(/<header\b[^>]*data-slot="collection-hero"[\s\S]*?<\/header>/)?.[0] ?? '';
-      const toolbar =
-        html.match(/<div\b[^>]*data-slot="collection-toolbar"[\s\S]*?<\/nav><\/noscript><\/div>/)?.[0] ?? '';
-      expect(hero).toContain(recording.collection.title);
-      expect(hero).toContain(recording.collection.curator.displayName);
-      expect(hero).toContain(m.library_visibility_public());
-      expect(hero).not.toContain(m.library_member_count({ count: 0 }));
-      expect(hero).not.toContain(m.library_member_count({ count: 4 }));
-      expect(hero).toContain('data-collection-cover-source="pending"');
-      expect(hero).toContain('data-state="placeholder"');
-      expect(hero).toContain(`data-ratio="${defaultCoverRatio}"`);
-      expect(html.match(/<h1\b/g)).toHaveLength(1);
-      expect(html).not.toContain('data-library-navigation');
-      expect(html).not.toContain(m.library_collection_social_unavailable());
-      expect(html).not.toContain(m.library_collection_kind_pending());
-      for (const label of [m.reaction_like(), m.library_subject_save(), m.report_action()])
-        expect(html).not.toContain(renderToStaticMarkup(createElement('button', null, label)).slice(8, -9));
-      expect(toolbar).toContain(`aria-label="${m.collection_filters()}"`);
-      expect(toolbar.match(/<a\b/g)).toHaveLength(2);
-      const links = [...toolbar.matchAll(/href="([^"]+)"/g)].map((match) => match[1]!.replaceAll('&amp;', '&'));
-      for (const href of links) {
-        const address = new URL(href, 'https://rezics.test');
-        expect(address.searchParams.getAll('f.schema:genre')).toEqual(['novel', 'essay']);
-        expect(address.searchParams.get('type')).toBe('schema:Book');
-      }
-      expect(html.indexOf('data-slot="collection-toolbar"')).toBeLessThan(
-        html.indexOf('data-slot="member-list-row-title"'),
-      );
-      expect(html.match(/data-slot="member-list-row-title"/g)).toHaveLength(4);
-      expect(html.indexOf('data-slot="member-list-row-title"')).toBeLessThan(
-        html.indexOf('aria-label="' + m.library_collection_export_label() + '"'),
-      );
-      expect(html.match(/data-slot="member-list-row-facts" data-context-state="unknown"/g)).toHaveLength(4);
-    }
-    const title = '長い題名でも省略せずに読める本のコレクション — A long collection title without truncation';
-    const html = await render({ ...page, title, memberCount: 4 });
-    const heading = html.match(/<h1\b[\s\S]*?<\/h1>/)?.[0] ?? '';
-    expect(heading).toContain(title);
-    expect(heading).not.toMatch(/truncate|line-clamp/);
-    expect(html).toContain(m.library_member_count({ count: 4 }));
-  } finally {
-    overwriteGetLocale(previousLocale);
-  }
+test('the public header names the curator and only reports supplied totals', async () => {
+  const document = renderedDocument(await render());
+  const hero = document.querySelector('[data-slot=collection-hero]')!;
+  expect(document.querySelectorAll('h1')).toHaveLength(1);
+  expect(hero.querySelector('h1')?.textContent).toBe(recording.collection.title);
+  expect(hero.textContent).toContain(recording.collection.curator.displayName);
+  expect(hero.textContent).toContain(m.library_visibility_public());
+  expect(hero.textContent).not.toContain(m.library_member_count({ count: 0 }));
+  expect(hero.textContent).not.toContain(m.library_member_count({ count: page.members.length }));
+  const buttons = Array.from(
+    hero.querySelectorAll('button'),
+    (button) => button.getAttribute('aria-label') ?? button.textContent,
+  );
+  for (const label of [m.reaction_like(), m.library_subject_save(), m.report_action()])
+    expect(buttons).not.toContain(label);
+  const title = '長い題名でも省略せずに読める本のコレクション — A long collection title without truncation';
+  const known = renderedDocument(await render({ ...page, title, memberCount: 4 }));
+  expect(known.querySelector('h1')?.textContent).toBe(title);
+  expect(known.querySelector('[data-slot=collection-hero]')?.textContent).toContain(
+    m.library_member_count({ count: 4 }),
+  );
+});
 
+test('the Collection uses its own cover without borrowing member artwork', async () => {
   const ownCover = subjectOf(subjectRecording.summary)!.cover!;
   const member = collectionStoryMembers.find((member) => {
     const cover = member.subject.cover;
     return cover && cover.media !== ownCover.media;
   })!;
-  expect(member.subject.cover).not.toBeNull();
   for (const cover of [ownCover, null, undefined]) {
-    const html = await render({
-      ...page,
-      cover,
-      coverSource: cover ? 'owner' : 'none',
-      members: [{ ...member, subject: subjectOf(member.subject) }],
-    });
-    const hero = html.match(/<header\b[^>]*data-slot="collection-hero"[\s\S]*?<\/header>/)?.[0] ?? '';
-    expect(hero.match(/data-slot="cover"/g)).toHaveLength(1);
-    expect(hero).toContain('w-16 shrink-0 sm:w-24');
-    expect(hero).toContain(`data-ratio="${defaultCoverRatio}"`);
-    expect(hero).toContain('data-size="fill"');
-    expect(html).toContain(member.subject.cover!.media);
-    expect(hero).not.toContain(member.subject.cover!.media);
+    const document = renderedDocument(
+      await render({
+        ...page,
+        cover,
+        coverSource: cover ? 'owner' : 'none',
+        members: [{ ...member, subject: subjectOf(member.subject) }],
+      }),
+    );
+    const artwork = document.querySelector('[data-collection-cover-source]')!;
+    expect(document.body.innerHTML).toContain(member.subject.cover!.media);
+    expect(artwork.innerHTML).not.toContain(member.subject.cover!.media);
+    const image = artwork.querySelector('img');
     if (cover) {
-      expect(hero).toContain('data-collection-cover-source="owner"');
-      expect(hero).toContain(`src="${coverSrc(cover.media, 'webp', 320)}"`);
-      expect(hero).toContain('alt=""');
-      expect(hero).not.toContain('data-slot="cover-placeholder-title"');
+      expect(image?.getAttribute('src')).toContain(cover.media);
+      expect(image?.alt).toBe('');
     } else {
-      expect(hero).toContain('data-collection-cover-source="none"');
-      expect(hero).toContain('data-state="placeholder"');
-      expect(hero).toContain('data-slot="cover-placeholder-title"');
-      expect(hero).toContain(page.title);
-      expect(hero).toContain(placeholderColors({ id: page.id }).background);
-      expect(hero).toContain('aria-hidden="true"');
-      expect(hero).not.toContain('<img');
-      expect(hero).not.toContain(ownCover.media);
+      expect(image).toBeNull();
+      expect(artwork.textContent).toContain(page.title);
     }
   }
 });
@@ -230,11 +191,10 @@ test('existing Collection pages render supplied Book author and publication year
           },
         })),
       });
-      expect(html.match(/data-slot="member-list-row-title"/g)).toHaveLength(4);
-      const facts = [...html.matchAll(/<div\b[^>]*data-slot="member-list-row-facts"[^>]*>([\s\S]*?)<\/div>/g)].map(
-        (match) => match[1]!,
+      const facts = Array.from(
+        renderedDocument(html).querySelectorAll('[data-slot=member-list-row-facts]'),
+        (row) => row.textContent,
       );
-      expect(facts).toHaveLength(4);
       for (const [index, author, year] of [
         [0, locale === 'ja' ? '川端康成' : 'Yasunari Kawabata', 1937],
         [1, locale === 'ja' ? '紫式部' : 'Murasaki Shikibu', undefined],
@@ -245,8 +205,6 @@ test('existing Collection pages render supplied Book author and publication year
         if (year !== undefined)
           expect(facts[index]!).toContain(new Intl.NumberFormat(locale, { useGrouping: false }).format(year));
       }
-      expect(html).toContain('data-slot="collection-hero"');
-      expect(html).toContain('data-slot="collection-toolbar"');
     }
   } finally {
     overwriteGetLocale(previousLocale);

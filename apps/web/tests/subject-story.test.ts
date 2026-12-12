@@ -29,12 +29,10 @@ test('the recorded page read replays as the kernel answered it', async () => {
   expect(await loadSubjectPage(client, '00000000-0000-4000-8000-000000000000')).toEqual({ kind: 'missing' });
 });
 
-test('the subject story renders the real subject page', async () => {
+test('the recorded Subject renders a localized heading and structured data', async () => {
   const loaded = await loadSubjectPage(client, id, undefined, 'fr');
   if (loaded.kind !== 'page') throw new Error('expected the recorded page');
   const html = renderToString(createElement(SubjectPage, { page: loaded.page, locale: 'fr', messages }));
   expect(html).toMatch(/<h1[^>]*>Le Petit Prince<\/h1>/);
   expect(html).toContain('application/ld+json');
-  const story = await Bun.file(new URL('../src/stories/subject.stories.tsx', import.meta.url)).text();
-  expect(story).toContain('pagePaths.subject');
 });

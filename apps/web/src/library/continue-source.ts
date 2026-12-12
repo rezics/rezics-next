@@ -51,15 +51,6 @@ export function continueProgress(session: (ProgressLabelInput & { id: string }) 
     : null;
 }
 
-export class ContinueReadError extends Error {
-  readonly state: ContinueFailure['state'];
-  constructor(readonly failure: ContinueFailure) {
-    super(`Continue ${failure.state}`);
-    this.name = 'ContinueReadError';
-    this.state = failure.state;
-  }
-}
-
 /** No automatic polling of an unavailable producer; preparation may get two bounded retries. */
 export function continueRetryDelay(result: ContinueView, attempts: number): number | null {
   if (result.state !== 'preparing' || attempts >= 2) return null;

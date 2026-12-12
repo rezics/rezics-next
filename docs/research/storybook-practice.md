@@ -152,13 +152,10 @@ smoke-test composition, iframe assets and deep links in the deployed layout. [Co
 | `accessibility-probe.stories.tsx`                                                                                                                                                                | **Drop from the published review build only**: it intentionally fails for an unnamed button. Keep it available to the negative-control harness. A publication-only exclusion must not change test discovery.                                                                                                       |
 | Future duplicates and generated prop permutations                                                                                                                                                | **Drop from new review scope** when the same shared component, input and outcome are already covered. Keep a mapping to the surviving story; never remove an acceptance-required case to reduce story counts.                                                                                                      |
 
-This proposal does not authorize removing existing tests. In particular,
-[shadcn acceptance](../../packages/ui/tests/shadcn-stories-a-c.test.ts) requires individual filenames, `shadcn/`
-titles, multiple exports and play functions; [page acceptance](../../apps/web/tests/page-stories.test.ts) names files
-and visitor stories; [foundation acceptance](../../packages/ui/tests/foundation.test.ts) requires the failing probe.
-Use sidebar ordering, tags and review indexes without changing those contracts. Merging duplicate source exports
-can be separately considered only where their owner's acceptance permits it. There is no evidence-based reason
-to erase the existing regression investment merely because it occupies the wrong place in the review sidebar.
+The current [UI selection](../../packages/ui/tests/stories.test.ts) and
+[Editor selection](../../packages/editor/tests/editor-stories.test.ts) run each covered story file once.
+The unnamed-button probe runs separately. Preserve meaningful interactions when reorganizing the sidebar.
+Use the [test value criteria](../development/verification.md#test-value) when retiring a regression case.
 
 ## Concrete component coverage plan
 

@@ -1,8 +1,8 @@
 import { afterAll, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { relative, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { Pool } from 'pg';
-import { dropTestDatabase } from './drop-test-database.ts';
+import { closeDatabaseResources, dropTestDatabase } from './drop-test-database.ts';
 
 const base = process.env.DATABASE_URL;
 if (!base) throw new Error('DATABASE_URL must name the migrated test database');
@@ -12,15 +12,17 @@ const admin = new Pool({ connectionString: adminUrl.toString(), max: 1 });
 const created: string[] = [];
 const left: Pool[] = [];
 afterAll(async () => {
-  for (const pool of left) await pool.end();
-  for (const name of created) await dropTestDatabase(admin, name);
-  await admin.end();
+  await closeDatabaseResources(
+    ...left.map((pool) => () => pool.end()),
+    ...created.map((name) => () => dropTestDatabase(admin, name)),
+    () => admin.end(),
+  );
 });
 
 async function create(): Promise<string> {
   const name = `drop_probe_${Bun.randomUUIDv7().replaceAll('-', '')}`;
-  created.push(name);
   await admin.query(`CREATE DATABASE ${name}`);
+  created.push(name);
   return name;
 }
 
@@ -54,55 +56,50 @@ test('dropTestDatabase drops a database whose pools were just ended without any 
   expect(errors).toEqual([]);
 });
 
-test('dropTestDatabase fails at its bound with the pid, application_name, state and query of a client backend still connected', async () => {
+test('a held database reports the blocking client at the deadline and still releases its sibling', async () => {
+  const sibling = await create();
   const name = await create();
   const pool = open(name, { applicationName: 'drop_probe_holder', max: 1 });
   left.push(pool);
   const { rows } = await pool.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
   const pid = rows[0]!.pid;
   const started = Date.now();
-  const failure = await dropTestDatabase(admin, name, { boundMs: 300, pollMs: 20 }).then(
+  let waited = 0;
+  const failure = await closeDatabaseResources(
+    () => dropTestDatabase(admin, name, { boundMs: 300, pollMs: 20 }),
+    () => {
+      waited = Date.now() - started;
+      return dropTestDatabase(admin, sibling);
+    },
+  ).then(
     () => undefined,
     (error: Error) => error,
   );
   expect(failure).toBeInstanceOf(Error);
-  expect(Date.now() - started).toBeGreaterThanOrEqual(300);
+  expect(waited).toBeGreaterThanOrEqual(300);
   const message = failure!.message;
   expect(message).toContain(name);
   expect(message).toContain(`pid ${pid}`);
   expect(message).toContain('drop_probe_holder');
   expect(message).toContain('idle');
   expect(message).toContain('SELECT pg_backend_pid() AS pid');
-  const found = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [name]);
-  expect(found.rowCount).toBe(1);
+  const found = await admin.query('SELECT datname FROM pg_database WHERE datname IN ($1, $2)', [name, sibling]);
+  expect(found.rows).toEqual([{ datname: name }]);
   await pool.end();
   left.pop();
   await dropTestDatabase(admin, name);
 });
 
 const testRoot = resolve(import.meta.dir, '..');
-const forcedDrop = /DROP\s+DATABASE[^;`'"]*WITH\s*\(\s*FORCE\s*\)/i;
+const forcedDrop = /\bDROP\s+DATABASE\b[^;]*?\bWITH\s*\(\s*FORCE\s*\)/i;
 const helper = ['support/drop-test-database.ts', 'support/drop-test-database.test.ts'];
 
-const sources = new Map<string, string>();
-for (const file of new Bun.Glob('**/*.ts').scanSync({ cwd: testRoot })) {
-  sources.set(relative(testRoot, resolve(testRoot, file)), readFileSync(resolve(testRoot, file), 'utf8'));
-}
-const raw = [...sources]
-  .filter(([file, source]) => !helper.includes(file) && forcedDrop.test(source))
-  .map(([file]) => file);
-
-test('the guard fails on a raw DROP DATABASE ... WITH (FORCE) under services/kernel/test outside the helper', () => {
-  expect(forcedDrop.test('await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)')).toBe(true);
-  expect(forcedDrop.test('DROP  DATABASE x\n  WITH ( force )')).toBe(true);
-  expect(forcedDrop.test('DROP DATABASE x')).toBe(false);
+test('only the database cleanup helper can force a database drop', () => {
+  expect(forcedDrop.test('DROP DATABASE IF EXISTS "fixture" WITH (FORCE)')).toBe(true);
+  expect(forcedDrop.test('DROP DATABASE "fixture"')).toBe(false);
+  const raw: string[] = [];
+  for (const file of new Bun.Glob('**/*.ts').scanSync({ cwd: testRoot })) {
+    if (!helper.includes(file) && forcedDrop.test(readFileSync(resolve(testRoot, file), 'utf8'))) raw.push(file);
+  }
   expect(raw.sort()).toEqual([]);
-});
-
-test('every content, community and root-level file drops its databases through the helper', () => {
-  const scoped = [...sources.keys()].filter(
-    (file) => file.startsWith('content/') || file.startsWith('community/') || !file.includes('/'),
-  );
-  expect(scoped.length).toBeGreaterThan(0);
-  expect(scoped.filter((file) => raw.includes(file))).toEqual([]);
 });

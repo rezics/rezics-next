@@ -80,8 +80,8 @@ establish that the account has no work.
 Shell hosts one workspace rail. On phones, the current section and the header open the same menu.
 Escape returns focus to the opener. A selection closes the menu and opens the named section.
 Works uses `/studio?books=1` with the existing
-[owner inventory](#hosted-author-inventory), exact Book destinations and bounded editing tools. Catalogue visibility,
-original creation date and the presence of a release record are separate facts. A release record can describe
+[owner inventory](#hosted-author-inventory), exact Book destinations and bounded editing tools. Overview and Works show catalogue visibility.
+History pairs it with the original creation date and the presence of a release record. A release record can describe
 a withdrawal. Publication history at `/studio?section=history` opens the [exact history](#exact-book-history) of
 a selected inventory row on demand. Closing it or changing pages retires its read. Insights opens
 `/insights/studio`, optionally with the selected catalogue ID. The destination rechecks access.
@@ -906,7 +906,7 @@ temporary paging failure keeps the creation form mounted. The form uses the curr
 and confirmed account and authentication epoch. Overview and Publication history show the same catalogue
 links without mounting creation tools.
 
-**Open book** and the inventory title both open the confirmed catalogue with the viewer comparison.
+The inventory title opens the confirmed catalogue with the viewer comparison.
 For an original, the workspace starts with an empty Post list. The author can work on the opening and
 chapter drafts even when the complete outline is too large to edit at once. The bounded outline editor,
 append and release tools use the same catalogue. Returning to Works starts a fresh inventory visit.
@@ -919,7 +919,7 @@ the saved document or Post identity for each available chapter and keeps withhel
 Book Studio requests the installed owner list with `scope=all-homes` through the existing session-bound
 BFF. It retains the native scope, account and authentication epoch. Only a native `same-home` response enables
 same-home continuation; errors never trigger an inferred fallback. A page contains at most 20 visible books.
-Coverage is shown independently of rows and pagination: `partial` means indexing can still reveal books,
+Incomplete coverage stays visible independently of rows and pagination. `partial` means indexing can still reveal books,
 `unavailable` means only the reported home is covered, and `complete` is a native census claim rather than an
 inference from an empty page. Empty sparse pages retain their native continuation.
 
@@ -950,7 +950,7 @@ dev verifier; implementation verification is changed-file formatting and the aff
 
 Decision: the shared owner list/exact-get decoder accepts the generated optional `title` as a string bounded to
 512 UTF-16 units. The existing Book link displays that admitted title verbatim, wrapping long unbroken labels;
-only an absent title uses the localized catalogue-ID label. Destination catalogue/account/epoch, opaque cursors,
+an absent or blank title uses the localized catalogue-ID label. Destination catalogue/account/epoch, opaque cursors,
 session and coverage binding, creation date and visibility retain their existing behavior. Both native methods
 already use the shared decoder, so no adapter change or enrichment request is needed.
 
@@ -961,8 +961,7 @@ The named native and generated-client dependencies are present on the base; no i
 
 Deferred acceptance: the dev verifier runs `bun run --cwd apps/web test tests/studio-hosted-inventory.test.ts
  tests/studio-hosted-inventory-view.test.tsx`. Updated transport fixtures cover titles present/absent in both reads
-and the native string bound; the view fixture pins the title, ID fallback, exact destination and unchanged date
-and visibility. Existing assertions remain. This source pass formats changed files and runs one Web typecheck;
+and the native string bound. The view fixture checks title fallback, exact destinations and release visibility. This source pass formats changed files and runs one Web typecheck;
 mounted native, browser, Storybook and broader acceptance remain deferred.
 
 ## Exact Book history

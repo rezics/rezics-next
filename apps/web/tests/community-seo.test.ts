@@ -1,14 +1,7 @@
 import { expect, test } from 'bun:test';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { communityPageHead } from '../src/community/realm-head-data';
 
-const app = join(import.meta.dir, '..');
-const route = (path: string) => readFile(join(app, 'src/routes', path), 'utf8');
-
-test('Realm metadata is built from its rendered localized data with one WebPage and breadcrumb graph', async () => {
-  const source = await route('realms/by-address/$address.tsx');
-  expect(source).toContain('realmPageHead(');
+test('Public Realm metadata includes one localized WebPage and breadcrumb graph', () => {
   const page = {
     realm: {
       id: 'realm-1',
@@ -38,9 +31,7 @@ test('Realm metadata is built from its rendered localized data with one WebPage 
   expect(graph['@graph'][1].itemListElement).toHaveLength(2);
 });
 
-test('protected Realm are noindex and do not expose protected metadata', async () => {
-  const source = await route('realms/by-address/$address.tsx');
-  expect(source).toContain('realmPageHead(');
+test('Protected Realms are noindex and do not expose protected metadata', () => {
   const page = {
     realm: {
       id: 'realm-1',
@@ -55,23 +46,4 @@ test('protected Realm are noindex and do not expose protected metadata', async (
   expect(head.meta).toContainEqual({ name: 'robots', content: 'noindex, follow' });
   const serialized = JSON.stringify(head);
   expect(serialized).not.toContain('Private realm title');
-});
-
-test('Realm membership is a browser personalRead and the server route does not reread session', async () => {
-  const [spaceRoute, query, membership] = await Promise.all([
-    route('realms/by-address/$address.tsx'),
-    readFile(join(app, 'src/community/realm-membership-queries.ts'), 'utf8'),
-    readFile(join(app, 'src/community/realm-membership.tsx'), 'utf8'),
-  ]);
-  expect(spaceRoute).not.toContain('sessionReread');
-  expect(query).toContain('personalRead');
-  expect(membership).toContain('useQuery');
-  expect(membership).toContain('realmMembershipQuery');
-});
-
-test('Realm redirect keeps 307 and Realm without a named address uses the shared page head', async () => {
-  const [realm, space] = await Promise.all([route('realms/$id.tsx'), route('realms/by-address/$address.tsx')]);
-  expect(realm).toContain('statusCode: 307');
-  expect(realm).toContain('realmPageHead(');
-  expect(space).toContain('realmPageHead(');
 });

@@ -9,14 +9,12 @@ import { subjectCanonicalPage } from '../src/sitemap/subject-canonical.ts';
 
 type SubjectPage = Kernel['~Routes']['v1']['subject-pages']['get']['response'][200];
 type RealmPage = Kernel['~Routes']['v1']['sitemap']['realms']['get']['response'][200];
-type RealmPage = Kernel['~Routes']['v1']['sitemap']['spaces']['get']['response'][200];
 const id = '01a1740d-7480-71e4-841f-66c04022d7d0';
 const lastModified = '2026-10-29T00:00:00.000Z';
 const calls: { name: string; query: { cursor?: string; limit: number } }[] = [];
 let status = 200;
 let subjects: SubjectPage = { subjectPages: [], next: null };
 let realms: RealmPage = { items: [], next: null };
-let spaces: RealmPage = { items: [], next: null };
 let failure: Error | undefined;
 
 function endpoint<T>(name: string, data: () => T) {
@@ -31,12 +29,11 @@ function endpoint<T>(name: string, data: () => T) {
 mock.module('../src/kernel/client.ts', () => ({
   kernelClient: () => ({
     'subject-pages': endpoint('subjects', () => subjects),
-    sitemap: { realms: endpoint('realms', () => realms), spaces: endpoint('spaces', () => spaces) },
+    sitemap: { realms: endpoint('realms', () => realms) },
   }),
 }));
 const { createSubjectFeed } = await import('../src/sitemap/feeds/subjects.ts');
 const { createRealmFeed } = await import('../src/sitemap/feeds/realms.ts');
-const { createSpaceFeed } = await import('../src/sitemap/feeds/spaces.ts');
 
 function paths(path: string): PagePaths {
   return Object.fromEntries(locales.map((locale) => [locale, path])) as PagePaths;
@@ -59,8 +56,8 @@ test('canonical reader paths reach sitemap and HTML unchanged across sparse lang
     expect(sitemapPagePaths(family.paths)).toEqual(pagePaths);
     expect(family.lastmod).toBeUndefined();
     const xml = familyXml('https://public.example', family.paths);
-    expect(xml.urls).toHaveLength(8);
-    expect(xml.xml.match(/<xhtml:link /gu)).toHaveLength(64);
+    expect(xml.urls).toHaveLength(locales.length);
+    expect(xml.xml.match(/<xhtml:link /gu)).toHaveLength(locales.length ** 2);
     for (const locale of locales) {
       const links = pageLinks('https://public.example', locale, '/', pagePaths);
       expect(xml.urls).toContain(new URL(links[0]!.href).href);
@@ -81,15 +78,14 @@ test('delivered defaults retain ready empty continuations and native errors keep
   calls.length = 0;
   subjects = { subjectPages: [], next: 'subject-empty-next' };
   realms = { items: [], next: 'realm-empty-next' };
-  spaces = { items: [], next: 'space-empty-next' };
-  for (const feed of [createSubjectFeed(), createRealmFeed(), createSpaceFeed()]) {
+  for (const feed of [createSubjectFeed(), createRealmFeed()]) {
     expect(await feed.read('opaque-current-cursor')).toEqual({
       items: [],
       next: `${feed.type.slice(0, -1)}-empty-next`,
     });
     expect(calls.at(-1)).toEqual({ name: feed.type, query: { cursor: 'opaque-current-cursor', limit: 1_000 } });
   }
-  expect(calls).toHaveLength(3);
+  expect(calls).toHaveLength(2);
   status = 503;
   try {
     await expect(createSubjectFeed().read(null)).rejects.toThrow('subjects returned 503');
@@ -103,7 +99,7 @@ test('delivered defaults retain ready empty continuations and native errors keep
   } finally {
     failure = undefined;
   }
-  expect(calls).toHaveLength(5);
+  expect(calls).toHaveLength(4);
 });
 
 test('ready adapters retain source identity and cursors and map only owner supplied canonical families', async () => {
@@ -130,24 +126,17 @@ test('ready adapters retain source identity and cursors and map only owner suppl
   subjects = { subjectPages: [], next: 'after-empty' };
   expect(await subjectFeed.read('after-source')).toEqual({ items: [], next: 'after-empty' });
 
-  realms = {
-    items: [{ id, lastModified, canonicalDestination: { kind: 'space', spaceId: id, address: 'current-space' } }],
-    next: 'realm-cursor',
-  };
-  const carried = createRealmFeed(() => ({ kind: 'space', spaceId: id, address: 'current-space' }));
-  expect(await carried.read(null)).toBe(realms);
-  expect(carried.family(realms.items[0]!)?.paths.en).toBe('/en/realms/by-address/current-space');
-  expect(carried.family(realms.items[0]!)?.lastmod).toBeUndefined();
-  expect(createRealmFeed().family(realms.items[0]!)).toEqual(carried.family(realms.items[0]!));
-  const standaloneRealm = createRealmFeed(() => ({ kind: 'realm', realmId: id }));
-  expect(standaloneRealm.family(realms.items[0]!)?.paths.en).toBe(`/en/realms/${id}`);
-
-  spaces = { items: [{ id, address: 'standalone-space', lastModified }], next: 'space-cursor' };
-  const standalone = createSpaceFeed((page) => page);
-  expect(await standalone.read(null)).toBe(spaces);
-  expect(standalone.family(spaces.items[0]!)?.paths.en).toBe('/en/realms/by-address/standalone-space');
-  expect(standalone.family(spaces.items[0]!)?.lastmod).toBeUndefined();
-  expect(createSpaceFeed().family(spaces.items[0]!)).toEqual(standalone.family(spaces.items[0]!));
+  const realmFeed = createRealmFeed();
+  for (const address of ['current-realm', null]) {
+    realms = {
+      items: [{ id, lastModified, canonicalDestination: { kind: 'realm', realmId: id, address } }],
+      next: 'realm-cursor',
+    };
+    const result = await realmFeed.read(null);
+    expect(result.next).toBe('realm-cursor');
+    const canonical = address ? `/realms/by-address/${address}` : `/realms/${id}`;
+    expect(realmFeed.family(result.items[0]!)).toEqual(sitemapFamilyFromPagePaths(paths(canonical)));
+  }
 });
 
 test('missing or invalid required native targets and views refuse projection instead of guessing a successful family', async () => {
@@ -209,7 +198,7 @@ test('missing or invalid required native targets and views refuse projection ins
     expect(() => subjectCanonicalPage({ subjectPages, next: null })).toThrow('source order');
 });
 
-test('existing default sitemap canonical projection consumes actual native admitted Account views while retaining canonical overview raw source identity sparse cursor explicit missing-data failure and current native authority without extra IO', async () => {
+test('Account view keys stay ordered and stable across subsets with one native page per read', async () => {
   calls.length = 0;
   const admitted = [
     ['overview', 'posts', 'reviews', 'collections'],
@@ -242,7 +231,7 @@ test('existing default sitemap canonical projection consumes actual native admit
       const canonical = paths(`/@CurrentHandle${view === 'overview' ? '' : `/${view}`}`);
       expect(family).toEqual(sitemapFamilyFromPagePaths(canonical, lastModified));
       const xml = familyXml('https://public.example', family.paths, family.lastmod);
-      expect(xml.urls).toHaveLength(8);
+      expect(xml.urls).toHaveLength(locales.length);
       for (const locale of locales) {
         const links = pageLinks('https://public.example', locale, '/', canonical);
         expect(xml.urls).toContain(links[0]!.href);
@@ -254,7 +243,9 @@ test('existing default sitemap canonical projection consumes actual native admit
     for (const [index, view] of views.entries())
       if (view !== 'overview') expect(ordinaryItems[index]!.family?.paths.en).toEndWith(`/${view}`);
   }
-  expect(allKeys).toEqual(['00', '08', '09', '12'].map((suffix) => `${id.slice(24, 28)}${id}:${suffix}`));
+  expect(new Set(allKeys).size).toBe(admitted[0]!.length);
+  expect(allKeys).toEqual([...allKeys].sort());
+  for (const key of allKeys) expect(key).toStartWith(`${id.slice(24, 28)}${id}:`);
   expect(calls).toEqual(admitted.map(() => ({ name: 'subjects', query: { cursor: 'native-current', limit: 1_000 } })));
 });
 

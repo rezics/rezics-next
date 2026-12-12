@@ -28,8 +28,10 @@ function hooks(): Pick<GrowthCheck, 'grow' | 'warmup' | 'operation'> & { readonl
   };
 }
 
-test('invalid bound, slack and byte-bound configuration is rejected before grow, warmup or operation', async () => {
+test('invalid scales and bounds are rejected before grow, warmup or operation', async () => {
   const cases: { readonly extra: object; readonly field: string }[] = [
+    { extra: { scales: [1, 2, 4] }, field: 'scales' },
+    { extra: { scales: [1, 4, 32] }, field: 'scales' },
     { extra: { bounds: { rows: 'quadratic', blocks: 'constant', statements: 'constant' } }, field: 'bounds.rows' },
     { extra: { slack: { rows: { absolute: -1, relative: 0 } } }, field: 'slack.rows' },
     { extra: { byteBounds: { requestBytes: 'exponential' } }, field: 'byteBounds.requestBytes' },

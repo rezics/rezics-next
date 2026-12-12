@@ -1,4 +1,5 @@
 import { Cover, type CoverSummary } from '@rezics/ui/cover';
+import { CoverCredit } from '../../shell/cover-credit';
 import { LanguageTag, SpoilerGate } from '../pages/values';
 import { accountHref, subjectHref } from '../../subject/subject-href';
 import { coverSrc } from '../../media/cover-src';
@@ -9,7 +10,7 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { FeedItem } from '../pages/home-feed-read';
 import { homeFollowingCollectionCover } from '../pages/home-feed-destination';
-import { feedCardLinkClassName, type FeedCardKind } from './card-presentation';
+import { feedCardLinkClassName } from './card-presentation';
 
 /** An explicit UTC zone keeps server and client rendering stable across midnight. */
 export function feedCardTime(value: string | null | undefined, locale: string): { value: string; text: string } | null {
@@ -307,13 +308,16 @@ export function PublicReplyParent({
   );
 }
 
-function FeedCardAccount({ item, locale }: { item: FeedItem; locale: string }) {
+export function FeedCardAccount({ item, locale }: { item: FeedItem; locale: string }) {
   const summary = item.summary;
   if (!('displayName' in summary)) return null;
+  const handle =
+    summary.handle && summary.displayName && summary.displayName !== `@${summary.handle}` ? summary.handle : null;
+  if (!handle && summary.accountKind !== 'organization' && !summary.automated && !summary.verifiedAgent) return null;
   const options = { locale: locale as Locale };
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" data-feed-card-account>
-      {summary.handle ? <bdi>@{summary.handle}</bdi> : null}
+      {handle ? <bdi>@{handle}</bdi> : null}
       {summary.accountKind === 'organization' ? <span>{m.home_card_organization({}, options)}</span> : null}
       {summary.automated ? <span>{m.home_card_automated({}, options)}</span> : null}
       {summary.verifiedAgent ? (
@@ -328,60 +332,25 @@ function FeedCardAccount({ item, locale }: { item: FeedItem; locale: string }) {
   );
 }
 
-function safeCreditHref(value: string | undefined): string | undefined {
-  if (!value) return;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : undefined;
-  } catch {
-    return;
-  }
-}
-
-/** Credit stays outside the cover link. Its licence never becomes a licence for the work. */
-export function FeedCardImageCredit({
-  cover,
-  locale,
-}: {
-  cover: Pick<CoverSummary, 'credit' | 'withheld'> | null | undefined;
-  locale: string;
-}) {
-  const credit = cover?.withheld ? null : cover?.credit;
-  if (!credit) return null;
-  const options = { locale: locale as Locale };
-  const via = safeCreditHref(credit.via?.url);
+export function FeedCardAttribution({ item, locale }: { item: FeedItem; locale: string }) {
+  const summary = item.summary;
+  const time = 'createdAt' in summary ? feedCardTime(summary.createdAt, locale) : null;
   return (
-    <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs" data-feed-card-image-credit>
-      <span>{m.subject_cover_credit({}, options)}</span>
-      <bdi>{credit.rightsHolder}</bdi>
-      {credit.via?.name ? (
-        <>
-          <span>{m.home_card_credit_via({}, options)}</span>
-          {via ? (
-            <a href={via} className={feedCardLinkClassName}>
-              <bdi>{credit.via.name}</bdi>
-            </a>
-          ) : (
-            <bdi>{credit.via.name}</bdi>
-          )}
-        </>
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 empty:hidden" data-feed-card-attribution>
+      <FeedCardAuthor item={item} locale={locale} />
+      {time ? (
+        <time data-feed-card-time="created" dateTime={time.value} title={fullDateTime(time.value, locale)}>
+          {time.text}
+        </time>
       ) : null}
-      {credit.license ? <bdi>{credit.license}</bdi> : null}
-      {'obligations' in credit && Array.isArray(credit.obligations)
-        ? credit.obligations.map((obligation, index) =>
-            typeof obligation === 'string' ? <bdi key={index}>{obligation}</bdi> : null,
-          )
-        : null}
-    </span>
+    </div>
   );
 }
 
-export function FeedCardAttribution({ item, kind, locale }: { item: FeedItem; kind: FeedCardKind; locale: string }) {
-  const summary = item.summary;
-  const time = 'createdAt' in summary ? feedCardTime(summary.createdAt, locale) : null;
-  const content = kind === 'discussion' || kind === 'reply' || kind === 'review';
+export function FeedImageNotice({ item, locale }: { item: FeedItem; locale: string }) {
+  const { summary } = item;
   const cover =
-    kind === 'collection' && item.source === 'following'
+    item.destination.kind === 'collection' && item.source === 'following'
       ? homeFollowingCollectionCover(item)?.cover
       : 'cover' in summary
         ? summary.cover
@@ -393,16 +362,9 @@ export function FeedCardAttribution({ item, kind, locale }: { item: FeedItem; ki
   const authorCover =
     'author' in summary && summary.author && 'avatar' in summary.author ? summary.author.avatar : undefined;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 empty:hidden" data-feed-card-attribution>
-      {content ? <FeedCardAuthor item={item} locale={locale} /> : null}
-      {kind === 'account' ? <FeedCardAccount item={item} locale={locale} /> : null}
-      {content && time ? (
-        <time data-feed-card-time="created" dateTime={time.value} title={fullDateTime(time.value, locale)}>
-          {time.text}
-        </time>
-      ) : null}
-      <FeedCardImageCredit cover={cover} locale={locale} />
-      <FeedCardImageCredit cover={authorCover} locale={locale} />
-    </div>
+    <>
+      <CoverCredit cover={cover} locale={locale} />
+      <CoverCredit cover={authorCover} locale={locale} />
+    </>
   );
 }

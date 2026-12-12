@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Cover } from '@rezics/ui/cover';
-import { FeedCardImageCredit } from '../features/feed/card-attribution';
+import { CoverCredit } from '../shell/cover-credit';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { ListRowControl, listRowFrameClassName } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -713,7 +713,7 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
                         size="xs"
                         decorative
                       />
-                      <FeedCardImageCredit cover={originalPresentation.cover.value} locale={locale} />
+                      <CoverCredit full cover={originalPresentation.cover.value} locale={locale} />
                     </div>
                   ) : null}
                 </section>
@@ -762,7 +762,7 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
                           size="xs"
                           decorative
                         />
-                        <FeedCardImageCredit cover={terminalPresentation.cover.value} locale={locale} />
+                        <CoverCredit full cover={terminalPresentation.cover.value} locale={locale} />
                       </div>
                     ) : terminalPresentation ? (
                       <p

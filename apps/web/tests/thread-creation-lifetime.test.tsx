@@ -26,7 +26,7 @@ function deferred<T>() {
 }
 
 type PageConfig = {
-  boardId: string;
+  placeId: string;
   purpose: 'discussion' | 'reviews';
   presetSubject: string;
   presetSubjectTitle: string;
@@ -35,11 +35,18 @@ type PageConfig = {
   visible: boolean;
 };
 
+function publicationPath(placeId: string, subjectId: string, kind = 'discussion') {
+  return `/en/subjects/${subjectId}/publish/${placeId}/${kind}`;
+}
+
 async function mountPage(initial: PageConfig) {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
-  const window = new Window({ url: 'https://site.test/en/audiences/board-one/new', width: 1280, height: 900 });
+  const kind = initial.purpose === 'reviews' ? 'review' : 'discussion';
+  const address = new URL(publicationPath(initial.placeId, initial.presetSubject, kind), 'https://site.test');
+  if (initial.returnTo) address.searchParams.set('returnTo', initial.returnTo);
+  const window = new Window({ url: address.href, width: 1280, height: 900 });
   const globals = {
     window,
     document: window.document,
@@ -74,8 +81,9 @@ async function mountPage(initial: PageConfig) {
     await import('@tanstack/react-router');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { sessionQuery } = await import('../src/session/query');
-  const { observeThreadCreationReader, threadCreationPreset } = await import('../src/threads/thread-creation-lifetime');
-  const { NewThreadComposition } = await import('../src/routes/audiences/$id_.new');
+  const { observeThreadCreationReader } = await import('../src/threads/thread-creation-lifetime');
+  const { NewThreadComposition } = await import('../src/threads/new-thread-composition');
+  const { subjectCommunityVisitReturn } = await import('../src/features/pages/subject-visit-return');
   const actions = await import('../src/threads/actions');
   const voteRead = await import('../src/threads/review-vote-read');
   const { m } = await import('../src/paraglide/messages.js');
@@ -106,15 +114,13 @@ async function mountPage(initial: PageConfig) {
   const navigation: string[] = [];
   const navigate = spyOn(window.location, 'assign').mockImplementation((href) => navigation.push(String(href)));
 
-  type Board = Parameters<typeof NewThreadComposition>[0]['board'];
-  const board = (config: PageConfig): Board =>
-    ({ id: config.boardId, purpose: config.purpose, title: 'Reader board' }) as Board;
   let updateConfig!: (next: PageConfig | ((current: PageConfig) => PageConfig)) => void;
   let poke!: () => void;
   function ComposePage() {
     const [config, setConfig] = useState(initial);
     const search = composeRoute.useSearch();
-    const params = composeRoute.useParams();
+    const { subjectId, placeId, kind } = composeRoute.useParams();
+    if (kind !== 'review' && kind !== 'discussion') throw new Error('Unexpected publication kind');
     const [readerAdmission] = useState(() => {
       const observation = observeThreadCreationReader(client);
       return observation ? { observation, actualSubject: observation.subject } : null;
@@ -126,11 +132,18 @@ async function mountPage(initial: PageConfig) {
       <>
         {config.visible && readerAdmission ? (
           <NewThreadComposition
-            board={board({ ...config, boardId: params.id })}
+            board={{
+              id: placeId,
+              realmId: placeId,
+              purpose: kind === 'review' ? 'reviews' : 'discussion',
+              title: 'Reading group',
+              community: null,
+            }}
+            publication={{ kind, placeId, subjectId }}
             idempotencyKey={config.key}
             readerAdmission={readerAdmission}
-            {...(search.subject ? { presetSubject: search.subject } : {})}
-            {...(search.subjectTitle ? { presetSubjectTitle: search.subjectTitle } : {})}
+            presetSubject={subjectId}
+            presetSubjectTitle={subjectId === initial.presetSubject ? config.presetSubjectTitle : 'Another subject'}
             {...(search.returnTo ? { returnTo: search.returnTo } : {})}
           />
         ) : null}
@@ -144,26 +157,19 @@ async function mountPage(initial: PageConfig) {
   let routeRead: ReturnType<typeof deferred<void>> | undefined;
   const composeRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/audiences/$id/new',
-    validateSearch: threadCreationPreset,
+    path: '/en/subjects/$subjectId/publish/$placeId/$kind',
+    validateSearch: (search) => ({ returnTo: subjectCommunityVisitReturn(search.returnTo, 'en') }),
     loader: () => routeRead?.promise,
     component: ComposePage,
   });
-  const boardRoute = createRoute({
+  const discussionsRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/audiences/$id',
-    component: () => <p>Board</p>,
+    path: '/en/realms/$placeId/discussions',
+    component: () => <p>Discussions</p>,
   });
-  const initialSearch = new URLSearchParams({
-    subject: initial.presetSubject,
-    subjectTitle: initial.presetSubjectTitle,
-  });
-  if (initial.returnTo) initialSearch.set('returnTo', initial.returnTo);
   const router = createRouter({
-    routeTree: rootRoute.addChildren([composeRoute, boardRoute]),
-    history: createMemoryHistory({
-      initialEntries: [`/audiences/${initial.boardId}/new?${initialSearch}`],
-    }),
+    routeTree: rootRoute.addChildren([composeRoute, discussionsRoute]),
+    history: createMemoryHistory({ initialEntries: [address.pathname + address.search] }),
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, owner);
@@ -200,6 +206,17 @@ async function mountPage(initial: PageConfig) {
       await user.keyboard(bodyText);
       await user.tab();
     });
+  };
+  const button = (name: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+      (node) => (node.getAttribute('aria-label') ?? node.textContent)?.trim() === name,
+    )!;
+  const attach = async (name: string) => {
+    await act(async () => user.click(button(m.editor_image())));
+    const fileInput = () => document.querySelector<HTMLInputElement>('[role="dialog"] input[type="file"]');
+    await settle(() => !!fileInput());
+    await act(async () => user.upload(fileInput()!, new File(['png'], name, { type: 'image/png' })));
+    await act(async () => user.click(button(m.editor_insert_image())));
   };
   const submit = async () => {
     // Dispatch does not await the retained deferred transport; the test settles that gate explicitly.
@@ -253,6 +270,8 @@ async function mountPage(initial: PageConfig) {
     render,
     settle,
     fill,
+    attach,
+    button,
     submit,
     choose,
     go,
@@ -266,7 +285,7 @@ async function mountPage(initial: PageConfig) {
 
 test('real new-thread composition preserves a selected review citation and retries the exact uncertain command', async () => {
   const page = await mountPage({
-    boardId: id(1),
+    placeId: id(18),
     purpose: 'reviews',
     presetSubject: id(2),
     presetSubjectTitle: 'Selected subject',
@@ -278,14 +297,6 @@ test('real new-thread composition preserves a selected review citation and retri
     await page.render();
     await page.settle(() => page.voteReads.length === 1 && !!page.editor());
     expect(page.host.querySelector('[data-slot="thread-create-return"]')?.getAttribute('href')).toBe(
-      `/en/subjects/${id(2)}/work/reviews?realm=${id(18)}#subject-community-reviews`,
-    );
-    const backToBoard = [...page.host.querySelectorAll('a')].find(
-      (link) => link.textContent?.trim() === page.m.board_threads_heading(),
-    );
-    const backAddress = new URL(backToBoard!.getAttribute('href')!, 'https://site.test');
-    expect(backAddress.pathname).toBe(`/audiences/${id(1)}`);
-    expect(backAddress.searchParams.get('returnTo')).toBe(
       `/en/subjects/${id(2)}/work/reviews?realm=${id(18)}#subject-community-reviews`,
     );
     expect(page.voteReads.map(({ subjectId }) => subjectId)).toEqual([id(2)]);
@@ -304,7 +315,7 @@ test('real new-thread composition preserves a selected review citation and retri
     await page.settle(() => page.writes.length === 1);
     const original = structuredClone(page.writes[0]!.data);
     expect(original).toMatchObject({
-      boardId: id(1),
+      placeId: id(18),
       title: 'A review title',
       kind: 'review',
       subjectId: id(2),
@@ -314,7 +325,7 @@ test('real new-thread composition preserves a selected review citation and retri
     expect(page.writes[0]!.csrf).toBe(owner.csrfToken);
     await act(async () => page.writes[0]!.work.reject(new Error('Response lost after commit')));
     await page.settle(() => page.host.textContent?.includes(page.m.thread_write_unavailable()) === true);
-    await page.go(`/audiences/${id(1)}/new?subject=${id(4)}`);
+    await page.go(publicationPath(id(18), id(4), 'review'));
     await page.choose('stay');
     expect(page.host.querySelector('[role="checkbox"]')?.getAttribute('aria-checked')).toBe('true');
     expect(page.writes).toHaveLength(1);
@@ -336,9 +347,7 @@ test('real new-thread composition preserves a selected review citation and retri
     await page.settle(() => page.navigation.length === 1);
     const acknowledged = new URL(page.navigation[0]!, 'https://site.test');
     expect(acknowledged.pathname).toBe(`/en/threads/${id(9)}/a-review-title`);
-    const boardReturn = new URL(acknowledged.searchParams.get('boardReturn')!, 'https://site.test');
-    expect(boardReturn.pathname).toBe(`/en/audiences/${id(1)}`);
-    expect(boardReturn.searchParams.get('returnTo')).toBe(
+    expect(acknowledged.searchParams.get('subjectReturn')).toBe(
       `/en/subjects/${id(2)}/work/reviews?realm=${id(18)}#subject-community-reviews`,
     );
     expect(page.window.document.cookie).toContain(`rezics_draft_key=${id(9)}.${page.writes[1]!.data.idempotencyKey}`);
@@ -359,7 +368,7 @@ test('real new-thread composition preserves a selected review citation and retri
 
 test('same-turn session away and back retires late review reads, writes and their cookie/navigation effects', async () => {
   const page = await mountPage({
-    boardId: id(11),
+    placeId: id(11),
     purpose: 'reviews',
     presetSubject: id(12),
     presetSubjectTitle: 'Private subject',
@@ -394,7 +403,9 @@ test('same-turn session away and back retires late review reads, writes and thei
       } as Awaited<ReturnType<typeof startThread>>);
       await Promise.resolve();
     });
-    await page.settle(() => page.host.querySelector('[role="alert"]') !== null);
+    expect(page.title()).toBeNull();
+    expect(page.editor()).toBeNull();
+    expect(page.host.textContent).not.toContain('Private subject');
     expect(page.host.querySelector('[role="checkbox"]')).toBeNull();
     expect(page.window.document.cookie).not.toContain('rezics_draft_key=');
     expect(page.navigation).toEqual([]);
@@ -406,7 +417,7 @@ test('same-turn session away and back retires late review reads, writes and thei
 
 test('preset navigation and Back/Forward preserve a draft on Stay and replace it only on Leave', async () => {
   const page = await mountPage({
-    boardId: id(21),
+    placeId: id(21),
     purpose: 'discussion',
     presetSubject: id(22),
     presetSubjectTitle: 'Discussion subject',
@@ -424,7 +435,7 @@ test('preset navigation and Back/Forward preserve a draft on Stay and replace it
       if (String(input).endsWith('/original')) return new Response(png, { headers: { 'content-type': 'image/png' } });
       if (init?.method === 'PUT') return new Response(null, { status: 204 });
       return Response.json({
-        media: { id: id(90), state: 'available', mediaType: 'image/png', byteCount: png.length },
+        media: { id: id(90), containerId: id(91), state: 'available', mediaType: 'image/png', byteCount: png.length },
       });
     });
     const clipboard = new page.window.DataTransfer();
@@ -435,12 +446,12 @@ test('preset navigation and Back/Forward preserve a draft on Stay and replace it
     });
     await page.settle(
       () =>
-        !!page.host.querySelector('[role="img"][aria-label="Draft chart"]') &&
+        !!page.host.querySelector('img[alt="Draft chart"], [role="img"][aria-label="Draft chart"]') &&
         page.host.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled === false,
     );
     const original = { title: page.title(), body: page.editor()!.innerHTML };
-    const href = (subject: string) => `/audiences/${id(21)}/new?subject=${subject}`;
-    await act(async () => page.router.navigate({ href: `${href(id(22))}&subjectTitle=New+hint&unrelated=1#anchor` }));
+    const href = (subject: string) => publicationPath(id(21), subject);
+    await act(async () => page.router.navigate({ href: `${href(id(22))}?unrelated=1#anchor` }));
     original.title!.focus();
     await page.go(href(id(24)));
     await page.choose('stay');
@@ -464,10 +475,10 @@ test('preset navigation and Back/Forward preserve a draft on Stay and replace it
     }
     await page.submit();
     await page.settle(() => page.writes.length === 1);
-    expect(page.writes[0]!.data).toMatchObject({ subjectIds: [id(24)] });
+    expect(page.writes[0]!.data).toMatchObject({ placeId: id(21), subjectId: id(24), subjectIds: [] });
     expect(page.writes[0]!.data.idempotencyKey).not.toBe(id(23));
     const replacementRead = page.pauseRead();
-    await page.go(`/audiences/${id(25)}/new`);
+    await page.go(publicationPath(id(25), id(24)));
     await page.choose('leave');
     await page.resolveWrite(0, { ok: true, thread: { id: id(28), title: 'Late thread' } } as Awaited<
       ReturnType<typeof startThread>
@@ -482,9 +493,9 @@ test('preset navigation and Back/Forward preserve a draft on Stay and replace it
   }
 });
 
-test('ordinary discussion submission keeps its ordered preset and current success side effects', async () => {
+test('discussion submission keeps its primary subject separate from additional references', async () => {
   const page = await mountPage({
-    boardId: id(25),
+    placeId: id(25),
     purpose: 'discussion',
     presetSubject: id(26),
     presetSubjectTitle: 'Ordered discussion reference',
@@ -500,9 +511,10 @@ test('ordinary discussion submission keeps its ordered preset and current succes
     await page.submit();
     await page.settle(() => page.writes.length === 1);
     expect(page.writes[0]!.data).toMatchObject({
-      boardId: id(25),
+      placeId: id(25),
       title: 'An ordinary discussion',
-      subjectIds: [id(26)],
+      subjectId: id(26),
+      subjectIds: [],
     });
     expect(page.writes[0]!.data).not.toHaveProperty('voteCitation');
     expect(page.voteReads).toHaveLength(0);
@@ -521,7 +533,7 @@ test('ordinary discussion submission keeps its ordered preset and current succes
 
 test('same-account CSRF replacement immediately clears private writing and cannot send with the new token', async () => {
   const page = await mountPage({
-    boardId: id(31),
+    placeId: id(31),
     purpose: 'discussion',
     presetSubject: id(32),
     presetSubjectTitle: 'Current reference',
@@ -546,7 +558,7 @@ test('same-account CSRF replacement immediately clears private writing and canno
 
 test('locale changes retire metadata monotonically while benign rerenders keep the selection', async () => {
   const page = await mountPage({
-    boardId: id(41),
+    placeId: id(41),
     purpose: 'discussion',
     presetSubject: id(42),
     presetSubjectTitle: 'Locale-bound reference',
@@ -584,7 +596,7 @@ test('caller revisions reject retained callbacks after same-value cache replacem
   const observation = observeThreadCreationReader(client);
   expect(observation).not.toBeNull();
   const admission = { observation: observation!, actualSubject: owner.subject };
-  const binding = { client, source, scope: 'board-purpose-original-intent' };
+  const binding = { client, source, scope: 'original-publication' };
   const lifetime = new ThreadCreationLifetime(client, source, () => binding, binding.scope, admission);
   const disconnect = lifetime.connect();
   const originalTicket = lifetime.connectionTicket;
@@ -652,7 +664,7 @@ test('caller revisions reject retained callbacks after same-value cache replacem
 
 test('mounted future-thread attachments retain recovery only until the admitted composer leaves', async () => {
   const page = await mountPage({
-    boardId: id(81),
+    placeId: id(81),
     purpose: 'discussion',
     presetSubject: id(82),
     presetSubjectTitle: 'Subject',
@@ -660,58 +672,51 @@ test('mounted future-thread attachments retain recovery only until the admitted 
     visible: true,
   });
   const reservations: { body: Record<string, unknown>; key: string | null }[] = [];
-  let first = true;
+  let mediaId = id(84);
   let lose = true;
   const transport = spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
     if (init?.method === 'POST') {
       const body = JSON.parse(String(init.body));
       reservations.push({ body, key: new Headers(init.headers).get('idempotency-key') });
-      if (body.newThread) {
-        if (!first) return Response.json({}, { status: 409 });
-        first = false;
-      } else if (lose) {
+      if (body.newThread && reservations.length > 1) return Response.json({}, { status: 409 });
+      if (!body.newThread && lose) {
         lose = false;
         throw new Error('lost reservation');
       }
+      if (!body.newThread) mediaId = id(86);
       return Response.json({
-        media: { id: id(84), containerId: id(85), state: 'reserved', mediaType: 'image/png', byteCount: 3 },
+        media: { id: mediaId, containerId: id(85), state: 'reserved', mediaType: 'image/png', byteCount: 3 },
       });
     }
     if (init?.method === 'PUT') return new Response(null, { status: 204 });
-    return Response.json({ media: { id: id(84), state: 'available', mediaType: 'image/png', byteCount: 3 } });
+    return Response.json({
+      media: { id: mediaId, containerId: id(85), state: 'available', mediaType: 'image/png', byteCount: 3 },
+    });
   });
-  const button = (name: string) =>
-    [...document.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent?.trim() === name)!;
-  const attach = async (name: string) => {
-    await act(async () => page.user.click(button(page.m.editor_image())));
-    await page.settle(() => !!document.querySelector('input[type="file"]'));
-    await act(async () =>
-      page.user.upload(
-        document.querySelector<HTMLInputElement>('input[type="file"]')!,
-        new File(['png'], name, { type: 'image/png' }),
-      ),
-    );
-    await act(async () => page.user.click(button(page.m.editor_insert_image())));
-  };
+  const { attach, button } = page;
   try {
     await page.render();
     await page.fill('Draft title', 'Keep this writing through recovery.');
     await attach('first.png');
-    await page.settle(() => reservations.length === 1 && page.host.querySelector('[role="img"]') !== null);
+    await page.settle(() => reservations.length === 1 && !!page.editor()?.querySelector('img, [role="img"]'));
     await attach('second.png');
     await page.settle(() => !!button(page.m.editor_retry_upload()));
     expect(page.title()?.value).toBe('Draft title');
     await act(async () => page.user.click(button(page.m.editor_retry_upload())));
-    await page.settle(() => reservations.length === 3);
-    expect(reservations[1]!.body).toMatchObject({ containerId: id(85) });
-    expect(reservations[2]).toEqual(reservations[1]);
+    await page.settle(() => reservations.length === 4);
+    const [first, conflict, lost, retry] = reservations;
+    expect(first!.body.newThread).toEqual({ placeId: id(81), subjectId: id(82), idempotencyKey: id(83) });
+    expect(conflict!.body.newThread).toEqual(first!.body.newThread);
+    expect(lost!.body).toMatchObject({ containerId: id(85) });
+    expect(lost!.key).not.toBe(conflict!.key);
+    expect(retry).toEqual(lost);
     await act(async () => page.updateConfig((current) => ({ ...current, visible: false })));
     await act(async () => page.updateConfig((current) => ({ ...current, visible: true })));
     await page.settle(() => !!page.editor());
     await attach('new-visit.png');
-    await page.settle(() => reservations.length === 4);
-    expect(reservations[3]!.body).toHaveProperty('newThread');
-    expect(reservations[3]!.body).not.toHaveProperty('containerId');
+    await page.settle(() => reservations.length === 5);
+    expect(reservations[4]!.body).toHaveProperty('newThread');
+    expect(reservations[4]!.body).not.toHaveProperty('containerId');
   } finally {
     transport.mockRestore();
     await page.dispose();
@@ -721,7 +726,7 @@ test('mounted future-thread attachments retain recovery only until the admitted 
 test('retired page attachments ignore late reservation stages after departure and credential ABA; a fresh composer admits new files', async () => {
   for (const reason of ['departure', 'account', 'csrf'] as const) {
     const page = await mountPage({
-      boardId: id(101),
+      placeId: id(101),
       purpose: 'discussion',
       presetSubject: id(102),
       presetSubjectTitle: 'Subject',
@@ -743,29 +748,19 @@ test('retired page attachments ignore late reservation stages after departure an
         puts++;
         return new Response(null, { status: 204 });
       }
-      return Response.json({ media: { id: id(104), state: 'available', mediaType: 'image/png', byteCount: 3 } });
+      return Response.json({
+        media: { id: id(104), containerId: id(105), state: 'available', mediaType: 'image/png', byteCount: 3 },
+      });
     });
-    const button = (name: string) =>
-      [...page.host.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent?.trim() === name)!;
-    const attach = async () => {
-      await act(async () => page.user.click(button(page.m.editor_image())));
-      const panel = page.host.querySelector('[role="dialog"]')!;
-      await act(async () =>
-        page.user.upload(
-          panel.querySelector<HTMLInputElement>('input[type="file"]')!,
-          new File(['png'], 'same.png', { type: 'image/png' }),
-        ),
-      );
-      await act(async () => page.user.click(button(page.m.editor_insert_image())));
-    };
+    const { button } = page;
     try {
       await page.render();
       await page.fill('Current draft', 'Keep until accepted departure.');
-      await attach();
+      await page.attach('same.png');
       await page.settle(() => posts === 1);
       const staleRemove = button(page.m.editor_dismiss_upload());
       if (reason === 'departure') {
-        await page.go(`/audiences/${id(101)}`);
+        await page.go(`/en/realms/${id(101)}/discussions`);
         await page.choose('leave');
       } else {
         await act(async () => {
@@ -786,12 +781,12 @@ test('retired page attachments ignore late reservation stages after departure an
         await Promise.resolve();
       });
       expect(puts).toBe(0);
-      expect(page.host.querySelector('[role="img"]')).toBeNull();
-      if (reason !== 'departure') await page.go(`/audiences/${id(101)}`);
-      await page.go(`/audiences/${id(101)}/new`);
+      expect(page.editor()?.querySelector('img, [role="img"]') ?? null).toBeNull();
+      if (reason !== 'departure') await page.go(`/en/realms/${id(101)}/discussions`);
+      await page.go(publicationPath(id(101), id(102)));
       await page.settle(() => !!page.editor());
-      await attach();
-      await page.settle(() => page.host.querySelector('[role="img"]') !== null);
+      await page.attach('same.png');
+      await page.settle(() => !!page.editor()?.querySelector('img, [role="img"]'));
       expect(posts).toBe(2);
       expect(puts).toBe(1);
     } finally {

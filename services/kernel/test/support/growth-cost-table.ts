@@ -276,6 +276,11 @@ type CitationInspection = {
   inspectionBytes: number;
 };
 
+export function expectGrowthCitations(citations: Iterable<string>, options: CostTableOptions): void {
+  const inspection: CitationInspection = { snapshots: new Map(), inspectionBytes: 0 };
+  for (const citation of citations) expect(checkProblems(citation, options, inspection), citation).toEqual([]);
+}
+
 function checkProblems(check: string, options: CostTableOptions, inspection: CitationInspection): string[] {
   const none = /^None:(.*)$/s.exec(check);
   if (none) {

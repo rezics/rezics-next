@@ -120,11 +120,15 @@ export function advanceNativeAuthClock(seconds: number): void {
 // and the watcher then drops the database.
 const watcher = `
   const { Client } = require('pg');
-  const client = new Client({ connectionString: process.argv[1] });
+  const { dropTestDatabase } = require('./test/support/drop-test-database.ts');
   for await (const _ of Bun.stdin.stream());
-  await client.connect();
-  await client.query('DROP DATABASE IF EXISTS "' + process.argv[2] + '" WITH (FORCE)');
-  process.exit(0);
+  const client = new Client({ connectionString: process.argv[1] });
+  try {
+    await client.connect();
+    await dropTestDatabase(client, process.argv[2]);
+  } finally {
+    await client.end();
+  }
 `;
 
 async function build(

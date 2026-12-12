@@ -172,6 +172,7 @@ export function interfaceDiscussionFeed() {
       kind: thread.kind,
       title: thread.title,
       createdAt: thread.createdAt,
+      author: { displayName: author.displayName, handle: author.handle, avatar: author.avatar },
       excerpt: 'Which translation would you read again?',
       reactionTarget: target,
       ...voteSummary(thread.id, true),
@@ -285,7 +286,8 @@ function adoption(summary: ReturnType<typeof classicSummary>, publicationId: str
 // Only these current publications belong to this Realm. Category pages retain the same order and identities.
 function adoptions(languages: readonly string[]) {
   const locale = languages[0] ?? 'en';
-  const character = (subjectId: string) => adoption(classicSummary(subjectId, locale), classicFixtureId(subjectId, 800));
+  const character = (subjectId: string) =>
+    adoption(classicSummary(subjectId, locale), classicFixtureId(subjectId, 800));
   return [
     adoption(workSummary(languages), id(22)),
     adoption(

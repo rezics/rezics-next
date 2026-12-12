@@ -36,14 +36,15 @@ retires pending reads permanently, including A/B/A and equal successful observat
 
 ## Collection reading entrance
 
-Decision: read mode places collapsed native Bulk actions and About this Collection view disclosures after members
-and their continuation; closing either keeps its children mounted, and existing command admission stays decisive.
+The reading header identifies the Collection, curator and known extent. It can include a supplied description,
+visibility, update time and curator-selected presentation type. Dynamic Collections keep the applicable saved or
+built-in rule explanation in About this Collection view. The selected layout is visible in its control.
 
-Identity, curator, description, member count, filters, layout choice and members lead the page. Bulk add, filtered
-Library removal, filtered status and the owner's filtered occurrence removal keep their existing scope, review,
-confirmation, affected identity, warnings and truthful outcomes together inside Bulk actions. Layout, Type and
-native ordering explanations use About this Collection view. Member-read failures and viewer-action availability
-remain at their reading locations. The editing organizer keeps its separate canvas and owner controls.
+Filters, layout choice, members and continuation precede Bulk actions. Closing the native disclosure keeps
+commands and drafts mounted. Bulk add, filtered Library removal, filtered status and the owner's filtered
+occurrence removal keep scope, review, confirmation, affected identity, warnings and outcomes together.
+Member-read failures and lost admission remain at their reading locations. The editing organizer keeps its
+separate canvas and owner controls.
 
 Filtered curated results expose subjects without editable occurrence IDs or notes. Visitor pages omit concealed
 subjects and retain each visible row's original response index for binding viewer facts. The collection total
@@ -81,7 +82,7 @@ to the separate verifier; source completion does not establish those results.
 
 The [Collection Comparison stories](../stories/lists/collections/collection-comparison.stories.tsx) use an
 original reading-group fixture. `CollectionReadingWithContributors` mounts Collection identity, curator link,
-description, member count, filters, both layouts, continuation, Bulk actions and About this Collection view. Its
+description, member count, filters, both layouts, continuation and Bulk actions. Its
 duplicate Book occurrences have distinct notes, including long and short text, and the first occurrence exposes
 two independent author links. A Screen release contributes a separate director link. Roles come from the
 `schema:author` and `schema:director` entries of `CollectionMember.facts` in [reads.ts](reads.ts).
@@ -214,9 +215,10 @@ current viewer and address, keeping the shelf and pins in place. Show the Collec
 the shortcut read and summary are available.
 
 Continue follows the shelf. Layout and column changes retain the installed page, cursor and selection. Shared
-shelf primitives keep their existing interfaces. Missing progress meaning and finish history use explicit text,
-never a synthetic percentage, score or date. A supplied progress session without a unit label keeps its exact
-amount text, identifies unavailable unit meaning and omits the visual share. Main review stories mount the actual
+shelf primitives keep their existing interfaces. A shelf row omits absent progress, unknown type and missing
+personal scores. Keep a real zero on the same numeric scale as the Book page. A supplied progress session
+without a unit label keeps its exact amount, identifies unavailable unit meaning and omits the visual share.
+Main review stories mount the actual
 `/library` route with a coherent member population, first use and source-local recovery. Focused acceptance is authored for the deferred verifier;
 the source attempt runs only the final workspace typecheck under the closing verification instruction.
 
@@ -402,7 +404,7 @@ is `bun test apps/web/tests/collection-advanced-facets.test.tsx apps/web/tests/s
 covers retained off-page/off-window operands, preparing/empty/refused feedback and saved-review empty operands.
 Inspect both reader contexts at
 `phone390`/`desktop1280`, with locale and theme globals. The focused `collection-filter-route-story.test.ts`
-regression pins the routed composition; keyboard and original screenshots remain unmeasured until admitted.
+regression covers the combined concept and range link and the fixture reader outcomes.
 Native query semantics stay with Search.
 
 The launcher remains page-local. A future header filter region should open this same editor with the page's supplied
@@ -494,10 +496,14 @@ and serial-journey repairs; independent Labels passed as check `b2df82cc`.
 Presentation decision: the Library shows the source of its effective layout and sort, and flags saved sorts or table columns that current native reads cannot honor; navigation keeps inherited choices out of the URL.
 
 Collection action vocabulary is derived from the installed root `KernelClient.viewerActions.post` callable used
-by the production Collection read. Successful empty grants stay current. Decision: until the installed
-`KernelClient.collections({ collectionId }).members.get` response publishes `viewerFacts.rows[].actions`, member
-controls remain unavailable; undocumented object fields and visible Entry/vote facts never grant navigation or
-dispatch. Preserve occurrence row keys and original Subjects while the producer delivers its typed closure.
+by the production Collection read. Successful empty grants stay current. Member facts carry no action grants.
+The original Subject page owns personal writes.
+
+In both reading layouts the member summary shows supplied type, short facts and the curator's note. Keep
+reference links and detailed evidence in the occurrence inspection. Personal state and score appear once
+alongside the member when the current reader, original Subject and occurrence row key match, including in
+Liked. A missing, withheld or retired personal fact leaves no per-member status or action placeholder.
+Preserve the public member and curator note when the reader changes.
 
 ## Private label choices on a subject
 

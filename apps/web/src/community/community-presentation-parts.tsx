@@ -197,11 +197,10 @@ function imageAttemptIdentity(slot: 'avatar' | 'banner', realmId: string | null,
 }
 
 export function CommunityMemberCount({ members }: { members?: CommunityPresentation['members'] | undefined }) {
+  if (members?.state !== 'current') return null;
   return (
     <p className="text-sm text-muted-foreground" data-slot="community-members">
-      {members?.state === 'current'
-        ? m.board_community_members({ count: members.count })
-        : m.board_community_members_unknown()}
+      {m.board_community_members({ count: members.count })}
     </p>
   );
 }
