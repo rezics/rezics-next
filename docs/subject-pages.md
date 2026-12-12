@@ -1071,6 +1071,13 @@ companion page starts reads after browser session preparation. It follows the na
 opaque continuation unchanged, including an empty page with another continuation. The current public subject
 read supplies its identity, title and return address; it is independent of the authorized revisions read.
 
+The adoption filter sits above the revisions it affects. A single explanation follows its revision in reading
+order and sits alongside it when space allows. Filtering out the selected revision hides its explanation. Clearing
+the filter restores that selection without another request. A return from correction, Terms or candidate review
+uses the saved revision and bounded history once, for the same Subject, reader and locale. The handoff must match
+the current operation and its exact operands. A missing return explains the lost context without granting access
+to history or preselecting an assertion.
+
 Choosing a revision clears any previous detail and asks the same session BFF for its safe explanation. A failed
 detail read preserves the revision list and selection and offers an exact retry. Missing or concealed detail has
 one neutral state. A current subject refusal clears the page. No historical value, source input or current value
@@ -1107,8 +1114,19 @@ The Character and Work visits use only their selected current native windows. Re
 
 The subject header and compact view frame offer **Edit facts** at
 `/{locale}/subjects/{id}/{slug}/edit`. Without a selected `property`, this is the multi-field catalogue workspace.
-A property/statement address still opens the existing single-field correction form. Both keep the canonical subject
-identity and its current released Type. This workspace is catalogue data, separate from Puck presentation editing.
+A property and statement together open the single-assertion correction form. A property alone, including a
+Changes handoff, opens just that released field in the workspace and requires the usual current selection or
+addition. A recorded change never supplies a draft value. An incomplete or malformed statement address refuses
+entry. Both forms keep the canonical Subject identity and its current released Type. This workspace is catalogue
+data, separate from Puck presentation editing.
+
+Follow the [statement and reference study](research/catalogue-editorial-journey-design.md#claims-references-ranks-and-collision-handling)
+when moving between Sources, Why this value and correction. Keep each assertion beside its qualifiers and citations
+even when two assertions display the same text. Show selection and decision evidence separately. On wide screens
+compare original and proposed values side by side. On phones keep them together in reading order. The local field
+index on longer pages moves within the reading without resetting drafts. Review focuses the current comparison.
+Returning from it to an included field requires another review before sending new proposals. Language edits
+pair each original with its explicit action, and consent remains a separate decision about one addressed candidate.
 
 The private session BFF starts the ordinary public subject and active-definition reads together, then resolves the
 immutable release. Effective emitted Type properties determine the field inventory and order; scalar datatypes
@@ -1127,7 +1145,7 @@ Character classification uses one profile-level Stay/Leave decision across all h
 Character and StoryArc classification keyboard Edit/Add focuses the new private draft's entity picker; pointer activation, refused staging and read refresh stay quiet, and moved focus or retired holder, reading or admission cancels the opening intent.
 Classification correction feedback links unknown or withdrawn pointers to the nearest rendered labelled statement group; unknown statement-level pointers link to the labelled correction-fields group.
 
-Generic fact corrections protect pathname and search-address departure and browser unload for all changed private drafts, including excluded drafts and drafts retained during read recovery, and pending or unknown proposals; Stay preserves exact retries and siblings, while Leave retires local recovery without undoing sent proposals. Confirmed results alone do not block departure, and their inline candidate review remains available without leaving the workspace.
+Generic fact, identifier and single-assertion corrections protect pathname and search-address departure and browser unload for all changed private drafts, including excluded drafts and drafts retained during read recovery, and pending or unknown proposals; Stay preserves exact retries and siblings, while Leave retires local recovery without undoing sent proposals. Confirmed results alone do not block departure, and their inline candidate review remains available without leaving the workspace.
 
 ### Facts correction public origin and return
 
