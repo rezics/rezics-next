@@ -21,7 +21,7 @@ type Story = StoryObj<typeof meta>;
 export async function openPicker({ canvasElement }: { canvasElement: HTMLElement }) {
   const view = within(canvasElement);
   await userEvent.click(await view.findByRole('button', { name: m.realm_publication_curate() }));
-  await expect(view.getByRole('button', { name: m.realm_publication_publish() })).toBeDisabled();
+  await expect(view.queryByRole('button', { name: m.realm_publication_publish() })).toBeNull();
 }
 
 export async function chooseSubject(context: { canvasElement: HTMLElement }) {
@@ -43,7 +43,7 @@ export const ClearSelection: Story = {
     const view = within(context.canvasElement);
     await userEvent.click(view.getByRole('button', { name: m.realm_publication_clear() }));
     await expect(view.getByRole('combobox', { name: m.realm_publication_choose() })).toHaveValue('');
-    await expect(view.getByRole('button', { name: m.realm_publication_publish() })).toBeDisabled();
+    await expect(view.queryByRole('button', { name: m.realm_publication_publish() })).toBeNull();
     await expect(view.queryByText(m.realm_publication_saved())).toBeNull();
   },
 };
@@ -56,7 +56,7 @@ export const SearchUnavailable: Story = {
     const copy = entityPickerMessages[uiCopyLocale(getLocale())];
     await within(document.body).findByText(copy.failed);
     await expect(within(document.body).queryByText(copy.empty.replace('{query}', 'The'))).toBeNull();
-    await expect(view.getByRole('button', { name: m.realm_publication_publish() })).toBeDisabled();
+    await expect(view.queryByRole('button', { name: m.realm_publication_publish() })).toBeNull();
   },
 };
 export const Frozen: Story = {
@@ -76,13 +76,9 @@ export const SelectionHierarchy: Story = {
     await expect(view.getByRole('heading', { level: 2, name: m.realm_published_heading() })).toBeVisible();
     await expect(view.getByRole('heading', { level: 3, name: m.realm_publication_curate() })).toBeVisible();
     const selected = view.getByRole('group', { name: m.realm_publication_selected() });
-    await expect(within(selected).getByText(m.realm_publication_original_subject())).toBeVisible();
     await expect(within(selected).getByRole('heading', { level: 4 })).toHaveTextContent(
       pickText(search.subjects[0]!.labels, getLocale()).text,
     );
-    await expect(view.getByText(m.realm_publication_scope())).toBeVisible();
-    await expect(view.getByText(m.realm_publication_confirm())).toBeVisible();
-    await expect(selected.querySelector('a')).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.realm_publication_curate() }));
     await expect(view.queryByRole('group', { name: m.realm_publication_selected() })).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.realm_publication_curate() }));

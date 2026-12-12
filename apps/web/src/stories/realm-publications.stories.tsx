@@ -233,7 +233,7 @@ export const CurrentAdopted: Story = {
     await expect(canvasElement).not.toHaveTextContent('Fixture Press');
     await selectWork(canvasElement);
     const preview = await view.findByText('Fixture artist');
-    await userEvent.click(preview.closest('details')!.querySelector('summary')!);
+    await expect(view.getAllByText('Fixture artist')).toHaveLength(1);
     await expect(preview).toBeVisible();
     await expect(view.getByRole('link', { name: 'Fixture source' })).toHaveAttribute(
       'href',
@@ -413,7 +413,7 @@ async function chooseLongSelection({ canvasElement }: { canvasElement: HTMLEleme
   await userEvent.type(view.getByRole('combobox', { name: m.realm_publication_choose() }), 'Kokoro');
   await userEvent.click(await within(document.body).findByRole('option'));
   const selected = view.getByRole('group', { name: m.realm_publication_selected() });
-  await expect(within(selected).getByText(m.realm_publication_original_subject())).toBeVisible();
+  await expect(within(selected).getByText('Fixture artist')).toBeVisible();
   await expect(within(selected).getByRole('heading', { level: 4 })).toHaveTextContent(
     Array(12).fill(pickText(subjects[0]!.labels, getLocale()).text).join(' · '),
   );

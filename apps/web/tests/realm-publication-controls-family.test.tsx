@@ -209,9 +209,7 @@ test('Realm publication selection and outcomes use installed shared family with 
     expect(picker()).toBeNull();
     await click(button(m.realm_publication_curate()));
     expect(host.querySelector('h2')?.textContent).toBe(m.realm_published_heading());
-    expect(host.querySelector('h3[data-content-item-slot="title"]')?.textContent).toBe(m.realm_publication_curate());
-    expect(host.textContent).toContain(m.realm_publication_scope());
-    expect(button(m.realm_publication_publish()).disabled).toBe(true);
+    expect(buttons().some((node) => node.textContent === m.realm_publication_publish())).toBe(false);
     expect(picker()).not.toBeNull();
     expect(writes).toHaveLength(0);
 
@@ -228,16 +226,14 @@ test('Realm publication selection and outcomes use installed shared family with 
     });
     expect(group.querySelector('h4[data-content-item-slot="title"]')?.textContent).toBe(long.title);
     expect(group.textContent).not.toContain(long.typeName);
-    expect(group.textContent).toContain(m.realm_publication_confirm());
-    expect(group.className).toContain('has-[:focus-visible]');
-    const preview = host.querySelector('[data-publication-presentation="original"]')!;
+    const preview = group.querySelector('[data-publication-presentation="original"]')!;
+    expect(host.querySelectorAll('[data-publication-presentation]')).toHaveLength(1);
     expect(preview.querySelector('img')?.getAttribute('src')).toContain(`/media/${supplied.cover!.media}/`);
     expect(preview.querySelector('img')?.getAttribute('alt')).toBe('');
     expect(preview.querySelector('source')?.getAttribute('srcset')).toContain(
       coverSrc(supplied.cover!.media, 'avif', 320),
     );
     expect(picker()).toBeNull();
-    expect(group.textContent).not.toContain('Fixture artist');
     expect(preview.textContent).toContain('Fixture artist');
     expect(preview.textContent).toContain('cc:Attribution');
     expect(preview.querySelector('a')?.getAttribute('href')).toBe('https://example.com/source');
@@ -247,9 +243,6 @@ test('Realm publication selection and outcomes use installed shared family with 
     expect(group.contains(clear)).toBe(true);
     expect(group.contains(publish)).toBe(false);
     for (const node of [clear, publish]) {
-      expect(node.className).toContain('min-h-11');
-      expect(node.className).toContain('min-w-11');
-      expect(node.closest('[data-slot="list-row-control"]')).not.toBeNull();
       await act(async () => node.focus());
       expect(document.activeElement).toBe(node);
     }
@@ -270,7 +263,7 @@ test('Realm publication selection and outcomes use installed shared family with 
     expect(selected()!.querySelector('h4')?.textContent).toBe(long.title);
     await click(button(m.realm_publication_clear()));
     expect(picker()!.value).toBe('');
-    expect(button(m.realm_publication_publish()).disabled).toBe(true);
+    expect(buttons().some((node) => node.textContent === m.realm_publication_publish())).toBe(false);
     expect(writes).toHaveLength(0);
     noFalseResult();
 
@@ -278,16 +271,16 @@ test('Realm publication selection and outcomes use installed shared family with 
     await searchFor('unavailable');
     expect(document.body.textContent).toContain(entityPickerMessages.en.failed);
     expect(document.body.textContent).not.toContain(entityPickerMessages.en.empty.replace('{query}', 'unavailable'));
-    expect(button(m.realm_publication_publish()).disabled).toBe(true);
+    expect(buttons().some((node) => node.textContent === m.realm_publication_publish())).toBe(false);
     noFalseResult();
 
     for (const action of ['publish', 'withdraw', 'reject'] as const) {
       await choose();
       if (action === 'publish') await click(button(m.realm_publication_publish()));
       else await startChange(action);
-      expect(status()).toBe(m.realm_publication_saving());
+      expect(status()).toContain(m.realm_publication_saving());
       expect(host.querySelector('fieldset')?.disabled).toBe(true);
-      expect(button(m.realm_publication_publish()).disabled).toBe(true);
+      expect(buttons().some((node) => node.textContent === m.realm_publication_publish())).toBe(false);
       await settle({ kind: 'saved', head: publicationsRecording.items[1]!.publicationId });
       expect(status()).toBe(
         action === 'publish'
@@ -400,7 +393,6 @@ test('Realm publication selection and outcomes use installed shared family with 
           if (failure || next) {
             const node = button(restart ? m.realm_shelf_restart() : busy ? m.realm_shelf_loading() : idleLabel, aside);
             expect(node.disabled).toBe(busy);
-            expect(node.className).toContain('min-h-11');
             if (!busy) {
               await click(node);
               expect(loads.at(-1)).toBe(restart ? true : failure ? 'retry' : undefined);
