@@ -6,6 +6,7 @@ type AuthJwksConfig = {
     audience: string;
     jwksUrl: string;
     fetch?: (url: string | URL, init?: RequestInit) => Promise<Response>;
+    deviceStatusFetch?: (request: Request) => Promise<Response>;
 };
 export declare const MEMBERSHIP_WORK_DEADLINE_MS = 30000;
 export type MembershipWorkConfig = {
@@ -15,8 +16,8 @@ export type MembershipWorkConfig = {
 };
 export declare function readMembershipRouteKey(env: Environment): Buffer;
 /**
- * Local stacks keep AUTH_JWKS_URL on the issuer origin. Native Auth is only the
- * loopback transport for that exact public document; other URLs are not forwarded.
+ * Local stacks keep AUTH_JWKS_URL on the issuer origin. Route the exact public
+ * document and the separate device status request through narrow loopback ports.
  * A different loopback port is not an allowed JWKS identity.
  */
 export declare function localJwksTransport(env: Environment, auth: AuthJwksConfig): AuthJwksConfig;

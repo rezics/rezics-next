@@ -1,7 +1,6 @@
 import { type EditorPreferences, type EditorPreferencePatch } from '@rezics/editor/preferences';
 import type { Pool, PoolClient } from 'pg';
 import type { Access, AccessContext, Actor } from '../request/access.ts';
-import { type LauncherPreferences } from './launcher-preferences.ts';
 import { type NotificationKind, type Notifications, type NotificationsPatch } from './notification-kinds.ts';
 export declare const SHELF_LAYOUTS: readonly ['grid', 'list', 'table'];
 export declare const SHELF_TABS: readonly ['in_progress', 'planned', 'completed', 'paused', 'dropped', 'all'];
@@ -57,7 +56,6 @@ export type AccountPreferences = {
     suitability: 'blur' | 'show';
     shelf: Shelf;
     editor: EditorPreferences;
-    launcher: LauncherPreferences;
     notifications: Notifications;
     version: number;
 };
@@ -128,7 +126,6 @@ export type PreferenceChange = {
     suitability?: 'blur' | 'show';
     shelf?: ShelfPatch | null;
     editor?: EditorPreferencePatch | null;
-    launcher?: LauncherPreferences | null;
     notifications?: NotificationsPatch | null;
 };
 /** In-memory catalogue projection. Edit and reset advice comes from the current update observation. */
@@ -176,7 +173,6 @@ export declare function createPreferenceCommands(config: {
         suitability: "blur" | "show";
         shelf: Shelf;
         editor: EditorPreferences;
-        launcher: LauncherPreferences;
         notifications: Notifications;
     }>>;
 };

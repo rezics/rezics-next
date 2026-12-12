@@ -127,7 +127,6 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.access.authentication-floor-advanced.v1': EventClassification;
     'com.rezics.access.authenticator-floor-advanced.v1': EventClassification;
     'com.rezics.access.website-session-floor-advanced.v1': EventClassification;
-    'com.rezics.access.device-session-floor-advanced.v1': EventClassification;
     'com.rezics.access.cleanup-continuation.recorded.v1': EventClassification;
     'com.rezics.access.cleanup-continuation.renewed.v1': EventClassification;
     'com.rezics.access.coordination-reserved.v1': EventClassification;
@@ -339,11 +338,32 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
         roles: readonly [];
     }>;
     'com.rezics.content.thread.created.v1': EventClassification;
+    'com.rezics.application-data.changed.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
     'com.rezics.definitions.activated.v1': Readonly<{
         kind: 'non-personal';
         roles: readonly [];
     }>;
     'com.rezics.definitions.published.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
+    'com.rezics.access.private-file.changed.v1': EventClassification;
+    'com.rezics.launcher.release.submitted.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
+    'com.rezics.launcher.release.revoked.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
+    'com.rezics.launcher.report.created.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
+    'com.rezics.launcher.report.resolved.v1': Readonly<{
         kind: 'non-personal';
         roles: readonly [];
     }>;
