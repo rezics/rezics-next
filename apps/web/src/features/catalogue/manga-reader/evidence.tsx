@@ -1,4 +1,3 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { Snak } from '../../pages/shared';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -23,14 +22,14 @@ export function MangaOccurrenceEvidence({
   definitions,
   propertyLabels,
   link: Link,
-  correctionLink: CorrectionLink,
+  subjectTitle,
 }: {
   row: MangaReaderRow;
   locale: string;
   definitions: Record<string, RelationDefinition>;
   propertyLabels?: MangaPropertyLabels | undefined;
   link: WorkReadingLink;
-  correctionLink: WorkReadingLink;
+  subjectTitle: ReturnType<typeof pageText>;
 }) {
   const reading = useWorkReading();
   const o = { locale: locale as never };
@@ -43,41 +42,27 @@ export function MangaOccurrenceEvidence({
       </p>
     );
   const related = mangaRelatedLabels(row.related);
+  // The assertion points to the current Subject on inverse rows and the disclosed part on forward rows.
+  const target = assertion.value.type === 'value' ? assertion.value.content : undefined;
+  let targetLabels = related;
+  if (typeof target === 'string' && !Object.hasOwn(related, target)) {
+    const name = row.direction === 'inverse' ? subjectTitle.text : row.label;
+    const language = row.direction === 'inverse' ? subjectTitle.lang : row.labelLanguage;
+    if (name) targetLabels = { [target]: { labels: { [language || locale]: name } } };
+  }
   const field = (id: string) => {
     const label = pageText(propertyLabels?.[id]?.labels, locale);
     return {
-      text: label.text || definitions[id]?.forwardLabel || definitions[id]?.label || id,
+      text: label.text || definitions[id]?.forwardLabel || definitions[id]?.label || m.subject_value_unlabelled({}, o),
       lang: label.lang,
     };
   };
   const value = (part: Snak) => reading.renderValue({ snak: part, related, locale, link: Link });
-  const directed =
-    row.direction === 'forward'
-      ? definitions[row.property]?.forwardLabel || definitions[row.property]?.label
-      : definitions[row.property]?.label;
   const relation = field(row.property);
   return (
     <div className="min-w-0 space-y-4 rounded-lg bg-muted/30 p-3 sm:p-4" data-slot="manga-occurrence-evidence">
-      <div className="min-w-0 space-y-1 border-b border-border pb-3">
-        <h4 className="font-semibold">{m.manga_reader_inspection_title({}, o)}</h4>
-        <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-          {m.manga_reader_inspection_scope({}, o)}
-        </p>
-      </div>
+      <h4 className="font-semibold">{m.manga_reader_inspection_title({}, o)}</h4>
       <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
-        <div className="min-w-0">
-          <dt className="font-medium [overflow-wrap:anywhere]">{m.manga_reader_selected_part({}, o)}</dt>
-          <dd lang={row.labelLanguage} className="min-w-0 [overflow-wrap:anywhere]">
-            {row.label || m.subject_value_unlabelled({}, o)}
-          </dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="font-medium [overflow-wrap:anywhere]">{m.manga_reader_direction({}, o)}</dt>
-          <dd className="min-w-0 [overflow-wrap:anywhere]">
-            {row.direction === 'forward' ? m.manga_reader_forward({}, o) : m.manga_reader_inverse({}, o)}
-            {directed ? ` · ${directed}` : ''}
-          </dd>
-        </div>
         <div className="min-w-0">
           <dt className="font-medium [overflow-wrap:anywhere]">{m.manga_reader_holder({}, o)}</dt>
           <dd lang={holder.language} className="min-w-0 [overflow-wrap:anywhere]">
@@ -88,41 +73,42 @@ export function MangaOccurrenceEvidence({
           <dt className="font-medium [overflow-wrap:anywhere]" lang={relation.lang}>
             {relation.text}
           </dt>
-          <dd className="min-w-0 [overflow-wrap:anywhere]">{value(assertion)}</dd>
+          <dd className="min-w-0 [overflow-wrap:anywhere]">
+            {reading.renderValue({ snak: assertion, related: targetLabels, locale, link: Link })}
+          </dd>
         </div>
       </dl>
-      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+      <p className="text-sm text-muted-foreground">
+        {row.direction === 'forward' ? m.manga_reader_forward({}, o) : m.manga_reader_inverse({}, o)}
+      </p>
+      {assertion.qualifiers.length > 0 && (
         <section className="min-w-0 space-y-2" aria-label={m.manga_reader_qualifiers({}, o)}>
           <h5 className="text-sm font-semibold [overflow-wrap:anywhere]">{m.manga_reader_qualifiers({}, o)}</h5>
-          {assertion.qualifiers.length ? (
-            <dl className="min-w-0 space-y-3 text-sm">
-              {assertion.qualifiers.map((part, index) => {
-                const label = field(part.property.id);
-                return (
-                  <div key={index} className="min-w-0">
-                    <dt className="font-medium [overflow-wrap:anywhere]" lang={label.lang}>
-                      {label.text}
-                    </dt>
-                    <dd className="min-w-0 [overflow-wrap:anywhere]">{value(part)}</dd>
-                  </div>
-                );
-              })}
-            </dl>
-          ) : (
-            <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-              {m.manga_reader_no_qualifiers({}, o)}
-            </p>
-          )}
+          <dl className="min-w-0 space-y-3 text-sm">
+            {assertion.qualifiers.map((part, index) => {
+              const label = field(part.property.id);
+              return (
+                <div key={index} className="min-w-0">
+                  <dt className="font-medium [overflow-wrap:anywhere]" lang={label.lang}>
+                    {label.text}
+                  </dt>
+                  <dd className="min-w-0 [overflow-wrap:anywhere]">{value(part)}</dd>
+                </div>
+              );
+            })}
+          </dl>
         </section>
+      )}
+      {assertion.references.length > 0 && (
         <section className="min-w-0 space-y-2" aria-label={m.sources_citations({}, o)}>
           <h5 className="text-sm font-semibold [overflow-wrap:anywhere]">{m.sources_citations({}, o)}</h5>
-          {assertion.references.length ? (
-            <ol className="min-w-0 divide-y divide-border">
-              {assertion.references.map((reference, index) => (
-                <li key={index} data-reference={reference.hash} className="min-w-0 py-3">
-                  <h6 className="text-sm font-medium [overflow-wrap:anywhere]">
-                    {m.manga_reader_reference_group({ number: index + 1 }, o)}
-                  </h6>
+          <ol className="min-w-0 divide-y divide-border">
+            {assertion.references.map((reference, index) => (
+              <li key={index} data-reference={reference.hash} className="min-w-0 py-3">
+                <h6 className="text-sm font-medium [overflow-wrap:anywhere]">
+                  {m.manga_reader_reference_group({ number: index + 1 }, o)}
+                </h6>
+                {reference.parts.length ? (
                   <dl className="min-w-0 space-y-2 text-sm">
                     {reference.parts.map((part, partIndex) => {
                       const label = field(part.property.id);
@@ -136,52 +122,18 @@ export function MangaOccurrenceEvidence({
                       );
                     })}
                   </dl>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-              {m.manga_reader_no_references({}, o)}
-            </p>
-          )}
+                ) : (
+                  <p className="text-sm">{m.value_reference_unavailable({}, o)}</p>
+                )}
+              </li>
+            ))}
+          </ol>
         </section>
-      </div>
-      <details className="min-w-0 text-sm">
-        <NativeDisclosureSummary className={`${action} max-w-full cursor-pointer [overflow-wrap:anywhere]`}>
-          {m.manga_reader_association({}, o)}
-        </NativeDisclosureSummary>
-        <dl className="mt-3 min-w-0 space-y-2 [overflow-wrap:anywhere]">
-          <div className="min-w-0">
-            <dt className="font-medium">{m.manga_reader_node({}, o)}</dt>
-            <dd className="min-w-0">{row.node}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="font-medium">{m.manga_reader_holder({}, o)}</dt>
-            <dd className="min-w-0">{holder.id}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="font-medium">{m.manga_reader_assertion({}, o)}</dt>
-            <dd className="min-w-0">{assertion.id}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="font-medium [overflow-wrap:anywhere]">{relation.text}</dt>
-            <dd className="min-w-0">{row.property}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="font-medium">{m.manga_reader_release({}, o)}</dt>
-            <dd className="min-w-0">
-              {assertion.rezics.release} · {assertion.rezics.revision}
-            </dd>
-          </div>
-        </dl>
-      </details>
+      )}
       <div className="min-w-0 space-y-2 border-t border-border pt-4">
-        <CorrectionLink
-          href={mangaCorrectionAddress(holder, locale)}
-          className={`${action} max-w-full [overflow-wrap:anywhere]`}
-        >
+        <Link href={mangaCorrectionAddress(holder, locale)} className={`${action} max-w-full [overflow-wrap:anywhere]`}>
           {m.correction_title({}, o)}
-        </CorrectionLink>
+        </Link>
       </div>
     </div>
   );

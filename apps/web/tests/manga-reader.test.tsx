@@ -5,9 +5,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createRoot } from 'react-dom/client';
 import { defaultReader } from '../src/subject/reader';
 import type { Subject } from '../src/subject/types';
-import { dateText } from '../src/features/pages/overview';
+import { renderedDocument } from './support/rendered-document';
+import { m } from '../src/paraglide/messages.js';
 import {
-  mangaReaderMeasures,
   mangaReaderPreferences,
   mangaReaderRetired,
   mangaReaderRows,
@@ -150,21 +150,27 @@ test('the composed Manga window separates volumes, generic parts and editions by
       reading: isolatedWorkReading,
     }),
   );
-  expect(html.indexOf('Volume 2')).toBeLessThan(html.indexOf('Volume 1'));
-  expect(html).toContain('Order: 2');
-  expect(html).toContain('Chapter 1: Harbour at Dawn');
-  expect(html).toContain('Editions');
-  expect(html).toContain(`/en/subjects/${volumeTwoId}/volume-2`);
-  expect(html).toContain(`/en/subjects/${chapterId}/chapter-1-harbour-at-dawn`);
-  expect(html).toContain(`/en/subjects/${editionId}/first-print`);
-  for (const statementId of ['statement-volume-2', 'statement-volume-1', 'statement-chapter-1', 'statement-edition'])
-    expect(html).toContain(`data-statement-id="${statementId}"`);
-  expect(html).toContain('exact 2');
-  expect(html).toContain('at least 3');
-  expect(html).toContain('Public relation counts describe catalogue facts');
-  expect(html).not.toContain('completed 2 chapters');
-  expect(dateText('2024-04', 'en')).toBe('April 2024');
-  expect(dateText(undefined, 'en')).toBeNull();
+  const doc = renderedDocument(html);
+  const volumes = doc.querySelector(`a[href^="/en/subjects/${volumeTwoId}/volume-2"]`)!.closest('section')!;
+  expect(
+    [...volumes.querySelectorAll('li[data-statement-id]')].map((row) => row.getAttribute('data-statement-id')),
+  ).toEqual(['statement-volume-2', 'statement-volume-1']);
+  expect(volumes.textContent).toContain('Order: 2');
+  expect(volumes.querySelector('h3')?.textContent).toBe('Volumes 2');
+  const chapters = doc
+    .querySelector(`a[href^="/en/subjects/${chapterId}/chapter-1-harbour-at-dawn"]`)!
+    .closest('section')!;
+  expect(chapters.querySelector('h3')?.textContent).toBe('Chapters 3+');
+  expect(
+    doc.querySelector(`a[href^="/en/subjects/${editionId}/first-print"]`)!.closest('section')!.querySelector('h3')
+      ?.textContent,
+  ).toBe('Edition');
+  // Both parts windows enter the same full view without carrying a preview cursor.
+  for (const view of ['contents', 'editions']) {
+    expect(
+      doc.querySelectorAll(`a[href="/en/subjects/${seriesId}/the-harbour-atlas/${view}#manga-reader"]`),
+    ).toHaveLength(1);
+  }
 });
 
 test('an exact volume retains its disclosed parent and edition identities without a guessed parent', () => {
@@ -241,7 +247,6 @@ test('unsupported, withheld, failed, empty and continued windows stay distinct a
   const admitted = window('bounded', 'schema:isPartOf', 'inverse', rows, { count: { value: 20, relation: 'exact' } });
   expect(statuses([admitted])).toBe('populated');
   expect(mangaReaderRows([admitted], definitions, 'en', defaultReader)).toHaveLength(20);
-  expect(mangaReaderMeasures([window('unknown-count', 'schema:isPartOf', 'inverse', rows)], definitions)).toEqual([]);
   expect(statuses([window('oversize', 'schema:isPartOf', 'inverse', [...rows, ordinary])])).toBe('unavailable');
   expect(
     mangaReaderRows(
@@ -433,14 +438,13 @@ test('one selected occurrence keeps its original inverse holder, qualifiers and 
     );
     expect(buttons.map((button) => button.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false']);
     const evidence = host.querySelector('[data-slot="manga-occurrence-evidence"]')!;
-    expect(evidence.textContent).toContain('Inverse to this subject');
-    expect(evidence.textContent).toContain('Original holderRepeated volume');
+    expect(evidence.textContent).toContain(m.manga_reader_inverse({}, { locale: 'en' }));
+    expect(evidence.querySelector('dd')?.textContent).toBe('Repeated volume');
+    expect(evidence.querySelector(`a[href^="/en/subjects/${seriesId}/"]`)?.textContent).toBe('The Harbour Atlas');
     expect(evidence.querySelectorAll('[data-reference]')).toHaveLength(2);
     expect(evidence.querySelector('[data-reference="source-a"]')?.textContent).toContain('Same group detail');
     expect(evidence.querySelector('[data-reference="source-a"]')?.textContent).not.toContain('Second citation');
-    const correction = [...evidence.querySelectorAll('a')].find(
-      (anchor) => anchor.textContent === 'Propose correction',
-    )!;
+    const correction = evidence.querySelector<HTMLAnchorElement>('a[href*="/relation-edit"]')!;
     const correctionUrl = new URL(correction.href);
     expect(correctionUrl.pathname).toBe(`/en/subjects/${volumeOneId}/repeated-volume/relation-edit`);
     const origin = new URL(correctionUrl.searchParams.get('via')!, 'https://rezics.test');
@@ -521,7 +525,30 @@ test('withheld assertions, malformed evidence and full-assertion spoiler admissi
       ],
     },
   };
-  expect(mangaReaderRows(native([spoiler]), definitions, 'en', defaultReader)).toEqual([]);
+  const concealed = renderedDocument(
+    renderToStaticMarkup(
+      createElement(MangaReader, {
+        subject: mangaSubject(seriesId, 'schema:ComicSeries', 'The Harbour Atlas'),
+        locale: 'en',
+        view: 'contents',
+        windows: [
+          window('parts', 'schema:isPartOf', 'inverse', [spoiler], {
+            count: { value: 1, relation: 'exact' },
+            next: 'native:following',
+          }),
+        ],
+        definitions,
+        reader: defaultReader,
+        observation: observation({ view: 'contents' }),
+        recoveryHref: `/en/subjects/${seriesId}/the-harbour-atlas/contents#manga-reader`,
+        reading: isolatedWorkReading,
+      }),
+    ),
+  );
+  expect(concealed.querySelector('h3')?.textContent).toBe('Volumes');
+  expect(concealed.querySelector('li')).toBeNull();
+  const next = concealed.querySelector('a[href*="cursor="]')!.getAttribute('href')!;
+  expect(new URL(next, 'https://rezics.invalid').searchParams.get('cursor')).toBe('native:following');
   expect(
     mangaReaderRows(native([spoiler]), definitions, 'en', { ...defaultReader, spoilerLevel: 2 })[0]?.assertion,
   ).toBe(spoiler.assertion);
