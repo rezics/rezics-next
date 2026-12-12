@@ -4,7 +4,7 @@ import { withBoundedIndependentReads, withBoundedReadOnlyTransaction, withQueryA
 import { taggedDataBytes } from '../database/statement-bytes.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { observeListIdentityMappingsInSnapshot } from '../semantic/identity-adapters/identity-epoch-read.ts';
-import { beginTerminalSubjectPopulation } from '../semantic/public-filter-terminal-population.ts';
+import { beginTerminalBookPopulation } from '../semantic/public-filter-terminal-population.ts';
 import type { LeafOptions } from '../semantic/scope-leaf-evidence.ts';
 import { admitCanonicalKeyset } from './canonical-keyset-admit.ts';
 import { subjectConsumer } from './consumer-name.ts';
@@ -40,6 +40,13 @@ export type CompleteBookWindow = (Window & { work: WorkReceipt }) | { work: Work
 
 function unavailable(): never {
   throw new SearchOperationError('semantic_not_ready');
+}
+
+// Each original can occupy a separate home. Charge an original cut, privacy
+// head and Subject point per key, two changed-home probes, then one cut, owner,
+// head, log, command, event, Subject and writer for the single eligible home.
+function populationPoints(keys: number) {
+  return keys * 3 + 2 + 8;
 }
 
 // START and FINAL each admit a single population observation and one three-read
@@ -194,21 +201,25 @@ export async function readZoneBookWindow(
     const opening = await withBoundedIndependentReads(pool, deadline, async () => {
       const cut = await snapshot(start);
       if (!cut) return;
-      start.charge({ identityMetadataRows: 64 });
-      const finish = await beginTerminalSubjectPopulation(pool, {
-        target,
-        incarnation,
-        digest: releaseDigest,
-        routeDigest: createHash('sha256').update(options.routeKey).digest('hex'),
-        dependencies: [
-          ...publicFilterCaptureDependencies({ sort: 'name', text: undefined }, filter.leaves),
-          { kind: 'field', field: 'id' },
-          { kind: 'field', field: 'name_sort' },
-          { kind: 'field', field: 'labels' },
-        ],
-        purpose: 'search',
-        deadline,
-      });
+      start.charge({ identityMetadataRows: 64, nativePoints: populationPoints(cut.ids.length) });
+      const finish = await beginTerminalBookPopulation(
+        pool,
+        {
+          target,
+          incarnation,
+          digest: releaseDigest,
+          routeDigest: createHash('sha256').update(options.routeKey).digest('hex'),
+          dependencies: [
+            ...publicFilterCaptureDependencies({ sort: 'name', text: undefined }, filter.leaves),
+            { kind: 'field', field: 'id' },
+            { kind: 'field', field: 'name_sort' },
+            { kind: 'field', field: 'labels' },
+          ],
+          purpose: 'search',
+          deadline,
+        },
+        cut.ids,
+      );
       if (!finish) return unavailable();
       return { ...cut, finish };
     });
@@ -257,7 +268,7 @@ export async function readZoneBookWindow(
           await withBoundedIndependentReads(pool, deadline, async () => {
             const current = await snapshot(final);
             if (current?.basis !== opening.basis) return unavailable();
-            final.charge({ identityMetadataRows: 64, nativePoints: opening.ids.length });
+            final.charge({ identityMetadataRows: 64, nativePoints: populationPoints(opening.ids.length) });
             if (!(await opening.finish(opening.ids))) return unavailable();
           });
         });

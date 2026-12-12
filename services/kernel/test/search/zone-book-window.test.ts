@@ -32,7 +32,8 @@ const pool = {
               },
             ],
           };
-        if (statement.name === 'semantic_terminal_population_v1') return { rows: [{ generation: '1' }], rowCount: 1 };
+        if (statement.name === 'semantic_terminal_book_population_v1')
+          return { rows: [{ generation: '1' }], rowCount: 1 };
       }
       return { rows: [] };
     },
