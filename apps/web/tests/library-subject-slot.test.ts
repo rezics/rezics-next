@@ -1,16 +1,12 @@
 import { libraryBrowserSuite } from './support/library-browser.ts';
 import { afterAll, expect, test as bunTest } from 'bun:test';
-import { createHash, randomUUID } from 'node:crypto';
-import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
+import { randomUUID } from 'node:crypto';
+import { sessionCookieName as session, websiteIssuer } from './support/website-issuer.ts';
 import type { Locator, Page } from 'playwright';
 import fixtures from '../src/kernel/fixtures.json';
 import { createFakeKernelFetch } from '../src/kernel/fake.ts';
 
 const timeout = 300_000;
-const clientId = 'rezics-website';
-const session = '__Host-rezics_session';
-const login = '__Host-rezics_login';
-const resource = 'https://api.rezics.test';
 const scopes = ['openid'];
 const subject = fixtures.subjects[0]!;
 const subjectId = subject.id;
@@ -19,17 +15,7 @@ const shelfId = '0192f3a0-6c1e-7b2a-9d4e-000000000101';
 const fullShelfId = '0192f3a0-6c1e-7b2a-9d4e-000000000102';
 const publicShelfId = '0192f3a0-6c1e-7b2a-9d4e-000000000103';
 
-const clientKeys = await generateKeyPair('ES256', { extractable: true });
-const clientJwk = { ...(await exportJWK(clientKeys.privateKey)), alg: 'ES256', kid: 'website-1' };
-const issuerKeys = await generateKeyPair('ES256', { extractable: true });
-const issuerJwk = { ...(await exportJWK(issuerKeys.publicKey)), alg: 'ES256', kid: 'issuer-1', use: 'sig' };
-
-type Grant = { challenge: string; nonce: string; redirectUri: string; scope: string; sub: string; expiresIn: number };
-type Family = { sub: string; current: string; expiresIn: number; revoked: boolean };
-const codes = new Map<string, Grant>();
-const families = new Map<string, Family>();
-const assertions = new Set<string>();
-let counter = 0;
+const website = await websiteIssuer(scopes);
 let libraryEntry: {
   subjectId: string;
   state: string;
@@ -89,100 +75,7 @@ const fake = Bun.serve({
     const url = new URL(request.url);
     if (url.pathname === '/v1/platform/exposure')
       return json({ admitted: ['personal_library', 'library_entry.delete', 'reading_progress', 'collections'] });
-    const issuer = `${url.origin}/auth`;
-    const tokenEndpoint = `${issuer}/token`;
-    const client = async (form: URLSearchParams) => {
-      if (form.get('client_assertion_type') !== 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer') return false;
-      try {
-        const { payload, protectedHeader } = await jwtVerify(form.get('client_assertion') ?? '', clientKeys.publicKey, {
-          issuer: clientId,
-          subject: clientId,
-          audience: issuer,
-          algorithms: ['ES256'],
-          maxTokenAge: '120s',
-        });
-        if (
-          protectedHeader.kid !== clientJwk.kid ||
-          payload.aud !== issuer ||
-          !payload.jti ||
-          assertions.has(payload.jti) ||
-          !payload.exp ||
-          !payload.iat ||
-          payload.exp - payload.iat > 120
-        )
-          return false;
-        assertions.add(payload.jti);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    const issue = async (family: Family, nonce?: string) => {
-      counter += 1;
-      const access = `access-${counter}`;
-      const refresh = `refresh-${counter}`;
-      family.current = refresh;
-      families.set(refresh, family);
-      const body: Record<string, unknown> = {
-        access_token: access,
-        token_type: 'Bearer',
-        expires_in: family.expiresIn,
-        refresh_token: refresh,
-        scope: ['openid', 'offline_access', ...scopes].join(' '),
-      };
-      if (nonce !== undefined) {
-        body.id_token = await new SignJWT({ nonce })
-          .setProtectedHeader({ alg: 'ES256', kid: 'issuer-1' })
-          .setIssuer(issuer)
-          .setSubject(family.sub)
-          .setAudience(clientId)
-          .setIssuedAt()
-          .setExpirationTime('5m')
-          .sign(issuerKeys.privateKey);
-      }
-      return json(body);
-    };
-    if (url.pathname === '/auth/.well-known/openid-configuration')
-      return json({
-        issuer,
-        authorization_endpoint: `${issuer}/authorize`,
-        token_endpoint: tokenEndpoint,
-        jwks_uri: `${issuer}/jwks`,
-        revocation_endpoint: `${issuer}/revoke`,
-        end_session_endpoint: `${issuer}/end-session`,
-        response_types_supported: ['code'],
-        code_challenge_methods_supported: ['S256'],
-        id_token_signing_alg_values_supported: ['ES256'],
-        token_endpoint_auth_methods_supported: ['private_key_jwt'],
-        token_endpoint_auth_signing_alg_values_supported: ['ES256'],
-      });
-    if (url.pathname === '/auth/jwks') return json({ keys: [issuerJwk] });
-    if (url.pathname === '/auth/token' && request.method === 'POST') {
-      const form = new URLSearchParams(await request.text());
-      if (!(await client(form))) return json({ error: 'invalid_client' }, 401);
-      if (form.get('grant_type') === 'authorization_code') {
-        const code = form.get('code') ?? '';
-        const grant = codes.get(code);
-        codes.delete(code);
-        if (
-          !grant ||
-          form.get('redirect_uri') !== grant.redirectUri ||
-          createHash('sha256')
-            .update(form.get('code_verifier') ?? '')
-            .digest('base64url') !== grant.challenge
-        )
-          return json({ error: 'invalid_grant' }, 400);
-        return issue({ sub: grant.sub, current: '', expiresIn: grant.expiresIn, revoked: false }, grant.nonce);
-      }
-      if (form.get('grant_type') === 'refresh_token') {
-        const family = families.get(form.get('refresh_token') ?? '');
-        if (!family || family.revoked || family.current !== form.get('refresh_token'))
-          return json({ error: 'invalid_grant' }, 400);
-        return issue(family);
-      }
-      return json({ error: 'unsupported_grant_type' }, 400);
-    }
-    if (url.pathname === '/auth/revoke' && request.method === 'POST') return new Response(null, { status: 200 });
+    if (url.pathname.startsWith('/auth/')) return website.handle(request, url);
     if (!url.pathname.startsWith('/v1/')) return new Response(null, { status: 404 });
     const body =
       request.method === 'GET' || request.method === 'DELETE'
@@ -320,42 +213,14 @@ const fake = Bun.serve({
   },
 });
 
-const { test, site, withBrowserContext, closeContext, cleanupSuite } = libraryBrowserSuite(bunTest, fake, {
-  WEBSITE_CLIENT_ID: clientId,
-  WEBSITE_CLIENT_KEY: JSON.stringify(clientJwk),
-  API_RESOURCE: resource,
-  WEBSITE_SCOPES: scopes.join(' '),
-});
-const cookieValue = (response: Response, name: string) =>
-  response.headers
-    .getSetCookie()
-    .find((line) => line.startsWith(`${name}=`))
-    ?.split(';')[0]
-    ?.slice(name.length + 1);
-async function signIn(returnTo = `/en/subjects/${subjectId}`) {
-  const origin = await site();
-  const start = await fetch(`${origin}/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`, { redirect: 'manual' });
-  const location = new URL(start.headers.get('location')!);
-  const params = location.searchParams;
-  const code = `code-${randomUUID()}`;
-  codes.set(code, {
-    challenge: params.get('code_challenge')!,
-    nonce: params.get('nonce')!,
-    redirectUri: params.get('redirect_uri')!,
-    scope: params.get('scope')!,
-    sub: 'alice',
-    expiresIn: 3600,
-  });
-  const loginCookie = cookieValue(start, login);
-  const answer = await fetch(`${params.get('redirect_uri')}?code=${code}&state=${params.get('state')}`, {
-    redirect: 'manual',
-    headers: loginCookie ? { cookie: `${login}=${loginCookie}` } : {},
-  });
-  expect([302, 303]).toContain(answer.status);
-  return cookieValue(answer, session)!;
-}
+const { test, site, withBrowserContext, closeContext, cleanupSuite } = libraryBrowserSuite(
+  bunTest,
+  fake,
+  website.clientEnv,
+);
+
 async function open(path: string, signedIn = true): Promise<{ page: Page; origin: string }> {
-  const sessionCookie = signedIn ? await signIn(path) : undefined;
+  const sessionCookie = signedIn ? (await website.signIn(await site(), path)).session : undefined;
   const origin = await site();
   const { value } = await withBrowserContext(
     {
