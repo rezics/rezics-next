@@ -77,6 +77,11 @@ The nearest-first parent path wraps within the phone measure; indentation never 
 Decision: Collapse affects only supplied descendants reachable within eight admitted links; deeper rows stay visible
 with exact continuation links, and all branches start expanded regardless of votes, blocked status or inferred totals.
 
+When at least one readable reply branch has children, the page offers two actions. Collapse nested replies
+replaces individual folds with one fold per outermost readable reply branch, leaving the opening and reply
+roots visible. It skips cyclic paths and never stacks folds to extend the eight-link limit. Expand all replies
+clears every local fold. Both actions keep focus on the control and preserve the return path.
+
 Following a supplied parent reveals its local collapsed ancestors, focuses the actual post destination and retains up
 to eight return points. Return reveals the origin and restores focus to its original link when still mounted, otherwise
 to its post. Local navigation replaces only the fragment, retaining the current opaque cursor and mounted composers.

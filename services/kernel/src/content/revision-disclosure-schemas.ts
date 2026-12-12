@@ -14,6 +14,22 @@ export function RevisionDisclosureCatalogueIdSchema() {
   return memoizedValue(RevisionDisclosureCatalogueIdSchema, () => HostedIdSchema);
 }
 
+export function RevisionDisclosureQuerySchema() {
+  return memoizedValue(RevisionDisclosureQuerySchema, () => {
+    const { threadId, revisionId, sha256 } = RevisionDisclosureTargetSchema().properties;
+    return t.Object({ catalogueId: RevisionDisclosureCatalogueIdSchema(), threadId, revisionId, sha256 }, closed);
+  });
+}
+
+export function RevisionDisclosureStatusSchema() {
+  return memoizedValue(RevisionDisclosureStatusSchema, () =>
+    t.Union([
+      t.Object({ state: t.Literal('issued'), disclosureId: HostedIdSchema, catalogueId: HostedIdSchema }, closed),
+      t.Object({ state: t.Literal('none'), catalogueId: HostedIdSchema }, closed),
+    ]),
+  );
+}
+
 /**
  * Issue names the intended Book and the exact private opening. Membership, draft
  * bytes and privileged access controls are not request fields.

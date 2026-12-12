@@ -10,19 +10,24 @@ import {
   DialogTrigger,
 } from '@rezics/ui/shadcn/dialog';
 import { QueryClientContext } from '@tanstack/react-query';
-import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { subjectPublicationHref } from '../features/pages/subject-community-navigation';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { readerSessionSource, useReaderVisit } from '../reader/lifetime/index';
 import { subjectViewHref } from '../subject/subject-href';
 import { searchContentSubjects } from './content-subject-search';
+import { publicationReturnForPlace } from './publication-return';
+import { isPublicationScopeId } from './publication-scope';
 
-export function DiscussionQuestionEntry({ placeId }: { placeId: string }) {
-  return <QuestionDialog key={placeId} placeId={placeId} />;
+type QuestionEntryProps = { placeId: string; returnTo?: string };
+
+export function DiscussionQuestionEntry(props: QuestionEntryProps) {
+  return <QuestionDialog key={JSON.stringify([props.placeId, props.returnTo])} {...props} />;
 }
 
-function QuestionDialog({ placeId }: { placeId: string }) {
+function QuestionDialog(props: QuestionEntryProps) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -31,12 +36,16 @@ function QuestionDialog({ placeId }: { placeId: string }) {
       >
         {m.thread_discussion_question_entry()}
       </DialogTrigger>
-      {open && <QuestionLookup placeId={placeId} setOpen={setOpen} />}
+      {open && <QuestionLookup {...props} setOpen={setOpen} />}
     </Dialog>
   );
 }
 
-function QuestionLookup({ placeId, setOpen }: { placeId: string; setOpen: (open: boolean) => void }) {
+function QuestionLookup({
+  placeId,
+  returnTo,
+  setOpen,
+}: QuestionEntryProps & { setOpen: (open: boolean) => void }) {
   const locale = getLocale();
   const visit = useReaderVisit(placeId, locale, getLocale);
   const session = readerSessionSource(useContext(QueryClientContext));
@@ -56,13 +65,25 @@ function QuestionLookup({ placeId, setOpen }: { placeId: string; setOpen: (open:
   const available = viewer?.state === 'signed-out' || (viewer?.state === 'signed-in' && viewer.subject);
   const global = placeId === PAGE_GLOBAL_CONTEXT;
   const subject = selection[0];
+  const originHref = publicationReturnForPlace(returnTo, placeId, locale);
+  const askHref =
+    subject && isPublicationScopeId(subject.id) && originHref
+      ? subjectPublicationHref({ locale, subjectId: subject.id, placeId, kind: 'question', returnTo: originHref })
+      : undefined;
+  function guard(event: MouseEvent<HTMLAnchorElement>) {
+    if (!current()) event.preventDefault();
+  }
+  const actionClass = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
   const href =
     subject &&
     subjectViewHref(
       { id: subject.id, label: subject.title },
       locale,
       'questions',
-      global ? '' : new URLSearchParams({ realm: placeId }).toString(),
+      new URLSearchParams({
+        ...(!global ? { realm: placeId } : {}),
+        ...(originHref ? { placeReturn: originHref } : {}),
+      }).toString(),
     );
 
   return (
@@ -94,15 +115,28 @@ function QuestionLookup({ placeId, setOpen }: { placeId: string; setOpen: (open:
             }}
           />
           {href && (
-            <a
-              className={buttonVariants({ className: 'justify-self-end pointer-coarse:min-h-11' })}
-              href={href}
-              onClick={(event) => {
-                if (!current()) event.preventDefault();
-              }}
-            >
-              {m.thread_discussion_question_view()}
-            </a>
+            <div className="flex flex-wrap justify-end gap-2">
+              <a
+                className={buttonVariants({ variant: askHref ? 'outline' : 'default', className: actionClass })}
+                href={href}
+                onClick={guard}
+                onAuxClick={guard}
+                onContextMenu={guard}
+              >
+                {m.thread_discussion_question_view()}
+              </a>
+              {askHref ? (
+                <a
+                  className={buttonVariants({ className: actionClass })}
+                  href={askHref}
+                  onClick={guard}
+                  onAuxClick={guard}
+                  onContextMenu={guard}
+                >
+                  {m.subject_question_ask()}
+                </a>
+              ) : null}
+            </div>
           )}
         </>
       ) : (

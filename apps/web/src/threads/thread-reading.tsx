@@ -856,6 +856,15 @@ export function ThreadReading({
               <ThreadPageNavigation
                 thread={{ id: thread.id, title: displayTitle }}
                 reader={signedInViewer}
+                tailOwner={
+                  client &&
+                  page.composed &&
+                  thread.availability === 'available' &&
+                  thread.firstPost.availability === 'available' &&
+                  (session === 'signed-in' || session === 'signed-out')
+                    ? JSON.stringify([thread.id, signedInViewer, pageCallbackRevision, sessionRevision, location.href])
+                    : undefined
+                }
                 cursor={continuation}
                 post={
                   linkedPost && !page.linkedPostUnavailable && branches.byId.get(linkedPost)?.readable
