@@ -402,6 +402,9 @@ side of a saved comparison in the same transfer panel. Selecting a source change
 publication. The panel identifies the document and revision before the owner requests export or reviews a copy.
 The selection survives closing history. Losing that source requires an explicit choice to use the current saved
 version. Pending and uncertain copies lock the source and keep the original retry available on uncertainty.
+After acknowledgement the owner can retry reading the exact copy without sending the command again. If that
+read fails, the source stays locked until the read succeeds or the owner explicitly gives up opening the copy.
+Giving up releases the receipt and leaves the created document in its destination notebook.
 
 Export captures the native canonical JSON
 response unchanged, keeps bytes and a revocable download URL only in this visit, and distinguishes another local

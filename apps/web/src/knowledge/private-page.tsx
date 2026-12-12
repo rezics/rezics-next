@@ -768,7 +768,8 @@ function PrivateKnowledgeEditor({
   const commandInFlight = useRef(false);
   const [publicationBusy, setPublicationBusy] = useState(false);
   const [transferState, setTransferState] = useState<PrivateTransferState>('unavailable');
-  const transferLocked = transferState === 'busy' || transferState === 'command';
+  const transferPending = transferState === 'command' || transferState === 'readback';
+  const transferLocked = transferState === 'busy' || transferPending;
   const [transferSelection, setTransferSelection] = useState<
     Pick<KnowledgeHistoryRevision, 'revisionId' | 'title'> | 'lost' | null
   >(null);
@@ -1626,10 +1627,10 @@ function PrivateKnowledgeEditor({
     revisionReceipt,
     unresolved,
     pending,
-    transferState === 'command',
+    transferPending,
   ]);
   const commandUnresolved =
-    unresolved || pending || lifecycle.unresolved || lifecycle.pending || transferState === 'command';
+    unresolved || pending || lifecycle.unresolved || lifecycle.pending || transferPending;
   useAuthoringDeparture(
     createDirty || resumeDirty || commandUnresolved,
     commandUnresolved,

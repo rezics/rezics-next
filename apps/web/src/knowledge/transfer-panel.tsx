@@ -13,7 +13,7 @@ import {
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start leading-snug [overflow-wrap:anywhere]';
 
-export type PrivateTransferState = 'retired' | 'unavailable' | 'ready' | 'busy' | 'command';
+export type PrivateTransferState = 'retired' | 'unavailable' | 'ready' | 'busy' | 'command' | 'readback';
 
 /** The caller keys this entry by its complete reading lifetime, including source, session and locale. */
 export function KnowledgeTransferEntry({
@@ -57,27 +57,26 @@ export function KnowledgeTransferEntry({
     action();
   };
   const options = { locale: locale as never };
-  const locked = ['preparing', 'pending', 'uncertain', 'readback', 'copied'].includes(snapshot.copyState);
+  const locked = ['preparing', 'pending', 'uncertain', 'readback', 'copied', 'dismissed'].includes(snapshot.copyState);
   const busy =
     snapshot.navigationState === 'preparing' ||
     snapshot.copyState === 'preparing' ||
     snapshot.copyState === 'pending' ||
     snapshot.copyState === 'readback';
-  const command = ['pending', 'uncertain', 'readback'].includes(snapshot.copyState);
+  const command = snapshot.copyState === 'pending' || snapshot.copyState === 'uncertain';
+  const awaitingReadback = !!snapshot.receipt && snapshot.copyState !== 'copied';
   const exporting = snapshot.exportState === 'preparing';
-  const privateState: PrivateTransferState =
-    blocked || (!canExport && !canCopy)
-      ? 'unavailable'
-      : snapshot.retired
-        ? 'retired'
-        : command
-          ? 'command'
-          : busy || exporting
-            ? 'busy'
-            : 'ready';
+  function privateState(): PrivateTransferState {
+    if (blocked || (!canExport && !canCopy)) return 'unavailable';
+    if (snapshot.retired) return 'retired';
+    if (command) return 'command';
+    if (awaitingReadback) return 'readback';
+    return busy || exporting ? 'busy' : 'ready';
+  }
+  const state = privateState();
   useLayoutEffect(() => {
-    onPrivateStateChange?.(privateState);
-  }, [onPrivateStateChange, privateState]);
+    onPrivateStateChange?.(state);
+  }, [onPrivateStateChange, state]);
   const page = snapshot.page;
   const parent = snapshot.parents.at(-1);
   const scopePage =
@@ -193,7 +192,7 @@ export function KnowledgeTransferEntry({
               type="button"
               variant="outline"
               className={control}
-              disabled={exporting || (source.representation === 'authoring' && command)}
+              disabled={exporting || (source.representation === 'authoring' && (command || awaitingReadback))}
               onClick={() => void visit.exportFresh()}
             >
               {m.knowledge_transfer_export({}, options)}
@@ -462,17 +461,38 @@ export function KnowledgeTransferEntry({
                     </a>
                   </div>
                 ) : null}
+                {snapshot.copyState === 'dismissed' ? (
+                  <p role="status">{m.knowledge_transfer_readback_dismissed({}, options)}</p>
+                ) : null}
                 {snapshot.receipt && snapshot.copyState === 'unavailable' ? (
                   <div className="space-y-3 border-t border-border pt-4">
-                    <p role="status">{m.knowledge_unavailable({}, options)}</p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className={control}
-                      onClick={(event) => destinationAction(event, () => void visit.readCopied())}
-                    >
-                      {m.knowledge_private_retry({}, options)}
-                    </Button>
+                    <p role="status">
+                      {source.representation === 'authoring'
+                        ? m.knowledge_transfer_readback_failed({}, options)
+                        : m.knowledge_unavailable({}, options)}
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className={control}
+                        onClick={(event) => destinationAction(event, () => void visit.readCopied())}
+                      >
+                        {source.representation === 'authoring'
+                          ? m.knowledge_transfer_readback_retry({}, options)
+                          : m.knowledge_private_retry({}, options)}
+                      </Button>
+                      {source.representation === 'authoring' ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className={control}
+                          onClick={(event) => destinationAction(event, () => visit.dismissReadback())}
+                        >
+                          {m.knowledge_transfer_readback_dismiss({}, options)}
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
                 ) : null}
               </>
