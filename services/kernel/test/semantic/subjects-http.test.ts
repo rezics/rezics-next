@@ -8,7 +8,7 @@ import { composeSubjectReadingApplication } from '../../src/composition/semantic
 import { startRelays } from '../../src/events/relays.ts';
 import { Admission } from '../../src/http/admission.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { ProblemError } from '../../src/http/problem.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { createRealAccess } from './real-access.ts';
@@ -1239,7 +1239,7 @@ test('a malformed, missing or unreadable subject is the same 404', async () => {
 });
 
 test('the kernel contract documents both subject operations with their actions and problems', () => {
-  const paths = openApiDocument(kernel).paths;
+  const paths = committedOpenApi().paths;
   const created = paths['/v1/subjects']!.post!;
   expect(created).toMatchObject({
     operationId: 'subject.create',
