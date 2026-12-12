@@ -1,488 +1,477 @@
-// Seeded Realm question-management walk for the six personas on the mounted product. Run as the command of
-// `dev-stack.ts walk` inside a worker check, so the check owns the stack, its startup and its cleanup.
-// Every step records its own result; a failed step does not stop the rest, so one run shows each defect.
-// Credentials and bearer tokens never leave this process.
-import type { BrowserContext, Page } from 'playwright';
+// Run inside dev-stack.ts walk. The host provisions the developer and owns native services.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { createKernelClient, type KernelClient, type QuestionManagementPage } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { chromium, type Browser, type Page } from 'playwright';
+import { walkStackAdmitted } from '../../../scripts/stack-run.ts';
+import { startSeededWalkFrontends, walkStackPorts } from '../../../scripts/walk-stack.ts';
+import { walkWebsiteIdentity } from './walk-website.ts';
+import { registerWalkReader, signInWalkReader } from './walk-website-browser.ts';
 
 const root = resolve(import.meta.dir, '../../..');
-// Playwright is installed under apps/web; resolve it from there.
-const { chromium } = await import(Bun.resolveSync('playwright', resolve(root, 'apps/web/package.json')));
+const env = process.env;
+if (!walkStackAdmitted(env, root)) throw new Error('Question management requires an admitted walk stack');
 
+const ports = walkStackPorts(Number(env.REZICS_WALK_STACK_SLOT));
+function origin(service: 'web' | 'issuer' | 'kernel' | 'native') {
+  const address = `http://127.0.0.1:${ports[service]}`;
+  if (env[`REZICS_LOCAL_STACK_${service.toUpperCase()}_ORIGIN`] !== address)
+    throw new Error('Question management needs the assigned walk origins');
+  return address;
+}
+const stack = { web: origin('web'), issuer: origin('issuer'), kernel: origin('kernel'), native: origin('native') };
 const outDir = resolve(root, '.temp/walk-run/question-management');
 const shots = resolve(outDir, 'screens');
-mkdirSync(shots, { recursive: true });
-const resultsFile = resolve(outDir, 'results.json');
+mkdirSync(shots, { recursive: true, mode: 0o700 });
 
-const env = process.env;
-const web = env.REZICS_LOCAL_STACK_WEB_ORIGIN!;
-const issuer = env.REZICS_LOCAL_STACK_ISSUER_ORIGIN!;
-const kernel = env.REZICS_LOCAL_STACK_KERNEL_ORIGIN!;
 const stamp = Date.now().toString(36);
-
-type Result = { step: string; ok: boolean; detail?: unknown };
+const label = `Walk clarity ${stamp}`;
+const caption = `Walk caption ${stamp}`;
+const meaning = 'Judge the clarity of the walk fixture independently of enjoyment.';
+const privateLabel = `Private clarity ${stamp}`;
+type Result = {
+  step: string;
+  ok: boolean;
+  detail?: string | { realmId: string; questionId: string | null; steps: number };
+};
 const results: Result[] = [];
-function record(step: string, ok: boolean, detail?: unknown): void {
-  results.push({ step, ok, detail });
-  console.log(
-    new Date().toISOString(),
-    ok ? 'PASS' : 'FAIL',
-    step,
-    detail === undefined ? '' : JSON.stringify(detail).slice(0, 500),
-  );
-  writeFileSync(resultsFile, JSON.stringify(results, null, 2));
+
+function record(result: Result) {
+  results.push(result);
+  console.log(result.ok ? 'PASS' : 'FAIL', result.step, result.detail ?? '');
+  if (!result.ok) process.exitCode = 1;
+  writeFileSync(resolve(outDir, 'results.json'), JSON.stringify(results, null, 2), { mode: 0o600 });
 }
-/** Stage marker for the check log: each named stage appears once, in order, before its steps. */
-function stage(name: string): void {
+
+function stage(name: string) {
   console.log(new Date().toISOString(), 'STAGE', name);
 }
-async function attempt<T>(
-  step: string,
-  run: () => Promise<T>,
-  passed: (value: T) => boolean = () => true,
-): Promise<T | undefined> {
+
+class WalkFailure extends Error {}
+function check(value: unknown, detail: string): asserts value {
+  if (!value) throw new WalkFailure(detail);
+}
+
+// Never copy raw errors, HTTP bodies or authorization URLs into the log or receipt.
+async function step<T>(name: string, run: () => Promise<T>): Promise<T | undefined> {
   try {
     const value = await run();
-    const ok = passed(value);
-    record(step, ok, ok ? undefined : value);
+    record({ step: name, ok: true });
     return value;
   } catch (error) {
-    record(step, false, String(error).slice(0, 500));
-    return undefined;
+    const detail = error instanceof WalkFailure ? error.message : 'Could not complete this step';
+    record({ step: name, ok: false, detail });
   }
 }
 
-async function shot(page: Page, name: string): Promise<void> {
-  await page.screenshot({ path: resolve(shots, `${name}.png`), fullPage: true });
-}
-/** Web pages are ready when the root hydrates; Auth pages carry no hydration marker, so their form is the readiness. */
-async function webReady(page: Page): Promise<void> {
-  await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
-}
-async function pageText(page: Page): Promise<string> {
-  return (
-    await page
-      .locator('body')
-      .innerText({ timeout: 10_000 })
-      .catch(() => '')
-  ).slice(0, 1200);
+function accepted<T>(reply: { status: number; data: T }, status = 200): NonNullable<T> {
+  check(reply.status === status && reply.data != null, `Expected HTTP ${status}, received ${reply.status}`);
+  return reply.data;
 }
 
-/** Ordinary sign-up through the Auth pages. The control list is recorded so a failed run shows what the page offers. */
-async function signUp(context: BrowserContext, email: string, password: string, name: string): Promise<string> {
-  const page = await context.newPage();
-  let reached: string | undefined;
-  for (const path of ['/auth/sign-up', '/auth/signup', '/auth/register']) {
-    const response = await page.goto(`${web}${path}`, { waitUntil: 'domcontentloaded' }).catch(() => null);
-    if (response && response.status() < 400) {
-      reached = path;
-      break;
-    }
-  }
-  if (!reached) throw new Error('no sign-up page answered under /auth/sign-up, /auth/signup or /auth/register');
-  const controls = await page.evaluate(() =>
-    [...document.querySelectorAll('input, button')].map((node) => {
-      const input = node as HTMLInputElement;
-      return `${node.tagName}|${input.name || ''}|${input.type || ''}|${(node.textContent || '').trim().slice(0, 40)}`;
-    }),
+function refused(reply: { status: number; error: { value: unknown } | null }, status: number, code: string) {
+  const problem = reply.error?.value;
+  check(
+    reply.status === status && problem && typeof problem === 'object' && 'code' in problem && problem.code === code,
+    `Expected HTTP ${status} ${code}, received HTTP ${reply.status}`,
   );
-  const nameField = page.locator('input[name="name"]');
-  await page.locator('input[name="email"]').waitFor({ state: 'visible', timeout: 60_000 });
-  if ((await nameField.count()) > 0) await nameField.first().fill(name);
-  await page.locator('input[name="email"]').fill(email);
-  await page.locator('input[name="password"]').first().fill(password);
-  const confirm = page.locator('input[name="confirmPassword"], input[name="password_confirmation"]');
-  if ((await confirm.count()) > 0) await confirm.first().fill(password);
-  const submitted = page
-    .waitForResponse((response) => new URL(response.url()).pathname.includes('sign-up'), { timeout: 60_000 })
-    .catch(() => null);
-  await page
-    .getByRole('button', { name: /sign up|create account|register/i })
-    .first()
-    .click();
-  await submitted;
-  await page.waitForTimeout(3_000);
-  await page.close();
-  return controls.join(' ; ').slice(0, 1500);
 }
 
-async function signIn(context: BrowserContext, email: string, password: string): Promise<Page> {
-  const page = await context.newPage();
-  await page.goto(`${web}/auth/sign-in?return_to=${encodeURIComponent('/en/')}`, { waitUntil: 'domcontentloaded' });
-  await page
-    .getByLabel(/email/i)
-    .waitFor({ state: 'visible', timeout: 60_000 })
-    .catch(async (error) => {
-      record('sign-in form not visible', false, {
-        url: page.url(),
-        title: await page.title().catch(() => ''),
-        error: String(error).slice(0, 200),
-      });
-      throw error;
-    });
-  await page.getByLabel(/email/i).fill(email);
-  await page.locator('input[name="password"]').fill(password);
-  const callback = page.waitForResponse(
-    (response) => {
-      const url = new URL(response.url());
-      return url.origin === web && url.pathname === '/auth/callback';
-    },
-    { timeout: 60_000 },
+const command = () => ({ headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } });
+type Account = { email: string; password: string };
+type Reader = { accountId: string; client: KernelClient };
+
+async function identity(account: Account): Promise<Reader> {
+  const { accountId, bearer } = await walkWebsiteIdentity(stack, account);
+  return { accountId, client: createKernelClient(stack.kernel, { headers: { authorization: `Bearer ${bearer}` } }) };
+}
+
+function management(client: KernelClient, realmId: string, selectedQuestionId?: string) {
+  return client
+    .realms({ realmId })
+    ['rating-questions'].management.get({ query: selectedQuestionId ? { selectedQuestionId } : {} });
+}
+
+async function inspect(reader: Reader, realmId: string, questionId: string) {
+  const page: QuestionManagementPage = accepted(await management(reader.client, realmId, questionId));
+  check(
+    page.viewer.accountId === reader.accountId &&
+      page.realmId === realmId &&
+      page.selected?.question.id === questionId &&
+      page.selected.question.realmId === realmId,
+    'Unexpected viewer, Realm or selected definition',
   );
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await callback;
-  await page.waitForURL((url) => url.origin === web && !url.pathname.startsWith('/auth/'), { timeout: 60_000 });
-  await webReady(page);
+  const { question, actions } = page.selected;
+  const active = page.directory.ratingQuestions.find((item) => item.id === questionId);
+  check(
+    isDeepStrictEqual(active, question.lifecycle.state === 'active' ? question : undefined),
+    'The directory and selected definition disagree',
+  );
+  return { question, actions, create: page.actions.create };
+}
+
+async function createRealm(manager: Reader, visibility: 'public' | 'protected') {
+  const { realm } = accepted(
+    await manager.client.realms.post(
+      { title: `Walk ${visibility} Realm ${stamp}`, visibility, contextId: PAGE_GLOBAL_CONTEXT },
+      command(),
+    ),
+    201,
+  );
+  check(realm.realmId && realm.visibility === visibility, 'Unexpected Realm creation receipt');
+  return realm.realmId;
+}
+
+const path = (realmId: string, questionId?: string) =>
+  `/en/realms/${realmId}/questions${questionId ? `?selectedQuestionId=${questionId}` : ''}`;
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const shot = (page: Page, name: string) => page.screenshot({ path: resolve(shots, `${name}.png`), fullPage: true });
+
+async function visit(page: Page, destination: string) {
+  const response = await page.goto(stack.web + destination, { waitUntil: 'domcontentloaded' });
+  check(response?.status() === 200 && page.url() === stack.web + destination, 'Expected the signed-in question page');
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+}
+
+async function noEditing(page: Page) {
+  for (const name of ['Create definition', 'Change caption', 'Retire question', 'Restore question'])
+    check((await button(page, name).count()) === 0, 'Management action visible to a reader');
+}
+
+async function newPage(browser: Browser) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  page.setDefaultNavigationTimeout(120_000);
+  page.setDefaultTimeout(60_000);
   return page;
 }
 
-async function bearer(context: BrowserContext): Promise<string> {
-  const cookie = (await context.cookies(issuer)).map((entry) => `${entry.name}=${entry.value}`).join('; ');
-  const response = await fetch(`${issuer}/token`, {
-    method: 'POST',
-    headers: { origin: issuer, 'content-type': 'application/json', cookie },
-    body: '{}',
+async function register(browser: Browser, role: 'member' | 'other', destination: string, existing: Set<string>) {
+  const handle = `${role}_${stamp}`;
+  const account = { handle, email: `${handle}@example.test`, password: crypto.randomUUID() };
+  const accountId = await step(`${role}: ordinary sign-up through the Auth pages`, async () => {
+    const page = await newPage(browser);
+    try {
+      const id = await registerWalkReader(page, stack, account);
+      check(id && !existing.has(id), 'Expected a distinct new account');
+      existing.add(id);
+      return id;
+    } finally {
+      await page.close();
+    }
   });
-  if (!response.ok) throw new Error(`token request failed: ${response.status}`);
-  return ((await response.json()) as { access_token: string }).access_token;
+  if (!accountId) return;
+  const reader = await step(`${role}: independent Website grant matches registration`, async () => {
+    const reader = await identity(account);
+    check(reader.accountId === accountId, 'Website and registration accounts differ');
+    return reader;
+  });
+  const page = await step(`${role}: sign in through the Auth pages`, async () => {
+    const page = await newPage(browser);
+    await signInWalkReader(page, stack, account, destination);
+    check(page.url() === stack.web + destination, 'Wrong question destination after sign-in');
+    return page;
+  });
+  return { reader, page };
 }
 
-function subjectOf(token: string): string {
-  return (JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString()) as { sub: string }).sub;
-}
+async function manage(page: Page, manager: Reader, realmId: string) {
+  await step('manager: create definition through the mounted page', async () => {
+    await button(page, 'Create definition').click();
+    const form = page.getByRole('region', { name: 'Create definition', exact: true });
+    await form.getByLabel('Fixed meaning', { exact: true }).fill(meaning);
+    await form.getByLabel('Rating question', { exact: true }).fill(label);
+    await button(page, 'Review definition').click();
+    await button(page, 'Confirm creation').click();
+    await page.getByRole('heading', { name: label, exact: true }).waitFor();
+    await shot(page, 'manager-01-created');
+  });
 
-async function api(
-  path: string,
-  options: { token?: string | undefined; method?: string | undefined; body?: unknown } = {},
-): Promise<{ status: number; body: any }> {
-  const headers: Record<string, string> = { origin: web };
-  if (options.token) headers.authorization = `Bearer ${options.token}`;
-  if (options.body !== undefined) headers['content-type'] = 'application/json';
-  if (options.method && options.method !== 'GET') headers['idempotency-key'] = crypto.randomUUID();
-  const init: RequestInit = {
-    method: options.method ?? 'GET',
-    headers,
-  };
-  if (options.body !== undefined) init.body = JSON.stringify(options.body);
-  const response = await fetch(`${kernel}${path}`, init);
-  const text = await response.text();
-  let body: unknown = text;
-  try {
-    body = text ? JSON.parse(text) : null;
-  } catch {
-    // Keep raw text for diagnosis.
+  const question = await step('manager: independent readback of the created question', async () => {
+    const id = new URL(page.url()).searchParams.get('selectedQuestionId');
+    check(id, 'Creation did not select a definition');
+    const { question, create } = await inspect(manager, realmId, id);
+    check(
+      create && question.label === label && question.meaning === meaning && question.canonicalLabel === label,
+      'Unexpected question definition',
+    );
+    check(
+      question.revision === 1 &&
+        question.labelRevision === 1 &&
+        question.lifecycle.revision === 1 &&
+        question.lifecycle.state === 'active',
+      'Unexpected initial revisions',
+    );
+    return question;
+  });
+  if (!question) return;
+  const questionId = question.id;
+  const target = manager.client['rating-questions']({ questionId });
+  await step('manager: caption revision through the native command', async () => {
+    const result = accepted(
+      await target.label.put({ expectedLabelRevision: question.labelRevision, label: caption }, command()),
+    );
+    check(
+      result.questionId === questionId && result.labelRevision === 2 && result.label === caption,
+      'Wrong caption receipt',
+    );
+  });
+  await step('manager: caption history lists both revisions', async () => {
+    const history = accepted(await target.labels.get({ query: { limit: 20 } }));
+    const expected = [label, caption];
+    check(
+      history.next === null &&
+        history.labels.length === expected.length &&
+        history.labels.every(
+          (item, i) => item.questionId === questionId && item.labelRevision === i + 1 && item.label === expected[i],
+        ),
+      'Caption history does not retain both revisions',
+    );
+  });
+  await step('manager: current readback shows the new caption', async () => {
+    const { question: current, actions } = await inspect(manager, realmId, questionId);
+    check(
+      isDeepStrictEqual(current, { ...question, label: caption, labelRevision: 2 }) &&
+        actions.caption?.expectedLabelRevision === 2 &&
+        actions.lifecycle?.expectedLifecycleRevision === question.lifecycle.revision,
+      'Caption changed the definition or lifecycle',
+    );
+  });
+
+  async function transition(action: '$retire' | '$restore', expectedLifecycleRevision: number) {
+    const result = accepted(await target[action].post({ expectedLifecycleRevision }, command()));
+    const state = action === '$retire' ? 'retired' : 'active';
+    check(
+      result.questionId === questionId &&
+        result.lifecycle.state === state &&
+        result.lifecycle.revision === expectedLifecycleRevision + 1,
+      'Wrong lifecycle receipt',
+    );
+    return result.lifecycle;
   }
-  return { status: response.status, body };
-}
-
-async function eventually<T>(read: () => Promise<T>, done: (value: T) => boolean, label: string): Promise<T> {
-  let value = await read();
-  for (let turn = 0; turn < 60 && !done(value); turn++) {
-    await Bun.sleep(1000);
-    value = await read();
+  const retired = await step('manager: retire through the native command', () =>
+    transition('$retire', question.lifecycle.revision),
+  );
+  if (retired) {
+    await step('manager: retired question stays inspectable outside the directory', async () => {
+      const { question, actions } = await inspect(manager, realmId, questionId);
+      check(
+        isDeepStrictEqual(question.lifecycle, retired) &&
+          actions.lifecycle?.expectedLifecycleRevision === retired.revision,
+        'Retired definition or restore revision is inconsistent',
+      );
+    });
+    await step('manager: restore through the native command', () => transition('$restore', retired.revision));
   }
-  if (!done(value)) throw new Error(`${label}: not reached; last=${JSON.stringify(value).slice(0, 600)}`);
-  return value;
+  return questionId;
 }
 
-// Persona provisioning: the developer persona carries the platform governance role the Realm owner needs.
-stage('persona');
-const persona = Bun.spawn([process.execPath, 'services/auth/scripts/dev-stack.ts', 'persona'], {
-  cwd: root,
-  env,
-  stdin: 'ignore',
-  stdout: 'inherit',
-  stderr: 'inherit',
-});
-if ((await persona.exited) !== 0) throw new Error('dev-stack persona failed');
-const keys = JSON.parse(readFileSync(resolve(root, '.temp/local-stack/keys.json'), 'utf8')) as {
-  password: string;
-  bootstrapPassword?: string;
-};
-const developerPassword = keys.bootstrapPassword ?? keys.password;
-const memberPassword = `Walk-${stamp}-member-Pass1`;
-const otherPassword = `Walk-${stamp}-other-Pass1`;
-record('persona: developer provisioned', true);
-
-const browser = await chromium.launch();
-try {
+async function walk(browser: Browser) {
+  stage('persona');
+  const account = await step('persona: stack developer provisioned', async () => {
+    const { password } = JSON.parse(readFileSync(resolve(root, '.temp/local-stack/keys.json'), 'utf8')) as {
+      password: string;
+    };
+    check(typeof password === 'string' && password, 'Missing stack developer password');
+    return { email: 'developer@rezics.test', password };
+  });
+  if (!account) return;
   stage('manager');
-  const managerContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const managerPage = await attempt('manager: sign in through the mounted Auth pages', () =>
-    signIn(managerContext, 'developer@rezics.test', developerPassword),
+  const manager = await step('manager: independent Website grant', () => identity(account));
+  if (!manager) return;
+  const realmId = await step('manager: create public Realm', () => createRealm(manager, 'public'));
+  if (!realmId) return;
+  const managerPage = await newPage(browser);
+  await step('manager: sign in through the mounted Auth pages', () =>
+    signInWalkReader(managerPage, stack, account, path(realmId)),
   );
-  const managerToken = await attempt('manager: Kernel bearer from the session', () => bearer(managerContext));
-  const contexts = await attempt(
-    'manager: readable Context list',
-    () => api('/v1/contexts?limit=20', { token: managerToken }),
-    (r) => r.status === 200,
-  );
-  const contextId: string | undefined = contexts?.body?.items?.[0]?.id ?? contexts?.body?.contexts?.[0]?.id;
+  const questionId = await manage(managerPage, manager, realmId);
+  const destination = path(realmId, questionId);
 
-  const realm = contextId
-    ? await attempt(
-        'manager: create public Realm',
-        () =>
-          api('/v1/realms', {
-            token: managerToken,
-            method: 'POST',
-            body: { title: `Walk Realm ${stamp}`, visibility: 'public', contextId },
-          }),
-        (r) => r.status === 201,
-      )
-    : undefined;
-  const realmId: string | undefined = realm?.body?.realm?.realmId;
-  if (!realmId) throw new Error('no Realm created; later steps need one');
-
-  const label = `Walk clarity ${stamp}`;
-  await attempt(
-    'manager: create definition through the mounted page',
-    async () => {
-      if (!managerPage) throw new Error('manager page unavailable');
-      await managerPage.goto(`${web}/en/realms/${realmId}/questions`, { waitUntil: 'domcontentloaded' });
-      await webReady(managerPage);
-      await managerPage.getByRole('button', { name: 'Create definition', exact: true }).click();
-      const form = managerPage.locator('form').first();
-      await form
-        .getByLabel('Immutable meaning')
-        .fill('Judge the clarity of the walk fixture independently of enjoyment.');
-      await form.getByLabel('Rating question', { exact: true }).fill(label);
-      await managerPage.getByRole('button', { name: 'Review definition', exact: true }).click();
-      await managerPage.getByRole('button', { name: 'Confirm creation', exact: true }).click();
-      await managerPage.getByText(label, { exact: true }).first().waitFor({ state: 'visible', timeout: 60_000 });
-      await shot(managerPage, 'manager-01-created');
-      return true;
-    },
-    (ok) => ok === true,
-  );
-
-  const created = await attempt('manager: independent readback of the created question', () =>
-    eventually(
-      () => api(`/v1/realms/${realmId}/rating-questions/management`, { token: managerToken }),
-      (v) => v.status === 200 && v.body.directory.ratingQuestions.some((q: any) => q.label === label),
-      'management readback',
-    ),
-  );
-  const question = created?.body?.directory?.ratingQuestions?.find((q: any) => q.label === label);
-  const questionId: string | undefined = question?.id;
-  const captionLabel = `Walk caption ${stamp}`;
-  if (questionId) {
-    await attempt(
-      'manager: caption revision through the native command',
-      () =>
-        api(`/v1/rating-questions/${questionId}/label`, {
-          token: managerToken,
-          method: 'PUT',
-          body: { expectedLabelRevision: question.labelRevision, label: captionLabel },
-        }),
-      (r) => r.status === 200 && r.body?.labelRevision === question.labelRevision + 1,
-    );
-    await attempt(
-      'manager: caption history lists both revisions',
-      () => api(`/v1/rating-questions/${questionId}/labels?limit=20`, { token: managerToken }),
-      (r) => r.status === 200 && Array.isArray(r.body?.labels) && r.body.labels.length >= 2,
-    );
-    await attempt('manager: current readback shows the new caption', () =>
-      eventually(
-        () => api(`/v1/realms/${realmId}/rating-questions/management`, { token: managerToken }),
-        (v) =>
-          v.status === 200 &&
-          v.body.directory.ratingQuestions.some((q: any) => q.id === questionId && q.label === captionLabel),
-        'caption readback',
+  // A public Realm admits readers without management powers. Concealment needs a protected definition.
+  const hidden = await step('manager: publish a protected definition', async () => {
+    const id = await createRealm(manager, 'protected');
+    const question = accepted(
+      await manager.client.realms({ realmId: id })['rating-questions'].post(
+        { label: privateLabel, meaning, grain: 'release', scale: { min: 0, max: 20, displayStep: 1 } },
+        command(),
       ),
+      201,
     );
-    await attempt(
-      'manager: retire through the native command',
-      () =>
-        api(`/v1/rating-questions/${questionId}/$retire`, {
-          token: managerToken,
-          method: 'POST',
-          body: { expectedLifecycleRevision: question.lifecycle.revision },
-        }),
-      (r) => r.status === 200 && r.body?.lifecycle?.state === 'retired',
-    );
-    await attempt(
-      'manager: restore through the native command',
-      () =>
-        api(`/v1/rating-questions/${questionId}/$restore`, {
-          token: managerToken,
-          method: 'POST',
-          body: { expectedLifecycleRevision: question.lifecycle.revision + 1 },
-        }),
-      (r) => r.status === 200 && r.body?.lifecycle?.state === 'active',
-    );
-  }
+    check(question.id && question.realmId === id && question.label === privateLabel, 'Wrong protected definition');
+    return { realmId: id, questionId: question.id };
+  });
 
   stage('anonymous');
-  const anonymousContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const anonymous = await anonymousContext.newPage();
-  await attempt(
-    'anonymous: management read is refused by the Kernel',
-    () => api(`/v1/realms/${realmId}/rating-questions/management`),
-    (r) => r.status === 401,
-  );
-  await attempt(
-    'anonymous: mounted page shows no management controls',
-    async () => {
-      await anonymous.goto(`${web}/en/realms/${realmId}/questions`, { waitUntil: 'domcontentloaded' });
-      await webReady(anonymous);
-      await shot(anonymous, 'anonymous-01-page');
-      const text = await pageText(anonymous);
-      return {
-        hasCreate: text.includes('Create definition'),
-        hasLabel: text.includes(label),
-        text: text.slice(0, 400),
-      };
-    },
-    (v) => v.hasCreate === false && v.hasLabel === false,
-  );
-  await anonymousContext.close();
+  await step('anonymous: management read requires authentication', async () => {
+    refused(await management(createKernelClient(stack.kernel), realmId), 401, 'authentication_required');
+  });
+  await step('anonymous: mounted page requires sign-in and keeps the return destination', async () => {
+    const page = await newPage(browser);
+    try {
+      const [redirect] = await Promise.all([
+        page.waitForRequest((request) => {
+          const url = new URL(request.url());
+          return url.origin === stack.web && url.pathname === '/auth/sign-in';
+        }),
+        page.goto(stack.web + destination, { waitUntil: 'domcontentloaded' }),
+      ]);
+      check(new URL(redirect.url()).searchParams.get('return_to') === destination, 'Incorrect sign-in return');
+      await button(page, 'Sign in').waitFor();
+      check(new URL(page.url()).origin === stack.issuer, 'Expected the Auth sign-in page');
+      await noEditing(page);
+      for (const text of [label, caption])
+        check(!(await page.getByText(text, { exact: true }).count()), 'Question disclosed during sign-in');
+      await shot(page, 'anonymous-01-page');
+    } finally {
+      await page.close();
+    }
+  });
 
   stage('member and other account');
-  const memberEmail = `member-${stamp}@rezics.test`;
-  const otherEmail = `other-${stamp}@rezics.test`;
-  await attempt('member: ordinary sign-up through the Auth pages', async () => {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    try {
-      return { controls: await signUp(context, memberEmail, memberPassword, `Member ${stamp}`) };
-    } finally {
-      await context.close();
-    }
-  });
-  await attempt('other: ordinary sign-up through the Auth pages', async () => {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    try {
-      return { controls: await signUp(context, otherEmail, otherPassword, `Other ${stamp}`) };
-    } finally {
-      await context.close();
-    }
-  });
-
-  const memberContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const memberPage = await attempt('member: sign in through the Auth pages', () =>
-    signIn(memberContext, memberEmail, memberPassword),
-  );
-  const memberToken = await attempt('member: Kernel bearer', () => bearer(memberContext));
-  const memberId = memberToken ? subjectOf(memberToken) : undefined;
-
-  const otherContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const otherPage = await attempt('other: sign in through the Auth pages', () =>
-    signIn(otherContext, otherEmail, otherPassword),
-  );
-  const otherToken = await attempt('other: Kernel bearer', () => bearer(otherContext));
-  const otherId = otherToken ? subjectOf(otherToken) : undefined;
-
+  const accounts = new Set([manager.accountId]);
+  const member = await register(browser, 'member', destination, accounts);
+  const privatePath = hidden ? path(hidden.realmId, hidden.questionId) : destination;
+  const other = await register(browser, 'other', privatePath, accounts);
+  const memberPage = member?.page;
+  const memberReader = member?.reader;
+  const outsider = other?.reader;
   stage('independent and banned member');
-  if (memberToken) {
-    await attempt(
-      'member: management read is refused before join',
-      () => api(`/v1/realms/${realmId}/rating-questions/management`, { token: memberToken }),
-      (r) => r.status === 401 || r.status === 403 || r.status === 404,
-    );
+  if (memberPage && questionId) {
+    await step('member: public inspection before joining offers no editing', async () => {
+      await memberPage.getByRole('heading', { name: caption, exact: true }).waitFor();
+      await noEditing(memberPage);
+    });
   }
-  if (otherToken) {
-    await attempt(
-      'other: management read is refused without membership',
-      () => api(`/v1/realms/${realmId}/rating-questions/management`, { token: otherToken }),
-      (r) => r.status === 401 || r.status === 403 || r.status === 404,
-    );
-    await attempt(
-      'other: mounted page shows no management controls',
-      async () => {
-        if (!otherPage) throw new Error('other page unavailable');
-        await otherPage.goto(`${web}/en/realms/${realmId}/questions`, { waitUntil: 'domcontentloaded' });
-        await webReady(otherPage);
-        await shot(otherPage, 'other-01-page');
-        const text = await pageText(otherPage);
-        return {
-          hasCreate: text.includes('Create definition'),
-          hasLabel: text.includes(label),
-          text: text.slice(0, 400),
-        };
-      },
-      (v) => v.hasCreate === false && v.hasLabel === false,
-    );
+  if (hidden) {
+    for (const [role, reader] of [
+      ['member', memberReader],
+      ['other', outsider],
+    ] as const) {
+      if (!reader) continue;
+      await step(`${role}: protected definition is concealed without membership`, async () => {
+        refused(await management(reader.client, hidden.realmId, hidden.questionId), 404, 'not_found');
+      });
+    }
+    const page = other?.page;
+    if (page) {
+      await step('other: mounted page conceals the protected definition and actions', async () => {
+        await button(page, 'Retry questions').waitFor();
+        await noEditing(page);
+        check(!(await page.getByText(privateLabel, { exact: true }).count()), 'Protected caption disclosed');
+        await shot(page, 'other-01-page');
+      });
+    }
   }
-  if (memberToken) {
-    await attempt(
-      'member: join the public Realm',
-      () => api(`/v1/realms/${realmId}/membership`, { token: memberToken, method: 'POST', body: {} }),
-      (r) => r.status === 202 || r.status === 200,
-    );
-    await attempt('member: membership readable after join', () =>
-      eventually(
-        () => api(`/v1/realms/${realmId}/members?limit=50`, { token: managerToken }),
-        (v) => v.status === 200 && JSON.stringify(v.body).includes(memberId ?? '!'),
-        'member readback',
-      ),
-    );
-    await attempt(
-      'member: management read still refused for a non-manager',
-      () => api(`/v1/realms/${realmId}/rating-questions/management`, { token: memberToken }),
-      (r) => r.status === 403 || r.status === 404,
-    );
-  }
-  if (memberId) {
-    await attempt(
-      'manager: ban the member in the Realm',
-      () =>
-        api(`/v1/realms/${realmId}/bans/${memberId}`, {
-          token: managerToken,
-          method: 'PUT',
-          body: { reason: 'walk fixture' },
-        }),
-      (r) => r.status === 200 || r.status === 204,
-    );
-    await attempt(
-      'member: join is refused after the ban',
-      () => api(`/v1/realms/${realmId}/membership`, { token: memberToken, method: 'POST', body: {} }),
-      (r) => r.status >= 400,
-    );
+
+  if (memberReader) {
+    const { accountId, client } = memberReader;
+    const realm = client.realms({ realmId });
+    await step('member: join the public Realm', async () => {
+      const joined = accepted(await realm.membership.post({}, command()), 202);
+      check(joined.workflowId, 'Missing join workflow');
+    });
+    await step('member: manager observes the exact membership after join', async () => {
+      const members = manager.client.realms({ realmId }).members;
+      const deadline = Date.now() + 60_000;
+      do {
+        const roster = accepted(await members.get({ query: { accountId } }));
+        if (
+          roster.state === 'ready' &&
+          roster.selected?.accountId === accountId &&
+          roster.selected.membership === 'member'
+        )
+          return;
+        await Bun.sleep(1000);
+      } while (Date.now() < deadline);
+      throw new WalkFailure('Membership did not settle');
+    });
+    if (questionId) {
+      await step('member: inspect the public definition without permission to edit', async () => {
+        const { question, actions, create } = await inspect(memberReader, realmId, questionId);
+        check(
+          create === null && actions.caption === null && actions.lifecycle === null && question.label === caption,
+          'Unexpected member advice or caption',
+        );
+        refused(
+          await client['rating-questions']({ questionId }).label.put(
+            { expectedLabelRevision: question.labelRevision, label: 'Unauthorized change' },
+            command(),
+          ),
+          403,
+          'forbidden',
+        );
+      });
+    }
+    await step('manager: ban the member in the Realm', async () => {
+      const { ban } = accepted(
+        await manager.client.realms({ realmId }).bans({ accountId }).put({ reason: 'Walk fixture' }, command()),
+      );
+      check(ban.realmId === realmId && ban.accountId === accountId, 'Ban receipt does not match the member');
+    });
+    await step('member: join is refused after the ban', async () => {
+      refused(await realm.membership.post({}, command()), 403, 'forbidden');
+    });
   }
 
   stage('suspended account');
-  if (otherId) {
-    await attempt(
-      'manager: suspend the other account',
-      () =>
-        api(`/v1/accounts/${otherId}/$suspend`, {
-          token: managerToken,
-          method: 'POST',
-          body: { key: crypto.randomUUID(), reason: 'walk fixture' },
-        }),
-      (r) => r.status >= 200 && r.status < 300,
-    );
-    await attempt(
-      'other: suspended bearer is refused by the Kernel',
-      () => api(`/v1/realms/${realmId}/rating-questions/management`, { token: otherToken }),
-      (r) => r.status === 401 || r.status === 403,
-    );
+  if (outsider) {
+    const { accountId, client } = outsider;
+    await step('other: the current bearer reads the public directory without manager access', async () => {
+      const page = accepted(await management(client, realmId));
+      check(page.viewer.accountId === accountId && page.actions.create === null, 'Unexpected outsider access');
+    });
+    await step('manager: suspend the other account', async () => {
+      const { suspension } = accepted(
+        await manager.client.accounts({ accountId }).$suspend.post({ reason: 'Walk fixture' }, command()),
+      );
+      check(
+        suspension.accountId === accountId && suspension.state === 'suspended' && suspension.receiptId,
+        'Suspension receipt does not match the account',
+      );
+    });
+    await step('other: suspension invalidates the same bearer', async () => {
+      refused(await management(client, realmId), 401, 'invalid_credentials');
+    });
   }
 
   stage('review pages');
-  if (memberPage) {
-    await memberPage
-      .goto(`${web}/en/realms/${realmId}/questions`, { waitUntil: 'domcontentloaded' })
-      .catch(() => undefined);
-    await shot(memberPage, 'member-01-page').catch(() => undefined);
+  if (memberPage && questionId) {
+    await step('member: public reading survives the ban without editing', async () => {
+      await visit(memberPage, destination);
+      await memberPage.getByRole('heading', { name: caption, exact: true }).waitFor();
+      await noEditing(memberPage);
+      await shot(memberPage, 'member-01-page');
+    });
   }
-  await managerPage
-    ?.goto(`${web}/en/realms/${realmId}/questions`, { waitUntil: 'domcontentloaded' })
-    .catch(() => undefined);
-  await managerPage
-    ?.screenshot({ path: resolve(shots, 'manager-02-final.png'), fullPage: true })
-    .catch(() => undefined);
-  record('journey: finished', true, { realmId, questionId: questionId ?? null, steps: results.length });
-} finally {
-  for (const context of browser.contexts()) await context.close().catch(() => undefined);
-  await browser.close();
-  stage('closed');
+  if (questionId) {
+    await step('manager: restored definition is active with the corrected caption', async () => {
+      await visit(managerPage, destination);
+      await managerPage.getByRole('heading', { name: caption, exact: true }).waitFor();
+      await button(managerPage, 'Retire question').waitFor();
+      const history = managerPage.getByRole('region', { name: 'Caption history', exact: true });
+      await history.getByText(label, { exact: true }).waitFor();
+      await history.getByText(caption, { exact: true }).waitFor();
+      await shot(managerPage, 'manager-02-final');
+    });
+  }
+  record({
+    step: 'journey: finished',
+    ok: results.every((result) => result.ok),
+    detail: { realmId, questionId: questionId ?? null, steps: results.length },
+  });
 }
 
-// A failed step fails the walk: the check reports pass only when every recorded step passed.
-const failedSteps = results.filter((result) => !result.ok).map((result) => result.step);
-if (failedSteps.length > 0) {
-  console.log('walk failed steps:', failedSteps.join(' | '));
-  process.exitCode = 1;
+const frontends = await startSeededWalkFrontends(root, stack);
+try {
+  const browser = await chromium.launch();
+  try {
+    await walk(browser);
+  } finally {
+    await browser.close();
+  }
+} finally {
+  await frontends.stop();
+  stage('closed');
 }
