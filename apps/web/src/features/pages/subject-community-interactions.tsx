@@ -34,6 +34,7 @@ export function SubjectCommunityInteractions({
   refreshAdvice,
   verification,
   review = false,
+  details,
   compact = false,
   children,
 }: {
@@ -50,6 +51,7 @@ export function SubjectCommunityInteractions({
   refreshAdvice?: ThreadWatchProps['refreshAdvice'];
   verification?: VerificationConfig;
   review?: boolean;
+  details?: ReactNode;
   compact?: boolean;
   children(actions: ReactNode, menu: ReactNode): ReactNode;
 }) {
@@ -179,6 +181,7 @@ export function SubjectCommunityInteractions({
       origin={lifetime}
       reader={actionReader}
       watch={cardWatch}
+      details={details}
       {...(showOverflow && verification ? { verification } : {})}
     />
   );

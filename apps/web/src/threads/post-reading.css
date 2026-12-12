@@ -49,6 +49,54 @@
   justify-self: center;
 }
 
+/* The thread column sets the measure. Keep the title, author, prose and actions on one edge. */
+.post-reading-frame .post-reading-body {
+  max-width: none;
+  margin-inline: 0;
+}
+
+.post-reading-frame .post-reading-body > .post-reading-document.rezics-document {
+  display: flow-root;
+  line-height: 1.7;
+}
+
+.post-reading-frame .post-reading-document > :is(p, ul, ol, blockquote):is(:lang(zh), :lang(ja), :lang(ko)) {
+  max-width: none;
+}
+
+.post-reading-frame .post-reading-document > :is(figure, [data-slot='document-image']) {
+  margin-inline: auto;
+}
+
+.post-reading-frame .post-reading-document > :last-child {
+  margin-block-end: 0;
+}
+
+/* Only replies reserve the avatar and branch rail. Keep editors and actions on the same text edge. */
+[data-conversation-part='reply'] .post-reading-frame > article {
+  --reply-gutter: calc(1.5rem + 0.625rem);
+  padding-inline-start: var(--reply-gutter);
+  padding-block-end: 0.5rem;
+}
+
+[data-conversation-part='reply'] .post-reading-header {
+  margin-inline-start: calc(-1 * var(--reply-gutter));
+  margin-block-end: 0.25rem;
+}
+
+[data-conversation-part='reply'] .post-reading-header [data-slot='avatar'] {
+  align-self: flex-start;
+  margin-block-start: 0.25rem;
+}
+
+[data-conversation-part='reply'] .post-reading-document.rezics-document {
+  font-size: 0.9375rem;
+}
+
+[data-conversation-part='reply'] [data-slot='post-conversation-actions'] {
+  margin-block-start: 0.25rem;
+}
+
 .post-reading-document :is(p, li) :is(:lang(zh), :lang(ja), :lang(ko)) {
   line-height: 1.95;
 }

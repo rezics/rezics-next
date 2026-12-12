@@ -1,3 +1,4 @@
+import { RefreshCwIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { QueryKey } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -61,14 +62,14 @@ export function ThreadActivity({
     <div
       data-slot="thread-activity"
       data-state={visible?.state ?? 'unavailable'}
-      className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 px-1 text-sm text-muted-foreground"
+      className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-sm text-muted-foreground"
     >
       <div role="status" aria-atomic="true" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
         {pending && current ? (
           m.thread_activity_refreshing({}, options)
         ) : visible?.state === 'current' ? (
           <>
-            <span aria-hidden={visible.count.kind === 'lower-bound'}>
+            <span className="text-base font-semibold text-foreground tabular-nums" aria-hidden={visible.count.kind === 'lower-bound'}>
               {m.board_thread_replies({ count: formatConversationReplyCount(visible.count, locale) }, options)}
             </span>
             {visible.count.kind === 'lower-bound' ? (
@@ -80,7 +81,7 @@ export function ThreadActivity({
               </span>
             ) : null}
             {visible.lastActivityAt !== null ? (
-              <time dateTime={visible.lastActivityAt}>
+              <time dateTime={visible.lastActivityAt} className="sr-only">
                 {m.board_thread_last_activity(
                   {
                     time: new Intl.DateTimeFormat(locale, {
@@ -101,14 +102,16 @@ export function ThreadActivity({
       {visible?.state !== 'current' || canRecheckPage ? (
         <Button
           type="button"
-          variant="outline"
-          size="sm"
-          className="ui-control-sm"
+          variant="ghost"
+          size="icon-sm"
+          className="ui-touch-target rounded-full"
+          title={canRecheckPage ? m.thread_answer_refresh({}, options) : m.thread_post_refresh({}, options)}
           aria-busy={pending}
           disabled={!current || pending}
           onClick={() => void retry()}
         >
-          {canRecheckPage ? m.thread_answer_refresh({}, options) : m.thread_post_refresh({}, options)}
+          <RefreshCwIcon aria-hidden="true" className="size-4" />
+          <span className="sr-only">{canRecheckPage ? m.thread_answer_refresh({}, options) : m.thread_post_refresh({}, options)}</span>
         </Button>
       ) : null}
     </div>

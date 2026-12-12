@@ -203,6 +203,37 @@ function ReviewedSubjectLink({
   );
 }
 
+export function feedReviewDetails(item: FeedItem, locale: string) {
+  const citation = 'reviewContext' in item.summary ? item.summary.reviewContext?.citation : undefined;
+  if (citation?.state !== 'available') return null;
+  const options = { locale: locale as Locale };
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 20 });
+  return (
+    <div className="text-sm [overflow-wrap:anywhere]">
+      <p className="mb-2 font-medium"><bdi>{citation.question.label}</bdi></p>
+      {m.thread_provenance_vote(
+        {
+          units: number.format(citation.units),
+          questionId: citation.question.id,
+          revision: number.format(citation.voteRevision),
+        },
+        options,
+      )}
+      <span> · </span>
+      {m.rating_question_revision({ revision: number.format(citation.question.revision) }, options)}
+      <span> · </span>
+      {m.subject_community_recorded_scale(
+        {
+          min: number.format(citation.question.scale.min),
+          max: number.format(citation.question.scale.max),
+          step: number.format(citation.question.scale.displayStep),
+        },
+        options,
+      )}
+    </div>
+  );
+}
+
 /** Native review context stays independent of row kind and target disclosure. */
 export function FeedCardSubjectContext({ item, locale }: { item: FeedItem; locale: string }) {
   const summary = item.summary;
@@ -224,8 +255,8 @@ export function FeedCardSubjectContext({ item, locale }: { item: FeedItem; local
           />
         ) : null}
         {citation.state === 'available' ? (
-          <details
-            className="relative z-10 min-w-0 [overflow-wrap:anywhere]"
+          <span
+            className="min-w-0 [overflow-wrap:anywhere]"
             data-feed-review-citation
             data-question-id={citation.question.id}
             data-question-revision={citation.question.revision}
@@ -236,31 +267,10 @@ export function FeedCardSubjectContext({ item, locale }: { item: FeedItem; local
             data-question-scale-max={citation.question.scale.max}
             data-question-display-step={citation.question.scale.displayStep}
           >
-            <summary className="cursor-pointer">
-              <bdi>{citation.question.label}</bdi>
-              <span> · </span>
-              {m.home_feed_review_cited_units({ units: number.format(citation.units) }, options)}
-            </summary>
-            {m.thread_provenance_vote(
-              {
-                units: number.format(citation.units),
-                questionId: citation.question.id,
-                revision: number.format(citation.voteRevision),
-              },
-              options,
-            )}
+            <bdi>{citation.question.label}</bdi>
             <span> · </span>
-            {m.rating_question_revision({ revision: number.format(citation.question.revision) }, options)}
-            <span> · </span>
-            {m.subject_community_recorded_scale(
-              {
-                min: number.format(citation.question.scale.min),
-                max: number.format(citation.question.scale.max),
-                step: number.format(citation.question.scale.displayStep),
-              },
-              options,
-            )}
-          </details>
+            {m.home_feed_review_cited_units({ units: number.format(citation.units) }, options)}
+          </span>
         ) : citation.state === 'absent' ? null : (
           <span data-feed-review-citation="withheld">{m.post_history_score_concealed({}, options)}</span>
         )}

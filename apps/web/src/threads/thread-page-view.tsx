@@ -23,10 +23,11 @@ import type { ReactionKind } from '@rezics/ui/reactions';
 import { undoToast } from '@rezics/ui/undo-toast';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PostReadingFrame } from './post-reading-frame';
+import { PostInspection } from './post-inspection';
 import { ThreadPostReadingBody } from './post-reading-body';
 import type { DocumentMentions } from '../document-body';
 import type { ThreadDocumentMedia } from './document-media-read';
-import { ContentActions } from '@rezics/ui/content-actions';
+import { ContentActionMenu, ContentActions } from '@rezics/ui/content-actions';
 import { useSession } from '../session/query';
 import {
   redirect,
@@ -58,11 +59,9 @@ import {
   threadLocation,
   threadPostsHeadingId,
   threadSearch,
-  threadTitle,
 } from './thread-href';
 import { PublicationContext } from './thread-context';
 import { ThreadSubjects } from './thread-subjects';
-import { subjectTitle } from './subjects';
 import { ThreadReading, type ThreadPageRefreshReason, type ThreadReadingPage } from './thread-reading';
 import { SavedDiscussions } from './saved-discussions';
 import { DiscussionPositionEntry, DiscussionPositionProvider, SaveDiscussionPosition } from './thread-reading-position';
@@ -123,27 +122,23 @@ export function ThreadRouteError(props: ErrorComponentProps) {
   );
 }
 
-export function ThreadReadingHeader({
-  page,
-  title,
-  watch,
-  placeReturn,
-  pollReturn,
-  publicationReturn,
-  publicationReturnCurrent = true,
-  isCurrent,
-}: {
+type ReadingContextProps = {
   page: ThreadReadingPage;
   title: string | null;
-  watch?: ReactNode;
   placeReturn?: string | undefined;
   pollReturn?: string | undefined;
   publicationReturn?: string | undefined;
   publicationReturnCurrent?: boolean;
-  isCurrent?: () => boolean;
-}) {
+};
+
+function readingDestinations({
+  page,
+  placeReturn,
+  pollReturn,
+  publicationReturn,
+  publicationReturnCurrent = true,
+}: ReadingContextProps) {
   const publication = page.publicationPlace;
-  const onlySubject = page.subjects.length === 1 ? page.subjects[0] : undefined;
   const origin =
     publicationReturnCurrent && publication
       ? publicationReturnForPlace(placeReturn, publication.id, getLocale())
@@ -155,6 +150,51 @@ export function ThreadReadingHeader({
   const subjectReturn = publicationReturnCurrent
     ? subjectPublicationReturn(publicationReturn, page.thread.subjectIds, getLocale(), page.thread.id)
     : undefined;
+  return { publication, origin, directoryReturn, subjectReturn };
+}
+
+export function ThreadReaderTools(props: ReadingContextProps & { watch: ReactNode }) {
+  const { page, title, watch, publicationReturnCurrent = true } = props;
+  const { origin, directoryReturn, subjectReturn } = readingDestinations(props);
+  return (
+    <div
+      data-slot="thread-reader-actions"
+      className="flex min-w-0 flex-wrap items-center gap-3 [overflow-wrap:anywhere]"
+    >
+      {watch}
+      {page.thread.availability === 'available' && page.thread.firstPost.availability === 'available' ? (
+        <FavoriteButton />
+      ) : null}
+      {publicationReturnCurrent && page.thread.firstPost.availability === 'available' ? (
+        <ThreadUnread
+          target={{
+            thread: { id: page.thread.id, title },
+            placeReturn: origin,
+            pollReturn: directoryReturn,
+            subjectReturn,
+          }}
+        />
+      ) : null}
+      <DiscussionPositionEntry
+        thread={{ id: page.thread.id, title }}
+        placeReturn={origin}
+        pollReturn={directoryReturn}
+        subjectReturn={subjectReturn}
+      />
+      {publicationReturnCurrent ? (
+        <SavedDiscussions
+          returnFor={(id) =>
+            id === page.thread.id ? { placeReturn: origin, pollReturn: directoryReturn, subjectReturn } : undefined
+          }
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export function ThreadReadingHeader(props: ReadingContextProps & { isCurrent?: () => boolean }) {
+  const { page, title, publicationReturnCurrent = true, isCurrent } = props;
+  const { publication, origin, directoryReturn, subjectReturn } = readingDestinations(props);
   return (
     <header data-slot="conversation-header" className="min-w-0 scroll-mt-24 space-y-2 [overflow-wrap:anywhere]">
       <div data-slot="conversation-navigation" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -166,21 +206,11 @@ export function ThreadReadingHeader({
               ? `${origin}#discussion-${page.thread.id}`
               : origin
           }
-          prominent
         />
         <ConversationKind
           kind={page.thread.kind}
           question={page.thread.firstPost.availability === 'available' && page.thread.question === true}
         />
-        {subjectReturn ? (
-          <a
-            data-slot="thread-subject-return"
-            href={subjectReturn}
-            className="inline-flex max-w-full items-center rounded-sm px-2 py-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
-          >
-            {m.subject_connections_return()}
-          </a>
-        ) : null}
         {publicationReturnCurrent && publication && page.thread.firstPost.availability === 'available' ? (
           <div
             data-slot="thread-pin-actions"
@@ -197,63 +227,22 @@ export function ThreadReadingHeader({
           </div>
         ) : null}
       </div>
-      <div data-slot="conversation-identity" className="min-w-0 space-y-3">
-        <PageHeading className="max-w-[38ch] text-2xl leading-tight text-pretty sm:text-3xl">
-          {title ?? m.threads_untitled()}
-        </PageHeading>
-        <div
-          data-slot="thread-reader-actions"
-          className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden"
-        >
-          {watch ? (
-            <div
-              data-slot="thread-watch-entry"
-              className="min-w-0 [&>div]:flex-row [&>div]:flex-wrap [&>div]:items-center [&>div]:gap-x-2"
-            >
-              {watch}
-            </div>
-          ) : null}
-          {page.thread.availability === 'available' && page.thread.firstPost.availability === 'available' ? (
-            <FavoriteButton />
-          ) : null}
-          {publicationReturnCurrent && page.thread.firstPost.availability === 'available' ? (
-            <ThreadUnread
-              target={{
-                thread: { id: page.thread.id, title },
-                placeReturn: origin,
-                pollReturn: directoryReturn,
-                subjectReturn,
-              }}
-            />
-          ) : null}
-          <DiscussionPositionEntry
-            thread={{ id: page.thread.id, title }}
-            placeReturn={origin}
-            pollReturn={directoryReturn}
-            subjectReturn={subjectReturn}
-          />
-          {publicationReturnCurrent ? (
-            <SavedDiscussions
-              returnFor={(id) =>
-                id === page.thread.id ? { placeReturn: origin, pollReturn: directoryReturn, subjectReturn } : undefined
-              }
-            />
-          ) : null}
-        </div>
-      </div>
-      <div data-slot="conversation-subject-context" className="min-w-0 space-y-3 empty:hidden">
+      <PageHeading className="text-2xl leading-tight text-pretty sm:text-3xl">
+        {title ?? m.threads_untitled()}
+      </PageHeading>
+      <div data-slot="conversation-subject-context" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 empty:hidden">
         <ThreadSubjects
           subjects={page.subjects}
+          review={page.thread.kind === 'review'}
+          subjectReturn={subjectReturn}
           realm={publicationReturnCurrent && publication?.kind === 'realm' ? publication.id : undefined}
           placeReturn={origin}
         />
         <ThreadReviewContext
           context={page.reviewContext}
-          linkedSubject={onlySubject ? { id: onlySubject.id, title: subjectTitle(onlySubject, getLocale()) } : undefined}
+          linkedSubjectId={page.subjects.length === 1 ? page.subjects[0]?.id : undefined}
           thread={page.thread}
           posts={page.posts.posts}
-          cursor={page.composed?.query.cursor}
-          placeReturn={placeReturn}
           locale={getLocale()}
         />
       </div>
@@ -793,6 +782,16 @@ export function ThreadPage() {
                 publicationReturn={search.subjectReturn}
                 isCurrent={isCallbackCurrent}
                 publicationReturnCurrent={!currentPageUnavailable}
+              />
+            )}
+            renderReaderTools={(title, visiblePage) => (
+              <ThreadReaderTools
+                page={visiblePage}
+                title={title}
+                placeReturn={placeReturn}
+                pollReturn={pollReturn}
+                publicationReturn={search.subjectReturn}
+                publicationReturnCurrent={!currentPageUnavailable}
                 watch={
                   <>
                     <ThreadWatch
@@ -906,6 +905,7 @@ export function ThreadReadingPost({
   onReply,
   acceptedAnswerAction,
   acceptedAnswerFeedback,
+  readerTools,
   subjects,
   currentVote,
   review,
@@ -948,6 +948,7 @@ export function ThreadReadingPost({
   onReply: () => void;
   acceptedAnswerAction?: ReactNode;
   acceptedAnswerFeedback?: ReactNode;
+  readerTools?: ReactNode;
   subjects: ThreadSubject[];
   currentVote: VoteCitation | undefined;
   review: boolean;
@@ -1375,6 +1376,7 @@ export function ThreadReadingPost({
       byline={
         <Byline
           author={author}
+          size={target.kind === 'thread' ? 'default' : 'sm'}
           createdAt={post.createdAt}
           revisedAt={post.revisedAt}
           now={now}
@@ -1400,134 +1402,154 @@ export function ThreadReadingPost({
           ) : null}
         </Byline>
       }
-      details={
-        editing ? null : (
-          <footer className="mt-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <p className="mr-auto min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-              {m.thread_history_licence()}: {post.licence}
-            </p>
-            <div className="order-last min-w-0 basis-full pt-2 empty:hidden">
-              <RevisionProvenance
-                revision={post}
-                subjects={subjects}
-                currentVote={ownsPost ? (currentVote ?? null) : null}
-                review={review}
-                showLicence={false}
-                publishedCitations={publishedCitationsForPost(composed?.reviewContext, post)}
-                reviewTarget={
-                  composed?.reviewContext?.source.postId === post.id &&
-                  composed.reviewContext.source.revisionId === post.revisionId
-                    ? composed.reviewContext.target
-                    : undefined
-                }
-              />
-            </div>
-            {post.revisionId ? (
-              <a
-                href={exactRevisionHref({ postId: post.id, revisionId: post.revisionId }, getLocale())}
-                className="ui-touch-target inline-flex min-h-9 items-center text-sm underline underline-offset-4"
-              >
-                {m.exact_revision_heading()}
-              </a>
-            ) : null}
-            {showHistory ? (
-              <PostHistory
-                postId={post.id}
-                readAuthority={historyScope}
-                returnOrigin={{
-                  pathname: historyOrigin.pathname,
-                  search: historyOrigin.search,
-                }}
-                navigateToExactRevision={(identity, historyReturn) => {
-                  void router.navigate(exactRevisionRoute(identity, historyReturn));
-                }}
-                {...(viewerId ? { viewerId } : {})}
-                review={review}
-                className="contents"
-              />
-            ) : null}
-          </footer>
-        )
-      }
       actions={
-        <FeedActionBar
-          locale={getLocale()}
-          {...(sessionKnown ? { publicShareHref: shareHref } : {})}
-          href={actionHref}
-          title={threadTitle ?? m.threads_untitled()}
-          signedIn={signedIn}
-          overflowPending={!sessionKnown}
-          layout="detail"
-          origin={{ key: String(lifetime.id), isCurrent: () => current() }}
-          reaction={
-            countsAvailable || privateVote
-              ? {
-                  target,
-                  counts: countsAvailable ? counts : {},
-                  completeCounts: countsAvailable,
-                  value,
-                  onMutation,
-                  personalReady: personalReady && canReact && reactionViewerAvailable,
-                  ...(composed ? { sourceWatermark: composed.reactionsAsOf } : {}),
-                  settleWithRead: false,
-                  reactionOrigin: { key: String(lifetime.id), reader: viewerId ?? null, isCurrent: () => current() },
-                }
-              : undefined
-          }
-          replyUnavailable={replyUnavailable}
-          reply={
-            target.kind === 'thread'
-              ? { href: firstReplyAnchor ? `#${firstReplyAnchor}` : threadCommentsHref(actionHref), public: true }
-              : { onReply, disabled: replyPending || !personalReady, label: m.thread_reply_to_post() }
-          }
-          overflow={
-            editing || titleReadbackCurrent ? (
-              <span />
-            ) : ownsPost ? (
-              <ContentActions
-                key={lifetime.id}
-                closeOnNavigation
-                labels={labels}
-                onCopyLink={copyLink}
-                onDelete={deletePost}
-                onEdit={() => {
-                  if (!commandReady() || !ownsPost) return;
-                  const key = crypto.randomUUID();
-                  editOwner.current = { lifetime, ticket, key };
-                  setEditSelectionLocked(false);
-                  setEditCitations(undefined);
-                  setEditKey(key);
-                  setEditing(true);
-                }}
-                ownsContent
-                triggerRef={menuButton}
-              />
-            ) : (
-              <ResourceMoreActions
-                favoriteThreadId={post.threadId}
-                target={target}
-                {...(post.revisionId ? { revisionId: post.revisionId } : {})}
-                canonicalHref={shareHref}
-                sourceIsCurrent={() => current()}
-                verification={verification}
-              />
+        <PostInspection
+          postId={post.id}
+          search={historyOrigin.search}
+          triggerRef={menuButton}
+          readerTools={target.kind === 'thread' && sessionKnown ? readerTools : undefined}
+          details={
+            editing ? null : (
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                <p className="mr-auto min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                  {m.thread_history_licence()}: {post.licence}
+                </p>
+                <div className="min-w-0 basis-full empty:hidden">
+                  <RevisionProvenance
+                    revision={post}
+                    subjects={subjects}
+                    currentVote={ownsPost ? (currentVote ?? null) : null}
+                    review={review}
+                    showLicence={false}
+                    publishedCitations={publishedCitationsForPost(composed?.reviewContext, post)}
+                    reviewTarget={
+                      composed?.reviewContext?.source.postId === post.id &&
+                      composed.reviewContext.source.revisionId === post.revisionId
+                        ? composed.reviewContext.target
+                        : undefined
+                    }
+                  />
+                </div>
+                {post.revisionId ? (
+                  <a
+                    href={exactRevisionHref({ postId: post.id, revisionId: post.revisionId }, getLocale())}
+                    className="ui-touch-target inline-flex min-h-9 items-center text-sm underline underline-offset-4"
+                  >
+                    {m.exact_revision_heading()}
+                  </a>
+                ) : null}
+                {showHistory ? (
+                  <PostHistory
+                    postId={post.id}
+                    readAuthority={historyScope}
+                    returnOrigin={{
+                      pathname: historyOrigin.pathname,
+                      search: historyOrigin.search,
+                    }}
+                    navigateToExactRevision={(identity, historyReturn) => {
+                      void router.navigate(exactRevisionRoute(identity, historyReturn));
+                    }}
+                    {...(viewerId ? { viewerId } : {})}
+                    review={review}
+                    className="contents"
+                  />
+                ) : null}
+                <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 border-t pt-2 empty:hidden">
+                  <SaveDiscussionPosition postId={post.id} />
+                  <ThreadUnread postId={post.id} />
+                </div>
+              </div>
             )
           }
         >
-          {target.kind === 'thread' && signedIn && !editing ? (
-            <OpeningPostReply
-              disabled={replyPending || !personalReady}
-              onReply={() => {
-                if (current()) onReply();
-              }}
-            />
-          ) : null}
-          {editing ? null : acceptedAnswerAction}
-          {editing ? null : <FavoriteButton postId={post.id} />}
-          {editing ? null : <SaveDiscussionPosition postId={post.id} />}
-          {editing || post.availability !== 'available' ? null : <ThreadUnread postId={post.id} />}
-          {acceptedAnswerFeedback ? <div className="basis-full">{acceptedAnswerFeedback}</div> : null}
-        </FeedActionBar>
+          {(entries) => (
+            <FeedActionBar
+              locale={getLocale()}
+              {...(sessionKnown ? { publicShareHref: shareHref } : {})}
+              href={actionHref}
+              title={threadTitle ?? m.threads_untitled()}
+              signedIn={signedIn}
+              layout="detail"
+              origin={{ key: String(lifetime.id), isCurrent: () => current() }}
+              reaction={
+                countsAvailable || privateVote
+                  ? {
+                      target,
+                      counts: countsAvailable ? counts : {},
+                      completeCounts: countsAvailable,
+                      value,
+                      onMutation,
+                      personalReady: personalReady && canReact && reactionViewerAvailable,
+                      ...(composed ? { sourceWatermark: composed.reactionsAsOf } : {}),
+                      settleWithRead: false,
+                      reactionOrigin: { key: String(lifetime.id), reader: viewerId ?? null, isCurrent: () => current() },
+                    }
+                  : undefined
+              }
+              replyUnavailable={replyUnavailable}
+              reply={
+                target.kind === 'thread'
+                  ? { href: firstReplyAnchor ? `#${firstReplyAnchor}` : threadCommentsHref(actionHref), public: true }
+                  : { onReply, disabled: replyPending || !personalReady, label: m.thread_reply_to_post() }
+              }
+              overflow={
+                editing ? (
+                  <span />
+                ) : !sessionKnown || titleReadbackCurrent ? (
+                  <ContentActionMenu
+                    title={labels.moreActions}
+                    entries={entries}
+                    triggerRef={menuButton}
+                    closeOnNavigation
+                  />
+                ) : ownsPost ? (
+                  <ContentActions
+                    key={lifetime.id}
+                    closeOnNavigation
+                    labels={labels}
+                    extraEntries={entries}
+                    onCopyLink={copyLink}
+                    onDelete={deletePost}
+                    onEdit={() => {
+                      if (!commandReady() || !ownsPost) return;
+                      const key = crypto.randomUUID();
+                      editOwner.current = { lifetime, ticket, key };
+                      setEditSelectionLocked(false);
+                      setEditCitations(undefined);
+                      setEditKey(key);
+                      setEditing(true);
+                    }}
+                    ownsContent
+                    triggerRef={menuButton}
+                  />
+                ) : (
+                  <ResourceMoreActions
+                    triggerRef={menuButton}
+                    extraEntries={entries}
+                    favoriteThreadId={post.threadId}
+                    target={target}
+                    {...(post.revisionId ? { revisionId: post.revisionId } : {})}
+                    canonicalHref={shareHref}
+                    sourceIsCurrent={() => current()}
+                    verification={verification}
+                  />
+                )
+              }
+            >
+              {target.kind === 'thread' && signedIn && !editing ? (
+                <OpeningPostReply
+                  disabled={replyPending || !personalReady}
+                  onReply={() => {
+                    if (current()) onReply();
+                  }}
+                />
+              ) : null}
+              {editing ? null : acceptedAnswerAction}
+              {editing ? null : <FavoriteButton postId={post.id} />}
+              {acceptedAnswerFeedback ? <div className="basis-full">{acceptedAnswerFeedback}</div> : null}
+            </FeedActionBar>
+          )}
+        </PostInspection>
       }
       context={
         post.parentId ? (

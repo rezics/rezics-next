@@ -53,8 +53,8 @@ A failed continuation retries that request. Native `invalid_cursor` or `stale_cu
 a deliberate first-page restart. Sparse successful pages keep Next. Replaced readings remove their
 cards and controls together and reject queued clicks; keyboard focus returns to the region heading.
 
-Decision: show independently disclosed recorded citation IDs, units and vote revision even when historical
-question labels and scale are unavailable; current review question metadata never fills that history.
+Open Post details from the review’s More menu to see disclosed citation IDs, units and vote revision even
+when historical question labels and scale are unavailable. Current question metadata never fills that history.
 A native review target identifies the reviewed Subject independently of the current page's Subject.
 Supplied immediate-parent context uses the existing public reply presenter. Missing counts remain unknown.
 

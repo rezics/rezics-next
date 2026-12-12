@@ -11,7 +11,7 @@ import {
   readNativeThreadWatch,
   setNativeThreadWatch,
 } from '../../../threads/thread-watch-native';
-import { ThreadReadingHeader } from '../../../threads/thread-page-view';
+import { ThreadReaderTools } from '../../../threads/thread-page-view';
 import type { ThreadReadingPage } from '../../../threads/thread-reading';
 import recordedThread from '../../../kernel/recorded/thread.json';
 import recordedPosts from '../../../kernel/recorded/thread-posts.json';
@@ -94,7 +94,7 @@ function ThreadWatchPageStory({ example }: { example: Example }) {
   return (
     <QueryClientProvider client={model.client}>
       <main className="mx-auto max-w-3xl space-y-5 p-4">
-        <ThreadReadingHeader
+        <ThreadReaderTools
           page={page}
           title={page.thread.title}
           watch={
@@ -129,7 +129,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Connected header and browser-session examples use prepared GET {watching} and PUT/DELETE 204 responses through the generated client. Native execution is verified separately.',
+          'Discussion controls and browser-session examples use prepared GET {watching} and PUT/DELETE 204 responses through the generated client. Native execution is verified separately.',
       },
     },
   },

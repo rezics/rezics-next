@@ -244,7 +244,7 @@ test('installed native cards render through the generated reader and original ac
     );
     expect(host.querySelector('[data-slot="community-activity"]')?.textContent).toContain('0');
     expect(host.querySelector('[data-slot="community-activity"] time')).toBeNull();
-    expect(host.querySelector('[data-slot="review-citation"]')?.getAttribute('data-state')).toBe('unavailable');
+    expect(host.querySelector('[data-slot="review-citation"]')).toBeNull();
     expect(host.querySelector(`a[href$="#${threadPostsHeadingId}"]`)?.getAttribute('href')).toContain(row.id);
     expect(host.querySelector('[data-slot="vote-control"]')).not.toBeNull();
     expect(host.querySelector('[data-slot="reaction-chip"]')).toBeNull();

@@ -158,7 +158,7 @@ discussion link still jumps to the first readable reply or the conversation head
 
 Global, Realm and Subject discussion rows offer Save and Watch from the current reading window. The
 first personal read belongs to opening the corresponding control. Save opens the same collection picker
-on a card, on the discussion header and on each available post. An open discussion uses one batched read
+on a card, in Discussion controls and on each available post. An open discussion uses one batched read
 for its bookmark indicators. Confirming an addition or removal targets the selected destination and the
 exact discussion or post. Dismissing the picker preserves membership and returns focus to its trigger.
 A Subject quotation has its own
@@ -476,7 +476,7 @@ Retry preserves the same post, action and idempotency key, including when a retr
 or a temporary session lookup failure. Once the write is acknowledged,
 a failed refresh needs only a new read. Changing the viewer or leaving the page retires the request.
 
-The Global discussion list and the Thread header offer the same private list of saved places. A signed-in reader
+The Global discussion list and Discussion controls in the opening post’s More menu offer the same private list of saved places. A signed-in reader
 can open it to resume a discussion or review across publication places. The list is opt-in and uses a current
 account read. A saved place grants no access. A hidden thread supplies no entry. If only the saved post is lost,
 the remaining entry leads back to the opening. A sparse page can still offer a next page. Opening the list
@@ -484,9 +484,9 @@ neither saves a new position nor advances one. There are no unread counts or imp
 
 ## Unread markers
 
-Use the book icon on a post to mark everything through that post as read, or mark the post itself as
-the point to read next. The header can recheck, jump to the first readable unread post or clear the
-marker. These are explicit account actions. Scrolling, loading and visiting a post leave the marker,
+Open Post details from More to save a position, mark everything through that post as read or mark the
+post itself as the point to read next. Open Discussion controls from the opening post’s More menu to
+recheck, jump to the first readable unread post or clear the marker. These are explicit account actions. Scrolling, loading and visiting a post leave the marker,
 saved place, watches, notifications and Library progress alone.
 
 Open Saved discussions and choose Unread markers to find marked conversations, including ones without a
@@ -499,12 +499,12 @@ read. The dialog retains at most eight prior cursors per tab and clears them on 
 The [account marker](../../../../services/kernel/src/content/README.md#private-unread-markers) has a
 version. A different browser can replace it. The post control sends the version it observed and offers
 the exact request again after uncertain delivery. A conflicting write refreshes the control. Before a
-header jump the server checks the current destination again. No action creates a public read receipt.
+jump the server checks the current destination again. No action creates a public read receipt.
 
 ## Thread watch
 
 A publication watch covers new discussions in the selected Realm or Global. A thread watch covers later published
-replies in that thread. Each has its own in-app notification preference and still requires readable activity.
+replies in that thread. Open Discussion controls from the opening post’s More menu to change a thread watch. Each has its own in-app notification preference and still requires readable activity.
 Both controls link to the localized Settings sections for managing watches and choosing notification preferences.
 Stopping one watch leaves the other intact. Publication changes use the original revision and command key for
 exact retries. The acknowledgement describes that operation. Only a current read supplies the displayed state and
@@ -579,28 +579,27 @@ negative and unsafe counts remain unavailable, and prepared fixtures do not esta
 
 ## Post reading rhythm
 
-Decision: Feed and mounted thread reading share compact supplied-author bylines, explicit discussion/review labels,
-readable titles and body-first post actions. The opening is identified independently of the supplied page position;
-replies keep native order and bounded indentation. Ancestry and exact citation identifiers use labelled inspection,
-while the reviewed Subject and cited value stay visible. Closing inspection retains mounted drafts and commands.
-Post details and watch guidance use the same secondary disclosure, while deliberate actions and recovery remain visible.
-The routed Thread stories use `PageStory` and the generated route tree for populated discussions, exact review
-citations, long writing, sparse continuation and independent attachment, watch and activity failures.
-Source-only delivery does not establish compiler, test, runtime, native, browser or visual acceptance. The dev
-verifier owns deferred execution; keep unexecuted checks unverified and existing regression assertions authoritative.
+The opening post leads the page. Align its title, author, prose and actions to the thread column. For a review,
+link the book title to the admitted originating section and show the score recorded on the opening revision.
+Use the canonical book link when there is no matching return destination. The post’s More menu opens Post
+details for licence, ancestry, citations, revision history and reading position. Its separate Discussion controls
+entry groups watches, notifications, thread saves, unread markers and saved discussions.
 
-`PostReadingFrame` owns the byline-to-body hierarchy and the visible permalink/focus surface; its action and reply
-context slots consume the existing controls unchanged. The action row after the body uses the installed `FeedActionBar` detail port
-for reactions, share and the single post-specific reply action. Post details gives direct access to the recorded
-revision alongside licence, history and available provenance.
-Share and reply are not repeated in that footer. `ThreadPostReadingBody` passes the complete snapshot to the
-existing `DocumentBody` and `NativeDocumentImage`, with a single exact-document media index. The current document's
+Place the reply count, write action and icon controls for search and navigation between the opening and
+replies. Name each tool for assistive technology and focus the search field when opened. Keep native reply
+order across cursors. Only replies reserve a gutter for the author avatar and a collapsible branch rail.
+Align each reply’s parent excerpt, text and compact actions to its byline. Keep one composer and retain its
+draft when inspecting a post or navigating between reply targets.
+
+`PostReadingFrame` owns the byline, body, actions and permalink focus target. Use the shared
+`FeedActionBar` detail layout after the body. `ThreadPostReadingBody` passes the complete snapshot to
+`DocumentBody` and `NativeDocumentImage` with one media index per document. The current document's
 post, thread, revision, digest and declared media must all match the supplied disclosure. A replacement revision
 starts a fresh spoiler visit. Erased/withheld placeholders, keyed editing and current-reader retirement retain their
 existing owners and never pass a retired body to this composition.
 
-The shared `PostReadingBody` uses a 65-character prose column and an 88-character media region. Figures, code and
-tables stay in authored order and may use that wider region. Supplied CJK block/mark languages retain their semantic
+Within a thread, prose and media use the full post column. Outside a thread, `PostReadingBody` defaults
+to a 65-character prose column and an 88-character media region. Figures, code and tables stay in authored order. Supplied CJK block/mark languages retain their semantic
 attributes and taller leading; unknown document language stays unknown, independent of the interface locale.
 Decision: Code wraps long tokens while preserving indentation and newlines, so phone readers can read complete code
 without a separate horizontal-scroll focus target.

@@ -186,6 +186,9 @@ export function SaveDiscussionPosition({ postId }: { postId: string }) {
     position.state.kind === 'ready' &&
     position.state.position.state === 'saved' &&
     position.state.position.postId === postId;
+  if (position.state.kind === 'unavailable' || position.state.kind === 'uncertain') {
+    return <PositionRetry position={position} />;
+  }
   return (
     <Button
       className="ui-control-sm"
@@ -195,7 +198,7 @@ export function SaveDiscussionPosition({ postId }: { postId: string }) {
       disabled={position.state.kind !== 'ready' || position.state.notice === 'checking' || saved}
       onClick={() => position.save(postId)}
     >
-      {m.thread_reading_position_save()}
+      {saved ? m.thread_reading_position_saved() : m.thread_reading_position_save()}
     </Button>
   );
 }
@@ -264,16 +267,7 @@ export function DiscussionPositionEntry({
           </Button>
         </>
       ) : null}
-      {unsettled ? (
-        <>
-          <span role="status" className="text-sm">
-            {m.thread_reading_position_unavailable()}
-          </span>
-          <Button className="ui-control-sm" type="button" variant="ghost" size="sm" onClick={position.retry}>
-            {state.kind === 'uncertain' ? m.thread_watch_retry_exact() : m.changes_retry()}
-          </Button>
-        </>
-      ) : null}
+      {unsettled ? <PositionRetry position={position} /> : null}
       {notice || saved?.state === 'restart' ? (
         <span role="status" className="text-sm">
           {notice === 'checking' && m.thread_reading_position_checking()}
@@ -285,5 +279,19 @@ export function DiscussionPositionEntry({
         </span>
       ) : null}
     </div>
+  );
+}
+
+
+function PositionRetry({ position }: { position: Controls }) {
+  return (
+    <>
+      <span role="status" className="text-sm">
+        {m.thread_reading_position_unavailable()}
+      </span>
+      <Button className="ui-control-sm" type="button" variant="ghost" size="sm" onClick={position.retry}>
+        {position.state.kind === 'uncertain' ? m.thread_watch_retry_exact() : m.changes_retry()}
+      </Button>
+    </>
   );
 }

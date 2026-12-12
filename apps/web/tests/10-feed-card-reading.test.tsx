@@ -17,6 +17,7 @@ const { conversationDiscussion, conversationDiscussionReplies } = await import('
 const preparedFeedCardReading = (long = false) => [
   ...homeFeedStoryPage('en', true, long ? 'long-cards' : 'cards').feedItems,
 ];
+const { feedReviewDetails } = await import('../src/features/feed/card-presentation');
 const { feedCardTime } = await import('../src/features/feed/card-attribution');
 const { m } = await import('../src/paraglide/messages.js');
 const { locales } = await import('../src/paraglide/runtime.js');
@@ -181,9 +182,9 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
     );
     expect(postRow.querySelector('[data-question-id]')?.getAttribute('data-units')).toBe('17');
     expect(postRow.querySelector('[data-question-id]')?.getAttribute('data-question-scale-max')).toBe('20');
-    expect(postRow.querySelector('[data-feed-review-citation]')?.textContent).toContain(
-      m.subject_community_recorded_scale({ min: '0', max: '20', step: '1' }, { locale }),
-    );
+    const scale = m.subject_community_recorded_scale({ min: '0', max: '20', step: '1' }, { locale });
+    expect(postRow.textContent).not.toContain(scale);
+    expect(renderToStaticMarkup(feedReviewDetails(reviewReply(), locale))).toContain(scale);
     expect(postRow.querySelector('[data-feed-card-parent]')?.textContent).not.toContain(
       'The parent reveals the ending',
     );

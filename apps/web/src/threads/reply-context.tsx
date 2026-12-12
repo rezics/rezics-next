@@ -196,6 +196,24 @@ export function ReplyContext({
         : m.thread_reply_parent();
   const disclosed = parent?.availability === 'available' && parent.body && authors !== undefined;
   const excerpt = disclosed ? replyParentExcerpt(parent.body!) : '';
+  if (parent && disclosed && !composerTarget) {
+    return (
+      <div data-slot="reply-context" className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+        <a
+          href={`#post-${parent.id}`}
+          aria-label={label}
+          title={label}
+          className="ui-touch-target inline-flex min-w-0 items-center gap-1 rounded-sm hover:text-foreground"
+        >
+          <ReplyIcon aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="truncate">
+            <ParentAuthor author={parent.authorId ? authors?.[parent.authorId] : undefined} link={false} />
+          </span>
+        </a>
+        {excerpt ? <span className="truncate">{excerpt}</span> : null}
+      </div>
+    );
+  }
   return (
     <div
       data-slot="reply-context"

@@ -1,3 +1,4 @@
+import { openPostPanel } from './support/post-inspection';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -26,6 +27,7 @@ test('Subject discussion and review summaries keep native read destinations and 
     ResizeObserver: window.ResizeObserver,
     matchMedia: window.matchMedia.bind(window),
     HTMLElement: window.HTMLElement,
+    HTMLButtonElement: window.HTMLButtonElement,
     Element: window.Element,
     Node: window.Node,
     Document: window.Document,
@@ -241,19 +243,24 @@ test('Subject discussion and review summaries keep native read destinations and 
       );
       expect(slot('community-entry-start')).toBeNull();
       if (review) {
-        const citation = first.querySelector('[data-slot="review-citation"]')!;
-        const disclosure = citation.closest('details')!;
-        await act(async () => disclosure.querySelector('summary')!.click());
-        expect(disclosure.open).toBe(true);
-        expect(citation.textContent).toContain(
+        const inspect = async (row: Element) => {
+          expect(row.querySelector('[data-slot="review-citation"]')).toBeNull();
+          const dialog = await openPostPanel(row, m.conversation_post_details({}, options));
+          const citation = dialog.querySelector('[data-slot="review-citation"]')!;
+          const text = citation.textContent;
+          await act(async () => user.keyboard('{Escape}'));
+          return text;
+        };
+        const citation = await inspect(first);
+        expect(citation).toContain(
           m.thread_provenance_vote(
             { units: '0', questionId: threads[0]!.voteCitation!.questionId, revision: '2' },
             options,
           ),
         );
-        expect(citation.textContent).toContain(m.search_review_historical_question_unavailable({}, options));
-        expect(supplied[1]!.textContent).toContain(m.thread_provenance_unscored({}, options));
-        expect(supplied[2]!.textContent).toContain(m.subject_community_citation_unavailable({}, options));
+        expect(citation).toContain(m.search_review_historical_question_unavailable({}, options));
+        expect(await inspect(supplied[1]!)).toContain(m.thread_provenance_unscored({}, options));
+        expect(await inspect(supplied[2]!)).toContain(m.subject_community_citation_unavailable({}, options));
       } else {
         expect(first.textContent).toContain('MIT');
       }

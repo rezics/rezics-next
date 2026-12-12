@@ -1,7 +1,6 @@
 import type { ReactNode, Ref } from 'react';
 import { ContentItemFrame } from '@rezics/ui/content-item';
-import { ConversationInspection } from './conversation-presentation';
-import { m } from '../paraglide/messages.js';
+import { useConversationRowControls } from './conversation-visibility';
 import './post-reading.css';
 
 /** Reading anatomy only. Actions, reply context and editors retain their own authority and lifetime. */
@@ -11,7 +10,6 @@ export function PostReadingFrame({
   byline,
   actions,
   context,
-  details,
   children,
 }: {
   anchorId: string;
@@ -19,9 +17,9 @@ export function PostReadingFrame({
   byline: ReactNode;
   actions: ReactNode;
   context?: ReactNode;
-  details?: ReactNode;
   children: ReactNode;
 }) {
+  const controls = useConversationRowControls();
   return (
     <li
       id={anchorId}
@@ -33,13 +31,14 @@ export function PostReadingFrame({
       <ContentItemFrame
         as="article"
         data-slot="content-item-frame"
-        className="min-w-0 rounded-lg px-1 pt-1 pb-3 sm:px-2 sm:pb-4"
+        className="min-w-0 rounded-lg pb-3"
       >
-        <header data-slot="post-reading-identity" className="post-reading-header mb-3 min-w-0 [overflow-wrap:anywhere]">
+        <header data-slot="post-reading-identity" className="post-reading-header mb-3 flex min-w-0 flex-wrap items-center gap-x-2 [overflow-wrap:anywhere]">
           {byline}
+          {controls}
         </header>
         {context ? (
-          <div data-slot="post-reading-context" className="mb-3 min-w-0 border-s-2 ps-3 [overflow-wrap:anywhere]">
+          <div data-slot="post-reading-context" className="mb-1 min-w-0 [overflow-wrap:anywhere]">
             {context}
           </div>
         ) : null}
@@ -50,11 +49,6 @@ export function PostReadingFrame({
         >
           {actions}
         </div>
-        {details ? (
-          <div data-slot="post-reading-inspection" className="mt-1 min-w-0">
-            <ConversationInspection label={m.conversation_post_details()}>{details}</ConversationInspection>
-          </div>
-        ) : null}
       </ContentItemFrame>
     </li>
   );

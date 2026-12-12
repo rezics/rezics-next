@@ -135,6 +135,10 @@ function ActionVisit({
   const options = { locale: locale as Locale };
   const engagement = layout === 'engagement';
   const publicReply = reply && 'href' in reply && reply.public;
+  const comment = layout === 'detail' && !publicReply;
+  const actionStyle = comment
+    ? 'ui-control-sm px-2 text-xs font-semibold text-muted-foreground hover:text-foreground [&_svg]:size-4'
+    : pillClass;
   const replyCountOperand =
     typeof replyCount === 'number'
       ? { kind: 'exact' as const, value: replyCount }
@@ -179,7 +183,7 @@ function ActionVisit({
   const replyContent = (
     <>
       <MessageCircleIcon aria-hidden />
-      {compactReplyCount === undefined ? null : (
+      {comment ? m.feed_action_reply({}, options) : compactReplyCount === undefined ? null : (
         <span aria-hidden className="tabular-nums">
           {compactReplyCount}
         </span>
@@ -224,7 +228,7 @@ function ActionVisit({
   const guardDestination = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!current()) event.preventDefault();
   };
-  const linkPill = cn(buttonVariants({ variant: 'ghost', size: 'sm' }), pillClass);
+  const linkPill = cn(buttonVariants({ variant: 'ghost', size: 'sm' }), actionStyle);
 
   async function share(native: boolean) {
     if (!shareHref || !current() || running.current) return;
@@ -279,7 +283,7 @@ function ActionVisit({
   ];
   const actions = (
     <div
-      className={engagement ? 'contents' : 'flex min-w-0 max-w-full flex-wrap items-center gap-3'}
+      className={engagement || comment ? 'contents' : 'flex min-w-0 max-w-full flex-wrap items-center gap-3'}
       data-slot="feed-secondary-actions"
     >
       {!signedIn && reply && !replyUnavailable && !publicReply ? (
@@ -299,7 +303,7 @@ function ActionVisit({
           type="button"
           variant="ghost"
           size="sm"
-          className={pillClass}
+          className={actionStyle}
           aria-label={replyName}
           data-slot="feed-reply-action"
           disabled={reply.disabled}
@@ -325,7 +329,7 @@ function ActionVisit({
         <Button
           variant="ghost"
           size="sm"
-          className={pillClass}
+          className={actionStyle}
           aria-label={replyName}
           data-slot="feed-reply-action"
           disabled
@@ -353,7 +357,7 @@ function ActionVisit({
           type="button"
           variant="ghost"
           size="sm"
-          className={pillClass}
+          className={actionStyle}
           disabled={busy}
           aria-busy={busy}
           onClick={() => {
@@ -383,7 +387,10 @@ function ActionVisit({
   return (
     <div
       data-slot="feed-action-bar"
-      className="relative z-10 flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2"
+      className={cn(
+        'relative z-10 flex w-full min-w-0 flex-wrap items-center',
+        comment ? 'gap-x-1 gap-y-0.5 [&_[data-slot=vote-control]]:bg-transparent' : 'gap-x-3 gap-y-2',
+      )}
     >
       {reaction || unavailableReaction ? (
         <div className="flex min-w-0 max-w-full flex-wrap items-center" data-slot="feed-reaction-cluster">
@@ -404,7 +411,7 @@ function ActionVisit({
       ) : null}
       {(moderation || activeOverflow || (layout !== 'engagement' && !overflowPending && entries.length > 0)) && (
         <div
-          className="ms-auto flex min-w-0 max-w-full flex-wrap items-start justify-end gap-2"
+          className={cn('flex min-w-0 max-w-full flex-wrap items-start justify-end gap-2', !comment && 'ms-auto')}
           data-slot="feed-action-menu"
         >
           {overflowPending

@@ -1,3 +1,4 @@
+import { ArrowLeftIcon } from 'lucide-react';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import {
@@ -323,8 +324,13 @@ function ConnectionsReading({
       className="scroll-mt-32 space-y-6"
       action={
         returnTo && (
-          <a href={returnTo} className={`${actionClass} inline-flex text-primary underline underline-offset-4`}>
-            {m.subject_connections_return({}, o)}
+          <a
+            href={returnTo}
+            aria-label={m.subject_connections_return({}, o)}
+            title={m.subject_connections_return({}, o)}
+            className={`${actionClass} inline-flex items-center justify-center`}
+          >
+            <ArrowLeftIcon aria-hidden="true" className="size-4 rtl:rotate-180" />
           </a>
         )
       }

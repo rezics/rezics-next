@@ -1,3 +1,4 @@
+import { openPostPanel } from './support/post-inspection';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -15,6 +16,9 @@ for (const [key, value] of Object.entries({
   window,
   document: window.document,
   navigator: window.navigator,
+  ResizeObserver: window.ResizeObserver,
+  HTMLButtonElement: window.HTMLButtonElement,
+  matchMedia: window.matchMedia.bind(window),
   HTMLElement: window.HTMLElement,
   Element: window.Element,
   Node: window.Node,
@@ -200,7 +204,9 @@ test('mounted Global/Realm review and discussion cards preserve zero, historical
           expect(host.querySelector('[data-slot="community-activity"]')?.textContent).toContain('0');
           expect(host.querySelector('[data-slot="reaction-chip"], a[href$="#reply"]')).toBeNull();
           if (kind === 'review') {
-            const citation = host.querySelector('[data-slot="review-citation"]')!;
+            expect(host.querySelector('[data-slot="review-citation"]')).toBeNull();
+            const panel = await openPostPanel(host as unknown as HTMLElement, m.conversation_post_details());
+            const citation = panel.querySelector('[data-slot="review-citation"]')!;
             expect(citation.getAttribute('data-state')).toBe('available');
             expect(citation.textContent).toContain(
               m.subject_community_recorded_scale({ min: '0', max: '20', step: '2' }),
@@ -217,6 +223,7 @@ test('mounted Global/Realm review and discussion cards preserve zero, historical
             client.setQueryData(['session'], { ...session, csrfToken: 'replacement' });
           });
           expect(host.querySelector('img, [data-slot="review-citation"], [data-slot="community-activity"]')).toBeNull();
+          expect(window.document.querySelector('[data-slot="review-citation"]')).toBeNull();
           expect(window.document.activeElement?.id).toBe('community-title');
           oldImage.dispatchEvent(new window.Event('load'));
           await act(async () => {

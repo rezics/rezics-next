@@ -32,6 +32,11 @@ uses the same menu from its directory card and on either route to its home. Thos
 Zones and Collections use the shared menu with their
 admitted copy destinations.
 
+Put supplementary resource details in the resource's existing More menu. Open the selected entry in a
+named responsive dialog and return focus to More on close. Keep identity, the primary content and visible
+ratings in place. Metadata, revision identifiers and provenance belong in the dialog. Use the same pattern
+on cards, detail pages and replies.
+
 Use the [shared disclosure controls](../../packages/ui/README.md#form-fields) for content that opens in place.
 Use a link for a different page or view. A trailing chevron can mark that destination.
 

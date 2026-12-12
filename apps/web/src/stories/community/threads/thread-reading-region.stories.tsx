@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
+import { openPostDetails } from '../post-details-interaction';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { ThreadReadingPreview } from './thread-reading-preview';
 import thread from '../../../kernel/recorded/thread.json';
@@ -162,9 +163,9 @@ export const History: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 1, name: historyThread.thread.title });
     await canvas.findByRole('link', { name: historyRealm.realm.title });
-    await userEvent.click(await canvas.findByText(m.conversation_post_details(), { exact: true }));
-    await userEvent.click((await canvas.findAllByRole('button', { name: m.thread_history_show() }))[0]!);
-    const history = within(await canvas.findByRole('region', { name: m.thread_history_heading() }));
+    const details = await openPostDetails(canvasElement);
+    await userEvent.click(await details.findByRole('button', { name: m.thread_history_show() }));
+    const history = within(await details.findByRole('region', { name: m.thread_history_heading() }));
     const versions = await history.findByRole('list', { name: m.thread_history_heading() });
     await expect(versions.children).toHaveLength(2);
     const inspect = (number: string) => history.getByRole('button', { name: m.revision_history_inspect({ number }) });
@@ -186,10 +187,9 @@ export const HistoryRetry: Story = {
   tags: ['interaction'],
   args: { visitor: 'Signed Out' },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click((await canvas.findAllByText(m.conversation_post_details(), { exact: true }))[0]!);
-    await userEvent.click((await canvas.findAllByRole('button', { name: m.thread_history_show() }))[0]!);
-    const history = within(await canvas.findByRole('region', { name: m.thread_history_heading() }));
+    const details = await openPostDetails(canvasElement);
+    await userEvent.click(await details.findByRole('button', { name: m.thread_history_show() }));
+    const history = within(await details.findByRole('region', { name: m.thread_history_heading() }));
     // This thread has no recorded history endpoint; an explicit retry must remain honestly unavailable.
     await history.findByText(m.thread_history_unavailable());
     await userEvent.click(await history.findByRole('button', { name: m.exact_revision_retry() }));

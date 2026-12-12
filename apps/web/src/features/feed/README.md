@@ -140,7 +140,8 @@ native branch only after the source schema, disclosure, ordering, and generated-
 detail. Its Storybook entry is `Feeds/Items/Reaction Bar` with the existing `patterns-feed-action-bar` IDs. The
 feed supplies it in `ContentItem.actions`. Direct contribution votes reuse the same `ThreadReactions` controls.
 
-The bar uses 32 px pills, 16 px icons, and 12 px gaps. Upvote, score, and downvote share one pill. The comments
+Replies in a thread use a flat, compact row with a labelled Reply action below the text.
+Feed cards and the opening post use 32 px pills, 16 px icons, and 12 px gaps. Upvote, score, and downvote share one pill. The comments
 pill shows a bubble and the available numeric count. Save uses the bookmark icon. The book icon opens Library controls for a work.
 Vote, comments and Save extend their hit areas for coarse pointers. Library, watch, moderation and the composer
 retain their own controls and destinations.
@@ -195,7 +196,7 @@ changes. For works, More includes Save, and the book icon opens the Subject Libr
 Show only implemented actions in More. Signing in cannot enable Hide or Mute author, so neither belongs in
 the anonymous or signed-in menu. Conversation notification preferences are independent of account moderation.
 A review shows the question and cited units. The current question scale may differ from the historical one.
-Expand the citation to inspect the recorded units and revision IDs.
+Choose Post details from More to inspect the recorded units and revision IDs in a dialog.
 
 ### Producer and board handoff
 

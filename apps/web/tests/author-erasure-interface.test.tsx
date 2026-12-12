@@ -1,3 +1,4 @@
+import { openPostPanel } from './support/post-inspection';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement, type ReactNode } from 'react';
@@ -174,14 +175,9 @@ test('erasure requires confirmation, retries the same operation and withholds co
     });
     expect(host.querySelector('progress')).toBeNull();
     expect(host.querySelector('[role="progressbar"]')).toBeNull();
-    const details = host.querySelector('details');
-    const summary = details?.querySelector('summary');
-    expect(summary?.textContent).toBe(m.author_erasure_interface_count_details());
-    expect(details?.textContent).toContain(m.author_erasure_interface_count_details_copy());
-    summary?.focus();
-    expect(window.document.activeElement).toBe(summary);
-    await act(async () => summary?.click());
-    expect(details?.open).toBe(true);
+    expect(host.textContent).not.toContain(m.author_erasure_interface_count_details());
+    const details = await openPostPanel(host as unknown as HTMLElement, m.author_erasure_interface_count_details());
+    expect(details.textContent).toContain(m.author_erasure_interface_count_details_copy());
     expect(progressReads).toBe(0);
 
     const refusals = [

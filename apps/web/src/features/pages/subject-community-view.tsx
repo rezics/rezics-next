@@ -897,20 +897,11 @@ export function SubjectCommunityRegion({
               returnTo,
             );
             const reader = community?.reader ?? null;
-            const reviewDetails = review && !bookReviews && (
-              <details className="min-w-0 text-sm text-muted-foreground">
-                <DisclosureSummary className="w-fit cursor-pointer rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-                  {m.subject_details({}, options)}
-                </DisclosureSummary>
-                <div className="mt-2 space-y-2">
-                  <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} />
-                </div>
-              </details>
-            );
             return (
               <SubjectCommunityInteractions
                 key={key}
                 review={review}
+                details={review ? <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} /> : null}
                 compact={compact}
                 thread={thread}
                 subject={subject}
@@ -934,7 +925,6 @@ export function SubjectCommunityRegion({
                         href={threadHref}
                         locale={locale}
                         now={now}
-                        details={reviewDetails}
                         actions={actions}
                         book={bookReviews}
                         headingLevel={rowHeadingLevel}

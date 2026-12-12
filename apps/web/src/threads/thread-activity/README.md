@@ -26,8 +26,8 @@ adapter. The native root owns the activity projection; the receiver introduces n
 field at a retained compatibility boundary is explicitly unavailable, never zero or a guessed total. Keep the existing
 transport, activity producer and browser observation owner.
 
-The activity row wraps on small screens, uses a native keyboard button for retry, labels lower bounds in the active
-locale and renders the absolute native timestamp in UTC. Existing Board activity messages cover these same meanings.
+The reply toolbar wraps on small screens, uses a labelled refresh icon button, labels lower bounds in the active
+locale and provides the absolute UTC timestamp to screen readers. Existing Board activity messages cover these same meanings.
 
 Keep one polite status region for the count and contribution time, refresh progress and unavailable state.
 While the reader refreshes, replace the previous facts with progress text. Keep the busy state on the button so

@@ -10,6 +10,7 @@ import { m } from '../../paraglide/messages.js';
 import { ResourceMoreActions } from '../../report/content-actions';
 import type { VerificationConfig } from '../../report/turnstile';
 import { websiteSignInHref } from '../../session/return-target';
+import { PostInspection } from '../../threads/post-inspection';
 import { ThreadWatch } from '../../threads/thread-watch';
 
 type Props = {
@@ -25,6 +26,7 @@ type Props = {
   reader: string | null;
   watch?: ReactNode | false;
   extraEntries?: MenuEntry[];
+  details?: ReactNode;
 };
 
 export function FeedCardHeader({ children, menu }: { children?: ReactNode; menu: ReactNode }) {
@@ -81,6 +83,7 @@ export function ThreadCardMenu({
   reader,
   watch,
   extraEntries = [],
+  details,
 }: Props) {
   const [dialogOpen, setDialogOpen] = useState<boolean>();
   const host = useRef<HTMLDivElement>(null);
@@ -102,17 +105,22 @@ export function ThreadCardMenu({
   const entries = watch === false ? extraEntries : [watchEntry, ...extraEntries];
   return (
     <div ref={host} data-slot="thread-card-menu" className="contents">
-      <ResourceMoreActions
-        favoriteThreadId={threadId}
-        target={postId ? { kind: 'post', id: postId } : { kind: 'thread', id: threadId }}
-        {...(revisionId ? { revisionId } : {})}
-        verification={verification}
-        extraEntries={entries}
-        shareTitle={title}
-        showCopyLink={shareHref !== undefined}
-        {...(shareHref ? { canonicalHref: shareHref } : {})}
-        sourceIsCurrent={sourceIsCurrent}
-      />
+      <PostInspection key={origin.key} details={details}>
+        {(inspection, triggerRef) => (
+          <ResourceMoreActions
+            favoriteThreadId={threadId}
+            target={postId ? { kind: 'post', id: postId } : { kind: 'thread', id: threadId }}
+            {...(revisionId ? { revisionId } : {})}
+            verification={verification}
+            triggerRef={triggerRef}
+            extraEntries={[...entries, ...inspection]}
+            shareTitle={title}
+            showCopyLink={shareHref !== undefined}
+            {...(shareHref ? { canonicalHref: shareHref } : {})}
+            sourceIsCurrent={sourceIsCurrent}
+          />
+        )}
+      </PostInspection>
       {reader && watch !== false && dialogOpen !== undefined ? (
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent finalFocus={() => host.current?.querySelector('button') ?? undefined} showCloseButton={false}>

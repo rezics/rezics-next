@@ -1,5 +1,5 @@
 import type { MenuEntry } from '@rezics/ui/menu';
-import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { ResourceDetailsDialog } from '../resource-details';
 import { InfoIcon, Settings2Icon } from 'lucide-react';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -56,20 +56,17 @@ export function PostInspection({
       )}
       {panels.map(({ id, label, content }) =>
         content && visit[id] ? (
-          <ResponsiveDialog
+          <ResourceDetailsDialog
             key={id}
             open={visit.open === id}
             onOpenChange={(open) => {
               if (!open) setVisit((current) => (current.open === id ? { ...current, open: null } : current));
             }}
-            title={label}
-            description={null}
-            closeLabel={m.post_sections_close()}
-            className="sm:max-w-3xl"
-            finalFocus={() => triggerRef.current ?? false}
+            label={label}
+            triggerRef={triggerRef}
           >
-            <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">{content}</div>
-          </ResponsiveDialog>
+            {content}
+          </ResourceDetailsDialog>
         ) : null,
       )}
     </>

@@ -72,6 +72,8 @@ nativeTest(
     const thread = await alice.goto(fixture.threadUrl, { waitUntil: 'commit', timeout: 120_000 });
     expect(thread?.status()).toBe(200);
     await alice.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+    await alice.locator('[data-slot="conversation-opening"] button[data-slot="content-action-trigger"]').click();
+    await alice.getByText('Discussion controls', { exact: true }).click();
     await alice.getByRole('button', { name: 'Discussion notifications', exact: true }).click();
     await browserExpect(alice.getByRole('button', { name: 'Unmute discussion', exact: true })).toBeVisible({
       timeout: 30_000,

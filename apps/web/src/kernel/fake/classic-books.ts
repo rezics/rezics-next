@@ -37,6 +37,9 @@ import {
 import {
   bookFixtureReviewQuery,
   bookThreadReadingPage,
+  bookReviewReaderAuthor,
+  atlasShowcaseReviewer,
+  harbourShowcaseReviewer,
   chamberReviewExamples,
   matchingBookReviews,
   withBookReviewAuthor,
@@ -267,6 +270,54 @@ const chamberQuestions = [
     },
   };
 });
+const featuredReview = openingThreads.find((row) => row.id === classicFixtureId(chamber.id, 500))!;
+const replyPageSize = 20;
+const featuredReplies = [
+  {
+    author: atlasShowcaseReviewer,
+    text: 'I read the poems twice. The second time I tried to guess who wrote each one before looking at the name.',
+    votes: 12,
+  },
+  {
+    author: communityAuthor,
+    text: 'Did you recognise Daiyu? Her crabapple poem was the first one I could pick out.',
+    parent: 0,
+    votes: 5,
+  },
+  {
+    author: harbourShowcaseReviewer,
+    text: 'The errands stood out to me too. A maid carrying a cup of tea gets to hear both sides of an argument.',
+    votes: 8,
+  },
+].map(({ author, text, votes, parent }, index) => ({
+  ...featuredReview.firstPost,
+  id: classicFixtureId(chamber.id, 910 + index),
+  route: index + 2,
+  revisionId: classicFixtureId(chamber.id, 920 + index),
+  authorId: author.id,
+  createdAt: `2026-10-25T0${index + 1}:00:00.000Z`,
+  parentId: parent === undefined ? null : classicFixtureId(chamber.id, 910 + parent),
+  subjectIds: [],
+  voteCitation: null,
+  body: fromPlainText(text, 'blocks'),
+  reactions: { upvote: votes },
+  viewerReaction: null,
+}));
+
+function reviewActivity() {
+  const replies = selectedVisit.replies;
+  return {
+    ...comments,
+    count: { kind: 'exact' as const, value: replies.length },
+    lastActivityAt: replies.at(-1)?.createdAt ?? null,
+  };
+}
+
+function withReplyCount<T extends ReturnType<typeof communityThread>>(thread: T) {
+  if (thread.id !== featuredReview.id || thread.card?.state !== 'current') return thread;
+  return { ...thread, card: { ...thread.card, comments: reviewActivity() } };
+}
+
 const communityThreads = [...openingThreads, ...chamberQuestions];
 const chamberQuoteId = classicFixtureId(chamber.id, 7004);
 const chamberQuoteSource = {
@@ -330,7 +381,7 @@ function classicCommunityVisit(id: string, request: Request) {
     const kind = 'question' in thread && thread.question ? 'question' : thread.kind;
     if (filter !== 'all' && filter !== kind) return [];
     const context = communityThreadPage(thread.kind, subject, [], null, PAGE_GLOBAL_CONTEXT).context;
-    return [{ kind, thread, context, publishedAt: thread.createdAt }];
+    return [{ kind, thread: withReplyCount(thread), context, publishedAt: thread.createdAt }];
   });
   const quotes = id === chamber.id && (filter === 'all' || filter === 'quotation') ? [chamberQuotation] : [];
   const entries = [...threadRows, ...quotes].sort((left, right) => right.publishedAt.localeCompare(left.publishedAt));
@@ -384,7 +435,7 @@ function threadPage(
     ...communityThreadPage(
       kind,
       subject,
-      rows.slice(offset, offset + limit).map((row) => withShowcaseReviewReport(row, member)),
+      rows.slice(offset, offset + limit).map((row) => withShowcaseReviewReport(withReplyCount(row), member)),
       offset + limit < rows.length ? `${prefix}${offset + limit}` : null,
       place,
       kind === 'review' &&
@@ -513,6 +564,8 @@ function freshLibraryEntries() {
 function classicBookVisit() {
   return {
     libraryEntries: freshLibraryEntries(),
+    replies: [...featuredReplies],
+    sent: new Map<string, (typeof featuredReplies)[number]>(),
     follows: new Set<string>(),
     votes: new Map<string, { units: number; revision: number }>(),
     watches: new Set<string>(),
@@ -836,14 +889,76 @@ export const routes: FakeRoute[] = [
   })),
   {
     method: 'GET',
+    path: /^\/v1\/threads\/([^/]+)\/posts\/([^/]+)\/location$/,
+    story: ({ match }) => {
+      if (match?.[1] !== featuredReview.id) return;
+      if (match[2] === featuredReview.firstPost.id) return { status: 200, cursor: null };
+      const index = selectedVisit.replies.findIndex((post) => post.id === match[2]);
+      if (index === -1) return { status: 404, code: 'not_found' };
+      const start = index - (index % replyPageSize);
+      return { status: 200, cursor: start ? String(start) : null };
+    },
+  },
+  {
+    method: 'POST',
+    path: `/v1/threads/${featuredReview.id}/posts`,
+    story: async ({ request }) => {
+      if (!request.headers.has('authorization')) return { status: 401, code: 'authentication_required' };
+      const { replies, sent } = selectedVisit;
+      const key = request.headers.get('idempotency-key');
+      if (!key) return { status: 400, code: 'invalid_request' };
+      if (sent.has(key)) return { status: 200, post: sent.get(key) };
+      const { body, parentId, licence } = (await request.json()) as {
+        body: (typeof featuredReplies)[number]['body'];
+        parentId?: string;
+        licence: string;
+      };
+      const post = {
+        ...featuredReplies[0]!,
+        id: crypto.randomUUID(),
+        revisionId: crypto.randomUUID(),
+        authorId: storyAccountId(),
+        route: replies.length + 2,
+        createdAt: new Date().toISOString(),
+        parentId: parentId ?? null,
+        body,
+        licence,
+        reactions: { upvote: 0 },
+      };
+      sent.set(key, post);
+      replies.push(post);
+      return { status: 201, post };
+    },
+  },
+  {
+    method: 'GET',
     path: /^\/v1\/threads\/([^/]+)(\/reading-page|\/posts)?$/,
     story: ({ request, match }) => {
       const thread = communityThreads.find((row) => row.id === match?.[1]);
       if (!thread) return;
-      if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
+      const featured = thread.id === featuredReview.id;
+      const replies = featured ? selectedVisit.replies : [];
+      if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost, ...replies], next: null };
       if (!match?.[2]) return { status: 200, thread };
       const page = bookThreadReadingPage(thread, classicSummary(thread.subjectIds[0]!, language(request)));
-      page.conversationActivity = comments;
+      page.conversationActivity = featured ? reviewActivity() : comments;
+      if (featured) {
+        const cursor = new URL(request.url).searchParams.get('cursor');
+        const start = Number(cursor);
+        if (cursor !== null && (!Number.isInteger(start) || start <= 0 || start % replyPageSize || start >= replies.length))
+          return { status: 400, code: 'invalid_cursor' };
+        page.query = { cursor, limit: replyPageSize };
+        const end = start + replyPageSize;
+        page.replies = { items: replies.slice(start, end), next: end < replies.length ? String(end) : null };
+        page.authors.items.push(...bookReviewReaderAuthor(atlasShowcaseReviewer.id), ...bookReviewReaderAuthor(harbourShowcaseReviewer.id));
+        page.currentness.actions = 'current';
+        page.actions = {
+          state: 'current',
+          retryable: false,
+          references: [],
+          reply: { state: request.headers.has('authorization') ? 'available' : 'sign_in_required' },
+        };
+      }
       if (request.headers.has('authorization')) {
         page.viewer = { kind: 'account', id: storyAccountId() };
         page.watch = { state: 'unavailable', retryable: true };

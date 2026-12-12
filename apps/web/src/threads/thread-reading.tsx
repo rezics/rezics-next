@@ -228,6 +228,7 @@ export function ThreadReading({
   readerSubject,
   returnTo,
   renderHeader,
+  renderReaderTools,
   onMutation,
   onPageRefresh,
   onPostIdsChange,
@@ -250,6 +251,7 @@ export function ThreadReading({
   session: SessionState | 'unknown';
   readerSubject?: string | null | undefined;
   returnTo: string;
+  renderReaderTools?: (title: string | null, page: ThreadReadingPage) => ReactNode;
   renderHeader: (title: string | null, page: ThreadReadingPage) => ReactNode;
   onMutation: () => Promise<void>;
   onPageRefresh: (reason?: ThreadPageRefreshReason) => Promise<ThreadReadingPage | undefined>;
@@ -286,7 +288,7 @@ export function ThreadReading({
   // A native post locator can replace a stale URL cursor, including with the first page.
   const continuation = page.composed ? page.composed.query.cursor : cursor;
   const postList = useRef<HTMLOListElement>(null);
-  const postsRegion = useRef<HTMLElement>(null);
+  const postsRegion = useRef<HTMLDivElement>(null);
   const permalinkPage = useRef({ posts: posts.posts, threadId: thread.id, pageCurrent, isPageCallbackCurrent });
   permalinkPage.current = { posts: posts.posts, threadId: thread.id, pageCurrent, isPageCallbackCurrent };
   const focusedLocation = useRef<string | undefined>(undefined);
@@ -741,6 +743,41 @@ export function ThreadReading({
     ? admittedPollDirectoryReturn(pollReturn, { locale: getLocale(), realmId: page.realm?.id ?? null })
     : undefined;
 
+  const commentHeader = (
+    <div
+      ref={postsRegion}
+      tabIndex={-1}
+      className="flex min-w-0 flex-[1_1_11rem] scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      <ContentItemHeading level={2} id={threadPostsHeadingId} className="sr-only">
+        {m.thread_posts_heading()}
+      </ContentItemHeading>
+      <ThreadActivity
+        key={pageCallbackRevision}
+        activity={page.conversationActivity}
+        publication={page}
+        queryKey={activityQueryKey}
+        current={pageCurrent && observationMatches}
+        isCurrent={isPageCallbackCurrent}
+        onRetry={refreshPage}
+      />
+      {canFocusReply ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="ui-control-sm rounded-full"
+          onClick={() => {
+            if (isPageCallbackCurrent()) selectReplyParent(replyTargetRef.current.parentId);
+          }}
+        >
+          <PenLineIcon aria-hidden="true" />
+          {m.conversation_write_reply()}
+        </Button>
+      ) : null}
+    </div>
+  );
+
   const article = (
     <article data-slot="thread-reading" className="mx-auto w-full min-w-0 text-foreground [overflow-wrap:anywhere]">
       <div
@@ -770,42 +807,10 @@ export function ThreadReading({
             {answerCommand.confirmation}
           </p>
           {answerFeedbackAtReply ? null : answerCommand.feedback}
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <ThreadActivity
-              key={pageCallbackRevision}
-              activity={page.conversationActivity}
-              publication={page}
-              queryKey={activityQueryKey}
-              current={pageCurrent && observationMatches}
-              isCurrent={isPageCallbackCurrent}
-              onRetry={refreshPage}
-            />
-            {canFocusReply ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="ui-control-sm"
-                onClick={() => {
-                  if (isPageCallbackCurrent()) selectReplyParent(replyTargetRef.current.parentId);
-                }}
-              >
-                <PenLineIcon aria-hidden="true" />
-                {m.conversation_write_reply()}
-              </Button>
-            ) : null}
-          </div>
-          <section
-            ref={postsRegion}
-            tabIndex={-1}
-            aria-labelledby={threadPostsHeadingId}
-            className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <ContentItemHeading level={2} id={threadPostsHeadingId} className="sr-only">
-              {m.thread_posts_heading()}
-            </ContentItemHeading>
+          <section aria-labelledby={threadPostsHeadingId} className="min-w-0">
             {posts.posts.length ? (
               <ConversationBranches
+                commentHeader={commentHeader}
                 model={branches}
                 findPage={pageCurrent && observationMatches ? { posts: replyParents, authors } : undefined}
                 replySearchViewer={
@@ -886,6 +891,7 @@ export function ThreadReading({
                           : null;
                   return (
                     <Post
+                      readerTools={firstPost && pageCurrent ? renderReaderTools?.(displayTitle, page) : undefined}
                       anchorId={row.anchorId}
                       pageIndex={row.index}
                       post={post}
@@ -985,12 +991,15 @@ export function ThreadReading({
                 }}
               />
             ) : (
-              <p role="status" className="py-4 text-muted-foreground">
-                {posts.next ? m.thread_reading_empty_page() : m.thread_posts_empty()}
-              </p>
+              <>
+                {commentHeader}
+                <p role="status" className="py-4 text-muted-foreground">
+                  {posts.next ? m.thread_reading_empty_page() : m.thread_posts_empty()}
+                </p>
+              </>
             )}
             {pageCurrent && posts.posts.length === 1 && posts.posts[0]?.id === thread.firstPost.id ? (
-              <p role="status" className="border-t py-4 text-sm text-muted-foreground">
+              <p role="status" className="py-4 text-sm text-muted-foreground">
                 {posts.next ? m.thread_reading_empty_page() : m.rw_discussion_no_replies()}
               </p>
             ) : null}

@@ -18,6 +18,7 @@ import { FeedActionBar, type FeedActionBarProps } from './action-bar';
 import { homeFeedReaction, homeFeedReactionStatus, homeNativeReactionAdviceInstalled } from './home-feed-reaction';
 import { admittedFeedWorkId } from './home-work-library/contract';
 import { HomeWorkLibraryAction } from './home-work-library/view';
+import { feedReviewDetails } from './card-presentation';
 import { FeedCardHeader, ThreadCardMenu, ThreadCardSave } from './thread-card-menu';
 
 /** Consume only the generated feed contract. No invented reaction fields and no per-row point reads. */
@@ -67,6 +68,7 @@ export function HomeFeedHeader({
     <ThreadCardMenu
       key={thread.origin.key}
       {...thread}
+      details={feedReviewDetails(item, locale)}
       shareHref={href}
       {...currentSource}
       {...(verification ? { verification } : {})}

@@ -445,8 +445,8 @@ export async function answerQuestionAndReturn({
   await hydrated(asker);
   await expect(replyRow(asker, reply.id).getByText(edited, { exact: true })).toBeVisible();
   stage('subject-questions-window-return');
-  const back = asker.locator('[data-slot="thread-subject-return"]');
-  await expect(back).toHaveAccessibleName('Return to the previous view');
+  const back = asker.locator('[data-content-item-link="thread-subject-return"]');
+  await expect(back).toHaveAccessibleName('View questions');
   await expect(back).toHaveAttribute('href', subjectReturn);
   await activate(back);
   await expect.poll(() => canonicalQuestionUrl(asker.url())).toBe(canonicalQuestionUrl(expected.href));

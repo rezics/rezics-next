@@ -199,10 +199,12 @@ nativeTest(
     const discussion = await journey.context.newPage();
     try {
       await discussion.goto(new URL(threadLocation('en', { id: thread.id, title }), stack.web).href);
+      const opening = discussion.locator('[data-slot="conversation-opening"]');
+      await browserExpect(opening.locator('[data-slot="thread-save"]')).toHaveAccessibleName(m.favorites_save({}, en));
+      await opening.locator('button[data-slot="content-action-trigger"]').click();
+      await discussion.getByText(m.conversation_reader_tools({}, en), { exact: true }).click();
       const header = discussion.locator('[data-slot="thread-reader-actions"] [data-slot="thread-save"]');
-      const opening = discussion.locator('[data-slot="feed-action-bar"] [data-slot="thread-save"]').first();
       await browserExpect(header).toHaveAccessibleName(m.favorites_saved({}, en));
-      await browserExpect(opening).toHaveAccessibleName(m.favorites_save({}, en));
       await header.press('Enter');
       const edit = discussion.getByRole('dialog', { name: m.favorites_save_to({}, en) });
       await edit.getByRole('button', { name: m.favorites_unsave({}, en), exact: true }).click();

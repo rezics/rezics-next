@@ -60,7 +60,8 @@ test('a guest can read the discussion, follow its Realm and continue past a spar
   expect(html).toContain(page.thread.title!);
   expect(html).toContain('Mira Okabe');
   expect(html).toContain(m.thread_reading_share());
-  expect(html).toContain(m.thread_history_show());
+  expect(html).not.toContain(m.thread_history_show());
+  expect(html).toContain(m.report_more());
   expect(html).toContain('Sign in to reply');
   expect(html).not.toContain('name="idempotency_key"');
   expect(html).not.toContain('thread-community-heading');
@@ -171,7 +172,7 @@ test('a selected reply keeps its native intent on retry and the returned relatio
   expect(html).toContain(m.thread_reply_to_post());
 });
 
-test('each post keeps its byline, exact link and licence while secondary actions stay closed', async () => {
+test('each post keeps its byline and actions while revision details stay in the menu', async () => {
   const page = await readingPage();
   const first = page.posts.posts[0]!;
   if (first.availability !== 'available') throw new Error('The recorded opening post must be readable');
@@ -203,30 +204,22 @@ test('each post keeps its byline, exact link and licence while secondary actions
   for (const post of page.posts.posts) {
     if (post.availability !== 'available') continue;
     const start = html.indexOf(`id="post-${post.id}"`);
-    const item = html.slice(start, html.indexOf('</footer>', start));
+    const item = html.slice(start, html.indexOf('</article>', start));
     const body = item.indexOf('data-slot="document-body"');
-    const footer = item.indexOf('<footer');
     expect(start).toBeGreaterThan(conversation);
     expect(body).toBeGreaterThan(-1);
-    expect(footer).toBeGreaterThan(body);
     const postActions = item.indexOf('data-slot="post-conversation-actions"');
-    const postDetails = item.lastIndexOf('<details', footer);
     expect(postActions).toBeGreaterThan(body);
-    expect(postDetails).toBeGreaterThan(postActions);
-    expect(item.slice(postDetails, footer)).toContain(m.conversation_post_details());
-    expect(item.slice(postDetails, item.indexOf('>', postDetails))).not.toMatch(/\bopen(?:=|\s|$)/);
+    expect(item.slice(postActions)).toContain('data-slot="content-action-trigger"');
+    expect(item).not.toContain(m.conversation_post_details());
     for (const text of documentText(post.body).split('\n').filter(Boolean)) expect(item).toContain(text);
-    expect(item).toContain(`href="/en/posts/${post.id}/revisions/${post.revisionId}"`);
-    const controls = item.slice(footer);
+    expect(item).not.toContain(`href="/en/posts/${post.id}/revisions/${post.revisionId}"`);
     expect(item).toContain(m.thread_reading_share());
     expect(item).toContain(m.thread_reply_to_post());
     if (post.id === first.id) expect(item).toContain(`aria-label="${m.thread_posts_heading()}"`);
-    expect(controls).toContain(`${m.thread_history_licence()}: ${post.licence}`);
-    expect(controls).toContain(m.thread_history_show());
-    expect(controls).toContain(m.exact_revision_heading());
-    const historyRegion = controls.match(/aria-controls="(post-history-[^"]+)"/);
-    expect(historyRegion).not.toBeNull();
-    expect(controls).toContain(`id="${historyRegion![1]}" hidden=""`);
+    expect(item).not.toContain(`${m.thread_history_licence()}: ${post.licence}`);
+    expect(item).not.toContain(m.thread_history_show());
+    expect(item).not.toContain(m.exact_revision_heading());
   }
   expect(html).toContain(`title="${displayName} @${handle}"`);
   expect(html).toContain(`href="/en/@${handle}"`);
@@ -256,7 +249,9 @@ test('native page activity stays independent of loaded replies across opening, c
     expect(html).toContain('Replies: 10,000+');
     expect(html).toContain('At least 10,000 replies');
     expect(html).toContain('<time dateTime="2026-11-04T00:00:00.000Z"');
-    expect(html.indexOf('data-slot="thread-activity"')).toBeLessThan(html.indexOf('id="thread-posts-heading"'));
+    const comments = html.indexOf('id="thread-posts-heading"');
+    expect(comments).toBeGreaterThan(html.indexOf('data-slot="post-conversation-actions"'));
+    expect(html.indexOf('data-slot="thread-activity"')).toBeGreaterThan(comments);
     expect(await render(page, undefined, false)).not.toContain('Replies: 10,000+');
     page.composed!.viewer = { kind: 'account', id: page.thread.authorId };
     expect(await render(page)).not.toContain('Replies: 10,000+');

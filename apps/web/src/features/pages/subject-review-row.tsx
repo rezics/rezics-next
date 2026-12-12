@@ -212,7 +212,6 @@ export function SubjectReviewRow({
   href,
   locale,
   now,
-  details,
   actions,
   book = false,
   headingLevel,
@@ -222,7 +221,6 @@ export function SubjectReviewRow({
   href: string;
   locale: string;
   now: string;
-  details: ReactNode;
   actions: ReactNode;
   book?: boolean;
   headingLevel: 2 | 3;
@@ -330,7 +328,6 @@ export function SubjectReviewRow({
           <div ref={actionStart} className="shrink-0 empty:hidden" />
           {actions}
         </ListRowControl>
-        {details}
       </div>
     </ContentItemFrame>
   );
