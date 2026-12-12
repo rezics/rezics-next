@@ -26,6 +26,9 @@ An outline refusal leaves the independently admitted draft intact. Read-only col
 Writers see the editable title, draft status, preview and save. Local preview uses the current draft, keeps the
 editor mounted and makes no revision or publication decision. Pending editor changes and unresolved references
 block entry to preview. Returning to editing, closing the phone menu and retrying a branch preserve the draft.
+Back to editing reveals the last edited text block and offset in the mounted draft when the editor is ready.
+Moving through headings alone does not change that location. A missing or ambiguous block leaves focus on the
+toggle. Remounting the draft clears the location.
 The saved history remains independently available. Document actions group saved-source publication, transfer and
 lifecycle controls. A collaborator receives no owner actions. Conflicts and uncertain saves stay by the save control.
 
