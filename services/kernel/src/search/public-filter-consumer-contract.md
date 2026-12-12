@@ -88,6 +88,9 @@ registration's bootstrap pointer. A capture with either snapshot kind returns th
 repair while it waits. Only the matching snapshot kind can take the observation after joined
 Source and current disclosure checks. A subsequent capture can release the exact registration
 pointer once the observation closes or expires. Custody remains responsible for its prior executions.
+After the registration transfer commits, closing the opening request's factory must leave the unpublished
+observation available to its repair worker. An unsuccessful transfer cannot release local ownership.
+The matching reader takes ownership after the registration pointer clears.
 
 ## Terminal lexical Subject reads
 
@@ -224,6 +227,11 @@ against that exact retained execution. `readStatus({queried}, context)` resolves
 without inventing an execution/start. No caller may supply heads, candidate sets, routing completeness, refresh
 success, dependency completion or an allow bit. Status is diagnostic; the real public producer must still perform
 current Source/Access/field checks and enforce the final boundary before disclosure.
+
+A separately opened Subject PIT or prepared page restores the original native cut. A separate status read
+also reopens its actual population. Charge the native input keys of that restoration to the preparation
+meter even when no engine candidates were returned. The same input, point, row and byte ceilings apply.
+A live page still keeps one candidate allowance through every refill and its final disclosure check.
 
 `covered` is the actual native retained cut locator for the immutable queried observation, using the existing
 `PrivacyReductionStart` shape. It resolves native retained coverage; it is never a 4096-head vector or a synthetic

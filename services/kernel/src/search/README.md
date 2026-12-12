@@ -2234,6 +2234,8 @@ Both prefix checks use the current cross-home term reader when its contract cove
 They preserve the distinction between an omitted language preference, which returns every label, and
 an explicit preference list. Context hydration and its final currentness check remain independently owned.
 Its PIT-only versioned `subjects-suggest-v2` template keeps the released v1 bool-prefix behavior and fields.
+The template embeds its scalar `pit` parameter at `pit.id`. Supply that parameter as a JSON string literal
+because the native Mustache serializer emits scalar values verbatim.
 Actual engine completion, incarnation, retained plan, execution start and original/terminal own rows are checked.
 The complete bounded native window is retained against that exact execution, observation and live lease before
 final Source observation. Global v2 windows carry no refill permission because the template supplies no sort tuples;
