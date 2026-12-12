@@ -415,7 +415,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
         await user.clear(cite);
         await user.type(cite, 'https://example.org/corrected');
       });
-      await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
+      await act(async () => user.click(canvas().getByRole('button', { name: m.correction_reload() })));
       await submit();
       await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_reader_unavailable()));
       expect(commands[1]!.key).not.toBe(commands[0]!.key);
@@ -462,14 +462,8 @@ test('whole Person and Organization creation families retain exact facts, indepe
       await submit();
       await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_uncertain()));
       const original = structuredClone(fixture.calls.find((call) => call.method === 'POST'));
-      const retryMetadata = async () =>
-        act(async () =>
-          user.click(
-            canvas()
-              .getAllByRole('button', { name: m.catalogue_create_retry() })
-              .find((node) => node.getAttribute('type') !== 'submit')!,
-          ),
-        );
+      const retryMetadata = () =>
+        act(async () => user.click(canvas().getByRole('button', { name: m.correction_reload() })));
       for (const failure of [
         { ok: false, reason: 'unavailable' } as const,
         { ok: false, reason: 'denied' } as const,
@@ -498,7 +492,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
         await waitFor(() => expect(host.textContent).toContain('Fresh matching work'));
         expect(commands).toHaveLength(1);
       }
-      await act(async () => user.click(host.querySelector<HTMLButtonElement>('button[type="submit"]')!));
+      await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
       await waitFor(() => expect(commands).toHaveLength(2));
       expect(commands[1]).toBe(commands[0]);
       expect(fixture.calls.filter((call) => call.method === 'POST')).toEqual([original, original]);

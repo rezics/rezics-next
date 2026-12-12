@@ -602,7 +602,7 @@ test('independent publication creation, local corrections, immutable recovery an
     await scope().findByRole('heading', { name: m.catalogue_create_unavailable() });
     release.types['rezics:AnimeRelease'] = structuredClone(releasedProfile);
     failRefresh = false;
-    await click(m.catalogue_create_retry());
+    await click(m.publication_refresh());
     await scope().findByText(m.publication_definitions_review());
     expect(recoveryButton().disabled).toBe(true);
     const publisherPicker = scope().queryByRole('combobox', { name: 'publisher' }) as HTMLInputElement | null;

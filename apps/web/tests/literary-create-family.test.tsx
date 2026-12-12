@@ -150,7 +150,7 @@ for (const readerInterrupted of [false, true]) {
           await act(async () => gate.reject(new Error('Reader connection closed')));
           await until(() => host.textContent!.includes(m.catalogue_create_reader_unavailable()));
           expect(host.textContent).not.toContain(m.catalogue_create_uncertain());
-          await click(m.catalogue_create_retry());
+          await click(m.catalogue_retry_loading_result());
         } else await act(async () => gate.resolve());
         await until(
           () => !!host.querySelector(`a[href="/en/subjects/${literaryWorkId}/a-book-with-a-delayed-reader"]`),
@@ -723,9 +723,9 @@ test('mounted Literary creation keeps the complete initial bibliography family a
     for (const result of ['refused', 'throw', 'current'] as const) {
       expect(button(host, m.catalogue_create_submit()).disabled).toBe(true);
       recovery = result;
-      await click(m.catalogue_create_retry());
+      await click(m.correction_reload());
       await until(
-        () => !button(host, result === 'current' ? m.catalogue_create_submit() : m.catalogue_create_retry()).disabled,
+        () => !button(host, result === 'current' ? m.catalogue_create_submit() : m.correction_reload()).disabled,
       );
       expect(invalidPosts()).toHaveLength(1); // A definitions retry is read-only.
       expect(row()).toBe(invalidRow);

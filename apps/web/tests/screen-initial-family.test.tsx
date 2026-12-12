@@ -835,16 +835,16 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
       expect(firstCredit.contains(window.document.activeElement as unknown as Node)).toBe(false);
     }
     for (const count of [3, 4]) {
-      await click(host, m.catalogue_create_retry());
+      await click(host, m.correction_reload());
       await until(
         () =>
           metadataReads === count &&
-          !(within(host).getByRole('button', { name: m.catalogue_create_retry() }) as HTMLButtonElement).disabled,
+          !(within(host).getByRole('button', { name: m.correction_reload() }) as HTMLButtonElement).disabled,
       );
       expect(host.textContent).toContain(m.catalogue_create_unavailable());
       expect(submitted).toHaveLength(1);
     }
-    await click(host, m.catalogue_create_retry()); // Only successful current metadata recovers the draft.
+    await click(host, m.correction_reload()); // Only successful current metadata recovers the draft.
     await until(
       () =>
         metadataReads === 5 &&

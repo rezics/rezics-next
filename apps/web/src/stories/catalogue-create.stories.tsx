@@ -485,7 +485,7 @@ export const CorrectableRejection: Story = {
     expect(canvas.getByRole('textbox', { name: m.catalogue_create_aliases() })).toHaveValue('Anko');
     const create = canvas.getByRole('button', { name: m.rw_catalogue_review() });
     expect(create).toBeDisabled();
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.correction_reload() }));
     await userEvent.clear(name);
     await userEvent.type(name, 'Sweet red bean paste');
     await checkIdentity(canvas);

@@ -486,7 +486,8 @@ function CreateSubjectFormLive({
   const showDraft = !directDirectory || (!!directoryType && !specializedCreatePath);
   const needsReview = (directoryMode || !!profile?.review) && (!itemReview || itemReview.stale);
   // Retrying an uncertain command needs its original identity, even while definitions are unavailable.
-  const definitionsFailed = directoryMode ? false : profile?.metadata ? !profile.metadata.ready : definitions.isError;
+  const definitionsFailed =
+    !directoryMode && ((usesDefinitions && definitions.isError) || profile?.metadata?.ready === false);
   const hasCurrentType = directoryMode
     ? directoryType?.id === type
     : profile?.canCreateType
@@ -950,7 +951,7 @@ function CreateSubjectFormLive({
                   void client.invalidateQueries({ queryKey: ['session'] });
                 }}
               >
-                {m.catalogue_create_retry({}, options)}
+                {definitionsFailed ? m.correction_reload({}, options) : m.erasure_retry_session({}, options)}
               </Button>
             </div>
           )}

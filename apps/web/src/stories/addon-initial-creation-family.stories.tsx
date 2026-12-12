@@ -328,7 +328,7 @@ export const RefreshFailureRetainsDraft: Story = {
     await userEvent.type(within(row).getByRole('textbox', { name: m.correction_value() }), 'ja');
     await confirmAddonCreation(canvasElement);
     await expect(canvas.findByText(m.catalogue_create_unavailable())).resolves.toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.correction_reload() }));
     await expect(canvas.findByRole('textbox', { name: m.catalogue_create_label() })).resolves.toHaveValue(
       'Northern lights',
     );
