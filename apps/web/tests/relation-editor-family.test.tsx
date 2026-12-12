@@ -1208,7 +1208,10 @@ test('Relation draft revisions retire retained input callbacks while current mou
     const capture = () => {
       const target = relationChildCallback(scope.querySelector('[data-slot="entity-picker"]')!, 'onValueChange');
       const value = relationCallback(scalar(), 'onChange');
-      const add = relationCallback(within(scope).getByRole('combobox', { name: m.relation_qualifier() }), 'onChange');
+      const choose = relationChildCallback(
+        within(scope).getByRole('combobox', { name: m.relation_qualifier() }),
+        'onValueChange',
+      );
       const cite = relationCallback(citation(), 'onChange');
       const attach = relationCallback(
         within(scope).getByRole('button', { name: m.relation_add_citation() }),
@@ -1218,7 +1221,7 @@ test('Relation draft revisions retire retained input callbacks while current mou
       return () => {
         target([{ id: fixture.id, title: 'Retired target', types: [], typeLabel: '', cover: null }]);
         value({ target: { value: 'Retired qualifier' } });
-        add({ target: { value: 'wdt:P1932' } });
+        choose('wdt:P1932');
         cite({ target: { value: 'https://retired.test' } });
         attach();
         stage();
@@ -1250,6 +1253,7 @@ test('Relation draft revisions retire retained input callbacks while current mou
     await select(scope, m.relation_property(), '');
     await select(scope, m.relation_property(), relationProperty);
     await act(async () => oldProperty());
+    expect(selectValue(within(scope).getByRole('combobox', { name: m.relation_qualifier() }))).toBe('');
     expect(scope.querySelector('input[id*="-qualifier-"]')).toBeNull();
     expect((within(scope).getByRole('combobox', { name: m.relation_target() }) as HTMLInputElement).value).toBe('');
     expect(citation().value).toBe('');

@@ -595,11 +595,7 @@ test('Statement consent composes the complete family with isolated confirmation,
       }
       await entered.promise;
       expect(host.querySelector('[data-consent-part="loading"]')).not.toBeNull();
-      const oldButtons = [...host.querySelectorAll('button')].map((node) => {
-        const key = Object.keys(node).find((key) => key.startsWith('__reactProps$'))!;
-        const props = Reflect.get(node, key) as { onClick?: (event: unknown) => void };
-        return () => props.onClick?.({ currentTarget: node, preventDefault() {} });
-      });
+      const oldButtons = [...host.querySelectorAll('button')].map(clickHandler);
       if (stage === 'change') await show(null); // Unmount also retires successful late commands.
       else await show(boundary('replacement-reader'));
       expect(host.innerHTML).not.toContain('River Ink');
