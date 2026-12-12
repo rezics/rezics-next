@@ -41,6 +41,8 @@ test('a failed read, undisclosed route or two list nodes sharing one read cannot
   };
   const unreadable = { ...page, reads: { r0: { status: 503, body: null } } };
   const hidden = { ...page, zone: { ...page.zone, navigation: [{ route: '' }] } };
+  expect([...projectZoneSlots(peers, visit).readableLists]).toEqual([node.props.id, 'sibling']);
+  expect(projectZoneSlots(unreadable, visit).readableLists.size).toBe(0);
   for (const fixture of [peers, unreadable, hidden]) {
     expect(address(projectZoneSlots(fixture, visit).memberHref(member)).search).toBe('');
   }

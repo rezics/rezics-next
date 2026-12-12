@@ -75,6 +75,12 @@ export const OwnerReady: Story = {
           .closest('[data-slot="collection-hero"]')!
           .querySelector<HTMLElement>('[data-slot="collection-actions"]')!;
         const edit = within(actions).getByRole('link', { name: m.library_rule_edit() });
+        const directory = canvas.getByRole('link', { name: m.rwsavedrun_directory() });
+        await expect(directory).toHaveAttribute(
+          'href',
+          `/${getLocale()}/library/collections#saved-query-directory-heading`,
+        );
+        await expect(canvas.getByText(address === first ? m.rwsavedrun_first() : m.rwsavedrun_continued())).toBeVisible();
         await expect(edit).toHaveAttribute('href', `${path}/rule?${new URLSearchParams({ returnTo: address })}`);
         await expect(edit).toBeVisible();
         const book = canvas.getByRole('link', { name: bookTitle });
@@ -148,6 +154,7 @@ export const OwnerWithoutRuleGrant: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     const summary = await canvas.findByText(m.library_rule_results_heading(), { selector: 'summary' });
+    await expect(canvas.getByRole('link', { name: m.rwsavedrun_directory() })).toBeVisible();
     const disclosure = summary.closest('details')!;
     await expect(disclosure).not.toHaveAttribute('open');
     await expect(disclosure.querySelector('a')).toBeNull();
@@ -178,6 +185,7 @@ export const Empty: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByText(m.library_collection_empty())).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.rwsavedrun_directory() })).toBeNull();
     await expect(canvas.queryByText(m.library_rule_results_heading(), { selector: 'summary' })).toBeNull();
     await expect(canvas.queryByText(m.library_dynamic_preparing())).toBeNull();
     await expect(canvas.queryByText(m.library_dynamic_unavailable())).toBeNull();
@@ -203,6 +211,7 @@ export const Denied: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByRole('heading', { name: m.not_found_heading() })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.rwsavedrun_directory() })).toBeNull();
     await expect(canvas.queryByRole('link', { name: m.library_rule_edit() })).toBeNull();
   },
   render: () => <PageStory visitor="Signed Out" path="/collections/dynamic-saved-private" />,
@@ -278,6 +287,18 @@ export const MetadataAndDeleteReturn: Story = {
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Weekend reading' })).toBeVisible();
     // The fixture illustrates metadata commands only; membership remains honestly unavailable.
     await expect(canvas.getByText(m.library_dynamic_unavailable())).toBeVisible();
+    const back = await canvas.findByRole('link', { name: m.rwsavedrun_directory() });
+    await expect(back).toHaveAttribute('href', `${directory}#saved-query-row-${savedQueryManagedId}`);
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => {
+      const returned = context.canvasElement.querySelector<HTMLElement>(
+        `[data-collection-row="${savedQueryManagedId}"]`,
+      )!;
+      expect(within(returned).getByRole('link', { name: 'Weekend reading' })).toHaveFocus();
+    });
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { level: 1, name: 'Weekend reading' })).toBeVisible();
     const manage = await canvas.findByRole('button', { name: m.library_saved_query_manage() });
     await userEvent.click(manage);
     const title = await canvas.findByRole('textbox', { name: m.library_collection_title() });

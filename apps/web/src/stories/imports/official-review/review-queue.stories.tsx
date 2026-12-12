@@ -282,7 +282,7 @@ export const NamedCurrentContext: Story = {
     const search = canvas.getByRole('textbox', { name: m.provider_scope_search() });
     await userEvent.type(search, 'Book');
     await userEvent.keyboard('{Enter}');
-    const choose = await canvas.findByRole('button', { name: m.provider_scope_choose() });
+    const choose = await canvas.findByRole('button', { name: m.rwqueuechoice_choose({ label }) });
     await userEvent.click(choose);
     await canvas.findByText(m.provider_scope_selected({ label }));
     await userEvent.click(canvas.getByRole('button', { name: m.prq_load() }));
@@ -343,6 +343,56 @@ export const NamedCurrentContext: Story = {
     await userEvent.click(refresh);
     expect(fixture.calls.filter((call) => call.path.endsWith(':accept'))).toHaveLength(1);
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  },
+};
+
+export const ResumeContext: Story = {
+  name: 'Distinguish Matching Contexts and Resume a Search',
+  tags: ['interaction'],
+  loaders: [() => ({ fixture: providerQueueFixture('comparison') })],
+  render: (_args, { loaded }) => <ReviewJourney fixture={loaded.fixture as ReturnType<typeof providerQueueFixture>} />,
+  play: async ({ canvasElement, loaded }) => {
+    const fixture = loaded.fixture as ReturnType<typeof providerQueueFixture>;
+    const canvas = within(canvasElement);
+    const label = pickText(fixture.editorial.labels, getLocale()).text;
+    const other = { ...fixture.editorial, id: '019a1b2c-3d4e-7000-8000-002000000001' };
+    const cursor = 'opaque+/directory==';
+    fixture.setDirectory([], cursor);
+    await userEvent.type(canvas.getByRole('combobox', { name: m.prq_source() }), 'wikidata');
+    await userEvent.type(canvas.getByRole('textbox', { name: m.provider_scope_search() }), 'Book{Enter}');
+    const next = await canvas.findByRole('button', { name: m.setup_context_next() });
+    fixture.setDirectory([other, fixture.editorial]);
+    await userEvent.click(next);
+    const choices = await canvas.findAllByRole('button', { name: m.rwqueuechoice_choose({ label }) });
+    expect(choices).toHaveLength(2);
+    expect(choices[0]!).toHaveAccessibleDescription(new RegExp(other.id));
+    expect(choices[1]!).toHaveAccessibleDescription(new RegExp(fixture.editorial.id));
+    await userEvent.click(choices[1]!);
+    expect(await canvas.findByText(m.provider_scope_selected({ label }))).toBeVisible();
+    expect(canvas.getByText(fixture.editorial.id)).toBeVisible();
+    const status = canvas.getByRole('combobox', { name: m.prq_status() });
+    await selectSharedOption(status, m.prq_accepted());
+    await userEvent.click(canvas.getByRole('button', { name: m.rwqueuechoice_change() }));
+    const search = canvas.getByRole('textbox', { name: m.provider_scope_search() });
+    expect(search).toHaveValue('Book');
+    expect(search).toHaveFocus();
+    expect(canvas.getByRole('button', { name: m.prq_load() })).toBeDisabled();
+    const current = await canvas.findByText(m.setup_context_selected());
+    expect(current.closest('li')).toHaveAttribute('aria-current', 'true');
+    expect(current.closest('li')).toHaveTextContent(fixture.editorial.id);
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+    await userEvent.keyboard('{Escape}');
+    expect(canvas.getByRole('button', { name: m.rwqueuechoice_change() })).toHaveFocus();
+    expect(canvas.getByRole('button', { name: m.prq_load() })).toBeEnabled();
+    expect(canvas.queryByRole('textbox', { name: m.provider_scope_search() })).toBeNull();
+    expect(canvas.getByText(m.provider_scope_selected({ label }))).toBeVisible();
+    const directory = fixture.calls.filter((call) => call.path.startsWith('/v1/contexts?'));
+    expect(directory.map((call) => new URL(call.path, 'https://queue.test').searchParams.get('cursor'))).toEqual([
+      null,
+      cursor,
+      cursor,
+    ]);
+    expect(writesFor(fixture)).toHaveLength(0);
   },
 };
 

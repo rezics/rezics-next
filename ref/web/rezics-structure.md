@@ -97,8 +97,9 @@ counts as an estimate of pending contributions across the encyclopedia.
 2. **Browse by category.** Place categories beside Latest in this Realm. Use a name,
    brief purpose, representative Subjects and a follow action where supported. The phone stacks the directory
    before Latest. Open a category to browse its Subjects, then a Subject to read or start a discussion here.
-   With [Characters alone](../../services/kernel/src/community/realm-categories.ts), link straight to Characters.
-   Add the directory when there are distinct populations. Keep the discussion list usable with none.
+   The [directory](../../apps/web/src/community/realm-catalogue-navigation.md#realm-discussions-and-categories)
+   covers Characters, Works and Concepts. Keep Latest usable when the selected category is empty or unavailable.
+   Leave the discussion list available in Realms that have yet to choose an encyclopedia Context.
 3. **Browse by tag.** Start with the [admitted Concept directory](../../services/kernel/src/content/README.md#realm-discussion-tags).
    A tag opens matching discussions here. A distinct link can open the Concept itself. Retain independent
    directory and result cursors, restart expired selections explicitly and label lower bounds as “at least”.

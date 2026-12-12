@@ -1,6 +1,8 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { useEffect, useState } from 'react';
+import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { SourceField } from './subject-sources';
@@ -19,58 +21,154 @@ export function useEvidenceFocus(id: string | undefined) {
   }, [id]);
 }
 
-/** Search only the field labels already visible in this reading. Keep every value in the full list. */
+type Coverage = 'every' | 'partial' | 'none';
+
+function coverageOf(field: SourceField): Coverage {
+  let cited = 0;
+  for (const fact of field.facts) if (fact.citations.length) cited++;
+  if (!cited) return 'none';
+  return cited === field.facts.length ? 'every' : 'partial';
+}
+
+export function returnToFieldIndex(document: Document, prefix: string, index: number) {
+  const finder = document.getElementById(`${prefix}-finder`);
+  if (!finder) return;
+  finder.setAttribute('open', '');
+  const choice = document.getElementById(`${prefix}-source-field-${index}-choice`);
+  const target = choice ?? finder.querySelector('input');
+  if (target) focusEvidence(target);
+}
+
+/** Filter the index alone. Evidence arrivals and provider returns still target the full reading. */
 export function SourceFieldIndex({
   fields,
   prefix,
   locale,
   unlabelled,
+  onChoose,
 }: {
   fields: SourceField[];
   prefix: string;
   locale: Locale;
   unlabelled: string;
+  onChoose: (index: number) => void;
 }) {
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Coverage | 'all'>('all');
+  const search = useRef<HTMLInputElement>(null);
+  const entries = useMemo(
+    () =>
+      fields.map((field, index) => ({
+        field,
+        index,
+        id: `${prefix}-source-field-${index}`,
+        name: field.label.text || unlabelled,
+        coverage: coverageOf(field),
+      })),
+    [fields, prefix, unlabelled],
+  );
   if (fields.length < 3) return null;
   const o = { locale };
   const label = m.candidate_choose_field({}, o);
   const normalize = (text: string) => text.normalize('NFKC').toLocaleLowerCase(locale);
   const term = normalize(query.trim());
-  const matches = fields
-    .map((field, index) => ({ field, id: `${prefix}-source-field-${index}`, name: field.label.text || unlabelled }))
-    .filter(({ name }) => normalize(name).includes(term));
+  const named = term ? entries.filter(({ name }) => normalize(name).includes(term)) : entries;
+  const counts = { all: named.length, every: 0, partial: 0, none: 0 };
+  for (const entry of named) counts[entry.coverage]++;
+  const matches = filter === 'all' ? named : named.filter((entry) => entry.coverage === filter);
+  const choices = [
+    ['all', m.rwsourcepick_all({}, o)],
+    ['every', m.rwsourcepick_every({}, o)],
+    ['partial', m.rwsourcepick_partial({}, o)],
+    ['none', m.wikievidence_none({}, o)],
+  ] as const;
+  const coverageLabels = {
+    every: m.wikievidence_cited({}, o),
+    partial: m.wikievidence_partial({}, o),
+    none: m.wikievidence_none({}, o),
+  };
+  const number = new Intl.NumberFormat(locale).format;
   return (
-    <details className="min-w-0 text-sm open:w-full">
+    <details id={`${prefix}-finder`} className="min-w-0 text-sm open:w-full">
       <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center py-2 font-medium focus-visible:outline-2 focus-visible:outline-ring">
         {label}
       </NativeDisclosureSummary>
-      <label className="grid min-w-0 max-w-md gap-1">
-        {m.wikievidence_find({}, o)}
-        <Input
-          type="search"
-          dir="auto"
-          className="min-h-11"
-          value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-        />
-      </label>
-      <nav aria-label={label} className="grid min-w-0 gap-x-5 py-2 sm:grid-cols-2 lg:grid-cols-3">
-        {!matches.length && <p role="status">{m.search_no_results({}, o)}</p>}
-        {matches.map(({ field, name, id }) => {
-          const cited = field.facts.filter((fact) => fact.citations.length > 0).length;
-          return (
+      <div className="flex min-w-0 flex-wrap items-end gap-x-5 gap-y-3">
+        <div className="min-w-0 grow space-y-1">
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 md:pointer-fine:min-h-8">
+            <p id={`${prefix}-coverage-label`}>{m.rwsourcepick_scope({}, o)}</p>
+            {(filter !== 'all' || query) && (
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto min-h-11 max-w-full px-0 text-start whitespace-normal wrap-anywhere md:pointer-fine:min-h-8"
+                onClick={() => {
+                  setFilter('all');
+                  setQuery('');
+                  search.current?.focus();
+                }}
+              >
+                {m.refinement_clear({}, o)}
+              </Button>
+            )}
+          </div>
+          <ToggleGroup
+            aria-labelledby={`${prefix}-coverage-label`}
+            value={[filter]}
+            onValueChange={([next]) => {
+              if (next === 'all' || next === 'every' || next === 'partial' || next === 'none') setFilter(next);
+            }}
+            variant="outline"
+            spacing={1}
+            className="grid w-full min-w-0 grid-cols-2 items-stretch sm:flex sm:flex-wrap"
+          >
+            {choices.map(([value, text]) => (
+              <ToggleGroupItem
+                key={value}
+                value={value}
+                aria-label={text}
+                aria-describedby={`${prefix}-count-${value}`}
+                className="h-auto min-h-11 min-w-0 max-w-full gap-2 px-3 py-1 text-start whitespace-normal wrap-anywhere md:pointer-fine:min-h-9"
+              >
+                {text}
+                <span id={`${prefix}-count-${value}`} className="tabular-nums">
+                  {number(counts[value])}
+                </span>
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+        <label className="grid min-w-0 grow basis-56 gap-1">
+          {m.wikievidence_find({}, o)}
+          <Input
+            ref={search}
+            type="search"
+            dir="auto"
+            className="min-h-11 scroll-mt-32 md:pointer-fine:min-h-9"
+            value={query}
+            onChange={(event) => setQuery(event.currentTarget.value)}
+          />
+        </label>
+      </div>
+      <nav aria-label={label} className="min-w-0 py-2">
+        <p role="status" className="py-1 text-muted-foreground">
+          {matches.length ? m.rwsourcepick_matches({ count: number(matches.length) }, o) : m.search_no_results({}, o)}
+        </p>
+        <div className="grid min-w-0 gap-x-5 sm:grid-cols-2 lg:grid-cols-3">
+          {matches.map(({ field, index, name, id, coverage }) => (
             <a
+              id={`${id}-choice`}
               key={field.property}
               href={`#${id}`}
               aria-labelledby={`${id}-name`}
               aria-describedby={`${id}-coverage`}
-              className="grid min-h-11 min-w-0 content-center py-2 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
+              className="grid min-h-11 min-w-0 scroll-mt-32 content-center border-t border-border py-2 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
               onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
                 const heading = event.currentTarget.ownerDocument.getElementById(id);
                 if (!heading) return;
                 event.preventDefault();
+                onChoose(index);
                 focusEvidence(heading);
               }}
             >
@@ -82,15 +180,11 @@ export function SourceFieldIndex({
                 {name}
               </bdi>
               <span id={`${id}-coverage`} className="text-muted-foreground">
-                {!cited
-                  ? m.wikievidence_none({}, o)
-                  : cited === field.facts.length
-                    ? m.wikievidence_cited({}, o)
-                    : m.wikievidence_partial({}, o)}
+                {coverageLabels[coverage]}
               </span>
             </a>
-          );
-        })}
+          ))}
+        </div>
       </nav>
     </details>
   );

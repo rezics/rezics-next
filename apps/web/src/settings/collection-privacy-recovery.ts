@@ -32,6 +32,8 @@ type EditorState = {
   intent: CollectionVisibility | undefined;
   attempt: VisibilityAttempt | null;
   receipt: VisibilityReceipt | null;
+  /** A replay can confirm a historical save that a newer owner read has already superseded. */
+  savedThenChanged?: boolean;
   outcomeUnknown: boolean;
   readRefusal: 'closed' | 'forbidden' | null;
   phase:
@@ -166,6 +168,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
       desired: current.visibility,
       intent: undefined,
       phase: this.state.phase === 'abandoned' ? 'abandoned' : 'idle',
+      savedThenChanged: false,
     });
   }
   async edit(desired: CollectionVisibility) {
@@ -211,7 +214,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
       visibility: this.state.desired,
       idempotencyKey: this.ambient.id(),
     });
-    this.update({ attempt, intent: undefined });
+    this.update({ attempt, intent: undefined, savedThenChanged: false });
     await this.send(false);
   }
   async retry() {
@@ -364,6 +367,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
         receipt: null,
         outcomeUnknown: false,
         phase: later ? 'review' : 'saved',
+        savedThenChanged: current.visibility !== originalReceipt.visibility,
         readRefusal: null,
       });
     } catch (error) {
@@ -445,6 +449,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
         outcomeUnknown: false,
         readRefusal: null,
         phase: desired === read.value.visibility ? (attempt ? 'saved' : 'idle') : 'review',
+        savedThenChanged: !!receipt && receipt.visibility !== read.value.visibility,
         failure: undefined,
         nativeFailure: undefined,
       });

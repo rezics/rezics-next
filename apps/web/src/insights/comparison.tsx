@@ -9,6 +9,7 @@ import { workbenchTriageOutcome, workbenchTriageTargetKind } from '../moderation
 import { comparison, dailyActivity, series, type Activity, type Days, type Event, type Measure } from './activity';
 import { count, dates, timestamp } from './format';
 import { bookInsightsHref, caseHref } from './links';
+import type { RecordVisit } from './navigation';
 import { DurationSelector, PeriodLabel, windowLabel } from './period';
 import { EventMark, Timeline } from './timeline';
 
@@ -22,6 +23,10 @@ function measureLabel(name: Measure) {
     withdrawals: m.rw_insights_withdrawals,
   };
   return labels[name]();
+}
+
+function eventKey(event: Event) {
+  return event.kind + ':' + (event.kind === 'publication' ? event.revision.id : event.report.id);
 }
 
 function EventItem({ event, id, days }: { event: Event; id: string; days: Days }) {
@@ -44,10 +49,12 @@ function EventItem({ event, id, days }: { event: Event; id: string; days: Days }
   return (
     <ContentItem
       density="compact"
+      className="[&_a]:scroll-mt-32 [&_a]:scroll-mb-28"
       headingLevel={3}
       title={title}
       visual={<EventMark name={series(event)} />}
       href={localizeHref(href)}
+      primaryLinkDataSlot={eventKey(event)}
       primaryLinkLabel={[action, title, time, event.kind === 'publication' ? event.revision.id : event.report.id].join(
         ' · ',
       )}
@@ -74,7 +81,7 @@ function EventItem({ event, id, days }: { event: Event; id: string; days: Days }
   );
 }
 
-type Props = { activity: Activity; days: Days; onDays: (days: Days) => void };
+type Props = { activity: Activity; days: Days; onDays: (days: Days) => void; visit: RecordVisit | undefined };
 type Window = 'current' | 'previous';
 type Summary = ReturnType<typeof comparison>[Window] & { buckets: ReturnType<typeof dailyActivity> };
 
@@ -83,12 +90,15 @@ function EventExplorer({
   days,
   summary,
   peak,
-}: Pick<Props, 'activity' | 'days'> & {
+  visit,
+  window,
+}: Pick<Props, 'activity' | 'days' | 'visit'> & {
+  window: Window;
   summary: Summary;
   peak: number;
 }) {
   const listId = useId();
-  const [from, select] = useState<number | null>(null);
+  const [from, select] = useState<number | null>(visit?.selection?.day ?? null);
   const selected = summary.buckets.find((day) => day.from === from);
   const events = selected?.events ?? summary.events;
   const range = selected ?? summary.period;
@@ -104,18 +114,19 @@ function EventExplorer({
         listId={listId}
       />
       <section id={listId} className="space-y-2 border-t pt-4">
-        <h2 className="text-lg font-semibold break-keep wrap-anywhere" aria-live="polite" aria-atomic="true">
+        <h2
+          data-event-heading
+          tabIndex={-1}
+          className="scroll-mt-32 text-lg font-semibold break-keep wrap-anywhere"
+          aria-live="polite"
+          aria-atomic="true"
+        >
           {dates(range)} · UTC
         </h2>
         {events.length ? (
-          <ul className="px-1">
+          <ul className="px-1" onClick={(event) => visit?.open(event, window, selected?.from ?? null)}>
             {events.map((event) => (
-              <EventItem
-                key={event.kind + (event.kind === 'publication' ? event.revision.id : event.report.id)}
-                event={event}
-                id={activity.id}
-                days={days}
-              />
+              <EventItem key={eventKey(event)} event={event} id={activity.id} days={days} />
             ))}
           </ul>
         ) : (
@@ -128,15 +139,20 @@ function EventExplorer({
   );
 }
 
-export function Comparison({ activity, days, onDays }: Props) {
+export function Comparison({ activity, days, onDays, visit }: Props) {
   const chartId = useId();
-  const [window, setWindow] = useState<Window>('current');
-  const other = window === 'current' ? 'previous' : 'current';
   const periods = comparison(activity, days);
   const windows = {
     current: { ...periods.current, buckets: dailyActivity(periods.current) },
     previous: { ...periods.previous, buckets: dailyActivity(periods.previous) },
   };
+  const [window, setWindow] = useState<Window>(() => {
+    const selection = visit?.selection;
+    if (!selection || selection.day === null) return selection?.range ?? 'current';
+    // A new UTC day can move the selected date into the preceding window.
+    return windows.previous.buckets.some((day) => day.from === selection.day) ? 'previous' : 'current';
+  });
+  const other = window === 'current' ? 'previous' : 'current';
   const selected = windows[window];
   const buckets = [...windows.current.buckets, ...windows.previous.buckets];
   const peak = Math.max(1, ...buckets.map((day) => day.events.length));
@@ -203,7 +219,15 @@ export function Comparison({ activity, days, onDays }: Props) {
             {activity.kind === 'realm' ? m.rw_insights_report_scope() : m.rw_insights_book_scope()}
           </NativeDisclosure>
         </div>
-        <EventExplorer key={selected.period.from} activity={activity} days={days} summary={selected} peak={peak} />
+        <EventExplorer
+          key={selected.period.from}
+          activity={activity}
+          days={days}
+          summary={selected}
+          peak={peak}
+          visit={visit}
+          window={window}
+        />
       </div>
     </section>
   );
