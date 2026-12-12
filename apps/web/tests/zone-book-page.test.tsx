@@ -86,6 +86,23 @@ test('a localized Zone term refines its own native list, with a current-page and
   expect(document.activeElement?.getAttribute('data-book-section')).toBe('works');
 });
 
+test('homonyms are numbered only within one property and still toggle the exact scheme', () => {
+  const other = { ...tag, scheme: genre.scheme };
+  const document = render({
+    ...page,
+    classifications: [tag, other, genre].map((term) => ({ ...term, label: '家庭' })),
+  });
+  const filters = document.querySelector('[data-zone-filters]')!;
+  const ids = filters.querySelectorAll('details');
+  expect(ids).toHaveLength(2);
+  expect(ids[0]!.textContent).toContain(tag.scheme);
+  expect(ids[1]!.textContent).toContain(other.scheme);
+  const choices = [...filters.querySelectorAll(':scope > [role="group"] a')];
+  expect(choices.map((choice) => choice.textContent)).toEqual(['家庭（選項 1）', '家庭（選項 2）', '家庭']);
+  expect(parseZoneVisit(choices[0]!.getAttribute('href')!)?.selection).toBeUndefined();
+  expect(parseZoneVisit(choices[1]!.getAttribute('href')!)?.selection?.filters).toEqual([tag, other]);
+});
+
 test('More transfers only the exact preview filters to a disclosed full list and starts at its first page', () => {
   const section = {
     type: 'Section',

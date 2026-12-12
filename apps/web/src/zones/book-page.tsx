@@ -6,6 +6,7 @@ import {
   type BookFeedRead,
   type CompositionNode,
 } from '@rezics/composition';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -231,7 +232,13 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
       {(['schema:keywords', 'schema:genre'] as const).map((property) => {
         const group = terms.filter((term) => term.property === property);
         const displayKey = (value: string) => value.trim().replace(/\s+/g, ' ').normalize();
-        const byLabel = Map.groupBy(group, (term) => displayKey(term.label));
+        const byLabel = new Map<string, typeof group>();
+        for (const term of group) {
+          const key = displayKey(term.label);
+          const peers = byLabel.get(key);
+          if (peers) peers.push(term);
+          else byLabel.set(key, [term]);
+        }
         // A valid saved selection can fall outside the current shortcut window.
         // Let the reader undo it without inventing a name or reusing an old label.
         const unlisted = selected.filter(
@@ -271,34 +278,39 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
                 const name = ambiguous
                   ? m.bd_names_choice({ label: term.label, position: peers.indexOf(term) + 1 }, options)
                   : term.label;
-                const choice = !active && atLimit ? (
-                  <span key={key} aria-disabled="true" className={cn(choiceClass(false), 'opacity-60')}>
-                    {name}
-                  </span>
-                ) : (
-                  <a
-                    key={key}
-                    href={bookFilterHref(visit, node, term)}
-                    aria-current={active ? 'true' : undefined}
-                    aria-label={active && ambiguous ? m.bd_names_remove({ name }, options) : undefined}
-                    className={choiceClass(active)}
-                  >
-                    {active && <Check className="size-4 shrink-0" aria-hidden="true" />}
-                    {name}
-                  </a>
-                );
+                const choice =
+                  !active && atLimit ? (
+                    <span key={key} aria-disabled="true" className={cn(choiceClass(false), 'opacity-60')}>
+                      {name}
+                    </span>
+                  ) : (
+                    <a
+                      key={key}
+                      href={bookFilterHref(visit, node, term)}
+                      aria-current={active ? 'true' : undefined}
+                      aria-label={active && ambiguous ? m.bd_names_remove({ name }, options) : undefined}
+                      className={choiceClass(active)}
+                    >
+                      {active && <Check className="size-4 shrink-0" aria-hidden="true" />}
+                      {name}
+                    </a>
+                  );
                 if (!ambiguous) return choice;
                 return (
                   <div key={key} className="min-w-0 max-w-full">
                     {choice}
-                    <details className="px-2 text-sm wrap-anywhere">
-                      <summary className="min-h-11 cursor-pointer py-3 text-muted-foreground">
-                        {m.bd_names_ids({}, options)}
-                        <span className="sr-only"> {name}</span>
-                      </summary>
+                    <NativeDisclosure
+                      className="px-2 text-muted-foreground wrap-anywhere"
+                      label={
+                        <>
+                          {m.bd_names_ids({}, options)}
+                          <span className="sr-only"> {name}</span>
+                        </>
+                      }
+                    >
                       <p>{m.bd_names_scheme({ id: term.scheme }, options)}</p>
                       <p>{m.bd_names_concept({ id: term.concept }, options)}</p>
-                    </details>
+                    </NativeDisclosure>
                   </div>
                 );
               })}
