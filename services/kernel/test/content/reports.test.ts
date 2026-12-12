@@ -1,3 +1,5 @@
+import { installRealmMember } from './support/native-board-host.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -28,7 +30,6 @@ import { seedReportGrowth, type ReportGrowthRow } from './support/report-growth.
 let system: NativeContentSystem;
 let permissionKernel: ReturnType<typeof createKernel>;
 let governanceBearer: string;
-let schemeId: string;
 let conceptId: string;
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -118,9 +119,9 @@ beforeAll(async () => {
       'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
     },
   });
-  schemeId = scheme.id;
+
   conceptId = concept.id;
-}, 30_000);
+}, 120_000);
 afterAll(async () => {
   await system?.close();
 });
@@ -197,36 +198,28 @@ async function revoke(target: ReportTarget, actorId: string, action: string) {
 
 async function fixture() {
   const { realm } = await command<{ realm: { realmId: string; headRevisionId: string } }>('POST', '/v1/realms', {
-
     title: 'Reports fixture Realm',
     summary: 'Reports fixture Realm',
     visibility: 'public',
     contextId: GLOBAL_CONTEXT,
   });
-  await command<unknown>(
-    'PUT',
-    `/v1/realms/${realm.realmId}/boardScheme`,
-    { schemeId },
-    system.actors.moderator.bearer,
-    { 'if-match': JSON.stringify(realm.headRevisionId) },
+  const policyId = await readPublicationPolicy(
+    system.database.pool,
+    { placeId: realm.realmId, kind: 'discussion' },
+    Date.now() + 10000,
   );
-  const { board: createdBoard } = await command<{ board: { id: string } }>(
-    'POST',
-    `/v1/realms/${realm.realmId}/audiences`,
-    {
-      conceptId,
-      title: 'Reports fixture board',
-      visibility: 'published',
-    },
-  );
-  const board: ReportTarget = { kind: 'board', id: createdBoard.id };
+  if (!policyId) throw new Error('Missing discussion policy');
+  const board: ReportTarget = { kind: 'board', id: policyId };
   const author = await accountActor(system.actors.author.bearer);
+  await installRealmMember(system.database.pool, realm.realmId, author.accountId);
+  await grant({ kind: 'realm', id: realm.realmId }, author.accountId, 'thread:create');
   const created = await createThread(
     { clock: () => new Date(), pool: system.database.pool, access: system.access, routeKey },
     author,
     {
-      boardId: board.id,
-      subjectIds: [newId(0x6700)],
+      placeId: realm.realmId,
+      kind: 'discussion',
+      subjectIds: [conceptId],
       title: 'Exact target',
       licence: 'CC-BY-SA-4.0',
       visibility: 'published',

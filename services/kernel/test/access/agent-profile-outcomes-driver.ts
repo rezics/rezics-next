@@ -239,47 +239,11 @@ export async function createAgentProfileDriver(): Promise<AgentProfileDriver> {
         'Create Realm',
       )
     ).realm;
-    const scheme = (
-      await json(
-        await command(alice.credential, '/v1/subjects', {
-          type: 'skos:ConceptScheme',
-          labels: { en: 'Profile boards' },
-        }),
-        'Create scheme',
-      )
-    ).subject;
-    const concept = (
-      await json(
-        await command(alice.credential, '/v1/subjects', {
-          type: 'skos:Concept',
-          labels: { en: 'Profile discussion' },
-          statements: {
-            'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-          },
-        }),
-        'Create concept',
-      )
-    ).subject;
-    const schemeInit = write('PUT', { schemeId: scheme.id });
-    schemeInit.headers = { ...schemeInit.headers, 'if-match': JSON.stringify(realm.headRevisionId) };
-    await checked(
-      await request(alice.credential, `/v1/realms/${realm.realmId}/boardScheme`, schemeInit),
-      'Set board scheme',
-    );
-    const board = (
-      await json(
-        await command(alice.credential, `/v1/realms/${realm.realmId}/audiences`, {
-          conceptId: concept.id,
-          title: 'Profile board',
-          visibility: 'published',
-        }),
-        'Create board',
-      )
-    ).board;
     const thread = (
       await json(
         await command(alice.credential, '/v1/threads', {
-          boardId: board.id,
+          placeId: realm.realmId,
+          kind: 'discussion',
           title: 'Public discussion',
           body: fromPlainText('Opening discussion'),
           licence: 'MIT',

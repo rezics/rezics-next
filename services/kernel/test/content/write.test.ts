@@ -1,3 +1,6 @@
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
+import { seedSlowPermits } from './support/slow-mode-history.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument, type DocumentSnapshot } from '@rezics/document';
@@ -19,7 +22,7 @@ import type { ThreadInput } from '../../src/content/model.ts';
 let f: Awaited<ReturnType<typeof standingFixture>>;
 let owner: Awaited<ReturnType<typeof f.context>>['actor'];
 const routeKey = new Uint8Array(32).fill(7);
-const board = { route: 0x9abc, id: newId(0x9abc) };
+let board: { route: number; id: string };
 const subject = newId(0x8765);
 const context = (idempotencyKey = Bun.randomUUIDv7()) => ({
   idempotencyKey,
@@ -31,7 +34,7 @@ const input = (): ThreadInput => ({
   body: fromPlainText('First exact authored body'),
   licence: 'MIT',
   subjectIds: [subject],
-  boardId: board.id,
+  placeId: GLOBAL_CONTEXT,
   visibility: 'published',
 });
 const dependencies = () => ({ clock: () => new Date(), pool: f.pool, access: f.access, routeKey });
@@ -39,16 +42,18 @@ const dependencies = () => ({ clock: () => new Date(), pool: f.pool, access: f.a
 beforeAll(async () => {
   // reaction:set is a mounted standing action; without it the thread and post templates drop.
   f = await standingFixture(['reaction:set']);
-  await f.reader.query(
-    `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-     VALUES ($1,$2,$3,'Books','published',1,$4)`,
-    [board.route, board.id, subject, Bun.randomUUIDv7()],
+  const policyId = await readPublicationPolicy(
+    f.pool,
+    { placeId: GLOBAL_CONTEXT, kind: 'discussion' },
+    Date.now() + 10_000,
   );
+  if (!policyId) throw new Error('Global publication policy missing');
+  board = { route: routeOf(policyId)!, id: policyId };
 }, 30000);
 beforeEach(async () => {
   await f.reset();
   owner = (await f.context()).actor;
-  await f.grant(owner.accountId, 'thread:create', board);
+  await f.grant(owner.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
 });
 afterAll(() => f?.close());
 
@@ -136,11 +141,25 @@ test('thread first post and revisions commit atomically in one partition', async
     [result.partition, result.transactionId],
   );
   expect(receipts.rows).toEqual([{ response: result.value }]);
-  const events = await f.reader.query('SELECT data FROM core.outbox WHERE partition_no=$1 AND position=$2', [
-    result.partition,
-    result.position.toString(),
+  const events = await f.reader.query(
+    'SELECT type,data FROM core.outbox WHERE partition_no=$1 AND position=$2 ORDER BY event_seq',
+    [result.partition, result.position.toString()],
+  );
+  const activityAt = events.rows[0]?.data.activityAt;
+  expect(Date.parse(activityAt)).toBeFinite();
+  const data = {
+    ...result.value,
+    actorId: owner.accountId,
+    placeId: GLOBAL_CONTEXT,
+    kind: 'discussion',
+    subjectIds: [subject],
+    activityAt,
+    threadPublishedAt: activityAt,
+  };
+  expect(events.rows).toEqual([
+    { type: 'com.rezics.content.thread.created.v1', data },
+    { type: 'com.rezics.content.post.published.v1', data },
   ]);
-  expect(events.rows).toEqual([{ data: { ...result.value, actorId: owner.accountId } }]);
   for (const text of ['Authored title', 'First exact authored body']) {
     expect(JSON.stringify([receipts.rows, events.rows])).not.toContain(text);
   }
@@ -149,7 +168,7 @@ test('thread first post and revisions commit atomically in one partition', async
   expect(Number(after.posts) - Number(before.posts)).toBe(1);
   expect(Number(after.revisions) - Number(before.revisions)).toBe(1);
   expect(Number(after.receipts) - Number(before.receipts)).toBe(1);
-  expect(Number(after.events) - Number(before.events)).toBe(1);
+  expect(Number(after.events) - Number(before.events)).toBe(2);
   const replay = await create(key, original);
   expect(replay).toEqual({ ...result, replayed: true });
   expect(await snapshot()).toEqual(after);
@@ -189,8 +208,8 @@ test('parent authorization precedes receipt and denied replay has no disclosure 
     const original = input();
     await createThread({ ...dependencies(), pool: db.pool }, actor, original, context(key));
     await db.admin.query('DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3', [
-      board.route,
-      board.id,
+      0,
+      GLOBAL_CONTEXT,
       actor.accountId,
     ]);
     const before = await snapshot();
@@ -200,7 +219,7 @@ test('parent authorization precedes receipt and denied replay has no disclosure 
       ...f.access,
       async authorize(...args: Parameters<typeof f.access.authorize>) {
         stages.push('authorize');
-        expect(args[3]).toMatchObject(board);
+        expect(args[3]).toMatchObject({ route: 0, id: GLOBAL_CONTEXT });
         expect(args[5]).toBeDefined();
         return f.access.authorize(...args);
       },
@@ -278,7 +297,6 @@ test('non-author cannot revise and wrong reply containment rolls back', async ()
       body: fromPlainText('Ordinary standing reply'),
       licence: 'CC0-1.0',
       subjectIds: [],
-      boardId: board.id,
     },
     context(),
   );
@@ -290,6 +308,8 @@ test('non-author cannot revise and wrong reply containment rolls back', async ()
 });
 
 test('transaction failure rolls back bodies, grants, receipts and events', async () => {
+  // Exercise the transactional outbox without a separate in-flight slow-mode permit.
+  await f.grant(owner.accountId, 'moderation:takedown', { route: 0, id: GLOBAL_CONTEXT });
   const before = await snapshot();
   const key = Bun.randomUUIDv7();
   await f.reader.query(`
@@ -327,11 +347,15 @@ test('shared parent capability initializes thread and first-post roles in one tr
     actor: ctx.actor,
     action: 'thread:create',
     parent: {
-      resource: board,
+      resource: { route: 0, id: GLOBAL_CONTEXT },
       async validate(client) {
         return (
-          (await client.query('SELECT 1 FROM content.board WHERE route=$1 AND board_id=$2', [board.route, board.id]))
-            .rowCount === 1
+          (
+            await client.query('SELECT 1 FROM content.publication_policy WHERE route=$1 AND board_id=$2', [
+              board.route,
+              board.id,
+            ])
+          ).rowCount === 1
         );
       },
     },
@@ -379,7 +403,8 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
   async function grow(database: GrowthDatabase, scale: number, previous: number) {
     // Setup is unmeasured. Neighbouring rows keep every key index worth its cost to the planner at the smallest scale,
     // where it would otherwise scan a table of a few dozen rows once per probe.
-    if (previous === 0)
+    if (previous === 0) {
+      await seedSlowPermits(database, 2048, board.id);
       for (const route of [seedRoute, 0x5678]) {
         const resources = Array.from({ length: 2048 }, () => newId(route));
         const posts = resources.map(() => newId(route));
@@ -400,9 +425,9 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
         try {
           await client.query('BEGIN');
           await client.query(
-            `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
+            `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id)
              SELECT $1,thread_id,$2,$3,'Neighbour','published',1,$4,
-               COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $3), '00000000-0000-8000-8000-000000000000'::uuid), $3 FROM unnest($5::uuid[]) AS thread_id`,
+               COALESCE((SELECT audience.realm_id FROM content.publication_policy audience WHERE audience.board_id = $3), '00000000-0000-8000-8000-000000000000'::uuid) FROM unnest($5::uuid[]) AS thread_id`,
             [route, owner.accountId, board.id, transaction, resources],
           );
           await client.query(
@@ -431,13 +456,14 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
           [partitionOf(route), newId(0x2345), transaction, resources],
         );
       }
+    }
     // Grow both hot-route and unrelated-route content.
     for (let i = previous; i < scale; i++) {
       for (const route of [seedRoute, 0x5678]) {
         await database.admin.query(
-          `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
+          `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id)
            VALUES ($1,$2,$3,$4,'Distractor','published',1,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
+         COALESCE((SELECT audience.realm_id FROM content.publication_policy audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid))`,
           [route, newId(route), owner.accountId, board.id, Bun.randomUUIDv7()],
         );
       }
