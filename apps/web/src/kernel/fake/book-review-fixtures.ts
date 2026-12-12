@@ -8,6 +8,8 @@ import {
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import { communityAuthor, type communityThread } from './subject-community';
+import { authoredReadingPage } from './thread-reading-page';
+import { standardRatingQuestion } from './ratings';
 
 type Example = { title: string; text: string; units: number | null; spoiler?: true };
 type Thread = ReturnType<typeof communityThread>;
@@ -222,6 +224,40 @@ export const harbourShowcaseReviewer = people[2]!;
 export function bookReviewReaderAuthor(id: string) {
   const person = people.find((entry) => entry.id === id);
   return person ? [{ id, handle: person.handle, displayName: person.displayName, avatar: null }] : [];
+}
+
+export function bookThreadReadingPage(
+  thread: Thread,
+  book: { id: string; type: string; label: { value: string; language: string } },
+) {
+  const page = authoredReadingPage(thread, [], bookReviewReaderAuthor(thread.authorId));
+  if (thread.kind === 'review') {
+    const { id: postId, revisionId, voteCitation } = thread.firstPost;
+    page.reviewContext = {
+      source: { threadId: thread.id, postId, revisionId },
+      target: { state: 'available', subject: { id: book.id, kind: book.type, label: book.label } },
+      citations: {
+        state: 'current',
+        items: [
+          {
+            postId,
+            sourceRevisionId: revisionId,
+            citation: voteCitation
+              ? {
+                  state: 'available',
+                  questionId: voteCitation.questionId,
+                  units: voteCitation.units,
+                  voteRevision: voteCitation.revision,
+                  metadata: { state: 'unavailable' },
+                  currentQuestion: standardRatingQuestion,
+                }
+              : { state: 'absent' },
+          },
+        ],
+      },
+    };
+  }
+  return page;
 }
 
 export function withBookReviewAuthor(thread: Thread, index: number): Thread {

@@ -36,12 +36,11 @@ import {
 } from './subject-community';
 import {
   bookFixtureReviewQuery,
-  bookReviewReaderAuthor,
+  bookThreadReadingPage,
   chamberReviewExamples,
   matchingBookReviews,
   withBookReviewAuthor,
 } from './book-review-fixtures';
-import { authoredReadingPage } from './thread-reading-page';
 import { storyAccountId } from './identities';
 import { QUESTION, standardRatingQuestion } from './ratings';
 import { validRatingUnits } from '../../features/pages/subject-ratings';
@@ -843,7 +842,7 @@ export const routes: FakeRoute[] = [
       if (!thread) return;
       if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
       if (!match?.[2]) return { status: 200, thread };
-      const page = authoredReadingPage(thread, [], bookReviewReaderAuthor(thread.authorId));
+      const page = bookThreadReadingPage(thread, classicSummary(thread.subjectIds[0]!, language(request)));
       page.conversationActivity = comments;
       if (request.headers.has('authorization')) {
         page.viewer = { kind: 'account', id: storyAccountId() };

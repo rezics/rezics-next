@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { fromPlainText } from '@rezics/document';
 import { ThreadReviewContext, type ThreadReviewContextValue } from '../../../threads/thread-review-context';
@@ -73,8 +73,6 @@ function ReviewContextStory({ state }: { state: 'available' | 'withheld' | 'unav
         context={context(state)}
         thread={thread}
         posts={[post]}
-        cursor="opaque-thread-page"
-        placeReturn={`/${locale}/realms/77777777-7777-4777-8777-777777777777`}
         locale={locale}
       />
     </main>
@@ -95,13 +93,13 @@ export const AvailableCitation: Story = {
   args: { state: 'available' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(m.home_feed_review_cited_units({ units: '0' }))).toBeVisible();
-    await userEvent.click(canvas.getByText(m.conversation_inspect_citation()));
-    await expect(canvas.getByText(m.thread_review_vote_revision({ revision: '3' }))).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.exact_revision_heading() })).toHaveAttribute(
+    await expect(canvas.getByText(m.discussion_provenance_details_rating_units({ units: '0' }))).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Reviewed work' })).toHaveAttribute(
       'href',
-      `/${getLocale()}/posts/${postId}/revisions/${revisionId}`,
+      `/${getLocale()}/subjects/${subjectId}/reviewed-work`,
     );
+    await expect(canvasElement.querySelector('details')).toBeNull();
+    await expect(canvasElement).not.toHaveTextContent(questionId);
   },
 };
 export const WithheldTarget: Story = { args: { state: 'withheld' } };

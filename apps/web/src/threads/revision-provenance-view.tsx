@@ -180,9 +180,26 @@ export function RevisionProvenance({
             {citation ? (
               <div>
                 <dt className="font-medium">{m.thread_provenance_rating()}</dt>
-                {citations.map((item) => (
-                  <dd key={item.questionId}>{formatVoteCitation(item)}</dd>
-                ))}
+                {citations.map((item) => {
+                  const question = labels.get(item.questionId);
+                  return (
+                    <dd key={item.questionId}>
+                      <p>{formatVoteCitation(item)}</p>
+                      {question ? (
+                        <p>
+                          <bdi>{question.label}</bdi> ·{' '}
+                          {m.thread_review_current_scale({ revision: formatNumber(question.revision) })}
+                          {' · '}
+                          {m.post_history_scale_value({
+                            min: formatNumber(question.scale.min),
+                            max: formatNumber(question.scale.max),
+                            step: formatNumber(question.scale.displayStep),
+                          })}
+                        </p>
+                      ) : null}
+                    </dd>
+                  );
+                })}
               </div>
             ) : null}
             {comparisons.length ? (

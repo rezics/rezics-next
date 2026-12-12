@@ -35,8 +35,10 @@ test('subject navigation follows current admission and retires replaced or withd
     cover: { ...(recorded.summary.cover as CoverSummary), withheld: 'suitability' },
   };
   const missing: ThreadSubject = { ...covered, id: uncovered.subject.id, labels: { en: 'Other subject' }, cover: null };
-  const render = async (subjects: ThreadSubject[]) => {
-    await act(async () => root.render(<ThreadSubjects subjects={subjects} />));
+  const render = async (subjects: ThreadSubject[], subjectReturn?: string, review = false) => {
+    await act(async () => {
+      root.render(<ThreadSubjects subjects={subjects} subjectReturn={subjectReturn} review={review} />);
+    });
   };
   const followed: string[] = [];
   host.addEventListener('click', (event) => {
@@ -72,7 +74,14 @@ test('subject navigation follows current admission and retires replaced or withd
     expect(followed.splice(0)).toEqual(destinations(missing.id, 'other-subject'));
     expect(host.textContent).not.toContain('Current subject');
     expect(host.querySelectorAll('button, img, source')).toHaveLength(0);
-    await render([]);
+    const origin = `/en/subjects/${missing.id}/other-subject/reviews?stars=4#subject-community-reviews`;
+    await render([missing], origin, true);
+    follow();
+    expect(followed.splice(0)).toEqual([origin]);
+    await render([covered], origin, true);
+    follow();
+    expect(followed.splice(0)).toEqual([`/en/subjects/${covered.id}/original-subject`]);
+    await render([], origin, true);
     expect(host.querySelectorAll('ul, a, button')).toHaveLength(0);
   } finally {
     await act(async () => root.unmount());

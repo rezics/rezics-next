@@ -252,10 +252,10 @@ export async function runHiddenAnswerJourney({
         await reader.waitForURL((url) => url.pathname === oldRevision.pathname);
         await expectUnavailableRevision(reader, former, replacement);
         mark('reader-return-to-original-subject-questions');
-        await expect(reader.locator('[data-slot="thread-subject-return"]')).toHaveCount(0);
+        await expect(reader.locator('[data-content-item-link="thread-subject-return"]')).toHaveCount(0);
         await reader.goBack({ waitUntil: 'domcontentloaded' });
         await hydrated(reader);
-        const back = reader.locator('[data-slot="thread-subject-return"]');
+        const back = reader.locator('[data-content-item-link="thread-subject-return"]');
         await expect(back).toHaveAttribute('href', subjectReturn);
         await back.click();
         await reader.waitForURL((url) => canonicalQuestionUrl(url.href) === canonicalQuestionUrl(expectedReturn.href));
@@ -286,7 +286,7 @@ export async function runHiddenAnswerJourney({
         mark('cold-exact-link-is-neutral-without-thread-navigation');
         await openPage(coldReader, oldRevision.href, [200, 404]);
         await expectUnavailableRevision(coldReader, former, replacement);
-        await expect(coldReader.locator('[data-slot="thread-subject-return"]')).toHaveCount(0);
+        await expect(coldReader.locator('[data-content-item-link="thread-subject-return"]')).toHaveCount(0);
 
         const observation: HiddenClearObservation = { browserPostStatuses: [] };
         hiddenClear = observation;
@@ -422,7 +422,7 @@ export async function runHiddenAnswerJourney({
         mark('fresh-reader-confirms-persisted-replacement');
         await openPage(coldReader, threadUrl.href);
         await checkedAnswerLink(coldReader, replacement);
-        await expect(coldReader.locator('[data-slot="thread-subject-return"]')).toHaveAttribute('href', subjectReturn);
+        await expect(coldReader.locator('[data-content-item-link="thread-subject-return"]')).toHaveAttribute('href', subjectReturn);
         await expect(coldReader.getByText(former.text, { exact: true })).toHaveCount(0);
 
         return {

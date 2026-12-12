@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { BOOK_REVIEW_QUESTION_ID } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ThreadPost } from '../src/threads/thread-page';
@@ -11,7 +12,6 @@ const revisionId = '33333333-3333-4333-8333-333333333333';
 const subjectId = '44444444-4444-4444-8444-444444444444';
 const questionId = '55555555-5555-4555-8555-555555555555';
 
-const placeReturn = '/en/realms/0192f3a0-6c1e-7b2a-9d4e-000000000008/discussions?sort=hot&cursor=prior';
 const post: Extract<ThreadPost, { availability: 'available' }> = {
   id: postId,
   threadId,
@@ -67,19 +67,13 @@ const context: ThreadReviewContextValue = {
   },
 };
 
-function view(
-  value: ThreadReviewContextValue,
-  posts: readonly ThreadPost[] = [post],
-  linkedSubject?: { id: string; title: string },
-) {
+function view(value: ThreadReviewContextValue, posts: readonly ThreadPost[] = [post], linkedSubjectId?: string) {
   return renderToStaticMarkup(
     <ThreadReviewContext
       context={value}
-      linkedSubject={linkedSubject}
+      linkedSubjectId={linkedSubjectId}
       thread={{ id: threadId, title: 'A careful review' }}
       posts={posts}
-      cursor="opaque:/+?="
-      placeReturn={placeReturn}
       locale="en"
     />,
   );
@@ -89,28 +83,46 @@ test('review context follows the current target and exact published citation, pr
   const html = view(context);
   expect(html).toContain(`data-review-subject="${subjectId}"`);
   expect(html).toContain(`href="/en/subjects/${subjectId}/reviewed-work"`);
-  expect(html).toContain(`href="/en/posts/${postId}/revisions/${revisionId}"`);
-  expect(html).toContain(`data-cited-value="0"`);
-  expect(html).toContain(questionId);
-  expect(html.split(m.home_feed_review_cited_units({ units: '0' }))).toHaveLength(2);
-  const linked = view(context, [post], { id: subjectId, title: 'Reviewed work' });
+  expect(html).toContain(`data-review-citation-revision="${revisionId}"`);
+  expect(html).toContain('data-cited-value="0"');
+  expect(html).not.toContain(questionId);
+  expect(html).not.toContain('<details');
+  expect(html).not.toContain(m.search_review_historical_question_unavailable());
+  expect(html.split(m.discussion_provenance_details_rating_units({ units: '0' }))).toHaveLength(2);
+  const linked = view(context, [post], subjectId);
   expect(linked).not.toContain(`/en/subjects/${subjectId}/`);
-  expect(linked).toContain(`href="/en/posts/${postId}/revisions/${revisionId}"`);
+  expect(linked).toContain('data-cited-value="0"');
 });
 
-test('the cited zero remains readable while exact identifiers stay in closed labelled inspection', () => {
-  const html = view(context);
-  const disclosure = html.indexOf('<details');
-  const summaryEnd = html.indexOf('</summary>', disclosure);
-  expect(disclosure).toBeGreaterThan(html.indexOf('data-cited-value="0"'));
-  expect(html.slice(disclosure, summaryEnd)).toContain(m.conversation_inspect_citation());
-  expect(html.slice(disclosure, html.indexOf('>', disclosure))).not.toMatch(/\bopen(?:=|\s|$)/);
-  expect(html.indexOf(questionId)).toBeGreaterThan(summaryEnd);
-  expect(html.indexOf(m.search_review_historical_question_unavailable())).toBeGreaterThan(summaryEnd);
-  expect(html.indexOf(`/en/posts/${postId}/revisions/${revisionId}`)).toBeGreaterThan(summaryEnd);
+test('the book header uses the same five stars as the review list for the exact standard vote', () => {
+  const html = view({
+    ...context,
+    target: {
+      state: 'available',
+      subject: { id: subjectId, kind: 'schema:Book', label: { value: 'Book', language: 'en' } },
+    },
+    citations: {
+      state: 'current',
+      items: [
+        {
+          postId,
+          sourceRevisionId: revisionId,
+          citation: {
+            state: 'available',
+            questionId: BOOK_REVIEW_QUESTION_ID,
+            units: 17,
+            voteRevision: 3,
+            metadata: { state: 'unavailable' },
+          },
+        },
+      ],
+    },
+  });
+  expect(html.match(/data-slot="book-rating-mark"/g)).toHaveLength(5);
+  expect(html).toContain('>4.25 / 5</span>');
 });
 
-test('withheld targets and absent citations stay explicit, and stale revisions never borrow a citation', () => {
+test('withheld targets stay explicit and absent or stale ratings do not decorate the review', () => {
   const hidden: ThreadReviewContextValue = {
     ...context,
     target: { state: 'withheld' },
@@ -121,13 +133,9 @@ test('withheld targets and absent citations stay explicit, and stale revisions n
   };
   const hiddenHtml = view(hidden);
   expect(hiddenHtml).toContain(m.post_history_target_concealed());
-  expect(hiddenHtml).toContain(m.thread_review_citation_absent());
+  expect(hiddenHtml).not.toContain('data-cited-value');
   expect(hiddenHtml).not.toContain(subjectId);
-  const source = hiddenHtml.match(/href="([^"]*#post-[^"]+)"/)?.[1];
-  const destination = new URL(source!.replaceAll('&amp;', '&'), 'https://site.test');
-  expect(destination.pathname).toBe(`/en/threads/${threadId}/a-careful-review`);
-  expect(Object.fromEntries(destination.searchParams)).toEqual({ cursor: 'opaque:/+?=', post: postId, placeReturn });
-  expect(destination.hash).toBe(`#post-${postId}`);
+  expect(hiddenHtml).not.toContain('href=');
 
   const newRevisionId = '88888888-8888-4888-8888-888888888888';
   const changedPost: ThreadPost = { ...post, revisionId: newRevisionId };
@@ -135,7 +143,6 @@ test('withheld targets and absent citations stay explicit, and stale revisions n
   const staleHtml = view(changedContext, [changedPost]);
   expect(staleHtml).not.toContain(`href="/en/posts/${postId}/revisions/${revisionId}"`);
   expect(staleHtml).not.toContain('data-cited-value="0"');
-  expect(staleHtml).toContain(m.subject_community_citation_unavailable());
 });
 
 test('a review context from another thread is not displayed on this visit', () => {
@@ -145,7 +152,7 @@ test('a review context from another thread is not displayed on this visit', () =
   expect(view(context, [erasedPost])).toBe('');
 });
 
-test('a withheld citation source stays explicit without a post destination', () => {
+test('a withheld reply cannot add citation status or links to the opening review', () => {
   const withheldPost: Extract<ThreadPost, { availability: 'withheld' }> = {
     id: '88888888-8888-4888-8888-888888888888',
     threadId,
@@ -160,10 +167,12 @@ test('a withheld citation source stays explicit without a post destination', () 
     ...context,
     citations: {
       state: 'current',
-      items: [{ postId: withheldPost.id, sourceRevisionId: revisionId, citation: { state: 'withheld' } }],
+      items: [
+        ...context.citations.items,
+        { postId: withheldPost.id, sourceRevisionId: revisionId, citation: { state: 'withheld' } },
+      ],
     },
   };
   const html = view(hidden, [post, withheldPost]);
-  expect(html).toContain(m.post_history_score_concealed());
-  expect(html).not.toContain(`post=${withheldPost.id}`);
+  expect(html).toBe(view(context));
 });

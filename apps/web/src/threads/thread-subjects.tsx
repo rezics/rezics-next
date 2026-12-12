@@ -13,10 +13,15 @@ export function ThreadSubjects({
   subjects,
   realm,
   placeReturn,
+  review = false,
+  subjectReturn,
 }: {
   subjects: readonly ThreadSubject[];
   realm?: string | undefined;
   placeReturn?: string | undefined;
+  review?: boolean;
+  /** The header has already admitted this address against the thread and current locale. */
+  subjectReturn?: string | undefined;
 }) {
   if (subjects.length === 0) return null;
   const locale = getLocale();
@@ -25,13 +30,18 @@ export function ThreadSubjects({
     ...(realm ? { realm } : {}),
     ...(listing ? { placeReturn: listing } : {}),
   }).toString();
+  const returnPath = subjectReturn?.split(/[?#]/u, 1)[0];
   const titled = subjects.map((subject) => {
     const title = subjectTitle(subject, locale) ?? m.threads_untitled();
     const target = { id: subject.id, label: title };
+    const origin = returnPath?.startsWith(`/${locale}/subjects/${encodeURIComponent(subject.id)}/`)
+      ? subjectReturn
+      : undefined;
     return {
       ...subject,
+      origin,
       title,
-      href: subjectHref(target, locale).href,
+      href: (review && origin) || subjectHref(target, locale).href,
       questionsHref: subjectViewHref(target, locale, 'questions', search),
     };
   });
@@ -43,23 +53,32 @@ export function ThreadSubjects({
     via: m.thread_cover_via(),
   };
   const list = (
-    <ul aria-label={m.thread_subjects_heading()} className="grid min-w-0 max-w-full gap-x-4 sm:grid-cols-2">
+    <ul
+      aria-label={m.thread_subjects_heading()}
+      className={titled.length === 1 ? 'min-w-0 max-w-full' : 'grid w-full min-w-0 gap-x-4 sm:grid-cols-2'}
+    >
       {titled.map((subject) => (
         <ContentItem
           key={subject.id}
           title={subject.title}
           href={subject.href}
+          {...(review && subject.origin ? { primaryLinkDataSlot: 'thread-subject-return' } : {})}
           metadata={
-            <a
-              href={subject.questionsHref}
-              aria-description={subject.title}
-              className="ui-control-sm inline-flex items-center rounded-sm text-primary underline underline-offset-4"
-            >
-              {m.thread_discussion_question_view()}
-            </a>
+            review ? null : (
+              <a
+                href={subject.origin ?? subject.questionsHref}
+                data-content-item-link={subject.origin ? 'thread-subject-return' : undefined}
+                aria-description={subject.title}
+                className="ui-control-sm inline-flex items-center rounded-sm text-primary underline-offset-4 hover:underline"
+              >
+                {subject.origin && !returnPath?.endsWith('/questions')
+                  ? m.subject_discussion()
+                  : m.thread_discussion_question_view()}
+              </a>
+            )
           }
-          headingLevel={2}
-          className="min-h-14 max-w-full items-center py-2 sm:py-2 [overflow-wrap:anywhere] [&_[data-content-item-slot=title]]:line-clamp-none"
+          density="compact"
+          className="min-h-11 max-w-full items-center gap-2 py-1 [overflow-wrap:anywhere] sm:gap-2 [&_[data-content-item-slot=metadata]]:mt-0"
           visual={
             <Cover
               cover={subject.cover}
@@ -67,6 +86,7 @@ export function ThreadSubjects({
               labels={labels}
               ratio={ratio}
               size="xs"
+              maxBlockSize={review ? 40 : 56}
               src={coverSrc}
               subject={subject}
             />

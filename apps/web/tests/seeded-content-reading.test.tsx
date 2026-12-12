@@ -204,12 +204,10 @@ test('a Realm reading page binds author evidence and images to the selected revi
       context={loaded.reviewContext}
       thread={loaded.thread}
       posts={loaded.posts.posts}
-      cursor={loaded.composed?.query.cursor}
-      placeReturn={origin}
       locale="en"
     />,
   );
   expect(html).toContain(`data-review-subject="${subjectId}"`);
-  expect(html).toContain(`href="/en/posts/${firstPost.id}/revisions/${firstPost.revisionId}"`);
+  expect(html).toContain(`data-review-citation-revision="${firstPost.revisionId}"`);
   expect(html).toContain('data-cited-value="0"');
 });

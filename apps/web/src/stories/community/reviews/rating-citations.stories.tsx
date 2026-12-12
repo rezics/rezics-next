@@ -319,10 +319,12 @@ export const Edit: Story = {
     for (const question of questions) {
       const row = within(context).getByText(question.label, { exact: true }).closest('li')!;
       await expect(
-        within(row).getByText(m.home_feed_review_cited_units({ units: String(question.units) }), { exact: true }),
+        within(row).getByText(m.discussion_provenance_details_rating_units({ units: String(question.units) }), {
+          exact: true,
+        }),
       ).toBeVisible();
     }
-    await expect(within(context).getAllByText(m.conversation_inspect_citation())).toHaveLength(1);
+    await expect(context.querySelector('details')).toBeNull();
     const article = canvasElement.querySelector<HTMLElement>(`[id="post-${threadRecording.thread.firstPost.id}"]`)!;
     await userEvent.click(await within(article).findByRole('button', { name: m.thread_content_more_actions() }));
     const screen = within(canvasElement.ownerDocument.body);

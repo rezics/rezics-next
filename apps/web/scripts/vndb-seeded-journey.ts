@@ -232,9 +232,9 @@ try {
         assert.equal(created.thread.title, title);
         const postId = firstPost.id;
         report.identities = { subjectId, placeId, threadId, postId };
-        await expect(page.locator('[data-slot="thread-subject-return"]')).toHaveAttribute('href', regionReturn);
+        await expect(page.locator('[data-content-item-link="thread-subject-return"]')).toHaveAttribute('href', regionReturn);
         await capture(page, 'acknowledged-thread');
-        await page.locator('[data-slot="thread-subject-return"]').click();
+        await page.locator('[data-content-item-link="thread-subject-return"]').click();
         await expect(page).toHaveURL(`${stack.web}${regionReturn}`);
         const publishedLink = threadLink(threadId);
         await expect(publishedLink).toHaveAccessibleName(title);

@@ -418,13 +418,19 @@ async function reviewAndInspectCitation(
   const source = context.locator(
     `[data-review-citation-post="${firstPost.id}"][data-review-citation-revision="${firstPost.revisionId}"]`,
   );
-  const value = en.home_feed_review_cited_units.replace('{units}', String(citation.units));
+  const value = en.discussion_provenance_details_rating_units.replace('{units}', String(citation.units));
   await source.getByText(value, { exact: true }).waitFor();
-  await source.getByText(en.conversation_inspect_citation, { exact: true }).click();
-  const revision = en.thread_review_vote_revision.replace('{revision}', String(citation.revision));
-  await source.getByText(revision, { exact: true }).waitFor();
-  await source.getByText(standardQuestion, { exact: true }).waitFor();
-  const recorded = source.getByRole('link', { name: en.exact_revision_heading, exact: true });
+  const opening = page.locator(`[id="post-${firstPost.id}"]`);
+  await opening.getByRole('button', { name: en.report_more, exact: true }).click();
+  await page.getByText(en.conversation_post_details, { exact: true }).click();
+  const details = page.getByRole('dialog', { name: en.conversation_post_details, exact: true });
+  await details.getByText(en.discussion_provenance_details_heading, { exact: true }).click();
+  const provenance = en.thread_provenance_vote
+    .replace('{units}', String(citation.units))
+    .replace('{questionId}', standardQuestion)
+    .replace('{revision}', String(citation.revision));
+  await details.getByText(provenance, { exact: true }).waitFor();
+  const recorded = details.getByRole('link', { name: en.exact_revision_heading, exact: true });
   const path = `/en/posts/${firstPost.id}/revisions/${firstPost.revisionId}`;
   expect(await recorded.getAttribute('href')).toBe(path);
   await recorded.click();
@@ -432,10 +438,11 @@ async function reviewAndInspectCitation(
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   const exact = page.getByRole('region', { name: en.exact_revision_heading, exact: true });
   await exact.getByText(body, { exact: true }).waitFor();
-  await exact.getByRole('button', { name: en.thread_provenance_heading, exact: true }).click();
-  await exact.getByText(firstPost.revisionId, { exact: true }).waitFor();
-  const units = en.discussion_provenance_details_rating_units.replace('{units}', String(citation.units));
-  await exact.getByText(units, { exact: true }).waitFor();
+  await exact.getByRole('button', { name: en.thread_content_more_actions, exact: true }).click();
+  await page.getByText(en.thread_provenance_heading, { exact: true }).click();
+  const revisionDetails = page.getByRole('dialog', { name: en.thread_provenance_heading, exact: true });
+  await revisionDetails.getByText(firstPost.revisionId, { exact: true }).waitFor();
+  await revisionDetails.getByText(value, { exact: true }).waitFor();
   step('anonymous-review-and-recorded-revision');
 }
 

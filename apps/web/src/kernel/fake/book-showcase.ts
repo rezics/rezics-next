@@ -53,11 +53,10 @@ import {
   atlasReviewExamples,
   atlasReviewPopulation,
   bookFixtureReviewQuery,
-  bookReviewReaderAuthor,
+  bookThreadReadingPage,
   matchingBookReviews,
   withBookReviewAuthor,
 } from './book-review-fixtures';
-import { authoredReadingPage } from './thread-reading-page';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
 import { recordedBookState } from './library-entry-states';
 import { storyAccountId } from './identities';
@@ -736,7 +735,7 @@ export const routes: FakeRoute[] = [
       if (!thread) return;
       if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
       if (!match?.[2]) return { status: 200, thread };
-      const page = authoredReadingPage(thread, [], bookReviewReaderAuthor(thread.authorId));
+      const page = bookThreadReadingPage(thread, bookSummary(thread.subjectIds[0]!, language(request)));
       if (member) {
         page.viewer = { kind: 'account', id: storyAccountId() };
         page.watch = { state: 'unavailable', retryable: true };

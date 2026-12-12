@@ -440,7 +440,7 @@ nativeTest(
         await browserExpect(
           reviewer.locator(`[id="post-${opening.postId}"]`).getByText(body, { exact: true }),
         ).toBeVisible();
-        const fromThread = await reviewer.locator('[data-slot="thread-subject-return"]').getAttribute('href');
+        const fromThread = await reviewer.locator('[data-content-item-link="thread-subject-return"]').getAttribute('href');
         if (!fromThread) throw new Error('The exact Thread omitted its filtered Subject return link');
         const subjectReturn = new URL(fromThread, filtered);
         expect(subjectReturn.origin).toBe(overview.origin);
