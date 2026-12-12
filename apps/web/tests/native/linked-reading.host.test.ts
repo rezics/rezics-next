@@ -1,5 +1,5 @@
 import { expect } from 'bun:test';
-import type { BrowserContext, Locator, Page } from 'playwright';
+import type { BrowserContext, Frame, Locator, Page } from 'playwright';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { prepareFollowing, followAndReturn } from './linked-reading-following.ts';
@@ -74,6 +74,46 @@ async function instrument(context: BrowserContext) {
       observer.disconnect();
     });
     observer.observe(document, { attributes: true, subtree: true, attributeFilter: ['data-hydrated'] });
+    // Observe a link replacement between press and release without pausing the gesture for a
+    // layout measurement. Retain only booleans and event names, never link text or addresses.
+    let down: WeakRef<HTMLAnchorElement> | undefined;
+    let gesture = 0;
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click']) {
+      window.addEventListener(
+        type,
+        (event) => {
+          if (!event.isTrusted || !(event.target instanceof Element)) return;
+          const target = event.target;
+          const link = target.closest<HTMLAnchorElement>('a[href]');
+          if (type === 'pointerdown') {
+            down = link ? new WeakRef(link) : undefined;
+            gesture++;
+          }
+          const id = gesture;
+          const pressed = down?.deref();
+          const mark = (phase: string) => {
+            performance.mark('reading-gesture', {
+              detail: {
+                id,
+                type,
+                phase,
+                hydrated: document.documentElement.hasAttribute('data-hydrated'),
+                anchor: !!link,
+                subject: !!link?.pathname.includes('/subjects/'),
+                pressedConnected: pressed?.isConnected ?? false,
+                sameAnchor: !!pressed && link === pressed,
+                targetConnected: target.isConnected,
+                dialog: !!target.closest('dialog, [role="dialog"], [role="menu"]'),
+                prevented: event.defaultPrevented,
+              },
+            });
+          };
+          mark('capture');
+          if (type === 'click') setTimeout(() => mark('settled'), 0);
+        },
+        { capture: true, passive: true },
+      );
+    }
   });
   return page;
 }
@@ -96,8 +136,12 @@ async function open(page: Page, path: string) {
   expect(response?.status()).toBe(200);
 }
 
-async function diagnostics(page: Page) {
-  return page.evaluate(() => {
+const lastDocument = new WeakMap<Page, number>();
+
+async function diagnostics(page: Page, gestures: boolean) {
+  const previous = lastDocument.get(page);
+  lastDocument.delete(page);
+  const { documentStart, ...snapshot } = await page.evaluate((includeGestures) => {
     const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
     const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
     const scripts = resources.filter((entry) => /\.m?js$/.test(new URL(entry.name).pathname));
@@ -105,8 +149,15 @@ async function diagnostics(page: Page) {
     const focus = document.activeElement;
     return {
       route: location.pathname.replace(/[a-f0-9-]{32,}/g, ':id'),
+      documentStart: performance.timeOrigin,
       ttfb: navigation?.responseStart,
       hydration: performance.getEntriesByName('reading-hydration')[0]?.startTime,
+      gestures: includeGestures
+        ? performance
+            .getEntriesByName('reading-gesture', 'mark')
+            .slice(-8)
+            .map((entry) => ({ at: entry.startTime, ...(entry as PerformanceMark).detail }))
+        : undefined,
       html: navigation?.encodedBodySize,
       resources: resources.length,
       scriptCount: scripts.length,
@@ -134,7 +185,9 @@ async function diagnostics(page: Page) {
       selectedVotes: document.querySelectorAll('[data-slot="reaction-vote-button"][aria-pressed="true"]').length,
       sources: document.querySelectorAll('[data-slot="source-property"]').length,
     };
-  });
+  }, gestures);
+  lastDocument.set(page, documentStart);
+  return { ...snapshot, sameDocument: previous === undefined ? null : previous === documentStart };
 }
 
 async function timed(
@@ -153,7 +206,9 @@ async function timed(
     const elapsed = performance.now() - start;
     const requests = (await stack.sampleKernelRequests()).slice(requestStart).filter((r) => !r.fixtureRequest);
     const refused = requests.filter((request) => (request.responseStatus ?? 0) >= 400);
-    const document = await diagnostics(page).catch(() => null);
+    const document = await diagnostics(page, !ok || action === 'linked-work' || action === 'appearances').catch(
+      () => null,
+    );
     const threadPaths =
       trial.journey === 'F2'
         ? requests
@@ -296,11 +351,24 @@ async function readCharacter(page: Page, view: View, visit: number) {
     await visible(workLink);
   });
   const section = page.url();
-  await timed(page, trial, 'linked-work', async () => {
-    await workLink.click();
-    await page.waitForURL((url) => url.pathname === work.path);
-    await visible(page.getByText(work.label, { exact: true }));
-  });
+  const move = { ...trial, clicked: false, targetReached: false, navigations: 0, targetNavigations: 0 };
+  const onNavigation = (frame: Frame) => {
+    if (frame !== page.mainFrame()) return;
+    move.navigations++;
+    if (new URL(frame.url()).pathname === work.path) move.targetNavigations++;
+  };
+  page.on('framenavigated', onNavigation);
+  try {
+    await timed(page, move, 'linked-work', async () => {
+      await workLink.click();
+      move.clicked = true;
+      await page.waitForURL((url) => url.pathname === work.path);
+      move.targetReached = true;
+      await visible(page.getByText(work.label, { exact: true }));
+    });
+  } finally {
+    page.off('framenavigated', onNavigation);
+  }
   await timed(page, trial, 'characters', async () => {
     await openView(page, work.id, 'characters');
     await visible(page.locator(`main a[href*="/subjects/${character.id}/"]`));
@@ -415,9 +483,12 @@ async function readReply(page: Page, view: View, visit: number, window: ReplyWin
   const memberReady = (row: Locator) =>
     visible(row.locator('button[data-slot="reaction-vote-button"]:enabled:not([aria-disabled="true"])'));
   let documentStart: number | undefined;
-  await timed(page, trial, 'next-window', async () => {
+  const nextTrial = { ...trial, memberWaitBeforeNext: view.member ? -1 : 0 };
+  await timed(page, nextTrial, 'next-window', async () => {
     if (view.member) {
+      const waitStart = performance.now();
       await memberReady(post);
+      nextTrial.memberWaitBeforeNext = performance.now() - waitStart;
       documentStart = await page.evaluate(() => performance.timeOrigin);
     }
     await page.getByRole('link', { name: 'Next page', exact: true }).click();
