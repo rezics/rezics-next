@@ -33,7 +33,7 @@ import { createReadEligibilityWork } from './read-eligibility-access-work.ts';
 import type { AuthoritativeTime, CommandAttempt } from '../command/command.ts';
 import type { AccessContext } from '../request/access.ts';
 import { measurePostHistoryPhase as measureHistory } from '../request/post-history-timing.ts';
-import { prepareSiblingPosts } from './post-preparation.ts';
+import { prepareSiblingPosts, withPostListing } from './post-preparation.ts';
 import type { ContentEditionSource } from './edition-model.ts';
 import { prepareEditionSubject, type EditionSourceAuthorization } from './edition-subject.ts';
 import type {
@@ -3548,7 +3548,9 @@ export async function prepareThreadPostPage(
   return {
     ...root,
     posts: (beforeFinal?: PostPageEnrichment) =>
-      list(dependencies, threadId, context, cursor, limit, root, finishRoot, beforeFinal, openingEntry.read),
+      withPostListing(dependencies.pool, () =>
+        list(dependencies, threadId, context, cursor, limit, root, finishRoot, beforeFinal, openingEntry.read),
+      ),
   };
 }
 

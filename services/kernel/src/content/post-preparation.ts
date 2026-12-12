@@ -3,9 +3,25 @@ import { requireAccessDeadline } from '../access/unavailable.ts';
 import { boundedReadWindow } from '../database/bounded-read-window.ts';
 import { hasQueryAccounting } from '../database/pool.ts';
 
-// Count extra preparation workers, never checked-out clients. Each access owner
-// still releases its own read before moving to the next partition.
-const extraWorkers = new WeakMap<Pool, number>();
+// A gap between checkouts does not imply that the other pages have finished.
+// Once visits overlap, keep the pool on one worker per page until all have left.
+const listings = new WeakMap<Pool, { active: number; overlapped: boolean }>();
+
+export async function withPostListing<T>(pool: Pool, read: () => Promise<T>): Promise<T> {
+  let group = listings.get(pool);
+  if (group) {
+    group.active++;
+    group.overlapped = true;
+  } else {
+    group = { active: 1, overlapped: false };
+    listings.set(pool, group);
+  }
+  try {
+    return await read();
+  } finally {
+    if (--group.active === 0) listings.delete(pool);
+  }
+}
 
 /** Prepare independent siblings before the resource snapshot. Retain input order
  * and join all dispatched work before releasing the pass's authoritative time. */
@@ -21,26 +37,18 @@ export async function prepareSiblingPosts<T>(
   const results: T[] = [];
   while (results.length < ids.length) {
     requireAccessDeadline(deadline);
-    const active = extraWorkers.get(pool) ?? 0;
     const busy = pool.totalCount - pool.idleCount;
     const extra =
-      metered || pool.waitingCount > 0 || busy >= maximum / 2
+      metered || listings.get(pool)?.overlapped !== false || pool.waitingCount > 0 || busy > 0
         ? 0
-        : Math.min(limit - active, ids.length - results.length - 1);
+        : Math.min(limit, ids.length - results.length - 1);
     if (extra <= 0) {
       results.push(await prepare(ids[results.length]!));
       continue;
     }
-    extraWorkers.set(pool, active + extra);
-    try {
-      const width = extra + 1;
-      const group = ids.slice(results.length, results.length + width);
-      results.push(...(await boundedReadWindow(group, width, prepare, () => requireAccessDeadline(deadline))));
-    } finally {
-      const remaining = extraWorkers.get(pool)! - extra;
-      if (remaining === 0) extraWorkers.delete(pool);
-      else extraWorkers.set(pool, remaining);
-    }
+    const width = extra + 1;
+    const group = ids.slice(results.length, results.length + width);
+    results.push(...(await boundedReadWindow(group, width, prepare, () => requireAccessDeadline(deadline))));
   }
   return results;
 }

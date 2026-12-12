@@ -322,8 +322,7 @@ Require both replies and the correct transaction status. The parameterized data 
 COMMIT, release and final deadline check remain separate. Each new Post still sees a
 fresh buyer-home snapshot and intervening withdrawals. Metered work admits the commands
 separately. With 84 eligible visits the unmetered projection falls by another 84 driver
-submissions, from 1,169 to 1,085. This saves zero server statements. Charge the additional
-bounded-lifetime work and withhold a latency claim until a matched measurement.
+submissions, from 1,169 to 1,085. This saves zero server statements.
 
 ### R1 · Cost of confirming a choice
 
@@ -385,6 +384,40 @@ the visit divisible across three workers at equal cost. A 500 ms goal needs
 `649.901 × (1 − f + f/3) ≤ 500`, or at least 34.6%. Reaching 250 ms needs 92.3%.
 Keep each buyer, membership inverse, release, authority and final Post check distinct.
 Charge simultaneous checkouts, delayed peers and all time up to settling a failed group.
+
+#### What happens to the other readers?
+
+A `mxk0bmoj-2e564720` held the DB, thread, identities and Auth fixed and used all six orders
+of `59db2b7c6db50`, buyer setup `be7deb9372fac`, and setup with a pool-wide allowance for
+extra workers `a31fd6fc6aeca`. All 15 separate traces, 108 serial and 90 simultaneous visits
+matched, with no missing calls or outstanding checkouts. The [serial traces](models/thread_visits.csv)
+kept the same 127,657 bytes, four opening reads, eight exact body reads and all 84 member buyer
+observations. The member went from 1,169 to 1,085 submissions in both alternatives.
+Here p50/p95/p99 are in ms. With 6 or 12 samples p95 and p99 are both the maximum.
+
+| Visit | Per arm | Original | Setup | Setup and workers | Late above 250 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Member, alone | 12 | 504/682/682 | 537/632/632 | 457/565/565 | 12 / 12 / 12 |
+| Guest, alone | 12 | 161/192/192 | 162/217/217 | 165/199/199 | 0 / 0 / 0 |
+| Return to reply | 12 | 337/425/425 | 325/411/411 | 331/434/434 | 12 / 12 / 12 |
+| Four members and a guest, member | 24 | 661/733/735 | 606/661/670 | 615/648/650 | 24 / 24 / 24 |
+| Same release, guest | 6 | 213/260/260 | 198/218/218 | 217/290/290 | 1 / 0 / 1 |
+
+The setup change alone won 5/12 solo member pairs and 20/24 [simultaneous](models/thread_simultaneous.csv)
+pairs. Extra workers won 9/12 solo pairs against the original, 10/12 against setup. During the six
+shared releases they raised [total checked-out session time](models/thread_resources.csv) from
+14.97 to 17.44 seconds relative to setup. Peak use rose from five to seven of ten connections,
+and the guest lost five of six comparisons against setup. The waiting count sampled at acquisition
+reached two. It can include a client queued briefly for an idle connection.
+
+Withdraw the pool-wide allowance. In the [next comparison](../../../services/kernel/src/content/post-preparation.ts),
+admit extra work only to a lone signed listing at idle checkouts. A guest or another member
+arriving between groups disables additional workers until every overlapping listing finishes.
+An already dispatched group must still drain. Predict the same 336 three-item groups for the
+twelve isolated visits and near-zero extra groups under contention. Reject displaced work, any
+changed authorization, or no sustained solo benefit. The [reducer](models/thread_preparation.py)
+charges from the common due time for simultaneous readers. These small samples describe this
+offer, without establishing a population tail or the 250 ms target.
 
 ### Confirmed reactions across the same visits
 
