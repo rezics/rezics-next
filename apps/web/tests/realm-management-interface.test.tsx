@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, type ReactNode } from 'react';
@@ -14,30 +15,11 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const testWindow = new Window({ url: 'https://site.test/en/realms/recorded', width: 390, height: 844 });
-const globals = {
-  window: testWindow,
-  document: testWindow.document,
-  navigator: testWindow.navigator,
-  HTMLElement: testWindow.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(testWindow, {
   HTMLButtonElement: testWindow.HTMLButtonElement,
   HTMLTextAreaElement: testWindow.HTMLTextAreaElement,
-  Element: testWindow.Element,
-  Node: testWindow.Node,
-  Document: testWindow.Document,
-  DocumentFragment: testWindow.DocumentFragment,
-  MutationObserver: testWindow.MutationObserver,
-  ResizeObserver: testWindow.ResizeObserver,
   scrollTo: testWindow.scrollTo.bind(testWindow),
-  getComputedStyle: testWindow.getComputedStyle.bind(testWindow),
-  requestAnimationFrame: testWindow.requestAnimationFrame.bind(testWindow),
-  cancelAnimationFrame: testWindow.cancelAnimationFrame.bind(testWindow),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previousGlobals = new Map(
-  Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const { createRoot } = await import('react-dom/client');
 const { ContainerLifecycleControls } = await import('../src/community/container-lifecycle-controls');
@@ -121,10 +103,7 @@ afterEach(async () => {
 afterAll(async () => {
   mock.restore();
   await testWindow.happyDOM.close();
-  for (const [key, descriptor] of previousGlobals) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('Realm claim keeps current gates, full dates, and independently reachable status and reference actions', async () => {

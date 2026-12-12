@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -79,18 +80,18 @@ test('native suggestion Retry-After survives both transports and parses numeric,
 
 test('mounted manual retry waits for the current deadline, while replacement and unmount retire it', async () => {
   const window = new Window({ url: 'https://site.test/en/search', width: 1280 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLInputElement: window.HTMLInputElement,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installDomGlobals(
+    {
+      window,
+      document: window.document,
+      navigator: window.navigator,
+      HTMLElement: window.HTMLElement,
+      HTMLInputElement: window.HTMLInputElement,
+      Node: window.Node,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    },
+    { preserveWritability: true },
+  );
   const { createRoot } = await import('react-dom/client');
   const { HeaderSearch } = await import('../src/search/header-search/header-search');
   const host = window.document.createElement('div');
@@ -155,9 +156,7 @@ test('mounted manual retry waits for the current deadline, while replacement and
     expect(calls).toHaveLength(5);
   } finally {
     if (!unmounted) await act(async () => root.unmount());
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     window.close();
   }
 });

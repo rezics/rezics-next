@@ -1,3 +1,4 @@
+import { installReactGlobals } from '../support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement as h } from 'react';
@@ -23,15 +24,9 @@ test('From an admitted non-credit work relationship, a contributor creates a mis
   window.location.assign = ((url: string) => {
     assigned.push(String(url));
   }) as typeof window.location.assign;
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installReactGlobals(window, {
     sessionStorage: window.sessionStorage,
-    HTMLElement: window.HTMLElement,
     HTMLInputElement: window.HTMLInputElement,
-    Element: window.Element,
-    Node: window.Node,
     Text: window.Text,
     DocumentFragment: window.DocumentFragment,
     MutationObserver: window.MutationObserver,
@@ -40,11 +35,7 @@ test('From an admitted non-credit work relationship, a contributor creates a mis
     getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -225,7 +216,6 @@ test('From an admitted non-credit work relationship, a contributor creates a mis
     await act(async () => root.unmount());
     await window.happyDOM.close();
     mock.restore();
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

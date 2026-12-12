@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
@@ -22,20 +23,13 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/catalogue/screen', width: 390, height: 844 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLSelectElement: window.HTMLSelectElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
-    Element: window.Element,
-    Node: window.Node,
     Text: window.Text,
     NodeFilter: window.NodeFilter,
-    Document: window.Document,
     ShadowRoot: window.ShadowRoot,
     Event: window.Event,
     KeyboardEvent: window.KeyboardEvent,
@@ -43,21 +37,11 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     MouseEvent: window.MouseEvent,
     PointerEvent: window.PointerEvent,
     CSS: window.CSS,
-    DocumentFragment: window.DocumentFragment,
     DOMParser: window.DOMParser,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
     Range: window.Range,
     DOMRect: window.DOMRect,
-    getComputedStyle: window.getComputedStyle.bind(window),
     scrollTo: window.scrollTo.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { ScreenInitialFields, screenCreationControl, screenRowId } =
     await import('../src/features/catalogue/screen-profile-fields');
@@ -1017,7 +1001,6 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     fetch.mockRestore();
     overwriteGetLocale(previousLocale);
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 }, 30_000);

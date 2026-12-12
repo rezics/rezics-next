@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { createKernelClient } from '@rezics/client';
@@ -363,28 +364,11 @@ afterAll(() => browser.happyDOM.abort());
 
 // Anonymous exposure is observed only after hydration. Server markup cannot grant Collection links.
 async function visitorCollections(page: SubjectPageData, admitted: string[] = ['collections']) {
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
+  const restoreDomGlobals = installLayoutGlobals(browser, {
     location: browser.location,
-    HTMLElement: browser.HTMLElement,
     HTMLAnchorElement: browser.HTMLAnchorElement,
-    Element: browser.Element,
-    Node: browser.Node,
-    Document: browser.Document,
-    DocumentFragment: browser.DocumentFragment,
-    MutationObserver: browser.MutationObserver,
-    ResizeObserver: browser.ResizeObserver,
-    getComputedStyle: browser.getComputedStyle.bind(browser),
     scrollTo: browser.scrollTo.bind(browser),
-    requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
-    cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const client = new QueryClient();
   client.setQueryData(['session'], { state: 'signed-out', csrfToken: null });
   client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted });
@@ -402,9 +386,7 @@ async function visitorCollections(page: SubjectPageData, admitted: string[] = ['
   } finally {
     host.remove();
     client.clear();
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 }
 

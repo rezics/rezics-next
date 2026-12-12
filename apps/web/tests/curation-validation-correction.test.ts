@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -10,15 +11,9 @@ test('default presentation editor takes a native invalid publication to its actu
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 1280, height: 900 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installReactGlobals(window, {
     localStorage: window.localStorage,
-    HTMLElement: window.HTMLElement,
     HTMLIFrameElement: window.HTMLIFrameElement,
-    Element: window.Element,
-    Node: window.Node,
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
@@ -26,11 +21,7 @@ test('default presentation editor takes a native invalid publication to its actu
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     matchMedia: window.matchMedia.bind(window),
     scrollTo: window.scrollTo.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
@@ -206,10 +197,7 @@ test('default presentation editor takes a native invalid publication to its actu
     await act(async () => root.unmount());
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 15000);
 
@@ -218,20 +206,10 @@ test('recovery controls preserve exact original retries, deliberate review choic
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 390, height: 844 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const restoreDomGlobals = installReactGlobals(window, {
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { CurationPublication } = await import('../src/features/pages/curation-publish');
   const { CurationPublicationRecovery } = await import('../src/features/pages/curation-publish-view');
@@ -459,9 +437,6 @@ test('recovery controls preserve exact original retries, deliberate review choic
   } finally {
     if (!unmounted) await act(async () => root.unmount());
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode, type ReactNode } from 'react';
@@ -8,31 +9,14 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/moderation/workbench' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
+const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,
-  HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLInputElement: window.HTMLInputElement,
   HTMLTextAreaElement: window.HTMLTextAreaElement,
   HTMLFormElement: window.HTMLFormElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
   matchMedia: window.matchMedia.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const token = 'AAAAAAAAAAAAAAAAAAAAAA';
 const seed = (csrfToken: string | null = token) => ({ state: 'signed-in' as const, subject: id(1), csrfToken });
@@ -121,6 +105,7 @@ const { WorkbenchCasePage } = await import('../src/moderation/workbench-case');
 const { ModerationAppealsPage } = await import('../src/moderation/appeals-tab');
 const { DecisionPageView } = await import('../src/moderation/decision-page');
 const { ReporterStatusCurrent } = await import('../src/moderation/reporter-status-view');
+const { isSignedInPath } = await import('../src/session/guard');
 const { Route: workbenchRoute } = await import('../src/routes/moderation/workbench');
 const { Route: caseRoute } = await import('../src/routes/moderation/cases.$id');
 const { Route: decisionRoute } = await import('../src/routes/moderation/decisions.$id');
@@ -390,21 +375,21 @@ afterEach(async () => {
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of saved) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
-test('the workbench and exact case redirect guests and stay out of search results', async () => {
+test('private moderation routes redirect guests and stay out of search results', async () => {
   cache.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
   for (const [route, pathname] of [
     [workbenchRoute, '/moderation/workbench'],
     [caseRoute, `/moderation/cases/${report.id}`],
+    [decisionRoute, `/moderation/decisions/${decision.id}`],
+    [reporterRoute, `/moderation/reports/${report.id}`],
   ] as const) {
     const { beforeLoad, head } = route.options;
     if (!beforeLoad || !head) throw new Error('Expected a protected moderation route');
     const publicHref = `/en${pathname}`;
+    expect(isSignedInPath(publicHref)).toBe(true);
     const access = beforeLoad({ context: { queryClient: cache }, location: { publicHref } } as never);
     await expect(access).rejects.toMatchObject({
       options: { statusCode: 302, href: `/auth/sign-in?return_to=${encodeURIComponent(publicHref)}` },
@@ -421,8 +406,7 @@ for (const kind of kinds) {
       const before = nativeReads.length;
       responseHeaders.delete('cache-control');
       const next = await load(kind);
-      if (kind === 'reports' || kind === 'appeals')
-        expect(responseHeaders.get('cache-control')).toBe('private, no-store');
+      expect(responseHeaders.get('cache-control')).toBe('private, no-store');
       expect(next.readerOrigin).toEqual({ subject: id(1), csrfFingerprint: await privateReaderFingerprint(token) });
       expect(credentials).toBe(n + 1);
       expect(JSON.stringify(next)).not.toContain(token);

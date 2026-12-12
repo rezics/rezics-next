@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useState } from 'react';
@@ -254,28 +255,28 @@ test('local close/switch preserves the inventory; Stay keeps drafts and unknown 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/library/classification-assessments' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLSelectElement: window.HTMLSelectElement,
-    HTMLInputElement: window.HTMLInputElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-    requestAnimationFrame: (callback: FrameRequestCallback) => (callback(0), 0),
-    cancelAnimationFrame: () => {},
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installDomGlobals(
+    {
+      window,
+      document: window.document,
+      navigator: window.navigator,
+      HTMLElement: window.HTMLElement,
+      HTMLButtonElement: window.HTMLButtonElement,
+      HTMLSelectElement: window.HTMLSelectElement,
+      HTMLInputElement: window.HTMLInputElement,
+      Element: window.Element,
+      Node: window.Node,
+      Document: window.Document,
+      DocumentFragment: window.DocumentFragment,
+      MutationObserver: window.MutationObserver,
+      ResizeObserver: window.ResizeObserver,
+      getComputedStyle: window.getComputedStyle.bind(window),
+      IS_REACT_ACT_ENVIRONMENT: true,
+      requestAnimationFrame: (callback: FrameRequestCallback) => (callback(0), 0),
+      cancelAnimationFrame: () => {},
+    },
+    { preserveWritability: true },
+  );
   const button = (scope: HTMLElement, label: string) => {
     const found = [...scope.querySelectorAll('button')].find((node) => node.textContent === label);
     if (!found) throw new Error(`Missing button: ${label}`);
@@ -407,8 +408,7 @@ test('local close/switch preserves the inventory; Stay keeps drafts and unknown 
   } finally {
     await act(async () => root.unmount());
     host.remove();
-    for (const [key, value] of previous)
-      value ? Object.defineProperty(globalThis, key, value) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     window.happyDOM.abort();
   }
 });

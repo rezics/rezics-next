@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, startTransition, StrictMode, Suspense, type ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
@@ -28,29 +29,12 @@ import type {
 } from '../src/books/reader/source';
 
 const window = new Window({ url: 'https://reader.test/en/', width: 390, height: 844 });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,
-  Element: window.Element,
-  Node: window.Node,
   NodeFilter: window.NodeFilter,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
   ShadowRoot: window.ShadowRoot,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
   scrollTo: window.scrollTo.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const prior = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const actualStart = await import('@tanstack/react-start');
 const actualServer = await import('@tanstack/react-start/server');
@@ -79,10 +63,7 @@ afterAll(async () => {
   mock.module('@tanstack/react-start', () => actualStart);
   mock.module('@tanstack/react-start/server', () => actualServer);
   mock.restore();
-  for (const [key, descriptor] of prior) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   await window.happyDOM.close();
 });
 

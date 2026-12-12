@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, Fragment, type ReactNode } from 'react';
@@ -540,22 +541,12 @@ test('refresh updates pristine Progress, preserves local edits, and keeps exact 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/library' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
-    Element: window.Element,
-    Node: window.Node,
     MutationObserver: window.MutationObserver,
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const progress: VisitProgress = {
     meaning: 'recorded',
@@ -701,9 +692,7 @@ test('refresh updates pristine Progress, preserves local edits, and keeps exact 
     root.unmount();
   });
   await new Promise((resolve) => window.setTimeout(resolve, 0));
-  for (const [key, descriptor] of previous)
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
+  restoreDomGlobals();
 });
 
 test('owner populations 32, 256 and 2048 keep three native calls and page-bounded work for the selected series', async () => {

@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode, type ReactNode } from 'react';
@@ -182,10 +183,12 @@ test('mounted StrictMode summary reads once, refreshes independently and retires
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: binding.source });
-  const globals = { window, document: window.document, navigator: window.navigator, IS_REACT_ACT_ENVIRONMENT: true };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals({
+    window,
+    document: window.document,
+    navigator: window.navigator,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
   const { createRoot } = await import('react-dom/client');
   const root = createRoot(window.document.createElement('div'));
   const router = createRouter({
@@ -263,10 +266,7 @@ test('mounted StrictMode summary reads once, refreshes independently and retires
   } finally {
     await act(async () => root.unmount());
     read.mockRestore();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

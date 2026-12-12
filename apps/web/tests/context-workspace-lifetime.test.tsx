@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 // Authored regressions; original acceptance execution is deferred to integration custody.
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -172,28 +173,18 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/my/contexts' });
-const globals = {
-  window,
+const restoreDomGlobals = installReactGlobals(window, {
   scrollTo: window.scrollTo.bind(window),
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLSelectElement: window.HTMLSelectElement,
-  Element: window.Element,
-  Node: window.Node,
   DocumentFragment: window.DocumentFragment,
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 // Retain the search and selection functions issued to the real picker across reader replacement.
 const { EntityPicker: RealPicker } = await import('@rezics/ui/entity-picker');
@@ -285,10 +276,7 @@ function replace(client: QueryClient, kind: 'same' | 'aba' | 'error' | 'remove')
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.abort();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('original prepared Context reader must match before any native directory, creation, detail, target search or mutation I/O', async () => {

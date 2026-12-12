@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
@@ -13,23 +14,13 @@ test('Collection browser shares item anatomy with honest preview states exact de
   );
   const window = new Window({ url: 'https://rezics.example/en', width: 1280, height: 900 });
   window.document.documentElement.lang = 'en';
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLAnchorElement: window.HTMLAnchorElement,
     HTMLDivElement: window.HTMLDivElement,
     SVGElement: window.SVGElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
     ShadowRoot: window.ShadowRoot,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
     Event: window.Event,
     NodeFilter: window.NodeFilter,
     KeyboardEvent: window.KeyboardEvent,
@@ -39,14 +30,7 @@ test('Collection browser shares item anatomy with honest preview states exact de
     CSS: window.CSS,
     scrollTo: window.scrollTo.bind(window),
     matchMedia: window.matchMedia.bind(window),
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { browseCollectionTitle, CollectionBrowseList, CollectionCopyMenu } =
     await import('../src/library/collection-browser');
   const { within, waitFor } = await import('@testing-library/dom');
@@ -218,10 +202,7 @@ test('Collection browser shares item anatomy with honest preview states exact de
     expect(host.textContent).not.toContain(m.library_collection_empty());
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

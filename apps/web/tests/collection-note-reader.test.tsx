@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -41,14 +42,8 @@ test('Collection notes disclose each occurrence independently without following 
       resizeCallbacks.delete(this.callback);
     }
   }
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
     Document: window.Document,
     ShadowRoot: window.ShadowRoot,
     DocumentFragment: window.DocumentFragment,
@@ -64,13 +59,7 @@ test('Collection notes disclose each occurrence independently without following 
     getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(
-    Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const require = createRequire(import.meta.url);
   const storybook = createRequire(require.resolve('storybook/test'));
   const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
@@ -210,10 +199,7 @@ test('Collection notes disclose each occurrence independently without following 
     await act(async () => root.unmount());
     expect(resizeCallbacks.size).toBe(0);
     setLocale(previousLocale, { reload: false });
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

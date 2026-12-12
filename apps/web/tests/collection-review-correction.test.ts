@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { act, createElement } from 'react';
@@ -410,18 +411,7 @@ test('flat presentation comparisons keep correction focus, Escape and native Sav
   const { CollectionPresentationFields } = await import('../src/library/collection-editor');
   const { m } = await import('../src/paraglide/messages.js');
   const window = new Window({ url: 'https://site.test/en/collections/example', width: 320 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('main');
   window.document.body.append(host);
@@ -487,10 +477,7 @@ test('flat presentation comparisons keep correction focus, Escape and native Sav
     expect(writes).toBe(0);
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

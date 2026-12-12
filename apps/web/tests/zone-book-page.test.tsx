@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { MAX_BOOK_FILTERS, parseBookSelection, selectBookPage } from '@rezics/composition';
 import { act } from 'react';
@@ -775,11 +776,7 @@ test('a Books page with no eligible terms retires links and sample portals befor
   const current = { ...visit, focus: 'works.' + work };
   const context = bookPageContext(scoped, current)!;
   const window = new Window({ url: 'https://example.org' + zoneVisitHref(current) });
-  const globals = { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals)) {
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  }
+  const restoreDomGlobals = installDomGlobals({ window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true });
   const host = document.body.appendChild(document.createElement('div'));
   const portal = document.body.appendChild(document.createElement('div'));
   const { createRoot } = await import('react-dom/client');
@@ -843,10 +840,7 @@ test('a Books page with no eligible terms retires links and sample portals befor
     expect(portal.textContent).toBe('');
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

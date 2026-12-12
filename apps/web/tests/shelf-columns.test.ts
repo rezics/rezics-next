@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -14,16 +15,10 @@ test('a reader chooses personal Library table columns on the actual page and ret
   canonical.rel = 'canonical';
   canonical.href = 'https://site.test/en/library';
   window.document.head.append(canonical);
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLFieldSetElement: window.HTMLFieldSetElement,
-    Element: window.Element,
-    Node: window.Node,
     NodeFilter: window.NodeFilter,
     DocumentFragment: window.DocumentFragment,
     MutationObserver: window.MutationObserver,
@@ -34,11 +29,7 @@ test('a reader chooses personal Library table columns on the actual page and ret
     getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const originalFetch = globalThis.fetch;
   const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
   const csrfToken = 'a'.repeat(22);
@@ -375,10 +366,7 @@ test('a reader chooses personal Library table columns on the actual page and ret
     client.clear();
     globalThis.fetch = originalFetch;
     mock.restore();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

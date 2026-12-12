@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createContext, useContext } from 'react';
@@ -7,22 +8,12 @@ test('a tag activation follows only its own reader and history entry through a R
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const browser = new Window({ url: 'https://web.test/?view=tags' });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
+  const restoreDomGlobals = installReactGlobals(browser, {
     location: browser.location,
-    HTMLElement: browser.HTMLElement,
-    Element: browser.Element,
-    Node: browser.Node,
     requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
     cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
     scrollTo: browser.scrollTo.bind(browser),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   try {
     const { createRoot } = await import('react-dom/client');
@@ -134,8 +125,6 @@ test('a tag activation follows only its own reader and history entry through a R
     }
   } finally {
     await browser.happyDOM.close();
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

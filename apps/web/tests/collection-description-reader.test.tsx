@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act } from 'react';
@@ -19,7 +20,7 @@ test('description disclosure preserves exact text and keyboard focus, and only o
       },
     },
   });
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
@@ -36,10 +37,7 @@ test('description disclosure preserves exact text and keyboard focus, and only o
       observe() {}
       disconnect() {}
     },
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { default: userEvent } = await import(
     createRequire(require.resolve('storybook/test')).resolve('@testing-library/user-event')
   );
@@ -91,10 +89,7 @@ test('description disclosure preserves exact text and keyboard focus, and only o
     expect(host.textContent).toBe('');
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

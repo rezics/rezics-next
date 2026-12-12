@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -9,19 +10,13 @@ test('management review keeps evidence, failed drafts and delayed decisions atta
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/review/account-verifications' });
-  const globals = {
+  const restoreDomGlobals = installReactGlobals(
     window,
-    document: window.document,
-    navigator: window.navigator,
-    sessionStorage: window.sessionStorage,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+    {
+      sessionStorage: window.sessionStorage,
+    },
+    { preserveWritability: true },
+  );
   const { createRoot } = await import('react-dom/client');
   const { ReviewPageView } = await import('../src/account-verification/pages');
   const { m } = await import('../src/paraglide/messages.js');
@@ -148,9 +143,6 @@ test('management review keeps evidence, failed drafts and delayed decisions atta
     await act(async () => root.unmount());
     overwriteGetLocale(oldLocale);
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

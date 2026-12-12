@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { dirname } from 'node:path';
@@ -181,18 +182,7 @@ async function withMountedPage(
 ) {
   const { Window } = await makeWindow();
   const browser = new Window({ url: `https://site.test/en/subjects/${source}/mina` });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
-    Element: browser.Element,
-    Node: browser.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installReactGlobals(browser, {}, { preserveWritability: true });
   const { createRoot } = await import('react-dom/client');
   const host = document.createElement('div');
   document.body.append(host);
@@ -220,10 +210,7 @@ async function withMountedPage(
     });
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await browser.happyDOM.close();
   }
 }

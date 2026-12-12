@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act } from 'react';
@@ -37,17 +38,14 @@ test('the reader restores the exact native download and lets a removal supersede
       },
     },
   });
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window: browser,
     document: browser.document,
     navigator: browser.navigator,
     HTMLElement: browser.HTMLElement,
     fetch,
     IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   const { createRoot } = await import('react-dom/client');
   const { NativeBookDownload, notifyOfflineBookChange } = await import('../src/books/reader/native-offline');
@@ -75,9 +73,6 @@ test('the reader restores the exact native download and lets a removal supersede
   } finally {
     await act(async () => root.unmount());
     await browser.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

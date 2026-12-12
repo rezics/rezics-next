@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import * as start from '../.storybook/react-start';
@@ -15,21 +16,15 @@ const { Window } = await import(
 test('served operands, exact own status and recovery form one fresh private route journey', async () => {
   const window = new Window({ url: 'https://site.test/moderation/reports' });
   window.scrollTo = () => undefined;
-  const globals = {
+  const restoreDomGlobals = installReactGlobals(
     window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    MutationObserver: window.MutationObserver,
-    scrollTo: window.scrollTo,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+    {
+      MutationObserver: window.MutationObserver,
+      scrollTo: window.scrollTo,
+      getComputedStyle: window.getComputedStyle.bind(window),
+    },
+    { preserveWritability: true },
+  );
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -354,10 +349,7 @@ test('served operands, exact own status and recovery form one fresh private rout
     setLocale(previousLocale, { reload: false });
     mock.module('../src/moderation/reporter-history/server', () => historyServer);
     mock.module('../src/moderation/reporter-status-read', () => statusServer);
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     window.close();
   }
 });

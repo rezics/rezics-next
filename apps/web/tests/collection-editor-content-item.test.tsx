@@ -1,3 +1,4 @@
+import { installLayoutGlobals, installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -47,21 +48,11 @@ test('Shared Collection items preserve exact occurrence editing and independent 
   );
   const window = new Window({ url: 'https://rezics.example/en', width: 1280 });
   window.document.documentElement.lang = 'en';
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
     ShadowRoot: window.ShadowRoot,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
     Event: window.Event,
     NodeFilter: window.NodeFilter,
     KeyboardEvent: window.KeyboardEvent,
@@ -69,14 +60,7 @@ test('Shared Collection items preserve exact occurrence editing and independent 
     MouseEvent: window.MouseEvent,
     PointerEvent: window.PointerEvent,
     CSS: window.CSS,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const require = createRequire(import.meta.url);
   const storybook = createRequire(require.resolve('storybook/test'));
   const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
@@ -268,10 +252,7 @@ test('Shared Collection items preserve exact occurrence editing and independent 
   } finally {
     await act(async () => root.unmount());
     setLocale(previousLocale, { reload: false });
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });
@@ -286,18 +267,7 @@ test('owner preview retains loaded occurrences and authentic cover choices, inde
   const { CollectionPresentationFields } = await import('../src/library/collection-editor');
   const { useState } = await import('react');
   const window = new Window({ url: 'https://rezics.example/en/collections/example', width: 390 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('main');
   window.document.body.append(host);
@@ -449,10 +419,7 @@ test('owner preview retains loaded occurrences and authentic cover choices, inde
     expect(host.querySelector('[data-presentation-review]')).toBeNull();
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

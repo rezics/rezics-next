@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
@@ -61,21 +62,11 @@ async function withBrowser(
   use: (fixture: { host: HTMLElement; mount: (element: React.ReactNode) => Promise<void> }) => Promise<void>,
 ) {
   const browser = new Window({ url: 'https://site.test/en/threads/example' });
-  const globals = {
-    window: browser,
-    document: browser.document,
+  const restoreDomGlobals = installReactGlobals(browser, {
     location: browser.location,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
     HTMLButtonElement: browser.HTMLButtonElement,
-    Element: browser.Element,
-    Node: browser.Node,
     MutationObserver: browser.MutationObserver,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  });
   const host = document.createElement('div');
   document.body.append(host);
   const { createRoot } = await import('react-dom/client');
@@ -85,10 +76,7 @@ async function withBrowser(
   } finally {
     await act(async () => root.unmount());
     await browser.happyDOM.close();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }
 

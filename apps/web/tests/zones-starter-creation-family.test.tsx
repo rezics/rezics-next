@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -12,7 +13,7 @@ const { Window } = await import(
 );
 const window = new Window({ url: 'https://site.test/en/my/zones/new' });
 const frames: FrameRequestCallback[] = [];
-const globals = {
+const restoreDomGlobals = installDomGlobals({
   window,
   scrollTo: window.scrollTo.bind(window),
   document: window.document,
@@ -40,10 +41,7 @@ const globals = {
   requestAnimationFrame: (callback: FrameRequestCallback) => frames.push(callback),
   cancelAnimationFrame: () => {},
   IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRoute: defineRoute, createRouter, Outlet, RouterProvider } =
   await import('@tanstack/react-router');
@@ -60,10 +58,7 @@ const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
 afterAll(async () => {
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 const settle = async (action: () => void | Promise<void>) =>
   act(async () => {

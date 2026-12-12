@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useEffect, useState } from 'react';
@@ -22,7 +23,7 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/away', width: 390, height: 844 });
-const globals = {
+const restoreDomGlobals = installDomGlobals({
   window,
   document: window.document,
   location: window.location,
@@ -51,10 +52,7 @@ const globals = {
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const routerApi = await import('@tanstack/react-router');
 const { authoredFieldNavigationState } = await import('../src/features/catalogue/authored-field-navigation');
 test('retained fields, reversions, confirmed proposals and pending commands set the correct protection', () => {
@@ -192,8 +190,5 @@ test('same-tab and browser-back departures can stay with every retained field or
 
 afterAll(async () => {
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });

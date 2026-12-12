@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { act, useSyncExternalStore } from 'react';
 import type { Root } from 'react-dom/client';
@@ -112,25 +113,15 @@ type BrowserContext = {
 async function inBrowser(work: (context: BrowserContext) => Promise<void>) {
   const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://rezics.test/settings#profile' });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(browser, {
     HTMLButtonElement: browser.HTMLButtonElement,
-    Element: browser.Element,
-    Node: browser.Node,
     File: browser.File,
     Blob: browser.Blob,
     URL: browser.URL,
     Event: browser.Event,
     KeyboardEvent: browser.KeyboardEvent,
     getComputedStyle: browser.getComputedStyle.bind(browser),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const originalBitmap = Object.getOwnPropertyDescriptor(globalThis, 'createImageBitmap');
   Object.defineProperty(globalThis, 'createImageBitmap', {
     configurable: true,
@@ -183,9 +174,7 @@ async function inBrowser(work: (context: BrowserContext) => Promise<void>) {
     else Reflect.deleteProperty(browser.URL, 'revokeObjectURL');
     if (originalBitmap) Object.defineProperty(globalThis, 'createImageBitmap', originalBitmap);
     else Reflect.deleteProperty(globalThis, 'createImageBitmap');
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 }
 

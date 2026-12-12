@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { selectTrigger } from './support/select';
 import { dirname } from 'node:path';
 import { expect, test } from 'bun:test';
@@ -16,7 +17,7 @@ test('queued condition-edit focus cannot steal focus after a user move or target
   const window = new Window({ url: 'https://site.test/en/search' });
   let nextFrame = 1;
   const frames = new Map<number, FrameRequestCallback>();
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
@@ -35,10 +36,7 @@ test('queued condition-edit focus cannot steal focus after a user move or target
     cancelAnimationFrame: (id: number) => {
       frames.delete(id);
     },
-  };
-  const originals = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { ConditionEditor } = await import('../src/search/condition-editor');
   const host = window.document.createElement('form');
@@ -136,10 +134,7 @@ test('queued condition-edit focus cannot steal focus after a user move or target
     expect(frames.size).toBe(0);
   } finally {
     if (root) await act(() => root!.unmount());
-    for (const [key, descriptor] of originals) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 }, 20_000);

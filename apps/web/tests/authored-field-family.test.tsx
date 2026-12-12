@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 // UNRUN: actual-view composition witnesses. Native, browser, geometry, full/growth
 // and private SSR acceptance remain with integration; static markup is not SSR authority proof.
 import { chooseSelect } from './support/select';
@@ -12,33 +13,16 @@ async function mountedFamily() {
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/catalogue/authored', width: 390, height: 844 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLButtonElement: window.HTMLButtonElement,
-    Document: window.Document,
     ShadowRoot: window.ShadowRoot,
-    Element: window.Element,
-    Node: window.Node,
     Text: window.Text,
     NodeFilter: window.NodeFilter,
-    DocumentFragment: window.DocumentFragment,
     DOMParser: window.DOMParser,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
     Range: window.Range,
     DOMRect: window.DOMRect,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   let closeMounted: (() => Promise<void>) | undefined;
   let closed = false;
   const close = async () => {
@@ -53,10 +37,7 @@ async function mountedFamily() {
         try {
           await window.happyDOM.close();
         } finally {
-          for (const [key, descriptor] of previous) {
-            if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-            else Reflect.deleteProperty(globalThis, key);
-          }
+          restoreDomGlobals();
         }
       }
     }

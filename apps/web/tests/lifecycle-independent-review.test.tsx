@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -8,22 +9,16 @@ test('independent lifecycle reviews retire confirmations and reconcile the exact
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/platform/accounts/selected' });
-  const globals = {
+  const restoreDomGlobals = installReactGlobals(
     window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+    {
+      Document: window.Document,
+      DocumentFragment: window.DocumentFragment,
+      MutationObserver: window.MutationObserver,
+      getComputedStyle: window.getComputedStyle.bind(window),
+    },
+    { preserveWritability: true },
+  );
   const { createRoot } = await import('react-dom/client');
   const { AccountLifecyclePage } = await import('../src/accounts/lifecycle-controls/page');
   const { m } = await import('../src/paraglide/messages.js');
@@ -147,9 +142,6 @@ test('independent lifecycle reviews retire confirmations and reconcile the exact
     await act(async () => root.unmount());
     host.remove();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

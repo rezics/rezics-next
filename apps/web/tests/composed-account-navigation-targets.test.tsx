@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -14,21 +15,20 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/@haruka' });
-const globals = {
-  window,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  document: window.document,
-  navigator: window.navigator,
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, value });
+const restoreDomGlobals = installDomGlobals(
+  {
+    window,
+    HTMLElement: window.HTMLElement,
+    Element: window.Element,
+    document: window.document,
+    navigator: window.navigator,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  },
+  { preserveWritability: true },
+);
 afterAll(() => {
   mock.restore();
-  for (const [key, value] of previous)
-    value ? Object.defineProperty(globalThis, key, value) : Reflect.deleteProperty(globalThis, key);
+  restoreDomGlobals();
   window.happyDOM.abort();
 });
 const accountRead = await import('../src/features/pages/account-read');

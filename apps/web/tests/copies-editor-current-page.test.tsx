@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import { chooseSelect, selectOptions } from './support/select';
 import { waitFor, within } from '@testing-library/dom';
@@ -19,14 +20,9 @@ window.matchMedia = (query: string) => {
   mediaQueries.add(media);
   return media;
 };
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
-  Document: window.Document,
   ShadowRoot: window.ShadowRoot,
   NodeFilter: window.NodeFilter,
   PointerEvent: window.PointerEvent,
@@ -35,19 +31,7 @@ const globals = {
   CSS: window.CSS,
   HTMLTextAreaElement: window.HTMLTextAreaElement,
   scrollTo: window.scrollTo.bind(window),
-  Element: window.Element,
-  Node: window.Node,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 type Operation = 'create' | 'update' | 'delete' | 'undo' | 'subject' | 'detail';
 function deferred() {
@@ -229,10 +213,7 @@ afterEach(async () => {
 });
 afterAll(async () => {
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   mock.restore();
   mock.module('@tanstack/react-router', () => actualRouter);
   mock.module('../src/library/copy-edition-picker', () => ({ CopyEditionPicker: ActualEditionPicker }));

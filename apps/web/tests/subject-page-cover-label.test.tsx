@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { UI_LOCALES } from '@rezics/composition';
@@ -26,29 +27,23 @@ test('cover replacement focuses the displayed-locale subject cover group and lea
     if (event.type === 'error' || event.type === 'load') return true;
     return dispatch.call(this, event);
   };
-  const globals = {
+  const restoreDomGlobals = installReactGlobals(
     window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    Event: window.Event,
-    FocusEvent: window.FocusEvent,
-    MouseEvent: window.MouseEvent,
-    PointerEvent: window.PointerEvent,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+    {
+      HTMLButtonElement: window.HTMLButtonElement,
+      Document: window.Document,
+      DocumentFragment: window.DocumentFragment,
+      MutationObserver: window.MutationObserver,
+      Event: window.Event,
+      FocusEvent: window.FocusEvent,
+      MouseEvent: window.MouseEvent,
+      PointerEvent: window.PointerEvent,
+      getComputedStyle: window.getComputedStyle.bind(window),
+      requestAnimationFrame: window.requestAnimationFrame.bind(window),
+      cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    },
+    { preserveWritability: true },
+  );
   const [{ createRoot }, { SubjectPageCover }, { m }] = await Promise.all([
     import('react-dom/client'),
     import('../src/features/pages/subject-page-cover'),
@@ -100,8 +95,7 @@ test('cover replacement focuses the displayed-locale subject cover group and lea
     }
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

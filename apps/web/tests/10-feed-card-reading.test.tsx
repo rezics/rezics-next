@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -327,21 +328,11 @@ test('1, 10 and 20 cards show supplied covers without image credits or extra rea
 
 test('independent card controls survive long names, row retirement and review-post page/viewer replacement', async () => {
   const window = render(preparedFeedCardReading(true));
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,
     ShadowRoot: window.ShadowRoot,
     getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   try {
     const require = createRequire(import.meta.url);
     const storybook = createRequire(require.resolve('storybook/test'));
@@ -492,10 +483,7 @@ test('independent card controls survive long names, row retirement and review-po
       client.clear();
     }
   } finally {
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.abort();
   }
 });

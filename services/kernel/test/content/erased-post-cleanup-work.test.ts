@@ -15,12 +15,14 @@ if (process.argv.includes('--erased-post-worker')) {
 } else {
   const { afterAll, beforeAll, expect, test } = await import('bun:test');
   const { randomUUID } = await import('node:crypto');
+  const { insertDeletionThread } = await import('./support/post-deletion.ts');
+  const { testReceiptKeys } = await import('../support/receipt-keys.ts');
   const { openContentHttpAuth } = await import('./support/http-auth.ts');
   const { Pool } = await import('pg');
   const { createWriteRateLimiter } = await import('../../src/access/write-rate.ts');
   const { EFFECTS_CONSUMER } = await import('../../src/events/effects.ts');
   const { createKernel } = await import('../../src/http/kernel.ts');
-  const { newId, partitionOf, routeOf } = await import('../../src/route/route.ts');
+  const { newId, partitionOf } = await import('../../src/route/route.ts');
 
   const actions = ['post:erase', 'post:read', 'thread:read', 'board:read'];
   const clearAuthor = newId(0x51a1);
@@ -42,6 +44,7 @@ if (process.argv.includes('--erased-post-worker')) {
     app = createKernel({
       pool,
       routeKey: Buffer.alloc(32, 4),
+      receiptKeys: testReceiptKeys(),
       writeRate: createWriteRateLimiter({ secret: 'erased-post-cleanup-rate-secret-at-least-32' }),
       access: auth.access,
     });
@@ -151,7 +154,6 @@ if (process.argv.includes('--erased-post-worker')) {
   }
 
   async function fixture(owner: string, contentRoute: number, count: number) {
-    const board = newId(contentRoute + 16);
     const thread = newId(contentRoute);
     const post = newId(contentRoute);
     const neighbour = newId(contentRoute);
@@ -164,34 +166,20 @@ if (process.argv.includes('--erased-post-worker')) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query(
-        `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-         VALUES ($1,$2,$3,'Board','published',1,$2)`,
-        [routeOf(board), board, newId(contentRoute)],
-      );
-      await client.query(
-        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
-         VALUES ($1,$2,$3,$4,'Opening title','published',1,$2,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-        [contentRoute, thread, owner, board, post],
-      );
+      const board = await insertDeletionThread(client, contentRoute, owner, thread, post);
       await client.query(
         `INSERT INTO content.post(route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id)
-         VALUES ($1,$2,$3,$4,$5,'published',1,$5)`,
-        [contentRoute, thread, post, owner, head],
+         VALUES ($1,$2,$3,$4,$5,'published',1,$5), ($1,$2,$6,$4,$7,'published',1,$7)`,
+        [contentRoute, thread, post, owner, head, neighbour, neighbourRevision],
       );
+      // Keep the locked revision first on page two regardless of UUID order.
       await client.query(
-        `INSERT INTO content.post(route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id)
-         VALUES ($1,$2,$3,$4,$5,'published',1,$5)`,
-        [contentRoute, thread, neighbour, owner, neighbourRevision],
+        `INSERT INTO content.revision(route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id,recorded_at)
+         SELECT $1,$2,$3,revision_id,$5,sha256($5),$6,'CC-BY-4.0','{}',$7,'available',revision_id,
+                timestamptz '2020-01-01 00:00:00+00' + (ordinal-1) * interval '1 second'
+         FROM unnest($4::uuid[]) WITH ORDINALITY AS seed(revision_id, ordinal)`,
+        [contentRoute, thread, post, revisions, body, `Authored sentinel ${post}`, board],
       );
-      for (let index = 0; index < revisions.length; index++) {
-        await client.query(
-          `INSERT INTO content.revision(route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id,recorded_at)
-           VALUES ($1,$2,$3,$4,$5,sha256($5),$6,'CC-BY-4.0','{}',$7,'available',$4,timestamptz '2020-01-01 00:00:00+00' + ($8::int * interval '1 second'))`,
-          [contentRoute, thread, post, revisions[index], body, `Authored sentinel ${post}`, board, index],
-        );
-      }
       await client.query(
         `INSERT INTO content.revision(route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
          VALUES ($1,$2,$3,$4,$5,sha256($5),$6,'CC-BY-4.0','{}',$7,'available',$4)`,
@@ -209,7 +197,7 @@ if (process.argv.includes('--erased-post-worker')) {
     } finally {
       client.release();
     }
-    return { board, thread, post, neighbour, revisions, head, locked, count };
+    return { thread, post, neighbour, revisions, head, locked, count };
   }
 
   async function erase(post: string, account: string) {

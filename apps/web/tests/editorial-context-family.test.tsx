@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger, selectValue } from './support/select';
 // Authored UNRUN. Mounted DOM assertions do not establish browser geometry or native authority.
 // Original lifecycle, reader/session/credential, ABA and retirement campaigns remain unchanged.
@@ -19,16 +20,10 @@ test('Editorial Context family retains supplied comparison, independent controls
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://editorial.test/en' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLSelectElement: window.HTMLSelectElement,
-    Element: window.Element,
-    Node: window.Node,
     NodeFilter: window.NodeFilter,
     Document: window.Document,
     DocumentFragment: window.DocumentFragment,
@@ -40,11 +35,7 @@ test('Editorial Context family retains supplied comparison, independent controls
     KeyboardEvent: window.KeyboardEvent,
     PointerEvent: window.PointerEvent,
     getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { userEvent } = await import('storybook/test');
   const { EditorialContextWorkspace } = await import('../src/features/catalogue/editorial-context-view');
@@ -930,9 +921,6 @@ test('Editorial Context family retains supplied comparison, independent controls
     await act(async () => root.unmount());
     host.remove();
     await window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 60_000);

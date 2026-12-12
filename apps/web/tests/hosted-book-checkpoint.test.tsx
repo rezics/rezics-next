@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, startTransition, StrictMode, Suspense } from 'react';
 import type { Root } from 'react-dom/client';
@@ -11,18 +12,7 @@ import type { CheckpointObservation } from '../src/books/reader/native-checkpoin
 import type { BookChapterPage } from '../src/books/reader/source';
 
 const window = new Window({ url: 'https://reader.test/en/' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const prior = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const restoreDomGlobals = installReactGlobals(window);
 const actualStart = await import('@tanstack/react-start');
 const actualServer = await import('@tanstack/react-start/server');
 mock.module('@tanstack/react-start', () => ({ ...actualStart, ...start }));
@@ -205,10 +195,7 @@ afterAll(async () => {
   mock.module('@tanstack/react-start', () => actualStart);
   mock.module('@tanstack/react-start/server', () => actualServer);
   mock.restore();
-  for (const [key, descriptor] of prior) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   await window.happyDOM.close();
 });
 

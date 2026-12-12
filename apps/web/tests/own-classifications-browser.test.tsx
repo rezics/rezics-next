@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, type ComponentProps } from 'react';
@@ -22,32 +23,31 @@ const { Window } = await import(
 );
 const window = new Window({ url: 'https://site.test/en/library/classification-assessments' });
 let deferredFrames: FrameRequestCallback[] | null = null;
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  HTMLButtonElement: window.HTMLButtonElement,
-  HTMLSelectElement: window.HTMLSelectElement,
-  HTMLInputElement: window.HTMLInputElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-  requestAnimationFrame: (callback: FrameRequestCallback) =>
-    deferredFrames ? deferredFrames.push(callback) : (callback(0), 0),
-  cancelAnimationFrame: () => {},
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, value });
+const restoreDomGlobals = installDomGlobals(
+  {
+    window,
+    document: window.document,
+    navigator: window.navigator,
+    HTMLElement: window.HTMLElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    HTMLSelectElement: window.HTMLSelectElement,
+    HTMLInputElement: window.HTMLInputElement,
+    Element: window.Element,
+    Node: window.Node,
+    Document: window.Document,
+    DocumentFragment: window.DocumentFragment,
+    MutationObserver: window.MutationObserver,
+    ResizeObserver: window.ResizeObserver,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    IS_REACT_ACT_ENVIRONMENT: true,
+    requestAnimationFrame: (callback: FrameRequestCallback) =>
+      deferredFrames ? deferredFrames.push(callback) : (callback(0), 0),
+    cancelAnimationFrame: () => {},
+  },
+  { preserveWritability: true },
+);
 afterAll(() => {
-  for (const [key, value] of previous)
-    value ? Object.defineProperty(globalThis, key, value) : Reflect.deleteProperty(globalThis, key);
+  restoreDomGlobals();
   window.happyDOM.abort();
 });
 
