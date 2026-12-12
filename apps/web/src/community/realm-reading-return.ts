@@ -5,8 +5,17 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const realmShelfHeading = {
   publications: 'realm-published-heading',
   characters: 'realm-characters-heading',
+  works: 'realm-works-heading',
+  concepts: 'realm-concepts-heading',
 } as const;
-const realmShelfRow = { publications: 'publication', characters: 'character' } as const;
+export type RealmReadingNode = keyof typeof realmShelfHeading;
+const shelfNodes = Object.keys(realmShelfHeading) as RealmReadingNode[];
+export const realmShelfRow = {
+  publications: 'publication',
+  characters: 'character',
+  works: 'work',
+  concepts: 'concept',
+} as const satisfies Record<RealmReadingNode, string>;
 export const realmReadingScheduleHeading = 'realm-reading-schedule';
 
 export function realmReadingMeetingAnchor(id: string) {
@@ -18,13 +27,13 @@ export function isRealmReadingScheduleHash(hash: string) {
   return hash === prefix || (hash.startsWith(`${prefix}-`) && uuid.test(hash.slice(prefix.length + 1)));
 }
 
-export type RealmReadingNode = keyof typeof realmShelfHeading;
 export type RealmReadingSearch = { node?: RealmReadingNode; cursor?: string };
+type RealmReadingSelection = RealmReadingSearch & { focus?: string };
 
 /** Only a native shelf reader can consume a Realm page's node and cursor. */
 export function realmReadingSearch(value: Record<string, unknown>): RealmReadingSearch {
-  const node = value.node;
-  if (node !== 'publications' && node !== 'characters') return {};
+  const node = shelfNodes.find((key) => key === value.node);
+  if (!node) return {};
   const cursor = value.cursor;
   return {
     node,
@@ -37,8 +46,29 @@ export function realmReadingSearch(value: Record<string, unknown>): RealmReading
   };
 }
 
+/** A heading identifies its own shelf. Rows and continuations require the supplying node. */
+export function realmShelfSelection(url: URL): RealmReadingSelection | undefined {
+  const keys = [...url.searchParams.keys()];
+  if (keys.some((key) => key !== 'node' && key !== 'cursor') || new Set(keys).size !== keys.length) return;
+  const input = Object.fromEntries(url.searchParams);
+  const search = realmReadingSearch(input);
+  if (
+    (input.node !== undefined && input.node !== search.node) ||
+    (input.cursor !== undefined && input.cursor !== search.cursor)
+  )
+    return;
+  if (!url.hash) return search;
+  const focus = url.hash.slice(1);
+  const node = search.node ?? shelfNodes.find((key) => realmShelfHeading[key] === focus);
+  if (!node) return;
+  const prefix = `realm-${realmShelfRow[node]}-`;
+  if (focus !== realmShelfHeading[node] && !(focus.startsWith(prefix) && uuid.test(focus.slice(prefix.length))))
+    return;
+  return { ...search, node, focus };
+}
+
 /** Public locators only: no arbitrary query, credentials, grants or retained command state. */
-export function realmReadingReturn(value: unknown, locale?: string): string | undefined {
+function readingAddress(value: unknown, locale?: string): { href: string; selection: RealmReadingSelection } | undefined {
   if (
     typeof value !== 'string' ||
     value.length > 32768 ||
@@ -64,31 +94,23 @@ export function realmReadingReturn(value: unknown, locale?: string): string | un
         : parts.length !== 5 || parts[3] !== 'by-address' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u.test(identity)
     )
       return;
-    if (isRealmReadingScheduleHash(url.hash)) return url.search ? undefined : `${url.pathname}${url.hash}`;
-    const keys = [...url.searchParams.keys()];
-    if (keys.some((key) => key !== 'node' && key !== 'cursor') || new Set(keys).size !== keys.length) return;
-    const input = Object.fromEntries(url.searchParams);
-    const search = realmReadingSearch(input);
-    if (
-      (input.node !== undefined && input.node !== search.node) ||
-      (input.cursor !== undefined && input.cursor !== search.cursor)
-    )
-      return;
-    const selected = /^#realm-(publication|character)-([0-9a-f-]{36})$/i.exec(url.hash);
-    if (
-      url.hash &&
-      !Object.values(realmShelfHeading).some((heading) => url.hash === `#${heading}`) &&
-      !(selected && uuid.test(selected[2]!) && search.node && selected[1] === realmShelfRow[search.node])
-    )
-      return;
-    if (search.node && url.hash && !selected && url.hash !== `#${realmShelfHeading[search.node]}`) return;
-    return `${url.pathname}${url.search}${url.hash}`;
+    const href = `${url.pathname}${url.search}${url.hash}`;
+    if (isRealmReadingScheduleHash(url.hash)) {
+      if (url.search) return;
+      return { href, selection: { focus: url.hash.slice(1) } };
+    }
+    const selection = realmShelfSelection(url);
+    if (selection) return { href, selection };
   } catch {
     return;
   }
 }
 
-/** A row returns to the native page that supplied it, independent of the other shelf. */
+export function realmReadingReturn(value: unknown, locale?: string): string | undefined {
+  return readingAddress(value, locale)?.href;
+}
+
+/** A row returns to the native page that supplied it, independent of the other shelves. */
 export function realmShelfReturn(input: {
   href: string;
   locale: string;
@@ -107,12 +129,6 @@ export function realmShelfReturn(input: {
   return realmReadingReturn(`${url.pathname}${url.search}${url.hash}`, input.locale);
 }
 
-export function realmReadingSelection(href: string | undefined): RealmReadingSearch & { focus?: string } {
-  const accepted = realmReadingReturn(href);
-  if (!accepted) return {};
-  const url = new URL(accepted, origin);
-  return {
-    ...realmReadingSearch(Object.fromEntries(url.searchParams)),
-    ...(url.hash ? { focus: url.hash.slice(1) } : {}),
-  };
+export function realmReadingSelection(href: string | undefined): RealmReadingSelection {
+  return readingAddress(href)?.selection ?? {};
 }
