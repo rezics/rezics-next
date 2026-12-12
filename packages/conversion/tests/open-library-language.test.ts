@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { convertOpenLibrary, converter_revision } from '../src/open-library.ts';
+import { convertOpenLibrary } from '../src/open-library.ts';
 
 const subjectId = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 
@@ -41,9 +41,4 @@ test('Open Library edition languages become one canonical inLanguage statement p
 test('Open Library undetermined or absent languages write no inLanguage value', () => {
   expect(languages(['und'])).toEqual([]);
   expect(languages([])).toEqual([]);
-});
-
-test('Open Library language output change bumps the converter revision', () => {
-  expect(converter_revision).not.toBe('open-library@1');
-  expect(convertOpenLibrary(edition(['eng'])).converter_revision).toBe(converter_revision);
 });

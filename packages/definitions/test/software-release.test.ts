@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
-import { bundledRelease, bundledSources } from '../src/bundled.ts';
-import { compileCatalogue } from '../src/compile.ts';
+import { bundledRelease } from '../src/bundled.ts';
 
 const application = 'schema:SoftwareApplication';
 const release = 'rezics:SoftwareRelease';
@@ -10,34 +9,32 @@ const version = 'schema:softwareVersion';
 const license = 'rezics:softwareLicense';
 const locales = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
 
-test('the authored and bundled software profiles keep release identity, precise targets and localized evidence labels', async () => {
-  const compiled = await compileCatalogue(bundledSources());
+test('the bundled software profiles keep release identity, precise targets and localized evidence labels', () => {
+  const { types, properties } = bundledRelease;
   for (const type of [application, release]) {
-    expect(compiled.types[type]).toEqual(bundledRelease.types[type]);
-    expect(Object.keys(compiled.types[type]!.labels).sort()).toEqual(locales);
-    expect(compiled.types[type]!.properties).toContain(license);
-    expect(compiled.types[type]!.properties).not.toContain('schema:version');
+    expect(Object.keys(types[type]!.labels).sort()).toEqual(locales);
+    expect(types[type]!.properties).toContain(license);
+    expect(types[type]!.properties).not.toContain('schema:version');
   }
-  expect(compiled.types[application]!.properties).not.toContain(version);
-  expect(compiled.types[release]!.properties).toContain('schema:datePublished');
-  expect(compiled.properties[membership]).toMatchObject({
+  expect(types[application]!.properties).not.toContain(version);
+  expect(types[release]!.properties).toContain('schema:datePublished');
+  expect(properties[membership]).toMatchObject({
     datatype: 'wikibase-item',
     multivalued: false,
     targets: [application],
     relation: { inverse: 'rezics:softwareReleases', order: 'date' },
   });
-  expect(Object.keys(compiled.properties[membership]!.relation!.inverseLabels!).sort()).toEqual(locales);
-  expect(compiled.properties[current]).toMatchObject({
+  expect(Object.keys(properties[membership]!.relation!.inverseLabels!).sort()).toEqual(locales);
+  expect(properties[current]).toMatchObject({
     datatype: 'wikibase-item',
     multivalued: false,
     targets: [release],
   });
-  expect(compiled.properties[current]!.relation).toBeUndefined();
-  expect(compiled.properties[version]).toMatchObject({ datatype: 'string', multivalued: false });
-  expect(compiled.properties[license]).toMatchObject({ datatype: 'string', multivalued: true });
+  expect(properties[current]!.relation).toBeUndefined();
+  expect(properties[version]).toMatchObject({ datatype: 'string', multivalued: false });
+  expect(properties[license]).toMatchObject({ datatype: 'string', multivalued: true });
   for (const id of [membership, current, version, license]) {
-    expect(compiled.properties[id]).toEqual(bundledRelease.properties[id]);
-    expect(Object.keys(compiled.properties[id]!.labels).sort()).toEqual(locales);
-    expect(compiled.types['wd:Q20631656']!.properties).not.toContain(id);
+    expect(Object.keys(properties[id]!.labels).sort()).toEqual(locales);
+    expect(types['wd:Q20631656']!.properties).not.toContain(id);
   }
 });

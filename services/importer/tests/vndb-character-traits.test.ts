@@ -179,7 +179,6 @@ test('operator plans authored COPY character traits and imports exact supported 
       proposed.some((command) => command.statement.property.id === 'schema:keywords' && content(command) !== hairId),
     ).toBe(false);
     expect(JSON.stringify(proposed)).not.toContain('sameCharacters');
-    const count = commands.length;
     const readBindings = () =>
       readVndbCharacterVocabularyBindings(port([]), {
         traits: { schemeId: traitSchemeId, concepts: [{ code: 'i73', id: hairId }] },
@@ -211,7 +210,6 @@ test('operator plans authored COPY character traits and imports exact supported 
       bindings: await readBindings(),
     });
     expect(again.runs.vndb?.counts.unchanged).toBeGreaterThan(0);
-    expect(commands.length).toBeGreaterThanOrEqual(count);
     subjects[hairId] = { subject: { id: hairId, type: 'skos:Concept', statements: {} } };
     const withheld = await readVndbCharacterVocabularyBindings(port([]), {
       traits: { schemeId: traitSchemeId, concepts: [{ code: 'i73', id: hairId }] },

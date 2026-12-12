@@ -224,16 +224,13 @@ test('authored COPY headers feed the production dump reader and sealed parent re
       (command) => command.op === 'propose' && command.statement.property.id === 'wdt:P749',
     );
     expect(proposed).toHaveLength(2);
-    const keys = proposed.map((command) => command.key);
     const count = commands.length;
     const reopened = await seedCrossMedia(plan, path, currentPort, undefined, vndbSeed);
     expect(reopened.readings.find((row) => row.externalId === 'p1')).toEqual(producer);
-    expect(
-      commands
-        .filter((command) => command.op === 'propose' && command.statement.property.id === 'wdt:P749')
-        .map((command) => command.key),
-    ).toEqual(expect.arrayContaining(keys));
-    expect(commands.length).toBeGreaterThanOrEqual(count);
+    for (const command of commands.slice(count)) {
+      if (command.op === 'propose' && command.statement.property.id === 'wdt:P749')
+        expect(proposed).toContainEqual(command);
+    }
     expect(first.status === 'imported' || first.status === 'imported-with-gaps').toBe(true);
   } finally {
     await rm(directory, { recursive: true, force: true });

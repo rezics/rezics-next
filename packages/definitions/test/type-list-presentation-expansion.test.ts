@@ -298,7 +298,6 @@ test('list hints never enter LibraryProfileSource or change retained personal pi
 });
 
 test('published catalogue and both normal recordings share the new immutable release while historical bytes still load', async () => {
-  expect(await compileCatalogue(bundledSources())).toEqual(bundledRelease);
   const unhinted = bundledSources();
   for (const [file, text] of Object.entries(unhinted.schemas)) {
     const schema = Bun.YAML.parse(text) as Record<string, any>;

@@ -236,7 +236,6 @@ test('operator plans authored public tags and imports exact genre proposals thro
     expect(new Set(genres.map(content))).toEqual(new Set([conceptIds.g311, conceptIds.g44, conceptIds.g7]));
     expect(JSON.stringify(proposed)).not.toContain('vndb-tag-rating');
     expect(JSON.stringify(proposed)).not.toContain('u9001');
-    const keys = genres.map((command) => command.key);
     const count = commands.length;
     reviewedSubjects[conceptIds.g44] = nativeSubject(conceptIds.g44, 'skos:Concept', {
       'schema:url': [rankedValue(vndbPublicTagConceptUri('ero', 'g44'), 'deprecated')],
@@ -260,12 +259,10 @@ test('operator plans authored public tags and imports exact genre proposals thro
       bindings: restored,
     });
     expect(again.runs.vndb?.counts.unchanged).toBeGreaterThan(0);
-    expect(commands.length).toBeGreaterThanOrEqual(count);
-    expect(
-      commands
-        .filter((command) => command.op === 'propose' && command.statement.property.id === 'schema:genre')
-        .map((command) => command.key),
-    ).toEqual(expect.arrayContaining(keys));
+    for (const command of commands.slice(count)) {
+      if (command.op === 'propose' && command.statement.property.id === 'schema:genre')
+        expect(genres).toContainEqual(command);
+    }
 
     const excessiveTags = Array.from({ length: vndbPublicTagLimits.perWork + 1 }, (_, index) => `g${index + 1000}`);
     const refreshCommands: BatchCommand[] = [];

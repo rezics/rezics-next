@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import canonicalize from 'canonicalize';
 import { verticalProfile } from '../../../services/kernel/test/support/manifests.ts';
-import { bundledSources } from '../src/bundled.ts';
+import { bundledRelease as bundled } from '../src/bundled.ts';
 import { compileCatalogue } from '../src/compile.ts';
 import { RELEASE_LIMITS, validateRelease } from '../src/index.ts';
 import {
@@ -14,10 +14,20 @@ import {
   expansionProfile,
 } from './support/library-profiles.ts';
 
-test('library profile expansion fits release limits at ten and one hundred manifests', async () => {
-  const bundled = await compileCatalogue(bundledSources());
+test('release relations and library profiles fit release limits at ten and one hundred manifests', async () => {
   for (const count of [10, 100]) {
     const plain = await compileCatalogue(sourcesFor(count, false));
+    expect(validateRelease(plain)).toEqual([]);
+    expect(Object.keys(plain.types).length).toBeLessThanOrEqual(RELEASE_LIMITS.types);
+    expect(Object.keys(plain.properties).length).toBeLessThanOrEqual(RELEASE_LIMITS.properties);
+    expect(plain.types['wd:Q20631656']!.bases).toEqual([]);
+    expect(plain.types['wd:Q20631656']!.properties).toContain('rezics:releaseSupersedes');
+    expect(plain.properties['rezics:releaseSupersedes']).toEqual(bundled.properties['rezics:releaseSupersedes']);
+    expect(plain.properties['wdt:P155']!.targets).toEqual(bundled.properties['wdt:P155']!.targets);
+    expect(plain.properties['schema:exampleOfWork']!.qualifiers).toEqual(
+      bundled.properties['schema:exampleOfWork']!.qualifiers,
+    );
+
     const configured = await compileCatalogue(sourcesFor(count, true));
     expect(validateRelease(configured)).toEqual([]);
     expect(Object.keys(configured.types)).toHaveLength(Object.keys(bundled.types).length + count * 3);
@@ -55,6 +65,7 @@ test('library profile expansion fits release limits at ten and one hundred manif
     if (plainRegistry === undefined) registryBytes += Buffer.byteLength(',"libraryProfiles":{}');
     const bytes = Buffer.byteLength(canonicalize(configured)!);
     const baseline = Buffer.byteLength(canonicalize(plain)!);
+    expect(baseline).toBeLessThanOrEqual(RELEASE_LIMITS.bytes);
     expect(bytes).toBeGreaterThan(baseline);
     expect(bytes).toBeLessThanOrEqual(RELEASE_LIMITS.bytes);
     expect(bytes - baseline).toBe(registryBytes + referenceBytes);

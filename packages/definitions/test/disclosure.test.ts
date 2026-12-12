@@ -24,7 +24,6 @@ test('sourceOrConsent disclosure validates and any other disclosure value is ref
     },
   });
   expect(Object.keys(property.descriptions!).sort()).toEqual(Object.keys(property.labels).sort());
-  expect(validateRelease(bundledRelease)).toEqual([]);
   const invalid = structuredClone(bundledRelease) as any;
   invalid.properties['rezics:penNameOf'].disclosure = 'public';
   expect(validateRelease(invalid)).toEqual([{ pointer: '/properties/rezics:penNameOf/disclosure', code: 'invalid' }]);

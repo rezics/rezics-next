@@ -1,23 +1,15 @@
 import { expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ConversionError } from '@rezics/conversion';
-import {
-  converter_revision,
-  convertCrossMediaEntity,
-  vndbStaffNameLimit,
-} from '@rezics/conversion/cross-media-entities';
+import { converter_revision, convertCrossMediaEntity } from '@rezics/conversion/cross-media-entities';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import {
   CrossMediaDumpFiles,
   planCrossMediaSeed,
   seedCrossMedia,
-  type CrossMediaPort,
   type CrossMediaTables,
 } from '../src/dev-fixtures/seed/cross-media-seed.ts';
-import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import { vndbReleasePortFixture } from './support/vndb-release.ts';
 
 function families(
@@ -62,36 +54,6 @@ function families(
 
 const vndbSeed = { providers: ['vndb'] as const, mediaDeadlineMs: 0, entitiesFirst: true };
 
-function port(commands: BatchCommand[]): CrossMediaPort {
-  const metadata = sourceRecordMetadataFixture();
-  return {
-    async batch(request) {
-      commands.push(...request.commands);
-      return {
-        results: request.commands.map((command) => ({
-          key: command.key,
-          status: 201 as const,
-          value:
-            command.op === 'create'
-              ? { id: randomUUID(), revision: 1 }
-              : command.op === 'propose'
-                ? { candidate: randomUUID(), revision: 1 }
-                : { revision: 1 },
-        })),
-      };
-    },
-    setSourceRecordMetadata: metadata.setSourceRecordMetadata,
-    async fence() {
-      return { fenced: false, securityRevision: null };
-    },
-    async writeSourceStatistic() {},
-    async clearSourceStatistic() {},
-    async readReviewedSubject(id) {
-      return { subject: { id } } as Awaited<ReturnType<CrossMediaPort['readReviewedSubject']>>;
-    },
-  };
-}
-
 function staffNames(commands: BatchCommand[]) {
   return commands.flatMap((command) =>
     command.op === 'propose' &&
@@ -103,7 +65,7 @@ function staffNames(commands: BatchCommand[]) {
   );
 }
 
-test('operator plans preferred-not-last aliases and imports every admitted source name', async () => {
+test('staff planning keeps preferred aliases stable and rejects foreign ownership', async () => {
   const plan = await planCrossMediaSeed(families());
   const staff = plan.entities.vndb.find((row) => row.key === 's4')!;
   expect(staff.payload).toMatchObject({
@@ -168,49 +130,6 @@ test('operator plans preferred-not-last aliases and imports every admitted sourc
       record: foreignPreferred.entities.vndb.find((row) => row.key === 's4')!.payload,
     }).diagnostics,
   ).toEqual([{ pointer: '/main', code: 'missing_preferred_alias' }]);
-  const commands: BatchCommand[] = [];
-  const directory = await mkdtemp(join(tmpdir(), 'vndb-staff-names-'));
-  try {
-    const first = await seedCrossMedia(plan, join(directory, 'state.sqlite'), port(commands), undefined, vndbSeed);
-    expect(first.status === 'imported' || first.status === 'imported-with-gaps').toBe(true);
-    expect(
-      commands.some(
-        (command) =>
-          command.op === 'propose' &&
-          command.source.external_id === 's4' &&
-          command.source.converter_revision === converter_revision,
-      ),
-    ).toBe(true);
-    expect(staffNames(commands)).toEqual(
-      expect.arrayContaining([
-        { language: 'und', text: 'Preferred Alias' },
-        { language: 'und', text: 'Later Alias' },
-      ]),
-    );
-    const keys = commands
-      .filter(
-        (command) =>
-          command.op === 'propose' &&
-          command.source.external_id === 's4' &&
-          command.statement.property.id === 'schema:name',
-      )
-      .map((command) => command.key);
-    const count = commands.length;
-    await seedCrossMedia(plan, join(directory, 'state.sqlite'), port(commands), undefined, vndbSeed);
-    expect(commands.length).toBeGreaterThanOrEqual(count);
-    expect(
-      commands
-        .filter(
-          (command) =>
-            command.op === 'propose' &&
-            command.source.external_id === 's4' &&
-            command.statement.property.id === 'schema:name',
-        )
-        .map((command) => command.key),
-    ).toEqual(expect.arrayContaining(keys));
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
 }, 30_000);
 
 test('authored COPY headers feed the dump reader and sealed reopen keeps name command keys', async () => {
@@ -296,49 +215,38 @@ test('authored COPY headers feed the dump reader and sealed reopen keeps name co
     expect(first.status === 'imported' || first.status === 'imported-with-gaps').toBe(true);
     const staff = first.readings.find((row) => row.externalId === 's4');
     expect(staff?.subject.subject).toMatchObject({ id: reviewed.ids.get('s4'), type: 'schema:Person' });
+    expect(
+      commands.some(
+        (command) =>
+          command.op === 'propose' &&
+          command.source.external_id === 's4' &&
+          command.source.converter_revision === converter_revision,
+      ),
+    ).toBe(true);
     expect(staffNames(commands)).toEqual(
       expect.arrayContaining([
         { language: 'und', text: 'Preferred Alias' },
         { language: 'und', text: 'Later Alias' },
       ]),
     );
-    const keys = commands
-      .filter(
-        (command) =>
-          command.op === 'propose' &&
-          command.source.external_id === 's4' &&
-          command.statement.property.id === 'schema:name',
-      )
-      .map((command) => command.key);
-    const count = commands.length;
-    const reopened = await seedCrossMedia(plan, path, currentPort, undefined, vndbSeed);
+    const reopenedCommands: BatchCommand[] = [];
+    const reopened = await seedCrossMedia(
+      plan,
+      path,
+      reviewed.port(reopenedCommands, ['wdt:P3180', 'schema:name']),
+      undefined,
+      vndbSeed,
+    );
     expect(reopened.readings.find((row) => row.externalId === 's4')).toEqual(staff);
-    expect(commands.length).toBeGreaterThanOrEqual(count);
-    expect(
-      commands
-        .filter(
-          (command) =>
-            command.op === 'propose' &&
-            command.source.external_id === 's4' &&
-            command.statement.property.id === 'schema:name',
-        )
-        .map((command) => command.key),
-    ).toEqual(expect.arrayContaining(keys));
-    expect(() =>
-      convertCrossMediaEntity({
-        external_id: 's4',
-        record_revision: null,
-        record: {
-          id: 's4',
-          main: '10',
-          aliases: Array.from({ length: vndbStaffNameLimit + 1 }, (_, i) => ({
-            id: 's4',
-            aid: String(i + 1),
-            name: `N${i}`,
-          })),
-        },
-      }),
-    ).toThrow(ConversionError);
+    expect(reopened.runs.vndb?.counts.unchanged).toBeGreaterThan(0);
+    for (const command of reopenedCommands) {
+      if (
+        command.op === 'propose' &&
+        command.source.external_id === 's4' &&
+        command.statement.property.id === 'schema:name'
+      )
+        expect(commands).toContainEqual(command);
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

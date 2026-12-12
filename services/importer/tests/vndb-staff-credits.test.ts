@@ -192,7 +192,6 @@ test('operator plans two aliases for one person and imports exact roles through 
       ]),
     );
     expect(proposed.some((command) => command.statement.property.id === 'schema:musicBy')).toBe(false);
-    const keys = proposed.map((command) => command.key);
     const count = commands.length;
     reviewedSubjects[scenarioId] = nativeSubject(
       scenarioId,
@@ -236,10 +235,9 @@ test('operator plans two aliases for one person and imports exact roles through 
       bindings: restored,
     });
     expect(again.runs.vndb?.counts.unchanged).toBeGreaterThan(0);
-    expect(commands.length).toBeGreaterThanOrEqual(count);
-    expect(commands.filter((command) => command.op === 'propose').map((command) => command.key)).toEqual(
-      expect.arrayContaining(keys),
-    );
+    for (const command of commands.slice(count)) {
+      if (command.op === 'propose') expect(proposed).toContainEqual(command);
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

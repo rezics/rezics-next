@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { bundledSources } from '../src/bundled.ts';
+import { bundledRelease } from '../src/bundled.ts';
 import { CatalogueError, compileCatalogue } from '../src/compile.ts';
 import { releaseDigest, validateRelease } from '../src/index.ts';
 import {
@@ -637,8 +637,8 @@ test('presentation homes are closed, mode-specific, English-required and bounded
   }
 });
 
-test('book anime game visual novel and recipe library profiles are configuration only', async () => {
-  const release = await compileCatalogue(bundledSources());
+test('book anime game visual novel and recipe library profiles are configuration only', () => {
+  const release = bundledRelease;
   for (const [, , type, id, unit] of launchProfiles) {
     expect(referenceOf(release, type)).toEqual({ profileId: id });
     const p = profileOf(release, type)!;

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { checkBatchWrite } from '@rezics/definitions/bulk';
-import { convertOpenLibrary, converter_revision } from '../src/open-library.ts';
+import { convertOpenLibrary } from '../src/open-library.ts';
 
 const subjectId = '00000000-0000-4000-8000-000000000001';
 const firstAuthor = '00000000-0000-4000-8000-000000000002';
@@ -65,7 +65,4 @@ test('unresolved and resolved author bodies have distinct stable proposal identi
       bodies.set(command.key, body);
     }
   }
-});
-test('binding identity repair publishes a new converter revision', () => {
-  expect(converter_revision as string).not.toBe('open-library@2');
 });

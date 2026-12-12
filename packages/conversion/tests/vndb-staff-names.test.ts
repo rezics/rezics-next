@@ -42,7 +42,6 @@ function names(result: { proposals: readonly BatchCommand[] }) {
 test('preferred alias not last supplies the label and every admitted source name', () => {
   const bound = convert(record([preferred, additional, third]));
   const bootstrap = convert(record([preferred, additional, third]), false);
-  expect(converter_revision).toBe('cross-media-entities@17');
   expect(bootstrap.proposals[0]).toMatchObject({
     op: 'create',
     subject: { type: 'schema:Person', labels: { und: 'Preferred Alias' } },
@@ -141,17 +140,16 @@ test('malformed, duplicate and oversized aliases are rejected projections', () =
     expect(error).toBeInstanceOf(ConversionError);
     expect((error as ConversionError).pointer).toBe('/aliases/0');
   }
-  expect(() =>
-    convert({
+  const oversized = {
+    id: 's4',
+    main: '10',
+    aliases: Array.from({ length: vndbStaffNameLimit + 1 }, (_, i) => ({
       id: 's4',
-      main: '10',
-      aliases: Array.from({ length: vndbStaffNameLimit + 1 }, (_, i) => ({
-        id: 's4',
-        aid: String(i + 1),
-        name: `N${i}`,
-      })),
-    }),
-  ).toThrow(ConversionError);
+      aid: String(i + 1),
+      name: `N${i}`,
+    })),
+  };
+  for (const bound of [false, true]) expect(() => convert(oversized, bound)).toThrow(ConversionError);
   try {
     convert({ id: 's4', main: '10', aliases: [{ ...preferred, name: 'x'.repeat(501) }] });
     throw new Error('expected oversized name to fail');

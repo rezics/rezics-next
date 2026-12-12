@@ -90,7 +90,6 @@ test('ordinary native outcomes retain catalogue, one-level facets and cheap limi
   for (const [key, value] of Object.entries(historicalBundle.types)) expect(release.types[key]).toEqual(value);
   for (const [key, value] of Object.entries((historicalBundle as Release).properties))
     expect(release.properties[key]).toEqual(value);
-  expect(validateRelease(bundledRelease)).toEqual([]);
   expect(validateRelease(release)).toEqual([]);
   for (const [key, saved] of Object.entries(release.filters ?? {})) {
     if (!key.startsWith('construction')) continue;
@@ -108,7 +107,6 @@ test('ordinary native outcomes retain catalogue, one-level facets and cheap limi
 test('current construction admits 17 facets while historical construction snapshots retain 16', () => {
   expect(RELEASE_LIMITS.facetsPerType).toBe(17);
   expect(bundledRelease.types['schema:VideoGame']?.facets).toHaveLength(17);
-  expect(validateRelease(bundledRelease)).toEqual([]);
 
   const historical = historicalBundle as Release;
   expect(Object.values(historical.types).every(({ facets }) => facets.length <= 16)).toBe(true);
