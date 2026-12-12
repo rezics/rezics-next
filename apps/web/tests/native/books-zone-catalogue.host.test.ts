@@ -52,7 +52,7 @@ function write(body: object, revision?: string): RequestInit {
 function readPage(
   readPath: string,
   target: { route: string } | { subject: string },
-  viewer?: 'alice',
+  viewer?: 'alice' | 'bob',
   cursor?: string,
   selection?: BookSelection,
 ) {
@@ -99,7 +99,7 @@ async function waitForBookPublication(ids: readonly string[]) {
         {
           timeout: 90_000,
           intervals: [250, 500, 1000],
-          message: 'the active Book type publication contains both works',
+          message: 'the active Book type publication contains all seeded works',
         },
       )
       .toBe(ids.length);
@@ -108,11 +108,16 @@ async function waitForBookPublication(ids: readonly string[]) {
   }
 }
 
-async function browseBooks(readPath: string, route: string, selection?: BookSelection): Promise<ZonePageResponse> {
+async function browseBooks(
+  readPath: string,
+  route: string,
+  selection?: BookSelection,
+  viewer: 'alice' | 'bob' = 'alice',
+): Promise<ZonePageResponse> {
   const cursors = new Set<string>();
   let cursor: string | undefined;
   for (let attempt = 0; attempt < 6; attempt++) {
-    const response = await readPage(readPath, { route }, 'alice', cursor, selection);
+    const response = await readPage(readPath, { route }, viewer, cursor, selection);
     if (response.status !== 202)
       return payload(response, 200, `admitted Books ${route || 'home'} attempt ${attempt + 1}`);
     const progress = await payload<{ next: string }>(response, 202, 'native Books page preparation');
@@ -418,6 +423,145 @@ nativeTest(
         ),
       'signed-in Browser/BFF used the exact mounted native Zone page operation',
     ).toBe(true);
+  },
+  lifecycle,
+);
+
+nativeTest(
+  'an independent visitor returns to a filtered Books list after withdrawal',
+  240_000,
+  async () => {
+    const owner = await stack.authPersona('alice');
+    const visitor = await stack.authPersona('bob');
+    const steward = await stack.authPersona('steward');
+    expect(visitor.accountId).not.toBe(owner.accountId);
+    await payload(
+      await grantGlobalCatalogueWrite(stack, owner.accountId, ['subject:create', 'zone:create']),
+      201,
+      'grant Books creation',
+    );
+    await payload(
+      await grantGlobalCatalogueWrite(stack, steward.accountId, ['moderation:hide']),
+      201,
+      'grant independent withdrawal',
+    );
+
+    // The shared keyword spans two pages. Each work is its genre's sole witness.
+    const marker = crypto.randomUUID().slice(0, 12);
+    const tag = await term('Bird migration ' + marker);
+    const books = [];
+    for (const [name, kind] of [
+      ['Arctic routes', 'Atlas'],
+      ['Winter flights', 'Travelogue'],
+    ] as const) {
+      const genre = await term(kind + ' ' + marker);
+      const title = name + ' ' + marker;
+      const id = await subject('schema:Book', title, 'A study of the annual migration.', tag.concept, genre.concept);
+      books.push({ id, title, genre });
+    }
+    await waitForBookPublication(books.map(({ id }) => id));
+    const configuration = copyStarter('book')!;
+    const node = configuration.pages
+      .find(({ route }) => route === 'works')!
+      .document.content.find(({ props }) => props.id === 'works')!;
+    node.props.limit = 1;
+    const { zone } = await payload<{ zone: { id: string; revision: string } }>(
+      await stack.kernel('/v1/zones', write({ configuration, mounts: [], visibility: 'private' }), 'alice'),
+      201,
+      'create paginated Books Zone',
+    );
+    const readPath = `/v1/zones/${zone.id}:readPage`;
+    const works = { route: 'works' };
+    expect((await readPage(readPath, works, 'bob')).status).toBe(404);
+    await payload(
+      await stack.kernel(
+        `/v1/zones/${zone.id}:publish`,
+        { ...write({ visibility: 'public' }, zone.revision), method: 'POST' },
+        'alice',
+      ),
+      200,
+      'publish the fixture Zone',
+    );
+    expect(
+      await payload(await readPage(readPath, works, 'bob'), 403, 'visitor needs independent source admission'),
+    ).toMatchObject({ code: 'platform_closed' });
+    await payload(
+      await grantGlobalCatalogueWrite(stack, visitor.accountId, ['gate:zone_sources']),
+      201,
+      'admit only the fixture visitor',
+    );
+    expect((await readPage(readPath, works)).status).toBe(403);
+
+    const browser = (await auth.signIn('bob')).continueOnPage();
+    const home = `/en/zones/${zone.id}`;
+    await browser.goto(stack.web + home + '/works', { waitUntil: 'domcontentloaded' });
+    await pageReady(browser, 'visitor Books catalogue');
+    const keyword = browser.getByRole('link', { name: tag.label, exact: true });
+    await keyword.click();
+    await browserExpect(keyword).toHaveAttribute('aria-current', 'true');
+    const filtered = parseZoneVisit(browser.url().slice(stack.web.length), 'en')!;
+    expect(filtered.selection?.filters).toEqual([
+      { node: 'works', property: 'schema:keywords', scheme: tag.scheme, concept: tag.concept },
+    ]);
+    const section = '[data-book-section="works"]';
+    const list = browser.locator(section);
+    const more = (await list.locator('[data-slot="next-page"]').getAttribute('href'))!;
+    const continuation = parseZoneVisit(more, 'en')!;
+    expect(continuation.cursor).toBeTruthy();
+    expect(continuation.selection).toEqual(filtered.selection);
+    const link = list.locator('a[data-slot="cover-card-title"]:visible');
+    const entry = new URL((await link.getAttribute('href'))!, stack.web);
+    const withdrawn = books.find(({ id }) => entry.pathname === home + '/subjects/' + id)!;
+    const other = books.find(({ id }) => id !== withdrawn.id)!;
+    const via = entry.searchParams.get('via')!;
+    expect(parseZoneVisit(via, 'en')).toEqual({ ...filtered, focus: 'works.' + withdrawn.id });
+    await browserExpect(browser.getByRole('link', { name: withdrawn.genre.label, exact: true })).toBeVisible();
+    const [reader] = await Promise.all([browser.waitForEvent('popup'), link.click()]);
+    await reader.waitForURL(entry.href);
+    await browserExpect(reader.getByRole('heading', { level: 1, name: withdrawn.title, exact: true })).toBeVisible();
+
+    // The visitor retains access to the Zone but loses the opened target while away.
+    await payload(
+      await stack.kernel(
+        `/v1/subjects/${withdrawn.id}:hide`,
+        write({ reason: 'Withdraw this catalogue work' }),
+        'steward',
+      ),
+      200,
+      'withdraw the opened work',
+    );
+    expect((await readPage(readPath, { subject: withdrawn.id }, 'bob')).status).toBe(404);
+    const current = await browseBooks(readPath, 'works', filtered.selection, 'bob');
+    const terms = receiveZonePage(current)?.classifications;
+    expect(terms).toContainEqual({ ...tag, node: 'works', property: 'schema:keywords' });
+    expect(terms?.some(({ concept }) => concept === withdrawn.genre.concept)).toBe(false);
+    const back = reader.locator(`[data-zone-shell] a[href="${via}"]`);
+    await back.focus();
+    await reader.keyboard.press('Enter');
+    await reader.waitForURL(stack.web + via);
+    const restored = reader.locator(section);
+    const checkCurrent = async () => {
+      await browserExpect.poll(() => memberPaths(restored)).toEqual([home + '/subjects/' + other.id]);
+      await browserExpect(reader.getByRole('link', { name: tag.label, exact: true })).toHaveAttribute(
+        'aria-current',
+        'true',
+      );
+      await browserExpect(reader.getByText(withdrawn.genre.label, { exact: true })).toHaveCount(0);
+      await browserExpect(reader.locator(`a[href*="/subjects/${withdrawn.id}"]`)).toHaveCount(0);
+      await browserExpect(reader.getByText(withdrawn.title, { exact: true })).toHaveCount(0);
+    };
+    await checkCurrent();
+    await browserExpect(restored).toBeFocused();
+    await browserExpect(restored).toBeInViewport();
+
+    // A continuation copied before withdrawal may restart, but cannot revive the row or shortcut.
+    await reader.goto(stack.web + more, { waitUntil: 'domcontentloaded' });
+    await pageReady(reader, 'old Books continuation');
+    await checkCurrent();
+    const direct = await reader.goto(entry.href, { waitUntil: 'domcontentloaded' });
+    expect(direct?.status()).toBe(404);
+    expect(await direct!.text()).not.toContain(withdrawn.title);
+    await browserExpect(reader.getByText(withdrawn.title, { exact: true })).toHaveCount(0);
   },
   lifecycle,
 );
