@@ -314,6 +314,7 @@ test('only activation releases a prepared language and exact reader authorizatio
   );
   expect((await page([work])).items).toEqual([]);
   expect(await start(work)).toBeNull();
+  if (!('targetPostId' in selected)) throw new Error('Expected the selected Post translation');
   const exact = new URLSearchParams({
     kind: 'publication',
     revisionId: selected.releaseRevisionId,
