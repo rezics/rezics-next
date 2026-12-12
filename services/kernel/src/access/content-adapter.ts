@@ -40,6 +40,8 @@ import { verifiedBearerExpiry } from './approved-identity.ts';
 export type { verifiedBearerExpiry } from './approved-identity.ts';
 import { deadlineClient, readNativeAccessTime, within } from './authenticate.ts';
 export type { deadlineClient, readNativeAccessTime, within } from './authenticate.ts';
+import { withDeadlineClientOrigin } from './deadline.ts';
+export type { withDeadlineClientOrigin } from './deadline.ts';
 import { accessCommandAttempt, commandAccessContext, requireCommandAdmission } from './command-admission.ts';
 export type { accessCommandAttempt, commandAccessContext, requireCommandAdmission } from './command-admission.ts';
 import { readAssignment } from './delegation-commands.ts';
@@ -130,6 +132,7 @@ export function createNativeContentAccess(): ContentAccessPort {
     createResourcePublicEligibility,
     creationDeclares,
     deadlineClient,
+    withDeadlineClientOrigin,
     durableInitiatorCommitment,
     initializeResourceGrants,
     isActiveKnowledgeAccount,

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { routeOf } from '../../src/route/route.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
+import permission from '../../src/access/permission-check.sql';
 import counts from '../../src/content/reaction-count-page.sql';
 import {
   listThreadPosts,
@@ -13,7 +14,7 @@ import chain from '../../src/content/read-chain.sql';
 import posts from '../../src/content/read-post-batch.sql';
 import revisions from '../../src/content/read-revision-batch.sql';
 import { createReactionRelayBase, type ReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
-import { observeSql } from './support/sql-observer.ts';
+import { observeSql, permissionResourceId } from './support/sql-observer.ts';
 
 async function checkOpeningVoteReadback(world: ReactionRelayBase) {
   const { threadId, postId } = await world.createThread(world.mainBoardId, 'Single opening');
@@ -219,6 +220,24 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       expect(buyers).toHaveLength(6);
       for (const { id } of [firstChild, secondChild, free])
         expect(buyers.filter(({ parameters }) => parameters.includes(id))).toHaveLength(2);
+      // All five native Post decisions still run in each phase. Only the
+      // redundant point read of the already reopened metadata disappears.
+      const selectedIds = new Set([firstChild.id, secondChild.id, free.id, parent.id, top.id]);
+      const postDecisions = trace.records
+        .filter(
+          ({ statement, parameters }) =>
+            statement === permission.sql && parameters[permission.params.indexOf('action')] === 'post:read',
+        )
+        .map((record) => permissionResourceId(record, permission.params));
+      for (const id of selectedIds) expect(postDecisions.filter((target) => target === id)).toHaveLength(2);
+      expect(
+        trace.records.filter(
+          ({ statement, parameters }) =>
+            statement === chain.sql &&
+            parameters[chain.params.indexOf('kind')] === 'post' &&
+            selectedIds.has(String(parameters[chain.params.indexOf('id')])),
+        ),
+      ).toHaveLength(0);
       const pathBatches = trace.records.filter(({ statement }) => statement === posts.sql);
       expect(pathBatches).toHaveLength(9);
       for (const offset of [0, 3, 6]) {
@@ -254,7 +273,6 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       expect(available.text).not.toContain('viewerReaction');
       const observed = trace.records.slice(guestStart);
       expect(observed.filter(({ statement }) => statement === posts.sql)).toHaveLength(9);
-      const selectedIds = new Set([firstChild.id, secondChild.id, free.id, parent.id, top.id]);
       expect(
         observed.some(
           ({ statement, parameters }) =>

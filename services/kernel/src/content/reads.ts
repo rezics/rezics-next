@@ -24,6 +24,7 @@ import {
   accountStandingCheck,
   createResourcePublicEligibility,
   readNativeAccessTime,
+  withDeadlineClientOrigin,
 } from './access-port.ts';
 import { authoritativeTimeValue, releaseOperationalTime } from '../command/command.ts';
 import { realmReadEligibility } from '../community/realm.ts';
@@ -779,6 +780,18 @@ function admissible(
 
 type ErasedReadProof = { explicit: boolean };
 
+// A fresh published discussion pass owns this evidence. Map original row
+// objects to their exact reopened counterparts, never to a permission result.
+const currentPostRows = new WeakMap<
+  object,
+  {
+    actor: Actor;
+    time: AuthoritativeTime;
+    owns: (client: AccessClient) => boolean;
+    rows: ReadonlyMap<Row, Row>;
+  }
+>();
+
 /** @internal Shared post-read resources: every domain operand uses the evaluator's principal. */
 export function readResource(
   row: Row,
@@ -807,9 +820,17 @@ export function readResource(
       },
       async verify(context) {
         const { client, actor, at } = context;
-        const current = await native.point(context, () =>
-          point(client, row.kind, row.id, row.thread_id ?? row.id, false, true),
-        );
+        const pass =
+          row.kind === 'post' && !context.work && context.evidence === evidence
+            ? currentPostRows.get(evidence)
+            : undefined;
+        const observed =
+          pass && pass.actor === actor && pass.time === context.time && pass.owns(client)
+            ? pass.rows.get(row)
+            : undefined;
+        const current =
+          observed ??
+          (await native.point(context, () => point(client, row.kind, row.id, row.thread_id ?? row.id, false, true)));
         if (
           !current ||
           current.title !== row.title ||
@@ -3345,12 +3366,13 @@ async function publishedPostPage(
           : undefined;
       try {
         const access = time ? { ...base, time } : base;
+        const evidence = { observed, publication };
         const prepareCheck = (row: Row, benefit?: ContentPostBenefit) =>
           prepare(
             dependencies,
             row,
             context,
-            { observed, publication },
+            evidence,
             false,
             false,
             undefined,
@@ -3393,19 +3415,38 @@ async function publishedPostPage(
           if (!chains.length || !(await evaluate(root))) return [];
           const passed = guest ? await guestPublishedPosts(client, context.actor, guest, chains) : [];
           if (!guest) {
-            const allowed = new Map<string, boolean>();
-            for (const chain of chains) {
-              if (!(await evaluate(targets.get(chain.posts[0]!.id)!))) continue;
-              let eligible = true;
-              for (const parent of chain.posts.slice(1)) {
-                if (!allowed.has(parent.id)) allowed.set(parent.id, await evaluate(parents.get(parent.id)!));
-                if (!allowed.get(parent.id)) {
-                  eligible = false;
-                  break;
+            const checkPosts = async () => {
+              const allowed = new Map<string, boolean>();
+              for (const chain of chains) {
+                if (!(await evaluate(targets.get(chain.posts[0]!.id)!))) continue;
+                let eligible = true;
+                for (const parent of chain.posts.slice(1)) {
+                  if (!allowed.has(parent.id)) allowed.set(parent.id, await evaluate(parents.get(parent.id)!));
+                  if (!allowed.get(parent.id)) {
+                    eligible = false;
+                    break;
+                  }
                 }
+                if (eligible) passed.push(chain);
               }
-              if (eligible) passed.push(chain);
-            }
+            };
+            if (!time) await checkPosts();
+            else
+              await withDeadlineClientOrigin(client, async (owns) => {
+                // Only complete, fingerprint-matched chains from this snapshot
+                // participate. The buyer and ordinary parent checks stay distinct.
+                const rows = new Map<Row, Row>();
+                for (const { posts } of chains) {
+                  const original = source.get(posts[0]!.id)!.posts;
+                  for (const [index, row] of posts.entries()) rows.set(original[index]!, row);
+                }
+                currentPostRows.set(evidence, { actor: context.actor, time, owns, rows });
+                try {
+                  await checkPosts();
+                } finally {
+                  currentPostRows.delete(evidence);
+                }
+              });
           }
           const rows = await batchRows(
             client,

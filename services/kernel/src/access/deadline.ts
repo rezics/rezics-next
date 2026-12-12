@@ -41,6 +41,25 @@ async function boundWork<T>(deadline: number, work: () => Promise<T>, boundTrans
   }
 }
 
+const readClients = new WeakMap<AccessClient, object>();
+
+/** Match only this live checkout and deadline wrappers minted from it during
+ * the callback. Derived objects and earlier wrappers do not inherit this
+ * binding. This carries no authorization or deadline extension. */
+export async function withDeadlineClientOrigin<T>(
+  client: AccessClient,
+  use: (matches: (candidate: AccessClient) => boolean) => Promise<T>,
+): Promise<T> {
+  if (readClients.has(client)) return use(() => false);
+  const origin = {};
+  readClients.set(client, origin);
+  try {
+    return await use((candidate) => readClients.get(client) === origin && readClients.get(candidate) === origin);
+  } finally {
+    readClients.delete(client);
+  }
+}
+
 /** Preserve pg's decoding capabilities when wrapping reylo's query transport. */
 export function deadlineClient(client: AccessClient, deadline: number): AccessClient {
   const bounded = Object.create(client) as AccessClient;
@@ -52,6 +71,8 @@ export function deadlineClient(client: AccessClient, deadline: number): AccessCl
     };
     return boundWork(deadline, () => client.query(config), boundTransport);
   }) as AccessClient['query'];
+  const origin = readClients.get(client);
+  if (origin) readClients.set(bounded, origin);
   bindBookGlobalPeerRead(client, bounded);
   return bounded;
 }

@@ -23,6 +23,7 @@ export interface ContentAccessPort {
   readonly createResourcePublicEligibility: typeof NativeAccess.createResourcePublicEligibility;
   readonly creationDeclares: typeof NativeAccess.creationDeclares;
   readonly deadlineClient: typeof NativeAccess.deadlineClient;
+  readonly withDeadlineClientOrigin: typeof NativeAccess.withDeadlineClientOrigin;
   readonly durableInitiatorCommitment: typeof NativeAccess.durableInitiatorCommitment;
   readonly initializeResourceGrants: typeof NativeAccess.initializeResourceGrants;
   readonly isActiveKnowledgeAccount: typeof NativeAccess.isActiveKnowledgeAccount;
@@ -94,6 +95,7 @@ export const createResourceCreationManifest = forward('createResourceCreationMan
 export const createResourcePublicEligibility = forward('createResourcePublicEligibility');
 export const creationDeclares = forward('creationDeclares');
 export const deadlineClient = forward('deadlineClient');
+export const withDeadlineClientOrigin = forward('withDeadlineClientOrigin');
 export const durableInitiatorCommitment = forward('durableInitiatorCommitment');
 export const initializeResourceGrants = forward('initializeResourceGrants');
 export const isActiveKnowledgeAccount = forward('isActiveKnowledgeAccount');

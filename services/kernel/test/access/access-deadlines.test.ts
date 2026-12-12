@@ -2,6 +2,7 @@ import { afterAll, expect, spyOn, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { accessEvidenceDeadline, ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
+import { deadlineClient, withDeadlineClientOrigin } from '../../src/access/deadline.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createApp } from '../../src/http/app.ts';
@@ -12,6 +13,37 @@ const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = createPool(databaseUrl);
 afterAll(() => pool.end());
+
+test('only deadline wrappers of the live client can use an observation', async () => {
+  const deadline = Date.now() + 30_000;
+  const prior = deadlineClient(pool, deadline);
+  let wrapper!: ReturnType<typeof deadlineClient>;
+  let retained!: (candidate: ReturnType<typeof deadlineClient>) => boolean;
+  await withDeadlineClientOrigin(pool, async (matches) => {
+    retained = matches;
+    wrapper = deadlineClient(pool, deadline);
+    expect(matches(pool)).toBe(true);
+    expect(matches(wrapper)).toBe(true);
+    expect(matches(deadlineClient(wrapper, deadline))).toBe(true);
+    expect(matches(prior)).toBe(false);
+    expect(matches(Object.create(pool))).toBe(false);
+    await withDeadlineClientOrigin(pool, async (other) => {
+      expect(other(pool)).toBe(false);
+      expect(other(wrapper)).toBe(false);
+    });
+    expect(matches(wrapper)).toBe(true);
+  });
+  expect(retained(wrapper)).toBe(false);
+  await expect(
+    withDeadlineClientOrigin(pool, async (matches) => {
+      retained = matches;
+      expect(matches(wrapper)).toBe(false);
+      expect(matches(pool)).toBe(true);
+      throw new Error('Abort the observation');
+    }),
+  ).rejects.toThrow('Abort the observation');
+  expect(retained(pool)).toBe(false);
+});
 
 const accessDirectory = resolve(import.meta.dir, '../../src/access');
 const source = (name: string) => readFileSync(resolve(accessDirectory, name), 'utf8');

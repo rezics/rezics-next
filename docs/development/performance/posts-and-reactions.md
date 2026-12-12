@@ -256,6 +256,33 @@ The largest reader median shift here was +1.10 ms on Following. B `mxjms7ex-c537
 returned 144/144 expected outcomes, with Following medians of 61.44, 71.21 and 70.77 ms.
 Equal counts in a closed loop cannot establish isolation under equal sustained arrival rates.
 
+### F2 · Reopening twenty visible replies
+
+B's member medians for idle, hot and spread were 719.79, 703.76 and 730.25 ms.
+The maxima, also p95 and p99, were 967.82, 921.03 and 855.51 ms. All 108 correct
+member pages on the two hosts exceeded 250 ms. This is a diagnostic reference.
+Each carried 126,428 bytes. The wait is already present without concurrent voting.
+
+In [the published page](../../../services/kernel/src/content/reads.ts), the initial
+and final page visits each reopen the selected Post chains twice. Every pass retains its
+own buyer proofs, ordinary ancestor decisions and current metadata. A signed-in check can
+take the exact reopened Post row from its own repeatable-read transaction after the complete
+path matches. It still verifies the ordinary domain formula and ACL. The input row object,
+evidence, actor, time and live client must match, including the client's
+[deadline wrapper](../../../services/kernel/src/access/deadline.ts).
+The binding is removed on completion or exception. An unmatched call uses its scalar point.
+The capability cannot be reused for a second observation, a new database snapshot or metered work.
+
+For all visible chains, four passes of `N` targets with `A` distinct separately authorized
+ancestors can avoid `4 × (N + A)` scalar metadata reads. The isolated 21-target case
+would save 84 of 1,421 statements (5.91%). This shape has no separately checked parent.
+The pressure fixture names the opening as parent and would avoid 88, preserving all
+84 buyer probes. Each omitted point would have to save 3.27 ms net to close the C idle
+median gap by itself. Charge a bounded row map per pass and one additional weak lookup per
+deadline wrapper. [Post decisions](../../../services/kernel/test/content/post-page-batch.test.ts)
+and [wrapper lifetime](../../../services/kernel/test/access/access-deadlines.test.ts)
+have regression cases. This increment has no measured latency or CPU result.
+
 ### R1 · Cost of confirming a choice
 
 In the [M1 pair](shared-subject-journeys.md#equal-rate-interference-around-a-shared-subject)
