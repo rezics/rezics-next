@@ -38,7 +38,7 @@ const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle
 const integers = new Intl.NumberFormat();
 const allWorlds = ':all';
 const leaveInBackup = ':leave-in-backup';
-const saveFolderNames: Record<VisualNovelSaveRoot, string> = {
+export const saveFolderNames: Record<VisualNovelSaveRoot, string> = {
   game: 'Game save folder',
   renpy: 'Ren’Py user saves',
   kirikiri: 'KiriKiri save folder',
@@ -171,7 +171,6 @@ export function Saves({
     previousBackupState.current = backupState;
   }, [backupState, refresh]);
   const savesBusy = running || backupState === 'running';
-  const versionRisk = preview?.minecraftVersionRisk;
   const worldAvailable = world === allWorlds || worlds.data?.some((entry) => entry.id === world);
   const scopeItems = [
     { value: allWorlds, label: 'All worlds' },
@@ -411,93 +410,17 @@ export function Saves({
               </div>
             </div>
             {preview?.snapshot.id === snapshot.id && (
-              <div className="version-list stack" aria-label="Restore preview">
-                <h3>Restore destinations</h3>
-                <p className="[overflow-wrap:anywhere]">
-                  Restore to <strong>{instanceName}</strong>
-                </p>
-                {minecraft && (
-                  <p className="[overflow-wrap:anywhere]">
-                    {preview.snapshot.selection ? `World ${preview.snapshot.selection.id}` : 'All worlds'}
-                  </p>
-                )}
-                {preview.visualNovel && (
-                  <VisualNovelRestoreFolders
-                    plan={preview.visualNovel}
-                    disabled={savesBusy || action.pending}
-                    change={(choices) =>
-                      void action.run(async () =>
-                        setPreview(await api.previewRestore(instanceId, snapshot.id, choices)),
-                      )
-                    }
-                  />
-                )}
-                {versionRisk && (
-                  <Alert variant="destructive">
-                    <AlertDescription className="[overflow-wrap:anywhere]">
-                      {versionRisk.source === 'world'
-                        ? `This backup includes a world saved in Minecraft ${versionRisk.backupVersion}.`
-                        : `This backup records Minecraft ${versionRisk.backupVersion}.`}{' '}
-                      This instance uses Minecraft {versionRisk.targetVersion}. Opening restored worlds in the older
-                      version can damage them.
-                    </AlertDescription>
-                  </Alert>
-                )}
-                <ul className="rows">
-                  {preview.targets.map(({ path, files, bytes }) => {
-                    const current = preview.currentSaves[path];
-                    return (
-                      <li key={path} className="target">
-                        <strong>{path}</strong>
-                        <dl className="grid gap-2 sm:grid-cols-2">
-                          <div>
-                            <dt className="font-medium">Current save</dt>
-                            <dd>
-                              {current ? (
-                                <MetaLine items={[formatFileCount(current.files), formatSize(current.bytes)]} />
-                              ) : (
-                                'No save at this location'
-                              )}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="font-medium">Replacement from {backupTitle(preview.snapshot)}</dt>
-                            <dd>
-                              <MetaLine items={[formatFileCount(files), formatSize(bytes)]} />
-                            </dd>
-                          </div>
-                        </dl>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <div className="actions">
-                  {versionRisk ? (
-                    <ConfirmAction
-                      key={versionRisk.targetVersion}
-                      label="Restore this backup"
-                      title="Restore to an older Minecraft version?"
-                      description="Opening restored worlds in the older version can damage them. Launcher backs up any live saves it replaces."
-                      disabled={!preview.review || savesBusy || action.pending}
-                      destructive
-                      confirm={() => restore(preview)}
-                    />
-                  ) : (
-                    <Button
-                      variant="destructive"
-                      disabled={!preview.review || savesBusy || action.pending}
-                      onClick={() => void action.run(() => restore(preview))}
-                    >
-                      {preview.visualNovel?.choices.some(({ targetId }) => targetId === null)
-                        ? 'Restore selected folders'
-                        : 'Restore this backup'}
-                    </Button>
-                  )}
-                  <Button variant="ghost" disabled={action.pending} onClick={() => setPreview(undefined)}>
-                    Cancel
-                  </Button>
-                </div>
-              </div>
+              <RestoreReview
+                api={api}
+                instanceId={instanceId}
+                instanceName={instanceName}
+                minecraft={minecraft}
+                preview={preview}
+                savesBusy={savesBusy}
+                action={action}
+                setPreview={setPreview}
+                restore={restore}
+              />
             )}
           </li>
         ))}
@@ -542,11 +465,122 @@ export function Saves({
   );
 }
 
+export function RestoreReview({
+  api,
+  instanceId,
+  instanceName,
+  minecraft,
+  preview,
+  savesBusy,
+  action,
+  setPreview,
+  restore,
+}: {
+  api: Pick<DesktopApi, 'previewRestore'>;
+  instanceId: string;
+  instanceName: string;
+  minecraft: boolean;
+  preview: RestorePreview;
+  savesBusy: boolean;
+  action: ReturnType<typeof useAction>;
+  setPreview(value: RestorePreview | undefined): void;
+  restore(preview: RestorePreview): Promise<void>;
+}) {
+  const versionRisk = preview.minecraftVersionRisk;
+  return (
+    <div className="version-list stack" aria-label="Restore preview">
+      <h3>Restore destinations</h3>
+      <p className="[overflow-wrap:anywhere]">
+        Restore to <strong>{instanceName}</strong>
+      </p>
+      {minecraft && (
+        <p className="[overflow-wrap:anywhere]">
+          {preview.snapshot.selection ? `World ${preview.snapshot.selection.id}` : 'All worlds'}
+        </p>
+      )}
+      {preview.visualNovel && (
+        <VisualNovelRestoreFolders
+          plan={preview.visualNovel}
+          disabled={savesBusy || action.pending}
+          change={(choices) =>
+            void action.run(async () => setPreview(await api.previewRestore(instanceId, preview.snapshot.id, choices)))
+          }
+        />
+      )}
+      {versionRisk && (
+        <Alert variant="destructive">
+          <AlertDescription className="[overflow-wrap:anywhere]">
+            {versionRisk.source === 'world'
+              ? `This backup includes a world saved in Minecraft ${versionRisk.backupVersion}.`
+              : `This backup records Minecraft ${versionRisk.backupVersion}.`}{' '}
+            This instance uses Minecraft {versionRisk.targetVersion}. Opening restored worlds in the older version can
+            damage them.
+          </AlertDescription>
+        </Alert>
+      )}
+      <ul className="rows">
+        {preview.targets.map(({ path, files, bytes }) => {
+          const current = preview.currentSaves[path];
+          return (
+            <li key={path} className="target">
+              <strong>{path}</strong>
+              <dl className="grid gap-2 sm:grid-cols-2">
+                <div>
+                  <dt className="font-medium">Current save</dt>
+                  <dd>
+                    {current ? (
+                      <MetaLine items={[formatFileCount(current.files), formatSize(current.bytes)]} />
+                    ) : (
+                      'No save at this location'
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-medium">Replacement from {backupTitle(preview.snapshot)}</dt>
+                  <dd>
+                    <MetaLine items={[formatFileCount(files), formatSize(bytes)]} />
+                  </dd>
+                </div>
+              </dl>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="actions">
+        {versionRisk ? (
+          <ConfirmAction
+            key={versionRisk.targetVersion}
+            label="Restore this backup"
+            title="Restore to an older Minecraft version?"
+            description="Opening restored worlds in the older version can damage them. Launcher backs up any live saves it replaces."
+            disabled={!preview.review || savesBusy || action.pending}
+            destructive
+            confirm={() => restore(preview)}
+          />
+        ) : (
+          <Button
+            variant="destructive"
+            disabled={!preview.review || savesBusy || action.pending}
+            onClick={() => void action.run(() => restore(preview))}
+          >
+            {preview.visualNovel?.choices.some(({ targetId }) => targetId === null)
+              ? 'Restore selected folders'
+              : 'Restore this backup'}
+          </Button>
+        )}
+        <Button variant="ghost" disabled={action.pending} onClick={() => setPreview(undefined)}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function backupTitle(snapshot: Snapshot) {
   return snapshot.label || date.format(new Date(snapshot.createdAt));
 }
 
-function SnapshotDetails({ snapshot }: { snapshot: Snapshot }) {
+export function SnapshotDetails({ snapshot }: { snapshot: Snapshot }) {
   const created = date.format(new Date(snapshot.createdAt));
   return (
     <div className="row-text">
@@ -579,7 +613,7 @@ function formatFileCount(files: number) {
   return `${integers.format(files)} ${files === 1 ? 'file' : 'files'}`;
 }
 
-function formatSize(bytes: number): string {
+export function formatSize(bytes: number): string {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   const unit = bytes <= 0 ? 0 : Math.max(0, Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024))));
   return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(bytes / 1024 ** unit)} ${units[unit]}`;
