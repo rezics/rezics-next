@@ -45,8 +45,10 @@ function ReviewPassage({
   retainDisclosure: boolean;
 }) {
   const text = thread.reviewBody
-    ? documentExcerpt(thread.reviewBody, 1040, { maxParagraphs: Infinity, paragraphSeparator: '\n\n', plain: true })
+    ? documentExcerpt(thread.reviewBody, 1040, { maxParagraphs: Infinity, paragraphSeparator: '\n', plain: true })
     : { text: thread.summary, complete: !thread.reviewBodyTruncated };
+  // Empty paragraphs and embedded blank lines share the same six-line preview budget.
+  const previewText = text.text.replace(/\n\s*\n/gu, '\n');
   const previewRef = useRef<HTMLParagraphElement>(null);
   const [clipped, setClipped] = useState<boolean>();
   const canFit = text.complete && !retainDisclosure;
@@ -62,7 +64,7 @@ function ReviewPassage({
     const observer = new ResizeObserver(measure);
     observer.observe(preview);
     return () => observer.disconnect();
-  }, [text.text]);
+  }, [previewText]);
   const options = { locale: locale as never };
   return (
     <NativeTextDisclosure
@@ -71,7 +73,7 @@ function ReviewPassage({
       lessLabel={m.disclosure_show_less({}, options)}
       className={canFit && clipped === false ? '[&>details:not([open])]:hidden' : undefined}
       preview={
-        text.text ? (
+        previewText ? (
           <p
             ref={previewRef}
             data-content-item-slot="preview"
@@ -81,7 +83,7 @@ function ReviewPassage({
               clipped && '[mask-image:linear-gradient(to_bottom,black_91%,transparent)]',
             )}
           >
-            {text.text}
+            {previewText}
           </p>
         ) : null
       }
