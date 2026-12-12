@@ -11,7 +11,7 @@ import {
   type HostedDocumentTarget,
 } from './hosted-chapters-model.ts';
 import { readVersionedHostedPlacement } from './hosted-chapters-version-reads.ts';
-import { sameHostedTarget, validateHostedTarget } from './hosted-target.ts';
+import { hostedTargetKey, sameHostedTarget, validateHostedTarget } from './hosted-target.ts';
 import { resolveHostedVersionRevision } from './hosted-version-revision.ts';
 import { readHostedVersionSnapshot } from './hosted-version-store.ts';
 import { prepareManuscriptOwner, prepareManuscriptPublic } from './manuscript-authority.ts';
@@ -178,30 +178,47 @@ async function verifyMembership(client: AccessClient, target: HostedDocumentTarg
   if (!sameHostedTarget(selected, target)) throw new ContentNotFoundError();
 }
 
-/** Check both the live source and the pinned revision. A later private save
- * changes the observation, but does not replace an older published selection. */
-async function chapterSource(client: AccessClient, target: HostedDocumentTarget, authorId: string, owner: boolean) {
-  const row = (
-    await client.query<Source>(
-      `SELECT m.author_account_id AS "authorId",m.head_revision_id AS "headRevisionId",
+/** One bounded metadata read for both exact selection and the final catalogue snapshot.
+ * A later private save need not replace a historical pin, but erasure closes every pin. */
+export async function readManuscriptChapterSources(
+  client: AccessClient,
+  catalogueId: string,
+  targets: readonly HostedDocumentTarget[],
+  authorId: string,
+  owner: boolean,
+) {
+  const { rows } = await client.query<Source & { documentId: string }>(
+    `SELECT m.document_id AS "documentId",m.author_account_id AS "authorId",m.head_revision_id AS "headRevisionId",
             m.security_revision::text AS "securityRevision",r.revision_id AS "revisionId",
             r.licence,encode(r.body_sha256,'hex') AS sha256
-     FROM content.manuscript m
+     FROM unnest($3::uuid[], $4::uuid[]) AS pin(document_id,revision_id)
+     JOIN content.manuscript m ON m.route=$1 AND m.catalogue_id=$2 AND m.document_id=pin.document_id
      JOIN content.manuscript_revision h ON (h.route,h.catalogue_id,h.document_id,h.revision_id)
        =(m.route,m.catalogue_id,m.document_id,m.head_revision_id)
-     JOIN content.manuscript_revision r ON (r.route,r.catalogue_id,r.document_id)=(m.route,m.catalogue_id,m.document_id)
-     WHERE m.route=$1 AND m.catalogue_id=$2 AND m.document_id=$3 AND r.revision_id=$4
-       AND m.author_account_id=$5 AND m.visibility='draft' AND NOT m.author_erased
+     JOIN content.manuscript_revision r ON (r.route,r.catalogue_id,r.document_id,r.revision_id)
+       =(m.route,m.catalogue_id,m.document_id,pin.revision_id)
+     WHERE m.author_account_id=$5 AND m.visibility='draft' AND NOT m.author_erased
        AND m.availability='available' AND r.availability='available' AND h.availability='available'
        AND NOT EXISTS (
          SELECT 1 FROM content.manuscript_revision_restriction x
          WHERE (x.route,x.catalogue_id,x.document_id)=(m.route,m.catalogue_id,m.document_id)
            AND x.revision_id IN (r.revision_id,h.revision_id) AND x.lifted_at IS NULL AND (x.mode='hard' OR NOT $6))`,
-      [routeOf(target.catalogueId), target.catalogueId, target.documentId, target.revisionId, authorId, owner],
-    )
-  ).rows[0];
-  if (!row || row.authorId !== authorId || row.revisionId !== target.revisionId || row.sha256 !== target.sha256)
-    throw new ContentNotFoundError();
+    [
+      routeOf(catalogueId),
+      catalogueId,
+      targets.map((target) => target.documentId),
+      targets.map((target) => target.revisionId),
+      authorId,
+      owner,
+    ],
+  );
+  return new Map(rows.map((row) => [hostedTargetKey({ ...row, catalogueId }), row] as const));
+}
+
+async function chapterSource(client: AccessClient, target: HostedDocumentTarget, authorId: string, owner: boolean) {
+  const sources = await readManuscriptChapterSources(client, target.catalogueId, [target], authorId, owner);
+  const row = sources.get(hostedTargetKey(target));
+  if (!row || row.authorId !== authorId) throw new ContentNotFoundError();
   return row;
 }
 

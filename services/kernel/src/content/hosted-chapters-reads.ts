@@ -5,7 +5,7 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import { routeOf } from '../route/route.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import { ContentNotFoundError, snapshot } from './reads.ts';
-import { prepareManuscriptOpening } from './manuscript-disclosure.ts';
+import { prepareManuscriptOpening, readManuscriptChapterSources } from './manuscript-disclosure.ts';
 import { validateHostedTarget } from './hosted-target.ts';
 import { RevisionPreconditionError } from './commands.ts';
 import {
@@ -39,6 +39,7 @@ import {
   HOSTED_PAGE_LIMIT,
   InvalidHostedStructureError,
   InvalidHostedCursorError,
+  type HostedChapterTarget,
   type HostedDependencies,
   type HostedReadSelection,
   type HostedChildrenInput,
@@ -136,12 +137,50 @@ async function prepareCatalogue(
     if (!result.value || result.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
     return { anchor: result.anchor, opening: result.value };
   };
+  // A chapter can be erased after its own guard closes while the opening stays public.
+  // Only narrow the already admitted results, in the same snapshot as the final opening check.
+  const finishChapters = async (targets: readonly HostedChapterTarget[]) => {
+    const manuscripts = targets.filter((target) => 'documentId' in target);
+    const current = new Set<string>();
+    const { anchor } = await finish(async (client) => {
+      if (!manuscripts.length) return;
+      const authorId = opening.value?.authorId;
+      if (post || !authorId) throw new ContentNotFoundError();
+      const sources = await readManuscriptChapterSources(
+        client,
+        catalogueId,
+        manuscripts,
+        authorId,
+        view.kind === 'structure',
+      );
+      for (const key of sources.keys()) current.add(key);
+    });
+    return {
+      anchor,
+      admits: (target: HostedChapterTarget) => 'postId' in target || current.has(hostedTargetKey(target)),
+    };
+  };
+  const finishOccurrences = async (items: readonly HostedOccurrenceView[]) => {
+    const final = await finishChapters(
+      items.flatMap((item) => (item.availability === 'available' && item.kind === 'chapter' ? [item.target] : [])),
+    );
+    return {
+      anchor: final.anchor,
+      items: items.map((item) =>
+        item.availability === 'available' && item.kind === 'chapter' && !final.admits(item.target)
+          ? unavailable(item)
+          : item,
+      ),
+    };
+  };
   if (!point) await finish();
   return {
     route,
     epoch: initial.anchor.epoch,
     view,
     finish,
+    finishChapters,
+    finishOccurrences,
     point: point && { value: point, anchor: selected.anchor },
   };
 }
@@ -160,7 +199,9 @@ async function selectResolutionPoint(
   return { selected, placement: found.value, anchor: found.anchor };
 }
 
-function slot(placement: OrderedHostedPlacement) {
+type Slot = Pick<OrderedHostedPlacement, 'occurrenceId' | 'parentId' | 'position' | 'kind'>;
+
+function slot(placement: Slot) {
   return {
     occurrenceId: placement.occurrenceId,
     parentId: placement.parentId,
@@ -180,7 +221,7 @@ function available(placement: OrderedHostedPlacement & { selectedLanguage?: stri
       }
     : { ...slot(placement), kind: 'part', availability: 'available', title: placement.title, target: null };
 }
-function unavailable(placement: OrderedHostedPlacement): HostedOccurrenceView {
+function unavailable(placement: Slot): HostedOccurrenceView {
   return { ...slot(placement), availability: 'unavailable' };
 }
 
@@ -396,8 +437,14 @@ export async function resolveHostedOccurrence(
       };
     }
   }
-  anchors.push((await selected.finish()).anchor);
-  const value: HostedResolutionView = { ...selected.view, occurrence, document };
+  const final = await selected.finishOccurrences([occurrence]);
+  anchors.push(final.anchor);
+  occurrence = final.items[0]!;
+  const value: HostedResolutionView = {
+    ...selected.view,
+    occurrence,
+    document: occurrence.availability === 'available' ? document : null,
+  };
   return { value, anchors };
 }
 
@@ -468,7 +515,9 @@ export async function resolveHostedOccurrenceMetadata(
     if (!disclosed) occurrence = unavailable(placement);
     else anchors.push(disclosed.anchor);
   }
-  anchors.push((await selected.finish()).anchor);
+  const final = await selected.finishOccurrences([occurrence]);
+  anchors.push(final.anchor);
+  occurrence = final.items[0]!;
   return {
     value: { ...selected.view, occurrence },
     anchors,
@@ -589,8 +638,9 @@ async function page(
             epoch: selected.epoch,
           })
         : null;
-    disclosed.anchors.push((await selected.finish()).anchor);
-    const value: HostedPageView = { ...selected.view, items: disclosed.items, nextCursor };
+    const final = await selected.finishOccurrences(disclosed.items);
+    disclosed.anchors.push(final.anchor);
+    const value: HostedPageView = { ...selected.view, items: final.items, nextCursor };
     return { value, anchors: disclosed.anchors };
   }
   throw new ContentNotFoundError();
