@@ -602,6 +602,32 @@ member retires. The last owner needs the actual native deletion receipt. An ambi
 commit or deletion stays with an inventoried owner. Never reclaim a valid cursor to make
 the offer fit.
 
+### Which Discovery stages can close the latency gap?
+
+The [phase reducer](models/discovery_phases.py) prices individual HTTP legs. Let each
+observed duration be `t = e + c + q + f + x`. The boundaries are listener entry, active
+allocation, capture, query receipt, FINAL receipt and return. Continuations have no
+separate capture marker. Their query interval includes restoration. These are elapsed
+spans between milestones. They include waiting and work by several owners. SQL timers
+can overlap. Count all HTTP requests separately and report full sequences only where
+one request matches each marker. A valid journey can include a different route through
+the service. A successful HTTP status can also carry an unusable Home response.
+
+Removing a span in a fixed-price model sets it to zero for **each request**, then ranks
+the resulting times. Subtracting two p95s can select different requests. With all three
+inner spans reduced by fraction `r`, the strict sub-100 ms condition for a slow request is
+`r > (t - 100) / (c + q + f)`. Zero inner cost and a slow outer path makes that request
+unreachable. Take the nearest-rank p95 over those shares, counting a zero for a request
+already below 100 ms. Changed contention can move other spans in either direction.
+This screen cannot admit a request, predict a new queue or validate a result.
+
+In the [earlier saturated offer](shared-subject-journeys.md#physical-pressure-after-population-reuse)
+98 Kind HTTP requests had all four receipts and status 200. The other 142 remain in the
+outcome ledger. Deleting capture and query from those 98 would still leave a 485.065 ms
+listener p95. Cutting all three inner spans by half leaves 583.565 ms. A common reduction
+would need to exceed approximately 96.1% at these prices. Resolve admission first and
+reprice the full span on a catalogue whose successful operations continue past 50 s.
+
 ### Independent publication, storage and visibility limits
 
 At 105 durable creates/s each active search family must settle at least 105 Books/s. Use a provisional
