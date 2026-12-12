@@ -1,6 +1,7 @@
 import { afterAll, beforeAll } from 'bun:test';
 import { createRequire } from 'node:module';
 import { kernelTestDatabase } from '../../scripts/database.ts';
+import { withKernelUrl } from './native-database.ts';
 
 export const nativeKernelSetupTimeout = 600_000;
 
@@ -17,13 +18,12 @@ export function beforeNativeKernelTests(load = preloadNativeKernel) {
   let analysis: ReturnType<typeof kernelTestDatabase> | undefined;
   beforeAll(async () => {
     analysis = kernelTestDatabase();
-    const previous = process.env.DATABASE_URL;
-    process.env.DATABASE_URL = analysis.url;
     try {
-      await load();
-    } finally {
-      if (previous === undefined) delete process.env.DATABASE_URL;
-      else process.env.DATABASE_URL = previous;
+      await withKernelUrl(analysis.url, load);
+    } catch (error) {
+      analysis.close();
+      analysis = undefined;
+      throw error;
     }
   }, nativeKernelSetupTimeout);
   afterAll(() => analysis?.close());
