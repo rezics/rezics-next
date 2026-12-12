@@ -572,6 +572,15 @@ export function ThreadReading({
     () => void refreshPage().catch(() => {}),
   );
   const replyAvailable = replyAdvised && !replyLock.blocked;
+  // An unavailable lock lookup cannot turn an explicit page refusal into a sign-in invitation.
+  const guestReplyBlocked = replyLock.blocked || (
+    session === 'signed-out' &&
+    pageCurrent &&
+    page.composed?.viewer.kind === 'anonymous' &&
+    page.composed.currentness.actions === 'current' &&
+    page.composed.actions.state === 'current' &&
+    (page.composed.actions.reply.state === 'denied' || page.composed.actions.reply.state === 'withheld')
+  );
   const replyReaderReady =
     pageCurrent &&
     observationMatches &&
@@ -910,7 +919,7 @@ export function ThreadReading({
                       replyParents={replyParents}
                       replyParentReader={parentReader}
                       replyPending={replyPending || !replyAvailable}
-                      replyUnavailable={replyLock.blocked}
+                      replyUnavailable={guestReplyBlocked}
                       onReply={() => {
                         if (replyAvailable) selectReplyParent(post.id);
                       }}
@@ -1126,7 +1135,7 @@ export function ThreadReading({
               </SlowModePortProvider>
             </section>
           ) : null}
-          {currentPersonal || replyLock.blocked ? null : session === 'signed-out' ? (
+          {currentPersonal || guestReplyBlocked ? null : session === 'signed-out' ? (
             <div className="border-t py-4">{signedOut}</div>
           ) : (
             <p role="status" className="px-1 text-sm text-muted-foreground">
