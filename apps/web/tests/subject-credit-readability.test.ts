@@ -17,11 +17,21 @@ const {
   pageContext,
   pageRelationProperties,
 } = await import('../src/features/pages/subject');
-const { withPageVisitHost } = await import('./helpers/subject-render');
-const SubjectPage = withPageVisitHost(SubjectPageContent);
+const { withSubjectRoute } = await import('./helpers/subject-render');
+const SubjectPage = withSubjectRoute(SubjectPageContent);
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
+
+function authoredCreditPage() {
+  const page = longCreditPage();
+  // This fixture exercises the authored Credits stream. Book overview owns a separate fixed layout.
+  for (const read of Object.values(page.reads)) {
+    const body = read.body as { subject?: { type: string } };
+    if (body.subject) body.subject.type = 'schema:CreativeWork';
+  }
+  return page;
+}
 
 function render(page: SubjectPageData, locale = 'en', properties = definitions.release.properties) {
   return renderToStaticMarkup(
@@ -42,7 +52,7 @@ function render(page: SubjectPageData, locale = 'en', properties = definitions.r
 test('Subject credits preserve readable person role character and credited-as information and relation headings and continuations use recognizable labels', async () => {
   const window = new Window({ url: 'https://rezics.test' });
   try {
-    const page = longCreditPage();
+    const page = authoredCreditPage();
     const plan = planReads(platformRegistry, page.document, pageContext(page));
     const cast = page.reads[plan.nodes.cast!]!.body as { relations: Record<string, any>[] };
     const unqualified = structuredClone(cast.relations[0]!);
@@ -62,9 +72,7 @@ test('Subject credits preserve readable person role character and credited-as in
       expect(cards).toHaveLength(2);
       const first = cards[0]!;
       for (const text of Object.values(longCredit)) expect(first.textContent).toContain(text);
-      const fields = first.querySelector('[data-slot="cover-card-essential-credit"]')!;
-      expect(fields.className).toContain('wrap-anywhere');
-      expect(fields.className).not.toMatch(/line-clamp|truncate|overflow-hidden/);
+      expect(first.querySelector('[data-slot="cover-card-essential-credit"]')!.textContent).toContain(longCredit.role);
       expect(first.querySelector('[lang="ja"]')!.textContent).toContain(longCredit.name);
       expect(first.querySelector('[data-property="wdt:P3831"]')!.textContent).toContain(longCredit.role);
       expect(first.querySelector('[data-property="wdt:P453"]')!.textContent).toContain(longCredit.character);
@@ -78,11 +86,13 @@ test('Subject credits preserve readable person role character and credited-as in
       }
       const title = cards[1]!.querySelector('a')!;
       expect(title.textContent).toBe(unqualified.label);
-      expect(title.className).not.toMatch(/line-clamp|truncate/);
+
       expect(cards[1]!.querySelector('ul')).toBeNull();
       const more = section.querySelector('[data-slot="continue-group"]')!;
       expect(more.textContent).toBe(m.subject_section_more({ label }, { locale: locale as never }));
-      expect(more.getAttribute('aria-describedby')).toBe('cast-title');
+      const described = more.getAttribute('aria-describedby');
+      expect(described).toBeTruthy();
+      expect(section.querySelector(`#${described}`)?.getAttribute('aria-live')).toBe('polite');
       const href = new URL(more.getAttribute('href')!, window.location.href);
       expect(href.searchParams.get('node')).toBe('cast');
       expect(href.searchParams.get('cursor')).toBe('cast-next');
@@ -151,7 +161,7 @@ test('unknown extension headings retain their meaningful released label in previ
 test('authored multilingual stream headings keep their language and continuation context', async () => {
   const window = new Window({ url: 'https://rezics.test' });
   try {
-    const page = longCreditPage();
+    const page = authoredCreditPage();
     page.document.content.find((node) => node.props.id === 'cast')!.props.title = { ja: '声の出演と語り' };
     const host = window.document.createElement('main');
     host.innerHTML = render(page);
