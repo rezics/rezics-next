@@ -6,12 +6,15 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
+import character_budget
 import character_entries as prior
 from character_entries import BASE, count, number, obj
 
 CHANGE = '80bf55da7d6dfaac6e4e63cca1b2c403687c1e88'
 ARCHIVE = 'e7e5b28288644f0224083441729a3022c1e99c4dc09fc64288cb267dcc7eae6f'
 OVERLAY = 'c515deda59d60ee8b9a0e987be91662603a7bcf3e2fe1ef631721be3f55be2c2'
+CONFIRM_REVISION = '9ede6d0dfd7bdf0e1e876e2d80a4e8e25c7e0f25'
+CONFIRM_PATCH = 'd20d5b7fee6b8e38f4847eacdd47a8aa19579418ffe9f11354a72b1a155f94ab'
 TAGS = ('1-control', '2-inline', '3-inline', '4-control')
 FILES = ['test/community/w1-position-' + tag + '.test.ts' for tag in TAGS]
 FILES.append('test/performance/credit-routes-price.test.ts')
@@ -55,9 +58,11 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest() if path.is_file() else None
 
 
-def source(root, expected):
-    pinned = (text(root/'revision') == BASE and text(root/'tests').splitlines() == FILES
-              and digest(root/'change.diff') == OVERLAY)
+def source(root, expected, empty=False):
+    selection = FILES[:-1] + ['test/content/subject-threads-context.test.ts'] if empty else FILES
+    patch = CONFIRM_PATCH if empty else OVERLAY
+    pinned = (text(root/'revision') == BASE and text(root/'tests').splitlines() == selection
+              and digest(root/'change.diff') == patch)
     items, bad = prior.load(root/'receipt.jsonl')
     receipts = [obj(i['receipt']) for i in items if 'receipt' in i]
     receipt = receipts[0] if len(receipts) == 1 else {}
@@ -81,11 +86,11 @@ def chronology(path):
             all(map(number,stamps)) and stamps==sorted(stamps))
 
 
-def meter(folder,tag):
+def meter(folder,tag,empty=False):
     worker=obj(read(folder/'worker.json'))
     audit=obj(worker.get('proof'))
     counts=obj(worker.get('counts'))
-    inline=tag.endswith('inline')
+    inline=empty or tag.endswith('inline')
     total=Counter()
     rows=[]
     ok=(worker.get('clean') is True and worker.get('arm')==tag and worker.get('drained') is True and
@@ -118,7 +123,7 @@ def meter(folder,tag):
         worker_rss_kib=n(worker.get('rssKiB')))
 
 
-def windows(folder,tag,rows):
+def windows(folder,tag,rows,empty=False):
     raw=read(folder/'w1-terminal.json')
     families=read(folder/'w1-writers.json')
     ok=isinstance(raw,list) and isinstance(families,list)
@@ -164,38 +169,59 @@ def windows(folder,tag,rows):
         match=(c['comparisons']==changes and c['positions']>=changes and
                c['only_eligible']+c['mixed']<=c['eligible']<=c['terminals']<=c['positions'] and
                c['paired_windows']<=c['paired_positions']<=c['positions']-c['terminals'] and
+               c['paired_windows']<=changes and bool(c['paired_windows'])==bool(c['paired_positions']) and
                c['unsupported']==0 and (joint in results)==bool(changes) and
-               (tag.endswith('inline') or c['paired_positions']==0))
+               (empty or tag.endswith('inline') or c['paired_positions']==0))
         ok &= match
         output.append(dict(clone=tag,mode=mode,position_only=changes,
                            **{k:(v if isinstance(raw,list) else None) for k,v in c.items()},matched=int(match)))
     ok &= (residue['events']==totals['positions']+totals['paired_positions'] and
            residue['terminals']==totals['terminals']+totals['paired_positions'])
-    # Each pair is a work position with a second event. In the inline clones all work
-    # positions were pairs. The crossing families can overlap in unknown combinations.
+    # Each verified pair has one Work and one locator. Checkpoint and relay Work may
+    # stand alone. The census has no singleton subtype or join to the worker audit.
     k, w, f, t, p = (totals['comparisons'], residue['work_windows'], residue['forward_windows'],
                      residue['locator_windows'], totals['paired_windows'])
     lo = max(0, k - w - f)
     hi = min(k - max(w, f), t - p, totals['terminals'])
-    ok &= (0 <= p <= min(t, w) and max(w, f, t) <= k and lo <= hi
-           and (not tag.endswith('inline') or
-                (w == p and residue['work_positions'] == totals['paired_positions'])))
+    singles = residue['work_positions'] - totals['paired_positions']
+    ok &= (0 <= p <= min(t, w) and max(w, f, t) <= k <= t + w + f - p and lo <= hi
+           and 0 <= w - p <= singles and 0 <= t - p <= totals['terminals']
+           and totals['positions'] == totals['terminals'] + residue['work_positions'] + residue['forward_positions'])
     for r in output:
         r['census_ok'] = int(ok)
     summary = dict(clone=tag, census_ok=int(ok), **{k:totals[k] for k in TERMS},
                    **{family+'_'+kind:residue[family+'_'+kind] for family in ('locator','work','forward')
                       for kind in ('positions','windows')},
                    standalone_only_min=lo if ok else None, standalone_only_max=hi if ok else None)
+    if empty:
+        summary.update(untyped_single_work=singles if ok else None,
+                       work_windows_without_pair=w-p if ok else None,
+                       all_crossing_work_paired=int(singles == 0) if ok and residue['work_positions'] else None)
     return output, summary
 
 
-def fixture(folder,tag,plan):
+def certified_refresh(proof, enabled):
+    capture = obj(proof.get('range'))
+    flags = ('empty', 'chosen', 'exactRange', 'stillEmpty', 'ordered', 'current',
+             'revision', 'advanced', 'committed', 'recorded')
+    return (enabled and capture.get('attempts') == 2 and all(capture.get(k) is True for k in flags)
+            and proof.get('position') is True and proof.get('other') is False
+            and proof.get('fresh') is True and proof.get('exactWire') is True
+            and proof.get('status') == proof.get('native') == 200
+            and proof.get('realm') is False and proof.get('comparisons') == 1
+            and proof.get('advice') in ('allowed', 'denied', 'sign-in'))
+
+
+def fixture(folder,tag,plan,empty=False):
+    enabled = empty and tag.endswith('inline')
     raw,bad=prior.load(folder/'w1-matched.jsonl')
     get=lambda event: next((r for r in raw if r.get('event')==event),{})
     head,end=get('begin'),get('end')
     seeded,ready,issued=get('seeded'),get('ready'),get('issued')
     bound=(head.get('position')==dict(tag=tag,base=BASE,candidate=CHANGE,archive=ARCHIVE) and
            seeded.get('works')==64 and seeded.get('anchors')==1 and ready.get('width')==issued.get('width')==1)
+    if empty:
+        bound &= head.get('proofDesign') == dict(revision=CONFIRM_REVISION, inlineReceiver=True, reprove=enabled)
     run,rows=prior.read_fixture(folder,'W1',plan)
     report=obj(read(folder/'receipt.json'))
     worker=obj(read(folder/'worker.json'))
@@ -217,7 +243,7 @@ def fixture(folder,tag,plan):
         ended=endms
         proof=obj(event.get('proof'))
         if (proof.get('position') or proof.get('other')) and (event.get('correct') or proof.get('native')==200):
-            leaked+=1
+            leaked+=int(not certified_refresh(proof, enabled))
     charges=sum(r['missing_cpu']+r['missing_price']+r['missing_clock'] for r in rows)
     ok=(safe and bound and complete_lifetime and run['ledger_complete'] and not bad and not missing and
         end.get('phase')=='assertions' and not charges and not leaked and
@@ -229,6 +255,20 @@ def fixture(folder,tag,plan):
         e = by_slot.get((r['pair'],r['mode'],r['turn']),{})
         p = obj(e.get('proof'))
         page = r['scope']=='global'
+        if empty:
+            f = obj(p.get('range'))
+            recovered = certified_refresh(p, enabled)
+            exact = f.get('attempts') == (2 if recovered else 1) and f.get('recorded') is True
+            safe_page = exact and (recovered or (not r['position'] and not r['other']))
+            if page and r['clean'] and not safe_page:
+                ok = False
+                r.update(fresh=False,clean=False,comparable=False,within=False,over=True)
+            if enabled and page:
+                r['spans'] = character_budget.price(e, r['ms'])
+            r.update(raw_empty=f.get('empty') is True, selected_range=f.get('chosen') is True,
+                     range_reads=count(f.get('attempts')), confirmed_again=f.get('committed') is True,
+                     exact_second=f.get('exactRange') is True, session_recorded=f.get('recorded') is True,
+                     recovered=recovered and r['clean'], recovered_timely=recovered and r['within'])
         if page and r['received'] and (not e.get('shape') or not p.get('fresh')):
             unproved += 1
         state = ('unissued' if r['unissued'] else 'unfinished' if r['unfinished'] else
@@ -258,6 +298,8 @@ def fixture(folder,tag,plan):
                  discussion_faults=sum(len(c.get('faults',[])) for c in children if c.get('descriptor')=='discussion'),
                  still_over=bool(page and r['clean'] and r['discussion_ms'] is not None
                                  and r['ms']-r['discussion_ms'] > prior.BUDGET))
+        if enabled:
+            r['treatment']='reprove'
         if page and (work['discussion'] != r['discussion_calls'] or r['unassigned_sql'] < 0):
             ok = False
     ok &= (end.get('unproved') == unproved and end.get('pricingErrors') == end.get('mismatched') == 0)
@@ -286,12 +328,14 @@ def compare(a,b):
              **prior.quantiles([{'delta_ms':v} for v in matched],'delta_ms'))
 
 
-def distributions(rows):
+def distributions(rows, empty=False):
     pages = [r for r in rows if r['scope']=='global']
     for batch, keys in ((rows,('clone','mode')), (rows,('treatment','mode')),
                         (pages,('treatment',)), (pages,('treatment','direction')),
                         (pages,('treatment','viewer')), (pages,('treatment','phase')),
-                        (pages,('treatment','arm')), (pages,('treatment','viewer','phase')),
+                        (pages,('treatment','arm')),
+                        *([(pages,('treatment','arm','phase'))] if empty else []),
+                        (pages,('treatment','viewer','phase')),
                         (pages,('treatment','arm','mode')), (pages,('treatment','arm','mode','cohort','phase'))):
         for k, group in prior.binned(batch,keys):
             labels = dict.fromkeys(('treatment','clone','mode','direction','viewer','phase','arm','cohort'),'all')
@@ -323,18 +367,19 @@ def main():
     parser.add_argument('root',type=Path)
     parser.add_argument('--receipt-sha256',help='Independent receipt-file checksum, if retained')
     parser.add_argument('--out',type=Path,required=True)
+    parser.add_argument('--empty',action='store_true',help='constant inline receiver, ABBA empty-range proof')
     args = parser.parse_args()
     plan = list(prior.w1())
     root, out = args.root,args.out
-    transport = source(root,args.receipt_sha256)
+    transport = source(root,args.receipt_sha256,args.empty)
     runs, probes, terms, writers, pairs = [], [], [], [], []
     groups = {}
     for tag in TAGS:
         folder = root/'artifacts'/tag
-        run, rows = fixture(folder,tag,plan)
+        run, rows = fixture(folder,tag,plan,args.empty)
         groups[tag] = rows
-        roles, worker = meter(folder,tag)
-        by_mode, all_modes = windows(folder,tag,rows)
+        roles, worker = meter(folder,tag,args.empty)
+        by_mode, all_modes = windows(folder,tag,rows,args.empty)
         runs.append(dict(**run,**worker,census_ok=all_modes['census_ok']))
         probes.extend(roles)
         terms.extend(by_mode)
@@ -350,8 +395,17 @@ def main():
     transport['assertions_passed'] = sum(r['passed']==1 for r in runs)
     out.mkdir(parents=True,exist_ok=False)
     for name,table in [('receipt',[transport]),('runs',runs),('probes',probes),('windows',terms),
-                       ('writers',writers),('visits',distributions(rows)),('losses',causes(rows)),('pairs',pairs)]:
-        save(out,'position_'+name,table)
+                       ('writers',writers),('visits',distributions(rows,args.empty)),('losses',causes(rows)),('pairs',pairs)]:
+        save(out,('empty_' if args.empty else 'position_')+name,table)
+    if args.empty:
+        pages=[r for r in rows if r['scope']=='global']
+        confirmed = [r for r in pages if r['treatment'] == 'reprove']
+        save(out, 'empty_budget', character_budget.budgets(confirmed))
+        save(out, 'empty_frontier', character_budget.frontier(confirmed))
+        fields=('raw_empty','selected_range','range_reads','confirmed_again','exact_second','session_recorded',
+                'position','position_only','other','recovered','recovered_timely','clean','within','sql')
+        save(out,'empty_proofs',(dict(**labels,planned=len(group),**prior.sums(group,fields))
+                                 for labels,group in prior.binned(pages,('treatment','clone','mode','cohort'))))
     if not (transport['ordered'] and transport['receipt_bound'] and transport['arms_complete']
             and transport['assertions_passed']==4 and transport['exit_code']==0):
         print('Diagnostic only. Retain losses and inspect the wrapper, arm proofs and assertions.')

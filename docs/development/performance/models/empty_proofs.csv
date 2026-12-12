@@ -1,0 +1,17 @@
+treatment,clone,mode,cohort,planned,raw_empty,selected_range,range_reads,confirmed_again,exact_second,session_recorded,position,position_only,other,recovered,recovered_timely,clean,within,sql
+control,1-control,baseline,guest,84,84,84,84,0,0,82,2,2,0,0,0,82,54,18826
+control,1-control,baseline,signed,168,168,168,168,0,0,163,5,5,0,0,0,163,40,50867
+control,1-control,joint,guest,84,84,84,84,0,0,80,4,4,0,0,0,80,61,17776
+control,1-control,joint,signed,168,168,168,168,0,0,159,9,9,0,0,0,159,48,48822
+control,4-control,baseline,guest,84,84,84,84,0,0,79,5,5,0,0,0,79,61,18855
+control,4-control,baseline,signed,168,168,168,168,0,0,165,3,3,0,0,0,165,45,50839
+control,4-control,joint,guest,84,84,84,84,0,0,80,4,4,0,0,0,80,63,17780
+control,4-control,joint,signed,168,168,168,168,0,0,166,2,2,0,0,0,166,45,48807
+reprove,2-inline,baseline,guest,84,84,84,90,6,6,84,6,6,0,6,3,84,46,18851
+reprove,2-inline,baseline,signed,168,168,168,170,2,2,168,2,2,0,2,0,167,60,50858
+reprove,2-inline,joint,guest,84,84,84,90,6,6,84,6,6,0,6,2,84,48,17869
+reprove,2-inline,joint,signed,168,168,168,168,0,0,168,0,0,0,0,0,168,57,48843
+reprove,3-inline,baseline,guest,84,84,84,85,1,1,84,1,1,0,1,1,83,62,18786
+reprove,3-inline,baseline,signed,168,168,168,177,9,9,168,9,9,0,9,3,168,44,50920
+reprove,3-inline,joint,guest,84,84,84,86,2,2,84,2,2,0,2,1,84,55,17774
+reprove,3-inline,joint,signed,168,168,168,179,11,11,168,11,11,0,11,2,168,54,48952

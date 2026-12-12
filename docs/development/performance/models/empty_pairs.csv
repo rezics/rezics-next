@@ -1,0 +1,7 @@
+order,control,inline,mode,offered,control_unissued,inline_unissued,control_only_clean,inline_only_clean,failed_change,position_only_change,other_change,withheld_change,clean_change,within_change,sql_change,both_clean,clean_delta_sum_ms,clean_improved,delta_ms_p50,delta_ms_p95,delta_ms_p99
+AB,1-control,2-inline,direct,252,0,0,0,0,0,0,0,0,0,1,-9,252,443.998,110,0.864,17.125,71.345
+AB,1-control,2-inline,baseline,252,0,0,1,7,-7,1,0,1,6,12,16,244,456.081,125,-0.881,68.05,131.274
+AB,1-control,2-inline,joint,252,0,0,0,13,-13,-7,0,0,13,-4,114,239,1502.481,107,2.677,79.719,126.457
+BA,4-control,3-inline,direct,252,0,0,0,0,0,0,0,0,0,-1,-10,252,521.388,102,0.977,22.635,48.71
+BA,4-control,3-inline,baseline,252,0,0,1,8,-8,2,0,0,7,0,12,243,1220.361,105,3.684,70.33,144.091
+BA,4-control,3-inline,joint,252,0,0,0,6,-6,7,0,0,6,1,139,246,2238.143,116,1.129,97.146,203.192

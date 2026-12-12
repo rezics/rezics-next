@@ -281,6 +281,31 @@ and three completed function calls. Record only completions attributable to
 original starts, keep the visible clock separate and prove the viewer on
 the saved position before removing a shell refresh.
 
+#### Proving the saved paragraph belongs to this reader
+
+On A `bceae7a1f33f1` the reader completed all 14 phone milestones. The title
+result took 1,770 ms, opening the Work 1,628, selecting the Edition 1,398
+and opening the chapter 861. Saving took 368 and separate readback 95.
+The [two returns and Contents](models/private/bceae7a/continue.csv)
+paired all ten browser submissions with their own finishes. Each window
+recorded one position for the same owner and no writes. One additional
+desktop completion belonged outside the window. No requests remained open.
+
+| Return | Ready link ms | Driver to exact paragraph ms | Browser heading / aligned frame ms | Entry / body / position duration ms | Web / Kernel calls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| New phone tab | 2,173 | 916 | 517 / 660 | 140 / 223 / 101 | 3 / 8 |
+| Fresh desktop sign-in | 20,491 | 936 | 487 / 610 | 150 / 199 / 103 | 4 / 10 |
+| Desktop Contents | — | 867 to Contents | — | 130 / 231 / 96 | 3 / 9 |
+
+Both observed returns fit one second **from Continue**. The driver verified
+the saved paragraph and its geometry. Frame marks are browser layout
+observations after activation. Keep both clocks. Neither replaces the wait
+to reach the link, which includes 14,810 ms of Auth application startup and
+3,820 of sign-in hydration on desktop. Neither establishes a population tail.
+The private observer also marked one session refresh per return. Do not infer
+that the refresh can be removed. Run `python3 -B models/continue_visits.py LOG`
+on the owner-instrumented offer. An absent visit stays in the three-row plan.
+
 ### Holding the same release through a long session
 
 A signed phone reader on A was due to cross five chapters below 15 Parts five times in
@@ -416,6 +441,35 @@ predicts zero, p95 893. Even a full round from each leaves that slower arm at
 one timely stable Next. Removing overlap alone cannot promise half a second.
 Measure the 11 → 9 current-head change independently before joining native
 operations. Preserve byte-free entry, new viewer checks and denial on withdrawal.
+
+#### Fewer requests on the same release
+
+A `bceae7a1f33f1` used the matching-head reader. The predicted 94
+fewer calls on the [50 moves](models/private/bceae7a/reading_calls.csv)
+matched 555 → 461. Each ordinary turn took nine calls. The two language
+changes took 26 together. Both historical turns still took 13 each, the
+refusal three and the changed head ten. Including the two opens and work
+outside turns, [the full session](models/private/bceae7a/reading_session.csv)
+fell from 585 to 487 Kernel requests plus the same ten fixture calls.
+One explicit save took 327 ms and readback 67. No ordinary move wrote
+progress. Of 175 Web submissions, 173 finished and two failed outside
+turns. [The mounted reader](models/private/bceae7a/reading_memory.csv)
+held one body, 28 blocks and 554 DOM nodes. Observed heap reached 46.6 MB.
+
+| [Move](models/private/bceae7a/reading_turns.csv) | First paragraph p50 / p95 / p99 ms | Stable p50 / p95 / p99 ms | First / stable within 500 ms |
+| --- | --- | --- | --- |
+| Next × 20 | 475 / 525 / 537 | 527 / 591 / 611 | 15 / 4 |
+| Previous × 20 | 488 / 543 / 611 | 543 / 611 / 641 | 13 / 5 |
+
+All 50 outcomes matched. The previous half-price scenario gave 19/20
+stable Next within 500 and p95 498. Only 4/20 made it and p95 was 93 ms
+higher. [Next admission and body](models/private/bceae7a/reading_components.csv)
+still took 167 and 281 ms at median. Both are slightly longer than before.
+The eliminated calls did not remove equivalent serial time. The same
+[half-price scenario](models/private/bceae7a/reading_waves.csv) now gives
+18/20 and p95 510. Treat it as an optimistic screen. A stronger alternative
+must remove actual waiting between current admission, immutable selection and
+rendering while preserving independent current access on the body.
 
 ## J5 and J6 · Author and guest observations
 
@@ -713,6 +767,53 @@ both logs. The full fixture also ran Inbox and correction cases that failed thei
 [return](#returning-to-the-exact-inbox-row) and
 [withdrawal](character-journeys.md#keeping-the-local-explanation-through-withdrawal)
 assertions. Its shared CPU and memory cannot be charged to discussion alone.
+
+### Which page pays for the return?
+
+On A `bceae7a1f33f1` paired disclosure and Watch ran with passive browser
+and handler timing. Compare [the same actions](models/private/bceae7a/matched.csv)
+with `bfb2379cc5ba9`. All 96 discussion steps passed on each. The median
+increased from 1,122 to 1,135 ms, p95 fell from 5,682 to 5,331 and p99
+from 6,246 to 5,900. [Next and Back](models/private/bceae7a/discussion.csv)
+kept eight pairs per viewer and the same numbers of requests. Guest
+p50/p95/p99 changed from 1,391/1,841/1,841 to 1,274/1,566/1,566 and
+member from 5,089/5,902/5,902 to 3,972/4,751/4,751. All 515 discussion
+requests succeeded, including 12 that finished after the sample.
+
+Each member opened an off-page parent and returned in **two new documents**.
+Across eight visits these steps and the following Next and Back used 276
+requests. They included 16 guest pages and 24 signed pages. One signed page
+restored the original controls before Next. The other two served Next and
+the final Back. [The four steps](models/private/bceae7a/navigation.csv) took
+6,389/7,218/7,218 ms, down from [7,348/8,583/8,583](models/private/bceae7a/prior_navigation.csv).
+The [initial wait](models/private/bceae7a/waits.csv) alone was 1,451 ms at
+median, down from 1,877. Next and Back median browser reads were 477 and
+669 ms, with page handlers of 282 and 322 inside them. Even subtracting
+both read intervals per pair leaves 2,850/3,414/3,414 ms. That remainder
+includes driver observation time and the earlier recovery.
+
+Price the parent, first Back and wait for controls as two fresh signed
+returns, each costing the final Back **in the same visit**. This would save
+540–1,413 ms with a median of 861. The signed path could also delay the
+first text. Measure both exact destinations, current account, page size,
+focus and location before adopting it. Preserve native navigation for guests,
+modified clicks and independent windows. Use
+`python3 -B models/reply_navigation.py LOG` for the 16 scheduled visits.
+The passive handler timer and browser transfer overlap. A missing pairing
+leaves that component unpriced.
+
+[Other actions](models/private/bceae7a/linked.csv) completed 73/73 for the
+Character, 20/20 for Context and 28/28 for the feed at medians of 1,530,
+1,338 and 556 ms. Six votes reached feedback in 13/27/27, acknowledgement
+in 75/118/118 and private readback in 279/441/441 ms. The
+[settled ledger](models/private/bceae7a/settled.csv) charged 12 Character,
+18 Context and four feed failures. Three of 103 outside calls failed.
+[Each of the four 403 responses](models/private/bceae7a/feed.csv)
+came from a credentialed Home request, including three during the Following
+step. All 16 explicit Following requests returned 200. A credential alone
+does not prove identity, and a 200 does not prove complete discovery.
+Keep the closed setup, then separately cover admitted Home with its
+actual producers, exact stream selection and ordered rows.
 
 ## Cost model and next decisions
 
