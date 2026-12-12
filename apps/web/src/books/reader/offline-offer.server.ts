@@ -122,7 +122,13 @@ export async function offlineBookOfferResponse(
             kind: value.kind,
             sourceRevisionId: value.sourceRevisionId,
             occurrence: { ...occurrence, kind: occurrence.kind, availability: occurrence.availability },
-            document: { ...document, licence: document.licence },
+            document: {
+              encoding: document.encoding,
+              canonicalBytes: document.canonicalBytes,
+              sha256: document.sha256,
+              authorId: document.authorId,
+              licence: document.licence,
+            },
           },
         };
         const download = await createOfflineHostedBookSource(manifest);

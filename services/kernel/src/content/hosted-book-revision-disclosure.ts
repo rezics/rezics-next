@@ -26,6 +26,7 @@ export type HostedBookTargetDocument = Readonly<{
   canonicalBytes: string;
   authorId: string;
   licence: string;
+  subjectIds?: string[];
 }>;
 
 function metadataMatches(value: NativePostMetadata | null, target: HostedPostTarget): value is NativePostMetadata {

@@ -2,7 +2,7 @@ import type { AccessClient } from '../request/access.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import type { HostedPointSelectionReads } from './hosted-publication-point-selection.ts';
 import { type HostedBodyLanguageQuery } from './hosted-chapter-languages.ts';
-import { type HostedDependencies, type HostedReadSelection, type HostedChildrenInput, type HostedNavigationInput, type HostedOccurrenceView, type OrderedHostedPlacement, type HostedPageView, type HostedResolutionView } from './hosted-chapters-model.ts';
+import { type HostedChapterTarget, type HostedDependencies, type HostedReadSelection, type HostedChildrenInput, type HostedNavigationInput, type HostedOccurrenceView, type OrderedHostedPlacement, type HostedPageView, type HostedResolutionView } from './hosted-chapters-model.ts';
 type HostedCatalogueReadSelection = HostedReadSelection & Readonly<{
     includeTitle?: '1';
 }>;
@@ -41,6 +41,22 @@ export declare function selectHostedCatalogue(deps: HostedDependencies, catalogu
             title: string;
             visibility: 'draft' | 'published';
         };
+    }>;
+    finishChapters: (targets: readonly HostedChapterTarget[]) => Promise<{
+        anchor: Readonly<{
+            partition: import("../partition/partition.ts").Partition;
+            epoch: number;
+            position: bigint;
+        }>;
+        admits: (target: HostedChapterTarget) => boolean;
+    }>;
+    finishOccurrences: (items: readonly HostedOccurrenceView[]) => Promise<{
+        anchor: Readonly<{
+            partition: import("../partition/partition.ts").Partition;
+            epoch: number;
+            position: bigint;
+        }>;
+        items: HostedOccurrenceView[];
     }>;
     point: {
         value: OrderedHostedPlacement;
@@ -131,6 +147,22 @@ export declare function readHostedOccurrenceSelection(deps: HostedDependencies, 
                 visibility: 'draft' | 'published';
             };
         }>;
+        finishChapters: (targets: readonly HostedChapterTarget[]) => Promise<{
+            anchor: Readonly<{
+                partition: import("../partition/partition.ts").Partition;
+                epoch: number;
+                position: bigint;
+            }>;
+            admits: (target: HostedChapterTarget) => boolean;
+        }>;
+        finishOccurrences: (items: readonly HostedOccurrenceView[]) => Promise<{
+            anchor: Readonly<{
+                partition: import("../partition/partition.ts").Partition;
+                epoch: number;
+                position: bigint;
+            }>;
+            items: HostedOccurrenceView[];
+        }>;
         point: {
             value: OrderedHostedPlacement;
             anchor: Readonly<{
@@ -178,6 +210,7 @@ export declare function resolveHostedOccurrenceBody(deps: HostedDependencies, ca
             sha256: string;
             authorId: string;
             licence: string;
+            subjectIds?: string[];
         }> | null;
         selectedLanguage: string | null;
     };

@@ -110,8 +110,10 @@ function admittedMetadata(address: HostedReadingAddress, value: HostedReadingMet
 function admittedResume(address: HostedReadingAddress, value: HostedReadingResume): HostedReadingResume {
   const metadata = admittedMetadata(address, value);
   if (metadata.availability === 'unavailable') return metadata;
-  if (value.availability === 'available' && value.document.sha256 === address.targetSha256)
-    return { ...metadata, document: value.document };
+  if (value.availability === 'available' && value.document.sha256 === address.targetSha256) {
+    const { encoding, canonicalBytes, sha256, authorId, licence } = value.document;
+    return { ...metadata, document: { encoding, canonicalBytes, sha256, authorId, licence } };
+  }
   return withheldChapter(address);
 }
 
