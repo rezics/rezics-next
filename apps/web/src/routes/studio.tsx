@@ -1,10 +1,15 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button } from '@rezics/ui/shadcn/button';
 import { createFileRoute, Link, useRouterState, type ErrorComponentProps } from '@tanstack/react-router';
 import * as v from 'valibot';
 import { readOwnedHostedBook } from '../studio/hosted-actions';
 import { hostedId } from '../studio/hosted-contract';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
+import { getLocale, localizeHref, type Locale } from '../paraglide/runtime.js';
+import { historicalReaderSource } from '../threads/historical-reader-provenance';
+import { hostedBookAnchor, hostedOwnerBookHref } from '../studio/hosted-inventory';
+import { manuscriptCopy } from '../studio/manuscript-editor-copy';
 import { useSession } from '../session/query';
 import { requireSignedIn } from '../session/guard';
 import { ClosedErrorPage } from '../shell/closed';
@@ -87,7 +92,12 @@ export const Route = createFileRoute('/studio')({
   loader: ({ deps }) =>
     deps.catalogueId
       ? readOwnedHostedBook({
-          data: { catalogueId: deps.catalogueId, expectedViewer: deps.expectedViewer, locale: getLocale() },
+          data: {
+            accountId: deps.expectedViewer?.accountId,
+            catalogueId: deps.catalogueId,
+            expectedViewer: deps.expectedViewer,
+            locale: getLocale(),
+          },
         }).catch(() => null)
       : Promise.resolve(null),
   head: ({ match }) => {
@@ -123,6 +133,79 @@ function visitIdentity(search: StudioSearch) {
     .sort(([a], [b]) => a.localeCompare(b));
 }
 
+// Start a new owner observation only on request. The rejected viewer cannot admit an editor.
+function ReopenBook({
+  accountId,
+  catalogueId,
+  cursor,
+  locale,
+}: {
+  accountId: string;
+  catalogueId: string;
+  cursor: string | undefined;
+  locale: Locale;
+}) {
+  const client = useQueryClient();
+  const request = useRef<AbortController | null>(null);
+  const [state, setState] = useState<'idle' | 'loading' | 'failed' | 'ended'>('idle');
+  useEffect(() => () => request.current?.abort(), [client]);
+
+  async function reopen() {
+    if (request.current) return;
+    const source = historicalReaderSource(client);
+    const origin = source.read();
+    if (!origin.healthy || origin.state !== 'signed-in' || origin.subject !== accountId) {
+      setState('ended');
+      return;
+    }
+    const address = window.location.href;
+    const controller = new AbortController();
+    request.current = controller;
+    setState('loading');
+    const fresh = await readOwnedHostedBook({
+      data: { accountId, catalogueId, locale },
+      signal: controller.signal,
+    }).catch(() => null);
+    request.current = null;
+    if (controller.signal.aborted) return;
+    const now = source.read();
+    if (
+      window.location.href !== address ||
+      !now.healthy ||
+      now.state !== 'signed-in' ||
+      now.subject !== accountId ||
+      now.sourceId !== origin.sourceId ||
+      now.generation !== origin.generation
+    ) {
+      setState('ended');
+      return;
+    }
+    if (
+      !fresh?.ok ||
+      fresh.value.viewer.accountId !== accountId ||
+      !Number.isSafeInteger(fresh.value.viewer.authnEpoch) ||
+      fresh.value.item.catalogueId !== catalogueId ||
+      fresh.value.item.threadId !== null
+    ) {
+      setState('failed');
+      return;
+    }
+    const href = hostedOwnerBookHref(fresh.value.item, fresh.value.viewer);
+    const continuation = cursor ? `&${new URLSearchParams({ cursor })}` : '';
+    window.location.assign(localizeHref(href + continuation, { locale }));
+  }
+
+  if (state === 'ended') return <p role="alert">{m.studio_books_ended({}, { locale })}</p>;
+  return (
+    <div>
+      <Button type="button" disabled={state === 'loading'} onClick={() => void reopen()}>
+        {state === 'loading' ? m.studio_draft_point_loading({}, { locale }) : manuscriptCopy[locale].openBook}
+      </Button>
+      {state === 'failed' ? <p role="alert">{m.studio_workspace_book_unavailable({}, { locale })}</p> : null}
+    </div>
+  );
+}
+
 function StudioRoute() {
   const search = Route.useSearch();
   const book = Route.useLoaderData();
@@ -138,21 +221,50 @@ function StudioRoute() {
           (book?.ok && book.value.viewer.accountId !== session.subject)));
     if (ended || !book || !book.ok) {
       const error = book && !book.ok ? book.error : null;
+      const editorAccount =
+        session.state === 'signed-in' &&
+        session.subject === search.ownerAccount &&
+        !search.append &&
+        !search.points &&
+        !search.prepare &&
+        !search.import &&
+        !search.eraseDocument &&
+        !search.draftCursor
+          ? session.subject
+          : null;
       return (
         <StudioMessage
           message={
             ended
               ? m.studio_books_ended({}, { locale })
-              : (error?.message ?? m.studio_workspace_book_unavailable({}, { locale }))
+              : editorAccount && error?.kind === 'denied'
+                ? m.studio_workspace_open_failed({}, { locale })
+                : (error?.message ?? m.studio_workspace_book_unavailable({}, { locale }))
           }
         >
           <div className="flex flex-wrap gap-x-5">
+            {editorAccount && error?.kind === 'denied' ? (
+              <ReopenBook
+                key={JSON.stringify([editorAccount, locale, visitIdentity(search)])}
+                accountId={editorAccount}
+                catalogueId={search.catalogueId}
+                cursor={search.cursor}
+                locale={locale}
+              />
+            ) : null}
             {!ended && (!book || error?.kind === 'unavailable' || error?.kind === 'stale') ? (
               <Link className="studio-skip min-h-10" to="/studio" search={search} reloadDocument>
                 {m.studio_books_retry({}, { locale })}
               </Link>
             ) : null}
-            <Link className="studio-skip min-h-10" to="/studio" search={{ books: '1' }} reloadDocument>
+            <Link
+              className="studio-skip min-h-10"
+              to="/studio"
+              search={{ books: '1', ...(editorAccount && search.cursor ? { cursor: search.cursor } : {}) }}
+              hash={editorAccount ? hostedBookAnchor(search.catalogueId) : ''}
+              hashScrollIntoView={false}
+              reloadDocument
+            >
               {m.studio_books_reopen({}, { locale })}
             </Link>
           </div>
