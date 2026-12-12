@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { BoundFunctions, queries } from '@testing-library/dom';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -10,6 +9,7 @@ import {
   configuredStaticZonePrivateFake as privateZone,
 } from '../zones/static-fakes';
 import { PageStory, pageReady } from './page';
+import { followZoneHome, followZoneMenu } from './zone-navigation';
 
 const unavailableZone = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e05';
 const sourceClosedZone = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e1e';
@@ -47,12 +47,13 @@ function localizedZonePath(id: string, route = ''): string {
   return `/${getLocale()}/zones/${id}${route ? `/${route}` : ''}`;
 }
 
-async function linkForHref(view: BoundFunctions<typeof queries>, href: string): Promise<HTMLElement> {
-  const links = await view.findAllByRole('link');
-  const link = links.find((candidate: HTMLElement) => candidate.getAttribute('href') === href);
-  if (!link) throw new Error(`The configured Zone navigation omitted ${href}.`);
-  expect(link).toHaveAccessibleName();
-  return link;
+function openByKeyboard(href: string) {
+  return async (link: HTMLElement) => {
+    expect(link).toHaveAttribute('href', href);
+    expect(link).toHaveAccessibleName();
+    link.focus();
+    await userEvent.keyboard('{Enter}');
+  };
 }
 
 async function staticJourneyReady({ canvasElement }: { canvasElement: HTMLElement }) {
@@ -68,13 +69,19 @@ async function staticJourneyReady({ canvasElement }: { canvasElement: HTMLElemen
   await view.findByRole('navigation', { name: m.zone_navigation() });
 
   const guideHref = localizedZonePath(siteHome.zone.id, 'guide');
-  await userEvent.click(await linkForHref(view, guideHref));
+  const exits = within(view.getByRole('navigation', { name: m.rw_zones_exits() }));
+  expect(exits.getByRole('link', { name: m.rw_zones_back() })).toHaveAttribute('href', `/${getLocale()}`);
+  expect(exits.getByRole('link', { name: m.zone_directory_heading() })).toHaveAttribute(
+    'href',
+    `/${getLocale()}/zones`,
+  );
+  await followZoneMenu(canvasElement, 'Guide', openByKeyboard(guideHref));
   await view.findByRole('heading', { level: 1, name: guideTitle });
   await view.findByText(guideCopy);
   await view.findByRole('navigation', { name: m.zone_navigation() });
 
   const homeHref = localizedZonePath(siteHome.zone.id);
-  await userEvent.click(await linkForHref(view, homeHref));
+  await followZoneHome(canvasElement, openByKeyboard(homeHref));
   await view.findByRole('heading', { level: 1, name: homeTitle });
   await view.findByText(homeCopy);
 }
@@ -83,6 +90,7 @@ async function emptyDocumentReady({ canvasElement }: { canvasElement: HTMLElemen
   await pageReady({ canvasElement });
   const view = within(canvasElement);
   expect(canvasElement.querySelector('[data-zone-page]')).not.toBeNull();
+  await expect(await view.findByText(m.rw_zones_empty_page())).toBeVisible();
   expect(view.queryByRole('heading', { name: m.not_found_heading() })).toBeNull();
   expect(view.queryByRole('heading', { name: m.error_heading() })).toBeNull();
 }
@@ -90,7 +98,8 @@ async function emptyDocumentReady({ canvasElement }: { canvasElement: HTMLElemen
 async function unavailableReadReady({ canvasElement }: { canvasElement: HTMLElement }) {
   await pageReady({ canvasElement });
   const view = within(canvasElement);
-  await view.findByRole('heading', { name: m.error_heading() });
+  await view.findByRole('heading', { name: m.zone_unavailable_heading() });
+  expect(view.queryByRole('heading', { name: m.error_heading() })).toBeNull();
   expect(view.queryByRole('heading', { name: m.zone_preparing_heading() })).toBeNull();
   expect(view.queryByRole('navigation', { name: m.zone_navigation() })).toBeNull();
 }

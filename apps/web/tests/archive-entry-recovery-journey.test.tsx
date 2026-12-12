@@ -454,6 +454,11 @@ test('Preflight compares original ordinals and keeps unbound and unsupported row
       reviewCurrent: false,
       state: { review: null },
     });
+    expect([...f.journey.snapshot().reviewOrdinals]).toEqual([0]);
+    const summary = renderToStaticMarkup(<ArchiveEntryRecoveryView journey={f.journey} />);
+    expect(summary).toContain(m.rw_portability_eligible_count({ count: 1, total: 4 }));
+    expect(summary.split(m.rw_portability_preview_only())).toHaveLength(4);
+    expect(summary.split(m.rw_portability_in_review())).toHaveLength(2);
     await f.journey.review();
     expect(JSON.parse(f.calls.find((call) => call.path.endsWith('/review'))!.body)).toEqual({ items: [preserve] });
     expect(f.journey.snapshot().reviewCurrent).toBe(true);

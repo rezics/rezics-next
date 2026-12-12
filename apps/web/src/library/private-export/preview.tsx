@@ -1,3 +1,4 @@
+import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId, useState } from 'react';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -78,21 +79,46 @@ export function ExportRecordPreview({
                   max={total.rows}
                   step={1}
                   value={row}
-                  aria-invalid={row !== '' && !valid}
+                  aria-invalid={!valid}
+                  aria-describedby={valid ? `${rowId}-range` : `${rowId}-range ${rowId}-error`}
                   onChange={(event) => setRow(event.currentTarget.value)}
                 />
               </div>
             )}
           </div>
-          <p role="status" className="text-muted-foreground">
+          <p id={`${rowId}-range`} role="status" className="text-muted-foreground">
             {total.rows === 0
               ? m.library_export_preview_empty()
               : m.library_export_section_total({ rows: total.rows, bytes: total.recordBytes })}
           </p>
+          {total.rows > 1 ? (
+            <div className="flex min-w-0 flex-wrap gap-2">
+              <ExportAction
+                type="button"
+                variant="outline"
+                disabled={busy || !valid || number === 1}
+                onClick={() => setRow(String(number - 1))}
+              >
+                {m.rw_portability_previous_row()}
+              </ExportAction>
+              <ExportAction
+                type="button"
+                variant="outline"
+                disabled={busy || !valid || number === total.rows}
+                onClick={() => setRow(String(number + 1))}
+              >
+                {m.rw_portability_next_row()}
+              </ExportAction>
+            </div>
+          ) : null}
+          {total.rows > 0 && !valid ? (
+            <p role="alert" id={`${rowId}-error`} className="text-destructive">
+              {m.rw_portability_row_range({ total: total.rows })}
+            </p>
+          ) : null}
           {selectableNote && (
             <label className="flex min-h-11 items-center gap-2">
-              <input
-                type="checkbox"
+              <NativeCheckbox
                 checked={selectedNotes.has(index)}
                 disabled={busy}
                 onChange={(event) => {
@@ -131,7 +157,10 @@ export function ExportRecordPreview({
           {record ? (
             <dl className="min-w-0 divide-y divide-border">
               {Object.entries(record).map(([field, value]) => (
-                <div key={field} className="min-w-0 space-y-1 py-2 [overflow-wrap:anywhere]">
+                <div
+                  key={field}
+                  className="grid min-w-0 items-baseline gap-x-4 gap-y-1 py-2 [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+                >
                   <dt className="font-medium">
                     <code>{field}</code>
                   </dt>

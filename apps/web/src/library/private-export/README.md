@@ -54,6 +54,10 @@ explain their independent purposes and retain the existing owner-bound original-
 saving an archive never implies restoration. Export-to-restore links use router navigation so the completed
 original bytes remain in memory; the completed departure message explains that reuse separately from device save.
 
+The completed capture opens a local preview one record at a time. Previous and Next stay within the selected
+section. Changing section resets the row to one and keeps deliberate note selections for this capture. Empty
+sections and invalid row numbers issue no read. Preview and note selection leave the original download intact.
+
 Keyboard activation may orient to the persistent task heading only in its immediate render when the initiating
 control disappears or becomes disabled and focus intent is still current. Pointer, keyboard or focus movement
 revokes that intent. Background stage, notice, busy and page updates announce through one stable polite status

@@ -1,11 +1,11 @@
-import { SubjectTermsEntry } from './subject-terms-entry';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { WorkIdentity, workLink } from './work-identity';
+import { WorkSections, workSectionTarget } from './work-sections';
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { pickText } from '@rezics/composition';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { pageText } from '../pages/data';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { CorrectionIdentityDetails } from './correction-identity-details';
+import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import {
@@ -97,6 +97,19 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
   const href = subject ? subjectHref({ id: subject.id, label: label!.text }, locale).href : '';
   const groups = subject && read ? mangaGroups(read.release, subject.type, locale) : undefined;
   const labels = mangaGroupLabels(locale);
+  const section = useId();
+  const fieldGroups = groups
+    ? (['membership', 'creators', 'publication', 'classification'] as const)
+        .filter((group) => groups[group].length > 0 && (group !== 'classification' || disabled || !ports))
+        .map((group) => ({ group, fields: groups[group], label: labels[group] }))
+    : [];
+  const classifications = classificationRead
+    ? classificationFields(
+        classificationRead.release,
+        classificationRead.public.subject.type,
+        mangaGroups(classificationRead.release, classificationRead.public.subject.type, locale).classification,
+      )
+    : [];
   const authored = useRef(false);
   if (groups?.writing.length) authored.current = true;
   const previousReading = useRef(readingActive);
@@ -219,40 +232,40 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
     <div ref={surface} className="space-y-6">
       {subject && current && groups && (
         <>
-          <header className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] space-y-3">
-            <h2
-              className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] font-sans text-2xl font-semibold"
-              lang={label?.lang ?? undefined}
-            >
-              <a
-                className="underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                href={href}
-              >
-                {label?.text || m.subject_value_unlabelled({}, o)}
-              </a>
-            </h2>
-            <p
-              className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
-              lang={pickText(read!.release.types[subject.type]?.labels ?? {}, locale).lang ?? undefined}
-            >
-              {pickText(read!.release.types[subject.type]?.labels ?? {}, locale).text || m.guide_missing({}, o)}
-            </p>
-            <p className="text-sm font-medium">{m.specialist_identity_scope({}, o)}</p>
-            <div className="flex min-w-0 flex-wrap gap-3 [&>a]:h-auto [&>a]:min-h-7 [&>a]:max-w-full [&>a]:whitespace-normal [&>a]:break-words [&>a]:[overflow-wrap:anywhere]">
-              <SubjectTermsEntry
-                id={subject.id}
-                label={label?.text ?? ''}
-                locale={locale}
-                className={buttonVariants({ variant: 'outline' })}
-              />
-              <a className={buttonVariants({ variant: 'outline' })} href={href}>
-                {m.candidate_view_public({}, o)}
-              </a>
-              <DefinitionGuideLink locale={locale} address={{ type: subject.type }} />
-            </div>
-            <CorrectionIdentityDetails subject={subject} locale={locale} />
-          </header>
-          <p className="text-muted-foreground">{m.facts_separate_results({}, o)}</p>
+          <WorkIdentity
+            subject={subject}
+            release={current.release}
+            locale={locale}
+            href={href}
+            name={m.manga_edit({}, o)}
+            help={
+              <>
+                <p>{m.manga_intro({}, o)}</p>
+                <p>{m.manga_grain_help({}, o)}</p>
+              </>
+            }
+          >
+            <a className={workLink} href={href}>
+              {m.candidate_view_public({}, o)}
+            </a>
+            <DefinitionGuideLink locale={locale} address={{ type: subject.type }} />
+          </WorkIdentity>
+          <WorkSections
+            title={m.manga_edit({}, o)}
+            locale={locale}
+            sections={[
+              ...fieldGroups.map(({ group, label }) => ({
+                id: section + '-' + group,
+                label,
+              })),
+              ...(!disabled && ports && classifications.length
+                ? [{ id: section + '-classification', label: labels.classification }]
+                : []),
+              ...(ports ? [{ id: section + '-relations', label: m.relation_title({}, o) }] : []),
+              ...(ports && groups.writing.length ? [{ id: section + '-writing', label: labels.writing }] : []),
+            ]}
+          />
+          <p className="max-w-prose text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
           {!!excluded.length && <EditorFailure reason="stale" locale={locale} />}
           {excluded.map((draft) => (
             <ExcludedFact
@@ -265,78 +278,79 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
               onDiscard={discard}
             />
           ))}
-          {Object.entries(groups)
-            .filter(
-              ([group, fields]) =>
-                group !== 'writing' && fields.length && (group !== 'classification' || disabled || !ports),
-            )
-            .map(([group, fields]) => (
-              <section className="min-w-0 space-y-4 [overflow-wrap:anywhere]" key={group}>
-                <ContentItemHeading level={2} className="font-sans text-xl font-semibold">
-                  {labels[group as keyof typeof labels]}
-                </ContentItemHeading>
-                {group === 'membership' && <p className="text-sm text-muted-foreground">{m.manga_order_help({}, o)}</p>}
-                {fields.map((property) =>
-                  correctionProperty(current.release, subject.type, property) ? (
-                    <FactField
-                      key={property}
-                      property={property}
-                      read={current}
-                      locale={locale}
-                      href={href}
-                      busy={busy || disabled || !ports}
-                      canStage={drafts.length < factLimit}
-                      draft={drafts.find((draft) => draft.property === property)}
-                      onDiscard={discard}
-                      onChange={change}
-                      onReview={(address) => active() && setReviewing(address)}
-                      onStage={(source) => {
-                        if (!active()) return;
-                        const next = stageFact(current, property, source);
-                        if (next)
-                          draftLabels.current.set(
-                            property,
-                            pageText(current.release.properties[property]!.labels, locale),
-                          );
-                        if (next)
-                          active() &&
-                            setDrafts((previous) => (previous.length < factLimit ? [...previous, next] : previous));
-                      }}
-                    />
-                  ) : (
-                    <section key={property} className="min-w-0 [overflow-wrap:anywhere]">
-                      <ContentItemFrame
-                        as="div"
-                        className="min-w-0 space-y-3 rounded-xl bg-card p-4 sm:p-5 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:whitespace-normal [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
+          {fieldGroups.map(({ group, fields, label }) => (
+            <section className="min-w-0 space-y-4 [overflow-wrap:anywhere]" key={group}>
+              <ContentItemHeading
+                level={2}
+                id={section + '-' + group}
+                tabIndex={-1}
+                className={`${workSectionTarget} border-b border-border pb-2 font-sans text-xl font-semibold`}
+              >
+                {label}
+              </ContentItemHeading>
+              {group === 'membership' && <p className="text-sm text-muted-foreground">{m.manga_order_help({}, o)}</p>}
+              {fields.map((property) =>
+                correctionProperty(current.release, subject.type, property) ? (
+                  <FactField
+                    key={property}
+                    property={property}
+                    read={current}
+                    locale={locale}
+                    href={href}
+                    busy={busy || disabled || !ports}
+                    canStage={drafts.length < factLimit}
+                    draft={drafts.find((draft) => draft.property === property)}
+                    onDiscard={discard}
+                    onChange={change}
+                    onReview={(address) => active() && setReviewing(address)}
+                    onStage={(source) => {
+                      if (!active()) return;
+                      const next = stageFact(current, property, source);
+                      if (next)
+                        draftLabels.current.set(
+                          property,
+                          pageText(current.release.properties[property]!.labels, locale),
+                        );
+                      if (next)
+                        active() &&
+                          setDrafts((previous) => (previous.length < factLimit ? [...previous, next] : previous));
+                    }}
+                  />
+                ) : (
+                  <section key={property} className="min-w-0 [overflow-wrap:anywhere]">
+                    <ContentItemFrame
+                      as="div"
+                      className="grid min-w-0 items-start gap-2 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-6 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:whitespace-normal [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
+                    >
+                      <ContentItemHeading
+                        level={3}
+                        className="min-w-0 whitespace-normal text-lg font-semibold"
+                        lang={pickText(current.release.properties[property]!.labels, locale).lang ?? undefined}
                       >
-                        <ContentItemHeading
-                          level={3}
-                          className="min-w-0 whitespace-normal text-lg font-semibold"
-                          lang={pickText(current.release.properties[property]!.labels, locale).lang ?? undefined}
-                        >
-                          {pickText(current.release.properties[property]!.labels, locale).text}
-                        </ContentItemHeading>
-                        <SelectedFacts property={property} read={current} locale={locale} />
-                      </ContentItemFrame>
-                    </section>
-                  ),
-                )}
-              </section>
-            ))}
+                        {pickText(current.release.properties[property]!.labels, locale).text}
+                      </ContentItemHeading>
+                      <SelectedFacts property={property} read={current} locale={locale} />
+                    </ContentItemFrame>
+                  </section>
+                ),
+              )}
+            </section>
+          ))}
         </>
       )}
       {!disabled && ports && classificationRead && (
         <ClassificationRecovery
           title={
-            <ContentItemHeading level={2} className="font-sans text-xl font-semibold">
+            <ContentItemHeading
+              level={2}
+              id={section + '-classification'}
+              tabIndex={-1}
+              className={`${workSectionTarget} border-b border-border pb-2 font-sans text-xl font-semibold`}
+            >
               {labels.classification}
             </ContentItemHeading>
           }
-          properties={classificationFields(
-            classificationRead.release,
-            classificationRead.public.subject.type,
-            mangaGroups(classificationRead.release, classificationRead.public.subject.type, locale).classification,
-          )}
+          properties={classifications}
           read={classificationRead}
           locale={locale}
           search={search}
@@ -380,7 +394,13 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
           <section className="space-y-4">
             {subject && (
               <>
-                <h2 className="font-sans text-xl font-semibold">{m.relation_title({}, o)}</h2>
+                <h2
+                  tabIndex={-1}
+                  id={section + '-relations'}
+                  className={`${workSectionTarget} border-t border-border pt-5 font-sans text-xl font-semibold`}
+                >
+                  {m.relation_title({}, o)}
+                </h2>
                 <p className="text-muted-foreground">{m.manga_relation_help({}, o)}</p>
               </>
             )}
@@ -389,7 +409,13 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
           {authored.current && (
             <section className="space-y-4">
               {subject && !!groups?.writing.length && (
-                <h2 className="font-sans text-xl font-semibold">{m.authored_title({}, o)}</h2>
+                <h2
+                  tabIndex={-1}
+                  id={section + '-writing'}
+                  className={`${workSectionTarget} border-t border-border pt-5 font-sans text-xl font-semibold`}
+                >
+                  {m.authored_title({}, o)}
+                </h2>
               )}
               {ports.authored}
             </section>

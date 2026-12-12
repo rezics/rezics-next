@@ -1,10 +1,15 @@
-import { chooseSelectValue, expectSelectValue } from './select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { DefinitionGuide, DefinitionGuideContent } from '../features/catalogue/definition-guide-view';
 import { definitionGuideFixture, type GuideScenario } from '../kernel/fake/definition-guide';
-import { definitionText, type GuideRelease } from '../features/catalogue/definition-guide';
+import {
+  definitionText,
+  definitionGuideHref,
+  fetchGuideRelease,
+  readGuide,
+  type GuideRelease,
+} from '../features/catalogue/definition-guide';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { AppShell } from '../shell/shell';
@@ -15,7 +20,10 @@ function GuideStory({ scenario = 'active' }: { scenario?: GuideScenario }) {
   const locale = getLocale();
   const fixture = useMemo(() => definitionGuideFixture(scenario), [scenario, locale]);
   return (
-    <PatternStory path="/catalogue/definitions" visitor="Signed Out">
+    <PatternStory
+      path={definitionGuideHref(locale, { ...fixture.address, returnTo: `/${locale}/catalogue/new` })}
+      visitor="Signed Out"
+    >
       <AppShell>
         <DefinitionGuide
           key={`${scenario}:${locale}`}
@@ -50,10 +58,17 @@ type Story = StoryObj<typeof meta>;
 export const ActiveType: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const picker = await canvas.findByRole('combobox', { name: m.catalogue_create_type() });
-    await chooseSelectValue(picker, 'schema:Recipe');
+    const prefix = await canvas.findByRole('textbox', { name: m.guide_prefix_label() });
+    const label = definitionText(definitions.release.types['schema:Recipe'].labels, getLocale()).text;
+    await userEvent.type(prefix, label);
+    await userEvent.keyboard('{Enter}');
+    const recipe = await canvas.findByRole('button', { name: /schema:Recipe/ });
+    recipe.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(recipe).toHaveAttribute('aria-current', 'true');
+    await expect(canvas.getByRole('textbox', { name: m.guide_exact_id_label() })).toHaveValue('schema:Recipe');
     const name = definitionText(definitions.release.properties['schema:cookTime'].labels, getLocale()).text;
-    const field = await canvas.findByRole('link', { name });
+    const field = await canvas.findByRole('link', { name: (accessible: string) => accessible.startsWith(name) });
     expect(field.getAttribute('href')).toContain('property=schema%3AcookTime');
     expect(canvas.getByRole('link', { name: m.guide_back() })).toHaveAttribute('href', `/${getLocale()}/catalogue/new`);
   },
@@ -83,7 +98,7 @@ export const UnavailableRetry: Story = {
     docs: {
       description: {
         story:
-          'UNRUN: actual read-only guide recovery and navigation at 390px measure Back, Retry, the native type picker, release disclosure and field links, including rendered label and page containment. Existing recovery behavior is retained. Browser, native and visual verification are deferred.',
+          'UNRUN: actual read-only guide recovery and navigation at 390px measure Back, Retry, the exact Type lookup, release disclosure and field links, including rendered label and page containment. Existing recovery behavior is retained. Browser, native and visual verification are deferred.',
       },
     },
   },
@@ -124,7 +139,7 @@ export const UnavailableRetry: Story = {
     };
     await phoneGeometry();
     await userEvent.click(canvas.getByRole('button', { name: m.guide_retry() }));
-    expect(await canvas.findByRole('combobox', { name: m.catalogue_create_type() })).toBeVisible();
+    expect(await canvas.findByText(m.guide_active())).toBeVisible();
     await expect(canvas.queryByRole('alert')).not.toBeInTheDocument();
     await phoneGeometry();
     const releaseSummary = canvas.getByText(m.guide_active()).closest('summary')!;
@@ -135,9 +150,11 @@ export const UnavailableRetry: Story = {
     await phoneGeometry();
     await userEvent.click(releaseSummary);
     await expect(releaseSummary.parentElement).not.toHaveAttribute('open');
-    await chooseSelectValue(canvas.getByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Recipe');
+    const exact = canvas.getByRole('textbox', { name: m.guide_exact_id_label() });
+    await userEvent.clear(exact);
+    await userEvent.type(exact, 'schema:Recipe{Enter}');
     const name = definitionText(definitions.release.properties['schema:cookTime'].labels, getLocale()).text;
-    const field = await canvas.findByRole('link', { name });
+    const field = await canvas.findByRole('link', { name: (accessible: string) => accessible.startsWith(name) });
     await expect(field).toHaveAttribute(
       'href',
       `/${getLocale()}/catalogue/definitions?type=schema%3ARecipe&property=schema%3AcookTime&returnTo=${encodeURIComponent(`/${getLocale()}/catalogue/new`)}`,
@@ -171,30 +188,41 @@ export const IndependentGuides: Story = {
     docs: {
       description: {
         story:
-          'UNRUN: two actual same-address guides share the ordinary read query while retaining independent shared Select values and label associations. Uses the recorded active release through the existing fixture transport.',
+          'UNRUN: two actual same-address guides share the ordinary read query while retaining independent Type ID inputs and label associations. Uses the recorded active release through the existing fixture transport.',
       },
     },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const pickers = await canvas.findAllByRole('combobox', { name: m.catalogue_create_type() });
+    const pickers = await canvas.findAllByRole('textbox', { name: m.guide_exact_id_label() });
     await expect(pickers).toHaveLength(2);
     await expect(pickers[0]!.id).not.toBe(pickers[1]!.id);
-    const labels = canvas.getAllByText(m.catalogue_create_type(), { selector: 'label' });
+    const labels = canvas.getAllByText(m.guide_exact_id_label(), { selector: 'label' });
     for (const [index, label] of labels.entries()) {
-      await expect((label as HTMLLabelElement).control).toBe(pickers[index]);
+      await expect(label).toHaveAttribute('for', pickers[index]!.id);
       await userEvent.click(label);
       await expect(pickers[index]).toHaveFocus();
     }
-    await chooseSelectValue(pickers[1]!, 'schema:Recipe');
-    await expectSelectValue(pickers[0]!, 'schema:Book');
-    await expectSelectValue(pickers[1]!, 'schema:Recipe');
+    await userEvent.clear(pickers[1]!);
+    await userEvent.type(pickers[1]!, 'schema:Recipe{Enter}');
+    await expect(pickers[0]!).toHaveValue('schema:Book');
+    await expect(pickers[1]!).toHaveValue('schema:Recipe');
     const guides = canvas.getAllByRole('article');
     const locale = getLocale();
     const book = definitionText(definitions.release.types['schema:Book'].labels, locale).text!;
     const recipe = definitionText(definitions.release.types['schema:Recipe'].labels, locale).text!;
-    await expect(within(guides[0]!).getByRole('heading', { level: 2, name: book })).toBeVisible();
-    await expect(within(guides[1]!).getByRole('heading', { level: 2, name: recipe })).toBeVisible();
+    await expect(
+      await within(guides[0]!).findByRole('heading', {
+        level: 2,
+        name: (accessible: string) => accessible.startsWith(book),
+      }),
+    ).toBeVisible();
+    await expect(
+      await within(guides[1]!).findByRole('heading', {
+        level: 2,
+        name: (accessible: string) => accessible.startsWith(recipe),
+      }),
+    ).toBeVisible();
   },
 };
 
@@ -212,6 +240,7 @@ function LongGuideStory() {
     }
     return copy;
   }, [locale]);
+  const { transport } = useMemo(() => definitionGuideFixture(), [locale]);
   const type = release.types['schema:Book']!;
   const summary = definitionText(type.labels, locale);
   const description = definitionText(type.descriptions, locale);
@@ -231,8 +260,15 @@ function LongGuideStory() {
     <PatternStory path="/catalogue/definitions" visitor="Signed Out">
       <AppShell>
         <div className="flex min-w-0 flex-col gap-12">
-          <DefinitionGuideContent locale={locale} address={{ type: 'schema:Book' }} read={read} retry={() => {}} />
           <DefinitionGuideContent
+            transport={transport}
+            locale={locale}
+            address={{ type: 'schema:Book' }}
+            read={read}
+            retry={() => {}}
+          />
+          <DefinitionGuideContent
+            transport={transport}
             locale={locale}
             address={{ type: 'schema:Book', property: 'schema:author' }}
             read={read}
@@ -321,5 +357,51 @@ export const LongNamesAndKeyboard: Story = {
     await geometry();
     await userEvent.tab();
     await expect(fieldGuide.getByRole('link', { name: m.guide_fields() })).toHaveFocus();
+  },
+};
+
+function ComparisonStory() {
+  const locale = getLocale();
+  const fixture = useMemo(() => definitionGuideFixture('pinned'), [locale]);
+  const address = {
+    ...fixture.address,
+    type: 'schema:Book',
+    property: 'rezics:representativeEdition',
+    compare: 'current' as const,
+    returnTo: `/${locale}/catalogue/new`,
+  };
+  return (
+    <PatternStory path={definitionGuideHref(locale, address)} visitor="Signed Out">
+      <AppShell>
+        <DefinitionGuide
+          locale={locale}
+          address={address}
+          transport={{
+            ...fixture.transport,
+            read: () =>
+              readGuide(
+                address,
+                (digest) => fetchGuideRelease(fixture.client, digest),
+                () => fixture.transport.directory(locale, ''),
+                (type) => fixture.transport.exact(locale, type),
+                async () => definitions.digest,
+              ),
+          }}
+        />
+      </AppShell>
+    </PatternStory>
+  );
+}
+export const PinnedComparison: Story = {
+  render: () => <ComparisonStory />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('heading', { name: m.guide_pinned_definition() })).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: m.guide_current_definition() })).toBeVisible();
+    await expect(canvas.getAllByText(m.guide_changed()).length).toBeGreaterThan(0);
+    const close = canvas.getByRole('link', { name: m.guide_close_compare() });
+    await expect(close.getAttribute('href')).toContain('property=rezics%3ArepresentativeEdition');
+    await expect(close.getAttribute('href')).not.toContain('compare=');
+    await expect(close.getAttribute('href')).toContain(encodeURIComponent('/' + getLocale() + '/catalogue/new'));
   },
 };

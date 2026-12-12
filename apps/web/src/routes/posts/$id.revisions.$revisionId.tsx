@@ -57,7 +57,7 @@ function ExactRevisionPending() {
     <ExactRevisionView
       identity={{ postId: params.id, revisionId: params.revisionId }}
       page={{ state: 'loading' }}
-      {...(returnTarget ? { historyReturn: returnTarget } : {})}
+      {...(historyReturn ? { historyReturn: returnTarget ?? null } : {})}
     />
   );
 }
