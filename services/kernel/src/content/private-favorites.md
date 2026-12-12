@@ -57,7 +57,15 @@ Content owns `GET /v1/contentFavorites`, its bounded `/states` action-state read
 resource and `PATCH` and `DELETE` over an entry ID. Each owner has one entry per discussion or exact post.
 Duplicate saves return the existing ID and preserve its note and rank. Removing an already absent entry has
 the same response as removing an existing one. Mutations use the native command receipt scoped to the account.
-Receipts and outbox events carry no source identity or note. Manual ordering starts with newest saves first.
+Receipts and outbox events carry no source identity or note.
+
+A note edit includes both `note` and `expectedNote`. Either can be null. A move alone omits both. For a new
+command, Content compares the previously observed value under the owner's write lock before editing the note
+or changing its position. A mismatch returns `409 conflict` without disclosing the stored value or applying
+either change. The reader must reload the entry before deciding whether to replace the note. A retry of an
+already confirmed command uses its original receipt even if another device has since changed the note.
+
+Manual ordering starts with newest saves first.
 Moving one entry updates only its rank, while date sorts continue to follow its save time. Cursor scope includes
 the current owner and sort. Stable entry IDs break ties, and a page resolves only its bounded selected records.
 

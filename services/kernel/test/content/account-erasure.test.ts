@@ -611,8 +611,8 @@ test('Content erasure purges the deleted account’s private favorite and leaves
   const target = { threadId: thread.id };
   const saved = await call<{ id: string }>(person, 'PUT', `${path}/target`, target);
   const kept = await call<{ id: string }>(survivor, 'PUT', `${path}/target`, target);
-  await call(person, 'PATCH', `${path}/${saved.id}`, { note: 'Private note to erase' });
-  await call(survivor, 'PATCH', `${path}/${kept.id}`, { note: 'Private note to retain' });
+  await call(person, 'PATCH', `${path}/${saved.id}`, { note: 'Private note to erase', expectedNote: null });
+  await call(survivor, 'PATCH', `${path}/${kept.id}`, { note: 'Private note to retain', expectedNote: null });
 
   const ownedRows = async (owner: Person) =>
     (
