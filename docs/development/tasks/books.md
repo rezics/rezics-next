@@ -7,10 +7,12 @@ configurations usable. The [private owner case](../continuous-improvement.md#bd-
 on `9907c8ea50720` matched two native lists in the browser. A shared keyword returned two Books. Adding
 the genre returned one. The owner opened that Book, returned to its focused row, reloaded and cleared the filters.
 
-The next observation belongs to an independently admitted visitor. Start with a visitor-readable configuration
-in an isolated fixture. Open a filtered work and withdraw it before returning. The list must drop that work and
-its shortcut under current access, keep the remaining permitted selection and provide a useful focus target.
-Recheck the original direct link and continuation. Keep public source admission unchanged.
+An independently admitted visitor reached the filtered work on `5484afd95b7f3`. After withdrawal the
+Zone Subject read returned 404 and the rank dropped that work. The [filtered reread](../continuous-improvement.md#bd--browse-and-return-in-books--p1)
+stopped at the opening population check. Search and Semantic own fresh coverage for the remaining Books.
+Then verify that the visitor's return omits the work and its genre shortcut, keeps the shared keyword,
+focuses the section and refuses stale evidence on the original link and continuation. Keep public source
+admission unchanged.
 
 | Owner and write boundary | Prerequisite and smallest decisive observation |
 | --- | --- |
