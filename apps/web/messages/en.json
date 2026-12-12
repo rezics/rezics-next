@@ -14871,6 +14871,7 @@
   "thread_inspection_unknown": "The result of that action is unknown. This view cannot retry or change it. Use the existing recovery options.",
   "thread_inspection_unmeasured": "Size not measured for this revision. Inspect writing to measure it.",
   "thread_inspection_unnamed_block": "{kind} {number}",
+  "thread_inspection_unused_footnote": "Footnote {label} has no references. Readers won’t see it.",
   "thread_inspection_upload": "{count} uploads are unfinished. Continue them in the editor.",
   "thread_media_check_again": "Check again",
   "thread_media_choose_again": "Remove this upload and choose a file again to start a new upload.",

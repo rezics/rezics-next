@@ -14871,6 +14871,7 @@
   "thread_inspection_unknown": "Se desconoce el resultado de esa acción. Esta vista no puede reintentarla ni cambiarla. Usa las opciones de recuperación existentes.",
   "thread_inspection_unmeasured": "El tamaño de esta revisión no está medido. Revisa el escrito para medirlo.",
   "thread_inspection_unnamed_block": "{kind} {number}",
+  "thread_inspection_unused_footnote": "La nota al pie {label} no tiene referencias y no se mostrará a los lectores.",
   "thread_inspection_upload": "Hay {count} cargas sin terminar. Continúalas en el editor.",
   "thread_media_check_again": "Comprobar de nuevo",
   "thread_media_choose_again": "Elimina esta carga y elige de nuevo el archivo para iniciar una carga nueva.",

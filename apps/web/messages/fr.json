@@ -14871,6 +14871,7 @@
   "thread_inspection_unknown": "Le résultat de cette action est inconnu. Cette vue ne peut pas la réessayer ni la modifier. Utilisez les options de récupération existantes.",
   "thread_inspection_unmeasured": "La taille n’a pas été mesurée pour cette révision. Inspectez le texte pour la mesurer.",
   "thread_inspection_unnamed_block": "{kind} {number}",
+  "thread_inspection_unused_footnote": "Aucun renvoi ne mène à la note {label}. Elle ne sera pas visible à la lecture.",
   "thread_inspection_upload": "{count} téléversements sont inachevés. Continuez-les dans l’éditeur.",
   "thread_media_check_again": "Vérifier à nouveau",
   "thread_media_choose_again": "Supprimez ce téléversement et choisissez à nouveau le fichier pour en lancer un nouveau.",

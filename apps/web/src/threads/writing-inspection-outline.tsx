@@ -55,6 +55,8 @@ function issueText(issue: InspectionIssue): string {
       return m.thread_inspection_image_size();
     case 'upload':
       return m.thread_inspection_upload({ count: issue.count ?? 0 });
+    case 'unused-footnote':
+      return m.thread_inspection_unused_footnote({ label: issue.detail ?? '' });
     case 'attachment':
       return m.thread_inspection_attachment();
     case 'refusal':
@@ -134,7 +136,9 @@ export function WritingInspectionOutline({
                     className={inspectionActionClass}
                     onClick={() =>
                       inspection.repair(
-                        issue.kind === 'attachment' || issue.kind === 'images' ? issue.id : undefined,
+                        issue.kind === 'attachment' || issue.kind === 'images' || issue.kind === 'unused-footnote'
+                          ? issue.id
+                          : undefined,
                         issue.kind.startsWith('title-'),
                         token,
                       )

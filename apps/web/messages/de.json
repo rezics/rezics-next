@@ -14871,6 +14871,7 @@
   "thread_inspection_unknown": "Das Ergebnis dieser Aktion ist unbekannt. Diese Ansicht kann sie nicht wiederholen oder ändern. Nutzen Sie die vorhandenen Wiederherstellungsoptionen.",
   "thread_inspection_unmeasured": "Diese Fassung ist nicht vermessen. Zum Messen Text prüfen.",
   "thread_inspection_unnamed_block": "{kind} {number}",
+  "thread_inspection_unused_footnote": "Fußnote {label} hat keinen Verweis und wird beim Lesen nicht angezeigt.",
   "thread_inspection_upload": "{count} Uploads sind nicht abgeschlossen. Setzen Sie sie im Editor fort.",
   "thread_media_check_again": "Erneut prüfen",
   "thread_media_choose_again": "Entferne diesen Upload und wähle erneut eine Datei aus, um einen neuen Upload zu starten.",

@@ -14871,6 +14871,7 @@
   "thread_inspection_unknown": "그 작업의 결과를 알 수 없습니다. 이 화면에서는 다시 시도하거나 바꿀 수 없습니다. 기존 복구 옵션을 사용하세요.",
   "thread_inspection_unmeasured": "이 버전은 측정 전입니다. 글 점검으로 측정하세요.",
   "thread_inspection_unnamed_block": "{kind} {number}",
+  "thread_inspection_unused_footnote": "본문에서 참조하지 않은 각주 {label}은 독자에게 표시되지 않습니다.",
   "thread_inspection_upload": "끝나지 않은 업로드가 {count}개 있습니다. 편집기에서 이어서 진행하세요.",
   "thread_media_check_again": "다시 확인",
   "thread_media_choose_again": "이 업로드를 제거하고 파일을 다시 선택해 새 업로드를 시작하세요.",

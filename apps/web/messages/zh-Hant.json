@@ -14871,6 +14871,7 @@
   "thread_inspection_unknown": "該操作的結果不明。此檢視無法重試或變更它。請使用既有的復原選項。",
   "thread_inspection_unmeasured": "此版本尚未計算大小。選擇檢查文章以計算。",
   "thread_inspection_unnamed_block": "{kind} {number}",
+  "thread_inspection_unused_footnote": "內文未引用註腳 {label}，讀者將看不到這則註腳。",
   "thread_inspection_upload": "有 {count} 個上傳尚未完成。請在編輯器中繼續。",
   "thread_media_check_again": "再次檢查",
   "thread_media_choose_again": "移除此上傳項目並重新選取檔案，以開始新的上傳。",

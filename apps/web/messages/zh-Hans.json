@@ -14871,6 +14871,7 @@
   "thread_inspection_unknown": "该操作的结果未知。此视图无法重试或更改它。请使用现有的恢复选项。",
   "thread_inspection_unmeasured": "此修订尚未测量大小。请检查文章以进行测量。",
   "thread_inspection_unnamed_block": "{kind} {number}",
+  "thread_inspection_unused_footnote": "正文中没有引用脚注 {label}，读者将看不到这条脚注。",
   "thread_inspection_upload": "有 {count} 个上传尚未完成。请在编辑器中继续。",
   "thread_media_check_again": "再次检查",
   "thread_media_choose_again": "移除此上传内容并重新选择文件，以开始新的上传。",
