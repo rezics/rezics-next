@@ -3,6 +3,8 @@ import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
 import type { DocumentMentions } from '@rezics/editor/reader';
 import type { MentionAccount } from '@rezics/editor';
 
+type MentionMatch = MentionAccount & { organization?: boolean; automated?: boolean };
+
 const handlePattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 /** One exact public handle read. The source's caller owns debounce and cancellation. */
@@ -10,7 +12,7 @@ export async function lookupAccountMention(
   client: KernelClient,
   handle: string,
   signal: AbortSignal,
-): Promise<MentionAccount | null> {
+): Promise<MentionMatch | null> {
   if (!handlePattern.test(handle) || signal.aborted) return null;
   const result = await client.accounts.get({ query: { handle }, fetch: { signal } });
   if (signal.aborted || result.error || !result.data) return null;
@@ -19,7 +21,7 @@ export async function lookupAccountMention(
 
 type PublicAccounts = NonNullable<Awaited<ReturnType<KernelClient['accounts']['get']>>['data']>['accounts'];
 
-export function selectExactAccount(accounts: PublicAccounts, handle: string): MentionAccount | null {
+export function selectExactAccount(accounts: PublicAccounts, handle: string): MentionMatch | null {
   const account = accounts.find(
     (account) =>
       'handle' in account &&
@@ -27,9 +29,14 @@ export function selectExactAccount(accounts: PublicAccounts, handle: string): Me
       account.handle !== null &&
       account.handle.toLowerCase() === handle.toLowerCase(),
   );
-  return account && 'handle' in account && account.handle
-    ? { accountId: account.id, handle: account.handle, ...(account.displayName ? { name: account.displayName } : {}) }
-    : null;
+  if (!account || !('handle' in account) || !account.handle) return null;
+  return {
+    accountId: account.id,
+    handle: account.handle,
+    ...(account.displayName ? { name: account.displayName } : {}),
+    ...(account.kind === 'organization' ? { organization: true } : {}),
+    ...(account.automated === true ? { automated: true } : {}),
+  };
 }
 
 /** Collect the first 100 distinct account ids in document order and resolve them in one optional public read. */
