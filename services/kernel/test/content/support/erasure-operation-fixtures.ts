@@ -25,10 +25,11 @@ import { validateContentDocument } from '../../../src/content/document.ts';
 import readPost from '../../../src/content/read-post.sql';
 import readThread from '../../../src/content/read-thread.sql';
 import { createKernel } from '../../../src/http/kernel.ts';
-import { GLOBAL_CONTEXT, bootstrapRelease } from '../../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import { testReceiptKeysEnv } from '../../support/receipt-keys.ts';
 import { createNativeContentSystem, type NativeContentSystem } from './native-system.ts';
+import { provisionNativeDiscussionPlace } from './native-board-host.ts';
 
 const phaseLog = fileURLToPath(new URL('../../../../../.temp/erasure-phases.log', import.meta.url));
 mkdirSync(dirname(phaseLog), { recursive: true });
@@ -278,7 +279,7 @@ export async function createFixtureResources(
     await bootstrapRelease(pool, bundledRelease);
     cursor = phase('semantic-release', cursor);
 
-    // Ordinary API credentials install grants needed to construct a public board.
+    // Use ordinary API credentials to prepare a public discussion.
     // The temporary management grants are revoked before the fixture is returned.
     await grant(resources, 'governance', {
       resource: PLATFORM_RESOURCE,
@@ -661,59 +662,17 @@ export async function buildBoardAndThreads(
   const { system } = resources;
   const otherId = resources.accountIds.unrelated;
   const authorId = resources.accountIds.author;
-  const { realm } = await setupRequest<{ realm: { realmId: string; headRevisionId: string } }>(
-    resources,
-    'unrelated',
-    'POST',
-    '/v1/realms',
+  const creator = resources.bearer('unrelated');
+  if (!creator) throw new Error('Missing discussion creator');
+  const place = await provisionNativeDiscussionPlace(
+    resources.kernel,
+    resources.pool,
+    { bearer: creator },
     {
-
-      title: 'Erasure fixture realm',
-      summary: '',
-      visibility: 'public',
-      contextId: GLOBAL_CONTEXT,
+      label: 'Erasure fixture',
     },
   );
-  const { subject: scheme } = await setupRequest<{ subject: { id: string } }>(
-    resources,
-    'unrelated',
-    'POST',
-    '/v1/subjects',
-    {
-      type: 'skos:ConceptScheme',
-      labels: { en: 'Erasure fixture scheme' },
-    },
-  );
-  const { subject: concept } = await setupRequest<{ subject: { id: string } }>(
-    resources,
-    'unrelated',
-    'POST',
-    '/v1/subjects',
-    {
-      type: 'skos:Concept',
-      labels: { en: 'Erasure fixture board' },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-      },
-    },
-  );
-  await setupRequest(
-    resources,
-    'unrelated',
-    'PUT',
-    `/v1/realms/${realm.realmId}/boardScheme`,
-    { schemeId: scheme.id },
-    200,
-    randomUUID(),
-    { 'if-match': JSON.stringify(realm.headRevisionId) },
-  );
-  const { board } = await setupRequest<{ board: { id: string } }>(
-    resources,
-    'unrelated',
-    'POST',
-    `/v1/realms/${realm.realmId}/audiences`,
-    { conceptId: concept.id, title: 'Erasure fixture board', visibility: 'published' },
-  );
+  // Public replies keep the author outside Realm membership until an authority scenario explicitly joins.
 
   let targetKey = randomUUID();
   while (
@@ -734,7 +693,7 @@ export async function buildBoardAndThreads(
       body: fromPlainText('Unrelated opening post'),
       licence: 'CC0-1.0',
       subjectIds: [],
-      boardId: board.id,
+      placeId: place.realmId,
       visibility: 'published',
     },
     201,
@@ -750,7 +709,7 @@ export async function buildBoardAndThreads(
     actions: ['post:create'],
   };
   await grant(resources, 'governance', authorPostCreate);
-  let cursor = phase('board', started);
+  let cursor = phase('discussion', started);
 
   const targeted: TargetedPost[] = new Array(posts);
   // Two real replies prove publish, edit and the creation grants. The partition
@@ -797,8 +756,8 @@ export async function buildBoardAndThreads(
       route,
       threadId,
       parentId: firstPostId,
-      boardId: board.id,
-      placeId: realm.realmId,
+      boardId: place.policyId,
+      placeId: place.realmId,
       authorId,
       marker,
       revisions,
@@ -848,7 +807,7 @@ export async function buildBoardAndThreads(
       body: fromPlainText('Other partition sentinel body'),
       licence: 'CC0-1.0',
       subjectIds: [],
-      boardId: board.id,
+      placeId: place.realmId,
       visibility: 'published',
     },
     201,
@@ -856,7 +815,8 @@ export async function buildBoardAndThreads(
   );
 
   return {
-    board: board.id,
+    realmId: place.realmId,
+    board: place.policyId,
     thread: threadId,
     firstPost: firstPostId,
     sentinelThread: sentinel.thread.id,

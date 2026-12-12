@@ -168,8 +168,8 @@ Exact setup prerequisites are working native Auth/Access/default kernel, the bun
 release, Collections opening and the two requested personal-family openings returning 200 through the actual
 governor, Content's installed Global active-account reaction standing, and the shared named-persona Realm setup admitting Alice's ordinary creation requests. The thread/post case creates a real community
 Context as editor and uses that Context ID in the Realm request; it does not substitute Global Context or widen
-the setup grant. Actual Realm, board-scheme selection, board, thread and first-post commands must succeed for
-the discussion control. SQL inspection must operate read-only on that fixture's owned database. A setup 403,
+the setup grant. Realm creation must install the discussion policy. The discussion control then requires
+successful native thread and first-post creation. SQL inspection must operate read-only on that fixture's owned database. A setup 403,
 `platform_closed` or unavailable setup capability is a shared prerequisite failure, not a reached missing-Liked
 assertion or evidence that an owner should be denied. Preserve its actual status/problem and report the missing
 input distinctly; never compensate with injected policy or SQL writes.

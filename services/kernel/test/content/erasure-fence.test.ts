@@ -9,9 +9,14 @@ import { createReportLocatorEffect } from '../../src/content/report-locator.ts';
 import { eraseAccountReactionsPage } from '../../src/content/account-erasure-reactions.ts';
 import { noEffect, runCommand } from '../../src/command/command.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
 import { createNativeContentSystemWithWriteRateOverrides, type NativeContentSystem } from './support/native-system.ts';
+import {
+  installRealmMember,
+  provisionNativeDiscussionPlace,
+  type NativeDiscussionPlace,
+} from './support/native-board-host.ts';
 import { HIGH_RATE_OVERRIDES, seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
 
 type Person = { accountId: string; bearer: string };
@@ -29,7 +34,7 @@ type OutboxRow = {
 };
 
 let system: NativeContentSystem;
-let boardId: string;
+let place: NativeDiscussionPlace;
 const threadCreatorsGranted = new Set<string>();
 const fixed = (): Person => ({
   accountId: system.actors.other.actor.accountId,
@@ -69,12 +74,14 @@ async function grant(account: Person, resourceId: string, actions: string[]) {
 
 async function createThread(person: Person, title: string): Promise<Thread> {
   if (!threadCreatorsGranted.has(person.accountId)) {
-    await grant(person, boardId, ['thread:create', 'board:read']);
+    await installRealmMember(system.database.pool, place.realmId, person.accountId);
+    await grant(person, place.realmId, ['thread:create']);
+    await grant(person, place.policyId, ['board:read']);
     threadCreatorsGranted.add(person.accountId);
   }
   return (
     await request<{ thread: Thread }>(person, 'POST', '/v1/threads', {
-      boardId,
+      placeId: place.realmId,
       title,
       body: fromPlainText(`${title} body`),
       licence: 'CC0-1.0',
@@ -171,38 +178,9 @@ beforeAll(async () => {
     HIGH_RATE_OVERRIDES,
   );
   await bootstrapRelease(system.database.pool, bundledRelease);
-  const setup = fixed();
-  const { realm } = await request<{ realm: { realmId: string; headRevisionId: string } }>(setup, 'POST', '/v1/realms', {
-
-    title: 'Locator fence realm',
-    visibility: 'public',
-    contextId: GLOBAL_CONTEXT,
+  place = await provisionNativeDiscussionPlace(system.kernel, system.database.pool, fixed(), {
+    label: 'Locator fence',
   });
-  const { subject: scheme } = await request<{ subject: { id: string } }>(setup, 'POST', '/v1/subjects', {
-    type: 'skos:ConceptScheme',
-    labels: { en: 'Locator fence scheme' },
-  });
-  const { subject: concept } = await request<{ subject: { id: string } }>(setup, 'POST', '/v1/subjects', {
-    type: 'skos:Concept',
-    labels: { en: 'Locator fence board' },
-    statements: {
-      'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-    },
-  });
-  const assigned = await request<{ realm: { headRevisionId: string } }>(
-    setup,
-    'PUT',
-    `/v1/realms/${realm.realmId}/boardScheme`,
-    { schemeId: scheme.id },
-    realm.headRevisionId,
-  );
-  void assigned;
-  const { board } = await request<{ board: { id: string } }>(setup, 'POST', `/v1/realms/${realm.realmId}/audiences`, {
-    conceptId: concept.id,
-    title: 'Locator fence board',
-    visibility: 'published',
-  });
-  boardId = board.id;
 });
 
 afterAll(async () => {
@@ -225,7 +203,7 @@ test('a content locator effect that runs after the account fence closes writes n
   );
   const target = (
     await request<{ thread: Thread }>(fixed(), 'POST', '/v1/threads', {
-      boardId,
+      placeId: place.realmId,
       title: 'Late report target',
       body: fromPlainText('Late report target body'),
       licence: 'CC0-1.0',

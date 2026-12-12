@@ -1,3 +1,4 @@
+import { createEditionSource, editionReceiptKey } from './edition-source.ts';
 import { readTestRealmSubjectIdentityMappings } from '../realm-identity-reader.ts';
 import { expect } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
@@ -20,7 +21,7 @@ import { effectWorkflowId, type Effect } from '../../../src/events/effects.ts';
 import { readBatch, type Envelope } from '../../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import type { Access } from '../../../src/request/access.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
 import { composeWork } from '../../../src/work/registry.ts';
 import { openGrowthDatabase, seed, type GrowthDatabase } from '../../support/growth.ts';
@@ -158,29 +159,7 @@ export async function createGrowthEditionInventoryFixture() {
       expect(result.response.status, `${method} ${path}: ${result.text}`).toBe(status);
       return result.value as T;
     }
-    const { subject: scheme } = await command<{ subject: { id: string } }>('/v1/subjects', {
-      type: 'skos:ConceptScheme',
-      labels: { en: 'Inventory topics' },
-    });
-    const { subject } = await command<{ subject: { id: string } }>('/v1/subjects', {
-      type: 'skos:Concept',
-      labels: { en: 'Inventory source' },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-      },
-    });
-    const { realm } = await command<{ realm: { realmId: string; headRevisionId: string } }>('/v1/realms', {
-
-      title: 'Inventory realm',
-      visibility: 'public',
-      contextId: GLOBAL_CONTEXT,
-    });
-    await command(`/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, 200, 'PUT', realm.headRevisionId);
-    const { board } = await command<{ board: { id: string } }>(`/v1/realms/${realm.realmId}/audiences`, {
-      conceptId: subject.id,
-      title: 'Inventory board',
-      visibility: 'published',
-    });
+    const { subjectId, placeId } = await createEditionSource(command, 'Inventory source');
     const body = fromPlainText('A fixed inventory source body');
     async function source(person = author): Promise<Source> {
       const { thread } = await command<{ thread: { id: string; firstPost: { id: string } } }>(
@@ -189,8 +168,8 @@ export async function createGrowthEditionInventoryFixture() {
           title: 'Inventory source',
           body,
           licence: 'CC0-1.0',
-          subjectIds: [subject.id],
-          boardId: board.id,
+          subjectIds: [subjectId],
+          placeId,
           visibility: 'published',
         },
         201,
@@ -203,7 +182,7 @@ export async function createGrowthEditionInventoryFixture() {
         {
           body,
           licence: 'CC0-1.0',
-          subjectIds: [subject.id],
+          subjectIds: [subjectId],
           parentId: thread.firstPost.id,
         },
         201,
@@ -256,8 +235,13 @@ export async function createGrowthEditionInventoryFixture() {
       const receipt = (
         await native.database.pool.query<{ partition_no: number; epoch: number; position: string }>(
           `SELECT partition_no,epoch,position::text FROM core.receipt
-         WHERE principal_kind='account' AND principal_id=$1 AND idempotency_key=$2`,
-          [author.accountId, key],
+         WHERE principal_kind='account' AND principal_id=$1 AND idempotency_key=$2
+           AND command_kind='content.edition.create' AND partition_no=$3`,
+          [
+            author.accountId,
+            editionReceiptKey(author.accountId, key, 'content.edition.create'),
+            partitionOf(routeOf(edition.editionId)!),
+          ],
         )
       ).rows[0]!;
       // This is an observer checkpoint, never a selected event, receipt or candidate.
@@ -311,7 +295,7 @@ export async function createGrowthEditionInventoryFixture() {
         {
           postId: selectedSource.postId,
           revisionId: selectedSource.revisionId,
-          targetSubjectId: subject.id,
+          targetSubjectId: subjectId,
         },
         201,
         'POST',
@@ -384,7 +368,7 @@ export async function createGrowthEditionInventoryFixture() {
               `/v1/posts/${historySource.postId}/revisions`,
               {
                 body,
-                subjectIds: [subject.id],
+                subjectIds: [subjectId],
               },
               201,
               'POST',
@@ -393,7 +377,7 @@ export async function createGrowthEditionInventoryFixture() {
             headRevision = revised.post.revisionId;
           } else if (axis === 'subject-history') {
             await command(
-              `/v1/subjects/${subject.id}/terms`,
+              `/v1/subjects/${subjectId}/terms`,
               { labels: { en: `Inventory source ${i % 2}` } },
               200,
               'PATCH',
@@ -446,7 +430,7 @@ export async function createGrowthEditionInventoryFixture() {
       } else if (axis === 'subject-history') {
         const revisions = await database.admin.query<{ n: number }>(
           'SELECT count(*)::integer AS n FROM semantic.revision WHERE route=$1 AND subject_id=$2',
-          [routeOf(subject.id), subject.id],
+          [routeOf(subjectId), subjectId],
         );
         expect(revisions.rows[0]!.n).toBe(scale + 1);
       } else if (axis === 'source-history') {

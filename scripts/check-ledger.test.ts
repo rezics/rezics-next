@@ -75,12 +75,13 @@ describe('ledger', () => {
         start: '2026-10-29T12:00:00.000Z',
         terminalStatus: 'running',
       };
-      writeLedger(entry, root);
-      expect(JSON.parse(readFileSync(ledgerPath(entry, root), 'utf8')).terminalStatus).toBe('running');
+      const file = join(root, '.temp/check-ledger/2026-10-29/physical-1.json');
+      writeLedger(entry, root, undefined, {});
+      expect(JSON.parse(readFileSync(file, 'utf8')).terminalStatus).toBe('running');
       entry.end = '2026-10-29T12:00:10.000Z';
       entry.terminalStatus = 'passed';
-      writeLedger(entry, root);
-      expect(JSON.parse(readFileSync(ledgerPath(entry, root), 'utf8')).terminalStatus).toBe('passed');
+      writeLedger(entry, root, undefined, {});
+      expect(JSON.parse(readFileSync(file, 'utf8')).terminalStatus).toBe('passed');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -118,8 +119,8 @@ describe('ledger', () => {
         phases: { command: 8.5, wrapperTotal: 20 },
         commandPhases: { compile: 6.25 },
       };
-      writeLedger(entry, root);
-      const recorded = JSON.parse(readFileSync(ledgerPath(entry, root), 'utf8')) as CheckLedgerEntry;
+      writeLedger(entry, root, undefined, {});
+      const recorded = JSON.parse(readFileSync(ledgerPath(entry, root, {}), 'utf8')) as CheckLedgerEntry;
       expect(recorded.slotWaitSeconds).toBe(3.25);
       expect(recorded.phases).toEqual({ command: 8.5, wrapperTotal: 20 });
       expect(recorded.commandPhases).toEqual({ compile: 6.25 });

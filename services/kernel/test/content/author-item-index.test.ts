@@ -1,3 +1,5 @@
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
+import { globalPolicyId } from './support/global-publication-policy.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { createInitiatorRestorer } from '../../src/access/durable-initiator.ts';
@@ -7,7 +9,7 @@ import {
   erasePostLogicalPageAsInitiator,
   type ErasureInitiator,
 } from '../../src/content/erase-post.ts';
-import { readErasureInitiator } from '../../src/content/erasure-initiator.ts';
+import { readErasureInitiatorSnapshot } from './support/erasure-initiator-reader.ts';
 import { beginAuthorErasure } from '../../src/content/operations.ts';
 import { readBatch, type CloudEvent } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -85,22 +87,15 @@ async function position() {
 async function storedPost(author: string, thread = newId(threadRoute)) {
   const post = newId(threadRoute),
     revision = newId(threadRoute);
-  const board = newId(0x5678);
+  const board = await globalPolicyId(db.pool);
   const client = await db.admin.connect();
   try {
     await client.query('BEGIN');
     await client.query(
-      `INSERT INTO content.board
-      (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-      VALUES ($1,$2,$3,'Index board','published',1,$2)`,
-      [routeOf(board), board, newId(0x6789)],
-    );
-    await client.query(
       `INSERT INTO content.thread
-      (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-      VALUES ($1,$2,$3,$4,'Index fixture','published',1,$2,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4) ON CONFLICT DO NOTHING`,
-      [threadRoute, thread, author, board],
+      (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id)
+      VALUES ($1,$2,$3,$4,'Index fixture','published',1,$2,$5) ON CONFLICT (route,thread_id) DO NOTHING`,
+      [threadRoute, thread, author, board, GLOBAL_CONTEXT],
     );
     await client.query(
       `INSERT INTO content.post
@@ -193,7 +188,7 @@ test('ID-only post erasure reads the author before the author command and replay
 });
 
 test('every post.erased event names its post as subject, and an author erasure page removes each post from the author item index', async () => {
-  const fixture = await standingFixture(['account:read']);
+  const fixture = await standingFixture(['account:read'], db.pool);
   try {
     const actor = (await fixture.context()).actor;
     const first = await storedPost(actor.accountId);
@@ -243,17 +238,7 @@ test('every post.erased event names its post as subject, and an author erasure p
       restorer: createInitiatorRestorer({
         ...deps,
         readConsent: fixture.readConsent,
-        async readOperation(client, operation, time) {
-          await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-          try {
-            const record = await readErasureInitiator(client, operation, time);
-            await client.query('COMMIT');
-            return record;
-          } catch (error) {
-            await client.query('ROLLBACK');
-            throw error;
-          }
-        },
+        readOperation: readErasureInitiatorSnapshot,
       }),
     };
     const postIds = [first.post, second.post];

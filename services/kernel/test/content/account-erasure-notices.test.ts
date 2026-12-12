@@ -120,7 +120,6 @@ async function nativePlace(title: string) {
   return provisionNativeDiscussionPlace(kernel, db.pool, people.staff, {
     label: title,
     origin: 'https://ordinary.api.test',
-
   });
 }
 
@@ -398,7 +397,12 @@ test("account notice erasure deletes the account's inbox and seen marker in boun
     await installRealmMember(db.pool, mentionHosted.realmId, person.accountId);
   }
   await grant(people.staff.accountId, 'thread:create', mentionHosted.realmId);
-  const otherThread = await createThread(people.staff, 'Account mention', mentionHosted.realmId, mentionThreadIdempotencyKey);
+  const otherThread = await createThread(
+    people.staff,
+    'Account mention',
+    mentionHosted.realmId,
+    mentionThreadIdempotencyKey,
+  );
   expect(routeOf(otherThread.id)).not.toBe(routeOf(mentionBoardId));
   for (const persona of [account, other, people.staff, people.bob]) {
     await grant(persona.accountId, 'thread:read', otherThread.id);
@@ -439,16 +443,19 @@ test("account notice erasure deletes the account's inbox and seen marker in boun
     thread_availability: string;
     first_post_author_id: string;
     board_id: string;
+    publication_place_id: string;
     body: Buffer;
   }>(
     `SELECT p.author_account_id::text AS actor_id,p.thread_id::text,r.revision_id::text,p.visibility,p.availability,
             t.visibility AS thread_visibility,t.availability AS thread_availability,
-            opening.author_account_id::text AS first_post_author_id,t.board_id::text,r.body
+            opening.author_account_id::text AS first_post_author_id,t.board_id::text,t.publication_place_id::text,r.body
      FROM content.post p JOIN content.thread t ON t.route=p.route AND t.thread_id=p.thread_id
      JOIN content.post opening ON opening.route=t.route AND opening.post_id=t.first_post_id
+     JOIN content.publication_policy policy ON policy.board_id=t.board_id AND policy.realm_id=t.publication_place_id
+       AND policy.route=$4 AND policy.visibility='published'
      JOIN content.revision r ON r.route=p.route AND r.thread_id=p.thread_id AND r.post_id=p.post_id
      WHERE p.route=$1 AND p.post_id=$2 AND r.revision_id=$3`,
-    [routeOf(mentionPost.id), mentionPost.id, mentionData.revisionId],
+    [routeOf(mentionPost.id), mentionPost.id, mentionData.revisionId, routeOf(mentionBoardId)],
   );
   expect(mentionSource.rows).toHaveLength(1);
   expect(mentionSource.rows[0]).toMatchObject({
@@ -461,12 +468,8 @@ test("account notice erasure deletes the account's inbox and seen marker in boun
     thread_availability: 'available',
     first_post_author_id: people.staff.accountId,
     board_id: mentionBoardId,
+    publication_place_id: mentionHosted.realmId,
   });
-  const mentionBoard = await db.admin.query<{ board_id: string; visibility: string }>(
-    'SELECT board_id::text,visibility FROM content.board WHERE route=$1 AND board_id=$2',
-    [routeOf(mentionBoardId), mentionBoardId],
-  );
-  expect(mentionBoard.rows).toEqual([{ board_id: mentionBoardId, visibility: 'published' }]);
   expect(mentionSource.rows[0]!.body.toString()).toContain(account.accountId);
   expect(mentionSource.rows[0]!.body.toString()).toContain(other.accountId);
   for (const effect of noticeEffects) if (effect.types.includes(mentionEvent.type)) await effect.run(mentionEvent);

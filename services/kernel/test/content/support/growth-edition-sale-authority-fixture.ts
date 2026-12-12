@@ -1,3 +1,4 @@
+import { createEditionSource, editionReceiptKey } from './edition-source.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -9,7 +10,7 @@ import {
   readContentEditionSaleAuthority,
 } from '../../../src/content/edition-sale.ts';
 import { createKernel } from '../../../src/http/kernel.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import { capture, openGrowthDatabase, seed, type GrowthDatabase, type Population } from '../../support/growth.ts';
 import { testReceiptKeys } from '../../support/receipt-keys.ts';
@@ -277,7 +278,11 @@ async function provenance(
       `SELECT transaction_id::text,encode(request_digest,'hex') AS digest,response
          FROM core.receipt WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
           AND command_kind='content.edition.publish' AND idempotency_key=$3`,
-      [partition, publication.initiator_account_id, publication.creation_idempotency_key],
+      [
+        partition,
+        publication.initiator_account_id,
+        editionReceiptKey(publication.initiator_account_id, publication.creation_idempotency_key),
+      ],
     )
   ).rows[0];
   const revision = (
@@ -356,7 +361,7 @@ function publicationPopulation(fixture: SaleAuthorityGrowthFixture, positionBase
             partition_no: partitionOf(route),
             principal_id: p.publication.initiator_account_id,
             command_kind: 'content.edition.publish',
-            idempotency_key: idempotencyKey,
+            idempotency_key: editionReceiptKey(p.publication.initiator_account_id, idempotencyKey),
             request_digest: digest,
             epoch: p.epoch,
             position,
@@ -474,59 +479,10 @@ export async function createSaleAuthorityGrowthFixture(templateUrl: string): Pro
     const buyer = native.actors.other.actor;
     const bearer = native.actors.author.bearer;
     const governance = await governanceBearer(native);
-    const scheme = await nativeRequest<{ subject: { id: string } }>(
-      native,
-      '/v1/subjects',
-      'POST',
-      bearer,
-      { type: 'skos:ConceptScheme', labels: { en: 'Edition sale growth topics' } },
-      201,
-    );
-    const concept = await nativeRequest<{ subject: { id: string } }>(
-      native,
-      '/v1/subjects',
-      'POST',
-      bearer,
-      {
-        type: 'skos:Concept',
-        labels: { en: 'Edition sale growth source' },
-        statements: {
-          'skos:inScheme': [
-            { property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.body.subject.id } },
-          ],
-        },
-      },
-      201,
-    );
-    const realm = await nativeRequest<{ realm: { realmId: string; headRevisionId: string } }>(
-      native,
-      '/v1/realms',
-      'POST',
-      bearer,
-      {
-
-        title: 'Edition sale growth realm',
-        visibility: 'public',
-        contextId: GLOBAL_CONTEXT,
-      },
-      201,
-    );
-    await nativeRequest(
-      native,
-      `/v1/realms/${realm.body.realm.realmId}/boardScheme`,
-      'PUT',
-      bearer,
-      { schemeId: scheme.body.subject.id },
-      200,
-      realm.body.realm.headRevisionId,
-    );
-    const board = await nativeRequest<{ board: { id: string } }>(
-      native,
-      `/v1/realms/${realm.body.realm.realmId}/audiences`,
-      'POST',
-      bearer,
-      { conceptId: concept.body.subject.id, title: 'Edition sale growth board', visibility: 'published' },
-      201,
+    const { subjectId, placeId } = await createEditionSource(
+      async <T extends Record<string, unknown>>(path: string, body: unknown) =>
+        (await nativeRequest<T>(native, path, 'POST', bearer, body, 201)).body,
+      'Edition sale growth source',
     );
     const body = fromPlainText('The selected native source body remains pinned for sale authority growth.');
     const created = await nativeRequest<{
@@ -540,8 +496,8 @@ export async function createSaleAuthorityGrowthFixture(templateUrl: string): Pro
         title: 'Edition sale growth source',
         body,
         licence: 'CC0-1.0',
-        subjectIds: [concept.body.subject.id],
-        boardId: board.body.board.id,
+        subjectIds: [subjectId],
+        placeId,
         visibility: 'protected',
       },
       201,
@@ -568,7 +524,7 @@ export async function createSaleAuthorityGrowthFixture(templateUrl: string): Pro
       '/v1/contentEditions',
       'POST',
       bearer,
-      { postId: post.id, revisionId: post.revisionId, targetSubjectId: concept.body.subject.id },
+      { postId: post.id, revisionId: post.revisionId, targetSubjectId: subjectId },
       201,
     );
     const publish = await nativeRequest<{ editionId: string; editionRevision: string; state: string }>(
@@ -653,7 +609,7 @@ export async function createSaleAuthorityGrowthFixture(templateUrl: string): Pro
         version: { revisionId: post.revisionId, sha256: post.sha256 },
         action: 'edition:read',
       },
-      targetSubjectId: concept.body.subject.id,
+      targetSubjectId: subjectId,
       creatorAccountId: author.accountId,
       licence: 'CC0-1.0',
       source: { threadId: thread.id, postId: post.id, revisionId: post.revisionId, sha256: post.sha256 },
@@ -674,7 +630,7 @@ export async function createSaleAuthorityGrowthFixture(templateUrl: string): Pro
       threadId: thread.id,
       postId: post.id,
       revisionId: post.revisionId,
-      targetSubjectId: concept.body.subject.id,
+      targetSubjectId: subjectId,
       body,
       authority,
       provenance: p,

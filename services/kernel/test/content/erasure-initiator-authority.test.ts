@@ -6,22 +6,18 @@ import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { threadTarget } from '../../src/content/commands.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { createNativeContentSystem, type NativeContentSystem } from './support/native-system.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { createNativeContentSystem, nativeOperator, type NativeContentSystem } from './support/native-system.ts';
+import { provisionNativeDiscussionPlace } from './support/native-board-host.ts';
 
 let system: NativeContentSystem;
-let app: NativeContentSystem['kernel'];
-let db: { admin: NativeContentSystem['database']['pool'] };
 
 type Scenario = {
   route: number;
   actorId: string;
-  governorId: string;
   threadId: string;
   postId: string;
-  revisionId: string;
   ownerValid: string;
-  boardId: string;
   actorToken: string;
   governorToken: string;
 };
@@ -30,29 +26,20 @@ afterAll(async () => {
   await system?.close();
 });
 
-async function setup<T>(
-  bearer: string,
-  path: string,
-  body: unknown,
-  status = 201,
-  method = 'POST',
-  head?: string,
-  key = randomUUID(),
-): Promise<T> {
-  const response = await app.handle(
+async function setup<T>(bearer: string, path: string, body: unknown, status = 201, key = randomUUID()): Promise<T> {
+  const response = await system.kernel.handle(
     new Request(`https://content.test${path}`, {
-      method,
+      method: 'POST',
       headers: {
         authorization: `Bearer ${bearer}`,
         'content-type': 'application/json',
         'idempotency-key': JSON.stringify(key),
-        ...(head === undefined ? {} : { 'if-match': JSON.stringify(head) }),
       },
       body: JSON.stringify(body),
     }),
   );
   const wire = await response.text();
-  if (response.status !== status) throw new Error(`${method} ${path}: ${response.status} ${wire}`);
+  if (response.status !== status) throw new Error(`POST ${path}: ${response.status} ${wire}`);
   return JSON.parse(wire) as T;
 }
 
@@ -60,18 +47,11 @@ async function fixture(): Promise<Scenario> {
   // Each scenario owns its accounts, Global grants, content and command slots.
   await system?.close();
   system = await createNativeContentSystem({ databaseUrl: process.env.DATABASE_URL! });
-  app = system.kernel;
-  db = { admin: system.database.pool };
-  await bootstrapRelease(db.admin, bundledRelease);
+  await bootstrapRelease(system.database.pool, bundledRelease);
   const actor = system.actors.author;
   const actorId = actor.actor.accountId;
-  const governorId = (await db.admin.query('SELECT account_id FROM access.governance_bootstrap')).rows[0]!
-    .account_id as string;
-  const governor = await system.auth.issue({
-    accountId: governorId,
-    clientId: system.auth.ordinaryClient.id,
-    scopes: [...system.actions.keys()].filter((action) => action !== 'media:complete'),
-  });
+  const governor = nativeOperator(system);
+  const governorId = governor.actor.accountId;
   const actorToken = actor.bearer;
   const governorToken = governor.bearer;
   await setup(governorToken, '/v1/grants', {
@@ -87,40 +67,13 @@ async function fixture(): Promise<Scenario> {
     actions: ['account:read'],
     valid: '(,)',
   });
-  const scheme = await setup<{ subject: { id: string } }>(actorToken, '/v1/subjects', {
-    type: 'skos:ConceptScheme',
-    labels: { en: 'Erasure fixture' },
-  });
-  const concept = await setup<{ subject: { id: string } }>(actorToken, '/v1/subjects', {
-    type: 'skos:Concept',
-    labels: { en: 'Erasure board' },
-    statements: {
-      'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.subject.id } }],
-    },
-  });
-  const realm = await setup<{ realm: { realmId: string; headRevisionId: string } }>(actorToken, '/v1/realms', {
-
-    title: 'Erasure fixture',
-    visibility: 'public',
-    contextId: GLOBAL_CONTEXT,
-  });
-  await setup(
-    actorToken,
-    `/v1/realms/${realm.realm.realmId}/boardScheme`,
-    { schemeId: scheme.subject.id },
-    200,
-    'PUT',
-    realm.realm.headRevisionId,
-  );
-  const board = await setup<{ board: { id: string } }>(actorToken, `/v1/realms/${realm.realm.realmId}/audiences`, {
-    conceptId: concept.subject.id,
-    title: 'Erasure fixture',
-    visibility: 'published',
+  const { realmId: placeId } = await provisionNativeDiscussionPlace(system.kernel, system.database.pool, actor, {
+    label: 'Erasure authority',
   });
   let threadKey = randomUUID();
   while (partitionOf(threadTarget(system.routeKey, actorId, threadKey).route) === partitionOf(routeOf(actorId)!))
     threadKey = randomUUID();
-  const thread = await setup<{ thread: { id: string; firstPost: { id: string; revisionId: string } } }>(
+  const thread = await setup<{ thread: { id: string; firstPost: { id: string } } }>(
     actorToken,
     '/v1/threads',
     {
@@ -128,12 +81,10 @@ async function fixture(): Promise<Scenario> {
       body: fromPlainText('Erasure authority fixture'),
       licence: 'CC0-1.0',
       subjectIds: [],
-      boardId: board.board.id,
+      placeId,
       visibility: 'published',
     },
     201,
-    'POST',
-    undefined,
     threadKey,
   );
   const threadId = thread.thread.id;
@@ -146,7 +97,7 @@ async function fixture(): Promise<Scenario> {
   await setup(actorToken, '/v1/grants', {
     resource: { route, id: postId },
     subject: { kind: 'account', id: governorId },
-    actions: ['post:read', 'post:revise', 'media:create'],
+    actions: ['post:read', 'post:revise', 'post:sell', 'media:create'],
     valid: '(,)',
   });
   await setup(
@@ -163,17 +114,14 @@ async function fixture(): Promise<Scenario> {
   return {
     route,
     actorId,
-    governorId,
     threadId,
     postId,
-    revisionId: thread.thread.firstPost.revisionId,
     ownerValid: (
-      await db.admin.query(
+      await system.database.pool.query(
         "SELECT valid::text FROM access.resource_role_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND grant_role='content.post.owner'",
         [route, postId, actorId],
       )
     ).rows[0]!.valid as string,
-    boardId: board.board.id,
     actorToken: (
       await system.auth.issue({
         accountId: actorId,
@@ -194,7 +142,7 @@ async function call(
   key: string = randomUUID(),
 ) {
   const bearer = account === 'actor' ? scenario.actorToken : scenario.governorToken;
-  return app.handle(
+  return system.kernel.handle(
     new Request(`http://kernel.test${path}`, {
       method,
       headers: {
@@ -248,18 +196,19 @@ async function accountRead(scenario: Scenario, present: boolean) {
 }
 
 async function effects(scenario: Scenario) {
+  const { pool } = system.database;
   const partition = partitionOf(scenario.route);
   const [position, receipts, outbox, operation, post, revisions, roles] = await Promise.all([
-    db.admin.query('SELECT * FROM core.partition WHERE partition_no=$1', [partition]),
-    db.admin.query('SELECT * FROM core.receipt WHERE partition_no=$1 ORDER BY idempotency_key', [partition]),
-    db.admin.query('SELECT * FROM core.outbox WHERE partition_no=$1 ORDER BY position,event_seq', [partition]),
-    db.admin.query('SELECT * FROM content.operation WHERE route=$1 ORDER BY operation_id', [scenario.route]),
-    db.admin.query('SELECT * FROM content.post WHERE route=$1 AND post_id=$2', [scenario.route, scenario.postId]),
-    db.admin.query('SELECT * FROM content.revision WHERE route=$1 AND post_id=$2 ORDER BY revision_id', [
+    pool.query('SELECT * FROM core.partition WHERE partition_no=$1', [partition]),
+    pool.query('SELECT * FROM core.receipt WHERE partition_no=$1 ORDER BY idempotency_key', [partition]),
+    pool.query('SELECT * FROM core.outbox WHERE partition_no=$1 ORDER BY position,event_seq', [partition]),
+    pool.query('SELECT * FROM content.operation WHERE route=$1 ORDER BY operation_id', [scenario.route]),
+    pool.query('SELECT * FROM content.post WHERE route=$1 AND post_id=$2', [scenario.route, scenario.postId]),
+    pool.query('SELECT * FROM content.revision WHERE route=$1 AND post_id=$2 ORDER BY revision_id', [
       scenario.route,
       scenario.postId,
     ]),
-    db.admin.query('SELECT * FROM access.resource_role_grant WHERE route=$1 AND resource_id=$2', [
+    pool.query('SELECT * FROM access.resource_role_grant WHERE route=$1 AND resource_id=$2', [
       scenario.route,
       scenario.postId,
     ]),
@@ -308,15 +257,20 @@ test('post:erase receipts require current self account read across all command r
   }
 });
 
-test('operation status follows current account read and the original post erase anchor', async () => {
+test('operation status and replay independently require current account read and the original post erase anchor', async () => {
   const scenario = await fixture();
-  const started = await call(scenario, 'POST', `/v1/threads/${scenario.threadId}:erase`, {
-    authorId: scenario.actorId,
-  });
-  expect(started.status).toBe(202);
-  const startWire = await started.text();
-  const operationId = (JSON.parse(startWire) as { name: string }).name.slice('operations/'.length);
-  const anchor = await db.admin.query(
+  const key = randomUUID();
+  const { operationId } = await startedOperation(scenario, key);
+  const expectReplayDenied = async () => {
+    const before = await effects(scenario);
+    const command = commandPath('thread', scenario);
+    const replay = await call(scenario, command.method, command.path, command.body, 'actor', key);
+    expect(replay.status).toBe(403);
+    expect(JSON.parse(await replay.text()).code).toBe('forbidden');
+    expect(replay.headers.get(SESSION_HEADER)).toBeNull();
+    expect(await effects(scenario)).toEqual(before);
+  };
+  const anchor = await system.database.pool.query(
     'SELECT anchor_post_id FROM content.operation WHERE route=$1 AND operation_id=$2',
     [scenario.route, operationId],
   );
@@ -328,6 +282,7 @@ test('operation status follows current account read and the original post erase 
   const visibleWire = await initial.text();
 
   await accountRead(scenario, false);
+  await expectReplayDenied();
   const accountHidden = await visible();
   expect(accountHidden.status).toBe(404);
   expect(JSON.parse(await accountHidden.text()).code).toBe('not_found');
@@ -338,6 +293,7 @@ test('operation status follows current account read and the original post erase 
 
   const revoked = await roleGrant(scenario, 'revoke');
   expect(revoked.status).toBe(200);
+  await expectReplayDenied();
   const postHidden = await visible();
   expect(postHidden.status).toBe(404);
   expect(JSON.parse(await postHidden.text()).code).toBe('not_found');
@@ -346,4 +302,28 @@ test('operation status follows current account read and the original post erase 
   const postRestored = await visible();
   expect(postRestored.status).toBe(200);
   expect(await postRestored.text()).toBe(visibleWire);
+});
+
+async function startedOperation(scenario: Scenario, key: string) {
+  const command = commandPath('thread', scenario);
+  const response = await call(scenario, command.method, command.path, command.body, 'actor', key);
+  const wire = await response.text();
+  expect(response.status, wire).toBe(202);
+  const payload = JSON.parse(wire) as { name: string };
+  return { wire, operationId: payload.name.slice('operations/'.length) };
+}
+
+test('author erasure replay preserves the original 202 and a fresh authorized start creates one operation', async () => {
+  const scenario = await fixture();
+  const firstKey = `author-erasure-both-${randomUUID()}`;
+  const started = await startedOperation(scenario, firstKey);
+  const beforeReplay = await effects(scenario);
+
+  expect(await startedOperation(scenario, firstKey)).toEqual(started);
+  expect(await effects(scenario)).toEqual(beforeReplay);
+
+  const freshKey = `author-erasure-fresh-${randomUUID()}`;
+  const fresh = await startedOperation(scenario, freshKey);
+  expect(fresh.operationId).not.toBe(started.operationId);
+  expect((await effects(scenario)).operation).toHaveLength(2);
 });

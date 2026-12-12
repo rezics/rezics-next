@@ -128,8 +128,10 @@ function erasureGrowthPopulation(
           issued_valid: '(,)',
           transaction_id: post,
         })),
-        'content.thread': entries.map(({ account, thread }) => ({
+        'content.thread': entries.map(({ account, thread, post }) => ({
           route,
+          publication_place_id: fixture.realmId,
+          first_post_id: post,
           thread_id: thread,
           board_id: fixture.board,
           author_account_id: account,
@@ -946,6 +948,7 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
       { runCommand },
       { observeSql },
       { buildBoardAndThreads, createFixtureResources, request, revokeAuthorAccessGrant, revokeGrant, setupRequest },
+      { discussionThreadsPath },
       { endResourceDenial, recordResourceDenial },
       { resourceAuthorization },
       { openGrowthDatabase },
@@ -956,6 +959,7 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
       import('../../src/command/command.ts'),
       import('./support/sql-observer.ts'),
       import('./support/erasure-operation-fixtures.ts'),
+      import('./support/discussion-place-seed.ts'),
       import('../../src/access/resource-denials.ts'),
       import('../../src/access/resource-authorization.ts'),
       import('../support/growth.ts'),
@@ -1511,7 +1515,7 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
         // Leave the relays paused until seed resumes them.
         if (!data || tail) await worker!.resumeRelays();
       }
-      if (!data) throw new Error('Board setup produced no thread');
+      if (!data) throw new Error('Discussion setup produced no thread');
       const fixture: Fixture = {
         thread: data.thread,
         partition: data.partition,
@@ -1542,12 +1546,7 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
       // Creation grants are in place. Scenarios must not keep the author's temporary administration grant.
       await revokeAuthorAccessGrant(resources);
       if (tail) {
-        await request(
-          resources,
-          'anonymous',
-          'GET',
-          `/v1/audiences/${data.board}/threads?query=${encodeURIComponent(marker)}`,
-        );
+        await request(resources, 'anonymous', 'GET', discussionThreadsPath(data, { query: marker }));
         await drainEffects(data.partition);
         await captureReceiptBaseline(data.partition);
       }
@@ -1621,16 +1620,11 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
         const marker = `erasure-${randomUUID().replaceAll('-', '')}`;
         const fixture = await seedFixture(input.posts, input.revisions, marker, undefined, false);
         const data = fixtureData.get(fixture.thread);
-        if (!data) throw new Error('Seeded thread has no stored board');
+        if (!data) throw new Error('Seeded thread has no stored place');
         // Projection stays paused through publish and grants. Resume it now so the
         // erasure effect can be bound, after those writes have committed.
         await worker!.resumeRelays();
-        await request(
-          resources,
-          'anonymous',
-          'GET',
-          `/v1/audiences/${data.board}/threads?query=${encodeURIComponent(fixture.marker)}`,
-        );
+        await request(resources, 'anonymous', 'GET', discussionThreadsPath(data, { query: fixture.marker }));
         mark('drain-start');
         await drainEffects(data.partition);
         mark('drain-done');
@@ -1902,15 +1896,16 @@ export async function createErasureOperationDriver(): Promise<ErasureOperationDr
         return { commands, steps };
       },
       async search(query) {
-        const data = [...fixtureData.values()].at(-1);
+        const seeded = [...fixtureData.values()];
+        const data = seeded.find((item) => item.marker === query) ?? seeded.at(-1);
         if (!data) throw new Error('No native fixture has been seeded');
         const response = await request(
           resources,
           'anonymous',
           'GET',
-          `/v1/audiences/${data.board}/threads?query=${encodeURIComponent(query)}&limit=100`,
+          discussionThreadsPath(data, { query, limit: '100' }),
         );
-        if (!response.ok) throw new Error(`Native board search failed (${response.status})`);
+        if (!response.ok) throw new Error(`Native discussion search failed (${response.status})`);
         const value = (await response.json()) as { threads: { id: string }[] };
         return value.threads.map((thread) => thread.id);
       },
