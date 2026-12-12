@@ -21,7 +21,7 @@ import { refinementHref } from '../src/search/refinement/model';
 
 const realmId = '5a522c45-d94f-4d36-8b2a-3af80d988cff';
 const collectionId = '438cb7b1-e7a2-4a40-831e-a90b1b143264';
-const existingPredicate = { statement: { property: 'genre', in: ['maps'] } };
+const existingPredicate = { statement: { property: 'schema:genre', in: ['maps'] } };
 
 describe('native Search resource scope', () => {
   test('invalid resource operands remain correctable and unsupported resource modes are refused', () => {
