@@ -26,6 +26,8 @@ import {
 import { classifySeries } from '../support/growth-model.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { unrelatedSemanticPopulation } from './planner-fixtures.ts';
+import { seedSubjectBirths } from './support/seed-subject-births.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -260,15 +262,17 @@ beforeAll(async () => {
   for (const id of [book.id, instance.id, unreadableForward.id])
     await access.grant({ route: routeOf(id)!, id }, 'reader', 'subject:read');
 
-  const backgroundSubjects = [32320, 32336, 32352, 32368].flatMap((route) =>
-    Array.from({ length: 2_000 }, () => ({ route, subject_id: newId(route) })),
-  );
-  await admin.query(
-    `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,current_release)
-     SELECT route,subject_id,'schema:Book',subject_id,$2
-     FROM jsonb_to_recordset($1::jsonb) AS seed(route integer,subject_id uuid)`,
-    [JSON.stringify(backgroundSubjects), bundledDigest],
-  );
+  // Keep the same 2,000 unrelated Books per route. Each needs a real birth,
+  // revision, label and credit. Empty Subject rows left the relation tables
+  // containing only the measured page, so a scan grew with its exact prefix.
+  for (const route of targetRoutes) {
+    const { population } = unrelatedSemanticPopulation(`edition-background-${route}`, partitionOf(route));
+    await seedSubjectBirths(
+      db,
+      { ...population, rows: (point) => population.rows!({ ...point, route }) },
+      { from: 0, to: 2_000 },
+    );
+  }
 });
 
 afterAll(async () => {
