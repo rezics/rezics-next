@@ -7,7 +7,12 @@ import {
   type HostedDocumentTarget,
   type HostedOwnedBook,
 } from './hosted-contract';
-import { matchesImportTarget, type HostedImportCreate, type HostedImportDestination } from './hosted-import-write';
+import {
+  matchesImportTarget,
+  type HostedImportCreate,
+  type HostedImportDestination,
+  type HostedImportRead,
+} from './hosted-import-write';
 import type { ManuscriptPort } from './manuscript-contract';
 
 type Author = Pick<ManuscriptPort<[]>, 'readDocument' | 'createDocument'>;
@@ -78,8 +83,10 @@ export function manuscriptImport(author: Author, { item, viewer }: HostedOwnedBo
   /** Only an explicit continuation after a stale append needs to reconcile a saved chapter. */
   async function resume(
     outline: HostedOutlineWindowNative,
-    target: HostedDocumentTarget,
+    { target, page }: NonNullable<HostedImportRead['resume']>,
   ): Promise<StudioResult<HostedImportDestination>> {
+    if (page && page.headRevisionId !== item.headRevisionId)
+      return { ok: false, error: { kind: 'stale', message: 'The Book changed while checking the outline.' } };
     const current = await destination();
     if (!current.ok) return current;
     const saved = await confirm(target);
@@ -90,27 +97,22 @@ export function manuscriptImport(author: Author, { item, viewer }: HostedOwnedBo
       revisionId: item.headRevisionId,
       sourceRevisionId: null,
     };
-    const cursors = new Set<string>();
-    let cursor: string | null = null;
-    do {
-      const page = await outline.readOutlineWindow({ revision, cursor }, signal);
-      if (!page.ok) return page;
-      if (signal.aborted) return unavailable;
-      for (const row of page.value.items) {
-        if (row.kind !== 'chapter') continue;
-        if (row.availability !== 'available') return unavailable;
-        if (!sameHostedSource(row.target, target)) continue;
-        if (row.parentId !== null || !sameHostedTarget(row.target, target))
-          return { ok: false, error: { kind: 'invalid', message: 'Review the chapter already in the outline.' } };
-        return { ok: true, value: { ...current.value, pinned: { target, title: row.title } } };
-      }
-      cursor = page.value.nextCursor;
-      if (cursor !== null) {
-        if (cursors.has(cursor)) return unavailable;
-        cursors.add(cursor);
-      }
-    } while (cursor !== null);
-    return current;
+    const cursor = page?.cursor ?? null;
+    const window = await outline.readOutlineWindow({ revision, cursor }, signal);
+    if (!window.ok) return window;
+    if (signal.aborted) return unavailable;
+    for (const row of window.value.items) {
+      if (row.kind !== 'chapter') continue;
+      if (row.availability !== 'available') return unavailable;
+      if (!sameHostedSource(row.target, target)) continue;
+      if (row.parentId !== null || !sameHostedTarget(row.target, target))
+        return { ok: false, error: { kind: 'invalid', message: 'Review the chapter already in the outline.' } };
+      return { ok: true, value: { ...current.value, pinned: { target, title: row.title } } };
+    }
+    const { nextCursor } = window.value;
+    if (nextCursor === null) return current;
+    if (nextCursor === cursor) return unavailable;
+    return { ok: true, value: { ...current.value, nextCursor } };
   }
 
   return { destination, create, confirm, resume };

@@ -4,6 +4,7 @@ import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
@@ -256,7 +257,7 @@ function ImportReview({
   const copy = hostedImportCopy[locale];
   const state = useSyncExternalStore(writer.subscribe, writer.snapshot, writer.snapshot);
   const writing = state.kind === 'preparing' || state.kind === 'creating' || state.kind === 'placing';
-  const recovery = state.kind === 'failed' && state.recovery !== 'none';
+  const recovery = state.kind === 'more' || (state.kind === 'failed' && state.recovery !== 'none');
   const editable = state.kind === 'idle';
   const selected = review?.rows.filter(({ include }) => include) ?? [];
   const visible = review?.rows.find((row) => row.id === active);
@@ -370,7 +371,23 @@ function ImportReview({
           ) : null}
         </section>
       ) : null}
-      {writing || state.kind === 'failed' ? <p role="status">{copy.progress(state.completed, state.total)}</p> : null}
+      {writing || state.kind === 'failed' || state.kind === 'more' ? (
+        <p role="status">{copy.progress(state.completed, state.total)}</p>
+      ) : null}
+      {state.kind === 'more' ? (
+        <div className="studio-stack">
+          <p role="status" id={`${id}-outline`}>
+            {m.arc_import_outline_more({}, { locale })}
+          </p>
+          <Button
+            variant="outline"
+            aria-describedby={`${id}-outline`}
+            onClick={() => void writer.continueAtCurrentHead()}
+          >
+            {m.studio_book_history_outline_next({}, { locale })}
+          </Button>
+        </div>
+      ) : null}
       {state.kind === 'failed' ? (
         <div className="studio-stack">
           <p role="alert">

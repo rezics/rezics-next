@@ -298,6 +298,7 @@
   "album_tracks_unavailable": "专辑的此页不可用。请重试此页。",
   "album_tracks_unconfigured": "曲目或发行详情不可用。并未假定存在曲目列表。",
   "album_tracks_withheld": "此专辑或成员关系未向你披露。",
+  "arc_import_outline_more": "大纲中还有条目。请检查下一页以继续。只有确认整个大纲中都没有已保存的章节时，Studio 才会添加该章节。",
   "arc_point_publish_manuscript": "确认后将公开此章节的这个版本及其关联的所有其他语言版本。",
   "arc_point_renew_consent": "重新允许这本书使用此版本",
   "arc_point_replace_help": "替换时会保留已公开的标题、上级条目和顺序，并采用草稿中固定的正文、默认语言及关联的其他语言版本。",

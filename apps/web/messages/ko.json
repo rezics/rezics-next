@@ -298,6 +298,7 @@
   "album_tracks_unavailable": "이 앨범 페이지를 사용할 수 없습니다. 이 페이지를 다시 시도하세요.",
   "album_tracks_unconfigured": "트랙 또는 발매 정보를 사용할 수 없습니다. 트랙 목록은 가정하지 않았습니다.",
   "album_tracks_withheld": "이 앨범 또는 소속은 회원님에게 공개되지 않습니다.",
+  "arc_import_outline_more": "목차에 확인할 항목이 더 있습니다. 다음 페이지를 확인해 계속하세요. 저장한 장이 목차 전체에 없을 때만 Studio에서 해당 장을 추가합니다.",
   "arc_point_publish_manuscript": "확인하면 이 장의 해당 버전과 연결된 모든 언어판이 공개됩니다.",
   "arc_point_renew_consent": "이 버전을 이 책에 사용할 권한 갱신",
   "arc_point_replace_help": "교체해도 공개된 장의 제목, 상위 항목, 순서는 유지됩니다. 초안에 고정한 본문, 기본 언어, 연결된 모든 언어판이 적용됩니다.",
