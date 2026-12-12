@@ -15,12 +15,7 @@ import {
   appendHostedLanguageNamespaceRows,
   sealHostedLanguageNamespace,
 } from './hosted-chapter-language-namespace.ts';
-import type {
-  HostedChapterLanguages,
-  HostedChapterTarget,
-  HostedDependencies,
-  OrderedHostedPlacement,
-} from './hosted-chapters-model.ts';
+import type { HostedChapterLanguages, HostedDependencies, OrderedHostedPlacement } from './hosted-chapters-model.ts';
 import {
   readStagedTarget,
   stagedTargetFields,
@@ -37,14 +32,13 @@ type Cursor = Readonly<{
 }>;
 const initial: Cursor = { afterSourceOrder: '-1', afterLanguageVersion: null, afterLanguage: null, complete: false };
 type Locator = Readonly<{ catalogueId: string; stageId: string }>;
-type Member = Readonly<{ occurrenceId: string; target: HostedChapterTarget }>;
+type LanguageRow = HostedLanguageSnapshotRow & Readonly<{ isDefault: boolean }>;
 export type HostedPublicationLanguagePreparation = Readonly<{
   locator: Locator;
   expected: Cursor;
   next: Cursor;
   processed: number;
-  members: readonly Member[];
-  rows: readonly HostedLanguageSnapshotRow[];
+  rows: readonly LanguageRow[];
   observations: readonly HostedChapterAttachmentObservation[];
   unavailable: boolean;
 }>;
@@ -78,9 +72,8 @@ export async function prepareHostedPublicationLanguageTargets(
           expected,
           next: expected,
           processed: 0,
-          members: [] as Member[],
           placements: [] as OrderedHostedPlacement[],
-          rows: [] as HostedLanguageSnapshotRow[],
+          rows: [] as LanguageRow[],
         };
       const candidates = (
         await tx.query<
@@ -111,10 +104,23 @@ export async function prepareHostedPublicationLanguageTargets(
       let next: Cursor = { ...expected };
       let processed = 0;
       let finishedOccurrences = 0;
-      const members: Member[] = [];
       const placements: OrderedHostedPlacement[] = [];
-      const snapshots: HostedLanguageSnapshotRow[] = [];
+      const snapshots: LanguageRow[] = [];
+      const source = candidates[0];
+      const version =
+        source && (await readHostedDraftPointSnapshot(tx, locator.catalogueId, source.source_revision_id));
       for (const candidate of candidates.slice(0, 20)) {
+        if (!version) throw new HostedPublicationStagingConflictError('The draft has no canonical ordered selection');
+        const canonical = await readVersionedHostedPlacement(tx, version, candidate.occurrence_id);
+        if (canonical?.kind !== 'chapter')
+          throw new HostedPublicationStagingConflictError('The declared default chapter is unavailable');
+        validateHostedTarget(canonical.target, locator.catalogueId);
+        if (
+          !sameHostedTarget(canonical.target, readStagedTarget(locator.catalogueId, candidate)) ||
+          canonical.bodyLanguages?.version !== candidate.body_languages.version ||
+          canonical.bodyLanguages.defaultLanguage !== candidate.body_languages.defaultLanguage
+        )
+          throw new HostedPublicationStagingConflictError('The staged language source changed');
         const after =
           candidate.source_order === expected.afterSourceOrder && expected.afterLanguage !== null
             ? { firstVersion: expected.afterLanguageVersion!, language: expected.afterLanguage }
@@ -130,24 +136,13 @@ export async function prepareHostedPublicationLanguageTargets(
         const admitted = rows.slice(0, 20 - processed);
         processed += admitted.length;
 
-        const version = await readHostedDraftPointSnapshot(tx, locator.catalogueId, candidate.source_revision_id);
-        if (!version) throw new HostedPublicationStagingConflictError('The draft has no canonical ordered selection');
-        const canonical = await readVersionedHostedPlacement(tx, version, candidate.occurrence_id);
-        if (canonical?.kind !== 'chapter')
-          throw new HostedPublicationStagingConflictError('The declared default chapter is unavailable');
-        validateHostedTarget(canonical.target, locator.catalogueId);
-        if (
-          !sameHostedTarget(canonical.target, readStagedTarget(locator.catalogueId, candidate)) ||
-          canonical.bodyLanguages?.version !== candidate.body_languages.version ||
-          canonical.bodyLanguages.defaultLanguage !== candidate.body_languages.defaultLanguage
-        )
-          throw new HostedPublicationStagingConflictError('The staged language source changed');
         for (const row of admitted) {
           if (row.title === null || row.target === null) continue;
           validateHostedTarget(row.target, locator.catalogueId);
           const isDefault = row.language === candidate.body_languages.defaultLanguage;
           const selected = isDefault ? { title: canonical.title, target: canonical.target } : row;
           snapshots.push({
+            isDefault,
             occurrenceId: candidate.occurrence_id,
             language: row.language,
             ...(canonical.chapterRole === undefined ? {} : { chapterRole: canonical.chapterRole }),
@@ -156,7 +151,6 @@ export async function prepareHostedPublicationLanguageTargets(
             target: selected.target!,
           });
           if (isDefault) continue;
-          members.push({ occurrenceId: candidate.occurrence_id, target: row.target });
           placements.push({
             occurrenceId: candidate.occurrence_id,
             parentId: null,
@@ -187,7 +181,7 @@ export async function prepareHostedPublicationLanguageTargets(
         if (processed === 20) break;
       }
       if (finishedOccurrences === candidates.length) next = { ...next, complete: true };
-      return { expected, next, processed, members, placements, rows: snapshots };
+      return { expected, next, processed, placements, rows: snapshots };
     })
   ).value;
   let observations: readonly HostedChapterAttachmentObservation[] = [];
@@ -208,7 +202,6 @@ export async function prepareHostedPublicationLanguageTargets(
     expected: plan.expected,
     next: plan.next,
     processed: plan.processed,
-    members: plan.members,
     rows: plan.rows,
     observations,
     unavailable,
@@ -235,12 +228,8 @@ export async function applyHostedPublicationLanguageTargets(
   if (preparation.unavailable)
     throw new HostedPublicationStagingConflictError('A selected language source is unavailable');
   for (const row of preparation.rows) validateHostedTarget(row.target, locator.catalogueId);
-  const expected = new Set(
-    preparation.members.map(({ target }) => {
-      validateHostedTarget(target, locator.catalogueId);
-      return hostedTargetKey(target);
-    }),
-  );
+  const members = preparation.rows.filter((row) => !row.isDefault);
+  const expected = new Set(members.map(({ target }) => hostedTargetKey(target)));
   for (const { target } of preparation.observations) {
     validateHostedTarget(target, locator.catalogueId);
     if (!expected.delete(hostedTargetKey(target)))
@@ -252,7 +241,7 @@ export async function applyHostedPublicationLanguageTargets(
     await appendHostedLanguageNamespaceRows(tx, locator.catalogueId, locator.stageId, preparation.rows);
   await recordHostedChapterReleases(tx, locator.catalogueId, { stageId: locator.stageId }, preparation.rows);
   const inserted = await insertObservations(preparation.observations);
-  if (preparation.members.length)
+  if (members.length)
     await tx.query(
       `INSERT INTO content.hosted_publication_language_target
        (route,catalogue_id,stage_id,source_key,document_id,target_revision_id,body_sha256,occurrence_id)
@@ -262,7 +251,7 @@ export async function applyHostedPublicationLanguageTargets(
       [
         ...values,
         JSON.stringify(
-          preparation.members.map(({ occurrenceId, target }) => ({
+          members.map(({ occurrenceId, target }) => ({
             occurrence_id: occurrenceId,
             ...stagedTargetFields(target),
           })),

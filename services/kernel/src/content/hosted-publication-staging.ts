@@ -13,7 +13,12 @@ import {
   observeHostedChapterAttachments,
   type HostedChapterAttachmentObservation,
 } from './hosted-chapters-attachments.ts';
-import type { HostedChapterTarget, HostedDependencies, OrderedHostedPlacement } from './hosted-chapters-model.ts';
+import {
+  InvalidHostedStructureError,
+  type HostedChapterTarget,
+  type HostedDependencies,
+  type OrderedHostedPlacement,
+} from './hosted-chapters-model.ts';
 import {
   prepareHostedPublicationLanguageTargets,
   applyHostedPublicationLanguageTargets,
@@ -436,6 +441,9 @@ function orderedSourceRow(placement: OrderedHostedPlacement, catalogueId: string
     kind: placement.kind,
     title: placement.title,
     ...(target ? stagedTargetFields(target) : PART_TARGET),
+    ...(placement.kind === 'chapter' && placement.chapterRole !== undefined
+      ? { chapterRole: placement.chapterRole }
+      : {}),
     body_languages: placement.kind === 'chapter' ? (placement.bodyLanguages ?? null) : null,
   };
 }
@@ -925,17 +933,8 @@ async function advanceWhole(
   assertPreparedPlan(stage, plan, preparation);
   if (plan.failure) return failStep(client, stage, 'whole', plan.failure, 0);
   const candidates = plan.candidates;
-  let observations: readonly HostedChapterAttachmentObservation[];
-  try {
-    const prepared = preparation
-      ? await storePreparedTargetObservations(client, stage, candidates, preparation)
-      : undefined;
-    if (prepared === null) return failStep(client, stage, 'whole', 'target_unavailable', 0);
-    observations = prepared ?? (await observeNewTargets(deps, client, actor, deadline, stage, candidates));
-  } catch (error) {
-    if (error instanceof ContentNotFoundError) return failStep(client, stage, 'whole', 'target_unavailable', 0);
-    throw error;
-  }
+  const inserted = await stageTargetObservations(deps, client, actor, deadline, stage, candidates, preparation);
+  if (inserted === null) return failStep(client, stage, 'whole', 'target_unavailable', 0);
   await insertCandidates(client, stage, candidates);
   const nextFrontier = candidates.at(-1)?.sourceOrder ?? stage.source_frontier;
   const nextStatus = plan.exhausted ? 'ready' : 'building';
@@ -951,7 +950,7 @@ async function advanceWhole(
       nextFrontier,
       plan.exhausted,
       candidates.length,
-      observations.length,
+      inserted,
       nextStatus,
     ],
   );
@@ -1106,17 +1105,8 @@ async function advanceSelection(
     return { replayed: false, phase: 'selection', processed: 0, progress: checkpoint(updated) };
   }
 
-  let observations: readonly HostedChapterAttachmentObservation[];
-  try {
-    const prepared = preparation
-      ? await storePreparedTargetObservations(client, stage, candidates, preparation)
-      : undefined;
-    if (prepared === null) return failStep(client, stage, 'selection', 'target_unavailable', 0);
-    observations = prepared ?? (await observeNewTargets(deps, client, actor, deadline, stage, candidates));
-  } catch (error) {
-    if (error instanceof ContentNotFoundError) return failStep(client, stage, 'selection', 'target_unavailable', 0);
-    throw error;
-  }
+  const inserted = await stageTargetObservations(deps, client, actor, deadline, stage, candidates, preparation);
+  if (inserted === null) return failStep(client, stage, 'selection', 'target_unavailable', 0);
   await insertCandidates(client, stage, candidates);
   await client.query(
     `UPDATE content.hosted_publication_staging_input i
@@ -1150,7 +1140,7 @@ async function advanceSelection(
       candidates.length,
       duplicate,
       unknown,
-      observations.length,
+      inserted,
       nextStatus,
       nextFailure,
     ],
@@ -1368,34 +1358,10 @@ function toPlacement(candidate: StepCandidate): OrderedHostedPlacement {
     ...common,
     kind: 'chapter',
     target: candidate.target!,
+    ...(candidate.chapterRole === undefined ? {} : { chapterRole: candidate.chapterRole }),
     ...(candidate.bodyLanguages === undefined ? {} : { bodyLanguages: candidate.bodyLanguages }),
   };
 }
-async function observeNewTargets(
-  deps: HostedDependencies,
-  client: AccessClient,
-  actor: AccountActor,
-  deadline: number,
-  stage: StageRow,
-  candidates: readonly StepCandidate[],
-): Promise<readonly HostedChapterAttachmentObservation[]> {
-  const targets = distinctTargets(candidates);
-  if (!targets.length) return [];
-  const existing = await existingTargetKeys(client, stage, targets);
-  const newTargetKeys = targets.map(hostedTargetKey).filter((key) => !existing.has(key));
-  if (!newTargetKeys.length) return [];
-  const observations = await observeTargets(
-    deps,
-    actor,
-    deadline,
-    stage.catalogue_id,
-    candidates,
-    new Set(newTargetKeys),
-  );
-  await insertTargetObservations(client, stage, observations);
-  return observations;
-}
-
 async function existingTargetKeys(
   client: AccessClient,
   stage: StageRow,
@@ -1405,15 +1371,16 @@ async function existingTargetKeys(
   const requested = targets.map(stagedTargetFields);
   const found = (
     await client.query<StagedTargetIdentity>(
-      `WITH requested AS (
-         SELECT x.source_key COLLATE "C" AS source_key,x.document_id,x.target_revision_id,decode(x.sha256,'hex') AS body_sha256
-         FROM jsonb_to_recordset($4::jsonb)
-           AS x(source_key text,document_id uuid,target_revision_id uuid,sha256 text)
-       )
-       SELECT t.source_key,t.document_id,t.target_revision_id,encode(t.body_sha256,'hex') AS sha256
-       FROM content.hosted_publication_staging_target t
-       JOIN requested r USING (source_key,document_id,target_revision_id,body_sha256)
-       WHERE t.route=$1 AND t.catalogue_id=$2 AND t.stage_id=$3`,
+      `SELECT x.source_key,x.document_id,x.target_revision_id,x.sha256
+       FROM jsonb_to_recordset($4::jsonb)
+         AS x(source_key text,document_id uuid,target_revision_id uuid,sha256 text)
+       JOIN LATERAL (
+         SELECT 1 FROM content.hosted_publication_staging_target t
+         WHERE t.route=$1 AND t.catalogue_id=$2 AND t.stage_id=$3
+           AND t.source_key=x.source_key COLLATE "C" AND t.document_id=x.document_id
+           AND t.target_revision_id=x.target_revision_id AND t.body_sha256=decode(x.sha256,'hex')
+         LIMIT 1
+       ) retained ON true`,
       [stage.route, stage.catalogue_id, stage.stage_id, JSON.stringify(requested)],
     )
   ).rows;
@@ -1463,26 +1430,43 @@ async function insertTargetObservations(
   return 0;
 }
 
-async function storePreparedTargetObservations(
+/** Resolve one locked source page. Count only newly retained observations,
+ * including when an exact target appeared on an earlier page. */
+async function stageTargetObservations(
+  deps: HostedDependencies,
   client: AccessClient,
+  actor: AccountActor,
+  deadline: number,
   stage: StageRow,
   candidates: readonly StepCandidate[],
-  preparation: HostedPublicationStagingAdvancePreparation,
-): Promise<readonly HostedChapterAttachmentObservation[] | null> {
+  preparation?: HostedPublicationStagingAdvancePreparation,
+): Promise<number | null> {
   const targets = distinctTargets(candidates);
   const existing = await existingTargetKeys(client, stage, targets);
   const expected = targets.map(hostedTargetKey).filter((key) => !existing.has(key));
-  if (!sameStringSet(expected, preparation.targetKeys))
+  if (preparation && !sameStringSet(expected, preparation.targetKeys))
     throw stagingConflict('Prepared target set does not match the locked source page');
-  if (preparation.targetUnavailable) {
+  if (preparation?.targetUnavailable) {
     if (preparation.observations.length) throw stagingConflict('Unavailable target preparation retained metadata');
     return null;
   }
-  const observedKeys = preparation.observations.map((observation) => hostedTargetKey(observation.target));
-  if (!sameStringSet(expected, observedKeys))
+  let observations = preparation?.observations ?? [];
+  if (!preparation && expected.length) {
+    try {
+      observations = await observeTargets(deps, actor, deadline, stage.catalogue_id, candidates, new Set(expected));
+    } catch (error) {
+      if (error instanceof ContentNotFoundError) return null;
+      throw error;
+    }
+  }
+  if (
+    !sameStringSet(
+      expected,
+      observations.map(({ target }) => hostedTargetKey(target)),
+    )
+  )
     throw stagingConflict('Prepared target observations do not match the locked source page');
-  await insertTargetObservations(client, stage, preparation.observations);
-  return preparation.observations;
+  return insertTargetObservations(client, stage, observations);
 }
 
 function sameStringSet(left: readonly string[], right: readonly string[]): boolean {
@@ -1684,6 +1668,8 @@ export async function readHostedPublicationStagingCandidates(
       [route, locator.catalogueId, locator.stageId, after.toString(), limit + 1],
     )
   ).rows;
+  const more = rows.length > limit;
+  rows = rows.slice(0, limit);
   if (stage.source_kind === 'ordered' && rows.length) {
     const placements = await readHostedPublicationOrderedSourcePoints(
       client,
@@ -1717,8 +1703,7 @@ export async function readHostedPublicationStagingCandidates(
       };
     });
   }
-  const more = rows.length > limit;
-  const items = rows.slice(0, limit).map((row) => {
+  const items = rows.map((row) => {
     const candidate = toCandidate(row, stage.catalogue_id);
     return {
       sourceOrder: candidate.sourceOrder,
@@ -1768,7 +1753,14 @@ function targetPageParameters(
 ) {
   if (!Number.isInteger(limit) || limit < 1 || limit > HOSTED_PUBLICATION_STAGING_STEP_LIMIT)
     throw stagingConflict('Staged target pages are limited to the Book step size');
-  if (after) validateHostedTarget(after, catalogueId);
+  if (after) {
+    try {
+      validateHostedTarget(after, catalogueId);
+    } catch (error) {
+      if (!(error instanceof InvalidHostedStructureError)) throw error;
+      throw stagingConflict('Invalid exact target cursor');
+    }
+  }
   const cursor = after ? stagedTargetFields(after) : null;
   return [
     route,

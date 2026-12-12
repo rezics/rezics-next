@@ -177,6 +177,8 @@ function advancePhase(phase: Exclude<Phase, 'done'>): Phase {
   return 'done';
 }
 
+// The stage fence excludes competing writers. Each delete uses physical row
+// addresses only inside one statement and persists the returned logical keys.
 async function queryDelete<T extends QueryResultRow>(
   client: AccessClient,
   statement: { sql: string; params: readonly string[] },
