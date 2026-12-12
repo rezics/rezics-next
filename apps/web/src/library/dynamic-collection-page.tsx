@@ -19,7 +19,12 @@ import { copyCollectionMemberReference } from './collection-member-details';
 import { collectionViewerProjection } from './collection-viewer/model';
 import { CollectionPresentationSummary } from './showcase-collection/presentation';
 import { CollectionHeader } from './collection-header';
-import { isOrdinarySavedQuery, RuleEditLink, savedQueryResultsAddress } from './saved-query-results';
+import {
+  isOrdinarySavedQuery,
+  RuleEditLink,
+  savedQueryResultsAddress,
+  SavedQueryResultsContext,
+} from './saved-query-results';
 import { admitsCollectionOperation } from './collection-records';
 import { CollectionAccessState } from './collection-access';
 import { SavedQueryManagement } from './saved-query-management';
@@ -325,6 +330,18 @@ function DynamicCollectionPageLifetime({
           layout === 'grid' ? 'max-w-6xl' : 'max-w-4xl',
         )}
       >
+        {ownerResults && (
+          <SavedQueryResultsContext
+            id={current.id}
+            revision={current.revision}
+            cursor={resultCursor}
+            layout={layout}
+            search={search}
+            returnTo={returnTo}
+            unavailable={current.unavailable}
+            failedWindow={!membersReady && !current.cursorRestarted ? windows : undefined}
+          />
+        )}
         <CollectionHeader
           collection={current}
           description={current.description}
