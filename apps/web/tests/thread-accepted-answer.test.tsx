@@ -5,6 +5,7 @@ import { Window } from 'happy-dom';
 import * as start from '../.storybook/react-start';
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 import recorded from '../src/kernel/recorded/thread.json';
+import { useConversationRowControls } from '../src/threads/conversation-visibility';
 import type { ThreadPost } from '../src/threads/thread-page';
 import type { ThreadReading, ThreadReadingPage } from '../src/threads/thread-reading';
 
@@ -60,10 +61,11 @@ function Post({
   acceptedAnswerFeedback,
 }: ComponentProps<ComponentProps<typeof ThreadReading>['Post']>) {
   return (
-    <div data-test-post={post.id}>
+    <li data-test-post={post.id}>
+      {useConversationRowControls()}
       {acceptedAnswerAction}
       {acceptedAnswerFeedback}
-    </div>
+    </li>
   );
 }
 
