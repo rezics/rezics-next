@@ -1,7 +1,17 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+} from 'react';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
-import { readerSessionSource } from '../../reader/lifetime';
+import { readerSessionSource, type ReaderSessionSource } from '../../reader/lifetime';
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';
 import { createBookContentsNavigation } from './contents-navigation';
 import { sameBookLanguagePreference, type BookLanguagePreference } from './languages';
@@ -205,9 +215,54 @@ export type HostedBookVisitViewProps = {
   renderProgress?: HostedBookReaderProps['renderProgress'];
 };
 
+const retiredVisit: HostedBookVisit = { state: 'changed' };
+
+/** A rerender after retirement must never bind the loader's old offers to a new viewer. */
+function useAdmittedVisit(prepared: HostedBookVisit, session: ReaderSessionSource, reload: () => void): HostedBookVisit {
+  const admitted = prepared.state === 'ready' || prepared.state === 'catalogues';
+  const revision =
+    prepared.state === 'ready' && prepared.admission.viewer.kind === 'session'
+      ? session.snapshot
+      : session.publicReadSnapshot;
+  const admission = useMemo(() => ({ generation: revision() }), [prepared, revision]);
+  const [hidden, setHidden] = useState<typeof admission>();
+  useEffect(() => {
+    // The opening owns its own restoration. A chapter, contents or chooser needs a fresh route read.
+    if (!admitted) return;
+    const hide = () => setHidden(admission);
+    const show = (event: PageTransitionEvent) => {
+      if (event.persisted) reload();
+    };
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', show);
+    return () => {
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', show);
+    };
+  }, [admission, admitted, reload]);
+
+  const current = () => {
+    if (!admitted) return true;
+    if (hidden === admission || revision() !== admission.generation) return false;
+    // A loader can finish after the document has observed a different account.
+    const observed = session.read();
+    if (!observed) return true;
+    const subject =
+      prepared.state === 'catalogues'
+        ? prepared.sessionReader
+        : prepared.admission.viewer.kind === 'session'
+          ? prepared.admission.viewer.subject
+          : undefined;
+    return subject
+      ? observed.state === 'signed-in' && observed.subject === subject
+      : observed.state === 'signed-out';
+  };
+  return useSyncExternalStore(session.subscribe, current, () => true) ? prepared : retiredVisit;
+}
+
 /** One production visit, using the retained native source and document reader. No body cache in the router. */
 export function HostedBookVisitView({
-  visit,
+  visit: prepared,
   locale,
   navigate,
   reload,
@@ -219,6 +274,7 @@ export function HostedBookVisitView({
   const coordinates = navigation ?? localNavigation;
   const client = useContext(QueryClientContext);
   const session = readerSessionSource(client);
+  const visit = useAdmittedVisit(prepared, session, reload);
   const passageOwner =
     visit.state === 'ready' && visit.admission.viewer.kind === 'session'
       ? JSON.stringify([visit.admission.publication.id, locale, visit.admission.viewer.subject, session.snapshot()])
