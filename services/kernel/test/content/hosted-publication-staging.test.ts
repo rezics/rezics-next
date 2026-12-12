@@ -83,15 +83,10 @@ async function begin(
 }
 
 async function advance(locator: HostedPublicationStagingLocator, stepId = f.newOccurrenceId()) {
+  const deadline = Date.now() + 120_000;
+  const actor = await f.native.authenticate('author', deadline);
   return transaction((client) =>
-    advanceHostedPublicationStaging(
-      dependencies(),
-      client,
-      f.native.author.actor,
-      locator,
-      stepId,
-      Date.now() + 120_000,
-    ),
+    advanceHostedPublicationStaging(dependencies(), client, actor, locator, stepId, deadline),
   );
 }
 
@@ -111,7 +106,8 @@ test('prepared whole and selection pages reject changed state before storing can
     threadId: f.threadId,
     placements: [{ occurrenceId, parentId: null, position: 0, title: 'Prepared target', kind: 'chapter', target }],
   });
-  const actor = f.native.author.actor;
+  const deadline = Date.now() + 120_000;
+  const actor = await f.native.authenticate('author', deadline);
   const expiry = new Date(Date.now() + 60 * 60_000).toISOString();
   const preciseExpiry = `${expiry.slice(0, -1)}001Z`;
   const whole = await begin(created.revisionId as string, null, 'whole', preciseExpiry);
@@ -133,7 +129,7 @@ test('prepared whole and selection pages reject changed state before storing can
     actor,
     whole,
     wholeStepId,
-    Date.now() + 120_000,
+    deadline,
   );
   expect(wholePreparation).not.toBeNull();
   await f.native.pool.query(
@@ -149,7 +145,7 @@ test('prepared whole and selection pages reject changed state before storing can
         actor,
         whole,
         wholeStepId,
-        Date.now() + 120_000,
+        deadline,
         undefined,
         wholePreparation!,
       ),
@@ -171,7 +167,7 @@ test('prepared whole and selection pages reject changed state before storing can
     actor,
     selection,
     selectionStepId,
-    Date.now() + 120_000,
+    deadline,
   );
   expect(selectionPreparation).not.toBeNull();
   await f.native.pool.query(
@@ -187,7 +183,7 @@ test('prepared whole and selection pages reject changed state before storing can
         actor,
         selection,
         selectionStepId,
-        Date.now() + 120_000,
+        deadline,
         undefined,
         selectionPreparation!,
       ),
@@ -242,16 +238,11 @@ test('selection streams past 512, replays a rolled-back step, and seals source-o
     ).toMatchObject({ state: 'building', inputCount: '513', inputVersion: '2' });
 
     const crashReplayId = f.newOccurrenceId();
+    const deadline = Date.now() + 120_000;
+    const actor = await f.native.authenticate('author', deadline);
     await expect(
       transaction(async (client) => {
-        await advanceHostedPublicationStaging(
-          dependencies(),
-          client,
-          f.native.author.actor,
-          locator,
-          crashReplayId,
-          Date.now() + 120_000,
-        );
+        await advanceHostedPublicationStaging(dependencies(), client, actor, locator, crashReplayId, deadline);
         throw new Error('simulated worker crash before commit');
       }),
     ).rejects.toThrow('simulated worker crash');
@@ -400,7 +391,7 @@ test('whole-source staleness, missing ancestors, incomplete selection, empty sel
   expect((await advance(incomplete)).progress).toMatchObject({ state: 'failed', failure: 'missing_ancestor' });
   await expect(
     transaction((client) => sealHostedPublicationStaging(client, f.native.author.actor, incomplete)),
-  ).rejects.toThrow('not ready');
+  ).rejects.toThrow('Source coverage and selection closure are not complete');
 
   const empty = await begin(revised.revisionId, null, 'selection');
   await expect(
@@ -557,8 +548,10 @@ test('ordered staging pages more than 512 placements and keeps sparse candidates
     expect(erasedProgress).toMatchObject({ candidate_count: '0', target_observation_count: '0' });
 
     const staleEmpty = await begin(updatedErased.revisionId, book.published.revisionId, 'selection');
-    await transaction((client) => freezeHostedPublicationSelection(client, f.native.author.actor, staleEmpty));
-    expect((await advance(staleEmpty)).progress.state).toBe('closing');
+    const frozenEmpty = await transaction((client) =>
+      freezeHostedPublicationSelection(client, f.native.author.actor, staleEmpty),
+    );
+    expect(frozenEmpty.state).toBe('closing');
     expect((await advance(staleEmpty)).progress).toMatchObject({ state: 'ready', candidateCount: '0' });
     const changedAfterPin = await f.native.command(
       `${path}:updateDraftPoint`,
@@ -710,13 +703,14 @@ test('selection keeps distinct Book and Post language sources after a private sa
   );
   expect(later.revisionId).not.toBe(chapter.revisionId);
   const stepId = id();
-  const actor = f.native.author.actor;
+  const deadline = Date.now() + 120_000;
+  const actor = await f.native.authenticate('author', deadline);
   const prepared = await prepareHostedPublicationStagingAdvance(
     dependencies(),
     actor,
     locator,
     stepId,
-    Date.now() + 120_000,
+    deadline,
   );
   expect(prepared?.observations.map(({ target }) => target)).toEqual([chapter]);
   // A substituted observation with the same IDs and digest in the other
@@ -729,7 +723,7 @@ test('selection keeps distinct Book and Post language sources after a private sa
   };
   await expect(
     transaction((tx) =>
-      advanceHostedPublicationStaging(dependencies(), tx, actor, locator, stepId, Date.now() + 120_000, undefined, {
+      advanceHostedPublicationStaging(dependencies(), tx, actor, locator, stepId, deadline, undefined, {
         ...prepared!,
         observations: [{ ...prepared!.observations[0]!, target: collision }],
       }),

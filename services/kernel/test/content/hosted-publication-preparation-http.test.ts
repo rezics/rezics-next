@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
+import { withStageObservation } from './hosted-publication-preparation-fixture.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { IdempotencyConflictError } from '../../src/command/command.ts';
 import type { HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
@@ -118,12 +119,16 @@ async function withFixedDateNow<T>(instant: number, work: () => Promise<T>): Pro
 async function waitForBlockedStageRow(blockerPid: number): Promise<void> {
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
+    // The complete stage projection can exceed pg_stat_activity's query text limit.
+    // This backend holds just the target row, so identify its waiter by lock ownership.
     const waiting = await f.native.pool.query(
       `SELECT 1 FROM pg_stat_activity
        WHERE datname=current_database() AND wait_event_type='Lock'
          AND $1=ANY(pg_blocking_pids(pid))
-         AND query ILIKE '%content.hosted_publication_staging%'
-         AND query ILIKE '%FOR UPDATE%'`,
+         AND EXISTS (
+           SELECT 1 FROM pg_locks l WHERE l.pid=pg_stat_activity.pid AND l.granted
+             AND l.relation='content.hosted_publication_staging'::regclass AND l.mode='RowShareLock'
+         )`,
       [blockerPid],
     );
     if (waiting.rowCount) return;
@@ -223,13 +228,17 @@ test('progress emits only for a persisted expiry transition and authorized recei
   expect(liveReplay.value).toEqual(liveProgress.value);
   expect(await preparationEventCount(book.catalogueId)).toBe(eventsBeforeProgress);
 
-  await f.native.pool.query(
-    `UPDATE content.hosted_publication_staging SET expires_at=clock_timestamp()-interval '1 second'
-     WHERE catalogue_id=$1 AND stage_id=$2`,
-    [book.catalogueId, stageId],
-  );
+  await expect(
+    f.native.pool.query(
+      `UPDATE content.hosted_publication_staging SET expires_at=clock_timestamp()-interval '1 second'
+       WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
+      [routeOf(book.catalogueId), book.catalogueId, stageId],
+    ),
+  ).rejects.toThrow('Hosted publication staging binding is immutable');
   const expiryKey = crypto.randomUUID(),
-    expired = await f.native.call('POST', `${stagePath}:progress`, {}, { key: expiryKey });
+    expired = await withStageObservation(f.native.pool, stageId, 'expired', () =>
+      f.native.call('POST', `${stagePath}:progress`, {}, { key: expiryKey }),
+    );
   expect(expired.status).toBe(200);
   expect(expired.value.stage.state).toBe('expired');
   expect(await preparationEventCount(book.catalogueId)).toBe(eventsBeforeProgress + 1);
@@ -253,7 +262,7 @@ test.each(['replacement', 'in-place mutation'] as const)(
     });
     expect(started.status).toBe(202);
     const before = await preparationEventCount(book.catalogueId);
-    const { pool, system, author } = f.native;
+    const { pool, system } = f.native;
     const deps = {
       pool,
       access: system.access,
@@ -263,11 +272,13 @@ test.each(['replacement', 'in-place mutation'] as const)(
     };
     const idempotencyKey = crypto.randomUUID();
     const original = { batchId: book.newId(), occurrenceIds: [book.publicChapter, book.nestedChapter] };
+    const deadline = Date.now() + 120_000;
+    const actor = await f.native.authenticate('author', deadline);
     const append = (input: typeof original) =>
-      appendHostedPublicationPreparationBatch(deps, author.actor, book.catalogueId, stageId, input, {
+      appendHostedPublicationPreparationBatch(deps, actor, book.catalogueId, stageId, input, {
         idempotencyKey,
         requestId: crypto.randomUUID(),
-        deadline: Date.now() + 120_000,
+        deadline,
       });
     const input = structuredClone(original);
     const pending = append(input);
@@ -670,14 +681,9 @@ test('mounted whole and nested selection builds complete private candidates with
   expect(frozenNoOp.value.stage.state).toBe('sealed');
 
   const eventsBeforeExpiryReplay = await preparationEventCount(book.catalogueId);
-  await f.native.pool.query(
-    `UPDATE content.hosted_publication_staging SET expires_at=clock_timestamp()-interval '1 second'
-     WHERE catalogue_id=$1 AND stage_id=$2`,
-    [book.catalogueId, selectedStart.value.stageId],
+  const expiryReplay = await withStageObservation(f.native.pool, selectedStartBody.stageId, 'expired', () =>
+    f.native.call('POST', `${selectedStage}:appendSelectionBatch`, firstBatchBody, { key: crypto.randomUUID() }),
   );
-  const expiryReplay = await f.native.call('POST', `${selectedStage}:appendSelectionBatch`, firstBatchBody, {
-    key: crypto.randomUUID(),
-  });
   expect(expiryReplay.status).toBe(200);
   expect(expiryReplay.value.stage.state).toBe('expired');
   expect(await preparationEventCount(book.catalogueId)).toBe(eventsBeforeExpiryReplay + 1);
@@ -710,14 +716,12 @@ test('Advance emits when its locked observation persists stage expiry', async ()
     expectedPublicationId: book.published.revisionId,
     mode: 'whole',
   });
-  await f.native.pool.query(
-    `UPDATE content.hosted_publication_staging SET expires_at=clock_timestamp()-interval '1 hour' WHERE catalogue_id=$1 AND stage_id=$2`,
-    [book.catalogueId, start.value.stageId],
-  );
+  expect(start.status).toBe(202);
   const before = await preparationEventCount(book.catalogueId);
-  const expired = await f.native.call('POST', `${prepPath(book.path, start.value.stageId as string)}:advance`, {
-    stepId: book.newId(),
-  });
+  const expired = await withStageObservation(f.native.pool, start.value.stageId, 'expired', () =>
+    f.native.call('POST', `${prepPath(book.path, start.value.stageId)}:advance`, { stepId: book.newId() }),
+  );
+  expect(expired.status).toBe(200);
   expect(expired.value.stage.state).toBe('expired');
   expect(await preparationEventCount(book.catalogueId)).toBe(before + 1);
 });
@@ -1393,7 +1397,7 @@ test('whole-source advance replays retained steps and rejects stale draft or pub
   const movedRelease = await f.native.call('POST', `${book.path}:publish`, {
     expectedRevisionId: revised.value.revisionId,
     expectedPublicationId: book.published.revisionId,
-    occurrenceIds: [book.nestedChapter],
+    occurrenceIds: [book.rootPart, book.childPart, book.nestedChapter],
   });
   expect(movedRelease.status).toBe(200);
   expect((await f.native.call('POST', `${secondStagePath}:advance`, { stepId: book.newId() })).status).toBe(412);
@@ -1526,19 +1530,23 @@ test('mounted boundary rejects malformed batches and non-authors; cancel and sta
     key: epochBoundKey,
   });
   expect(epochBoundStart.status).toBe(202);
-  await f.native.pool.query(
-    `UPDATE content.hosted_publication_staging SET owner_epoch=owner_epoch+1
-     WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
-    [routeOf(book.catalogueId), book.catalogueId, epochBoundStartBody.stageId],
-  );
-  const wrongEpochReplay = await f.native.call('POST', `${book.path}:prepareRelease`, epochBoundStartBody, {
-    key: epochBoundKey,
-  });
-  expect(wrongEpochReplay.status).toBe(404);
+  await expect(
+    f.native.pool.query(
+      `UPDATE content.hosted_publication_staging SET owner_epoch=owner_epoch+1
+       WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
+      [routeOf(book.catalogueId), book.catalogueId, epochBoundStartBody.stageId],
+    ),
+  ).rejects.toThrow('Hosted publication staging binding is immutable');
   const epochBoundPath = prepPath(book.path, epochBoundStartBody.stageId);
   const eventsBeforeWrongEpochAdvance = await preparationEventCount(book.catalogueId);
-  const wrongEpochAdvance = await f.native.call('POST', `${epochBoundPath}:advance`, { stepId: book.newId() });
-  expect(wrongEpochAdvance.status).toBe(404);
+  await withStageObservation(f.native.pool, epochBoundStartBody.stageId, 'other-epoch', async () => {
+    const wrongEpochReplay = await f.native.call('POST', `${book.path}:prepareRelease`, epochBoundStartBody, {
+      key: epochBoundKey,
+    });
+    expect(wrongEpochReplay.status).toBe(404);
+    const wrongEpochAdvance = await f.native.call('POST', `${epochBoundPath}:advance`, { stepId: book.newId() });
+    expect(wrongEpochAdvance.status).toBe(404);
+  });
   const unchanged = await f.native.pool.query<{ candidate_count: string; status: string }>(
     `SELECT candidate_count::text AS candidate_count,status FROM content.hosted_publication_staging
      WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
@@ -1577,14 +1585,11 @@ test('Cancel emits only for a persisted transition and preserves the selected ed
   expect(expiryStart.status).toBe(202);
   const expiryStageId = expiryStart.value.stageId as string;
   const expiryPath = prepPath(book.path, expiryStageId);
-  await f.native.pool.query(
-    `UPDATE content.hosted_publication_staging SET expires_at=clock_timestamp()-interval '1 second'
-     WHERE catalogue_id=$1 AND stage_id=$2`,
-    [book.catalogueId, expiryStageId],
-  );
   const beforeExpiry = await preparationEventCount(book.catalogueId);
   const expiryKey = crypto.randomUUID();
-  const expired = await f.native.call('POST', `${expiryPath}:cancel`, {}, { key: expiryKey });
+  const expired = await withStageObservation(f.native.pool, expiryStageId, 'expired', () =>
+    f.native.call('POST', `${expiryPath}:cancel`, {}, { key: expiryKey }),
+  );
   expect(expired.value.stage.state).toBe('expired');
   expect(await preparationEventCount(book.catalogueId)).toBe(beforeExpiry + 1);
   const expiryReplay = await f.native.call('POST', `${expiryPath}:cancel`, {}, { key: expiryKey });
