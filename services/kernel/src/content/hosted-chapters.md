@@ -256,25 +256,17 @@ against the expected public snapshot, not the draft; an anchor present only in t
 Any not-yet-public ancestor must be explicitly reviewed/selected in the same depth-bounded operand; never silently
 publish private ancestor titles. `replacePublishedChapter` changes exactly one already-selected occurrence's chosen
 body revision/digest, retaining its public parent, order and other values unless explicitly selected in that bounded
-operand. Kind/canonical default target Post identity stays permanent. It does not copy newer draft choices into other public chapters.
+operand. The occurrence keeps its source kind and identity across revisions. The Book and document identify
+an original chapter. The Thread and Post identify an included Post. Even identical digests cannot substitute one
+source for another.
 
-Under current catalogue Post author/container/`post:revise` admission, read that exact source occurrence and its
-ancestor chain, then validate only the changed exact targets through native metadata and retained original Access/
-ancestry observations. Native public eligibility of the catalogue Post is a separate precondition for reporting a
-newly public Book. Changed targets use [exact source consent](#private-to-public-boundary) or the installed public
-eligibility seam; do not require global Post publication of a private opening. Recheck these observations at commit
-with existing deadlines/finalization; zero body reads. Do not revalidate every unchanged public target: their
-membership is already selected and their disclosure is always current. Authorized receipt replay precedes
-publication CAS. A stale fresh command fails without index or pointer changes.
-
-Decision: point publication prepares retained anonymous metadata checks for the catalogue opening and only newly
-selected exact targets. Its Content writer now binds the exact native candidate snapshot, point delta, immutable
-descriptor and publication CAS in one transaction. The native command first rechecks current post-revision admission
-and preflights the exact receipt, then prepares stale-dependent occurrence reads and changed-target checks. An
-authorized replay therefore returns before a later head can stale its original request; a fresh stale request writes
-no index rows or pointer.
-
-Decision: each point operand pins the exact draft occurrence and target against both expected heads, explicitly selects draft-only ancestors, and resolves stable anchors only in the expected public snapshot; point admission uses Content's existing exact revision-disclosure observation for private openings beside retained public eligibility, then rechecks source currentness and consent in finalization. Native HTTP handlers join these retained checks to the ordered-version transaction; Book reads prove the selected published occurrence internally before using the exact source-consent gate.
+The command rechecks current catalogue author authority before receipt replay. A fresh command requires a public
+opening, reads the selected occurrence and its ancestors, then checks only the changed exact targets. It reads
+metadata throughout. A manuscript chapter must belong to this original Book and be distinct from its opening.
+The author can save a new private head while publishing an earlier pinned revision. Both the selected revision
+and the current head must still pass native source restrictions. A save or repin alone leaves the public selection
+unchanged. Included Posts keep their public eligibility or [exact source consent](#private-to-public-boundary),
+with current source and consent checks at commit. Every reader still needs current disclosure for each occurrence.
 
 Point publication resolves the expected immutable candidate descriptor directly. It captures the fixed native
 authority vector before observing the opening and changed targets, then locks only those sources' dependency homes
@@ -560,8 +552,9 @@ O(N) synchronous reread. Seal binds source/epoch, selection/input version, outpu
 unavailable input and caller-supplied `complete` booleans never produce a seal. Total build may cost O(N log N),
 with O(N) temporary rows and bounded memory per step; retries resume their frontier without revisiting the prefix.
 
-Activation re-admits the current initiator/container/`post:revise` authority **before receipt replay** and consumes a
-native seal by locator. After replay, CAS the pinned draft and expected publication, enforce lifecycle/expiry and
+Activation checks current author authority **before receipt replay** and consumes a native seal by locator.
+Original Books use manuscript authority. Post catalogues retain container and `post:revise` admission.
+After replay, CAS the pinned draft and expected publication, enforce lifecycle/expiry and
 native current-target authority proof, and atomically select the completed output root with receipt/event. Complete
 A stays selected through partial B, failed seal/activation, crash, cancel, expiry or stale CAS. Lost successful
 activation replays B exactly after later changes only for a currently admitted author. No partial output is public;
@@ -572,20 +565,25 @@ storage route. Catalogue, stage, candidate generation, source revision, expected
 still follow their actual catalogue route; current actor admission and exact receipt replay remain unchanged across
 account homes.
 
-**Adopted activation currentness:** capture the installed 4,096-home generation/epoch vector before fresh source
-observations. A replayable pass requires ordinary anonymous public eligibility for the catalogue opening. At most
-20 distinct staged chapter targets per page use current public eligibility or exact Book-scoped consent. Both checks
-include current Board/Realm ancestry, source incarnation, author/licence, erasure, Access state and the keyed
-sparse Post revision restriction. An admitted author receives 412 with `catalogue_not_public` or
-`chapter_not_eligible` as the reason for an ineligible source. The candidate stays sealed and the publication pointer
-stays fixed for a fresh review. Restriction transitions must advance the same source-home epoch in their native
-transaction; the Post restriction owner supplies that keyed transition. Persist only the dependency homes actually proved. A changed
-epoch restarts these authority pages against a fresh vector while preserving the sealed candidate and old public
-release. The final command checks the locked catalogue's pinned draft and publication before returning a restart.
-A changed pointer returns 412 and requires a new review. The command locks and compares only the recorded
-authority homes in ascending order on the catalogue command client before locking the catalogue;
-it holds them through the immutable descriptor write, root selection, publication-pointer CAS, receipt, event and
-COMMIT. It performs no per-target metadata/body reads and does no foreign checkout while those locks are held.
+Capture the installed 4,096-home generation and epoch vector before observing sources. Each pass checks the
+current published opening and at most 20 distinct exact targets per page, including the opening in the first
+page's budget. The cursor retains the Book or Thread source key, document or Post ID, revision and digest.
+Preparation and the locked advance use the same order and compare the entire page, including author and licence.
+
+For an original Book, the opening is the published manuscript whose document ID equals the catalogue ID.
+Each original chapter or language selection must pass the same exact manuscript checks as point publication.
+The pass retains the Book, document, author and initiator homes. An included Post requires current public
+eligibility or exact Book-scoped consent and keeps its native source, publication policy, Realm, author, erasure,
+Access and revision restriction checks. A missing revision, digest mismatch or withdrawn source prevents
+activation. An admitted author receives 412 with `catalogue_not_public` or `chapter_not_eligible`. The candidate
+stays sealed and the previous release stays selected.
+
+Source changes advance their home epoch in the same transaction. The final command verifies that observations
+cover the full target count, then locks the recorded homes in ascending order before locking the catalogue.
+A changed draft or publication pointer returns 412. A changed epoch restarts the authority pass against a fresh
+vector and preserves the candidate. Otherwise the command confirms the same exact published opening and holds
+the locks through the immutable descriptor write, root selection, publication pointer update, receipt, event and
+commit. It performs no chapter reads or foreign checkout while holding these locks.
 
 Decision: authority advances settle current author authority and exact receipt replay before preparing and observing
 one exact target page outside the command checkout. The stage-locked command rechecks the pass, cursor, candidate,
@@ -595,7 +593,7 @@ conflict and cancellation keeps the stage-row serialization order.
 Activation initializes each pass from the sealed stage's count of distinct chapter and language targets.
 Staging adds new exact target keys and their count under the same stage lock and transaction. Exact replay
 returns the stored result before target writes. Target-row cleanup requires terminal unsealed staging.
-The pass adds its current opening, then deducts the overlap if the same exact target appears on a stage page.
+The pass adds its current opening, then deducts an overlap if an included Post pins that exact Post opening.
 
 Ordinary partition log position is not an authority epoch; home movement changes its generation. The 4,096-home
 vector bounds topology work, not Book size. This fixed-home vector supersedes the proposed universal singleton lock.
@@ -738,6 +736,11 @@ catalogue page. A null language requests the canonical body. An exact language n
 Withhold conflicting declarations and shared catalogue identities. A larger population requires the source
 owner to merge complete batches before applying its visible limit.
 
+A nonempty direct release of an original Book requires a deliberately published opening and live exact evidence
+for each manuscript selection, including language alternatives. A missing or stale manuscript proof leaves the
+publication pointer unchanged. Direct selection still permits private Post references. Only currently eligible
+Posts earn release evidence. Empty withdrawal remains available.
+
 Direct and point publication record first public release per catalogue, language selection and stable occurrence.
 Prepared publication builds that index in its ordinary language and candidate steps. Only activation supplies
 new release times. Abandoned rows retire with their candidate or language source. Complete replacement copies
@@ -748,8 +751,9 @@ Latest Chapters orders releases by time, occurrence and Work descending. Updated
 disclosed occurrence per Work across pages. Each stream contributes up to 21 raw keys and each page examines
 at most 20 exact candidates. Continue through sparse pages using the encrypted cursor under the same viewer,
 source, order, declarations and current publications. Return the current exact publication as
-`releaseRevisionId`, with the selected language and target coordinates for the reader. Only an explicit
-reader action requests bytes and must reauthorize that exact selection.
+`releaseRevisionId`, with the selected language, `targetRevisionId` and `targetSha256`. Each result carries
+`targetDocumentId` for a manuscript in that catalogue or `targetPostId` for a Post. Only an explicit reader action
+requests bytes and must reauthorize that exact selection.
 
 Authors may declare `chapterRole` as `main` or `bonus` on a chapter at creation, complete replacement, insertion
 or append. An omitted role is unknown. A point update retains an omitted role and can clear it with null.
