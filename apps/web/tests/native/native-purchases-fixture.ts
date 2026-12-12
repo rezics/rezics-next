@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { PLATFORM_RESOURCE } from '../../../../services/kernel/src/access/bootstrap-governance.ts';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { routeOf } from '../../../../services/kernel/src/route/route.ts';
-import { startFakeStripe } from '../../../../services/kernel/test/commerce/support/fake-stripe.ts';
+import { startNativeStripe } from './native-stripe.ts';
 import {
   createNativeEditionFixture,
   type NativeContentEdition,
@@ -42,7 +42,7 @@ export type NativeHistoryPage = { orders: NativeHistoryRow[]; next: string | nul
 export type NativePurchasesFixture = {
   stack: NativeWebStack;
   auth: NativeAuthStack;
-  stripe: ReturnType<typeof startFakeStripe>;
+  stripe: ReturnType<typeof startNativeStripe>['stripe'];
   edition: NativeContentEdition;
   offer: {
     id: string;
@@ -72,7 +72,7 @@ function idempotencyKey(): string {
 }
 
 export async function startNativePurchasesFixture(): Promise<NativePurchasesFixture> {
-  const stripe = startFakeStripe();
+  const { stripe, stopStripe } = startNativeStripe();
   let stack: NativeWebStack | undefined;
   let auth: NativeAuthStack | undefined;
   try {
@@ -239,7 +239,7 @@ export async function startNativePurchasesFixture(): Promise<NativePurchasesFixt
       },
       async close() {
         const errors: unknown[] = [];
-        for (const action of [async () => auth?.stop(), async () => stack?.stop(), async () => stripe.stop()]) {
+        for (const action of [async () => auth?.stop(), async () => stack?.stop(), stopStripe]) {
           try {
             await action();
           } catch (error) {
@@ -256,7 +256,7 @@ export async function startNativePurchasesFixture(): Promise<NativePurchasesFixt
     try {
       await stack?.stop();
     } catch {}
-    stripe.stop();
+    stopStripe();
     throw error;
   }
 }

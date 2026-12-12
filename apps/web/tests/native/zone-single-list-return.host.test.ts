@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import { UI_LOCALES, type ZoneConfiguration } from '@rezics/composition';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { grantGlobalCatalogueWrite } from './library-navigation-fixture.ts';
@@ -11,15 +12,10 @@ const sectionTitle = '書庫清單試驗';
 let stack: NativeWebStack;
 let auth: NativeAuthStack;
 
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 360_000, testMs: 180_000 }, async () => {
   stack = await startNativeWebStack({ bundledClient: true });
   auth = await startAuthStack(stack);
-}, 360_000);
-
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
+});
 
 async function payload<T>(response: Response, expected: number, step: string): Promise<T> {
   const text = await response.text();
