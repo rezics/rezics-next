@@ -12382,6 +12382,8 @@
   "rwmutevisit_read_only": "你可以查看已静音的讨论，但本次登录期间无法取消静音。",
   "rwmutevisit_unmuted": "此讨论未静音。通知将遵循你的通知设置。",
   "rwmutevisit_updating": "正在更新静音状态…",
+  "rwmyrecovery_back": "返回百科",
+  "rwmyrecovery_scope": "查看你撤回的每条提案所属字段和恢复期限。恢复后可再确认当前公开采用的值。",
   "rwnoticeseen_accepted": "已受理将原定范围内的通知标为已读的请求。",
   "rwnoticeseen_find": "前往相关通知",
   "rwnoticeseen_range": "标为已读，直至原先指定的通知",

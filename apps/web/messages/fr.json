@@ -12382,6 +12382,8 @@
   "rwmutevisit_read_only": "Vous pouvez consulter les discussions en sourdine, mais cette session ne permet pas de rétablir leurs notifications.",
   "rwmutevisit_unmuted": "Cette discussion n’est pas en sourdine. Vos paramètres de notification s’appliquent.",
   "rwmutevisit_updating": "Mise à jour du mode silencieux…",
+  "rwmyrecovery_back": "Retour à l’encyclopédie",
+  "rwmyrecovery_scope": "Vérifiez le champ et la date limite de restauration de chaque proposition retirée. Après la restauration, vérifiez la valeur actuellement publiée.",
   "rwnoticeseen_accepted": "La demande initiale de marquer les notifications comme lues a été acceptée.",
   "rwnoticeseen_find": "Accéder à la notification concernée",
   "rwnoticeseen_range": "Marquer comme lues les notifications jusqu’à celle choisie au départ",

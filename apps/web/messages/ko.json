@@ -12382,6 +12382,8 @@
   "rwmutevisit_read_only": "알림을 끈 토론을 볼 수 있지만 이 세션에서는 알림을 다시 켤 수 없습니다.",
   "rwmutevisit_unmuted": "이 토론의 알림을 따로 끄지 않았습니다. 내 알림 설정이 적용됩니다.",
   "rwmutevisit_updating": "토론 알림 설정을 변경하는 중…",
+  "rwmyrecovery_back": "백과사전으로 돌아가기",
+  "rwmyrecovery_scope": "철회한 각 제안의 항목과 복원 기한을 확인하세요. 복원한 뒤 현재 공개된 값을 확인하세요.",
   "rwnoticeseen_accepted": "처음 지정한 범위의 알림을 읽음으로 표시하는 요청이 접수되었습니다.",
   "rwnoticeseen_find": "해당 알림으로 이동",
   "rwnoticeseen_range": "처음 지정한 알림까지 읽음으로 표시",
