@@ -283,11 +283,13 @@ test('a receipt then failed Profile readback keeps acknowledgement; sequential W
       }),
     );
     for (let visit = 0; visit < count; visit++) {
+      let pageIndex = 0;
       const { controller } = setup({
-        read: async ({ limit }) => {
+        read: async ({ limit, cursor }) => {
           requests++;
           expect(limit).toBe(watchPageLimit);
-          return page('thread', rows, 'next-cursor');
+          expect(cursor).toBe(pageIndex === 0 ? null : `next-${pageIndex}`);
+          return page('thread', rows, `next-${++pageIndex}`);
         },
         stop: async () => ({ kind: 'removed' }),
       });
