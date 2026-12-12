@@ -9,14 +9,26 @@ test('Subject thread OpenAPI exposes the closed contextual card envelope', () =>
       expect.objectContaining({ name, in: 'query', required: name === 'place' || name === 'kind' }),
     );
   }
-  const schema = operation?.responses?.[200]?.content?.['application/json']?.schema;
+  const schema = operation?.responses?.[200]?.content?.['application/json']?.schema as {
+    required: string[];
+    properties: {
+      context: { required: string[] };
+      reviewTotal: { anyOf: { properties: { state: { const: string } }; required: string[] }[] };
+    };
+  };
+  expect(schema.required.toSorted()).toEqual(['context', 'entry', 'next', 'reactionsAsOf', 'threads']);
+  expect(schema.properties.context.required.toSorted()).toEqual(['kind', 'place', 'subject']);
+  const variants = schema.properties.reviewTotal.anyOf;
+  expect(variants).toHaveLength(2);
+  const exact = variants.find((variant) => variant.properties.state.const === 'exact');
+  const incomplete = variants.find((variant) => variant.properties.state.const === 'incomplete');
+  expect(exact?.required.toSorted()).toEqual(['state', 'value']);
+  expect(incomplete?.required).toEqual(['state']);
   expect(schema).toMatchObject({
     additionalProperties: false,
-    required: ['entry', 'threads', 'next', 'reactionsAsOf', 'context'],
     properties: {
       reviewQuery: { properties: { stars: { type: 'integer', minimum: 1, maximum: 5 } } },
-      reviewTotal: { anyOf: [{ required: ['state', 'value'] }, { required: ['state'] }] },
-      context: { additionalProperties: false, required: ['subject', 'place', 'kind'] },
+      context: { additionalProperties: false },
       threads: {
         items: {
           additionalProperties: false,
@@ -30,7 +42,7 @@ test('Subject thread OpenAPI exposes the closed contextual card envelope', () =>
       },
     },
   });
-  expect(Object.keys((schema as { properties: object }).properties).sort()).toEqual([
+  expect(Object.keys(schema.properties).sort()).toEqual([
     'context',
     'entry',
     'next',
