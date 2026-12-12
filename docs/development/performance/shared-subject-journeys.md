@@ -313,6 +313,63 @@ the complete worker lifetimes all 766,042 submissions ended, with 81 serializati
 and five uniqueness errors. The 336 committed reactions used 448 kind changes and
 336 aggregate statements. These totals also include setup and work outside visits.
 
+### Preparing the first reply
+
+During an ordinary chapter release a reader can open a discussion while another
+person submits its first reply. The listener then compiles three validators on
+the request path. Move those specific checks to listener startup. Keep the
+original body check before coercion, input shape and strict response on every
+call. Do not create any synthetic posts, warm the database, defer the cited edit
+or skip authorization. Reject this change if the first release does not improve
+in both directions or the later visits lose the gain.
+
+On A, `mxk7rnp4-c004e5b6` at `59db2b7c6db50` used the same simultaneous
+releases as above with [four instrumented arms](models/compile_receipts.csv).
+Each had 192 lead actions, then two sets of 48 ordinary actions and three
+writers. Forward put the shared work first. Reverse put unrelated works first.
+Every writer was due at 750 ms with a 1,000 ms budget. Every other action had
+250 ms from its planned arrival, including time waiting to start.
+
+| [Order](models/compile_arms.csv) | On time / 294 | Correct / 294 | p50 / p95 / p99 ms | [First release](models/compile_costs.csv) on time / 51 | Second / 51 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Lazy forward | 256 | 293 | 141 / 588 / 1,668 | 25 | 40 |
+| Prepared forward | 271 | 294 | 136 / 310 / 826 | 41 | 39 |
+| Prepared reverse | 286 | 294 | 120 / 247 / 894 | 44 | 50 |
+| Lazy reverse | 270 | 294 | 134 / 542 / 1,188 | 30 | 48 |
+
+The first lazy arm left one vote unissued at 1,750 ms with all 16 positions
+occupied. It counts as a miss and occupies the slow end of the percentile
+denominator. The native run failed. All [84 post-drain checks](models/compile_confirmations.csv)
+passed for the work that reached the server. They cannot confirm the unsent vote.
+
+The [first reply](models/compile_stage_writers.csv) waited 321 and 343 ms to
+submit its first SQL with lazy compilation. Preparation reduced these to 10
+and 6 ms. The two [event loop pauses](models/compile_gaps.csv) on each first
+release totaled 533 and 544 ms above the heartbeat interval. Neither prepared
+first release showed a pause over the same threshold. The [three sites](models/compile_stage_sites.csv)
+occupied 528 and 531 ms during first use. On the prepared arms all three hosts
+together spent 986 and 854 ms compiling them during startup. That is added
+work before readiness, including two extra raw body compilations. These are
+summed spans, not an estimate of the change in elapsed boot time.
+
+Across [all arrivals](models/compile_actions.csv), on-time completion rose from
+526 to 557 of 588 and p95 fell from 550 to 275 ms. The first release accounts
+for 30 of the 31 extra timely arrivals. Lead traffic stayed at 383/384. The
+second releases changed from 88 to 89 of 102, with one fewer in the forward
+order. The prepared arms still missed 19 votes, seven chapter opens, three
+resumes, one Following read and one correction. They spent 94,515 foreground
+SQL submissions versus 94,313, plus 6,068 versus 6,072 checks' submissions.
+[Worker lifetimes](models/compile_worker.csv) used 334,519 versus 336,140
+submissions and 41.76 versus 43.94 CPU seconds. All ended. Serialization and
+unique-key errors still occurred. These runs are too few to attribute the small
+cost differences to compilation.
+
+Keep preparation selective in the HTTP host. Measure the combined listener
+startup with the other list validators separately. Next price the personal
+read following a vote and the reader's chapter access during a warm release.
+The [onset](models/release_onset.py) and [stage](models/compile_stages.py)
+reducers both use `--prepared` and retain the incomplete arm.
+
 ## Capacity controls
 
 Single-A pre-change run `mxjia7lw-e65d76f2` at `32c29d0557f3a` used PostgreSQL 19.0,

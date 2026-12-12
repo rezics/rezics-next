@@ -1,0 +1,233 @@
+arm,variant,direction,complete,number,phase,exposure,window,host,stage,parent,action,call,request_ms,start_ms,end_ms,ms,cpu_ms
+1,lazy,forward,0,0,startup,0,boot,1,mount,host,,,,8692.688905,10126.615615,1433.92671,2192.785
+1,lazy,forward,0,0,startup,0,boot,1,router,host,,,,10126.711374,21189.739518,11063.028144,13720.589
+1,lazy,forward,0,0,startup,0,boot,1,host,,,,,8692.632578,21189.802255,12497.169677,15913.53
+1,lazy,forward,0,0,startup,0,boot,2,mount,host,,,,21964.234818,23129.735041,1165.500223,1296.239
+1,lazy,forward,0,0,startup,0,boot,2,router,host,,,,23129.778608,33564.993219,10435.214611,11531.001
+1,lazy,forward,0,0,startup,0,boot,2,host,,,,,21964.218233,33565.023957,11600.805724,12827.29
+1,lazy,forward,0,0,startup,0,boot,3,mount,host,,,,40875.887035,42121.208913,1245.321878,1424.762
+1,lazy,forward,0,0,startup,0,boot,3,router,host,,,,42121.238338,52494.871265,10373.632927,11281.51
+1,lazy,forward,0,0,startup,0,boot,3,host,,,,,40875.861815,52494.907872,11619.046057,12706.315
+1,lazy,forward,0,0,startup,0,setup,,other-raw/compile,,,,,39944.226469,39945.419041,1.192572,3.553
+1,lazy,forward,0,0,startup,0,setup,,other-raw/compile,,,,,40219.091195,40219.514793,0.423598,0.705
+1,lazy,forward,0,0,startup,0,setup,,other-raw/compile,,,,,65062.426611,65062.842856,0.416245,0.404
+1,lazy,forward,0,0,startup,0,setup,,other-raw/compile,,,,,65231.337598,65231.978032,0.640434,0.632
+1,lazy,forward,0,0,startup,0,setup,,other-raw/compile,,,,,65874.079942,65874.696038,0.616096,0.71
+1,lazy,forward,0,0,startup,0,setup,,other-raw/compile,,,,,66171.007785,66171.561324,0.553539,0.543
+1,lazy,forward,0,0,startup,0,setup,,other-raw/compile,,,,,66571.858197,66572.479743,0.621546,0.919
+1,lazy,forward,0,0,startup,0,setup,,other-raw/compile,,,,,67296.873066,67297.516094,0.643028,0.63
+1,lazy,forward,0,0,startup,0,setup,,other-raw/compile,,,,,67388.466733,67388.785709,0.318976,0.305
+1,lazy,forward,0,0,startup,0,setup,,other-raw/compile,,,,,67517.648611,67710.966024,193.317413,207.41
+1,lazy,forward,0,0,startup,0,setup,,other/compile,other/validate,,,,67711.810424,67868.909356,157.098932,177.724
+1,lazy,forward,0,0,startup,0,setup,,other/compile,other/validate,,,,68155.818943,68424.917079,269.098136,273.859
+1,lazy,forward,0,0,startup,0,setup,,other-raw/compile,,,,,69397.417774,69398.289468,0.871694,0.927
+1,lazy,forward,0,0,startup,0,setup,,other/compile,other/validate,,,,69398.72147,69399.128462,0.406992,0.409
+1,lazy,forward,0,0,startup,0,setup,,other/compile,other/validate,,,,69592.507332,69592.987738,0.480406,0.486
+1,lazy,forward,0,0,startup,0,setup,,other-raw/compile,,,,,69596.474053,69597.194221,0.720168,0.716
+1,lazy,forward,0,0,startup,0,setup,,other/compile,other/validate,,,,69597.570867,69597.88773,0.316863,0.395
+1,lazy,forward,0,0,startup,0,setup,,other/compile,other/validate,,,,69863.906527,69864.144516,0.237989,0.239
+1,lazy,forward,0,0,startup,0,setup,,other-raw/compile,,,,,69867.080267,69867.434206,0.353939,0.347
+1,lazy,forward,0,0,startup,0,setup,,other/compile,other/validate,,,,69867.55852,69867.634257,0.075737,0.076
+1,lazy,forward,0,0,startup,0,setup,,other/compile,other/validate,,,,70025.345462,70025.805948,0.460486,0.464
+1,lazy,forward,0,0,startup,0,setup,,other-raw/compile,,,,,73076.828277,73077.375377,0.5471,0.536
+1,lazy,forward,0,0,startup,0,setup,,other/compile,other/validate,,,,73077.547534,73077.634499,0.086965,0.087
+1,lazy,forward,0,0,startup,0,setup,,other/compile,other/validate,,,,73371.026382,73371.297244,0.270862,0.271
+1,lazy,forward,0,0,startup,0,setup,,other/compile,other/validate,,,,73373.943074,73374.325848,0.382774,0.386
+1,lazy,forward,0,0,startup,0,setup,,other/compile,other/validate,,,,73434.108134,73434.713314,0.60518,0.61
+1,lazy,forward,0,0,startup,0,setup,,other/compile,other/validate,,,,73438.18691,73438.755283,0.568373,0.572
+1,lazy,forward,0,0,startup,0,setup,,other/compile,other/validate,,,,73544.155741,73545.062761,0.90702,1.059
+1,lazy,forward,0,0,startup,0,setup,,other-raw/compile,,,,,73548.933063,73549.818758,0.885695,4.882
+1,lazy,forward,0,0,startup,0,setup,,other/compile,other/validate,,,,75327.318226,75534.914488,207.596262,218.303
+1,lazy,forward,0,4,vote,0,visits,,other-raw/compile,,vote,1,1.329897,4.036471,4.61517,0.578699,0.849
+1,lazy,forward,0,4,vote,0,visits,,other/compile,other/validate,vote,1,1.329897,4.911321,5.090038,0.178717,0.128
+1,lazy,forward,0,4,vote,0,visits,,other/compile,other/validate,vote,1,1.329897,57.910012,58.153791,0.243779,0.244
+1,lazy,forward,0,9,shared release,1,visits,,post-raw/compile,,reply,1,753.352326,758.072208,937.711321,179.639113,196.228
+1,lazy,forward,0,9,shared release,1,visits,,post-raw/check,,reply,1,753.352326,937.739245,938.317523,0.578278,0.58
+1,lazy,forward,0,9,shared release,1,visits,,post-input/compile,post-input/validate,reply,1,753.352326,938.410316,1071.438446,133.02813,173.624
+1,lazy,forward,0,9,shared release,1,visits,,post-input/validate,,reply,1,753.352326,938.407993,1071.554266,133.146273,173.728
+1,lazy,forward,0,9,shared release,1,visits,,other-raw/compile,,correction,1,755.94304,1072.012287,1072.56121,0.548923,0.551
+1,lazy,forward,0,9,shared release,1,visits,,post-response/compile,post-response/validate,reply,1,753.352326,1399.186798,1614.42729,215.240492,222.575
+1,lazy,forward,0,9,shared release,1,visits,,post-response/validate,,reply,1,753.352326,1399.171203,1615.812422,216.641219,223.996
+1,lazy,forward,0,9,shared release,1,visits,,other-raw/compile,,correction,2,1808.589225,1810.378595,1810.855205,0.47661,0.466
+1,lazy,forward,0,9,shared release,1,visits,,other-raw/compile,,correction,4,2205.230029,2206.741526,2207.610236,0.86871,0.86
+1,lazy,forward,0,10,independent release,2,visits,,post-raw/check,,reply,1,752.076306,753.113577,753.197938,0.084361,0.072
+1,lazy,forward,0,10,independent release,2,visits,,post-input/validate,,reply,1,752.076306,753.226473,753.239503,0.01303,0.014
+1,lazy,forward,0,10,independent release,2,visits,,post-response/validate,,reply,1,752.076306,1024.704852,1024.931955,0.227103,0.288
+1,lazy,forward,0,10,independent release,2,after,,other-raw/compile,,,,,3501.221848,3501.671396,0.449548,0.566
+1,lazy,forward,0,10,independent release,2,after,,other/compile,other/validate,,,,3501.825085,3501.904217,0.079132,0.184
+1,lazy,forward,0,10,independent release,2,after,,other/compile,other/validate,,,,3689.89874,3690.379656,0.480916,0.482
+2,prepared,forward,1,0,startup,0,boot,1,mount,host,,,,9500.276628,11265.550898,1765.27427,2664.248
+2,prepared,forward,1,0,startup,0,boot,1,post-raw/compile,router,,,,26087.946738,26288.321328,200.37459,219.975
+2,prepared,forward,1,0,startup,0,boot,1,router,host,,,,11265.661479,26295.560597,15029.899118,18373.357
+2,prepared,forward,1,0,startup,0,boot,1,post-input/compile,host,,,,26295.697149,26537.394443,241.697294,475.923
+2,prepared,forward,1,0,startup,0,boot,1,post-response/compile,host,,,,26537.55283,26749.943238,212.390408,229.701
+2,prepared,forward,1,0,startup,0,boot,1,host,,,,,9500.144864,26749.978423,17249.833559,21743.654
+2,prepared,forward,1,0,startup,0,boot,2,mount,host,,,,27706.534529,29108.626221,1402.091692,1552.878
+2,prepared,forward,1,0,startup,0,boot,2,post-raw/compile,router,,,,39355.529343,39516.283982,160.754639,191.225
+2,prepared,forward,1,0,startup,0,boot,2,router,host,,,,29108.660314,39521.258853,10412.598539,11693.085
+2,prepared,forward,1,0,startup,0,boot,2,host,,,,,27706.492484,39521.291023,11814.798539,13246.028
+2,prepared,forward,1,0,startup,0,boot,3,mount,host,,,,47044.061717,48274.656754,1230.595037,1407.607
+2,prepared,forward,1,0,startup,0,boot,3,post-raw/compile,router,,,,58764.710485,58935.477449,170.766964,187.469
+2,prepared,forward,1,0,startup,0,boot,3,router,host,,,,48274.69297,58940.28464,10665.59167,11831.237
+2,prepared,forward,1,0,startup,0,boot,3,host,,,,,47044.037969,58940.320536,11896.282567,13238.895
+2,prepared,forward,1,0,startup,0,setup,,other-raw/compile,,,,,46045.286429,46046.322218,1.035789,1.029
+2,prepared,forward,1,0,startup,0,setup,,other-raw/compile,,,,,46329.947861,46330.319729,0.371868,2.366
+2,prepared,forward,1,0,startup,0,setup,,other-raw/compile,,,,,72239.501077,72239.956295,0.455218,0.443
+2,prepared,forward,1,0,startup,0,setup,,other-raw/compile,,,,,72428.853155,72429.448701,0.595546,0.586
+2,prepared,forward,1,0,startup,0,setup,,other-raw/compile,,,,,73112.35984,73112.928824,0.568984,0.717
+2,prepared,forward,1,0,startup,0,setup,,other-raw/compile,,,,,73449.331443,73449.840423,0.50898,0.681
+2,prepared,forward,1,0,startup,0,setup,,other-raw/compile,,,,,73850.414958,73851.077006,0.662048,0.989
+2,prepared,forward,1,0,startup,0,setup,,other-raw/compile,,,,,74520.612745,74521.36894,0.756195,0.744
+2,prepared,forward,1,0,startup,0,setup,,other-raw/compile,,,,,74657.132501,74657.508565,0.376064,0.362
+2,prepared,forward,1,0,startup,0,setup,,other-raw/compile,,,,,74812.762295,74999.008968,186.246673,183.038
+2,prepared,forward,1,0,startup,0,setup,,other/compile,other/validate,,,,74999.917691,75142.908043,142.990352,162.673
+2,prepared,forward,1,0,startup,0,setup,,other/compile,other/validate,,,,75415.357719,75636.953768,221.596049,255.105
+2,prepared,forward,1,0,startup,0,setup,,other-raw/compile,,,,,76372.919338,76373.988058,1.06872,1.065
+2,prepared,forward,1,0,startup,0,setup,,other/compile,other/validate,,,,76374.383563,76374.83216,0.448597,0.4
+2,prepared,forward,1,0,startup,0,setup,,other/compile,other/validate,,,,76863.013905,76863.461229,0.447324,0.449
+2,prepared,forward,1,0,startup,0,setup,,other-raw/compile,,,,,76866.26022,76866.775771,0.515551,0.511
+2,prepared,forward,1,0,startup,0,setup,,other/compile,other/validate,,,,76867.159687,76867.304142,0.144455,0.145
+2,prepared,forward,1,0,startup,0,setup,,other/compile,other/validate,,,,77130.275511,77130.539281,0.26377,0.265
+2,prepared,forward,1,0,startup,0,setup,,other-raw/compile,,,,,77134.534811,77134.986563,0.451752,0.445
+2,prepared,forward,1,0,startup,0,setup,,other/compile,other/validate,,,,77135.115684,77135.183839,0.068155,0.068
+2,prepared,forward,1,0,startup,0,setup,,other/compile,other/validate,,,,77309.536511,77310.193352,0.656841,0.664
+2,prepared,forward,1,0,startup,0,setup,,other-raw/compile,,,,,79999.479753,80000.361012,0.881259,0.79
+2,prepared,forward,1,0,startup,0,setup,,other/compile,other/validate,,,,80000.675902,80000.892379,0.216477,0.217
+2,prepared,forward,1,0,startup,0,setup,,other/compile,other/validate,,,,80398.649227,80399.000013,0.350786,0.355
+2,prepared,forward,1,0,startup,0,setup,,other/compile,other/validate,,,,80402.330918,80402.793006,0.462088,0.466
+2,prepared,forward,1,0,startup,0,setup,,other/compile,other/validate,,,,80462.972779,80463.570868,0.598089,1.253
+2,prepared,forward,1,0,startup,0,setup,,other/compile,other/validate,,,,80466.097896,80466.573955,0.476059,0.509
+2,prepared,forward,1,0,startup,0,setup,,other/compile,other/validate,,,,80582.84632,80584.05564,1.20932,1.05
+2,prepared,forward,1,0,startup,0,setup,,other-raw/compile,,,,,80588.666094,80589.901665,1.235571,1.062
+2,prepared,forward,1,0,startup,0,setup,,other/compile,other/validate,,,,82431.762158,82653.32375,221.561592,230.733
+2,prepared,forward,1,4,vote,0,visits,,other-raw/compile,,vote,1,1.160444,3.557629,4.069985,0.512356,0.951
+2,prepared,forward,1,4,vote,0,visits,,other/compile,other/validate,vote,1,1.160444,4.235002,4.325482,0.09048,0.086
+2,prepared,forward,1,4,vote,0,visits,,other/compile,other/validate,vote,1,1.160444,70.999691,71.238032,0.238341,0.239
+2,prepared,forward,1,9,shared release,1,visits,,post-raw/check,,reply,1,753.885777,759.388129,760.050057,0.661928,1.235
+2,prepared,forward,1,9,shared release,1,visits,,post-input/validate,,reply,1,753.885777,760.1228,760.455417,0.332617,0.333
+2,prepared,forward,1,9,shared release,1,visits,,other-raw/compile,,correction,1,756.720242,760.809898,761.397641,0.587743,0.594
+2,prepared,forward,1,9,shared release,1,visits,,post-response/validate,,reply,1,753.885777,981.24666,983.711452,2.464792,2.458
+2,prepared,forward,1,9,shared release,1,visits,,other-raw/compile,,correction,2,1060.40591,1061.81579,1062.350192,0.534402,0.618
+2,prepared,forward,1,9,shared release,1,visits,,other-raw/compile,,correction,4,1318.676724,1320.237209,1321.117808,0.880599,0.87
+2,prepared,forward,1,10,independent release,2,visits,,post-raw/check,,reply,1,751.811528,752.713019,752.798312,0.085293,0.074
+2,prepared,forward,1,10,independent release,2,visits,,post-input/validate,,reply,1,751.811528,752.828638,752.877544,0.048906,0.049
+2,prepared,forward,1,10,independent release,2,visits,,post-response/validate,,reply,1,751.811528,957.285469,957.552484,0.267015,0.254
+2,prepared,forward,1,10,independent release,2,after,,other-raw/compile,,,,,3132.208134,3133.102975,0.894841,0.92
+2,prepared,forward,1,10,independent release,2,after,,other/compile,other/validate,,,,3133.240258,3133.318139,0.077881,0.078
+2,prepared,forward,1,10,independent release,2,after,,other/compile,other/validate,,,,3277.914075,3278.366528,0.452453,0.452
+3,prepared,reverse,1,0,startup,0,boot,1,mount,host,,,,10071.396229,11856.666829,1785.2706,2658.186
+3,prepared,reverse,1,0,startup,0,boot,1,post-raw/compile,router,,,,23764.296601,23916.131687,151.835086,170.417
+3,prepared,reverse,1,0,startup,0,boot,1,router,host,,,,11856.818575,23922.902871,12066.084296,15194.169
+3,prepared,reverse,1,0,startup,0,boot,1,post-input/compile,host,,,,23923.041317,24086.822289,163.780972,216.408
+3,prepared,reverse,1,0,startup,0,boot,1,post-response/compile,host,,,,24086.881,24278.767919,191.886919,197.269
+3,prepared,reverse,1,0,startup,0,boot,1,host,,,,,10071.349057,24278.798938,14207.449881,18266.381
+3,prepared,reverse,1,0,startup,0,boot,2,mount,host,,,,25133.503788,26536.632288,1403.1285,1554.177
+3,prepared,reverse,1,0,startup,0,boot,2,post-raw/compile,router,,,,37716.982473,37896.368762,179.386289,213.168
+3,prepared,reverse,1,0,startup,0,boot,2,router,host,,,,26536.668644,37902.796183,11366.127539,12256.301
+3,prepared,reverse,1,0,startup,0,boot,2,host,,,,,25133.478528,37902.843325,12769.364797,13810.54
+3,prepared,reverse,1,0,startup,0,boot,3,mount,host,,,,45381.692073,46740.821949,1359.129876,1572.668
+3,prepared,reverse,1,0,startup,0,boot,3,post-raw/compile,router,,,,57830.237855,57997.016321,166.778466,178.049
+3,prepared,reverse,1,0,startup,0,boot,3,router,host,,,,46740.857484,58001.541075,11260.683591,12316.271
+3,prepared,reverse,1,0,startup,0,boot,3,host,,,,,45381.647334,58001.575969,12619.928635,13889.015
+3,prepared,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,44361.052245,44361.978344,0.926099,0.915
+3,prepared,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,44704.289644,44704.652699,0.363055,0.646
+3,prepared,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,69342.919379,69343.312751,0.393372,0.384
+3,prepared,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,69532.824243,69533.50452,0.680277,0.615
+3,prepared,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,70205.161766,70205.754637,0.592871,0.729
+3,prepared,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,70592.594475,70593.017763,0.423288,0.583
+3,prepared,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,70943.959205,70944.602145,0.64294,0.963
+3,prepared,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,71565.450269,71566.301513,0.851244,0.842
+3,prepared,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,71667.59631,71667.946745,0.350435,0.338
+3,prepared,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,71774.25179,71929.552852,155.301062,169.931
+3,prepared,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,71930.495877,72070.676004,140.180127,162.62
+3,prepared,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,72340.539991,72576.973508,236.433517,241.941
+3,prepared,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,73310.62241,73311.459703,0.837293,0.921
+3,prepared,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,73311.872304,73312.221617,0.349313,0.35
+3,prepared,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,73531.8184,73532.233636,0.415236,0.417
+3,prepared,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,73536.003006,73537.017212,1.014206,0.82
+3,prepared,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,73537.354036,73537.613639,0.259603,0.262
+3,prepared,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,73770.902088,73771.127799,0.225711,0.226
+3,prepared,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,73773.787273,73774.124207,0.336934,0.331
+3,prepared,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,73774.23557,73774.310997,0.075427,0.076
+3,prepared,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,74039.751499,74040.439519,0.68802,2.232
+3,prepared,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,76377.103737,76377.601681,0.497944,0.49
+3,prepared,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,76377.779087,76377.853482,0.074395,0.075
+3,prepared,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,76662.262273,76662.541757,0.279484,0.284
+3,prepared,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,76665.074374,76665.456328,0.381954,0.385
+3,prepared,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,76716.601977,76717.366265,0.764288,1.455
+3,prepared,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,76720.680077,76721.336608,0.656531,0.66
+3,prepared,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,76807.242594,76808.240986,0.998392,1.001
+3,prepared,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,76811.65329,76812.544525,0.891235,0.889
+3,prepared,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,78707.967387,78909.559517,201.59213,215.181
+3,prepared,reverse,1,4,vote,0,visits,,other-raw/compile,,vote,1,1.239497,4.169712,4.704574,0.534862,0.748
+3,prepared,reverse,1,4,vote,0,visits,,other/compile,other/validate,vote,1,1.239497,4.872365,5.002707,0.130342,0.132
+3,prepared,reverse,1,4,vote,0,visits,,other/compile,other/validate,vote,1,1.239497,63.072443,63.368002,0.295559,0.299
+3,prepared,reverse,1,9,independent release,1,visits,,post-raw/check,,reply,1,752.532395,756.619499,757.131234,0.511735,1.267
+3,prepared,reverse,1,9,independent release,1,visits,,post-input/validate,,reply,1,752.532395,757.184076,757.240824,0.056748,0.057
+3,prepared,reverse,1,9,independent release,1,visits,,other-raw/compile,,correction,1,754.823306,757.503502,757.987605,0.484103,0.484
+3,prepared,reverse,1,9,independent release,1,visits,,other-raw/compile,,correction,2,962.861416,964.747958,965.473706,0.725748,0.864
+3,prepared,reverse,1,9,independent release,1,visits,,post-response/validate,,reply,1,752.532395,985.152281,987.275432,2.123151,2.135
+3,prepared,reverse,1,9,independent release,1,visits,,other-raw/compile,,correction,4,1375.922779,1378.006598,1379.115473,1.108875,1.21
+3,prepared,reverse,1,10,shared release,2,visits,,post-raw/check,,reply,1,752.645512,753.487812,753.558832,0.07102,0.059
+3,prepared,reverse,1,10,shared release,2,visits,,post-input/validate,,reply,1,752.645512,753.582349,753.609832,0.027483,0.027
+3,prepared,reverse,1,10,shared release,2,visits,,post-response/validate,,reply,1,752.645512,947.091053,947.447849,0.356796,0.348
+3,prepared,reverse,1,10,shared release,2,after,,other-raw/compile,,,,,3260.301798,3260.839484,0.537686,0.535
+3,prepared,reverse,1,10,shared release,2,after,,other/compile,other/validate,,,,3260.96564,3261.073197,0.107557,0.107
+3,prepared,reverse,1,10,shared release,2,after,,other/compile,other/validate,,,,3390.835568,3391.332741,0.497173,0.503
+4,lazy,reverse,1,0,startup,0,boot,1,mount,host,,,,9196.07958,10807.868599,1611.789019,2403.381
+4,lazy,reverse,1,0,startup,0,boot,1,router,host,,,,10808.027275,23181.110853,12373.083578,15464.726
+4,lazy,reverse,1,0,startup,0,boot,1,host,,,,,9196.026918,23181.159368,13985.13245,17868.527
+4,lazy,reverse,1,0,startup,0,boot,2,mount,host,,,,24118.481383,25318.758621,1200.277238,1350.427
+4,lazy,reverse,1,0,startup,0,boot,2,router,host,,,,25318.788548,35848.76017,10529.971622,11330.042
+4,lazy,reverse,1,0,startup,0,boot,2,host,,,,,24118.46009,35848.795165,11730.335075,12680.512
+4,lazy,reverse,1,0,startup,0,boot,3,mount,host,,,,43390.077686,44522.811511,1132.733825,1294.974
+4,lazy,reverse,1,0,startup,0,boot,3,router,host,,,,44522.839405,54345.062612,9822.223207,10900.242
+4,lazy,reverse,1,0,startup,0,boot,3,host,,,,,43390.057415,54345.086219,10955.028804,12195.247
+4,lazy,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,42450.988202,42451.865106,0.876904,0.88
+4,lazy,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,42773.938201,42774.326794,0.388593,0.639
+4,lazy,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,66495.169101,66495.638462,0.469361,0.721
+4,lazy,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,66659.911444,66660.771,0.859556,1.192
+4,lazy,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,67256.108298,67256.590497,0.482199,0.607
+4,lazy,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,67455.30848,67456.019245,0.710765,0.617
+4,lazy,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,67871.150405,67871.743216,0.592811,0.872
+4,lazy,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,68472.088213,68472.706524,0.618311,0.606
+4,lazy,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,68568.537715,68568.876502,0.338787,0.325
+4,lazy,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,68693.431036,68900.197874,206.766838,218.606
+4,lazy,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,68901.124555,69063.407374,162.282819,199.985
+4,lazy,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,69299.49121,69494.977539,195.486329,235.058
+4,lazy,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,70260.339127,70261.004472,0.665345,0.729
+4,lazy,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,70261.288875,70261.510249,0.221374,0.222
+4,lazy,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,70739.231186,70739.625519,0.394333,0.398
+4,lazy,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,70742.459315,70743.005625,0.54631,0.467
+4,lazy,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,70743.271438,70743.427882,0.156444,0.157
+4,lazy,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,70971.348304,70971.589018,0.240714,0.243
+4,lazy,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,70974.502959,70974.845522,0.342563,0.338
+4,lazy,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,70974.958127,70975.007274,0.049147,0.049
+4,lazy,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,71101.728347,71102.188463,0.460116,0.463
+4,lazy,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,74205.172937,74205.705545,0.532608,0.523
+4,lazy,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,74205.903773,74206.015797,0.112024,0.112
+4,lazy,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,74483.892433,74484.120196,0.227763,0.229
+4,lazy,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,74486.498004,74486.833656,0.335652,0.337
+4,lazy,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,74558.337621,74558.955041,0.61742,1.289
+4,lazy,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,74561.971943,74562.507656,0.535713,0.538
+4,lazy,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,74654.452715,74655.269044,0.816329,0.82
+4,lazy,reverse,1,0,startup,0,setup,,other-raw/compile,,,,,74658.137504,74658.634908,0.497404,0.496
+4,lazy,reverse,1,0,startup,0,setup,,other/compile,other/validate,,,,76317.459556,76590.893565,273.434009,265.039
+4,lazy,reverse,1,4,vote,0,visits,,other-raw/compile,,vote,1,1.04779,3.344832,3.756952,0.41212,0.771
+4,lazy,reverse,1,4,vote,0,visits,,other/compile,other/validate,vote,1,1.04779,3.86427,3.931924,0.067654,0.068
+4,lazy,reverse,1,4,vote,0,visits,,other/compile,other/validate,vote,1,1.04779,81.583181,81.889928,0.306747,0.307
+4,lazy,reverse,1,9,independent release,1,visits,,post-raw/compile,,reply,1,753.589117,757.779183,928.350328,170.571145,183.333
+4,lazy,reverse,1,9,independent release,1,visits,,post-raw/check,,reply,1,753.589117,928.397381,929.164474,0.767093,0.772
+4,lazy,reverse,1,9,independent release,1,visits,,post-input/compile,post-input/validate,reply,1,753.589117,929.282407,1094.409786,165.127379,205.849
+4,lazy,reverse,1,9,independent release,1,visits,,post-input/validate,,reply,1,753.589117,929.279302,1094.528591,165.249289,205.96
+4,lazy,reverse,1,9,independent release,1,visits,,other-raw/compile,,correction,1,755.733832,1095.058325,1095.605445,0.54712,0.547
+4,lazy,reverse,1,9,independent release,1,visits,,post-response/compile,post-response/validate,reply,1,753.589117,1476.977553,1672.294068,195.316515,219.353
+4,lazy,reverse,1,9,independent release,1,visits,,post-response/validate,,reply,1,753.589117,1476.958724,1673.827762,196.869038,220.887
+4,lazy,reverse,1,9,independent release,1,visits,,other-raw/compile,,correction,2,1679.226678,1680.586263,1680.96397,0.377707,0.373
+4,lazy,reverse,1,9,independent release,1,visits,,other-raw/compile,,correction,4,2096.309258,2098.210395,2098.95986,0.749465,2.867
+4,lazy,reverse,1,10,shared release,2,visits,,post-raw/check,,reply,1,752.518061,753.45013,753.537026,0.086896,0.075
+4,lazy,reverse,1,10,shared release,2,visits,,post-input/validate,,reply,1,752.518061,753.567033,753.580062,0.013029,0.014
+4,lazy,reverse,1,10,shared release,2,visits,,post-response/validate,,reply,1,752.518061,919.891605,920.122013,0.230408,0.302
+4,lazy,reverse,1,10,shared release,2,after,,other-raw/compile,,,,,3380.756879,3381.272561,0.515682,0.511
+4,lazy,reverse,1,10,shared release,2,after,,other/compile,other/validate,,,,3381.438489,3381.578928,0.140439,0.141
+4,lazy,reverse,1,10,shared release,2,after,,other/compile,other/validate,,,,3493.520953,3493.868083,0.34713,0.348

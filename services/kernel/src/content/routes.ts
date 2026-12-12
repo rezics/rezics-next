@@ -285,7 +285,7 @@ function threadInput() {
   return memoizedValue(threadInput, () => strictContentSchema(ThreadInputSchema()));
 }
 function postInput() {
-  return memoizedValue(postInput, () => strictContentSchema(PostInputSchema()));
+  return memoizedValue(postInput, () => contentValidator(PostInputSchema()));
 }
 function revisionInput() {
   return memoizedValue(revisionInput, () => strictContentSchema(RevisionInputSchema()));
@@ -308,7 +308,7 @@ function threadResponse() {
   return memoizedValue(threadResponse, () => strictContentSchema(ThreadResponseSchema()));
 }
 function postResponse() {
-  return memoizedValue(postResponse, () => strictContentSchema(PostResponseSchema()));
+  return memoizedValue(postResponse, () => contentValidator(PostResponseSchema()));
 }
 function sitemapQuery() {
   return memoizedValue(sitemapQuery, () => strictContentSchema(SitemapQuerySchema));
@@ -374,11 +374,13 @@ function authorPostsResponse() {
   return memoizedValue(authorPostsResponse, () => contentValidator(AuthorPostsResponseSchema()));
 }
 
-/** A composed page can need all three lists before any of them has served a standalone request. */
-export function prepareContentPageValidators() {
+/** First-page lists and the first reply share a listener with concurrent readers. */
+export function prepareContentHttpValidators() {
   subjectThreadsResponse().prepare();
   authorPostsResponse().prepare();
   authorThreadsResponse().prepare();
+  postInput().prepare();
+  postResponse().prepare();
 }
 
 function ownDraftQuery() {
@@ -883,9 +885,9 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         parse: [parseBody, 'json'],
         transform: rejectOversized,
         headers: commandHeaders(),
-        body: postInput(),
+        body: postInput().wire,
         response: {
-          201: withHeaders(postResponse(), sessionHeader()),
+          201: withHeaders(postResponse().wire, sessionHeader()),
           ...writeFailures(),
           409: problemSchema('media_unavailable'),
         },
@@ -1212,7 +1214,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         headers: reviseHeaders(),
         body: revisionInput(),
         response: {
-          200: withHeaders(postResponse(), sessionHeader()),
+          200: withHeaders(postResponse().wire, sessionHeader()),
           ...writeFailures(),
           409: problemSchema('media_unavailable'),
           412: problemSchema('precondition_failed'),
@@ -1268,7 +1270,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         headers: commandHeaders(),
         body: blockRevisionInput(),
         response: {
-          200: withHeaders(postResponse(), sessionHeader()),
+          200: withHeaders(postResponse().wire, sessionHeader()),
           ...writeFailures(),
           409: problemSchema('media_unavailable'),
           412: problemSchema('precondition_failed'),
@@ -1517,7 +1519,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       {
         params: t.Object({ accountId: t.String(), id: t.String() }, { additionalProperties: false }),
         query: t.Object({ threadId: t.String() }, { additionalProperties: false }),
-        response: { 200: withHeaders(postResponse(), { ...sessionHeader(), etag: t.String() }), ...readFailures() },
+        response: { 200: withHeaders(postResponse().wire, { ...sessionHeader(), etag: t.String() }), ...readFailures() },
         detail: {
           operationId: 'own_drafts.resume',
           'x-exposure': 'public',

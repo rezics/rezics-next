@@ -28,7 +28,7 @@ import { withRealmDisclosureWork } from '../search/adapters/index.ts';
 import {
   contentHttpDeclaration,
   mountContentHttp,
-  prepareContentPageValidators,
+  prepareContentHttpValidators,
   type ContentHttpRoutes,
 } from '../content/http.ts';
 import { createModerationDirectoryReaders } from './moderation-directory-composition.ts';
@@ -514,7 +514,7 @@ export function createKernelAccessResolver(options: {
 }
 
 /** Shared native mount for catalogue inspection and serving hosts. */
-function mountKernel(dependencies: KernelDependencies): Kernel {
+function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readonly string[] = []): Kernel {
   bindOrdinaryContentLifecycle(nativeContentLifecycle());
   bindContextAccess(nativeContextAccess());
   bindZoneResourceApplication(createZoneResourceApplication(bindZoneResourceAccess(createZoneResourceAccess())));
@@ -594,6 +594,7 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
   const subjects = subjectRoutes(
     createApp({
       ...dependencies,
+      prepareJsonBodies,
       access: (config) => realmAwareContentAccess(resolveAccess(config)),
       tokens,
       clock,
@@ -1430,10 +1431,10 @@ export function createKernelActionCatalogue(dependencies: KernelDependencies): A
 
 /** The route key must stay the same across restarts, or retries lose their receipts. */
 export function createKernel(dependencies: KernelDependencies): Kernel {
-  const kernel = mountKernel(dependencies);
+  const kernel = mountKernel(dependencies, ['post.create']);
   // Route/schema compilation is startup work, before the first request's fixed deadline.
   kernel.compile();
-  prepareContentPageValidators();
+  prepareContentHttpValidators();
   return kernel;
 }
 

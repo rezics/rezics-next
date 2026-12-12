@@ -1,0 +1,137 @@
+arm,variant,direction,complete,number,phase,exposure,window,host,spans,outer_ms,outer_cpu_ms,compiles,compile_ms,compile_cpu_ms,post_compiles,post_compile_ms,post_compile_cpu_ms,replay_ms,replay_cpu_ms
+1,lazy,forward,0,0,startup,0,boot,1,3,12497.169677,15913.53,0,0,0,0,0,0,,
+1,lazy,forward,0,0,startup,0,boot,2,3,11600.805724,12827.29,0,0,0,0,0,0,,
+1,lazy,forward,0,0,startup,0,boot,3,3,11619.046057,12706.315,0,0,0,0,0,0,,
+1,lazy,forward,0,0,startup,0,setup,,144,858.03408,923.246,30,840.71502,898.159,0,0,0,,
+1,lazy,forward,0,1,forum,0,visits,,6,1.066466,1.004,0,0,0,0,0,0,2848.354768,693.978
+1,lazy,forward,0,1,forum,0,drain,,0,0,0,0,0,0,0,0,0,,
+1,lazy,forward,0,1,forum,0,after,,0,0,0,0,0,0,0,0,0,,
+1,lazy,forward,0,2,wiki,0,visits,,0,0,0,0,0,0,0,0,0,2779.34206,344.727
+1,lazy,forward,0,2,wiki,0,drain,,0,0,0,0,0,0,0,0,0,,
+1,lazy,forward,0,2,wiki,0,after,,0,0,0,0,0,0,0,0,0,,
+1,lazy,forward,0,3,reading,0,visits,,24,1.099996,0.915,0,0,0,0,0,0,2875.246242,947.227
+1,lazy,forward,0,3,reading,0,drain,,0,0,0,0,0,0,0,0,0,,
+1,lazy,forward,0,3,reading,0,after,,0,0,0,0,0,0,0,0,0,,
+1,lazy,forward,0,4,vote,0,visits,,39,4.230903,7.302,3,1.001195,1.221,0,0,0,2921.606935,1483.034
+1,lazy,forward,0,4,vote,0,drain,,0,0,0,0,0,0,0,0,0,,
+1,lazy,forward,0,4,vote,0,after,,3,0.556414,0.523,0,0,0,0,0,0,,
+1,lazy,forward,0,5,concentrated votes,0,visits,,42,4.651412,4.901,0,0,0,0,0,0,2900.489871,1297.999
+1,lazy,forward,0,5,concentrated votes,0,drain,,0,0,0,0,0,0,0,0,0,,
+1,lazy,forward,0,5,concentrated votes,0,after,,3,0.555162,0.582,0,0,0,0,0,0,,
+1,lazy,forward,0,6,unrelated votes,0,visits,,42,4.143777,3.697,0,0,0,0,0,0,2884.977968,1225.024
+1,lazy,forward,0,6,unrelated votes,0,drain,,0,0,0,0,0,0,0,0,0,,
+1,lazy,forward,0,6,unrelated votes,0,after,,3,0.362071,0.337,0,0,0,0,0,0,,
+1,lazy,forward,0,7,shared,0,visits,,66,5.228615,4.509,0,0,0,0,0,0,2911.150901,1725.144
+1,lazy,forward,0,7,shared,0,drain,,0,0,0,0,0,0,0,0,0,,
+1,lazy,forward,0,7,shared,0,after,,3,0.439211,0.406,0,0,0,0,0,0,,
+1,lazy,forward,0,8,independent,0,visits,,66,4.807485,4.179,0,0,0,0,0,0,2894.431678,1691.247
+1,lazy,forward,0,8,independent,0,drain,,0,0,0,0,0,0,0,0,0,,
+1,lazy,forward,0,8,independent,0,after,,3,0.449439,0.424,0,0,0,0,0,0,,
+1,lazy,forward,0,9,shared release,1,visits,,82,538.918123,601.847,6,529.801978,594.304,3,527.907735,592.427,2988.544592,3071.52
+1,lazy,forward,0,9,shared release,1,drain,,0,0,0,0,0,0,0,0,0,,
+1,lazy,forward,0,9,shared release,1,after,,3,0.638189,0.607,0,0,0,0,0,0,,
+1,lazy,forward,0,10,independent release,2,visits,,80,6.337916,6.12,0,0,0,0,0,0,3019.970559,2378.347
+1,lazy,forward,0,10,independent release,2,drain,,0,0,0,0,0,0,0,0,0,,
+1,lazy,forward,0,10,independent release,2,after,,9,1.773237,1.95,3,1.009596,1.232,0,0,0,,
+2,prepared,forward,1,0,startup,0,boot,1,6,17249.833559,21743.654,3,654.462292,925.599,3,654.462292,925.599,,
+2,prepared,forward,1,0,startup,0,boot,2,4,11814.798539,13246.028,1,160.754639,191.225,1,160.754639,191.225,,
+2,prepared,forward,1,0,startup,0,boot,3,4,11896.282567,13238.895,1,170.766964,187.469,1,170.766964,187.469,,
+2,prepared,forward,1,0,startup,0,setup,,144,803.997151,865.649,30,787.220172,849.18,0,0,0,,
+2,prepared,forward,1,1,forum,0,visits,,6,1.192265,1.127,0,0,0,0,0,0,2861.909675,778.395
+2,prepared,forward,1,1,forum,0,drain,,0,0,0,0,0,0,0,0,0,,
+2,prepared,forward,1,1,forum,0,after,,0,0,0,0,0,0,0,0,0,,
+2,prepared,forward,1,2,wiki,0,visits,,0,0,0,0,0,0,0,0,0,2781.397503,343.551
+2,prepared,forward,1,2,wiki,0,drain,,0,0,0,0,0,0,0,0,0,,
+2,prepared,forward,1,2,wiki,0,after,,0,0,0,0,0,0,0,0,0,,
+2,prepared,forward,1,3,reading,0,visits,,24,1.180483,1.396,0,0,0,0,0,0,2876.546722,988.058
+2,prepared,forward,1,3,reading,0,drain,,0,0,0,0,0,0,0,0,0,,
+2,prepared,forward,1,3,reading,0,after,,0,0,0,0,0,0,0,0,0,,
+2,prepared,forward,1,4,vote,0,visits,,39,4.083563,4.181,3,0.841177,1.276,0,0,0,2881.334387,1536.026
+2,prepared,forward,1,4,vote,0,drain,,0,0,0,0,0,0,0,0,0,,
+2,prepared,forward,1,4,vote,0,after,,3,0.426391,0.39,0,0,0,0,0,0,,
+2,prepared,forward,1,5,concentrated votes,0,visits,,42,4.977884,5.221,0,0,0,0,0,0,2890.770505,1434.326
+2,prepared,forward,1,5,concentrated votes,0,drain,,0,0,0,0,0,0,0,0,0,,
+2,prepared,forward,1,5,concentrated votes,0,after,,3,0.459985,0.543,0,0,0,0,0,0,,
+2,prepared,forward,1,6,unrelated votes,0,visits,,42,4.408588,3.9,0,0,0,0,0,0,2876.163153,1277.803
+2,prepared,forward,1,6,unrelated votes,0,drain,,0,0,0,0,0,0,0,0,0,,
+2,prepared,forward,1,6,unrelated votes,0,after,,3,0.534962,0.504,0,0,0,0,0,0,,
+2,prepared,forward,1,7,shared,0,visits,,66,5.311038,4.507,0,0,0,0,0,0,2936.487518,1685.866
+2,prepared,forward,1,7,shared,0,drain,,0,0,0,0,0,0,0,0,0,,
+2,prepared,forward,1,7,shared,0,after,,3,0.447676,0.42,0,0,0,0,0,0,,
+2,prepared,forward,1,8,independent,0,visits,,66,5.011023,4.459,0,0,0,0,0,0,2898.553265,1757.16
+2,prepared,forward,1,8,independent,0,drain,,0,0,0,0,0,0,0,0,0,,
+2,prepared,forward,1,8,independent,0,after,,3,0.345306,0.325,0,0,0,0,0,0,,
+2,prepared,forward,1,9,shared release,1,visits,,83,12.318402,15.83,3,2.002744,2.082,0,0,0,3029.041962,2553.168
+2,prepared,forward,1,9,shared release,1,drain,,0,0,0,0,0,0,0,0,0,,
+2,prepared,forward,1,9,shared release,1,after,,3,0.524925,0.5,0,0,0,0,0,0,,
+2,prepared,forward,1,10,independent release,2,visits,,80,6.490839,5.83,0,0,0,0,0,0,2985.400231,2333.787
+2,prepared,forward,1,10,independent release,2,drain,,0,0,0,0,0,0,0,0,0,,
+2,prepared,forward,1,10,independent release,2,after,,9,2.107536,2.087,3,1.425175,1.45,0,0,0,,
+3,prepared,reverse,1,0,startup,0,boot,1,6,14207.449881,18266.381,3,507.502977,584.094,3,507.502977,584.094,,
+3,prepared,reverse,1,0,startup,0,boot,2,4,12769.364797,13810.54,1,179.386289,213.168,1,179.386289,213.168,,
+3,prepared,reverse,1,0,startup,0,boot,3,4,12619.928635,13889.015,1,166.778466,178.049,1,166.778466,178.049,,
+3,prepared,reverse,1,0,startup,0,setup,,144,763.745785,831.773,30,747.476383,806.562,0,0,0,,
+3,prepared,reverse,1,1,forum,0,visits,,6,1.287371,1.227,0,0,0,0,0,0,2832.653701,652.488
+3,prepared,reverse,1,1,forum,0,drain,,0,0,0,0,0,0,0,0,0,,
+3,prepared,reverse,1,1,forum,0,after,,0,0,0,0,0,0,0,0,0,,
+3,prepared,reverse,1,2,wiki,0,visits,,0,0,0,0,0,0,0,0,0,2786.610625,315.659
+3,prepared,reverse,1,2,wiki,0,drain,,0,0,0,0,0,0,0,0,0,,
+3,prepared,reverse,1,2,wiki,0,after,,0,0,0,0,0,0,0,0,0,,
+3,prepared,reverse,1,3,reading,0,visits,,24,1.764484,1.018,0,0,0,0,0,0,2870.450713,859.081
+3,prepared,reverse,1,3,reading,0,drain,,0,0,0,0,0,0,0,0,0,,
+3,prepared,reverse,1,3,reading,0,after,,0,0,0,0,0,0,0,0,0,,
+3,prepared,reverse,1,4,vote,0,visits,,39,4.141892,4.134,3,0.960763,1.179,0,0,0,2853.655433,1433.391
+3,prepared,reverse,1,4,vote,0,drain,,0,0,0,0,0,0,0,0,0,,
+3,prepared,reverse,1,4,vote,0,after,,3,0.452002,0.424,0,0,0,0,0,0,,
+3,prepared,reverse,1,5,concentrated votes,0,visits,,42,4.476454,4.199,0,0,0,0,0,0,2880.311447,1144.536
+3,prepared,reverse,1,5,concentrated votes,0,drain,,0,0,0,0,0,0,0,0,0,,
+3,prepared,reverse,1,5,concentrated votes,0,after,,3,0.544187,0.616,0,0,0,0,0,0,,
+3,prepared,reverse,1,6,unrelated votes,0,visits,,42,3.697637,3.229,0,0,0,0,0,0,2880.296607,1228.462
+3,prepared,reverse,1,6,unrelated votes,0,drain,,0,0,0,0,0,0,0,0,0,,
+3,prepared,reverse,1,6,unrelated votes,0,after,,3,0.46344,0.417,0,0,0,0,0,0,,
+3,prepared,reverse,1,7,shared,0,visits,,66,4.94056,4.298,0,0,0,0,0,0,2877.053367,1588.176
+3,prepared,reverse,1,7,shared,0,drain,,0,0,0,0,0,0,0,0,0,,
+3,prepared,reverse,1,7,shared,0,after,,3,0.34062,0.32,0,0,0,0,0,0,,
+3,prepared,reverse,1,8,independent,0,visits,,66,4.654975,4.128,0,0,0,0,0,0,2857.630144,1512.661
+3,prepared,reverse,1,8,independent,0,drain,,0,0,0,0,0,0,0,0,0,,
+3,prepared,reverse,1,8,independent,0,after,,3,0.277201,0.258,0,0,0,0,0,0,,
+3,prepared,reverse,1,9,independent release,1,visits,,83,11.199767,11.541,3,2.318726,2.558,0,0,0,2892.35351,2367.25
+3,prepared,reverse,1,9,independent release,1,drain,,0,0,0,0,0,0,0,0,0,,
+3,prepared,reverse,1,9,independent release,1,after,,3,0.430849,0.406,0,0,0,0,0,0,,
+3,prepared,reverse,1,10,shared release,2,visits,,80,6.350404,6.123,0,0,0,0,0,0,2974.83743,2135.959
+3,prepared,reverse,1,10,shared release,2,drain,,0,0,0,0,0,0,0,0,0,,
+3,prepared,reverse,1,10,shared release,2,after,,9,1.78901,1.745,3,1.142416,1.145,0,0,0,,
+4,lazy,reverse,1,0,startup,0,boot,1,3,13985.13245,17868.527,0,0,0,0,0,0,,
+4,lazy,reverse,1,0,startup,0,boot,2,3,11730.335075,12680.512,0,0,0,0,0,0,,
+4,lazy,reverse,1,0,startup,0,boot,3,3,10955.028804,12195.247,0,0,0,0,0,0,,
+4,lazy,reverse,1,0,startup,0,setup,,144,866.139881,951.619,30,850.058541,932.557,0,0,0,,
+4,lazy,reverse,1,1,forum,0,visits,,6,1.036339,1.372,0,0,0,0,0,0,2856.295285,735.023
+4,lazy,reverse,1,1,forum,0,drain,,0,0,0,0,0,0,0,0,0,,
+4,lazy,reverse,1,1,forum,0,after,,0,0,0,0,0,0,0,0,0,,
+4,lazy,reverse,1,2,wiki,0,visits,,0,0,0,0,0,0,0,0,0,2784.960138,296.605
+4,lazy,reverse,1,2,wiki,0,drain,,0,0,0,0,0,0,0,0,0,,
+4,lazy,reverse,1,2,wiki,0,after,,0,0,0,0,0,0,0,0,0,,
+4,lazy,reverse,1,3,reading,0,visits,,24,1.226986,1.082,0,0,0,0,0,0,2867.798924,892.033
+4,lazy,reverse,1,3,reading,0,drain,,0,0,0,0,0,0,0,0,0,,
+4,lazy,reverse,1,3,reading,0,after,,0,0,0,0,0,0,0,0,0,,
+4,lazy,reverse,1,4,vote,0,visits,,39,3.716008,3.894,3,0.786521,1.146,0,0,0,2881.762313,1375.856
+4,lazy,reverse,1,4,vote,0,drain,,0,0,0,0,0,0,0,0,0,,
+4,lazy,reverse,1,4,vote,0,after,,3,0.500348,0.473,0,0,0,0,0,0,,
+4,lazy,reverse,1,5,concentrated votes,0,visits,,42,6.284896,5.617,0,0,0,0,0,0,2925.383362,1324.482
+4,lazy,reverse,1,5,concentrated votes,0,drain,,0,0,0,0,0,0,0,0,0,,
+4,lazy,reverse,1,5,concentrated votes,0,after,,3,0.562324,0.637,0,0,0,0,0,0,,
+4,lazy,reverse,1,6,unrelated votes,0,visits,,42,3.910272,3.519,0,0,0,0,0,0,2907.502645,1188.378
+4,lazy,reverse,1,6,unrelated votes,0,drain,,0,0,0,0,0,0,0,0,0,,
+4,lazy,reverse,1,6,unrelated votes,0,after,,3,0.455398,0.43,0,0,0,0,0,0,,
+4,lazy,reverse,1,7,shared,0,visits,,66,5.020234,4.823,0,0,0,0,0,0,2884.560988,1712.677
+4,lazy,reverse,1,7,shared,0,drain,,0,0,0,0,0,0,0,0,0,,
+4,lazy,reverse,1,7,shared,0,after,,3,0.272827,0.258,0,0,0,0,0,0,,
+4,lazy,reverse,1,8,independent,0,visits,,66,5.170339,5.199,0,0,0,0,0,0,2935.420422,1841.816
+4,lazy,reverse,1,8,independent,0,drain,,0,0,0,0,0,0,0,0,0,,
+4,lazy,reverse,1,8,independent,0,after,,3,0.443309,0.392,0,0,0,0,0,0,,
+4,lazy,reverse,1,9,independent release,1,visits,,86,540.875974,620.204,6,532.689331,612.322,3,531.015039,608.535,2954.633818,2827.508
+4,lazy,reverse,1,9,independent release,1,drain,,0,0,0,0,0,0,0,0,0,,
+4,lazy,reverse,1,9,independent release,1,after,,3,0.477735,0.445,0,0,0,0,0,0,,
+4,lazy,reverse,1,10,shared release,2,visits,,80,6.285883,5.891,0,0,0,0,0,0,2906.698723,1982.467
+4,lazy,reverse,1,10,shared release,2,drain,,0,0,0,0,0,0,0,0,0,,
+4,lazy,reverse,1,10,shared release,2,after,,9,1.783046,1.735,3,1.003251,1.0,0,0,0,,

@@ -62,6 +62,7 @@ export function createApp({
   healthPool = pool,
   requestDeadlineMs = REQUEST_DEADLINE_MS(),
   admission = new Admission(),
+  prepareJsonBodies = [],
   ingressBody,
   access = createAccess,
   tokens,
@@ -74,6 +75,8 @@ export function createApp({
   healthPool?: Pool;
   requestDeadlineMs?: number;
   admission?: Admission;
+  /** Operation IDs whose unchanged raw JSON checks the listener prepares before accepting traffic. */
+  prepareJsonBodies?: readonly string[];
   ingressBody?: { permits: number; queue: number; shared?: SharedArrayBuffer };
   access?: Access | AccessFactory;
   tokens?: KeyRing;
@@ -384,8 +387,7 @@ export function createApp({
   socketPeer = (request) => app.server?.requestIP(request)?.address;
   app.wrap((handle) => {
     // Elysia 2.0.0-rc.0 applies coerceBody even with normalize:false.
-    // Compile each route's original schemas on first use, before its coercing validation.
-    // The first request must not spend its deadline compiling every unrelated route.
+    // Keep the original wire checks before coercion. Only selected operations pay compilation at startup.
     const routes = app.routes;
     jsonBodyChecks.clear();
     for (const { method, path, hooks } of routes) {
@@ -403,10 +405,13 @@ export function createApp({
       }
       if (schemas.length) {
         let check: ReturnType<typeof Compile> | undefined;
+        const compile = () => (check ??= Compile(app.models, schemas.length === 1 ? schemas[0]! : t.Intersect(schemas)));
         jsonBodyChecks.set(`${method} ${path}`, {
           optional: schemas.every((schema) => '~optional' in schema && schema['~optional'] === true),
-          compile: () => (check ??= Compile(app.models, schemas.length === 1 ? schemas[0]! : t.Intersect(schemas))),
+          compile,
         });
+        const operation = (hooks?.detail as { operationId?: string } | undefined)?.operationId;
+        if (operation && prepareJsonBodies.includes(operation)) compile();
       }
     }
     catalogue = mountedRouteCatalogue(mountedApp, routes);

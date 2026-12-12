@@ -281,7 +281,7 @@ const writeDetail = {
   security: [{ bearerAuth: [] }, {}],
 };
 const writeSchema = t.Object({ value: t.Integer() }, { additionalProperties: false });
-function nativeWriteProbe() {
+function nativeWriteProbe(prepareJsonBodies: readonly string[] = []) {
   const limiter = createWriteRateLimiter({
     secret: Bun.randomUUIDv7().repeat(2),
     overrides: JSON.stringify({ anonymous: { write: { maximum: 1, seconds: 60 } } }),
@@ -291,6 +291,7 @@ function nativeWriteProbe() {
   let authenticationRuns = 0;
   const app = createApp({
     pool: nativePool,
+    prepareJsonBodies,
     writeRate: limiter,
     ratePeer: () => '192.0.2.44',
     access: (() => {
@@ -305,6 +306,24 @@ function nativeWriteProbe() {
   });
   return { app, spend, effects: () => effects, authenticationRuns: () => authenticationRuns };
 }
+
+test('preparing a mounted write preserves the original JSON check before coercion on first and later calls', async () => {
+  const probe = nativeWriteProbe([writeDetail.operationId]);
+  probe.app.compile();
+  for (const text of ['{"value":"1"}', '{"value":1,"extra":true}', '{"value":null}']) {
+    const response = await probe.app.handle(streamed([encoder.encode(text)], { authorization: 'Bearer invalid' }).request);
+    expect(response.status).toBe(400);
+    expect(response.headers.get('set-cookie')).toBeNull();
+  }
+  expect(probe.authenticationRuns()).toBe(0);
+  expect(probe.spend).not.toHaveBeenCalled();
+  expect(probe.effects()).toBe(0);
+  const success = await probe.app.handle(streamed([encoder.encode('{"value":1}')]).request);
+  expect(success.status).toBe(200);
+  expect(await success.json()).toEqual({ value: 1 });
+  expect(probe.effects()).toBe(1);
+  expect(probe.spend).toHaveBeenCalledTimes(1);
+});
 
 test('mounted writes reject hostile wire before authentication, native write debit, cookies or route effects', async () => {
   const probe = nativeWriteProbe();
