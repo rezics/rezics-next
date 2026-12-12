@@ -1,0 +1,110 @@
+import { explorationPost, type ExplorationRun } from '@rezics/document/atlas';
+import { Button } from '@rezics/ui/shadcn/button';
+import { CurrentLibraryNavigation } from '../library/library-nav';
+import { useCurrentLibraryNavigation } from '../library/pins-current';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { PageHeading } from '../shell/page-heading';
+import { exactRevisionHref } from '../threads/exact-revision-href';
+import { markerHref } from '../threads/subject-boards/map-reading';
+import { atlasHref, atlasListHref, useAtlasDetail, useAtlasSession } from './api';
+import { RunRow, pageSize, usePage } from './exploration-row';
+import { action, links } from './progress-fields';
+import { useProgressSession, type ProgressSession } from './progress-session';
+import { ProgressStatus, storageLabel, SyncControls } from './progress-sync';
+import { useAtlasSource } from './sources';
+
+function LibraryLinks() {
+  const locale = getLocale();
+  const { data } = useCurrentLibraryNavigation(locale, 8, 'exploration');
+  return (
+    <CurrentLibraryNavigation
+      current="exploration"
+      pins={data.pins}
+      collections={data.collections}
+      collectionsState={data.collectionsState ?? 'loaded'}
+    />
+  );
+}
+
+function Scope({ atlasId, runs, session }: { atlasId: string; runs: ExplorationRun[]; session: ProgressSession }) {
+  const source = explorationPost(atlasId);
+  const atlas = useAtlasDetail(source ? null : { id: atlasId });
+  const post = useAtlasSource(source);
+  const current = source ? post : atlas;
+  const map = post.status === 'ready' ? post.data?.map : null;
+  const detail = atlas.status === 'ready' ? atlas.data : null;
+  const title = map?.title ?? detail?.title;
+  const loading = current.status === 'loading' || current.status === 'idle';
+  function address(run: ExplorationRun) {
+    if (detail && detail.id === atlasId) return atlasHref({ id: atlasId });
+    if (!source || !map) return null;
+    const keys = new Set(run.targets.map((mark) => mark.target));
+    const index = map.markers.findIndex((marker) => keys.has(marker.key));
+    return index < 0 ? exactRevisionHref(source, getLocale()) : markerHref(source, index + 1, getLocale());
+  }
+  return (
+    <section className="min-w-0 border-t py-5">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <h2 className="text-lg font-semibold wrap-anywhere">
+          {title ? <bdi>{title}</bdi> : loading ? m.candidate_loading() : m.atlas_progress_unavailable()}
+        </h2>
+        {current.status === 'error' ? (
+          <Button type="button" className={action} variant="outline" size="sm" onClick={current.retry}>
+            {m.library_progress_retry()}
+          </Button>
+        ) : null}
+      </div>
+      <ul className="divide-y">
+        {runs.map((run) => (
+          <RunRow key={run.id} run={run} session={session} href={address(run)} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Directory({ session }: { session: ProgressSession }) {
+  const { runs } = session.book.local;
+  const groups = Map.groupBy(runs, (run) => run.atlasId);
+  const { start, controls } = usePage(groups.size);
+  return (
+    <>
+      <div className="min-w-0 space-y-2">
+        <p className="text-sm font-medium">{storageLabel(session)}</p>
+        <SyncControls session={session} library />
+        <ProgressStatus {...session} />
+      </div>
+      {!runs.length ? <p role="status">{m.atlas_progress_empty()}</p> : null}
+      <div>
+        {Array.from(groups)
+          .slice(start, start + pageSize)
+          .map(([atlasId, group]) => (
+            <Scope key={atlasId} atlasId={atlasId} runs={group} session={session} />
+          ))}
+      </div>
+      {controls}
+    </>
+  );
+}
+
+export function ExplorationLibrary() {
+  const viewer = useAtlasSession();
+  const session = useProgressSession(!!viewer.reader);
+  return (
+    <article className="container mx-auto min-w-0 max-w-4xl space-y-5 px-4 py-8 wrap-anywhere">
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <PageHeading>{m.atlas_entry_exploration()}</PageHeading>
+        {session?.store.account ? <LibraryLinks /> : null}
+        <a className={links} href={atlasListHref()}>
+          {m.atlas_gallery_title()}
+        </a>
+      </header>
+      {session ? (
+        <Directory key={session.identity} session={session} />
+      ) : (
+        <p role="status">{viewer.ready ? m.atlas_progress_guest_help() : m.candidate_loading()}</p>
+      )}
+    </article>
+  );
+}
