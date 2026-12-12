@@ -21,7 +21,9 @@ has moved elsewhere. The observation time and live pending queue stay independen
 Choose either date range to inspect its three measures, the other range's values and the dated records.
 Each column counts dated events. A filing and a decision can contribute two events for one case. Pending
 status never adds an event. A publication revision contributes once, including when its classification is
-unknown. Both ranges share one scale based on their busiest observed day. Patterns and text identify event
+unknown. Mark unclassified changes on the affected range even while inspecting the other range. Show the
+all-records-checked message only when neither range has unclassified changes and the history is complete.
+Both ranges share one scale based on their busiest observed day. Patterns and text identify event
 types. A partial column shows ≥ for a lower bound or ? for an unknown value.
 
 The day controls form one keyboard stop. Arrows move by day or visible row, Home and End reach the first and
