@@ -13,12 +13,12 @@ import { narrataPlayLabel } from '../../narrata/book';
 import { BookPublicationsList } from './book-publications-list';
 import { ContentsPagination } from './contents-pagination';
 import { m } from '../../paraglide/messages.js';
-import type { Locale } from '../../paraglide/runtime.js';
+import { localizeHref, type Locale } from '../../paraglide/runtime.js';
 import { NativeHostedBookReader } from './native-hosted-book-reader';
 import { PublicBookOpening } from './public-opening';
 import { NativeBookDownload, offlineChapterHref } from './native-offline';
 import { offlineBookHref } from './offline-source';
-import { ChapterReport } from './chapter-report';
+import { ChapterActions } from './reading-actions';
 import { HostedBookDiscussion } from './discussion';
 import {
   bodySearch,
@@ -324,7 +324,14 @@ export function HostedBookVisitView({
     reload();
   };
   if (visit.state === 'opening')
-    return <PublicBookOpening key={`${locale}:${visit.catalogueId}`} catalogueId={visit.catalogueId} locale={locale} />;
+    return (
+      <PublicBookOpening
+        key={JSON.stringify([locale, visit.catalogueId, visit.openingRevision])}
+        catalogueId={visit.catalogueId}
+        expectedRevisionId={visit.openingRevision}
+        locale={locale}
+      />
+    );
   const options = { locale };
   const linkClass =
     'inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-medium text-muted-foreground whitespace-normal underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring wrap-anywhere sm:min-h-9';
@@ -470,38 +477,91 @@ export function HostedBookVisitView({
       {m.publication_back({}, options)}
     </a>
   ) : null;
+  const search = location?.search ?? (visit.state === 'ready' ? hostedBookSearch(visit.address) : undefined);
+  const catalogueId = visit.state === 'ready' ? visit.address.publication.id : location?.catalogueId;
+  const contents = search && (search.view === 'contents' || (search.view === undefined && !search.occurrence));
+  const renderRecovery = (retrySelection: boolean) => {
+    const books = (
+      <a className={linkClass} href={localizeHref('/books', { locale })}>
+        {m.books_catalogue_title({}, options)}
+      </a>
+    );
+    if (!catalogueId || !search) return books;
+    // Reader navigation restores the active selection. Recovery must start a fresh, unselected visit.
+    const root = (release?: string) =>
+      withBookCatalogueReturn(
+        hostedBookHref(catalogueId, locale, {
+          view: 'contents',
+          release,
+          language: search.language,
+          preferred: search.preferred,
+          workReturn,
+        }),
+        catalogueReturn,
+      );
+    const link = (href: string, label: string, movement: 'root' | 'first' | 'chapter') => (
+      <a
+        className={linkClass}
+        href={href}
+        onClick={(event) => {
+          if (!ordinaryActivation(event)) return;
+          event.preventDefault();
+          if (movement === 'root') coordinates.retireReading();
+          if (movement === 'first')
+            coordinates.contents.stage({ parentOccurrenceId: search.parent ?? null, cursor: null }, 'first');
+          coordinates.captureFocus(event.detail === 0 ? { kind: 'heading' } : null);
+          navigate(href);
+        }}
+      >
+        {label}
+      </a>
+    );
+    const leaveSelection = search.occurrence || search.parent || search.view === 'chapter';
+    const first = contents && search.cursor && (!search.occurrence || retrySelection);
+    return (
+      <>
+        {leaveSelection ? link(root(search.release), m.book_reader_root({}, options), 'root') : null}
+        {search.release ? link(root(), m.knowledge_current_open({}, options), 'root') : null}
+        {first
+          ? link(
+              hostedBookHref(catalogueId, locale, {
+                ...search,
+                workReturn,
+                view: 'contents',
+                cursor: undefined,
+                returnParent: undefined,
+                returnCursor: undefined,
+              }),
+              m.book_reader_first_page({}, options),
+              'first',
+            )
+          : null}
+        {contents && search.occurrence && retrySelection
+          ? link(
+              hostedBookHref(catalogueId, locale, {
+                ...search,
+                workReturn,
+                view: 'chapter',
+                parent: undefined,
+                cursor: undefined,
+                returnParent: search.parent,
+                returnCursor: search.cursor,
+              }),
+              m.book_reader_return_chapter({}, options),
+              'chapter',
+            )
+          : null}
+        {books}
+      </>
+    );
+  };
   if (visit.state !== 'ready') {
-    const search = location?.search;
-    const contents = search && (search.view === 'contents' || (search.view === undefined && !search.occurrence));
-    const first =
-      location && contents
-        ? hostedBookHref(location.catalogueId, locale, {
-            ...search,
-            workReturn,
-            view: 'contents',
-            cursor: undefined,
-            returnParent: undefined,
-            returnCursor: undefined,
-          })
-        : null;
-    const chapter =
-      location && contents && search.occurrence
-        ? hostedBookHref(location.catalogueId, locale, {
-            ...search,
-            workReturn,
-            view: 'chapter',
-            parent: undefined,
-            cursor: undefined,
-            returnParent: search.parent,
-            returnCursor: search.cursor,
-          })
-        : null;
     return (
       <section className="mx-auto grid max-w-3xl gap-4 px-4 py-8" lang={locale} data-slot="hosted-book-visit">
         <h1 className="text-2xl font-semibold">
           {contents ? m.book_reader_contents({}, options) : m.book_reader_title({}, options)}
         </h1>
-        {contents ? (
+        {contents && search?.cursor && (!search.occurrence || visit.state === 'unavailable') ? (
           <p className="text-sm text-muted-foreground">{m.book_reader_contents_recovery({}, options)}</p>
         ) : null}
         <p role="status">
@@ -523,35 +583,7 @@ export function HostedBookVisitView({
           >
             {m.book_reader_retry({}, options)}
           </Button>
-          {first ? (
-            <a
-              className={linkClass}
-              href={first}
-              onClick={(event) => {
-                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-                event.preventDefault();
-                coordinates.captureFocus(event.detail === 0 ? { kind: 'heading' } : null);
-                coordinates.contents.stage({ parentOccurrenceId: search?.parent ?? null, cursor: null }, 'first');
-                navigate(first);
-              }}
-            >
-              {m.book_reader_first_page({}, options)}
-            </a>
-          ) : null}
-          {chapter ? (
-            <a
-              className={linkClass}
-              href={chapter}
-              onClick={(event) => {
-                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-                event.preventDefault();
-                coordinates.captureFocus(event.detail === 0 ? { kind: 'heading' } : null);
-                navigate(chapter);
-              }}
-            >
-              {m.book_reader_return_chapter({}, options)}
-            </a>
-          ) : null}
+          {renderRecovery(visit.state === 'unavailable')}
         </div>
       </section>
     );
@@ -638,6 +670,7 @@ export function HostedBookVisitView({
       <NativeHostedBookReader
         address={visit.address}
         publicationActions={publicationActions}
+        renderRecovery={renderRecovery}
         currentPublicationLink={
           <a
             href={currentContentsHref}
@@ -651,17 +684,15 @@ export function HostedBookVisitView({
             {m.knowledge_current_open({}, options)}
           </a>
         }
-        renderReport={(page, isCurrent) =>
-          reportVerification ? (
-            <ChapterReport
-              page={page}
-              viewer={viewer}
-              verification={reportVerification}
-              isCurrent={isCurrent}
-              locale={locale}
-            />
-          ) : null
-        }
+        renderChapterActions={(page, isCurrent) => (
+          <ChapterActions
+            page={page}
+            viewer={viewer}
+            verification={reportVerification}
+            isCurrent={isCurrent}
+            locale={locale}
+          />
+        )}
         contentsReturn={visit.contentsReturn}
         admission={admission}
         locale={locale}

@@ -32,6 +32,7 @@ import {
   reclaimInstanceStages,
   type MigrationWorld,
 } from './instance-files.ts';
+import { libraryExecutableKey } from './library-import.ts';
 import { reportPackageInstall } from './installed.ts';
 import type { MinecraftInstallation } from './minecraft-launch-metadata.ts';
 import { confirmMinecraftWorldCopy, minecraftWorldsSaveRoot } from './saved-worlds.ts';
@@ -46,7 +47,8 @@ import {
   writeJson,
 } from './storage.ts';
 import type { SaveRoot } from './saves.ts';
-import { inspectVisualNovelInstallation, isRenpySaveName, renpySaveDirectory } from './visual-novel.ts';
+import { isRenpySaveName, renpySaveDirectory } from './visual-novel.ts';
+import { inspectVisualNovelInstallation } from './visual-novel-engines.ts';
 import { scanVisualNovelFolders, visualNovelInstallationKey } from './visual-novel-discovery.ts';
 import type { LocalVisualNovelInspection } from './visual-novel-metadata.ts';
 
@@ -55,6 +57,7 @@ export type ManagedGameRelease = OpenSourceInstallation & { artifact: OpenSource
 export type LocalInstance = Omit<Instance, 'kind' | 'openSource'> & {
   kind: 'local' | 'visual-novel';
   executable: string;
+  launchArguments?: string[];
   workingDirectory: string;
   saveDirectory?: string;
   renpySaveName?: string;
@@ -185,30 +188,85 @@ export class Instances {
     return instanceView(record);
   }
 
-  async list() {
+  async activeRecords() {
     await this.recoverLifecycle();
-    return (await this.recordsAt(this.root)).map(instanceView).sort(compareInstances);
+    return (await this.recordsAt(this.root)).sort(compareInstances);
   }
 
-  async visualNovelInstallations(): Promise<VisualNovelInstallation[]> {
+  async list() {
+    return (await this.activeRecords()).map(instanceView);
+  }
+
+  visualNovelInstallations() {
+    return this.libraryInstallations(true);
+  }
+
+  async libraryInstallations(novelsOnly = false): Promise<VisualNovelInstallation[]> {
     await this.recoverLifecycle();
-    return this.localChanges.run('installations', async () => {
-      await instanceFolder(this.root);
-      const installations = new Map<string, VisualNovelInstallation>();
-      for (const root of [this.archive, this.root]) {
-        for (const record of await this.recordsAt(root)) {
-          if (record.kind !== 'visual-novel') continue;
-          const { executable, workingDirectory } = record;
-          installations.set(visualNovelInstallationKey(executable, workingDirectory), {
-            executable,
-            workingDirectory,
-            instance: instanceView(record),
-            ...(root === this.archive && { archived: true }),
-          });
-        }
+    return this.localChanges.run('installations', () => this.readInstallations(novelsOnly));
+  }
+
+  // Presets need every owner, including archived duplicates that import suggestions merge.
+  async localRegistrations() {
+    await this.recoverLifecycle();
+    return this.localChanges.run('installations', () => this.readInstallations(false, true));
+  }
+
+  private async readInstallations(novelsOnly: boolean, byRegistration = false) {
+    await instanceFolder(this.root);
+    const installations = new Map<string, VisualNovelInstallation>();
+    for (const root of [this.archive, this.root]) {
+      for (const record of await this.recordsAt(root)) {
+        if (record.kind === 'minecraft' || (novelsOnly && record.kind !== 'visual-novel')) continue;
+        const { executable, workingDirectory } = record;
+        const key = byRegistration ? join(root, record.id) : visualNovelInstallationKey(executable, workingDirectory);
+        installations.set(key, {
+          executable,
+          workingDirectory,
+          instance: instanceView(record),
+          ...(root === this.archive && { archived: true }),
+        });
       }
-      return [...installations.values()];
-    });
+    }
+    return [...installations.values()];
+  }
+
+  async withLibraryImport<T>(
+    work: (
+      installed: VisualNovelInstallation[],
+      commit: (input: LocalInstanceInput) => Promise<Instance>,
+    ) => Promise<T>,
+    signal: AbortSignal,
+  ): Promise<T> {
+    await this.recoverLifecycle();
+    return this.localChanges.run(
+      'installations',
+      async () => {
+        const installed = await this.readInstallations(false);
+        const registered = new Set(installed.map((record) => libraryExecutableKey(record.executable)));
+        let active = true;
+        try {
+          return await work(installed, async (input) => {
+            if (!active || input.kind !== 'local') throw new Error('Choose a game from the current scan.');
+            const game = await this.localRecord(input);
+            const key = libraryExecutableKey(game.executable);
+            signal.throwIfAborted();
+            if (!active || registered.has(key))
+              throw new Error('This executable is already registered. Check your library and archived instances.');
+            registered.add(key);
+            try {
+              return await this.write(game);
+            } catch (error) {
+              registered.delete(key);
+              throw error;
+            }
+          });
+        } finally {
+          active = false;
+        }
+      },
+      signal,
+    );
   }
 
   renameMinecraft(id: string, name: string): Promise<Instance> {
@@ -226,18 +284,55 @@ export class Instances {
         id: `game-${randomUUID()}`,
         name: humanText(name, 120, 'instance name'),
       };
-      await instanceFolder(this.duplicateStages, true);
-      const staging = join(this.duplicateStages, copy.id);
-      await mkdir(staging);
-      try {
-        await copyMinecraftFiles(this.directory(id), staging, copyWorlds);
-        await writeJson(join(staging, 'instance.json'), copy);
-        await this.move(staging, this.directory(copy.id));
-        return instanceView(copy);
-      } finally {
-        await rm(staging, { recursive: true, force: true });
-      }
+      return this.stageMinecraftCopy(copy, (staging) => copyMinecraftFiles(this.directory(id), staging, copyWorlds));
     });
+  }
+
+  publishMinecraftFolder(
+    revision: string,
+    name: string,
+    selection: MinecraftSelection,
+    populate: (gameDir: string) => Promise<void>,
+    signal: AbortSignal,
+  ): Promise<Instance> {
+    if (!/^[a-f0-9]{64}$/u.test(revision)) throw new Error('Review the Minecraft folder again.');
+    // The same source and reviewed selection claim the same destination, even after a restart.
+    const id = `game-import-${revision}`;
+    return this.mutate(
+      id,
+      async () => {
+        await instanceFolder(this.root, true);
+        await instanceFolder(this.archive);
+        if (await fileInfo(this.directory(id)))
+          throw new Error('Already imported. Open the existing instance in Library.');
+        if (await fileInfo(join(this.archive, id)))
+          throw new Error('Already imported. Restore it from Archived instances.');
+        const record = { ...this.minecraftRecord({ name, ...selection }, selection), id };
+        return this.stageMinecraftCopy(record, (staging) => populate(join(staging, 'game')), signal);
+      },
+      signal,
+    );
+  }
+
+  private async stageMinecraftCopy(
+    record: MinecraftInstance,
+    populate: (staging: string) => Promise<void>,
+    signal?: AbortSignal,
+  ) {
+    await instanceFolder(this.duplicateStages, true);
+    const staging = join(this.duplicateStages, `game-${randomUUID()}`);
+    await mkdir(staging);
+    try {
+      await populate(staging);
+      signal?.throwIfAborted();
+      await writeJson(join(staging, 'instance.json'), record);
+      signal?.throwIfAborted();
+      await this.move(staging, this.directory(record.id));
+      return instanceView(record);
+    } catch (error) {
+      await reclaimLocalTree(staging);
+      throw error;
+    }
   }
 
   copyMinecraftUpgrade(
@@ -309,31 +404,34 @@ export class Instances {
     archived: boolean,
     beforeArchive: (record: LocalInstance) => Promise<void>,
   ): Promise<LocalGameArchiveChange> {
-    return this.mutate(id, () =>
-      this.localChanges.run('installations', async () => {
-        const active = await this.read(this.directory(id), id);
-        const stored = await this.readArchive(id);
-        if (active && stored) throw new Error('This ID is present in both Installed and the archive.');
-        const record = active ?? stored;
-        if (!record || record.kind === 'minecraft') throw new Error('Choose an imported local game.');
-        const instance = instanceView(record);
-        if (archived === Boolean(stored)) return { status: 'unchanged', instance };
+    return this.mutate(id, async () => {
+      const active = await this.read(this.directory(id), id);
+      const stored = await this.readArchive(id);
+      if (active && stored) throw new Error('This ID is present in both Installed and the archive.');
+      const record = active ?? stored;
+      if (!record || record.kind === 'minecraft') throw new Error('Choose an imported local game.');
+      const instance = instanceView(record);
+      if (archived === Boolean(stored)) return { status: 'unchanged', instance };
+      // Play already holds the save-folder lock when it checks registrations. Never wait for
+      // saves under the installations lock. The per-instance lock spans both checks and the move.
+      if (archived) await beforeArchive(record);
+      return this.localChanges.run<LocalGameArchiveChange>('installations', async () => {
         if (archived) {
-          await this.moveToArchive(id, () => beforeArchive(record));
+          await this.moveToArchive(id);
           return { status: 'archived', instance };
         }
         await this.moveFromArchive(id);
         return { status: 'restored', instance };
-      }),
-    );
+      });
+    });
   }
 
-  private async moveToArchive(id: string, beforeMove: () => Promise<void>) {
+  private async moveToArchive(id: string, beforeMove?: () => Promise<void>) {
     await instanceFolder(this.archive, true);
     const archived = join(this.archive, id);
     const occupied = 'An archived instance already uses this ID.';
     if (await fileInfo(archived)) throw new Error(occupied);
-    await beforeMove();
+    await beforeMove?.();
     await this.move(this.directory(id), archived, occupied);
   }
 
@@ -566,7 +664,7 @@ export class Instances {
     return next;
   }
 
-  async local(input: LocalInstanceInput) {
+  private async localRecord(input: LocalInstanceInput): Promise<LocalInstance> {
     const { kind } = input;
     if (kind !== 'local' && kind !== 'visual-novel') throw new Error('Unsupported local game type.');
     const name = humanText(input.name, 120, 'game name');
@@ -576,10 +674,26 @@ export class Instances {
       : dirname(executable);
     const saveDirectory = input.saveDirectory ? await this.selectedSaveFolder(input.saveDirectory) : undefined;
     if (input.renpySaveName && !isRenpySaveName(input.renpySaveName)) throw new Error('Invalid Ren’Py save name.');
+    return {
+      id: `game-${randomUUID()}`,
+      name,
+      kind,
+      ...(input.subjectId && { subjectId: parseSubjectId(input.subjectId) }),
+      executable,
+      workingDirectory,
+      ...(saveDirectory && { saveDirectory }),
+      ...(input.renpySaveName && { renpySaveName: input.renpySaveName }),
+    };
+  }
+
+  async local(input: LocalInstanceInput) {
+    const record = await this.localRecord(input);
+    const { kind, executable, workingDirectory } = record;
     return this.localChanges.run('installations', async () => {
       await instanceFolder(this.root);
       const key = visualNovelInstallationKey(executable, workingDirectory);
-      for (const archived of await this.recordsAt(this.archive)) {
+      const archivedGames = await this.recordsAt(this.archive);
+      for (const archived of archivedGames) {
         if (
           archived.kind === kind &&
           visualNovelInstallationKey(archived.executable, archived.workingDirectory) === key
@@ -587,16 +701,7 @@ export class Instances {
           throw new Error('This installation is archived. Restore it from Archived instances.');
         }
       }
-      return this.write({
-        id: `game-${randomUUID()}`,
-        name,
-        kind,
-        ...(input.subjectId && { subjectId: parseSubjectId(input.subjectId) }),
-        executable,
-        workingDirectory,
-        ...(saveDirectory && { saveDirectory }),
-        ...(input.renpySaveName && { renpySaveName: input.renpySaveName }),
-      });
+      return this.write(record);
     });
   }
 
@@ -719,6 +824,7 @@ export class Instances {
     const { executable, workingDirectory, renpySaveName } = instance;
     const conventional = join(workingDirectory, 'game', 'saves');
     const inspection = await this.inspectVisualNovelAt(executable, workingDirectory, renpySaveName);
+    if ((inspection.engine === 'tyrano' || inspection.engine === 'nscripter') && !renpySaveName) return [];
     const inGame = inspection.engine === 'renpy' ? inspection.gameSaveDirectory : conventional;
     const roots: SaveRoot[] = inGame ? [{ id: 'game', path: inGame }] : [];
     const profile =

@@ -1,0 +1,74 @@
+# Minecraft Java after installation
+
+**Can a player keep two copies of the same release, choose a different identity for each and change one
+copy's content without disturbing the other?** This is the test that ties accounts, Mods and mod-owned
+resources together. [Creation](launcher-minecraft-journey.md) and the [maturity study](minecraft-launcher-maturity-codex.md)
+cover version selection, pack installation, Java and world recovery. The [Minecraft owner](../launcher/minecraft.md)
+and [distribution owner](../launcher/distribution.md) define supported behavior.
+
+## What other launchers actually do
+
+Read-only inspection on 2026-12-12. Each source link pins the repository and revision. No upstream
+application was built or run. These examples establish the cited paths only.
+
+- **PCL-CE** saves a named [offline profile](https://github.com/PCL-Community/PCL-CE/blob/2813934b2d2b29afee0616006e9475b142d72598/PCL.Launcher/Views/Pages/Launch/PageLoginOffline.axaml.cs#L79-L133) with a separate profile ID.
+  Its [instance resource view](https://github.com/PCL-Community/PCL-CE/blob/2813934b2d2b29afee0616006e9475b142d72598/PCL.Launcher/Views/Pages/Instance/PageInstanceCompResource.axaml.cs#L41-L143) distinguishes disabled, updatable,
+  erroneous and duplicate entries alongside text search. Keep problem filters discoverable even when
+  every row looks installed. [Custom launcher licence](https://github.com/PCL-Community/PCL-CE/blob/2813934b2d2b29afee0616006e9475b142d72598/README.md#L86-L89).
+- **HMCL** gives an [offline identity](https://github.com/HMCL-dev/HMCL/blob/ae3098e905c9f2969e9154a0466a5837c46dd33a/HMCLCore/src/main/java/org/jackhuang/hmcl/auth/offline/OfflineAccount.java#L37-L73) a name and UUID.
+  [Mods](https://github.com/HMCL-dev/HMCL/blob/ae3098e905c9f2969e9154a0466a5837c46dd33a/HMCL/src/main/java/org/jackhuang/hmcl/ui/instances/ModListPage.java#L113-L138) reload when the instance changes.
+  [Resource packs](https://github.com/HMCL-dev/HMCL/blob/ae3098e905c9f2969e9154a0466a5837c46dd33a/HMCL/src/main/java/org/jackhuang/hmcl/ui/instances/ResourcePackListPage.java#L140-L155) have selection-wide enable, disable, remove and
+  update checks. A local name field alone says nothing about launch eligibility.
+  [GPL-3.0-or-later with HMCL terms](https://github.com/HMCL-dev/HMCL/blob/ae3098e905c9f2969e9154a0466a5837c46dd33a/HMCL/src/main/java/org/jackhuang/hmcl/ui/instances/ResourcePackListPage.java#L1-L2).
+- **Prism** explicitly requires an owning Microsoft account before [adding an offline account](https://github.com/PrismLauncher/PrismLauncher/blob/5a52fca7e8e221a678c375775a19d2b311863aa7/launcher/ui/pages/global/AccountListPage.cpp#L141-L161).
+  Its [instance shader page](https://github.com/PrismLauncher/PrismLauncher/blob/5a52fca7e8e221a678c375775a19d2b311863aa7/launcher/ui/pages/instance/ShaderPackPage.cpp#L51-L83) offers downloads, updates, version selection
+  and update locks. Track account creation, authorization to play and resource maintenance independently.
+  [GPL-3.0-only](https://github.com/PrismLauncher/PrismLauncher/blob/5a52fca7e8e221a678c375775a19d2b311863aa7/COPYING.md#L4-L16).
+- **Modrinth App** passes the [instance ID](https://github.com/modrinth/code/blob/0444aa6d1f98d017b8bd608c06796f973093c805/apps/app-frontend/src/components/ui/AddContentButton.vue#L12-L34) to local addition and search.
+  Vanilla opens resource packs. [Managed-content warnings](https://github.com/modrinth/code/blob/0444aa6d1f98d017b8bd608c06796f973093c805/apps/app-frontend/src/composables/instances/use-managed-content-policy.ts#L81-L115) explain which
+  edits a later sync can undo. Keep the target and file owner visible through confirmation.
+  [App frontend GPLv3](https://github.com/modrinth/code/blob/0444aa6d1f98d017b8bd608c06796f973093c805/apps/app-frontend/LICENSE#L1-L4).
+- **XMCL** reads the game's [resource pack order](https://github.com/Voxelum/x-minecraft-launcher/blob/14b1ac11e52377ee0ab34f5485d1e2758495b34f/xmcl-keystone-ui/src/composables/instanceResourcePack.ts#L146-L181) and distinguishes
+  [Iris, Oculus and OptiFine settings](https://github.com/Voxelum/x-minecraft-launcher/blob/14b1ac11e52377ee0ab34f5485d1e2758495b34f/xmcl-keystone-ui/src/composables/instanceShaderPack.ts#L124-L184). A file present in the directory
+  can still be absent from the active selection. [MIT](https://github.com/Voxelum/x-minecraft-launcher/blob/14b1ac11e52377ee0ab34f5485d1e2758495b34f/LICENSE#L1-L9).
+
+**Yes Steve Model (YSM)** adds a layer below the installed mod. Its [format guide](https://yesstevemodel.github.io/en/wiki/type/)
+describes folders, archives and encrypted `.ysm` files. Keep player imports inside the instance's
+`config/yes_steve_model/custom`. The sibling directories hold authorization-controlled models, regenerated
+built-ins, server cache and exports. The [official FAQ](https://yesstevemodel.github.io/en/wiki/faq/)
+lists Fabric 1.21.1 with YSM 2.6.5 as one reproducible target and describes model reload and selection.
+An older mod can reject a newer model. File checks cannot certify display in game.
+
+## Qualification matrix
+
+Snapshot of the LAUNCH-SIX checkout on 2026-12-12. “Tested” identifies the evidence available for each
+step. The [packaged evidence record](../launcher/minecraft-evidence.md) covers earlier builds. Linux,
+Wine, rendered fixtures and native Windows answer different questions. No complete native Windows
+account-to-world run was verified here.
+
+| Player job                       | Specified                                                     | Backend implemented                                                                                                                                                                                                              | Interface exposed                                                                                                                                                                              | Tested                                                                                                                                                                        | Remaining qualification or gap                                                                                       |
+| -------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Switch Microsoft players         | [Minecraft](../launcher/minecraft.md)                         | [Auth](../../packages/launcher-core/src/minecraft-auth.ts) checks entitlement, expiry and the selected profile                                                                                                                   | [Accounts](../../apps/launcher/src/plugins/minecraft-account.tsx) has a default, reconnect, remove and instance override                                                                       | [Synthetic accounts](../../packages/launcher-core/test/minecraft-auth.test.ts) passed                                                                                         | Switch two genuine owners, renew one and enter a world on the packaged client                                        |
+| Use a named offline player       | [Offline players](../launcher/minecraft-accounts.md)          | [Local records](../../packages/launcher-core/src/minecraft-accounts.ts) keep a stable ID on rename. Play checks a linked owner's unexpired verification and requests disabled multiplayer                                        | [Accounts](../../apps/launcher/src/plugins/minecraft-account.tsx) creates, edits and links players                                                                                             | [Profile tests](../../packages/launcher-core/test/minecraft-accounts.test.ts) passed for stable identity, expiry and removal                                                  | Restart disconnected, check the in-game identity and verify the actual multiplayer restriction per supported version |
+| Find a mod for a particular copy | [Mods](../launcher/minecraft-mods.md)                         | [Modrinth](../../packages/launcher-core/src/modrinth.ts) filters client projects by release and loader. The [host](../../packages/launcher-core/src/index.ts) binds review to the instance                                       | [Mods](../../apps/launcher/src/renderer/packages.tsx) has search and exact versions. [Target switcher](../../apps/launcher/src/renderer/minecraft-mods.tsx) shows instance, release and loader | [Target switch and cancellation](../../apps/launcher/src/renderer/minecraft-mods.test.tsx) passed. Earlier packaged Continuity review                                         | Verify duplicate labels natively. The adapter returns at most 25 projects or releases per list                       |
+| Maintain one copy                | Distribution                                                  | [State planning](../../packages/launcher-core/src/mod-state.ts) and [folder inspection](../../packages/launcher-core/src/minecraft-mod-folder.ts) distinguish managed dependencies and manual JARs                               | Filter problems, inspect dependencies, toggle, repair or remove. Check 20 provider mods at a time                                                                                              | Earlier Linux group disable and damage repair. [Installed-item fixture](../../packages/launcher-core/test/minecraft-loader-mods.test.ts) passed on rerun with the new details | Local JAR import can replace an ID immediately. Consider a replacement preview and version locks                     |
+| Move a game folder               | [Folder import](../launcher/minecraft-folder.md)              | [Selected files](../../packages/launcher-core/src/plugins/minecraft-folder-review.ts) include worlds, mods, config and resource ZIPs. Imported mods start disabled                                                               | [Folder picker](../../apps/launcher/src/plugins/minecraft-folder.tsx)                                                                                                                          | [Core](../../packages/launcher-core/test/minecraft-folder.test.ts) and desktop fixtures passed                                                                                | Show omitted shader directories and unsupported model files before promising migration                               |
+| Add resource packs and shaders   | [Content](../launcher/minecraft-content.md)                   | [ZIP checks](../../packages/launcher-core/src/plugins/minecraft-content.ts), ownership and reversible file hiding                                                                                                                | [Resources and shaders](../../apps/launcher/src/plugins/minecraft-content.tsx) offers local import, search, folder and toggles                                                                 | [Core](../../packages/launcher-core/test/minecraft-content.test.ts) and [picker](../../apps/launcher/src/plugins/minecraft-content.test.tsx) passed                           | In-game selection and order, shader settings and online pack updates remain separate work                            |
+| Add a model to a mod             | [Mod resources](../launcher/minecraft-models.md)              | [Host](../../packages/launcher-core/src/plugins/minecraft-models.ts) requires one enabled parent. [Review](../../packages/launcher-core/src/plugins/minecraft-models-review.ts) checks ZIP structure and hashes opaque YSM files | [Mod resources](../../apps/launcher/src/plugins/minecraft-models.tsx) previews import and toggles                                                                                              | [Host](../../packages/launcher-core/test/minecraft-models.test.ts) and [picker](../../apps/launcher/src/plugins/minecraft-models.test.tsx) passed                             | Verify a real model renders, existing folders stay intact and a disabled parent blocks changes                       |
+| Extend another mod               | [Manifest](../../packages/launcher-contract/src/workbench.ts) | Dedicated ZIP folder under the declared mod's config. YSM scope reserved                                                                                                                                                         | [Provider picker](../../apps/launcher/src/plugins/minecraft-collection.tsx)                                                                                                                    | Active provider, grant revision and mod ID fixture passed                                                                                                                     | Install a second provider, disable it during review and verify no stale write                                        |
+
+## Release decisions
+
+- **Upstream access.** [Mojang reviews new API integrations](https://help.minecraft.net/hc/en-us/articles/16254801392141-New-Java-Edition-Game-Service-API-Review-or-Application-Process).
+  Check the [packaged client ID](../../apps/launcher/src/shared/minecraft-client.ts), service approval
+  and a licensed account independently. Their availability was not established. REZICS offline mode,
+  a cached Microsoft session and a named local player are three distinct states. The linked-owner
+  requirement for local play is a Launcher decision.
+- **Local proof.** Create A and B on Fabric 1.21.1. Give A a different profile. Start a review in A,
+  switch to B, then cancel and verify both folders. Return to A, install
+  [YSM 2.6.5](https://modrinth.com/mod/yes-steve-model/version/eGOUtHWJ) and a permitted model.
+  Verify the selection in game, restart offline and compare B's files. Repeat with a removed owner,
+  a disabled mod and a stale preview. Test a 513th ZIP against the 512-file folder bound.
+- **REZICS services.** The curated catalogue covers Fabric. Expanding publication to other loaders
+  or synchronizing profiles would need separate platform work. Local JARs, personal resource files and
+  direct Modrinth discovery do not need a new Kernel contract.

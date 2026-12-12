@@ -62,6 +62,16 @@ test('an author ships a separate game and loader to a second offline profile and
     const original = JSON.stringify({ enabled: ['beta.pak'], theme: 'blue' });
     await writeFile(config, original);
     const { id: instanceId } = await player('import-local-game', { name: 'Starlight', executable });
+    const originalLibrary = await player('game-library');
+    expect(JSON.stringify(originalLibrary)).not.toContain(executable);
+    expect(originalLibrary.providers.map((provider: { id: string }) => provider.id)).toEqual([
+      'rezics.minecraft',
+      'rezics.visual-novel',
+    ]);
+    const add = { action: 'create', title: 'Campaign', instanceIds: [instanceId], revision: originalLibrary.revision };
+    const afterAdd = await player('edit-game-library', add);
+    expect(afterAdd.collections[0]).toMatchObject({ title: 'Campaign', members: [instanceId] });
+    await player('edit-game-library', add, undefined, /changed/i);
     host = await createLauncherHost({
       dataDir: join(root, 'player'),
       webUrl: 'https://example.test',
@@ -86,6 +96,14 @@ test('an author ships a separate game and loader to a second offline profile and
       const source = { kind: 'file', file };
       const preview = await player('preview-extension', { source });
       expect(preview.source.sha256).toBe(pack.sha256);
+      if (name === 'starlight-loader') {
+        expect(preview.dependencyPlan.blocked).toBe(true);
+        expect(preview.dependencyPlan.dependencies[0]).toMatchObject({
+          id: 'example.starlight',
+          version: '^1.0.0',
+          status: 'missing',
+        });
+      }
       await player('install-extension', { source, revision: preview.revision });
       const context = await player('extension-context', { instanceId });
       expect(context.loaders).toHaveLength(name === 'starlight' ? 1 : 0);
@@ -115,6 +133,7 @@ test('an author ships a separate game and loader to a second offline profile and
     await player('edit-extension', { action: 'safe-mode', enabled: true });
     expect((await player('extension-context', { instanceId })).loaders).toEqual([]);
     expect((await player('list-installed'))[0].id).toBe(instanceId);
+    expect((await player('game-library')).collections).toEqual(afterAdd.collections);
   } finally {
     await host?.close();
     await rm(root, { recursive: true, force: true });

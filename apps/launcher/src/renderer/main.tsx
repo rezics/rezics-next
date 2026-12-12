@@ -7,81 +7,91 @@ import {
   type MinecraftPreparationMode,
   type Session,
 } from '@rezics/launcher-contract';
-import { EmptyState } from '@rezics/ui/empty-state';
 import { LoadingFeedbackProvider } from '@rezics/ui/loading-feedback';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import {
-  Archive,
+  Download,
+  FolderKanban,
+  Heart,
+  Layers3,
+  Settings2,
+  Search,
   ArrowLeft,
   ExternalLink,
-  Gamepad2,
   LibraryBig,
   Play,
-  Plus,
   Puzzle,
-  Upload,
   Wrench,
 } from 'lucide-react';
 import { StrictMode, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import logo from '../../assets/rezics.png';
 import {
-  bundledFrontendPlugins,
+  collectionCreators,
   bundledGamePanels,
-  bundledInstanceCreators,
   bundledInstancePresentation,
   bundledLibraryPanels,
 } from '../plugins/builtin-plugins';
 import { MinecraftPreparationActivity, useMinecraftPreparations } from '../plugins/minecraft-preparation';
-import { Failure, Pending, useAction, useRemote } from './actions';
+import { Failure, Pending, useAction } from './actions';
 import { ArchivedInstances } from './archived-instances';
 import { ConfirmAction } from './confirm-action';
 import { ImportGame } from './create-instance';
-import { GameIcon, InstalledGames, instanceMetadata } from './installed-games';
+import { GameIcon, instanceMetadata } from './installed-games';
+import { GameArt } from './library-covers';
 import { LauncherMode, useOfflineMode } from './launcher-mode';
 import { OverlayControls, OverlayPreferencePanel } from './overlay-controls';
 import { OpenSourceGames, Packages } from './packages';
 import { ReleaseActivation } from './release-activation';
+import { RezicsShelf } from './rezics-shelf';
+import { AppearanceProvider, AppearanceSettings } from './appearance';
 import { Saves, useAutomaticBackup } from './saves';
 import { StopGame } from './stop-game';
 import { WorkbenchExtensions } from './workbench-extensions';
 import { WorkbenchGame, hasGameContributions } from './workbench-game';
-import { WorkbenchLibrary, useContributions } from './workbench-library';
+import { useContributions } from './workbench-library';
+import { composeGameSurfaces, DownloadsSurface, OnlineSurface } from './surface-host';
+import { GameSidebar } from './library-sidebar';
+import { LibraryDialogs } from './library-dialogs';
+import { CommandPalette } from './command-palette';
+import { CollectionPage, LocalLibrary, LibraryNotice } from './library-page';
+import { useLibraryState, type LibraryState } from './library-state';
 import './styles.css';
+import './library.css';
+import './appearance.css';
 
 declare const __REZICS_MOCK_LOGIN__: boolean;
 
-type CreateKind = 'local' | (typeof bundledInstanceCreators)[number]['id'];
 type GameNavigation = { panel: string; focusId?: string };
 
 type View =
   | { type: 'library' }
-  | { type: 'installed' }
+  | { type: 'installed'; returnId?: string }
   | { type: 'open-source'; from?: Instance }
   | { type: 'extensions' }
   | { type: 'archive' }
   | { type: 'game'; instance: Instance; navigation?: GameNavigation }
-  | { type: 'create'; kind: CreateKind };
+  | { type: 'downloads' }
+  | { type: 'settings' }
+  | { type: 'collections' }
+  | { type: 'create'; kind: string; destination?: string };
 
 function Launcher({ account }: { account: ReactNode }) {
   const offline = useOfflineMode();
   const [view, setView] = useState<View>({ type: 'installed' });
+  const [paletteOpen, setPaletteOpen] = useState(false);
   if (offline && (view.type === 'library' || view.type === 'open-source')) setView({ type: 'installed' });
-  const [installedQuery, setInstalledQuery] = useState('');
-  const returnGame = useRef<string | null>(null);
   const lastView = useRef(view);
   const content = useRef<HTMLElement>(null);
   useEffect(() => {
     if (lastView.current === view) return;
-    const previousView = lastView.current.type;
     lastView.current = view;
-    if (isLibraryView(previousView) && isLibraryView(view.type)) return;
-    if (view.type === 'installed' && returnGame.current) {
-      const previous = document.getElementById(`installed-${returnGame.current}`);
-      returnGame.current = null;
+    if (document.activeElement?.id === 'library-search') return;
+    if (view.type === 'installed' && view.returnId) {
+      const previous = document.getElementById(`installed-${view.returnId}`);
       if (previous) {
         previous.focus();
         return;
@@ -93,11 +103,26 @@ function Launcher({ account }: { account: ReactNode }) {
       title.tabIndex = -1;
       title.focus({ preventScroll: true });
     }
-    window.scrollTo(0, 0);
+    content.current?.scrollTo(0, 0);
   }, [view]);
   const api = window.launcher;
-  const instances = useRemote(api.listInstances);
-  const reloadInstances = instances.reload;
+  const library = useLibraryState(api, openInstalled);
+  const instances = library.index.all;
+  const reloadInstances = library.reload;
+  useEffect(() => {
+    const search = (event: KeyboardEvent) => {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === 'f' &&
+        !document.querySelector('[role="dialog"]')
+      ) {
+        event.preventDefault();
+        document.getElementById('library-search')?.focus();
+      }
+    };
+    document.addEventListener('keydown', search);
+    return () => document.removeEventListener('keydown', search);
+  }, []);
   useEffect(
     () =>
       api.onInstalledChanged((archivedInstanceIds) => {
@@ -112,7 +137,7 @@ function Launcher({ account }: { account: ReactNode }) {
       }),
     [api, reloadInstances],
   );
-  const preparations = useMinecraftPreparations(api, instances.reload);
+  const preparations = useMinecraftPreparations(api, reloadInstances);
   const activePreparations: MinecraftPreparation[] = [];
   const interruptedPreparations: MinecraftPreparation[] = [];
   let latestFinished: MinecraftPreparation | undefined;
@@ -129,7 +154,10 @@ function Launcher({ account }: { account: ReactNode }) {
     let received = false;
     const unsubscribe = api.onSession((value) => {
       received = true;
-      if (active) setSession(value);
+      if (active) {
+        setSession(value);
+        if (value) reloadInstances();
+      }
     });
     void api.currentSession().then(
       (value) => {
@@ -141,7 +169,7 @@ function Launcher({ account }: { account: ReactNode }) {
       active = false;
       unsubscribe();
     };
-  }, [api]);
+  }, [api, reloadInstances]);
 
   function openGame(instance: Instance) {
     setView({ type: 'game', instance });
@@ -155,14 +183,22 @@ function Launcher({ account }: { account: ReactNode }) {
     setView({ type: 'game', instance, navigation });
   }
 
-  const game =
-    view.type === 'game' ? (instances.data?.find(({ id }) => id === view.instance.id) ?? view.instance) : undefined;
+  const game = view.type === 'game' ? (library.index.byId.get(view.instance.id) ?? view.instance) : undefined;
   const releaseInstance = view.type === 'open-source' ? view.from : undefined;
-  const Creator =
-    view.type === 'create' && view.kind !== 'local' ? bundledFrontendPlugins[view.kind].create.Component : undefined;
+  const contribution = view.type === 'create' ? collectionCreators.find((c) => c.id === view.kind) : undefined;
+  const Creator = contribution?.Component;
+  const openPanel = (instance: Instance, panel: string, focusId?: string) => {
+    if (library.current && !library.current.members.has(instance.id)) library.browse();
+    setView({ type: 'game', instance, navigation: { panel, ...(focusId && { focusId }) } });
+  };
 
   function created(instance: Instance) {
-    instances.reload();
+    // The archive spans all providers. A previous collection or search may exclude the restored game.
+    if (view.type === 'archive') library.browse();
+    if (view.type === 'create' && view.destination) {
+      library.membership(view.destination, instance, true);
+    }
+    reloadInstances();
     openGame(instance);
   }
 
@@ -175,97 +211,177 @@ function Launcher({ account }: { account: ReactNode }) {
   function openArchive() {
     setView({ type: 'archive' });
   }
+  const installed = view.type === 'installed';
+  const localSection = installed || view.type === 'collections';
+  const inCollection = !!library.current && (installed || view.type === 'game' || view.type === 'create');
+  const extensions = view.type === 'extensions';
+  const openCollections = () => setView({ type: 'collections' });
+  const openCreate = (kind: string) => {
+    const group = library.current;
+    const destination =
+      group &&
+      ((kind === 'local' && (group.mode === 'manual' || group.mode === 'favorites')) ||
+        (group.mode === 'provider' &&
+          collectionCreators.some((entry) => entry.id === kind && entry.batch && entry.collection === group.id)))
+        ? group.id
+        : undefined;
+    setView({ type: 'create', kind, ...(destination && { destination }) });
+  };
   return (
     <div className="desktop">
-      <aside className="rail">
+      <header className="launcher-top">
         <div className="brand">
-          <img src={logo} alt="" width="34" height="34" />
-          <div>
-            <strong>REZICS</strong>
-            <span>Launcher</span>
-          </div>
+          <img src={logo} alt="" width="28" height="28" />
+          <strong>REZICS</strong>
         </div>
         <nav aria-label="Launcher">
           <Button
-            variant={view.type !== 'extensions' ? 'secondary' : 'ghost'}
-            aria-current={isLibraryView(view.type) ? 'page' : view.type !== 'extensions' ? 'location' : undefined}
-            onClick={openInstalled}
+            variant="ghost"
+            aria-current={
+              (!inCollection && installed) || (view.type === 'game' && !inCollection) || view.type === 'archive'
+                ? 'page'
+                : undefined
+            }
+            onClick={() => library.browse()}
           >
-            <LibraryBig aria-hidden="true" data-icon="inline-start" /> Library
+            <LibraryBig aria-hidden="true" />
+            Library
           </Button>
           <Button
-            variant={view.type === 'extensions' ? 'secondary' : 'ghost'}
-            aria-current={view.type === 'extensions' ? 'page' : undefined}
+            variant="ghost"
+            aria-current={view.type === 'collections' || inCollection ? 'page' : undefined}
+            onClick={openCollections}
+          >
+            <Layers3 aria-hidden="true" />
+            Collections
+          </Button>
+          <Button
+            variant="ghost"
+            aria-current={extensions ? 'page' : undefined}
             onClick={() => setView({ type: 'extensions' })}
           >
-            <Puzzle aria-hidden="true" data-icon="inline-start" /> Extensions
+            <Puzzle aria-hidden="true" />
+            Extensions
           </Button>
         </nav>
-        <div className="rail-activity">
-          <MinecraftPreparationActivity
-            api={api}
-            active={activePreparations}
-            interrupted={interruptedPreparations}
-            recent={latestFinished}
-            instances={instances.data ?? []}
-            open={openPreparation}
-          />
-          {session && (
-            <section className="session" aria-label="Active game">
-              <Badge variant="secondary">
-                <Play aria-hidden="true" data-icon="inline-start" /> Playing
-              </Badge>
-              <strong>{session.title}</strong>
-              <OverlayControls key={session.sessionId} api={api} sessionId={session.sessionId} />
-              {!offline &&
-                session.destinations.map((target) => (
-                  <Button
-                    key={target.id}
-                    variant="ghost"
-                    disabled={sessionAction.pending}
-                    onClick={() => void sessionAction.run(() => api.openDestination(session.sessionId, target.id))}
-                  >
-                    {target.label}
-                  </Button>
-                ))}
-              <Failure error={sessionAction.error} />
-            </section>
+        <div className="top-utilities">
+          <Button
+            variant="ghost"
+            aria-label="Command palette"
+            title="Command palette (Ctrl+Shift+P)"
+            aria-keyshortcuts="Control+Shift+P Meta+Shift+P"
+            onClick={() => setPaletteOpen(true)}
+          >
+            <Search aria-hidden="true" />
+          </Button>
+          {!offline && (
+            <Button variant="ghost" aria-label="REZICS online" title="REZICS online" onClick={openLibrary}>
+              <ExternalLink />
+              <span>REZICS online</span>
+            </Button>
           )}
+          <Button
+            variant="ghost"
+            aria-label="Downloads"
+            title="Downloads"
+            aria-current={view.type === 'downloads' ? 'page' : undefined}
+            onClick={() => setView({ type: 'downloads' })}
+          >
+            <Download aria-hidden="true" />
+            {activePreparations.length > 0 && <span>{activePreparations.length}</span>}
+          </Button>
+          <Button
+            variant="ghost"
+            aria-label="Settings"
+            title="Settings"
+            aria-current={view.type === 'settings' ? 'page' : undefined}
+            onClick={() => setView({ type: 'settings' })}
+          >
+            <Settings2 aria-hidden="true" />
+          </Button>
         </div>
+      </header>
+      <aside className="rail">
+        <GameSidebar
+          index={library.index}
+          matched={library.matched}
+          filter={library.filter}
+          change={library.change}
+          active={game?.id}
+          playing={session?.instanceId}
+          groupId={inCollection ? library.current?.id : undefined}
+          home={() => library.browse()}
+          isHome={installed && !inCollection}
+          save={() => library.setDialog({ type: 'new', filter: library.filter })}
+          create={() => library.setDialog({ type: 'new' })}
+          open={(instance) => {
+            if (library.current && !library.current.members.has(instance.id)) library.browse();
+            openGame(instance);
+          }}
+          openGroup={(id) => library.browse(id)}
+          add={() => setView({ type: 'create', kind: 'local' })}
+        />
+        {session && (
+          <section className="session" aria-label="Active game">
+            <Badge variant="secondary">
+              <Play aria-hidden="true" data-icon="inline-start" /> Playing
+            </Badge>
+            <strong>{session.title}</strong>
+            <OverlayControls key={session.sessionId} api={api} sessionId={session.sessionId} />
+            {!offline &&
+              session.destinations.map((target) => (
+                <Button
+                  key={target.id}
+                  variant="ghost"
+                  disabled={sessionAction.pending}
+                  onClick={() => void sessionAction.run(() => api.openDestination(session.sessionId, target.id))}
+                >
+                  {target.label}
+                </Button>
+              ))}
+            <Failure error={sessionAction.error} />
+          </section>
+        )}
         {account}
       </aside>
-      <main className="content" ref={content}>
-        {isLibraryView(view.type) && (
-          <header className="section-heading page-heading">
-            <h1>Library</h1>
-            {!offline && (
-              <div className="actions" role="group" aria-label="Library view">
-                <Button
-                  variant={view.type === 'installed' ? 'secondary' : 'ghost'}
-                  aria-pressed={view.type === 'installed'}
-                  onClick={openInstalled}
-                >
-                  Installed
-                </Button>
-                <Button
-                  variant={view.type === 'library' ? 'secondary' : 'ghost'}
-                  aria-pressed={view.type === 'library'}
-                  onClick={openLibrary}
-                >
-                  REZICS online
-                </Button>
-                <Button
-                  variant={view.type === 'open-source' ? 'secondary' : 'ghost'}
-                  aria-pressed={view.type === 'open-source'}
-                  onClick={() => setView({ type: 'open-source' })}
-                >
-                  Open-source games
-                </Button>
+      <main className="content" data-library={localSection} ref={content}>
+        <LibraryNotice library={library} />
+        {view.type === 'collections' ? (
+          <CollectionPage library={library} />
+        ) : view.type === 'downloads' ? (
+          <>
+            <h1>Downloads</h1>
+            <DownloadsSurface api={api}>
+              {!activePreparations.length && !interruptedPreparations.length && !latestFinished && (
+                <p className="muted">No downloads or installations in progress.</p>
+              )}
+              <MinecraftPreparationActivity
+                api={api}
+                active={activePreparations}
+                interrupted={interruptedPreparations}
+                recent={latestFinished}
+                instances={instances}
+                open={openPreparation}
+              />
+            </DownloadsSurface>
+          </>
+        ) : view.type === 'settings' ? (
+          <>
+            <h1>Settings</h1>
+            <div className="stack">
+              <AppearanceSettings />
+              <OverlayPreferencePanel api={api} />
+              <div className="installed-options">
+                {bundledLibraryPanels.map(({ key, Component }) => (
+                  <Component key={key} api={api} />
+                ))}
               </div>
-            )}
-          </header>
-        )}
-        {view.type === 'extensions' ? (
+              <Button className="self-start" variant="outline" onClick={openArchive}>
+                Archived instances
+              </Button>
+            </div>
+          </>
+        ) : view.type === 'extensions' ? (
           <>
             <h1>Extensions</h1>
             <div className="stack">
@@ -276,20 +392,27 @@ function Launcher({ account }: { account: ReactNode }) {
           </>
         ) : view.type === 'library' ? (
           <div className="stack">
-            <p className="muted">Your browser handles sign-in and online collections separately from this device.</p>
-            <Button
-              className="self-start"
-              disabled={libraryAction.pending}
-              onClick={() => void libraryAction.run(api.openRezicsLibrary)}
-            >
-              Open REZICS Library <ExternalLink aria-hidden="true" data-icon="inline-end" />
-            </Button>
-            <Failure error={libraryAction.error} />
+            <h1>REZICS online</h1>
+            <OnlineSurface api={api}>
+              <Button className="self-start" variant="outline" onClick={() => setView({ type: 'open-source' })}>
+                Open-source games
+              </Button>
+              <p className="muted">Your browser handles sign-in and online collections separately from this device.</p>
+              <Button
+                className="self-start"
+                disabled={libraryAction.pending}
+                onClick={() => void libraryAction.run(api.openRezicsLibrary)}
+              >
+                Open REZICS Library <ExternalLink aria-hidden="true" data-icon="inline-end" />
+              </Button>
+              <Failure error={libraryAction.error} />
+              <RezicsShelf api={api} instances={instances} openGame={openGame} />
+            </OnlineSurface>
           </div>
         ) : view.type === 'open-source' ? (
           <OpenSourceGames
             api={api}
-            instances={instances.data ?? []}
+            instances={instances}
             onInstall={openGame}
             {...(releaseInstance && {
               installedRelease: { instance: releaseInstance, back: () => openGame(releaseInstance) },
@@ -300,22 +423,39 @@ function Launcher({ account }: { account: ReactNode }) {
         ) : view.type === 'create' ? (
           <div className="create-workspace">
             {Creator ? (
-              <Creator api={api} cancel={openInstalled} done={created} />
+              <Creator
+                api={api}
+                instances={library.current?.games ?? []}
+                openPanel={openPanel}
+                cancel={openInstalled}
+                done={created}
+              />
             ) : (
-              <ImportGame api={api} cancel={openInstalled} done={created} />
+              <ImportGame
+                key={JSON.stringify([view.kind, view.destination])}
+                api={api}
+                library={library}
+                destination={view.destination}
+                cancel={openInstalled}
+                done={created}
+                initialKind={contribution?.importKind}
+                batchMode={contribution?.batch}
+              />
             )}
           </div>
         ) : view.type === 'game' && game ? (
           <Game
             key={game.id}
             instance={game}
+            library={library}
             back={() => {
-              returnGame.current = game.id;
-              openInstalled();
+              if (!library.visible.some((candidate) => candidate.id === game.id)) library.browse();
+              setView({ type: 'installed', returnId: game.id });
             }}
             session={session}
-            refresh={instances.reload}
+            refresh={reloadInstances}
             openInstance={created}
+            openPanel={openPanel}
             openArchive={openArchive}
             openCatalogue={() => setView({ type: 'open-source', from: game })}
             preparation={preparations.get(game.id)}
@@ -323,62 +463,55 @@ function Launcher({ account }: { account: ReactNode }) {
             initialNavigation={view.navigation}
           />
         ) : (
-          <>
-            <div className="actions mb-4">
-              <Button size="lg" variant="ghost" onClick={openArchive}>
-                <Archive aria-hidden="true" data-icon="inline-start" /> Archived instances
-              </Button>
-              <Button size="lg" onClick={() => setView({ type: 'create', kind: 'local' })}>
-                <Upload aria-hidden="true" data-icon="inline-start" /> Import game
-              </Button>
-              {bundledInstanceCreators.map(({ id, label }) => (
-                <Button key={id} size="lg" variant="outline" onClick={() => setView({ type: 'create', kind: id })}>
-                  <Plus aria-hidden="true" data-icon="inline-start" /> {label}
-                </Button>
-              ))}
-            </div>
-            {instances.pending && !instances.data && <Pending>Loading your games…</Pending>}
-            <Failure error={instances.error} retry={instances.reload} />
-            {instances.data?.length === 0 && (
-              <EmptyState
-                icon={<Gamepad2 />}
-                title="Your local library is empty"
-                description="Import an installed game or create a Minecraft instance to get started."
-              />
-            )}
-            <div className="installed-options">
-              {bundledLibraryPanels.map(({ key, Component }) => (
-                <Component key={key} api={api} />
-              ))}
-            </div>
-            <WorkbenchLibrary api={api}>
-              {(libraries) =>
-                instances.data &&
-                instances.data.length > 0 && (
-                  <InstalledGames
-                    libraries={libraries}
-                    instances={instances.data}
-                    playing={session?.instanceId}
-                    query={installedQuery}
-                    setQuery={setInstalledQuery}
-                    open={openGame}
-                  />
-                )
-              }
-            </WorkbenchLibrary>
-          </>
+          <LocalLibrary
+            api={api}
+            library={library}
+            returnId={view.type === 'installed' ? view.returnId : undefined}
+            playing={session?.instanceId}
+            open={openGame}
+            archive={openArchive}
+            collections={openCollections}
+            create={openCreate}
+          />
         )}
       </main>
+      <LibraryDialogs library={library} />
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        api={api}
+        instances={library.index.all}
+        collections={library.index.groups}
+        instance={game}
+        openGame={(instance) => {
+          if (library.current && !library.current.members.has(instance.id)) library.browse();
+          openGame(instance);
+        }}
+        openCollection={(id) => library.browse(id)}
+        destinations={[
+          { id: 'library', title: 'Library', keywords: 'all games', open: () => library.browse() },
+          { id: 'collections', title: 'Collections', open: openCollections },
+          { id: 'create', title: 'Add a game', keywords: 'import local', open: () => openCreate('local') },
+          { id: 'extensions', title: 'Extensions', keywords: 'plugins', open: () => setView({ type: 'extensions' }) },
+          { id: 'downloads', title: 'Downloads', open: () => setView({ type: 'downloads' }) },
+          { id: 'settings', title: 'Settings', open: () => setView({ type: 'settings' }) },
+          { id: 'archive', title: 'Archived instances', open: openArchive },
+          ...(!offline
+            ? [
+                { id: 'online', title: 'REZICS online', open: openLibrary },
+                { id: 'open-source', title: 'Open-source games', open: () => setView({ type: 'open-source' }) },
+              ]
+            : []),
+        ]}
+      />
       <ReleaseActivation api={api} onInstalled={reloadInstances} openGame={openGame} />
     </div>
   );
 }
 
-function isLibraryView(view: View['type']) {
-  return view === 'library' || view === 'installed' || view === 'open-source';
-}
-
 function Game({
+  library,
+  openPanel,
   instance,
   back,
   session,
@@ -390,6 +523,8 @@ function Game({
   preparingMinecraft,
   initialNavigation,
 }: {
+  library: LibraryState;
+  openPanel: (instance: Instance, panel: string, focusId?: string) => void;
   instance: Instance;
   back: () => void;
   session: Session | null;
@@ -446,16 +581,22 @@ function Game({
   const panelProps = {
     api,
     instance,
+    instances: library.index.all,
+    context: extensions.context,
+    openPanel,
     running: activeSession !== null,
     sessionActive: session !== null,
     resolveLaunchIssue,
     preparation,
-    refresh,
+    refresh: () => {
+      refresh();
+      if (instance.kind === 'local') extensions.reload();
+    },
     openInstance,
     openArchive,
     selectPanel,
   };
-  const sections = [
+  const baseSections = [
     ...(overview ? [{ id: 'overview', label: overview.label, content: <overview.Component {...panelProps} /> }] : []),
     ...panels
       .filter(({ placement }) => placement === 'game')
@@ -504,6 +645,7 @@ function Game({
         content: <Component {...panelProps} />,
       })),
   ];
+  const sections = composeGameSurfaces(baseSections, { ...panelProps, focusId: navigation?.focusId });
   const selectedPanel = sections.find(({ id }) => id === navigation?.panel)?.id ?? sections[0]?.id ?? 'saves';
   useEffect(() => {
     // Remember the initial section so installing an extension never steals a current tab.
@@ -513,18 +655,38 @@ function Game({
 
   return (
     <div className="stack">
-      <div>
-        <Button variant="ghost" onClick={back}>
-          <ArrowLeft aria-hidden="true" data-icon="inline-start" /> Installed
+      <div className="game-nav">
+        <Button variant="ghost" size="sm" onClick={back}>
+          <ArrowLeft aria-hidden="true" data-icon="inline-start" />
+          {library.current && library.visible.some((item) => item.id === instance.id)
+            ? library.current.title
+            : 'All games'}
         </Button>
+        <div className="actions">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Favorite game"
+            aria-pressed={library.index.favorites.has(instance.id)}
+            disabled={library.locked}
+            onClick={() => library.membership('favorites', instance, !library.index.favorites.has(instance.id))}
+          >
+            <Heart fill={library.index.favorites.has(instance.id) ? 'currentColor' : 'none'} />
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => library.setDialog({ type: 'manage', game: instance })}>
+            <FolderKanban />
+            Collections and cover
+          </Button>
+        </div>
       </div>
-      <header className="game-heading">
-        <span className="game-mark" data-kind={instance.kind}>
-          <GameIcon instance={instance} />
+      <header className="game-heading" data-overview={selectedPanel === 'overview'}>
+        <span className="detail-cover" aria-hidden="true">
+          <GameArt game={instance} compact={selectedPanel !== 'overview'} />
         </span>
         <div className="game-title">
           <h1>{instance.name}</h1>
           <div className="game-subtitle">
+            <GameIcon instance={instance} />
             <MetaLine className="muted" items={instanceMetadata(instance)} />
             {!offline && instance.subjectId && (
               <Button
@@ -577,6 +739,7 @@ function Game({
           )}
           {(canLaunch || activeSession || isActiveMinecraftPreparation(preparation)) && (
             <Button
+              className="launch-game"
               size="lg"
               disabled={
                 action.pending ||
@@ -605,9 +768,6 @@ function Game({
       </header>
       <Failure error={subjectAction.error} />
       <Failure error={extensions.error} retry={extensions.reload} />
-      {offline && instance.minecraft?.prepared && (
-        <p className="muted">Minecraft may need to renew your Microsoft sign-in when you play.</p>
-      )}
       {offline && instance.openSource && (
         <p className="muted">
           Repair uses a local copy first. If it is missing or damaged, Launcher checks REZICS for the same release.
@@ -673,9 +833,11 @@ createRoot(root).render(
     <CSPProvider disableStyleElements>
       {window.launcher ? (
         <LoadingFeedbackProvider label="Loading">
-          <LauncherMode api={window.launcher} development={__REZICS_MOCK_LOGIN__}>
-            {(account) => <Launcher account={account} />}
-          </LauncherMode>
+          <AppearanceProvider>
+            <LauncherMode api={window.launcher} development={__REZICS_MOCK_LOGIN__}>
+              {(account) => <Launcher account={account} />}
+            </LauncherMode>
+          </AppearanceProvider>
         </LoadingFeedbackProvider>
       ) : (
         <p role="alert">Open this page in the REZICS Launcher desktop app.</p>

@@ -1,0 +1,27 @@
+REZICS Launcher extension author kit for Windows x64
+
+Extract the ZIP to a new writable folder. Open PowerShell in that folder.
+The CLI includes the manifest validator, fixture runner, embedded JavaScript
+runtime and project templates. You can work offline without a REZICS account.
+
+Start with a command in its own project and a disposable profile.
+
+'{"directory":"greeter","id":"nova.greeter","name":"Harbor greetings"}' | .\rezics-launcher-host.exe --data-dir .temp/author extension-init -
+.\rezics-launcher-host.exe --data-dir .temp/author validate-extension greeter/manifest.json
+.\rezics-launcher-host.exe --data-dir .temp/author extension-test greeter/fixture.json
+.\rezics-launcher-host.exe --data-dir .temp/author pack-extension greeter/pack.json
+
+Check the result and open the resulting .rezext in Launcher under Extensions.
+Only share the reviewed .rezext. Keep profiles and private fixtures local.
+
+Ask an agent to read docs/launcher/agent-sdk.md and the generated README.md.
+Use extension-debug for differences between expected and actual results.
+Try a game, loader or resource template next. Describe the behavior the
+player needs and supply a small anonymized input and expected output.
+
+docs/launcher/extension-dependencies.md explains required and optional packages.
+docs/launcher/github-releases.md and examples/launcher/github cover public sharing.
+examples/launcher/extensions contains complete manifests for offline inspection.
+The editor schema and TypeScript helpers are also included. Documentation links
+outside these folders refer to the full repository. This kit covers authoring.
+Use the desktop distribution to run games with the Overlay.

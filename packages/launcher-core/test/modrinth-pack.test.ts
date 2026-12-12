@@ -251,6 +251,19 @@ test('installs, updates, and reproducibly exports a pack without touching a worl
   expect(await contents(peerGame, 'config/user.json')).toBe('new default for existing config');
 });
 
+test('pack export refuses a retained private YSM override even if the live file was removed', async () => {
+  const { directory, instance, game, pack } = await setup();
+  const path = 'config/yes_steve_model/settings/theme.json';
+  const source = await archive(directory, 'private', [], { ['overrides/' + path]: '{"theme":"ocean"}' });
+  const { digest } = await pack.inspect(source);
+  await pack.apply(instance, game, source, digest);
+  await rm(join(game, path));
+  const destination = join(directory, 'private-export.mrpack');
+  await expect(pack.export(instance, game, destination)).rejects.toThrow('private YSM');
+  expect(await fileInfo(destination)).toBeUndefined();
+  expect((await pack.inspect(source)).digest).toBe(digest);
+});
+
 test('cancels a staged update, keeps the original instance, and retries the same archive', async () => {
   const { directory, instance, game, pack, put, responses } = await setup();
   const first = await archive(directory, 'before', [], { 'overrides/config/pack.json': 'original settings' });

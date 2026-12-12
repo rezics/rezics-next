@@ -4,6 +4,7 @@ import { access, readdir } from 'node:fs/promises';
 import { extname, join, relative } from 'node:path';
 import { fileInfo } from './storage.ts';
 import { hasRenpyBootstrap } from './visual-novel.ts';
+import { isVisualNovelRuntime } from './visual-novel-engines.ts';
 import type { LocalVisualNovelInspection } from './visual-novel-metadata.ts';
 
 const executableExtensions = new Set(['.exe', '.sh', '.py']);
@@ -71,10 +72,12 @@ export async function scanVisualNovelFolders(
     for (const entry of entries) {
       signal?.throwIfAborted();
       const extension = extname(entry.name).toLowerCase();
-      if (!entry.isFile() || !executableExtensions.has(extension)) continue;
+      const bareRuntime = extension === '' && isVisualNovelRuntime(entry.name);
+      if (!entry.isFile() || (!executableExtensions.has(extension) && !bareRuntime)) continue;
       const executable = join(directory, entry.name);
       try {
         const { metadata, packageDirectories, launchEvidence } = await inspect(executable, directory);
+        if (bareRuntime && !launchEvidence) continue;
         const evidence =
           launchEvidence ??
           (metadata.engine === 'renpy' && (await hasRenpyBootstrap(executable, extension))

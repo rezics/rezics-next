@@ -13,12 +13,14 @@ import {
   text,
 } from '../rpc-values';
 import { minecraftModCommands } from './minecraft-mod-automation';
+import { minecraftAccountCommands } from './minecraft-account-automation';
 import { minecraftPackCommands } from './minecraft-pack-automation';
 import { minecraftUpgradeCommands } from './minecraft-upgrade-automation';
 import { minecraftWorldCommands } from './minecraft-world-automation';
 
 export const minecraftCommands = {
   ...minecraftModCommands,
+  ...minecraftAccountCommands,
   ...minecraftPackCommands,
   ...minecraftUpgradeCommands,
   ...minecraftWorldCommands,

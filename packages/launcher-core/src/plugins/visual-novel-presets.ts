@@ -1,0 +1,199 @@
+import {
+  localGameArguments,
+  presetLabel,
+  visualNovelPresetChange,
+  visualNovelPresetLimit,
+  type VisualNovelPresetsApi,
+  type VisualNovelPresets,
+} from '@rezics/launcher-contract';
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import * as v from 'valibot';
+import { readBounded, revisionOf } from '../extensions/registry.ts';
+import type { Instances, LocalInstance } from '../instances.ts';
+import { fileInfo, pathnameId, writeJson, type Locks } from '../storage.ts';
+import { PresetLocationError, presetPath, presetTarget } from './visual-novel-presets-paths.ts';
+
+const idSchema = v.pipe(v.string(), v.uuid());
+const stored = v.strictObject({
+  id: idSchema,
+  label: v.pipe(v.unknown(), v.transform(presetLabel)),
+  executable: v.optional(v.pipe(v.unknown(), v.transform(presetPath))),
+  workingDirectory: v.optional(v.pipe(v.unknown(), v.transform(presetPath))),
+  args: v.pipe(v.unknown(), v.transform(localGameArguments)),
+  stamp: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/)),
+});
+const schema = v.strictObject({
+  active: v.nullable(idSchema),
+  presets: v.pipe(v.array(stored), v.maxLength(visualNovelPresetLimit)),
+});
+type Preset = v.InferOutput<typeof stored>;
+type State = v.InferOutput<typeof schema>;
+const empty = (): State => ({ active: null, presets: [] });
+const maxBytes = 512 * 1024;
+const changed = 'The game files or settings changed. Review and save the preset again.';
+const damagedMessage = 'The preset file is damaged. Open Launch presets to reset it.';
+
+function parse(bytes: Buffer) {
+  const state = v.parse(schema, JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+  const ids = new Set(state.presets.map((item) => item.id));
+  const labels = new Set(state.presets.map((item) => item.label.toLowerCase()));
+  if (ids.size !== state.presets.length || labels.size !== ids.size || (state.active && !ids.has(state.active)))
+    throw new Error();
+  return state;
+}
+
+export function createVisualNovelPresets(
+  root: string,
+  instances: Pick<Instances, 'visualNovel' | 'directory' | 'localRegistrations'>,
+  locks: Locks,
+  closed: (id: string) => void,
+) {
+  async function read(instance: LocalInstance) {
+    if (instance.kind !== 'visual-novel') throw new Error('Choose a visual novel.');
+    const file = join(instances.directory(instance.id), 'visual-novel-presets.json');
+    const info = await fileInfo(file);
+    let state = empty();
+    let damaged = false;
+    let fingerprint = '';
+    if (info) {
+      if (!info.isFile() || info.nlink !== 1) throw new Error('The launch preset file must be a regular local file.');
+      if (info.size > maxBytes) {
+        damaged = true;
+        fingerprint = revisionOf(info.ino, info.size, info.mtimeMs, info.ctimeMs);
+      } else {
+        const bytes = await readBounded(file, maxBytes);
+        fingerprint = revisionOf(bytes.toString('base64'));
+        try {
+          state = parse(bytes);
+        } catch {
+          damaged = true;
+        }
+      }
+    }
+    const revision = revisionOf(instance.id, instance.executable, instance.workingDirectory, fingerprint);
+    // Share a fresh scan across the presets in this one operation, never across Play calls.
+    let owners: ReturnType<Instances['localRegistrations']> | undefined;
+    const registrations = () => (owners ??= instances.localRegistrations());
+    return { file, state, revision, damaged, registrations };
+  }
+
+  async function resolve(instance: LocalInstance, preset: Preset, registrations: Instances['localRegistrations']) {
+    const { executable, workingDirectory, stamp } = await presetTarget(root, instance, preset, registrations);
+    if (stamp !== preset.stamp) throw new Error(changed);
+    return { executable, workingDirectory, args: preset.args };
+  }
+
+  async function view(
+    instance: LocalInstance,
+    snapshot: Awaited<ReturnType<typeof read>>,
+  ): Promise<VisualNovelPresets> {
+    const { state, damaged, revision } = snapshot;
+    const presets = await Promise.all(
+      state.presets.map(async (preset) => {
+        const { id, label, executable, workingDirectory, args } = preset;
+        const issue = await resolve(instance, preset, snapshot.registrations).then(
+          () => null,
+          (error: unknown) => (error instanceof PresetLocationError ? error.message : changed),
+        );
+        return {
+          id,
+          label,
+          ...(executable && { executable }),
+          ...(workingDirectory && { workingDirectory }),
+          argumentCount: args.length,
+          ...(issue && { issue }),
+        };
+      }),
+    );
+    return {
+      revision,
+      damaged,
+      direct: { executable: instance.executable, workingDirectory: instance.workingDirectory },
+      active: state.active,
+      presets,
+    };
+  }
+
+  const api: VisualNovelPresetsApi = {
+    readVisualNovelPresets(id) {
+      return locks.run('instance:' + pathnameId(id), async () => {
+        const instance = await instances.visualNovel(id);
+        return view(instance, await read(instance));
+      });
+    },
+    editVisualNovelPresets(id, input, revision) {
+      return locks.run('instance:' + pathnameId(id), async () => {
+        closed(id);
+        const instance = await instances.visualNovel(id);
+        const snapshot = await read(instance);
+        if (snapshot.revision !== revision)
+          throw new Error('Launch presets changed. Reload and review your selection.');
+        const change = visualNovelPresetChange(input, presetPath);
+        if (snapshot.damaged !== (change.action === 'reset'))
+          throw new Error('Review the current preset file before editing.');
+        const state = snapshot.state;
+        const key = change.action === 'reset' ? null : change.id;
+        const previous = state.presets.find((item) => item.id === key);
+        if (key && !previous) throw new Error('Choose a saved launch preset.');
+        switch (change.action) {
+          case 'save': {
+            if (!previous && state.presets.length >= visualNovelPresetLimit)
+              throw new Error('Remove a preset before adding another.');
+            if (
+              state.presets.some((item) => item !== previous && item.label.toLowerCase() === change.label.toLowerCase())
+            ) {
+              throw new Error('Choose a different preset name.');
+            }
+            const executable = change.executable === undefined ? previous?.executable : change.executable;
+            const workingDirectory =
+              change.workingDirectory === undefined ? previous?.workingDirectory : change.workingDirectory;
+            const options = { ...(executable && { executable }), ...(workingDirectory && { workingDirectory }) };
+            const { stamp } = await presetTarget(root, instance, options, snapshot.registrations);
+            const preset = {
+              id: previous?.id ?? randomUUID(),
+              label: change.label,
+              ...options,
+              args: change.args ?? previous?.args ?? [],
+              stamp,
+            };
+            if (previous) state.presets[state.presets.indexOf(previous)] = preset;
+            else state.presets.push(preset);
+            state.active = preset.id;
+            break;
+          }
+          case 'select':
+            if (previous) await resolve(instance, previous, snapshot.registrations);
+            state.active = change.id;
+            break;
+          case 'remove':
+            state.presets = state.presets.filter((item) => item !== previous);
+            if (state.active === change.id) state.active = null;
+            break;
+          case 'reset':
+            break;
+        }
+        if (Buffer.byteLength(JSON.stringify(state)) > maxBytes) throw new Error('Choose shorter launch settings.');
+        await writeJson(snapshot.file, state);
+        return view(instance, await read(instance));
+      });
+    },
+  };
+
+  // The session already owns the instance lock. Do not re-enter it during Play.
+  async function launch(instance: LocalInstance) {
+    const { state, damaged, registrations } = await read(instance);
+    if (damaged) throw new Error(damagedMessage);
+    if (!state.active) return;
+    const current = await instances.visualNovel(instance.id);
+    if (current.executable !== instance.executable || current.workingDirectory !== instance.workingDirectory) {
+      throw new Error(changed);
+    }
+    return resolve(
+      instance,
+      state.presets.find((item) => item.id === state.active)!,
+      registrations,
+    );
+  }
+  return { api, launch };
+}

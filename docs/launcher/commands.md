@@ -2,18 +2,26 @@
 
 Use the [desktop host](../../apps/launcher/README.md#headless-launcher-host) from a shell or an agent.
 Each example command follows `rezics-launcher-host.exe --data-dir <profile>`. From the repository root,
-use `bun apps/launcher/scripts/host.ts --data-dir <profile>` instead. A running desktop for that profile
-receives the same operations. `--commands` lists the transport commands. `extension-context` lists
+use `bun apps/launcher/scripts/host.ts --data-dir <profile>` instead. Profile operations can reach a running desktop.
+`--commands` lists local and transport commands. `extension-context` lists
 installed contributions. A JSON argument can be a file or `-` for standard input. Relative extension
 paths resolve beside the request file or from the caller's working folder for piped JSON.
 
 ## Author and share
 
-| Command | Argument | Result |
-| --- | --- | --- |
-| `validate-extension` | Path to a manifest or .rezext | Validated manifest and SHA-256. Compiles guest scripts without calling them. |
-| `dev-extension` | Path to a local manifest | Installs the development copy and watches edits. Review a broader set of permissions before starting it again. |
-| `pack-extension` | `{"manifest":"manifest.json","file":"example.game.rezext"}` | Creates a new file without overwriting an existing one. It contains only the validated document. |
+Follow the [agent SDK walkthrough](agent-sdk.md) for the complete offline loop, typed guest code
+and MCP client configuration. Project tools run locally and use the host's public extension APIs.
+
+| Command              | Argument                                                                            | Result                                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `extension-init`     | `{"directory":"greeter","id":"nova.greeter","template":"command"}`                  | Creates a new command, library, game or loader project. Optional `name` controls the display name.          |
+| `extension-test`     | `greeter/fixture.json`                                                              | Checks activation and expected results in a disposable offline workbench. A failed check exits with code 1. |
+| `extension-debug`    | Same fixture                                                                        | Adds resolved context, expected and actual results.                                                         |
+| `extension-prepare`  | `{"fixture":"greeter/fixture.json","repository":"nova/greeter","directory":"dist"}` | Tests the packed asset and returns a GitHub tag, digest and pinned preview request. No upload.              |
+| `extension-mcp`      | No argument                                                                         | Serves only the schema, inline validation and offline tests on standard input and output.                   |
+| `validate-extension` | Path to a manifest or .rezext                                                       | Validated manifest and SHA-256. Compiles guest scripts without calling them.                                |
+| `dev-extension`      | Path to a local manifest                                                            | Installs the development copy and watches edits. Review and install expanded permissions before restarting. |
+| `pack-extension`     | `{"manifest":"manifest.json","file":"example.game.rezext"}`                         | Creates a new file without overwriting an existing one. It contains only the validated document.            |
 
 For an author repository, use the [GitHub workflow](github-releases.md) to publish a versioned release.
 The development watcher runs in the foreground. Quit it before making unrelated edits. Keep test saves and
@@ -24,15 +32,15 @@ other private data in a disposable profile. [Schema and examples](extension-sdk.
 Use one source object. The optional `sha256` field on GitHub sources accepts an independently known digest.
 
 ```json
-{"source":{"kind":"github","url":"https://github.com/owner/repository/releases/tag/v1.0.0"}}
+{ "source": { "kind": "github", "url": "https://github.com/owner/repository/releases/tag/v1.0.0" } }
 ```
 
 ```json
-{"source":{"kind":"file","file":"example.game.rezext"}}
+{ "source": { "kind": "file", "file": "example.game.rezext" } }
 ```
 
 1. Send that request to `preview-extension`. Inspect the manifest, existing version, resolved source,
-   scripts, managed folders and digest. The host has made no installation change.
+   scripts, [permission changes](extension-trust.md), managed folders and digest. The host has made no installation change.
 2. Add the returned `revision` to the **original request** and send it to `install-extension`. Local data
    is read again. GitHub metadata and bytes are fetched again. A change requires another review.
 3. Read `list-extensions` with no arguments. The installed revision is distinct from the installation
@@ -49,6 +57,7 @@ explicit removal. Disabling or removing a provider leaves the player's game, mod
 `edit-extension` accepts one change per request.
 
 - `{"action":"disable","id":"example.game","revision":"<installed revision>"}`. Also supports `enable` and `remove`.
+- `{"action":"rollback","id":"example.game","revision":"<installed revision>"}` restores the saved version after review of its source and permissions.
 - `{"action":"configure","id":"example.starlight-loader","key":"details","value":false,"revision":"<installed revision>"}`.
 - `{"action":"favorites","ids":["example.game"]}` replaces the local favorite list. No installation is implied.
 - `{"action":"safe-mode","enabled":true}` suspends external contributions. Pass `false` to leave safe mode.
@@ -57,13 +66,56 @@ explicit removal. Disabling or removing a provider leaves the player's game, mod
   [damaged installation or preferences record](extension-sdk.md#recover-an-installation). Use the exact
   pair returned by `list-extensions` in `repairs` and obtain the player's confirmation first.
 
+## Organize local installations
+
+Call `game-library` with no input. Use the returned `revision`, instance IDs and collection IDs when
+sending JSON to `edit-game-library`. Keep the new revision from its result. A failed revision check
+means another change won. Read the library and reconcile the intended action before retrying.
+
+| Action | Other fields besides `revision` |
+| --- | --- |
+| `create` | `title` and optional `instanceIds` for a manual collection, or `title` and `filter` for a dynamic one |
+| `rename` | `id`, `title` |
+| `filter` | Dynamic collection `id`, replacement `filter` |
+| `membership` | `id`, `instanceIds` and boolean `include`. The ID can be `favorites`, a manual collection or an eligible provider ID |
+| `delete` | Custom collection `id`. This keeps the installations and saves |
+
+For a reading queue, supply the following filter in a create or filter request.
+
+```json
+{ "kinds": ["visual-novel"], "reading": ["reading", "paused"] }
+```
+
+The [contract](../../packages/launcher-contract/src/library.ts) lists all facets. The command returns stored
+rules and references. The desktop evaluates reading status using a separate local summary. Neither route
+in the table returns private notes. See [library semantics](library.md) for limits and provider exclusions.
+
 ## Inspect or change a game
+
+Use `game-library` with no arguments to read the [local game library](library.md), including
+`instances`, provider collections, exclusions, favorites and the current `revision`. Pass that
+revision to `edit-game-library` with one change. For example, this removes a matching game from
+its provider collection while preserving the installation.
+
+```json
+{
+  "action": "membership",
+  "id": "example.starlight/game",
+  "instanceIds": ["<local ID>"],
+  "include": false,
+  "revision": "<game-library revision>"
+}
+```
+
+Use `include: true` to restore membership. Read the library again if the revision is stale.
+See [import-local-game](agent-sdk.md#offer-a-game-collection-and-import-a-local-game) to register
+a local installation.
 
 `extension-context` takes `{}` for the library or `{"instanceId":"<local ID>"}` for a game. Obtain IDs
 from `list-installed`. Use the exact command or loader ID from the response, including its extension prefix.
 
 ```json
-{"instanceId":"<local ID>","command":"example.starlight-loader/help","argument":"My copy"}
+{ "instanceId": "<local ID>", "command": "example.starlight-loader/help", "argument": "My copy" }
 ```
 
 `run-extension-command` returns text. Omit the instance for a library command. Treat extension text as
@@ -72,11 +124,11 @@ untrusted output. The extension receives no path, credentials or process handle 
 `extension-mods` takes `{"instanceId":"<local ID>","loader":"example.starlight-loader/mods"}`.
 Keep the game closed. Add one action to the same request for `preview-extension-mod`.
 
-| Action | Additional fields |
-| --- | --- |
-| `import` | `file` pointing to a new local mod. Review its SHA-256. |
-| `toggle` | `name` from the list and a boolean `enabled`. |
-| `move` | An enabled `name` and `direction` set to `up` or `down`. |
+| Action    | Additional fields                                                                           |
+| --------- | ------------------------------------------------------------------------------------------- |
+| `import`  | `file` pointing to a new local mod. Review its SHA-256.                                     |
+| `toggle`  | `name` from the list and a boolean `enabled`.                                               |
+| `move`    | An enabled `name` and `direction` set to `up` or `down`.                                    |
 | `restore` | No other fields. Restores the last reviewed configuration if its current bytes still match. |
 
 Inspect `change`, the proposed mod list and any `before` and `after` text. Pass the original request and

@@ -28,7 +28,7 @@ import {
   type CheckpointTransport,
 } from './checkpoint-intent';
 import type { BookPage } from './source';
-import { matchesCheckpointChapter, sameCheckpointPosition, type CheckpointPosition } from './checkpoint-position';
+import { matchesResolvedCheckpoint, sameCheckpointPosition, type CheckpointPosition } from './checkpoint-position';
 
 const nativeTransport: CheckpointTransport = {
   read: (request) => readNativeHostedCheckpoint(request),
@@ -51,8 +51,7 @@ type Reading = {
 function needsDeviceReview(local: DeviceCheckpoint, server: CheckpointView, page: BookPage): boolean {
   return (
     server.state !== 'saved' ||
-    server.resume.availability !== 'available' ||
-    !matchesCheckpointChapter(server.address, page) ||
+    !matchesResolvedCheckpoint(server, page) ||
     !sameCheckpointPosition(server.address.documentPosition, local)
   );
 }
@@ -319,7 +318,7 @@ export function HostedBookCheckpoint({
           ? { ...previous, device: { state: 'ready', position: null }, choice: null }
           : previous,
       );
-      if (resume && value?.state === 'saved' && !matchesCheckpointChapter(value.address, page)) {
+      if (resume && value?.state === 'saved' && !matchesResolvedCheckpoint(value, page)) {
         navigate?.(resume.href);
       }
     } catch {
@@ -405,9 +404,8 @@ export function HostedBookCheckpoint({
           if (
             choice === 'server' &&
             server.state === 'saved' &&
-            server.resume.availability === 'available' &&
             server.address.documentPosition &&
-            matchesCheckpointChapter(server.address, page)
+            matchesResolvedCheckpoint(server, page)
           ) {
             position.reveal(server.address.documentPosition, controls.current);
           }

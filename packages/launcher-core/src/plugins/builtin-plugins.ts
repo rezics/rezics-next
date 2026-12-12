@@ -1,5 +1,6 @@
 import type { BundledPluginEntries, BundledPluginId, GameSessionObserver } from '@rezics/launcher-contract';
 import { createGameFootprints } from './game-footprints.ts';
+import { createLocalGamePlugin, type LocalGamePluginOptions } from './local-game-plugin.ts';
 import { createLaunchDiagnostics } from './launch-diagnostics.ts';
 import { createMinecraftPlugin, type MinecraftPluginOptions } from './minecraft-plugin.ts';
 import { createVisualNovelPlugin, type VisualNovelPluginOptions } from './visual-novel-plugin.ts';
@@ -15,10 +16,12 @@ export function createBuiltinPlugins(
   options: MinecraftPluginOptions & {
     instanceDirectory: (id: string) => string;
     visualNovels: VisualNovelPluginOptions;
+    localGames: LocalGamePluginOptions;
   },
 ) {
   return {
     minecraft: createMinecraftPlugin(options),
+    'local-game': createLocalGamePlugin(options.localGames),
     'launch-diagnostics': createLaunchDiagnostics(options.instanceDirectory),
     'visual-novel': createVisualNovelPlugin(options.visualNovels),
     'game-footprints': createGameFootprints(options.dataDir),

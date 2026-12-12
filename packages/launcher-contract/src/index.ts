@@ -19,6 +19,22 @@ export * from './minecraft-preparation.ts';
 export * from './save-management.ts';
 export * from './bundled-plugins.ts';
 export * from './workbench.ts';
+export * from './extension-trust.ts';
+export * from './library.ts';
+export * from './minecraft-folder.ts';
+export * from './minecraft-content.ts';
+export * from './minecraft-models.ts';
+export * from './minecraft-jar-review.ts';
+export * from './minecraft-accounts.ts';
+export * from './visual-novel-journal.ts';
+export * from './visual-novel-catalog.ts';
+import type { VisualNovelCatalogApi } from './visual-novel-catalog.ts';
+import type { VisualNovelPresetsApi } from './visual-novel-presets.ts';
+export * from './visual-novel-presets.ts';
+import type { MinecraftOfflineApi, MinecraftSavedAccount, MinecraftPlayingAccount } from './minecraft-accounts.ts';
+export * from './local-game.ts';
+export * from './library-import.ts';
+import type { LocalGameApi } from './local-game.ts';
 
 export type DestinationId = 'info' | 'guide' | 'community';
 
@@ -73,7 +89,8 @@ export type LocalInstanceInput = {
 };
 
 export type VisualNovelInspection = {
-  engine: 'renpy' | 'kirikiri' | 'unknown';
+  engine: 'renpy' | 'kirikiri' | 'tyrano' | 'nscripter' | 'unknown';
+  saveHint?: 'tyrano-file' | 'tyrano-browser' | 'nscripter-local';
   title?: string;
   version?: string;
   saveName?: string;
@@ -88,7 +105,11 @@ export type VisualNovelInstallation = {
   instance: Instance;
   archived?: true;
 };
-export type VisualNovelLaunchEvidence = 'renpy-bootstrap' | 'kirikiri-embedded-xp3';
+export type VisualNovelLaunchEvidence =
+  | 'renpy-bootstrap'
+  | 'kirikiri-embedded-xp3'
+  | 'tyrano-nw'
+  | 'onscripter-runtime';
 export type VisualNovelDiscovery = {
   root: string;
   installations: {
@@ -172,7 +193,7 @@ export function isEarlierMinecraftRelease(candidate: string, current: string) {
 }
 
 export type MinecraftVersion = { id: string; latest?: true };
-export type MinecraftLoaderVersion = { id: string; stable: boolean };
+export type MinecraftLoaderVersion = { id: string; stable: boolean; recommended?: boolean };
 export type FabricLoaderVersion = MinecraftLoaderVersion;
 export type MinecraftSelection =
   | { version: string; loader: 'vanilla' }
@@ -401,7 +422,13 @@ export type CatalogInstallPreview = ReleaseRef & {
 };
 
 export type ModrinthProject = { id: string; title: string; summary: string };
-export type ModrinthVersion = { id: string; projectId: string; version: string; title: string };
+export type ModrinthVersion = {
+  id: string;
+  projectId: string;
+  version: string;
+  title: string;
+  channel?: 'release' | 'beta' | 'alpha';
+};
 export type ModrinthInstallPreview = {
   revision: string;
   space?: ModInstallSpace;
@@ -425,6 +452,13 @@ export type InstalledPackage = {
   source: 'rezics' | 'modrinth' | 'local';
   releaseId?: string;
   enabled: boolean;
+  modDetails?: {
+    requires: { id: string; releaseId?: string }[];
+    conflicts: { id: string; releaseId?: string }[];
+    jarIds: string[];
+    fileName: string;
+    integrity?: { size: number; algorithm: 'sha256' | 'sha512'; digest: string };
+  };
   fileIssue?: 'missing' | 'damaged' | 'unavailable';
 };
 
@@ -455,8 +489,14 @@ export type MinecraftModFolder = {
 };
 
 export type MinecraftAccount = { id: string; name: string };
-export type MinecraftSavedAccount = MinecraftAccount & { state: 'ready' | 'needs-sign-in' };
-export type MinecraftAccounts = { activeId: string | null; profiles: MinecraftSavedAccount[]; persistent: boolean };
+export type MinecraftAccounts = {
+  activeId: string | null;
+  profiles: MinecraftSavedAccount[];
+  persistent: boolean;
+  /** Offline selections are unavailable. A caller must explicitly choose a verified profile. */
+  offlineError?: string;
+  playing?: MinecraftPlayingAccount;
+};
 export type MinecraftSignIn = { url: string; code: string; expiresAt: number };
 export type MinecraftSignInStatus =
   | { state: 'idle' | 'requesting' | 'saving' | 'signed-in' }
@@ -501,7 +541,7 @@ export type LaunchReport = {
 
 export type ModrinthPackInstallControl = { signal: AbortSignal; beginCommit?: () => void };
 
-export interface LauncherApi {
+export interface LauncherApi extends LocalGameApi, MinecraftOfflineApi, VisualNovelCatalogApi, VisualNovelPresetsApi {
   footprintStatus(): Promise<{ enabled: boolean; error: string | null }>;
   setFootprintRecording(enabled: boolean): Promise<{ enabled: boolean; error: string | null }>;
   exportFootprints(destination: string, replace?: boolean): Promise<void>;

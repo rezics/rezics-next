@@ -1,5 +1,16 @@
 # Minecraft maturity
 
+Open **Minecraft** in the [local library](library.md). Use the lower-right **+** to attach a registered
+installation, create one, [import a recognized folder](minecraft-folder.md) or bring in a Modrinth pack.
+Choose **Accounts** for [Microsoft and offline players](minecraft-accounts.md) or **Browse mods** to
+select a destination by instance and loader. Two installations on the same version remain independent.
+
+Use the selected instance's [Mods](minecraft-mods.md), [Resources & shaders](minecraft-content.md) and
+[Mod resources](minecraft-models.md) for different kinds of content. The latter resolves the owning
+mod inside the selected installation before offering a file change. [Creation research](../research/launcher-minecraft-journey.md)
+and [account and content research](../research/launcher-minecraft-capabilities.md) cover PCL-CE, HMCL,
+Prism, Modrinth App and XMCL.
+
 The Windows x64 maturity target is the complete common Java player journey. A player chooses and retains an
 exact game version, compatible loader and Java policy per instance, signs in, installs or imports into an
 isolated instance and enters a world. They can see progress and errors, cancel and retry an install, repair
@@ -112,6 +123,12 @@ to the instance. Forge uses the exact Minecraft release group from its official 
 Java 17 generation. NeoForge maps exact releases from Minecraft 1.20.2 onward to its official version lines,
 including the full version prefix used by 26-series releases. The existing 1.21.1 and Fabric 0.16.14 defaults
 remain available when the catalogue is unavailable.
+The Forge picker distinguishes the newest compatible numeric build from the optional
+[Forge recommendation](https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json).
+Show a recommendation only when that exact build is in the selected game's list. A missing
+recommendation leaves the list usable. An explicit pin never depends on the promotions service.
+If only pre-release builds exist, choose an exact one or switch versions. The host never silently
+selects a beta when the version was omitted.
 Forge and NeoForge preparation verifies the official installer checksum and resolves its client profile under
 shared resources. Launcher uses the Java major required by the selected release and checks the resolved loader
 profile against it. It checks published hashes when provided and records generated output hashes as each step

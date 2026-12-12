@@ -20,9 +20,9 @@ export function PathField({
 }) {
   const label = useId();
   return (
-    <Field aria-labelledby={label} data-disabled={disabled || undefined}>
+    <Field className="min-w-0" aria-labelledby={label} data-disabled={disabled || undefined}>
       <FieldTitle id={label}>{name}</FieldTitle>
-      <div className="actions">
+      <div className="actions min-w-0">
         <span className="path" title={path}>
           {path ?? fallback}
         </span>

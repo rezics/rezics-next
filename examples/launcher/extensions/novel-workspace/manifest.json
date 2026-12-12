@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "id": "example.novel-workspace",
+  "version": "1.0.0",
+  "name": "Visual novel checkpoints",
+  "description": "Inspect a visual novel and jump to saves. Choose a compact, read-only backup history independently.",
+  "contributes": {
+    "surfaces": [
+      {
+        "id": "checkpoints",
+        "title": "Recent checkpoints",
+        "slot": "saves",
+        "game": "rezics.visual-novel",
+        "mode": "replace",
+        "blocks": [
+          {
+            "kind": "widget",
+            "id": "saves.history"
+          },
+          {
+            "kind": "open",
+            "slot": "settings"
+          }
+        ]
+      },
+      {
+        "id": "location",
+        "title": "Installation and saves",
+        "slot": "overview",
+        "game": "rezics.visual-novel",
+        "mode": "replace",
+        "blocks": [
+          {
+            "kind": "widget",
+            "id": "visual-novel.installation"
+          },
+          {
+            "kind": "open",
+            "slot": "saves"
+          },
+          {
+            "kind": "open",
+            "slot": "settings"
+          }
+        ]
+      }
+    ]
+  }
+}

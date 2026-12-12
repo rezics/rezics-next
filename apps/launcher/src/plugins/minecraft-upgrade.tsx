@@ -163,8 +163,29 @@ export function MinecraftUpgradePanel({
       <h2 id="minecraft-version-change-heading" tabIndex={-1}>
         Change Minecraft version
       </h2>
-      <MetaLine items={[`Current · ${versionLabel(current)}`]} />
-      <FieldGroup className="max-w-md">
+      <div className="section-heading">
+        <MetaLine items={[`Current · ${versionLabel(current)}`]} />
+        {(!selection || changed) && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => {
+              setDraft({
+                version: current.version,
+                loader: current.loader,
+                loaderVersion: minecraftLoaderVersion(current),
+              });
+              setJavaChoice(undefined);
+              setWorldChoice(undefined);
+              setSelectedWorlds(undefined);
+            }}
+          >
+            Reset to current version
+          </Button>
+        )}
+      </div>
+      <FieldGroup className="max-w-3xl">
         <MinecraftSelectionFields
           api={api}
           id={id}
@@ -181,11 +202,11 @@ export function MinecraftUpgradePanel({
         />
       </FieldGroup>
       <p className="text-sm text-muted-foreground">
-        Prepare a separate copy to test a version while keeping your original worlds and mods. Applying a version to
-        this instance requires an instance without mods or a pack and creates a world backup.
+        Try a separate copy to keep your original worlds and mods intact. Applying a change here backs up worlds and
+        requires an instance without mods or a pack.
       </p>
       {changed && !active && !running && (
-        <FieldGroup className="max-w-md">
+        <FieldGroup className="max-w-3xl gap-3">
           <MinecraftJavaChoice
             legend="Java for selected version"
             runtime={runtime}

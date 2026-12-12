@@ -5,6 +5,7 @@ import { editorConfig } from '../src/features/pages/editor-config';
 import { zoneEditorFixture } from '../src/features/zones/editor/fixture';
 import { ZoneEditorSession } from '../src/features/zones/editor/model';
 import { BookEditorialEntries, withBookEditorialEditor } from '../src/zones/book-editorial-editor';
+import { BookEditorialPlan, otherEditorialDays } from '../src/zones/book-editorial-plan';
 import { editorialChapterTarget } from '../src/zones/book-editorial-chapter';
 import { hostedBookHref } from '../src/books/reader/address';
 
@@ -47,6 +48,23 @@ test('the Zone form exposes only the exact references and localized notes for ea
   const guide = fields('guide', [first]);
   expect(guide).toContain('editorial-a-catalogueId');
   expect(guide).toContain('editorial-a-chapterId');
+});
+
+test('the private daily plan orders draft notes by UTC day without changing entry order or linking to a reader', () => {
+  const entries = [
+    { ...second, day: '2028-03-01' },
+    { ...first, day: '2028-02-29' },
+  ];
+  const html = renderToStaticMarkup(
+    <BookEditorialPlan section="daily" title="今日の一冊" locale="ja" entries={entries} />,
+  );
+  expect(html).toContain('最初。');
+  expect(html).toContain('Second.');
+  expect(html.indexOf('最初。')).toBeLessThan(html.indexOf('Second.'));
+  expect(html).toContain('2028-02-29 UTC');
+  expect(html).toContain(first.workId);
+  expect(html).not.toContain('href=');
+  expect(entries.map(({ id }) => id)).toEqual(['b', 'a']);
 });
 
 test('the guide keeps only catalogue and occurrence from a chapter link issued to the selected Work', () => {
@@ -117,14 +135,13 @@ test('overlap in nested daily slots is rejected before a Zone write', async () =
   const fixture = zoneEditorFixture();
   const owner = new ZoneEditorSession(fixture.transport, fixture.initial);
   const draft = structuredClone(owner.snapshot().draft!);
-  const daily = (id: string, entry: BookEditorialEntry) => ({
+  const daily = (id: string, entry: BookEditorialEntry, day = '2028-02-29') => ({
     type: 'BookEditorial',
-    props: { id, section: 'daily', entries: [{ ...entry, day: '2028-02-29' }] },
+    props: { id, section: 'daily', entries: [{ ...entry, day }] },
   });
-  draft.configuration.pages[0]!.document.content = [
-    daily('pick', first),
-    { type: 'Slot', props: { id: 'nested', name: 'hero', children: [daily('conflict', second)] } },
-  ];
+  const nested = { type: 'Slot', props: { id: 'nested', name: 'hero', children: [daily('conflict', second)] } };
+  expect([...otherEditorialDays([daily('pick', first, '2028-03-01'), nested], 'pick')]).toEqual(['2028-02-29']);
+  draft.configuration.pages[0]!.document.content = [daily('pick', first), nested];
   owner.edit(draft);
   await owner.save();
   expect(owner.snapshot().violations).toContainEqual({

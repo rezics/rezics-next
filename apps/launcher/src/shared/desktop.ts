@@ -75,9 +75,28 @@ export type OverlayStatus =
       | { state: 'failed'; reason: OverlayFailure }
     ));
 
+import type { MarketplaceApi } from './marketplace';
+import type { RezicsShelfApi } from './rezics-shelf';
+import type { MinecraftContentDesktopApi } from '@rezics/launcher-contract';
+import type { MinecraftModelsDesktopApi } from '@rezics/launcher-contract';
+import type { MinecraftJarDesktopApi } from '@rezics/launcher-contract';
+import type { VisualNovelJournalDesktopApi, VisualNovelCatalogDesktopApi } from '@rezics/launcher-contract';
+import type { LibraryDesktopApi, LibraryImportDesktopApi, MinecraftFolderDesktopApi } from '@rezics/launcher-contract';
+
 export type DesktopApi = WorkbenchDesktopApi &
+  MarketplaceApi &
+  RezicsShelfApi &
+  LibraryDesktopApi &
+  MinecraftJarDesktopApi &
+  MinecraftModelsDesktopApi &
+  MinecraftContentDesktopApi &
+  MinecraftFolderDesktopApi &
+  LibraryImportDesktopApi &
+  VisualNovelJournalDesktopApi &
+  VisualNovelCatalogDesktopApi &
   Omit<
     LauncherApi,
+    | 'searchVisualNovelCatalog'
     | 'importMod'
     | 'installMod'
     | 'previewModInstall'
@@ -134,7 +153,6 @@ export type DesktopApi = WorkbenchDesktopApi &
     importScannedVisualNovels(token: string, candidateIds: number[]): Promise<VisualNovelBatchResult[]>;
     searchVisualNovelSubjects(query: string, requestId?: string): Promise<VisualNovelSubjectMatch[]>;
     cancelVisualNovelSubjectSearch(requestId: string): Promise<void>;
-    importMod(instanceId: string): Promise<boolean>;
     previewModInstall(instanceId: string, versionId: string): ReturnType<LauncherApi['previewModInstall']>;
     installMod(instanceId: string, versionId: string, revision: string, attemptId: string): Promise<boolean>;
     repairMod(instanceId: string, packageId: string, fromFile: boolean): Promise<boolean>;

@@ -2,8 +2,9 @@
 
 Why should your next Minecraft launcher be limited to Minecraft?
 REZICS Launcher is a [local game workbench](launcher/workbench.md) for players, extension authors and their
-agents. Minecraft Java sets the bar for managing a complex game. An unfamiliar game must be able to gain
-support without a new desktop release. [Extension SDK](launcher/extension-sdk.md) ·
+agents. Start with [visual novels](#visual-novels) and [Minecraft Java](#minecraft-maturity).
+An unfamiliar game can gain support through the [extension marketplace](launcher/marketplace.md).
+[Delivery stages](launcher/workbench.md#delivery-stages) · [Extension SDK](launcher/extension-sdk.md) ·
 [GitHub Releases](launcher/github-releases.md) · [Native sync](launcher/cloud-sync.md)
 
 The desktop target is Windows x64. Overlay is a separately startable Rust host with a bundled React panel
@@ -159,6 +160,22 @@ After the sidecar process exits, Launcher briefly drains its diagnostic frames a
 A descendant still holding a pipe cannot delay restarting Overlay or releasing the Launcher profile.
 [WebView2 process recovery](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/process-related-events)
 
+## Visual novels
+
+Use **Visual novels** in the [game list](launcher/library.md) or open its collection cover. The add menu
+accepts an existing installation, a single new title or a folder of games. A user can always pick an
+executable manually. [Inspection](launcher/visual-novel-engines.md) handles Ren'Py, KiriKiri,
+TyranoScript and NScripter layouts. Review the proposed executable and choose a dedicated save folder
+when the engine's storage cannot be verified. [Research and engine references](research/launcher-visual-novels.md)
+
+- Save local [catalog metadata](launcher/visual-novel-catalog.md) or explicitly look up a title on VNDB.
+  A REZICS Subject link is separate. Both editions can reference the same work.
+- Store a [reading journal](launcher/visual-novel-journal.md) per edition. Check off routes, rate a game,
+  take private notes or use the current status in a dynamic collection.
+- Choose a [launch preset](launcher/visual-novel-presets.md) for a patch, working folder or arguments.
+  The underlying installation retains its [backups](launcher/saves.md), sessions and journal.
+- Archive an edition without moving its game files. Restoring the same ID recovers its library references.
+
 ## Shared desktop UI
 
 The Launcher and Overlay consume the shared REZICS design tokens and reusable React controls from
@@ -241,11 +258,11 @@ match and that command names are unique. The terminal help and the versioned JSO
 [Host command registry](../apps/launcher/src/main/automation-commands.ts) ·
 [Core registry](../packages/launcher-core/src/plugins/builtin-plugins.ts)
 
-Minecraft, visual novels and launch diagnostics use the same static frontend and main-process registries.
-The Minecraft plugin contributes its instance form, account controls, preparation, Java settings, mods and
-packs together with the Minecraft backend adapter. The visual novel plugin contributes its Overview, Settings,
-and the local import fields for Ren’Py inspection, save options and Subject lookup. The shared import form
-owns common paths, the game name and submission. Diagnostics contributes the Logs panel and one bounded
+Minecraft, visual novels, [other local games](launcher/local-game.md), Footprints and diagnostics use
+the same registries. A provider contributes its collection and actions. The shared import form owns
+common paths, the name and submission. Providers contribute their own inspection, game panels and
+settings. [Plugin architecture](launcher/plugin-architecture.md) describes the public boundary.
+Diagnostics contributes the Logs panel and one bounded
 local report per instance. It masks the Minecraft token before retaining output and records the exit status.
 Recognized failures can open the relevant accounts, installation, settings, mods or packs panel. Copy diagnostics
 puts a bounded report on the local clipboard after filtering common credentials and known local paths. The Kernel
@@ -281,7 +298,11 @@ format, and the desktop reflects CLI changes to the recording setting.
 ## Minecraft maturity
 
 The [Minecraft Java contract](launcher/minecraft.md) covers runtimes, installation, sign-in, loaders,
-modpacks and recovery. This is the reference journey for a complex game. The
+modpacks and recovery. The default collection includes [instance folder import](launcher/minecraft-folder.md)
+and [account management](launcher/minecraft-accounts.md). Each instance offers [Mods](launcher/minecraft-mods.md),
+[resource and shader packs](launcher/minecraft-content.md) and [mod-specific resources](launcher/minecraft-models.md).
+The [comparison of mature launchers](research/launcher-minecraft-capabilities.md) records these separate
+responsibilities. The
 [public SDK](launcher/extension-sdk.md) documents the entry points external authors can use today.
 
 ## Local saves
@@ -292,6 +313,7 @@ The [cloud sync inventory](launcher/cloud-sync.md) tracks the separate work need
 ## Online package distribution
 
 For open-source game releases, Minecraft mods and Overlay panels, see [package distribution](launcher/distribution.md).
+See [permission review](launcher/extension-trust.md), [dependency resolution](launcher/extension-dependencies.md) and [agent authoring](launcher/agent-sdk.md).
 The [GitHub Releases flow](launcher/github-releases.md) handles workbench extensions without a catalogue entry.
 
 ## Acceptance

@@ -6,6 +6,7 @@ import {
 } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
 import * as v from 'valibot';
+import { gitHubRateLimitMessage } from './github-rate-limit.ts';
 
 const repositoryName = /^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/(?!\.{1,2}$)[a-zA-Z0-9_.-]{1,100}$/u;
 const releaseTag = /^v?(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}$/u;
@@ -121,12 +122,13 @@ async function read(fetcher: typeof fetch, url: string, signal: AbortSignal, ass
     if (response.status !== 200 || !response.body || Number(response.headers.get('content-length')) > limit) {
       await response.body?.cancel();
       if (response.status === 200) throw new GitHubError('The GitHub response is empty or exceeds its size limit.');
-      if (
-        response.status === 429 ||
-        (response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0')
-      ) {
-        throw new GitHubError('GitHub is rate limiting requests. Retry later or install a local .rezext file.');
-      }
+      const limited = gitHubRateLimitMessage(response, 'release requests');
+      if (limited) throw new GitHubError(limited);
+      if (response.status === 403) throw new GitHubError('GitHub denied access to this release (HTTP 403).');
+      if (response.status === 404)
+        throw new GitHubError(
+          'GitHub could not find the public repository, release or asset (HTTP 404). Check the URL.',
+        );
       throw new GitHubError(`GitHub could not provide the public release (HTTP ${response.status}).`);
     }
     const bytes = new Uint8Array(limit);

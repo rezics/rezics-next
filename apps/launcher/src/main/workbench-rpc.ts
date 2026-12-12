@@ -1,5 +1,7 @@
 import type { ExtensionSource, WorkbenchDesktopApi } from '@rezics/launcher-contract';
 import type { Launcher, LoaderRequest } from '@rezics/launcher-core';
+import type { MarketplaceApi } from '../shared/marketplace';
+import { marketplaceRpc } from './marketplace';
 import type { DesktopRpcHandlers, PickOpenPath } from './rpc-types';
 import { optionalText, text } from './rpc-values';
 import { extensionEdit, invocation, loaderSelection, modRequest } from './workbench-values';
@@ -28,7 +30,9 @@ export function workbenchRpc(
     return review;
   }
 
-  const handlers: Pick<DesktopRpcHandlers, keyof WorkbenchDesktopApi> = {
+  const market = marketplaceRpc(preview, () => generation);
+  const handlers: Pick<DesktopRpcHandlers, keyof WorkbenchDesktopApi | keyof MarketplaceApi> = {
+    ...market.handlers,
     listWorkbenchExtensions: () => workbench.list(),
     async chooseWorkbenchExtension() {
       const epoch = generation;
@@ -69,7 +73,7 @@ export function workbenchRpc(
     async chooseWorkbenchMod(input) {
       const selection = loaderSelection(input);
       const epoch = generation;
-      const file = await pick({ title: 'Choose a local mod', properties: ['openFile'] });
+      const file = await pick({ title: 'Choose a local mod or ZIP', properties: ['openFile'] });
       return file ? previewMods({ ...selection, action: 'import', file }, epoch) : null;
     },
     async applyWorkbenchMods(revision) {
@@ -83,6 +87,7 @@ export function workbenchRpc(
   return {
     handlers,
     abandon() {
+      market.abandon();
       generation++;
       extension = undefined;
       mods = undefined;

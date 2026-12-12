@@ -1,0 +1,322 @@
+import type { LocalGameSettingsPatch } from '@rezics/launcher-contract';
+import { afterEach, expect, test } from 'bun:test';
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { join, parse } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createLauncher } from '../src/index.ts';
+import { Instances } from '../src/instances.ts';
+import { createLocalGamePlugin } from '../src/plugins/local-game-plugin.ts';
+
+const temp = fileURLToPath(new URL('../../../.temp/', import.meta.url));
+const directories: string[] = [];
+
+async function fixture() {
+  await mkdir(temp, { recursive: true });
+  const root = await realpath(await mkdtemp(join(temp, 'local-game-')));
+  directories.push(root);
+  const dataDir = join(root, 'profile');
+  const launcher = createLauncher({
+    dataDir,
+    catalogUrl: 'https://catalog.example.invalid',
+    webUrl: 'https://rezics.example.invalid',
+    launcherVersion: '0.1.0',
+    openExternal: async () => {},
+  });
+  const game = join(root, 'Original game');
+  const executable = join(game, 'Game.exe');
+  await mkdir(game);
+  await writeFile(executable, 'fixture', { mode: 0o700 });
+  const instance = await launcher.importInstance({
+    kind: 'local',
+    name: 'Original',
+    executable,
+    subjectId: 'a1234567-982e-478a-aaaa-deadbeefcafe',
+  });
+  const settings = () => launcher.readLocalGameSettings(instance.id);
+  return { launcher, store: new Instances(dataDir), dataDir, root, game, executable, instance, settings };
+}
+
+afterEach(async () => {
+  for (const path of directories.splice(0)) await rm(path, { recursive: true, force: true });
+});
+
+test('rename keeps the Subject, backup and unrelated stored fields and rejects a stale draft', async () => {
+  const { launcher, store, instance, game, settings } = await fixture();
+  const { id } = instance;
+  const original = { ...(await store.find(id)), customMetadata: { favorite: true } };
+  await store.write(original);
+  await mkdir(join(game, 'saves'));
+  await writeFile(join(game, 'saves', 'slot'), 'progress');
+  const backup = await launcher.createSnapshot(id);
+  const before = await settings();
+  const update = (name: string) => launcher.updateLocalGameSettings(id, { name }, before.revision);
+  const first = update('  Renamed  ');
+  const second = update('Overwritten');
+  await expect(second).rejects.toThrow('settings changed');
+  expect(await first).toEqual({ ...instance, name: 'Renamed' });
+  expect(await store.find(id)).toEqual({ ...original, name: 'Renamed' });
+  expect((await settings()).revision).not.toBe(before.revision);
+  expect(await launcher.listSnapshots(id)).toEqual([backup]);
+  await expect(update('Renamed')).rejects.toThrow('settings changed');
+});
+
+test('locating a moved executable follows the default folders without rebuilding the game or its backup', async () => {
+  const {
+    launcher,
+    instance: { id },
+    game,
+    root,
+    settings,
+  } = await fixture();
+  await mkdir(join(game, 'saves'));
+  await writeFile(join(game, 'saves', 'slot'), 'original');
+  const snapshot = await launcher.createSnapshot(id);
+  const moved = join(root, 'New folder');
+  await rename(game, moved);
+  const missing = await settings();
+  expect(missing.issues.executable).toBeTruthy();
+  expect(missing.issues.workingDirectory).toBeTruthy();
+  await expect(launcher.instanceFolder(id)).rejects.toThrow('working folder');
+  await expect(launcher.launch(id)).rejects.toThrow('could not be started');
+  const executable = join(moved, 'Game.exe');
+  await launcher.updateLocalGameSettings(id, { executable }, missing.revision);
+  expect(await settings()).toMatchObject({
+    executable,
+    workingDirectory: moved,
+    saveDirectory: join(moved, 'saves'),
+    defaultWorkingDirectory: true,
+    defaultSaveDirectory: true,
+    issues: {},
+  });
+  expect(await launcher.instanceFolder(id)).toBe(moved);
+  expect((await launcher.previewRestore(id, snapshot.id)).targets[0]?.path).toBe(join(moved, 'saves'));
+  expect(await readFile(join(moved, 'saves', 'slot'), 'utf8')).toBe('original');
+});
+
+test('custom work and save folders stay selected across a move and reset independently', async () => {
+  const {
+    launcher,
+    instance: { id },
+    game,
+    root,
+    settings,
+  } = await fixture();
+  const work = join(root, 'Work');
+  const saves = join(root, 'Progress');
+  await mkdir(work);
+  await mkdir(saves);
+  await writeFile(join(saves, 'slot'), 'progress');
+  await launcher.updateLocalGameSettings(
+    id,
+    { workingDirectory: work, saveDirectory: saves },
+    (await settings()).revision,
+  );
+  const backup = await launcher.createSnapshot(id);
+  const moved = join(root, 'New game');
+  await rename(game, moved);
+  await launcher.updateLocalGameSettings(id, { executable: join(moved, 'Game.exe') }, (await settings()).revision);
+  expect(await settings()).toMatchObject({
+    workingDirectory: work,
+    defaultWorkingDirectory: false,
+    saveDirectory: saves,
+    defaultSaveDirectory: false,
+  });
+  expect(await launcher.instanceFolder(id)).toBe(work);
+  await launcher.updateLocalGameSettings(id, { workingDirectory: null }, (await settings()).revision);
+  expect((await launcher.previewRestore(id, backup.id)).targets[0]?.path).toBe(saves);
+  await launcher.updateLocalGameSettings(id, { saveDirectory: null }, (await settings()).revision);
+  expect(await settings()).toMatchObject({
+    workingDirectory: moved,
+    saveDirectory: join(moved, 'saves'),
+    defaultWorkingDirectory: true,
+    defaultSaveDirectory: true,
+  });
+  expect(await launcher.listSnapshots(id)).toEqual([backup]);
+  expect(await readFile(join(saves, 'slot'), 'utf8')).toBe('progress');
+});
+
+test('invalid edits fail as a unit, including bad argument arrays, unsafe folders and bare commands', async () => {
+  const {
+    launcher,
+    instance: { id },
+    dataDir,
+    executable,
+    game,
+    root,
+    settings,
+  } = await fixture();
+  const { revision } = await settings();
+  const patches = [
+    {},
+    { name: '  ' },
+    { name: 'x'.repeat(121) },
+    { executable: 'Game.exe' },
+    { executable: game },
+    { executable: join(root, 'missing.exe') },
+    { workingDirectory: executable },
+    { workingDirectory: dataDir },
+    { saveDirectory: parse(root).root },
+    { saveDirectory: root },
+    { saveDirectory: game },
+    { saveDirectory: dataDir },
+    { saveDirectory: executable },
+    { launchArguments: 'one two' },
+    { launchArguments: ['a\0b'] },
+    { launchArguments: ['a\nb'] },
+    { launchArguments: [' '] },
+    { launchArguments: [42] },
+    { launchArguments: ['a'.repeat(1025)] },
+    { launchArguments: Array(65).fill('a') },
+    { launchArguments: Array(9).fill('a'.repeat(1024)) },
+    { subjectId: null },
+    { openSource: {} },
+    { shell: true },
+  ];
+  for (const patch of patches) {
+    await expect(launcher.updateLocalGameSettings(id, patch as LocalGameSettingsPatch, revision)).rejects.toThrow();
+  }
+  await expect(
+    launcher.updateLocalGameSettings(id, { name: 'Changed', saveDirectory: game }, revision),
+  ).rejects.toThrow();
+  expect((await settings()).revision).toBe(revision);
+});
+
+test('managed releases expose read-only details, and Minecraft and visual novels reject the local editor', async () => {
+  const { launcher, store, executable } = await fixture();
+  const release = { packageId: 'sample', releaseId: 'stable', version: '1.0' };
+  const managed = await store.installOpenSourceGame(
+    'game-managed',
+    'Managed',
+    undefined,
+    {
+      ...release,
+      artifact: {
+        platform: process.platform === 'win32' ? 'win32' : 'linux',
+        arch: 'x64',
+        url: 'https://example.invalid/game',
+        sha256: 'a'.repeat(64),
+        size: 7,
+      },
+    },
+    (file) => writeFile(file, 'fixture', { mode: 0o700 }),
+  );
+  const original = await store.find(managed.id);
+  const settings = await launcher.readLocalGameSettings(managed.id);
+  expect(settings.openSource).toEqual(release);
+  expect(await launcher.instanceFolder(managed.id)).toBe(store.gamePath(managed.id));
+  await expect(
+    launcher.updateLocalGameSettings(
+      managed.id,
+      { name: 'Other', executable, launchArguments: ['--flag'] },
+      settings.revision,
+    ),
+  ).rejects.toThrow('imported');
+  expect(await store.find(managed.id)).toEqual(original);
+  const novel = await launcher.importInstance({ kind: 'visual-novel', name: 'Story', executable });
+  const minecraft = await launcher.createMinecraft({ name: 'Blocks', loader: 'vanilla' });
+  for (const { id } of [novel, minecraft]) {
+    await expect(launcher.readLocalGameSettings(id)).rejects.toThrow('Choose a local game');
+    await expect(launcher.updateLocalGameSettings(id, { name: 'Other' }, settings.revision)).rejects.toThrow(
+      'Choose a local game',
+    );
+  }
+});
+
+test('launch passes literal arguments and the chosen working folder, and blocks edits until exit', async () => {
+  const {
+    launcher,
+    game,
+    instance: { id },
+    settings,
+  } = await fixture();
+  const script = join(game, 'record arguments.mjs');
+  await writeFile(
+    script,
+    `import { writeFileSync } from 'node:fs';
+writeFileSync('received.json', JSON.stringify(process.argv.slice(2)));
+setTimeout(() => {}, 600);`,
+  );
+  const args = ['--profile', 'Player One', 'a&b', '$HOME', '%PATH%', 'quoted"value'];
+  const before = await settings();
+  await launcher.updateLocalGameSettings(
+    id,
+    {
+      executable: process.execPath,
+      workingDirectory: game,
+      launchArguments: [script, ...args],
+    },
+    before.revision,
+  );
+  const configured = await settings();
+  expect(configured.issues.saveDirectory).toBeTruthy();
+  expect(configured.launchArguments).toEqual([script, ...args]);
+  const session = await launcher.launch(id);
+  expect(session).toMatchObject({ instanceId: id, title: 'Original' });
+  try {
+    await expect(launcher.updateLocalGameSettings(id, { name: 'Changed' }, configured.revision)).rejects.toThrow(
+      'Close the game',
+    );
+  } finally {
+    await launcher.waitForGameWork();
+  }
+  expect(JSON.parse(await readFile(join(game, 'received.json'), 'utf8'))).toEqual(args);
+  await launcher.updateLocalGameSettings(id, { launchArguments: [] }, configured.revision);
+  expect((await settings()).launchArguments).toEqual([]);
+  expect((await launcher.listInstances())[0]).not.toHaveProperty('launchArguments');
+});
+
+test('a pending restore must recover against the previous save location before a path edit can commit', async () => {
+  const {
+    launcher,
+    store,
+    instance: { id },
+    root,
+    settings,
+  } = await fixture();
+  const current = await settings();
+  const destination = join(root, 'Other saves');
+  await mkdir(destination);
+  const journal = join(store.directory(id), 'restore-journal.json');
+  const operation = 'f1234567-982e-478a-aaaa-deadbeefcafe';
+  const stage = (target: string) =>
+    writeFile(
+      journal,
+      JSON.stringify({
+        version: 2,
+        operation,
+        phase: 'staging',
+        items: [{ rootId: 'local', target, before: null }],
+      }),
+    );
+  const commit = () =>
+    launcher.updateLocalGameSettings(id, { name: 'Repaired', saveDirectory: destination }, current.revision);
+  await stage(destination);
+  await expect(commit()).rejects.toThrow('interrupted save restore');
+  expect((await settings()).revision).toBe(current.revision);
+  await stage(current.saveDirectory);
+  expect(await commit()).toMatchObject({ id, name: 'Repaired' });
+  await expect(readFile(journal)).rejects.toMatchObject({ code: 'ENOENT' });
+  expect((await settings()).saveDirectory).toBe(destination);
+});
+
+test('corrupt arguments are recoverable in Settings and checked again by the launch path', async () => {
+  const {
+    launcher,
+    store,
+    dataDir,
+    instance: { id },
+    settings,
+  } = await fixture();
+  const original = await store.find(id);
+  if (original.kind !== 'local') throw new Error('Missing local fixture.');
+  const corrupt = { ...original, launchArguments: ['invalid\nargument'] };
+  await store.write(corrupt);
+  const plugin = createLocalGamePlugin({ instances: store, dataDir });
+  await expect(plugin.launchArguments(corrupt)).rejects.toThrow('one argument per line');
+  const broken = await settings();
+  expect(broken.issues.launchArguments).toContain('clear');
+  expect(broken.launchArguments).toEqual([]);
+  await expect(launcher.launch(id)).rejects.toThrow('could not be started');
+  await launcher.updateLocalGameSettings(id, { launchArguments: [] }, broken.revision);
+  expect((await settings()).issues.launchArguments).toBeUndefined();
+});

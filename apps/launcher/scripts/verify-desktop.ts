@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { access, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { desktopBinary, desktopEnvironment } from './desktop-fixture.ts';
+import { captureWindow, desktopBinary, desktopEnvironment, resize } from './desktop-fixture.ts';
 import { promisify } from 'node:util';
 import { _electron, type ElectronApplication, type Page } from 'playwright';
 
@@ -72,6 +72,8 @@ async function verify(output: string, sandbox: string, executablePath: string, o
       artifactsDir: join(sandbox, 'artifacts'),
       args: [
         `--user-data-dir=${profile}`,
+        '--disable-backgrounding-occluded-windows',
+        '--disable-renderer-backgrounding',
         '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
         '.',
       ],
@@ -121,10 +123,14 @@ async function verify(output: string, sandbox: string, executablePath: string, o
           width: innerWidth,
           height: innerHeight,
           theme: getComputedStyle(root).colorScheme,
-          overflow: root.scrollWidth - root.clientWidth,
+          overflow: Math.max(
+            ...[root, ...document.querySelectorAll('main, .launcher-top, .rail, .rail-games')].map(
+              (el) => el.scrollWidth - el.clientWidth,
+            ),
+          ),
         };
       });
-      await view.screenshot({ path: join(output, name + '.png'), animations: 'disabled', fullPage: true });
+      await captureWindow(application, view, join(output, name + '.png'));
       assert.ok(layout.overflow <= 1, name + ' has horizontal overflow of ' + layout.overflow + 'px.');
       views.push({ view: name, ...layout });
     };
@@ -165,7 +171,7 @@ async function verify(output: string, sandbox: string, executablePath: string, o
     await text('Mock account').waitFor();
     await button('Expire session').click();
     await text('Mock session expired.').waitFor();
-    await text('Starlight').waitFor();
+    await view.getByRole('list', { name: 'Installed games' }).getByText('Starlight', { exact: true }).waitFor();
 
     await button('Extensions').click();
     await text('No Launcher extensions installed yet.').waitFor();
@@ -200,10 +206,10 @@ async function verify(output: string, sandbox: string, executablePath: string, o
     assert.deepEqual(await games.locator('strong').allTextContents(), ['Starlight', 'Aurora']);
     await layout.click();
     await view.getByRole('option', { name: /Game shelves/ }).click();
-    await text('Local games').waitFor();
+    await games.getByRole('heading', { name: 'Local games' }).waitFor();
     await capture('game-shelves');
     await view.reload();
-    await text('Local games').waitFor();
+    await games.getByRole('heading', { name: 'Local games' }).waitFor();
     await games.getByText('Starlight', { exact: true }).click();
     await view.getByRole('tab', { name: 'Game extensions' }).click();
     await text('Explain Starlight mods').click();
@@ -307,19 +313,6 @@ async function verify(output: string, sandbox: string, executablePath: string, o
   } finally {
     await application.close();
   }
-}
-
-async function resize(app: ElectronApplication, page: Page, theme: 'light' | 'dark', width: number, height: number) {
-  const window = await app.browserWindow(page);
-  await window.evaluate((win, [w, h]) => win.setContentSize(w, h), [width, height]);
-  await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
-  await page.waitForFunction(
-    ({ width, height, theme }) =>
-      Math.abs(innerWidth - width) <= 2 &&
-      Math.abs(innerHeight - height) <= 2 &&
-      getComputedStyle(document.documentElement).colorScheme === theme,
-    { width, height, theme },
-  );
 }
 
 async function shortcuts(app: ElectronApplication, page: Page) {

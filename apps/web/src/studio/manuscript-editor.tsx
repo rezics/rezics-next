@@ -42,7 +42,7 @@ type Props = {
   owner: HostedOwnedBook | undefined;
   selection: ManuscriptSelection;
   current: () => boolean;
-  onBack: (refresh: boolean) => void;
+  onBack: (refresh: boolean, revisionId?: string) => void;
 };
 const books: Pick<HostedBookNative, 'readOwn'> & HostedDraftPointNative & HostedRootAppendNative = {
   readOwn: (...args) => hostedBookNative.readOwn(...args),
@@ -153,7 +153,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
   const leave = () => {
     if (!visit.isCurrent()) return;
     visit.dispose();
-    onBack(Boolean(placement && (state.placementRevision || stale)));
+    onBack(placement ? Boolean(state.placementRevision || stale) : state.acknowledged, saved?.revisionId);
   };
   const departure = useAuthoringDeparture(
     () =>

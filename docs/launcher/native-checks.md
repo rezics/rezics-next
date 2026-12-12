@@ -1,4 +1,4 @@
-# Hidden Electron checks
+# Native Electron checks
 
 Run the desktop check from the repository root after `bun install --frozen-lockfile`. Use the workspace Bun,
 Node with built-in TypeScript support (verified with Node 26.5), and the Electron runtime pinned in the
@@ -22,6 +22,39 @@ and built renderer before launch. Run builds and [live development checks](debug
 Each replaces the same `.temp/app` directory.
 
 ## What runs
+
+The native checks drive a real Electron browser window through the Playwright protocol. A disposable profile
+and the debug marker are mandatory for the hidden test mode. The host denies external requests and the scripts
+record renderer requests, exceptions and screenshots. The game checks supply file picker answers pointing at
+local fixtures. Their IPC handlers, permissions, stores and file operations are the application code.
+
+Run the following from the repository root, one build at a time.
+
+```sh
+bun run --cwd apps/launcher verify:library
+bun run --cwd apps/launcher verify:library-scale
+bun run --cwd apps/launcher verify:novels
+bun run --cwd apps/launcher verify:minecraft
+bun run --cwd apps/launcher verify:live
+```
+
+- [Library](../../apps/launcher/scripts/verify-library.ts) imports synthetic Steam and Prism folders, edits
+  games, detaches and reattaches a Minecraft instance, creates manual and dynamic groups, changes covers
+  and appearance, and checks two window sizes. It tests a missing dependency, reviewed installation,
+  disable impact, recovery, a game command and replacement views. Simulated connectivity exercises the
+  mock account's online surface. All outbound requests remain blocked.
+- [Visual novels](../../apps/launcher/scripts/verify-novels.ts) imports Ren'Py and TyranoScript fixtures,
+  keeps two journals separate, tests catalog, presets, review and restore, and checks a saved reading query
+  across reload and archive recovery.
+- [Minecraft](../../apps/launcher/scripts/verify-minecraft.ts) creates two Fabric instances, selects local
+  players and changes a single instance's content. It checks JAR review before writing, toggling, model
+  resources, resource and shader ZIPs, wrong-instance isolation and persistence. The files are synthetic.
+  No Java game client, Microsoft identity or licensed model is required or validated.
+- [Live mode](debugging.md) exercises the loopback development server, renderer isolation and state
+  preservation through CSS and React edits.
+
+To reuse one complete debug build, run `node scripts/verify-library.ts`, `node scripts/verify-novels.ts`
+and `node scripts/verify-minecraft.ts` from `apps/launcher`. Capture files are scoped to the individual run.
 
 [Playwright launches Electron](https://playwright.dev/docs/api/class-electron) with
 `REZICS_LAUNCHER_TEST_HEADLESS=1` and a fresh `--user-data-dir`. The debug app suppresses its window and tray.
@@ -50,6 +83,14 @@ file used only for sorting. For packaged builds, native Overlay behavior and lic
 launches, follow the [Launcher acceptance checks](../../apps/launcher/README.md). This run needs no REZICS
 account, game installation or GitHub publication.
 
+## Large libraries
+
+The [scale check](../../apps/launcher/scripts/verify-library-scale.ts) seeds 937 local games in an
+isolated profile, including 93 linked to Subjects. It checks the initial 60 cards, all names after
+expansion, the last game, filters, keyboard navigation, view persistence and focus when returning
+to the last batch. The receipt includes measured times for that machine. No timing threshold is
+required to establish functional coverage.
+
 ## Standalone Windows command
 
 After building the Windows x64 Overlay, run the bundled CLI tests against an unpacked candidate on
@@ -61,7 +102,7 @@ fixture and two profiles for settings sync. Neither needs an installer, public s
 bun run --cwd apps/launcher package:windows --unpacked
 $env:REZICS_TEST_PACKAGED_HOST = '1'
 try {
-  bun test ./apps/launcher/src/main/automation-workbench.test.ts
+  bun test ./apps/launcher/src/main/automation-workbench.test.ts ./apps/launcher/scripts/extension-author.test.ts ./apps/launcher/scripts/mcp.test.ts
 } finally {
   Remove-Item Env:REZICS_TEST_PACKAGED_HOST
 }
@@ -70,6 +111,35 @@ try {
 The package step uses the current workspace Bun directly on Windows x64, including a pinned canary.
 The [Bun CPU requirements](https://bun.com/docs/installation#cpu-requirements) describe the single
 x64 runtime and runtime selection of instruction sets. Cross-builds still target Windows x64.
+The installer step runs electron-builder on Node so that its Windows icon converter runs on the same runtime.
+
+## Packaged Windows desktop
+
+Run `bun run --cwd apps/launcher verify:package` after either Windows packaging command. The
+[release check](../../apps/launcher/scripts/verify-package.ts) starts the actual unpacked executable
+in a disposable profile. Two short-lived windows appear. Playwright verifies `app.isPackaged`, the
+application archive, production sign-in behavior across connectivity changes, both default collections and
+the remembered offline choice on restart. It opens the Minecraft menu and checks both actions.
+The test simulates connectivity changes while intercepting HTTP requests and never opens the browser.
+When OS-backed encryption is available it recovers a synthetic probe after restart. No real credential
+is read. The receipt distinguishes a completed round trip from unavailable storage.
+The release check never enables the hidden debug path or installs the application. Installed shortcuts,
+protocol registration and licensed gameplay require separate checks.
+
+## Optional public provider checks
+
+The [provider probe](../../apps/launcher/scripts/verify-providers.ts) requires explicit network opt-in.
+Run it from the repository root. It accepts a list of groups. Without a list it checks every group.
+
+```sh
+bun --no-env-file --no-install apps/launcher/scripts/verify-providers.ts --live minecraft modrinth github-search
+bun --no-env-file --no-install apps/launcher/scripts/verify-providers.ts --live github-release
+```
+
+The probe makes bounded anonymous metadata requests. A Forge recommendation is optional. An empty public
+topic can be a successful response. GitHub release lookup uses a public project with no Launcher asset as
+a negative control. A quota failure leaves this check open. No command here publishes a listing, installs a
+remote artifact, obtains credentials or verifies gameplay.
 
 ## Evidence
 

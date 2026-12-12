@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { selectBookPage } from '@rezics/composition';
 import { act } from 'react';
 import { createPortal } from 'react-dom';
 import { Window } from 'happy-dom';
@@ -132,7 +133,7 @@ test('a reader can undo one filter outside the shortcut window without losing th
     current,
   );
   const filters = document.querySelector('[data-zone-filters]')!;
-  const links = [...filters.querySelectorAll('[role="group"] a')];
+  const links = [...filters.querySelectorAll(':scope > [role="group"] a')];
   expect(links.map((link) => link.textContent)).toEqual(['移除標籤篩選條件 1', '家庭', '移除類型篩選條件 1']);
   for (const value of [tag.scheme, tag.concept, second.scheme]) expect(filters.textContent).not.toContain(value);
   const remaining = links.map((link) => parseZoneVisit(link.getAttribute('href')!)!);
@@ -284,6 +285,67 @@ test('the guide binds a manuscript chapter to its declared catalogue and preserv
   }
 });
 
+test('an empty feed points to its own filters and clearing them returns to that feed without the cursor', () => {
+  const feed = {
+    type: 'BookFeed',
+    props: { id: 'updates', title: 'Updates', order: 'latestChapters', limit: 3, source: 'works' },
+  };
+  const group = {
+    type: 'BookTabs',
+    props: { id: 'activity', title: 'Activity', active: 'more', children: [list('more', 'More'), feed] },
+  };
+  const tabs = { activity: 'updates' };
+  const other = { ...genre, node: 'other' };
+  const current = { ...visit, selection: { tabs, filters: [other, tag] }, focus: 'works.' + work };
+  const configured = { ...page.document, content: [group, list('other', 'Other'), list('works', 'Books')] };
+  const empty = { status: 200, body: { subjects: [], next: null } };
+  const input = {
+    ...page,
+    document: selectBookPage(configured, current.selection),
+    classifications: [],
+    reads: { r0: { status: 200, body: { entries: [] } }, r1: empty, r2: empty },
+  };
+  const document = render(input, current);
+  const section = document.querySelector('[data-book-section="updates"]')!;
+  const [source, clear] = section.querySelectorAll('a');
+  expect(source!.textContent).toBe('已套用「Books」的篩選條件');
+  const controls = document.getElementById(source!.getAttribute('href')!.slice(1))!;
+  expect(controls.hasAttribute('data-zone-filters')).toBe(true);
+  expect(controls.getAttribute('tabindex')).toBe('-1');
+  expect(controls.closest('[data-book-section]')?.getAttribute('data-book-section')).toBe('works');
+  expect(clear!.getAttribute('aria-describedby')).toBe(source!.id);
+  const cleared = parseZoneVisit(clear!.getAttribute('href')!)!;
+  expect(cleared).toEqual({
+    locale: visit.locale,
+    zoneId,
+    target: visit.target,
+    selection: { tabs, filters: [other] },
+    focus: 'updates',
+  });
+  const next = render({ ...input, document: selectBookPage(configured, cleared.selection) }, cleared);
+  expect(restoreBookFocus(next.body as unknown as HTMLElement, cleared)).toBe(false);
+  expect(next.activeElement?.getAttribute('data-book-section')).toBe('updates');
+  expect(next.querySelector('[data-book-section="updates"] a')).toBeNull();
+});
+
+test('a stale visit, unavailable list or invalid feed row cannot claim a filtered source', () => {
+  const feed = {
+    type: 'BookFeed',
+    props: { id: 'chart', title: 'Chart', order: 'new', limit: 3, source: 'works' },
+  };
+  const configured = { ...page.document, content: [...page.document.content, feed] };
+  const document = selectBookPage(configured, visit.selection);
+  const reads = { ...page.reads, r1: { status: 200, body: { entries: [] } } };
+  for (const input of [
+    { document: configured, reads },
+    { document, reads: { ...reads, r0: { status: 403, body: null } } },
+    { document, reads: { ...reads, r0: { status: 200, body: { subjects: [{ id: work }], next: null } } } },
+    { document, reads: { ...reads, r1: { status: 200, body: { entries: [{}] } } } },
+  ]) {
+    expect(render({ ...page, ...input }).querySelector('[data-book-section="chart"] a[href^="#"]')).toBeNull();
+  }
+});
+
 test('a BookFeed tab renders the exact review alongside its independent scoped Work destination', () => {
   const feed = {
     type: 'BookFeed',
@@ -303,9 +365,10 @@ test('a BookFeed tab renders the exact review alongside its independent scoped W
   };
   const document = render({
     ...page,
-    document: { ...page.document, content: [...page.document.content, group] },
+    document: selectBookPage({ ...page.document, content: [...page.document.content, group] }, visit.selection),
     reads: { ...page.reads, r1: { status: 200, body: { entries: [entry] } } },
   });
+  expect(document.querySelector('[data-book-section="reviews"] a[href="#book-filters-works"]')).not.toBeNull();
   const row = document.querySelector('[data-book-row="' + concept + '"]')!;
   expect(row.textContent).toContain(entry.excerpt);
   const links = row.querySelectorAll('a');

@@ -23,12 +23,13 @@ const first = newestRealmDiscussions[0]!;
 const previous = newestRealmDiscussions[2]!;
 const older = newestRealmDiscussions[3]!;
 const longTitle = 'The parallel text workshop · ' + 'Correspondence'.repeat(15);
-type Mode = 'manager' | 'reports' | 'empty' | 'sparse' | 'missing' | 'retry' | 'long';
+type Mode = 'manager' | 'reports' | 'empty' | 'sparse' | 'missing' | 'retry' | 'long' | 'questions';
 
 function fixture(mode: Mode) {
   let context: PageStoryContext | undefined;
   let allowed = mode !== 'reports';
   let unavailable = mode === 'retry';
+  let answered = false;
   let hold: ReturnType<typeof Promise.withResolvers<void>> | undefined;
   let reads = 0;
   const realm = interfaceRealmHome(true).realm;
@@ -71,10 +72,16 @@ function fixture(mode: Mode) {
       if (cursor && cursor !== 'more/+page=') return Response.json({ code: 'invalid_cursor' }, { status: 400 });
       const sparse = mode === 'sparse' && !cursor;
       const items = sparse || mode === 'empty' ? [] : rows;
+      const questions: PublicationThreadsResponse['questions'] = [
+        { threadId: first.id, status: answered ? 'answered' : 'no-public-replies' },
+        { threadId: previous.id, status: 'unaccepted' },
+        { threadId: older.id, status: 'answered' },
+      ];
       const page = {
         placeId: interfaceRealmId,
         pinnedThreads: cursor ? [] : items.slice(0, 1),
         threads: items,
+        ...(mode === 'questions' ? { questions } : {}),
         next: sparse ? 'more/+page=' : null,
         rankRefreshedAt: null,
       } satisfies PublicationThreadsResponse;
@@ -101,6 +108,9 @@ function fixture(mode: Mode) {
     href: () => context!.router.history.location.href,
     open: (href: string) => context!.router.history.push(localizeHref(href)),
     reads: () => reads,
+    answer() {
+      answered = true;
+    },
     delay() {
       hold = Promise.withResolvers<void>();
     },
@@ -171,6 +181,67 @@ export const Manager: Story = {
     await expect(results.getByText(m.board_pin_badge())).toBeVisible();
     await expect(results.getAllByRole('listitem')).toHaveLength(2);
     await expect(page.getByText(m.rw_insights_covered())).toBeVisible();
+  },
+};
+
+export const PeriodQuestions: Story = {
+  tags: ['interaction'],
+  loaders: [load('questions', path + '?days=28&cursor=more%2F%2Bpage%3D')],
+  play: async ({ canvasElement, loaded }) => {
+    const page = await activity(canvasElement);
+    const source = loaded.source as Fixture;
+    const origin = source.href();
+    const reads = source.reads();
+    const results = () => within(page.getByRole('region', { name: m.rw_activity_new() }));
+    const filter = () => results().getByRole('combobox', { name: m.rwactivityq_filter() });
+    const opener = () => results().getByRole('link', { name: first.title });
+    const periods = () => results().getByRole('group', { name: m.rw_activity_new() });
+    const comparison = periods().textContent;
+    await expect(results().getAllByRole('listitem')).toHaveLength(4);
+    for (const [status, row] of [
+      ['answered', older],
+      ['unaccepted', previous],
+      ['no-public-replies', first],
+    ] as const) {
+      await userEvent.selectOptions(filter(), status);
+      await expect(filter()).toHaveFocus();
+      await expect(results().getAllByRole('listitem')).toHaveLength(1);
+      await expect(results().getByRole('link', { name: row.title })).toHaveAttribute(
+        'href',
+        threadLocation(getLocale(), row),
+      );
+      await expect(periods().textContent).toBe(comparison);
+      await expect(results().getByText(m.rw_activity_partial())).toBeVisible();
+    }
+    await expect(source.href()).toBe(origin);
+    await expect(source.reads()).toBe(reads);
+    await userEvent.selectOptions(filter(), '');
+    await expect(results().getAllByRole('listitem')).toHaveLength(4);
+    await userEvent.selectOptions(filter(), 'no-public-replies');
+    await userEvent.tab();
+    await expect(opener()).toHaveFocus();
+    const inspect = async () => {
+      await userEvent.keyboard('{Enter}');
+      await expect(await within(canvasElement).findByRole('heading', { level: 1, name: first.title })).toBeVisible();
+    };
+    await inspect();
+    source.back();
+    await waitFor(() => expect(opener()).toHaveFocus());
+    await expect(filter()).toHaveValue('no-public-replies');
+    await expect(source.href()).toBe(origin);
+    await inspect();
+    source.answer();
+    source.back();
+    await waitFor(() => expect(opener()).toHaveFocus());
+    await expect(filter()).toHaveValue('');
+    await expect(within(filter()).queryByRole('option', { name: m.board_question_no_public_replies() })).toBeNull();
+    await expect(results().getByText(m.rw_activity_partial())).toBeVisible();
+    await userEvent.selectOptions(filter(), 'answered');
+    const earlier = within(periods()).getByRole('button', { pressed: false });
+    await userEvent.click(earlier);
+    await waitFor(() => expect(earlier).toHaveAttribute('aria-pressed', 'true'));
+    await expect(results().queryByRole('combobox')).toBeNull();
+    await expect(results().getByRole('link', { name: newestRealmDiscussions[4]!.title })).toBeVisible();
   },
 };
 

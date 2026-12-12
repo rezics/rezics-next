@@ -1,0 +1,190 @@
+import {
+  minecraftLoaderNames,
+  minecraftLoaderVersion,
+  type GameLibrary,
+  type Instance,
+  type LibraryFilter,
+  type VisualNovelJournalSummary,
+  visualNovelJournalLabels,
+} from '@rezics/launcher-contract';
+
+export const kinds = { local: 'Local games', 'visual-novel': 'Visual novels', minecraft: 'Minecraft' };
+export type GameSort = 'title' | 'recent' | 'kind';
+export const libraryPageSize = 60;
+
+// A return from details should never have to mount every preceding game to restore keyboard focus.
+export function libraryWindow(games: readonly Instance[], returnId?: string, earlier = 0, later = 0) {
+  const index = returnId ? games.findIndex((game) => game.id === returnId) : 0;
+  const page = Math.floor(Math.max(0, index) / libraryPageSize);
+  return {
+    from: Math.max(0, page - earlier) * libraryPageSize,
+    to: Math.min(games.length, (page + later + 1) * libraryPageSize),
+  };
+}
+
+export const emptyLibrary: GameLibrary = {
+  instances: [],
+  collections: [],
+  providers: [],
+  favorites: [],
+  lastPlayed: {},
+  excluded: {},
+  revision: '',
+};
+export type LibraryGroup = {
+  id: string;
+  title: string;
+  mode: 'manual' | 'favorites' | 'dynamic' | 'provider';
+  members: Set<string>;
+  games: Instance[];
+  filter?: LibraryFilter;
+  eligible?: Set<string>;
+  extension?: string;
+};
+
+export type Grouping = 'collection' | 'kind' | 'alphabetical';
+export type RailGroup = {
+  startCollapsed?: boolean;
+  id: string;
+  title: string;
+  games: Instance[];
+  collection?: LibraryGroup;
+};
+export const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+export const byName = (a: Instance, b: Instance) => collator.compare(a.name, b.name) || a.id.localeCompare(b.id);
+export const byKind = (a: Instance, b: Instance) => collator.compare(kinds[a.kind], kinds[b.kind]) || byName(a, b);
+
+export function gameTerms(game: Instance) {
+  const data = game.minecraft;
+  return [
+    game.name,
+    kinds[game.kind],
+    data?.version,
+    data && minecraftLoaderNames[data.loader],
+    data && minecraftLoaderVersion(data),
+    game.openSource && 'Open-source game',
+    game.openSource?.version,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .normalize('NFKC')
+    .toLowerCase();
+}
+
+export function hasFilter(filter: LibraryFilter) {
+  return Object.values(filter).some((value) =>
+    Array.isArray(value) ? value.length > 0 : typeof value === 'string' ? value.trim() : value !== undefined,
+  );
+}
+
+export type ReadingIndex = ReadonlyMap<string, VisualNovelJournalSummary>;
+
+export function readingMetadata(game: Instance, journals?: ReadingIndex) {
+  if (!journals || game.kind !== 'visual-novel') return;
+  const row = journals.get(game.id);
+  return [
+    visualNovelJournalLabels[row?.status ?? 'plan'],
+    !!row?.totalRoutes && `${row.completedRoutes}/${row.totalRoutes} routes`,
+    !!row?.rating && `${row.rating}/10`,
+  ];
+}
+
+export function predicate(
+  filter: LibraryFilter,
+  favorites: Set<string>,
+  played: Record<string, number>,
+  journals?: ReadingIndex,
+) {
+  const needle = filter.query?.normalize('NFKC').trim().toLowerCase();
+  return (game: Instance) =>
+    (!filter.kinds?.length || filter.kinds.includes(game.kind)) &&
+    (!filter.loaders?.length || (!!game.minecraft && filter.loaders.includes(game.minecraft.loader))) &&
+    (!filter.setup?.length ||
+      filter.setup.includes(game.minecraft && !game.minecraft.prepared ? 'unprepared' : 'installed')) &&
+    (!filter.history?.length || filter.history.includes(played[game.id] ? 'played' : 'unplayed')) &&
+    (!filter.reading?.length ||
+      (game.kind === 'visual-novel' &&
+        !!journals &&
+        filter.reading.includes(journals.get(game.id)?.status ?? 'plan'))) &&
+    (filter.favorite === undefined || favorites.has(game.id) === filter.favorite) &&
+    (filter.linked === undefined || !!game.subjectId === filter.linked) &&
+    (filter.openSource === undefined || !!game.openSource === filter.openSource) &&
+    (!needle || gameTerms(game).includes(needle));
+}
+
+export function indexLibrary(data: GameLibrary, journals?: ReadingIndex) {
+  const all = data.instances.toSorted(byName);
+  const byId = new Map(all.map((game) => [game.id, game]));
+  const favorites = new Set(data.favorites);
+  const groups: LibraryGroup[] = [];
+  function collect(
+    id: string,
+    title: string,
+    mode: LibraryGroup['mode'],
+    ids: Iterable<string>,
+    extra: Partial<LibraryGroup> = {},
+  ) {
+    const games: Instance[] = [];
+    const members = new Set<string>();
+    for (const key of ids) {
+      const game = byId.get(key);
+      if (game && !members.has(key)) {
+        games.push(game);
+        members.add(key);
+      }
+    }
+    groups.push({ id, title, mode, members, games: games.sort(byName), ...extra });
+  }
+  collect('favorites', 'Favorites', 'favorites', favorites);
+  for (const provider of data.providers) {
+    const excluded = new Set(data.excluded[provider.id] ?? []);
+    collect(
+      provider.id,
+      provider.title,
+      'provider',
+      provider.eligible.filter((id) => !excluded.has(id)),
+      { eligible: new Set(provider.eligible), ...(provider.extension && { extension: provider.extension }) },
+    );
+  }
+  for (const entry of data.collections) {
+    if (entry.mode === 'manual') collect(entry.id, entry.title, entry.mode, entry.members);
+    else
+      collect(
+        entry.id,
+        entry.title,
+        entry.mode,
+        all.filter(predicate(entry.filter, favorites, data.lastPlayed, journals)).map((g) => g.id),
+        { filter: entry.filter },
+      );
+  }
+  return { all, groups, favorites, byId, lastPlayed: data.lastPlayed, journals };
+}
+
+export type LibraryIndex = ReturnType<typeof indexLibrary>;
+
+export function railGroups(index: LibraryIndex, grouping: Grouping, matched: Instance[], filtered: boolean) {
+  const visible = new Set(matched.map((game) => game.id));
+  const rows: RailGroup[] = [];
+  if (grouping === 'collection') {
+    const grouped = new Set<string>();
+    for (const group of index.groups) {
+      const games = group.games.filter((game) => visible.has(game.id));
+      if (filtered && !games.length) continue;
+      for (const game of games) grouped.add(game.id);
+      rows.push({ id: group.id, title: group.title, games, collection: group });
+    }
+    const loose = matched.filter((game) => !grouped.has(game.id));
+    if (loose.length) rows.push({ id: 'ungrouped', title: 'Uncategorized', games: loose });
+  } else if (grouping === 'kind') {
+    for (const [id, title] of Object.entries(kinds)) {
+      const games = matched.filter((game) => game.kind === id);
+      if (games.length) rows.push({ id, title, games });
+    }
+  } else if (matched.length) rows.push({ id: 'all', title: 'Games', games: matched });
+  let remaining = 180;
+  for (const row of rows) {
+    if (remaining <= 0 && row.games.length) row.startCollapsed = true;
+    remaining -= Math.min(60, row.games.length);
+  }
+  return rows;
+}
