@@ -11307,6 +11307,8 @@
   "realm_reading_return": "Return to selected Realm reading",
   "realm_reading_schedule_add": "Add meeting",
   "realm_reading_schedule_agenda": "Reading agenda",
+  "realm_reading_schedule_calendar": "Download calendar (.ics)",
+  "realm_reading_schedule_calendar_failed": "Couldn’t start the download. Try again or copy the agenda text.",
   "realm_reading_schedule_choose": "Choose an Edition",
   "realm_reading_schedule_conflict": "This Realm changed. Reload the schedule before editing again.",
   "realm_reading_schedule_date": "Meeting date",

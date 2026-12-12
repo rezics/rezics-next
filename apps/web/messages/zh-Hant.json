@@ -11307,6 +11307,8 @@
   "realm_reading_return": "返回所選的 Realm 閱讀",
   "realm_reading_schedule_add": "新增場次",
   "realm_reading_schedule_agenda": "讀書會議程",
+  "realm_reading_schedule_calendar": "下載行事曆（.ics）",
+  "realm_reading_schedule_calendar_failed": "無法開始下載。請重試或複製議程文字。",
   "realm_reading_schedule_choose": "選擇版次",
   "realm_reading_schedule_conflict": "此 Realm 已有變更。請重新載入日程後再編輯。",
   "realm_reading_schedule_date": "聚會日期",

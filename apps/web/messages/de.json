@@ -11307,6 +11307,8 @@
   "realm_reading_return": "Zur ausgewählten Realm-Lektüre zurückkehren",
   "realm_reading_schedule_add": "Treffen hinzufügen",
   "realm_reading_schedule_agenda": "Leseprogramm",
+  "realm_reading_schedule_calendar": "Kalender herunterladen (.ics)",
+  "realm_reading_schedule_calendar_failed": "Der Download konnte nicht gestartet werden. Versuche es erneut oder kopiere das Leseprogramm.",
   "realm_reading_schedule_choose": "Ausgabe auswählen",
   "realm_reading_schedule_conflict": "Dieser Realm hat sich geändert. Lade den Leseplan neu, bevor du ihn weiter bearbeitest.",
   "realm_reading_schedule_date": "Datum des Treffens",

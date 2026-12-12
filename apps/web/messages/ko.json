@@ -11307,6 +11307,8 @@
   "realm_reading_return": "선택한 Realm 읽기로 돌아가기",
   "realm_reading_schedule_add": "모임 추가",
   "realm_reading_schedule_agenda": "독서 모임 일정표",
+  "realm_reading_schedule_calendar": "캘린더 다운로드(.ics)",
+  "realm_reading_schedule_calendar_failed": "다운로드를 시작할 수 없습니다. 다시 시도하거나 일정표 내용을 복사하세요.",
   "realm_reading_schedule_choose": "판본 선택",
   "realm_reading_schedule_conflict": "이 Realm의 정보가 변경되었습니다. 일정을 다시 불러온 후 편집하세요.",
   "realm_reading_schedule_date": "모임 날짜",

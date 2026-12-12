@@ -11307,6 +11307,8 @@
   "realm_reading_return": "Volver a la lectura seleccionada del Realm",
   "realm_reading_schedule_add": "Añadir reunión",
   "realm_reading_schedule_agenda": "Plan de lectura",
+  "realm_reading_schedule_calendar": "Descargar calendario (.ics)",
+  "realm_reading_schedule_calendar_failed": "No se pudo iniciar la descarga. Vuelve a intentarlo o copia el plan de lectura.",
   "realm_reading_schedule_choose": "Elige una edición",
   "realm_reading_schedule_conflict": "Este Realm ha cambiado. Recarga el calendario antes de seguir editándolo.",
   "realm_reading_schedule_date": "Fecha de la reunión",

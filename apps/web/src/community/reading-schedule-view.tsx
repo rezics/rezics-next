@@ -187,6 +187,7 @@ export function ReadingScheduleView({
         <ReadingAgendaPreview
           key={included.join(',')}
           preview={preview}
+          meetings={rows?.filter(({ id, meetingHref }) => meetingHref && included.includes(id))}
           text={agenda.join('\n\n')}
           current={current}
           clear={() => {

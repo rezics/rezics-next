@@ -11307,6 +11307,8 @@
   "realm_reading_return": "選択した Realm の閲覧位置に戻る",
   "realm_reading_schedule_add": "読書会を追加",
   "realm_reading_schedule_agenda": "読書会の予定表",
+  "realm_reading_schedule_calendar": "カレンダーをダウンロード（.ics）",
+  "realm_reading_schedule_calendar_failed": "ダウンロードを開始できませんでした。もう一度試すか、予定表のテキストをコピーしてください。",
   "realm_reading_schedule_choose": "版を選択",
   "realm_reading_schedule_conflict": "この Realm が更新されました。日程を再読み込みしてから、もう一度編集してください。",
   "realm_reading_schedule_date": "開催日",
