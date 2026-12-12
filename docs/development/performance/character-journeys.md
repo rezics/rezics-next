@@ -588,6 +588,26 @@ Keep browser observation attached through the asynchronous DOM and Kernel snapsh
 If a new request starts during either snapshot, repeat the bounded settlement interval.
 Require an issuing request for every inspected response. Do not move either visible clock.
 
+#### Closing the observation after both snapshots
+
+A `9ddb05ea41aab` kept all [22 command and read outcomes](models/private/9ddb05e/correction_commands.csv)
+including the denied reading. With issuing requests tracked through both snapshots,
+[52/52 visits](models/private/9ddb05e/correction_summary.csv) have complete evidence.
+The 24 post-withdrawal visits include the inherited, local and Global readings.
+No withdrawn value or attribution was visible in the DOM or any of the 182 response
+bodies. No body was unread, no request lacked attribution and no restart was
+needed in this sample. This resolves the observation gap on this offer. The
+two unknowns in the earlier arm remain charged.
+
+Of 329 Kernel requests, 323 were within visits and four of those were refused on
+withdrawn history. One other refusal occurred outside visits. There were no open
+requests at the end. Keep the 5.65 s of cumulative observation drain out of
+[visible latency](models/private/9ddb05e/correction_visits.csv) and in the session cost.
+The visit p50/p95/p99 were 867 / 6,513 / 6,519 ms. None met 250 ms. At acceptance,
+opening History still cost 6,513 ms median, compared with 764 ms after publication
+and 1,144 ms after withdrawal. Separate new-document startup from History work
+before changing how explanations are admitted.
+
 ## What belongs to the links receiver?
 
 Each changed credit in the [projection check](../../../services/kernel/test/semantic/growth-inverse-projection.test.ts)
