@@ -12079,6 +12079,8 @@
   "rwclaimvisit_reference_help": "Si necesitas ayuda, indica la referencia de la solicitud y la fecha de envío. No compartas el enlace al comprobante.",
   "rwcriteria_active_questions": "Preguntas activas",
   "rwcriteria_back_to_definition": "Volver a la definición",
+  "rwdraftcontinue_changed": "Este borrador ha cambiado desde que abriste la lista.",
+  "rwdraftcontinue_reload": "Volver a cargar esta página de borradores",
   "rwdraftfind_clear": "Borrar búsqueda de borradores",
   "rwdraftfind_label": "Título o destino",
   "rwdraftfind_no_match": "Ningún borrador de esta página coincide. Prueba con otro título o destino.",

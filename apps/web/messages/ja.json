@@ -12079,6 +12079,8 @@
   "rwclaimvisit_reference_help": "お問い合わせの際は、申請の参照番号と申請日をお知らせください。受付票のリンクは共有しないでください。",
   "rwcriteria_active_questions": "有効な質問",
   "rwcriteria_back_to_definition": "定義に戻る",
+  "rwdraftcontinue_changed": "一覧を開いた後にこの下書きが変更されました。",
+  "rwdraftcontinue_reload": "下書き一覧のこのページを再読み込み",
   "rwdraftfind_clear": "下書きの検索をクリア",
   "rwdraftfind_label": "タイトルまたは投稿先",
   "rwdraftfind_no_match": "このページに一致する下書きはありません。別のタイトルや投稿先をお試しください。",

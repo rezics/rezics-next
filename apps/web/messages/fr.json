@@ -12079,6 +12079,8 @@
   "rwclaimvisit_reference_help": "Si vous avez besoin d’aide, indiquez la référence de la demande et sa date d’envoi. Gardez le lien du reçu privé.",
   "rwcriteria_active_questions": "Questions actives",
   "rwcriteria_back_to_definition": "Revenir à la définition",
+  "rwdraftcontinue_changed": "Ce brouillon a été modifié depuis l’ouverture de la liste.",
+  "rwdraftcontinue_reload": "Recharger cette page de brouillons",
   "rwdraftfind_clear": "Effacer la recherche de brouillons",
   "rwdraftfind_label": "Titre ou destination",
   "rwdraftfind_no_match": "Aucun brouillon ne correspond sur cette page. Essayez un autre titre ou une autre destination.",

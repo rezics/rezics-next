@@ -12079,6 +12079,8 @@
   "rwclaimvisit_reference_help": "Wenn du Hilfe brauchst, gib die Anfragereferenz und das Einreichungsdatum an. Behalte den Link zur Bestätigung für dich.",
   "rwcriteria_active_questions": "Aktive Fragen",
   "rwcriteria_back_to_definition": "Zurück zur Definition",
+  "rwdraftcontinue_changed": "Dieser Entwurf hat sich seit dem Öffnen der Liste geändert.",
+  "rwdraftcontinue_reload": "Diese Entwurfsseite neu laden",
   "rwdraftfind_clear": "Entwurfssuche löschen",
   "rwdraftfind_label": "Titel oder Ziel",
   "rwdraftfind_no_match": "Auf dieser Seite passt kein Entwurf. Versuche einen anderen Titel oder ein anderes Ziel.",
