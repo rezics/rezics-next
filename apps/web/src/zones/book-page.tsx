@@ -1,6 +1,7 @@
 import { MAX_BOOK_FILTERS, platformRegistry, walkStructuralContent, type CompositionNode } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { CoverCard } from '@rezics/ui/cover-card';
 import { cn } from '@rezics/ui/utils';
 import { coverSrc } from '../media/cover-src';
@@ -37,7 +38,8 @@ export function bookPageContext(page: ReceivedZonePage, visit: ZoneVisit): BookC
   )
     return;
   const nodes = new Map<string, CompositionNode>();
-  let enabled = !!page.classifications?.length || !!visit.selection || !!visit.focus;
+  // A classification read with no eligible terms is still a scoped Books page.
+  let enabled = page.classifications !== undefined || !!visit.selection || !!visit.focus;
   for (const node of walkStructuralContent(platformRegistry, page.document.content)) {
     nodes.set(node.props.id, node);
     if (
@@ -86,16 +88,27 @@ export function BookPage({ context, children }: { context: BookContext; children
   const root = useRef<HTMLDivElement>(null);
   const [missing, setMissing] = useState(false);
   const { visit, page } = context;
+  const [withdrawn, setWithdrawn] = useState(false);
+  useLayoutEffect(() => {
+    setWithdrawn(false);
+    const transition = (event: PageTransitionEvent) => {
+      if (!event.isTrusted || !event.persisted) return;
+      // Drop links, excerpts and open sample portals before freezing, even if reload later stalls.
+      flushSync(() => setWithdrawn(true));
+      if (event.type === 'pageshow') window.location.reload();
+    };
+    window.addEventListener('pagehide', transition);
+    window.addEventListener('pageshow', transition);
+    return () => {
+      window.removeEventListener('pagehide', transition);
+      window.removeEventListener('pageshow', transition);
+    };
+  }, [page]);
   useEffect(() => {
     const current = root.current;
-    if (!current) return;
-    setMissing(restoreBookFocus(current, visit));
-    const refresh = (event: PageTransitionEvent) => {
-      if (event.persisted) window.location.reload();
-    };
-    window.addEventListener('pageshow', refresh);
-    return () => window.removeEventListener('pageshow', refresh);
-  }, [page, visit.focus]);
+    if (current) setMissing(restoreBookFocus(current, visit));
+  }, [page, visit.focus, withdrawn]);
+  if (withdrawn) return <PageReadState failure={{ status: 202 }} locale={visit.locale} href={zoneVisitHref(visit)} />;
   return (
     <Books.Provider value={context}>
       <div ref={root} tabIndex={-1} className="min-w-0 scroll-mt-24">
