@@ -1,5 +1,5 @@
 import { expect } from 'bun:test';
-import type { BrowserContext, Locator, Page, Response } from 'playwright';
+import type { BrowserContext, Locator, Page, Request, Response } from 'playwright';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { correction, createCorrection } from './character-correction-fixture.ts';
@@ -146,24 +146,55 @@ async function visit(
   acknowledged?: number,
 ) {
   const { phase, step, view } = receipt;
-  const bodies: Promise<'clear' | 'exposed' | 'unread'>[] = [];
-  const observe = (response: Response) => {
-    if (phase !== 'withdrawn' || !['document', 'xhr', 'fetch'].includes(response.request().resourceType())) return;
+  // Keep late reads with the document that issued them. A replacement navigation
+  // can discard a response body even though its HTTP status was already observed.
+  const pending = new Set<Request>();
+  const relevant = (request: Request) => ['document', 'xhr', 'fetch'].includes(request.resourceType());
+  let started = 0;
+  let aborted = 0;
+  let lost = 0;
+  let missing = 0;
+  let unfinished = 0;
+  let bodies = 0;
+  let inspected = 0;
+  let exposed = 0;
+  function onRequest(request: Request) {
+    if (!relevant(request)) return;
+    pending.add(request);
+    started++;
+  }
+  function onFinished(request: Request) {
+    pending.delete(request);
+  }
+  function onFailure(request: Request) {
+    if (pending.delete(request)) aborted++;
+  }
+  function observe(response: Response) {
+    if (phase !== 'withdrawn' || !relevant(response.request())) return;
     if (response.status() === 204 || (response.status() >= 300 && response.status() < 400)) return;
-    bodies.push(
-      response.text().then(
-        (text) => (withdrawnEvidence.some((value) => text.includes(value)) ? 'exposed' : 'clear'),
-        () => 'unread',
-      ),
+    bodies++;
+    void response.text().then(
+      (text) => {
+        if (withdrawnEvidence.some((value) => text.includes(value))) exposed++;
+        inspected++;
+      },
+      (error: unknown) => {
+        if (response.request().failure()) lost++;
+        else if (error instanceof Error && /No resource|No data|evicted/i.test(error.message)) missing++;
+        else unfinished++;
+        inspected++;
+      },
     );
-  };
+  }
   receipt.start = (await stack.sampleKernelRequests()).length;
+  page.on('request', onRequest);
+  page.on('requestfinished', onFinished);
+  page.on('requestfailed', onFailure);
   page.on('response', observe);
   let status = 0;
   let stage = 'document';
   let visibleMs: number | undefined;
   let readyMs: number | undefined;
-  let exposed = 0;
   let unread = 0;
   let domLeak = false;
   receipt.issued = true;
@@ -184,18 +215,35 @@ async function visit(
     stage = 'complete';
   } finally {
     const elapsed = performance.now() - start;
-    page.off('response', observe);
-    if (phase === 'withdrawn') {
-      const content = await page.content().catch(() => undefined);
-      if (content === undefined) unread++;
-      else domLeak = withdrawnEvidence.some((part) => content.includes(part));
-      for (const state of await Promise.all(bodies)) {
-        if (state === 'unread') unread++;
-        if (state === 'exposed') exposed++;
+    // This drain is outside both visibility clocks. Include the requests and its
+    // elapsed time in the ledger, including any timeout or unread response.
+    const until = performance.now() + 5_000;
+    let quiet = false;
+    try {
+      do {
+        const prior = started;
+        // Use the host clock so a backgrounded reader cannot stall the receipt.
+        await Bun.sleep(2 * network.latency);
+        quiet = !pending.size && started === prior && bodies === inspected;
+      } while (!quiet && performance.now() < until);
+      if (phase === 'withdrawn') {
+        const content = await page.content().catch(() => undefined);
+        if (content === undefined) unread++;
+        else domLeak = withdrawnEvidence.some((part) => content.includes(part));
       }
+    } catch {
+      quiet = false;
+    } finally {
+      page.off('request', onRequest);
+      page.off('requestfinished', onFinished);
+      page.off('requestfailed', onFailure);
+      page.off('response', observe);
     }
+    const drainMs = performance.now() - start - elapsed;
+    unread += lost + missing + unfinished + (bodies - inspected);
+    quiet &&= pending.size === 0;
     receipt.stop = (await stack.sampleKernelRequests()).length;
-    receipt.ok = stage === 'complete' && !domLeak && exposed === 0 && unread === 0;
+    receipt.ok = stage === 'complete' && quiet && !domLeak && exposed === 0 && unread === 0;
     console.info(
       'correction-visit',
       JSON.stringify({
@@ -210,7 +258,15 @@ async function visit(
         ok: receipt.ok,
         supported: step !== 'local-value',
         fromAckAtStart: acknowledged === undefined ? undefined : start - acknowledged,
-        bodies: bodies.length,
+        bodies,
+        drainMs,
+        started,
+        aborted,
+        pending: pending.size,
+        quiet,
+        lost,
+        missing,
+        unfinished,
         exposed,
         unread,
         domLeak,
