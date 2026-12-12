@@ -1,6 +1,5 @@
 import { expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import type { HostedCommandDependencies } from '../../src/content/hosted-chapters-commands.ts';
 import type { HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
 import {
   captureHostedPublicBaselineInput,
@@ -10,24 +9,9 @@ import {
   HostedPublicBaselineInputIncompleteError,
   HostedPublicBaselineInputUnavailableError,
 } from '../../src/content/hosted-public-baseline-input-model.ts';
-import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
+import { hostedChaptersFixture, hostedCommandContext as context } from './support/hosted-chapters-fixture.ts';
 
 setDefaultTimeout(360_000);
-const context = () => ({
-  deadline: Date.now() + 120_000,
-  idempotencyKey: crypto.randomUUID(),
-  requestId: crypto.randomUUID(),
-});
-
-function dependencies(fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>): HostedCommandDependencies {
-  return {
-    pool: fixture.native.pool,
-    access: fixture.native.system.access,
-    tokens: fixture.native.system.tokenKeys,
-    routeKey: fixture.native.system.routeKey,
-    clock: () => new Date(),
-  };
-}
 
 async function publish(
   fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>,
@@ -60,7 +44,7 @@ test('captures the old public manifest after a newer private draft edit', async 
     ]);
     expect(revised.revisionId).not.toBe(original.headId);
 
-    const deps = dependencies(fixture);
+    const deps = fixture.commandDependencies();
     const actor = fixture.native.author.actor;
     const captured = await captureHostedPublicBaselineInput(
       deps,
@@ -145,7 +129,7 @@ test('pages exact preorder rows and advances raw coverage across unavailable tar
         target: position === 2 ? unavailableTarget : target,
       })),
     );
-    const deps = dependencies(fixture);
+    const deps = fixture.commandDependencies();
     const actor = fixture.native.author.actor;
     const captured = await captureHostedPublicBaselineInput(
       deps,
@@ -212,7 +196,7 @@ test('keeps a stale release identity after another publication becomes active', 
     const original = await publish(fixture, [
       { occurrenceId: firstId, parentId: null, position: 0, title: 'Release A', kind: 'part' },
     ]);
-    const deps = dependencies(fixture);
+    const deps = fixture.commandDependencies();
     const actor = fixture.native.author.actor;
     const captured = await captureHostedPublicBaselineInput(
       deps,
@@ -256,7 +240,7 @@ test('distinguishes an empty public release from missing or incomplete input', a
   const fixture = await hostedChaptersFixture();
   try {
     const release = await publish(fixture, []);
-    const deps = dependencies(fixture);
+    const deps = fixture.commandDependencies();
     const actor = fixture.native.author.actor;
     const captured = await captureHostedPublicBaselineInput(
       deps,

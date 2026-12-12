@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from 'bun:test';
+import { hostCli } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { Minecraft } from '../../../../packages/launcher-core/src/minecraft';
@@ -11,7 +12,6 @@ test('starts only a reviewed version change through the host CLI and preserves t
   const root = await mkdtemp(join(scratch, 'automation-upgrade-'));
   const dataDir = join(root, 'profile');
   const request = join(root, 'command.json');
-  const script = resolve(import.meta.dir, '../../scripts/host.ts');
   const from = { loader: 'vanilla', version: '1.21.1' };
   const selection = { loader: 'vanilla', version: '1.20.1' };
   const java = { kind: 'custom', executable: join(root, 'java') } as const;
@@ -23,26 +23,7 @@ test('starts only a reviewed version change through the host CLI and preserves t
   });
   let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
 
-  async function cli(command: string, argument?: object | string, failure?: RegExp) {
-    const input = typeof argument === 'string' || argument === undefined ? argument : request;
-    if (input === request) await writeFile(request, JSON.stringify(argument));
-    const child = Bun.spawn([process.execPath, script, '--data-dir', dataDir, command, ...(input ? [input] : [])], {
-      stdout: 'pipe',
-      stderr: 'pipe',
-      signal: AbortSignal.timeout(10_000),
-    });
-    const [code, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    expect(code, stderr).toBe(failure ? 1 : 0);
-    if (failure) {
-      expect(stderr).toMatch(failure);
-      return;
-    }
-    return JSON.parse(stdout);
-  }
+  const { cli } = hostCli(dataDir, { request });
 
   try {
     host = await createLauncherHost({

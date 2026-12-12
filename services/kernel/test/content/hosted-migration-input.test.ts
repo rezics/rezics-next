@@ -1,6 +1,5 @@
 import { expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import { type HostedCommandDependencies } from '../../src/content/hosted-chapters-commands.ts';
 import {
   captureHostedMigrationInput,
   advanceHostedMigrationInput,
@@ -9,27 +8,12 @@ import {
 import { HostedMigrationInputIncompleteError } from '../../src/content/hosted-migration-input-model.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
-import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
+import { hostedChaptersFixture, hostedCommandContext as context } from './support/hosted-chapters-fixture.ts';
 import markAuthorErased from '../../src/content/account-erasure-authored-mark.sql';
 import disposeItem from '../../src/content/account-erasure-authored-item.sql';
 import { redactHostedLifecyclePlacements } from '../../src/content/hosted-append-lifecycle.ts';
 
 setDefaultTimeout(360_000);
-const context = (idempotencyKey = crypto.randomUUID()) => ({
-  deadline: Date.now() + 120_000,
-  idempotencyKey,
-  requestId: crypto.randomUUID(),
-});
-
-function dependencies(fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>): HostedCommandDependencies {
-  return {
-    pool: fixture.native.pool,
-    access: fixture.native.system.access,
-    tokens: fixture.native.system.tokenKeys,
-    routeKey: fixture.native.system.routeKey,
-    clock: () => new Date(),
-  };
-}
 
 async function createStructure(
   fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>,
@@ -60,7 +44,7 @@ test('captures a legacy snapshot, replays its committed interval, and never foll
       { occurrenceId: nested, parentId: part, position: 0, title: 'Nested', kind: 'chapter', target },
       { occurrenceId: final, parentId: null, position: 1, title: 'Final', kind: 'chapter', target },
     ]);
-    const deps = dependencies(fixture);
+    const deps = fixture.commandDependencies();
     const actor = fixture.native.author.actor;
     const captured = await captureHostedMigrationInput(
       deps,
@@ -154,14 +138,14 @@ test('proves an empty source complete and distinct from an unvisited input', asy
   try {
     const base = await createStructure(fixture, []);
     const captured = await captureHostedMigrationInput(
-      dependencies(fixture),
+      fixture.commandDependencies(),
       fixture.native.author.actor,
       { catalogueId: fixture.catalogueId, expectedRevisionId: base },
       context(),
     );
     await expect(
       releaseHostedMigrationInput(
-        dependencies(fixture),
+        fixture.commandDependencies(),
         fixture.native.author.actor,
         fixture.catalogueId,
         captured.value.inputId,
@@ -170,7 +154,7 @@ test('proves an empty source complete and distinct from an unvisited input', asy
       ),
     ).rejects.toBeInstanceOf(HostedMigrationInputIncompleteError);
     const empty = await advanceHostedMigrationInput(
-      dependencies(fixture),
+      fixture.commandDependencies(),
       fixture.native.author.actor,
       fixture.catalogueId,
       captured.value.inputId,
@@ -217,7 +201,7 @@ test('unavailable exact targets consume their raw slot without disclosing copied
     const base = await createStructure(fixture, [
       { occurrenceId, parentId: null, position: 0, title: 'Do not copy after target erasure', kind: 'chapter', target },
     ]);
-    const deps = dependencies(fixture);
+    const deps = fixture.commandDependencies();
     const actor = fixture.native.author.actor;
     const captured = await captureHostedMigrationInput(
       deps,
@@ -287,7 +271,7 @@ test('traverses a sealed prefix beyond 512 in bounded pages and excludes later o
     let head = await createStructure(fixture, placements);
     const baseIds = placements.map((item) => item.occurrenceId);
     const prefixIds: string[] = [];
-    const deps = dependencies(fixture);
+    const deps = fixture.commandDependencies();
     const actor = fixture.native.author.actor;
     for (let offset = 0; offset < 4; offset++) {
       const occurrenceId = fixture.newOccurrenceId();
@@ -381,7 +365,7 @@ test('cancellation and expiry release only their hold and preserve source rows',
     const base = await createStructure(fixture, [
       { occurrenceId, parentId: null, position: 0, title: 'Retained part', kind: 'part' },
     ]);
-    const deps = dependencies(fixture);
+    const deps = fixture.commandDependencies();
     const actor = fixture.native.author.actor;
     const cancelled = await captureHostedMigrationInput(
       deps,
@@ -441,7 +425,7 @@ test('native source erasure overrides an active hold and retains no title payloa
       { occurrenceId, parentId: null, position: 0, title: 'Private source title', kind: 'part' },
     ]);
     const captured = await captureHostedMigrationInput(
-      dependencies(fixture),
+      fixture.commandDependencies(),
       fixture.native.author.actor,
       { catalogueId: fixture.catalogueId, expectedRevisionId: base },
       context(),

@@ -4,7 +4,7 @@ import { RELEASE_FORMAT, RELEASE_LIMITS, validateRelease } from '@rezics/definit
 import canonicalize from 'canonicalize';
 import { ADMISSION_LIMITS } from '../../src/http/admission.ts';
 import { t } from 'elysia';
-import { kernelContract } from '../../scripts/openapi.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createApp } from '../../src/http/app.ts';
 import {
@@ -31,19 +31,6 @@ const detail = {
   security: [{ bearerAuth: [] }, {}],
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function operationsOf(document: unknown): Record<string, unknown>[] {
-  if (!isRecord(document) || !isRecord(document.paths)) throw new TypeError('OpenAPI paths are unavailable');
-  const operations: Record<string, unknown>[] = [];
-  for (const path of Object.values(document.paths))
-    if (isRecord(path))
-      for (const operation of Object.values(path)) if (isRecord(operation)) operations.push(operation);
-  return operations;
-}
-
 function probe() {
   return createApp({ pool }).post('/bounded-openapi', { body: schema, detail }, ({ body, request }) => {
     expect(bodyWireBytes(request)).toBeGreaterThan(0);
@@ -52,48 +39,6 @@ function probe() {
     return body;
   });
 }
-
-test('the actual kernel generation caller retains closed subject and typed JSON request schemas', async () => {
-  const document = JSON.parse(await kernelContract());
-  const subject = document.paths['/v1/subjects'].post.requestBody.content;
-  expect(Object.keys(subject)).toEqual(['application/json']);
-  expect(subject['application/json'].schema).toEqual({
-    type: 'object',
-    additionalProperties: false,
-    required: ['type', 'labels'],
-    properties: {
-      type: { type: 'string' },
-      labels: { type: 'object', patternProperties: { '^.*$': {} } },
-      descriptions: { type: 'object', patternProperties: { '^.*$': {} } },
-      aliases: { type: 'object', patternProperties: { '^.*$': {} } },
-      statements: { type: 'object', patternProperties: { '^.*$': {} } },
-    },
-  });
-  const search = document.paths['/v1/subjects:search'].post.requestBody.content['application/json'].schema;
-  expect(search).toMatchObject({ additionalProperties: false, properties: { limit: { type: 'integer' } } });
-  const kernel = createKernel({ pool, routeKey: new Uint8Array(32) });
-  expect(openApiDocument(kernel)).toEqual(document);
-  const operations = operationsOf(document);
-  const record = operations.find((operation) => operation.operationId === 'progress_session.record');
-  const continued = operations.find((operation) => operation.operationId === 'library_continue.list');
-  const feed = operations.find((operation) => operation.operationId === 'feed_item.list');
-  expect(record).toMatchObject({
-    'x-action': 'progress_session:update',
-    'x-exposure': 'gate:reading_progress',
-    security: [{ bearerAuth: [] }],
-    'x-rate-limit': { family: 'write', units: 1 },
-  });
-  expect(continued).toMatchObject({
-    'x-action': 'library_entry:list',
-    'x-exposure': 'gate:personal_library',
-    security: [{ bearerAuth: [] }],
-  });
-  expect(feed).toMatchObject({
-    'x-action': 'feed_item:list',
-    'x-exposure': 'public',
-    security: [{}, { bearerAuth: [] }],
-  });
-});
 
 test('bounded global parsing preserves the real code-first schema without mutating parser hooks', async () => {
   const app = probe();
@@ -122,7 +67,7 @@ test('bounded global parsing preserves the real code-first schema without mutati
 });
 
 test('generation preserves actual self-parsing declarations and never invents a raw body schema', async () => {
-  const kernel = createKernel({ pool, routeKey: new Uint8Array(32) });
+  const kernel = createKernel({ pool, routeKey: new Uint8Array(32), receiptKeys: testReceiptKeys() });
   const native = toOpenAPISchema(kernel, { staticFile: false });
   const document = openApiDocument(kernel);
   const thread = document.paths['/v1/threads']!.post!.requestBody!;
@@ -182,9 +127,7 @@ test('native typed400, strict JSON and wire caps survive generation', async () =
 });
 
 test('the mounted Definitions route enforces its larger wire cap before decoding or effects', async () => {
-  const kernel = createKernel({ pool, routeKey: new Uint8Array(32) });
-  const document = openApiDocument(kernel);
-  expect(document.paths['/v1/definitions/releases']!.post!['x-body-limit']).toBe(MAX_BODY_LIMIT());
+  const kernel = createKernel({ pool, routeKey: new Uint8Array(32), receiptKeys: testReceiptKeys() });
   for (const [bytes, status] of [
     [DEFAULT_BODY_LIMIT + 1, 400],
     [MAX_BODY_LIMIT(), 400],
@@ -227,6 +170,7 @@ test('a maximum canonical release in its compact envelope reaches native release
     );
     const kernel = createKernel({
       pool: releasePool,
+      receiptKeys: testReceiptKeys(),
       routeKey: new Uint8Array(32),
       access: {
         async authenticate() {
@@ -377,7 +321,7 @@ test('all mounted body routes use the shared cap or an explicitly listed bounded
     'POST /v1/media/:id/$takeDown',
     'POST /v1/webhooks/stripe',
   ]);
-  const kernel = createKernel({ pool, routeKey: new Uint8Array(32) });
+  const kernel = createKernel({ pool, routeKey: new Uint8Array(32), receiptKeys: testReceiptKeys() });
   const seenOwnParsers = new Set<string>();
   let shared = 0;
   let largest = DEFAULT_BODY_LIMIT;

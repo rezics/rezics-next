@@ -1,8 +1,6 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -11,6 +9,7 @@ import { linkProjection } from '../../src/semantic/links.ts';
 import { readSubjectSummaries } from '../../src/semantic/summaries.ts';
 import { expandSlot } from '../../src/semantic/slots.ts';
 import { createRealAccess } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
 const chain = 'zh-Hans, zh;q=0.9, zh-Hant;q=0.8, en;q=0.5';
 const labels = { 'zh-Hant': '繁體標題', en: 'English title' };
@@ -62,10 +61,7 @@ test("a label falls back to the subject's original language, then English, then 
   expect(chooseLabel({}, ['ja'], 'ja')).toBeNull();
 });
 
-const url = process.env.DATABASE_URL;
-if (!url) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(url);
-const admin = new pg.Pool({ connectionString: url, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const access = await createRealAccess(admin, { editor: newId(32000) }, ['subject:create', 'subject:read']);
 const kernel = createKernel({
   pool,
@@ -114,10 +110,6 @@ async function catchUp() {
 beforeAll(async () => {
   await bootstrapRelease(pool, bundledRelease);
   await access.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'subject:create');
-});
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
 });
 
 test("every semantic read that embeds a chosen label uses the reader's whole list", async () => {

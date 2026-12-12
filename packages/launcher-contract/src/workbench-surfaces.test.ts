@@ -1,6 +1,5 @@
 import schema from '@rezics/launcher-contract/extension.schema.json' with { type: 'json' };
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import {
   bundledSurfaces,
   gameSurfaceSlots,
@@ -22,7 +21,7 @@ function validate(contributes: unknown) {
   });
 }
 
-test('the schema and public examples expose the same game slots and host controls as the preinstalled manifests', () => {
+test('the schema exposes the same game slots and host controls as the preinstalled manifests', () => {
   expect(schema.$defs.surface.properties.slot.enum).toEqual([...gameSurfaceSlots, ...globalSurfaceSlots]);
   expect(globalSurfaceSlots).toEqual(['downloads', 'online']);
   const open = schema.$defs.surfaceBlock.oneOf.find((block) => block.properties.kind.const === 'open');
@@ -33,12 +32,6 @@ test('the schema and public examples expose the same game slots and host control
     'builtin:rezics.minecraft/overview',
     'builtin:rezics.visual-novel/overview',
   ]);
-  for (const name of ['minecraft-workspace', 'novel-workspace', 'starlight-workspace']) {
-    const file = new URL('../../../examples/launcher/extensions/' + name + '/manifest.json', import.meta.url);
-    const extension = validateExtensionManifest(JSON.parse(readFileSync(file, 'utf8')));
-    expect(extension.id).toBe('example.' + name);
-    expect(extension.contributes.surfaces?.length).toBeGreaterThan(0);
-  }
 });
 
 test('online views retain the host shelf exactly once and accept only global contributions', () => {

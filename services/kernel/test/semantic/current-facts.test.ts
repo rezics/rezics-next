@@ -1,18 +1,14 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { createRealAccess } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const sourceTokens: KeyRing = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(8)]]) };
 const ACTIONS = [
   'subject:create',
@@ -40,10 +36,6 @@ beforeAll(async () => {
     if (action !== 'subject:read') await realAccess.grant(global, 'editor', action);
   }
   expect(await bootstrapRelease(pool, bundledRelease)).toBe(bundledDigest);
-});
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
 });
 
 async function call(method: string, path: string, body?: unknown) {

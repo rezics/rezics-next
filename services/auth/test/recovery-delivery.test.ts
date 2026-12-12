@@ -1,3 +1,4 @@
+import { trackQueries } from './support/query-drain.ts';
 import { trustedAccessPorts } from './support/trusted-access.ts';
 import { expect, test } from 'bun:test';
 import { createHash, createHmac } from 'node:crypto';
@@ -7,7 +8,7 @@ import { recoveryDelivery } from '../src/recovery-delivery.ts';
 import { readRecoveryCopySource, readRecoveryCopySourcePage } from '../src/recovery-copy-source.ts';
 import { startNativeErasure } from '../src/erasure-native.ts';
 import { exportJWK, generateKeyPair } from 'jose';
-import { Pool, type PoolClient } from 'pg';
+import { Pool } from 'pg';
 import { testDatabase } from '../scripts/database.ts';
 import { createAuthService, type AccessAccount } from '../src/index.ts';
 
@@ -16,50 +17,6 @@ const mailKey = (accountId: string) =>
   createHmac('sha256', 'persistent-recovery-delivery-secret-32-bytes')
     .update(JSON.stringify(['auth-recovery-mail-v1', accountId]))
     .digest('hex');
-
-function trackQueries(target: Pool) {
-  let inflight = 0;
-  const query = target.query.bind(target);
-  const connect = target.connect.bind(target) as {
-    (): Promise<PoolClient>;
-    (...args: unknown[]): void;
-  };
-  const tracked = (run: () => unknown) => {
-    inflight++;
-    try {
-      return Promise.resolve(run()).finally(() => {
-        inflight--;
-      });
-    } catch (error) {
-      inflight--;
-      throw error;
-    }
-  };
-  const hasCallback = (args: unknown[]) => typeof args.at(-1) === 'function';
-  const trackClient = (client: PoolClient) => {
-    if (Object.hasOwn(client, 'trackedQuery')) return client;
-    const clientQuery = client.query.bind(client);
-    Object.defineProperty(client, 'trackedQuery', { value: true });
-    client.query = ((...args: unknown[]) =>
-      hasCallback(args)
-        ? clientQuery(...(args as [string]))
-        : tracked(() => clientQuery(...(args as [string])))) as PoolClient['query'];
-    return client;
-  };
-  target.query = ((...args: unknown[]) =>
-    hasCallback(args) ? query(...(args as [string])) : tracked(() => query(...(args as [string])))) as Pool['query'];
-  target.connect = ((...args: unknown[]) =>
-    hasCallback(args) ? connect(...args) : connect().then(trackClient)) as Pool['connect'];
-  return async function settled() {
-    for (;;) {
-      await new Promise((resolve) => setImmediate(resolve));
-      if (inflight === 0) {
-        await new Promise((resolve) => setImmediate(resolve));
-        if (inflight === 0) return;
-      }
-    }
-  };
-}
 
 test('native failed mail deletes only its newly committed verification and proof; earlier and concurrent recovery remain valid', async () => {
   const fixture = testDatabase();

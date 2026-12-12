@@ -1,11 +1,11 @@
 import { expect, expectTypeOf, test } from 'bun:test';
-import { createKernelClient, type KernelClient } from '../src/index.ts';
+import { recordingClient } from './recording-client.ts';
+import type { KernelClient } from '../src/index.ts';
 
 type PostHistoryGet = ReturnType<ReturnType<KernelClient['posts']>['revisions']['get']>;
 type PostHistoryPage = NonNullable<Awaited<PostHistoryGet>['data']>['page'];
 
 test('post history and exact revision reads keep their compatible route addresses', async () => {
-  const requests: Request[] = [];
   const postId = '019a1b2c-3d4e-7f00-8a00-000000000001';
   const revisionId = '019a1b2c-3d4e-7f00-8a00-000000000002';
   const authorId = '019a1b2c-3d4e-7f00-8a00-000000000003';
@@ -83,28 +83,23 @@ test('post history and exact revision reads keep their compatible route addresse
     },
     retry: { state: 'none' },
   };
-  const client: KernelClient = createKernelClient('https://kernel.test', {
-    fetch: (async (input, init) => {
-      const request = new Request(input, init);
-      requests.push(request);
-      return new URL(request.url).pathname.endsWith('/revisions')
-        ? Response.json({
-            revisions: [{ revisionId, voteCitation: { questionId, units: 0, revision: 1 } }],
-            next: null,
-            page,
-          })
-        : Response.json({
-            post: {},
-            editionIdentity: {
-              postId,
-              revisionId,
-              sha256: 'a'.repeat(64),
-              revisionCreatedAt: null,
-              subjects: [{ id: subjectId, kind: 'withheld', label: null }],
-            },
-          });
-    }) as typeof fetch,
-  });
+  const { client, sent } = recordingClient([
+    Response.json({
+      revisions: [{ revisionId, voteCitation: { questionId, units: 0, revision: 1 } }],
+      next: null,
+      page,
+    }),
+    Response.json({
+      post: {},
+      editionIdentity: {
+        postId,
+        revisionId,
+        sha256: 'a'.repeat(64),
+        revisionCreatedAt: null,
+        subjects: [{ id: subjectId, kind: 'withheld', label: null }],
+      },
+    }),
+  ]);
 
   const history = await client.posts({ id: postId }).revisions.get({ query: { limit: 20 } });
   const revision = await client
@@ -113,27 +108,7 @@ test('post history and exact revision reads keep their compatible route addresse
     .get({ query: { editionIdentity: 'true' } });
 
   expect(history.data?.revisions[0]?.voteCitation?.units).toBe(0);
-  expect(history.data?.page.head.revisionId).toBe(headRevisionId);
-  expect(history.data?.page.reviewScores.items[0]?.revisionId).toBe(revisionId);
-  expect(history.data?.page.reviewScores.items[0]?.revisionId).not.toBe(history.data?.page.head.revisionId);
-  expect(history.data?.page.authors.items[0]?.state).toBe('concealed');
-  expect(history.data?.page.actions.references[0]?.state).toBe('withheld');
-  expect(history.data).toMatchObject({
-    page: {
-      authors: { items: [{ id: authorId, state: 'concealed' }] },
-      place: { kind: 'global', id: placeId },
-      reviewScores: {
-        items: [
-          {
-            revisionId,
-            citation: { questionId, units: 0, revision: 1 },
-            question: { id: questionId, revision: 1, scale: { min: 0, max: 20, displayStep: 1 } },
-          },
-        ],
-      },
-      actions: { references: [{ sourceRevisionId: revisionId, state: 'withheld' }] },
-    },
-  });
+  expect(history.data?.page).toEqual(page);
   expect(revision.data?.editionIdentity?.subjects[0]?.kind).toBe('withheld');
 
   expectTypeOf<PostHistoryPage['head']['revisionId']>().toEqualTypeOf<string | null>();
@@ -145,54 +120,49 @@ test('post history and exact revision reads keep their compatible route addresse
     Extract<PostHistoryPage['actions']['references'][number], { type: 'content.post' }>['state']
   >().toEqualTypeOf<'current' | 'withheld'>();
 
-  expect(requests.map(({ method, url }) => `${method} ${new URL(url).pathname}`)).toEqual([
+  expect(sent.map(({ method, url }) => `${method} ${new URL(url).pathname}`)).toEqual([
     `GET /v1/posts/${postId}/revisions`,
     `GET /v1/posts/${postId}/revisions/${revisionId}`,
   ]);
-  expect(new URL(requests[1]!.url).searchParams.get('editionIdentity')).toBe('true');
-
-  const typed = async () => {
-    await client
-      .posts({ id: postId })
-      .revisions({ revisionId })
-      .get({ query: { editionIdentity: 'true' } });
-    await client
-      .posts({ id: postId })
-      .revisions({ revisionId })
-      // @ts-expect-error Only the edition identity compatibility value is supported.
-      .get({ query: { editionIdentity: 'false' } });
-  };
-  expect(typeof typed).toBe('function');
+  expect(new URL(sent[1]!.url).searchParams.get('editionIdentity')).toBe('true');
 });
 
 test('generated history contract includes the full page and bounded disclosure variants', async () => {
   const contract = await Bun.file(new URL('../../../contracts/openapi.json', import.meta.url)).json();
   const history = contract.paths['/v1/posts/{id}/revisions'].get.responses['200'].content['application/json'].schema;
-  expect(history.required).toEqual(['revisions', 'next', 'page']);
+  expect(history.required.toSorted()).toEqual(['next', 'page', 'revisions']);
   const page = history.properties.page;
-  expect(page.required).toEqual([
-    'viewer',
-    'conversation',
-    'place',
-    'head',
-    'authors',
-    'mentions',
-    'subjects',
-    'reviewScores',
-    'media',
-    'actions',
-    'navigation',
-    'currentness',
-    'retry',
-  ]);
-  const concealed = page.properties.authors.properties.items.items.anyOf[1];
+  expect(page.required.toSorted()).toEqual(
+    [
+      'viewer',
+      'conversation',
+      'place',
+      'head',
+      'authors',
+      'mentions',
+      'subjects',
+      'reviewScores',
+      'media',
+      'actions',
+      'navigation',
+      'currentness',
+      'retry',
+    ].sort(),
+  );
+  const concealed = page.properties.authors.properties.items.items.anyOf.find(
+    (variant: any) => variant.properties.state.const === 'concealed',
+  );
   expect(concealed.additionalProperties).toBe(false);
   expect(Object.keys(concealed.properties).sort()).toEqual(['id', 'state']);
-  const score = page.properties.reviewScores.properties.items.items.anyOf[0];
-  expect(score.required).toEqual(['revisionId', 'state', 'citation', 'question']);
+  const score = page.properties.reviewScores.properties.items.items.anyOf.find(
+    (variant: any) => variant.properties.state.const === 'available',
+  );
+  expect(score.required.toSorted()).toEqual(['citation', 'question', 'revisionId', 'state']);
   expect(score.properties.citation.required).toContain('revision');
   expect(score.properties.question.required).toContain('scale');
-  const source = page.properties.actions.properties.references.items.anyOf[1];
+  const source = page.properties.actions.properties.references.items.anyOf.find(
+    (variant: any) => variant.properties.type.const === 'content.post',
+  );
   expect(source.required).toContain('sourceRevisionId');
   expect(source.properties.state.enum).toContain('withheld');
 });

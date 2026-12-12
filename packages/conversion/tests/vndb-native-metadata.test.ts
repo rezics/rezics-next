@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { checkBatchWrite } from '@rezics/definitions/bulk';
-import { ConversionError } from '../src/index.ts';
+import { expectErrorAt } from './conversion-error.ts';
 import { convertVndb, vndbLimits } from '../src/vndb.ts';
 
 const context = { subjectId: '00000000-0000-4000-8000-000000000001' };
@@ -64,14 +64,8 @@ test('malformed supplied native timestamps fail safely instead of becoming missi
     '2026-10-24\n',
     '2026-10-24PRIVATE_SENTINEL',
   ]) {
-    try {
-      convertVndb(input(lastmod), context);
-      throw new Error('Expected rejection');
-    } catch (error) {
-      expect(error).toBeInstanceOf(ConversionError);
-      expect((error as ConversionError).pointer).toBe('/entry_meta/lastmod');
-      expect(String(error)).not.toContain('PRIVATE_SENTINEL');
-    }
+    const error = expectErrorAt(() => convertVndb(input(lastmod), context), '/entry_meta/lastmod');
+    expect(String(error)).not.toContain('PRIVATE_SENTINEL');
   }
 });
 

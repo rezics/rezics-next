@@ -1,5 +1,6 @@
 import { expect, expectTypeOf, test } from 'bun:test';
-import { createKernelClient, type KernelClient, type ModerationDecisionPage } from '../src/index.ts';
+import { recordingClient } from './recording-client.ts';
+import type { KernelClient, ModerationDecisionPage } from '../src/index.ts';
 
 type DecisionPageRead = Awaited<ReturnType<ReturnType<KernelClient['moderation-decisions']>['get']>>['data'];
 
@@ -36,14 +37,7 @@ test('the installed client returns available, concealed and unavailable target c
     { ...populated, targetContext: { state: 'concealed' } },
     { ...populated, targetContext: { state: 'unavailable' } },
   ] satisfies ModerationDecisionPage[];
-  let index = 0;
-  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    expect(String(input)).toBe('https://kernel.test/v1/moderation-decisions/decision-1');
-    expect(new Headers(init?.headers).get('authorization')).toBe('Bearer access-token');
-    return Response.json(pages[index++]);
-  }) as typeof globalThis.fetch;
-  const client = createKernelClient('https://kernel.test', { fetch });
-
+  const { client, sent } = recordingClient(pages.map((page) => Response.json(page)));
   for (const page of pages) {
     const result = await client['moderation-decisions']({ id: 'decision-1' }).get({
       headers: { authorization: 'Bearer access-token' },
@@ -51,19 +45,14 @@ test('the installed client returns available, concealed and unavailable target c
     expect(result.error).toBeNull();
     expect(result.data).toEqual(page);
   }
+  for (const request of sent) {
+    expect(request.url).toBe('https://kernel.test/v1/moderation-decisions/decision-1');
+    expect(request.headers.get('authorization')).toBe('Bearer access-token');
+  }
 });
 
 test('the installed appeal command sends the statement and request credentials', async () => {
-  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    expect(String(input)).toBe('https://kernel.test/v1/moderation-decisions/decision-1:appeal');
-    expect(init?.method).toBe('POST');
-    expect(JSON.parse(String(init?.body))).toEqual({ statement: 'Please reconsider' });
-    const headers = new Headers(init?.headers);
-    expect(headers.get('authorization')).toBe('Bearer access-token');
-    expect(headers.get('idempotency-key')).toBe('appeal-key');
-    return Response.json({ id: 'appeal-1' }, { status: 201 });
-  }) as typeof globalThis.fetch;
-  const client = createKernelClient('https://kernel.test', { fetch });
+  const { client, sent } = recordingClient([Response.json({ id: 'appeal-1' }, { status: 201 })]);
   const headers = { authorization: 'Bearer access-token', 'idempotency-key': 'appeal-key' };
   const result = await client['moderation-decisions']({ id: 'decision-1' }).$appeal.post(
     { statement: 'Please reconsider' },
@@ -71,4 +60,10 @@ test('the installed appeal command sends the statement and request credentials',
   );
   expect(result.error).toBeNull();
   expect(result.data).toEqual({ id: 'appeal-1' });
+  const request = sent[0]!;
+  expect(request.url).toBe('https://kernel.test/v1/moderation-decisions/decision-1:appeal');
+  expect(request.method).toBe('POST');
+  expect(await request.json()).toEqual({ statement: 'Please reconsider' });
+  expect(request.headers.get('authorization')).toBe(headers.authorization);
+  expect(request.headers.get('idempotency-key')).toBe(headers['idempotency-key']);
 });

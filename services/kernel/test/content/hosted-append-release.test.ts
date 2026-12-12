@@ -12,13 +12,7 @@ test('ordered publication reads selected pinned members only and keeps immutable
   const f = await hostedChaptersFixture();
   const observer = observeSql(f.native.pool);
   try {
-    const deps: HostedCommandDependencies = {
-      pool: f.native.pool,
-      access: f.native.system.access,
-      tokens: f.native.system.tokenKeys,
-      routeKey: f.native.system.routeKey,
-      clock: () => new Date(),
-    };
+    const deps: HostedCommandDependencies = f.commandDependencies();
     const context = { actor: f.native.author.actor, deadline: Date.now() + 120_000 };
     const source = await f.native.thread(),
       hidden = await f.native.thread();

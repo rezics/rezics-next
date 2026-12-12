@@ -1,10 +1,6 @@
-import { expect, spyOn, test } from 'bun:test';
-import * as bun from 'bun';
+import { expect, test } from 'bun:test';
+import { withoutIO } from './growth.ts';
 import { checkBatchWrite } from '@rezics/definitions/bulk';
-import fs from 'node:fs';
-import net from 'node:net';
-import http from 'node:http';
-import https from 'node:https';
 import { ConversionError } from '../src/index.ts';
 import { converter_revision, convertVndb, vndbLimits } from '../src/vndb.ts';
 
@@ -45,25 +41,7 @@ test('native title caps preserve valid proposals and assets', () => {
 });
 
 test('fixed conversion performs zero SQL network or file I/O across unrelated populations', () => {
-  const calls: string[] = [];
-  const deny = (name: string) => () => {
-    calls.push(name);
-    throw new Error('Unexpected I/O');
-  };
-  const watches = [
-    spyOn(globalThis, 'fetch').mockImplementation(Object.assign(deny('fetch'), { preconnect: fetch.preconnect })),
-    spyOn(net, 'connect').mockImplementation(deny('net.connect')),
-    spyOn(net.Socket.prototype, 'connect').mockImplementation(deny('Socket.connect')),
-    spyOn(http, 'request').mockImplementation(deny('http.request')),
-    spyOn(https, 'request').mockImplementation(deny('https.request')),
-    // SQL is construct-only in its declarations; Bun's spy types require a callable surface.
-    spyOn(bun as unknown as { SQL: (...args: unknown[]) => unknown }, 'SQL').mockImplementation(deny('SQL')),
-    spyOn(Bun, 'file').mockImplementation(deny('Bun.file')),
-    spyOn(Bun, 'write').mockImplementation(deny('Bun.write')),
-    spyOn(fs, 'readFileSync').mockImplementation(deny('readFileSync')),
-    spyOn(fs, 'writeFileSync').mockImplementation(deny('writeFileSync')),
-  ];
-  try {
+  withoutIO(() => {
     const fixed = seed(8);
     const baseline = convertVndb(fixed.input, context);
     for (const n of [1, 8, 64]) {
@@ -77,10 +55,7 @@ test('fixed conversion performs zero SQL network or file I/O across unrelated po
       };
       expect(convertVndb(polluted, context)).toEqual(baseline);
     }
-    expect(calls).toEqual([]);
-  } finally {
-    for (const watch of watches) watch.mockRestore();
-  }
+  });
 });
 
 test('source scalars determine digest while native bindings and trusted registration do not', () => {

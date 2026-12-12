@@ -75,23 +75,39 @@ test('release descriptions enforce language tags and text bounds without requiri
   expect(validateRelease(plain)).toEqual([]);
 });
 
-test('bundled type labels and descriptions live with the schema that defines the type', () => {
+test('bundled labels and descriptions live with their defining classes and slots', () => {
   const sources = bundledSources();
   const owners = new Map<string, string>();
   for (const [file, source] of Object.entries(sources.schemas)) {
-    const schema = Bun.YAML.parse(source) as { classes?: Record<string, { abstract?: boolean; class_uri?: string }> };
+    const schema = Bun.YAML.parse(source) as {
+      classes?: Record<string, { abstract?: boolean; class_uri?: string }>;
+      slots?: Record<string, { slot_uri?: string }>;
+    };
+    const group = file.replace(/\.yaml$/u, '');
     for (const value of Object.values(schema.classes ?? {})) {
-      if (value.class_uri && !value.abstract) owners.set(value.class_uri, file.replace(/\.yaml$/u, ''));
+      if (value.class_uri && !value.abstract) owners.set(value.class_uri, group);
+    }
+    for (const slot of Object.values(schema.slots ?? {})) {
+      if (slot.slot_uri) owners.set(slot.slot_uri, group);
     }
   }
   for (const [file, source] of Object.entries(sources.presentation)) {
-    const presentation = Bun.YAML.parse(source) as {
-      types?: Record<string, string>;
-      typeDescriptions?: Record<string, string>;
-    };
-    for (const key of [...Object.keys(presentation.types ?? {}), ...Object.keys(presentation.typeDescriptions ?? {})]) {
-      expect(file.split('/')[0]).toBe(owners.get(key));
-      expect(bundledRelease.types[key]).toBeDefined();
+    const [group, locale] = file.split('/');
+    const presentation = Bun.YAML.parse(source) as Record<string, Record<string, string>>;
+    for (const [section, terms] of [
+      ['types', bundledRelease.types],
+      ['properties', bundledRelease.properties],
+    ] as const) {
+      const descriptions = section === 'types' ? 'typeDescriptions' : 'propertyDescriptions';
+      for (const [field, key] of [
+        [section, 'labels'],
+        [descriptions, 'descriptions'],
+      ] as const) {
+        for (const [id, text] of Object.entries(presentation[field] ?? {})) {
+          expect(owners.get(id), id).toBe(group);
+          expect(terms[id]?.[key]?.[locale!], `${file} ${id}`).toBe(text);
+        }
+      }
     }
   }
 });

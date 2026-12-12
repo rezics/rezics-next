@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { hostCli } from '../../scripts/host-fixture';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -9,7 +10,6 @@ test('reviews, applies, and repairs managed mods through the running host CLI', 
   const temp = resolve(import.meta.dir, '../../.temp');
   await mkdir(temp, { recursive: true });
   const dataDir = await mkdtemp(join(temp, 'automation-mods-'));
-  const script = resolve(import.meta.dir, '../../scripts/host.ts');
   const changed: string[] = [];
   const downloaded: string[] = [];
   const rootJar = fabricModJar('fixture-feature', '1.0.0');
@@ -78,30 +78,7 @@ test('reviews, applies, and repairs managed mods through the running host CLI', 
   }) as typeof fetch;
   let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
 
-  async function startCli(command: string, payload: string | object) {
-    const path = join(dataDir, 'request file.json');
-    if (typeof payload !== 'string') await writeFile(path, JSON.stringify(payload));
-    return Bun.spawn(
-      [process.execPath, script, '--data-dir', dataDir, command, typeof payload === 'string' ? payload : path],
-      { stdout: 'pipe', stderr: 'pipe', signal: AbortSignal.timeout(8_000) },
-    );
-  }
-
-  async function cli(command: string, payload: string | object, failure?: RegExp) {
-    const child = await startCli(command, payload);
-    const [code, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    expect(code, stderr).toBe(failure ? 1 : 0);
-    if (failure) {
-      expect(stderr).toMatch(failure);
-      expect(stdout).toBe('');
-      return;
-    }
-    return JSON.parse(stdout);
-  }
+  const { cli, startCli } = hostCli(dataDir, { timeout: 8_000, request: join(dataDir, 'request file.json') });
 
   try {
     host = await createLauncherHost({
@@ -139,7 +116,7 @@ test('reviews, applies, and repairs managed mods through the running host CLI', 
       const before = await readFile(ledger);
       const reviewed = await cli('preview-minecraft-mod-install', install);
       pauseReplacement = true;
-      const child = await startCli('install-minecraft-mod', { ...install, revision: reviewed.revision });
+      const { child, done } = await startCli('install-minecraft-mod', { ...install, revision: reviewed.revision });
       try {
         await Promise.race([
           downloading.promise,
@@ -149,8 +126,9 @@ test('reviews, applies, and repairs managed mods through the running host CLI', 
         ]);
         expect(await readFile(join(staging, 'artifact-0'))).toEqual(requiredJar);
         child.kill('SIGINT');
-        expect(await child.exited).toBe(1);
-        expect(await new Response(child.stderr).text()).toContain('The Launcher command was interrupted.');
+        const { code, stderr } = await done;
+        expect(code).toBe(1);
+        expect(stderr).toContain('The Launcher command was interrupted.');
         expect(await cli('minecraft-mods', instanceId)).toMatchObject([
           { id: 'modrinth:support' },
           { id: 'modrinth:feature' },

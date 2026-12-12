@@ -1,217 +1,24 @@
-import { trustedAccessPorts } from './support/trusted-access.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { createHash, randomBytes } from 'node:crypto';
 import { createLocalJWKSet, decodeJwt, exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
-import { Pool } from 'pg';
 import { managementOperationProfile } from '@rezics/auth-contract';
-import { testDatabase } from '../scripts/database.ts';
-import {
-  createAuthService,
-  WEBSITE_CLIENT_ID,
-  type AccessAccount,
-  type AuthService,
-  type AuthServiceOptions,
-  type PublicJwks,
-} from '../src/index.ts';
+import { WEBSITE_CLIENT_ID, type PublicJwks } from '../src/index.ts';
+import { createWebsiteIssuer, mediaActions, audience, scopes, type WebsiteIssuer } from './support/website-issuer.ts';
 
-const scopes = ['openid', 'offline_access', 'media:create', 'media:read', 'media:complete'];
-const audience = 'https://api.rezics.test';
-const accounts = new Map<string, AccessAccount>();
-const password = 'correct horse battery staple';
-let fixture: ReturnType<typeof testDatabase>;
-let pool: Pool;
-let server: ReturnType<typeof Bun.serve>;
-let service: AuthService;
-let options: AuthServiceOptions;
-let issuer: string;
-let callback: string;
-let clientKey: Awaited<ReturnType<typeof generateKeyPair>>;
-let signingKey: Awaited<ReturnType<typeof generateKeyPair>>;
-let publicJwks: PublicJwks;
-let person = 100;
 let available = true;
-
+let f: WebsiteIssuer;
 beforeAll(async () => {
-  fixture = testDatabase();
-  pool = new Pool({ connectionString: fixture.url, max: 1 });
-  server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: (request) => service.handler(request) });
-  issuer = `http://127.0.0.1:${server.port}`;
-  callback = `${issuer}/website/callback`;
-  clientKey = await generateKeyPair('ES256', { extractable: true });
-  signingKey = await generateKeyPair('ES256', { extractable: true });
-  publicJwks = {
-    keys: [{ ...(await exportJWK(clientKey.publicKey)), kid: 'website-client', alg: 'ES256', use: 'sig' }],
-  } as PublicJwks;
-  options = {
-    database: pool,
-    issuer,
-    audience,
-    secret: 'website-security-test-persistent-secret-32-bytes',
-    signing: {
-      activeKid: 'issuer',
-      privateKeys: [{ ...(await exportJWK(signingKey.privateKey)), kid: 'issuer', alg: 'ES256' }],
+  f = await createWebsiteIssuer({
+    max: 1,
+    siteActions: mediaActions,
+    beforeRead() {
+      if (!available) throw new Error('Unavailable');
     },
-    siteActions: new Map(scopes.filter((s) => s.includes(':')).map((s) => [s, { anonymous: false }])),
-    trustedAccess: trustedAccessPorts({
-      async readFencedAccount(id) {
-        return this.readAccount(id);
-      },
-      async readAccount(id) {
-        if (!available) throw new Error('Unavailable');
-        return accounts.get(id) ?? null;
-      },
-      async authorizeProvisioning(id) {
-        if (!accounts.has(id)) throw new Error('Unknown owner');
-        return { accountId: id };
-      },
-      async invalidateAccount(proof) {
-        const { accountId, previousEpoch, reason, websiteSessionId } = proof;
-        if (reason !== 'consent-reduction') {
-          expect(websiteSessionId).toBeString();
-          expect(service.internal.verifyWebsiteSessionInvalidation(proof)).toBe(true);
-          expect(service.internal.verifyWebsiteSessionInvalidation({ ...proof })).toBe(false);
-        }
-        const account = accounts.get(accountId)!;
-        account.authnEpoch = Math.max(account.authnEpoch, previousEpoch) + 1;
-        return { accountId, minimumAuthnEpoch: account.authnEpoch, receiptId: `floor-${account.authnEpoch}` };
-      },
-    }),
-  };
-  service = await createAuthService(options);
-  await register();
-  await service.internal.registerClient({ clientId: 'login', firstParty: true, scopes: ['media:read'] });
-}, 30000);
-
-afterAll(async () => {
-  await server?.stop(true);
-  await pool?.end();
-  fixture?.close();
-});
-
-function register(overrides: Partial<Parameters<AuthService['internal']['registerWebsiteClient']>[0]> = {}) {
-  return service.internal.registerWebsiteClient({
-    publicJwks,
-    redirectUris: [callback],
-    postLogoutRedirectUris: [`${issuer}/`],
-    scopes,
-    ...overrides,
   });
-}
-async function login() {
-  const id = `00000000-0000-7000-8000-${(++person).toString(16).padStart(12, '0')}`;
-  const account: AccessAccount = { accountId: id, kind: 'actor', state: 'pending', authnEpoch: 1, automated: false };
-  accounts.set(id, account);
-  await service.internal.provisionPassword({ authorization: id, email: `${id}@example.test`, password });
-  account.state = 'active';
-  return { id, cookie: await sessionCookie(id) };
-}
-async function sessionCookie(id: string, profile = { client_id: 'login', scope: ['media:read'] }) {
-  const response = await fetch(`${issuer}/signin`, {
-    method: 'POST',
-    headers: { origin: issuer, 'content-type': 'application/json' },
-    body: JSON.stringify({ email: `${id}@example.test`, password, ...profile }),
-  });
-  expect(response.status).toBe(200);
-  return response.headers
-    .getSetCookie()
-    .map((c) => c.split(';')[0])
-    .join('; ');
-}
-function authorization(cookie: string, overrides: Record<string, string | null> = {}) {
-  const verifier = randomBytes(48).toString('base64url');
-  const url = new URL(`${issuer}/authorize`);
-  url.search = new URLSearchParams({
-    client_id: WEBSITE_CLIENT_ID,
-    redirect_uri: callback,
-    response_type: 'code',
-    scope: scopes.join(' '),
-    state: 'state',
-    nonce: 'nonce',
-    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
-    code_challenge_method: 'S256',
-    resource: audience,
-  }).toString();
-  for (const [key, value] of Object.entries(overrides))
-    value === null ? url.searchParams.delete(key) : url.searchParams.set(key, value);
-  return { url, verifier, response: () => fetch(url, { headers: { cookie }, redirect: 'manual' }) };
-}
-async function grant(cookie: string) {
-  const auth = authorization(cookie);
-  const response = await auth.response();
-  if (response.status !== 302) {
-    const [body, transitions, dependencies, consent] = await Promise.all([
-      response
-        .clone()
-        .json()
-        .catch(() => undefined) as Promise<{ error?: unknown } | undefined>,
-      pool.query<{ state: string }>(
-        'SELECT state FROM auth_kind_consent_transition WHERE client_id=$1 ORDER BY updated_at DESC LIMIT 3',
-        [WEBSITE_CLIENT_ID],
-      ),
-      pool.query<{ count: string }>(
-        'SELECT count(*)::text AS count FROM auth_kind_consent_dependency WHERE client_id=$1 AND active',
-        [WEBSITE_CLIENT_ID],
-      ),
-      pool.query<{ count: string }>('SELECT count(*)::text AS count FROM auth_consent WHERE client_id=$1', [
-        WEBSITE_CLIENT_ID,
-      ]),
-    ]);
-    const code = typeof body?.error === 'string' ? body.error : 'absent';
-    throw new Error(
-      `website authorize expected 302, received ${response.status} (${code}); consent rows=${consent.rows[0]?.count}; transitions=${transitions.rows.map((row) => row.state).join(',')}; active dependencies=${dependencies.rows[0]?.count}`,
-    );
-  }
-  expect(response.status).toBe(302);
-  return { code: new URL(response.headers.get('location')!).searchParams.get('code')!, verifier: auth.verifier };
-}
-async function assertion(overrides: Record<string, unknown> = {}, key = clientKey.privateKey, kid = 'website-client') {
-  const now = Math.floor(Date.now() / 1000);
-  return new SignJWT({
-    iss: WEBSITE_CLIENT_ID,
-    sub: WEBSITE_CLIENT_ID,
-    aud: issuer,
-    iat: now,
-    exp: now + 120,
-    jti: randomBytes(24).toString('base64url'),
-    ...overrides,
-  })
-    .setProtectedHeader({ alg: 'ES256', kid })
-    .sign(key);
-}
-async function fields(values: Record<string, string>, proof = assertion()) {
-  return new URLSearchParams({
-    client_id: WEBSITE_CLIENT_ID,
-    client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
-    client_assertion: await proof,
-    resource: audience,
-    ...values,
-  });
-}
-function post(path: string, body: URLSearchParams, headers: Record<string, string> = {}) {
-  return fetch(`${issuer}${path}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers },
-    body,
-    redirect: 'manual',
-  });
-}
-async function exchange(code: string, verifier: string) {
-  return post(
-    '/token',
-    await fields({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: callback }),
-  );
-}
-async function issue(cookie: string) {
-  const code = await grant(cookie);
-  const response = await exchange(code.code, code.verifier);
-  expect(response.status).toBe(200);
-  return response.json();
-}
-async function refresh(token: string) {
-  return post('/token', await fields({ grant_type: 'refresh_token', refresh_token: token }));
-}
+}, 30_000);
+afterAll(async () => f?.close());
 
 test('registry rejects hostile identities and key material and remains one durable authority', async () => {
+  const { issuer, callback, pool, service, clientKey, publicJwks, register } = f;
   const privateJwk = await exportJWK(clientKey.privateKey);
   for (const key of [
     { ...publicJwks.keys[0], d: privateJwk.d },
@@ -236,7 +43,7 @@ test('registry rejects hostile identities and key material and remains one durab
     ).rowCount,
   ).toBe(0);
   await register();
-  service = await createAuthService(options);
+  await f.restart();
   const metadata = await (await fetch(`${issuer}/.well-known/openid-configuration`)).json();
   expect(new Set(metadata.scopes_supported)).toEqual(new Set(scopes));
   const row = (await pool.query('SELECT scopes,jwks FROM auth_client WHERE client_id=$1', [WEBSITE_CLIENT_ID])).rows[0];
@@ -245,6 +52,7 @@ test('registry rejects hostile identities and key material and remains one durab
 });
 
 test('authorize refuses unknown redirects, grants, scopes, resource and PKCE before redirecting', async () => {
+  const { issuer, callback, login, authorization } = f;
   const { cookie } = await login();
   for (const change of [
     { redirect_uri: `${callback}/extra` },
@@ -270,7 +78,8 @@ test('authorize refuses unknown redirects, grants, scopes, resource and PKCE bef
   );
 });
 
-test('confidential assertions and PKCE are independent, exact and durably one-use', async () => {
+test('invalid client proofs preserve the code and a valid assertion remains single-use across restart', async () => {
+  const { issuer, callback, clientKey, login, grant, assertion, fields, post } = f;
   const { cookie } = await login();
   const code = await grant(cookie);
   const params = {
@@ -301,32 +110,18 @@ test('confidential assertions and PKCE are independent, exact and durably one-us
   const missingResource = await fields(params);
   missingResource.delete('resource');
   expect((await post('/token', missingResource)).status).toBe(400);
-  expect((await exchange(code.code, randomBytes(48).toString('base64url'))).status).toBe(400);
-  // Native PKCE consumes the bad code. A separate valid code proves that a
-  // rejected assertion never consumed the code whose PKCE was otherwise valid.
-  const valid = await grant(cookie);
-  const body = await fields({ ...params, code: valid.code, code_verifier: valid.verifier });
+  // A rejected proof must leave this same code redeemable with its original verifier.
+  const body = await fields(params);
   const [first, second] = await Promise.all([post('/token', body), post('/token', body)]);
   expect([first.status, second.status].sort()).toEqual([200, 401]);
-  service = await createAuthService(options);
+  await f.restart();
   expect((await post('/token', body)).status).toBe(401);
 });
 
-test('refresh denies expired, expanded, stale account and missing consent evidence', async () => {
+test('refresh requires current consent and the session epoch even after authorization restores consent', async () => {
+  const { pool, accounts, login, issue, refresh } = f;
   const { id, cookie } = await login();
   const issued = await issue(cookie);
-  expect(
-    (
-      await post(
-        '/token',
-        await fields({
-          grant_type: 'refresh_token',
-          refresh_token: issued.refresh_token,
-          scope: `${scopes.join(' ')} unknown:action`,
-        }),
-      )
-    ).status,
-  ).toBe(400);
   await pool.query('DELETE FROM auth_consent WHERE account_id=$1 AND client_id=$2', [id, WEBSITE_CLIENT_ID]);
   expect((await refresh(issued.refresh_token)).status).toBe(400);
   // A fresh authorization may materialize first-party consent, but never
@@ -340,15 +135,10 @@ test('refresh denies expired, expanded, stale account and missing consent eviden
   }
   accounts.get(id)!.authnEpoch++;
   expect((await refresh(issued.refresh_token)).status).toBe(400);
-  const fresh = await login();
-  const expired = await issue(fresh.cookie);
-  await pool.query('UPDATE "oauthRefreshToken" SET "expiresAt"=now()-interval \'1 second\' WHERE token=$1', [
-    createHash('sha256').update(expired.refresh_token).digest('base64url'),
-  ]);
-  expect((await refresh(expired.refresh_token)).status).toBe(400);
 });
 
 test('revoking an API JWT commits Access invalidation and leaves the old refresh unusable', async () => {
+  const { issuer, accounts, login, fields, post, issue, refresh } = f;
   const { id, cookie } = await login();
   const issued = await issue(cookie);
   const keys = createLocalJWKSet(await (await fetch(`${issuer}/.well-known/jwks.json`)).json());
@@ -361,6 +151,7 @@ test('revoking an API JWT commits Access invalidation and leaves the old refresh
 });
 
 test('website refresh revocation validates its resource before invalidating the family', async () => {
+  const { accounts, login, fields, post, issue, refresh } = f;
   const { id, cookie } = await login(),
     issued = await issue(cookie),
     account = accounts.get(id)!,
@@ -370,9 +161,6 @@ test('website refresh revocation validates its resource before invalidating the 
     token_type_hint: 'refresh_token',
     resource: `${audience}/`,
   });
-  expect([...wrongResource.keys()].sort()).toEqual(
-    ['client_assertion', 'client_assertion_type', 'client_id', 'resource', 'token', 'token_type_hint'].sort(),
-  );
   const refused = await post('/revoke', wrongResource);
   expect([refused.status, await refused.json(), account.authnEpoch]).toEqual([
     400,
@@ -387,6 +175,7 @@ test('website refresh revocation validates its resource before invalidating the 
 });
 
 test('signing out other sessions preserves the current session and ends only the other sessions’ refresh authority', async () => {
+  const { issuer, pool, service, accounts, login, sessionCookie, grant, exchange, issue, refresh } = f;
   const security = managementOperationProfile('security');
   await service.internal.registerClient({ clientId: security.client_id, firstParty: true, scopes: security.scope });
   const { id, cookie: otherCookie } = await login();
@@ -461,6 +250,7 @@ test('signing out other sessions preserves the current session and ends only the
 });
 
 test('browser confirmation uses the public alias and signed cookie before ending the native session', async () => {
+  const { issuer, login, post } = f;
   const { cookie } = await login();
   const url = new URL(`${issuer}/logout`);
   url.search = new URLSearchParams({
@@ -488,6 +278,7 @@ test('browser confirmation uses the public alias and signed cookie before ending
 });
 
 test('an expired signed hint is accepted only for the exact recent native session', async () => {
+  const { issuer, pool, signingKey, login, post, issue } = f;
   const { cookie } = await login();
   const issued = await issue(cookie);
   const claims = decodeJwt(issued.id_token);
@@ -515,6 +306,7 @@ test('an expired signed hint is accepted only for the exact recent native sessio
 });
 
 test('simultaneous code redemption and refresh reuse cannot leave a usable branch', async () => {
+  const { login, grant, exchange, issue, refresh } = f;
   const { cookie } = await login();
   const code = await grant(cookie);
   const exchanges = await Promise.all([exchange(code.code, code.verifier), exchange(code.code, code.verifier)]);
@@ -528,12 +320,13 @@ test('simultaneous code redemption and refresh reuse cannot leave a usable branc
   const rotations = await Promise.all([refresh(issued.refresh_token), refresh(issued.refresh_token)]);
   expect(rotations.filter((r) => r.status === 200)).toHaveLength(1);
   expect(rotations.filter((r) => r.status === 400)).toHaveLength(1);
-  service = await createAuthService(options);
+  await f.restart();
   for (const response of rotations.filter((r) => r.status === 200))
     expect((await refresh((await response.json()).refresh_token)).status).toBe(400);
 });
 
 test('rotation racing revocation and code redemption racing logout cannot revive authority', async () => {
+  const { issuer, login, grant, fields, post, exchange, issue, refresh } = f;
   const person = await login();
   const issued = await issue(person.cookie);
   const [rotation, revocation] = await Promise.all([

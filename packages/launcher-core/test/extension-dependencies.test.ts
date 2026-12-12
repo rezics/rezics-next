@@ -1,7 +1,8 @@
 import { satisfiesExtensionVersion, type ExtensionDependency, type ExtensionManifest } from '@rezics/launcher-contract';
 import { afterEach, expect, test } from 'bun:test';
+import { fixtureDirectories } from './fixtures/directories.ts';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { satisfies } from 'semver';
 import { DependencyGraph } from '../src/extensions/dependencies.ts';
@@ -45,6 +46,8 @@ test('browser provider checks agree with host semver on the allowed stable subse
       );
     }
   }
+  expect(satisfiesExtensionVersion('1.10.0', '^1.2.0')).toBe(true);
+  expect(satisfiesExtensionVersion('1.2.10', '~1.2.3')).toBe(true);
   expect(satisfiesExtensionVersion('1.1.0', '*')).toBe(false);
   expect(satisfiesExtensionVersion('1.1.0-beta', '^1.0.0')).toBe(false);
 });
@@ -126,16 +129,11 @@ test('a dense 48-package diamond visits each pin once and excludes inactive depe
   expect(mixed.plan('demo.a')).toMatchObject({ requiredBy: ['demo.b', 'demo.c', 'demo.d'], affected: ['demo.d'] });
 });
 
-const roots: string[] = [];
-afterEach(async () => {
-  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
-});
+const directories = fixtureDirectories('dependencies-');
+afterEach(directories.cleanup);
 
 async function fixture() {
-  const base = join(import.meta.dir, '../../../.temp');
-  await mkdir(base, { recursive: true });
-  const root = await mkdtemp(join(base, 'dependencies-'));
-  roots.push(root);
+  const root = await directories.create();
   const offline = async (): Promise<never> => {
     throw new Error('Unexpected request');
   };

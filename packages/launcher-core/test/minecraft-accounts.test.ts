@@ -1,8 +1,9 @@
 import { afterEach, expect, mock, test } from 'bun:test';
+import { fixtureDirectories } from './fixtures/directories.ts';
 import { generateArguments, MinecraftFolder } from '@xmcl/core';
 import type { ChildProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createLauncher } from '../src/index.ts';
 import { MinecraftAuth } from '../src/minecraft-auth.ts';
@@ -13,15 +14,13 @@ const storage = {
   encrypt: (plain: string) => Buffer.from(plain).toString('base64'),
   decrypt: (encoded: string) => Buffer.from(encoded, 'base64').toString(),
 };
-const scratch = join(import.meta.dir, '../../../.temp');
-const roots: string[] = [];
+const directories = fixtureDirectories('minecraft-player-');
+afterEach(directories.cleanup);
 const owner = { id: 'a'.repeat(32), name: 'OwnerA' };
 const other = { id: 'b'.repeat(32), name: 'OwnerB' };
 
 async function fixture() {
-  await mkdir(scratch, { recursive: true });
-  const root = await mkdtemp(join(scratch, 'minecraft-player-'));
-  roots.push(root);
+  const root = await directories.create();
   const file = join(root, 'minecraft-account.json');
   const local = join(root, 'minecraft-offline-profiles.json');
   const requests = mock(async () => {
@@ -47,10 +46,6 @@ async function fixture() {
   const terminal = () => new MinecraftAuth(undefined, file, undefined, fetcher);
   return { root, local, restart, authorized, terminal, requests, fetcher };
 }
-
-afterEach(async () => {
-  for (const path of roots.splice(0)) await rm(path, { recursive: true, force: true });
-});
 
 test('a disconnected player manages multiple durable names, defaults and removals without protected storage', async () => {
   const { terminal, requests } = await fixture();

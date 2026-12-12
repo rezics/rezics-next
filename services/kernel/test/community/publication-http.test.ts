@@ -1,17 +1,18 @@
+import { realmRequests, realmTokens, grantPlatform } from './support/realm-http.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createAuthHost, type AuthService } from '@rezics/auth';
 import { exportJWK, generateKeyPair } from 'jose';
 import { Pool } from 'pg';
 import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
 import { createAuthBindings } from '../../src/access/auth-bindings.ts';
-import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
+import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createRegistrationPorts } from '../support/registration-ports.ts';
 import { createRegistrationProofBindings } from '../../src/access/registration-proof.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
+import { actionCatalogue } from '../../src/http/request.ts';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -47,31 +48,8 @@ type Head = {
   subjectRevisionId: null;
   publishedAt: string;
 };
-type Call = { bearer?: string; body?: unknown; key?: string; headers?: Record<string, string> };
 
-async function issue(email: string, scope: string[]) {
-  const signed = await service.handler(
-    new Request(`${issuer}/signin`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password, client_id: 'publication-http-client', scope }),
-    }),
-  );
-  expect(signed.status).toBe(200);
-  const cookie = signed.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ');
-  const response = await service.handler(
-    new Request(`${issuer}/token`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json', cookie },
-      body: '{}',
-    }),
-  );
-  expect(response.status).toBe(200);
-  return ((await response.json()) as { access_token: string }).access_token;
-}
+const issue = realmTokens(() => service, issuer, 'publication-http-client', password);
 
 async function person(name: string, scope: string[]): Promise<Person> {
   const result = await host.workflows.register({
@@ -83,43 +61,9 @@ async function person(name: string, scope: string[]): Promise<Person> {
   return { accountId: result.accountId, bearer: await issue(`${name}@publication.test`, scope) };
 }
 
-async function call(method: string, path: string, options: Call = {}) {
-  const headers = new Headers(options.headers);
-  if (options.bearer) headers.set('authorization', `Bearer ${options.bearer}`);
-  if (options.body !== undefined) headers.set('content-type', 'application/json');
-  if (options.key !== undefined) headers.set(IDEMPOTENCY_HEADER, JSON.stringify(options.key));
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    }),
-  );
-  const text = await response.text();
-  let value: Record<string, unknown> = {};
-  try {
-    value = text ? (JSON.parse(text) as Record<string, unknown>) : {};
-  } catch {
-    // Keep missing-route failures readable while this contract is introduced.
-  }
-  return { response, value };
-}
+const call = realmRequests(() => kernel, 'body');
 
-async function grant(accountId: string, actions: string[]) {
-  const body = {
-    resource: PLATFORM_RESOURCE,
-    subject: { kind: 'account' as const, id: accountId },
-    actions,
-    valid: '(,)',
-  };
-  const result = await call('POST', '/v1/grants', {
-    bearer: governance.bearer,
-    key: crypto.randomUUID(),
-    body,
-  });
-  expect(result.response.status).toBe(201);
-  expect(result.value).toEqual({ grant: body });
-}
+const grant = (accountId: string, actions: string[]) => grantPlatform(call, governance.bearer, accountId, actions);
 
 async function createRealm(
   visibility: 'public' | 'protected',

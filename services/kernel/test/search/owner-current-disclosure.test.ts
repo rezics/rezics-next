@@ -4,7 +4,11 @@ import type { PublicCollectionDiscoverySummary } from '../../src/library/index.t
 import type { Access } from '../../src/request/access.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
 import { hydrateOwnerDiscoveryHits, type DiscoveryOwnerCandidate } from '../../src/search/discovery-hydration.ts';
-import type { DiscoveryOwnerMetadataSummary, DiscoveryReadContext } from '../../src/search/discovery.ts';
+import type {
+  DiscoveryOwnerAdapter,
+  DiscoveryOwnerMetadataSummary,
+  DiscoveryReadContext,
+} from '../../src/search/discovery.ts';
 
 const id = '018f0000-0000-7000-8000-00a000000001';
 const route = 160;
@@ -62,10 +66,8 @@ function collection(title: string, revision: string, collectionId = id): Discove
   };
 }
 
-test('a public-to-private change during nested hydration withholds the owner hit', async () => {
-  const rows = [collection('Public shelf', '1')];
-  let reads = 0;
-  const registry = createDiscoveryRegistry({
+function collectionRegistry(readCurrent: DiscoveryOwnerAdapter<'collection', 'commerce'>['readCurrent']) {
+  return createDiscoveryRegistry({
     release: bundledRelease,
     semantic: {
       source: { read: unused, count: unused },
@@ -85,21 +87,28 @@ test('a public-to-private change during nested hydration withholds the owner hit
           owner: 'commerce',
           kind: 'collection',
           metadata: { id: 'collection', labels: { en: 'Collections' }, icon: 'library' },
-          async readCurrent(ids) {
-            reads++;
-            if (reads === 1) return new Map(ids.map((currentId) => [currentId, rows[0]!] as const));
-            return new Map();
-          },
+          readCurrent,
         },
       },
       review: { readiness: 'unavailable' },
       realm: { readiness: 'unavailable' },
     },
   });
-  const candidates: DiscoveryOwnerCandidate[] = [
-    { key: { owner: 'commerce', kind: 'collection', route, id }, revision: '1', sourcePosition: '4' },
-  ];
-  expect(await hydrateOwnerDiscoveryHits(registry, candidates, context)).toEqual([undefined]);
+}
+
+function candidate(id: string): DiscoveryOwnerCandidate {
+  return { key: { owner: 'commerce', kind: 'collection', route, id }, revision: '1', sourcePosition: '4' };
+}
+
+test('a public-to-private change during nested hydration withholds the owner hit', async () => {
+  const row = collection('Public shelf', '1');
+  let reads = 0;
+  const registry = collectionRegistry(async (ids) => {
+    expect(ids).toEqual([id]);
+    reads++;
+    return reads === 1 ? new Map([[id, row]]) : new Map();
+  });
+  expect(await hydrateOwnerDiscoveryHits(registry, [candidate(id)], context)).toEqual([undefined]);
   expect(reads).toBe(2);
 });
 
@@ -110,46 +119,14 @@ test('a full owner window keeps current cards through bounded initial and final 
   );
   const rows = new Map(ids.map((id) => [id, collection('Public shelf', '1', id)]));
   let reads = 0;
-  const registry = createDiscoveryRegistry({
-    release: bundledRelease,
-    semantic: {
-      source: { read: unused, count: unused },
-      hydrate: unused,
-      icons: Object.fromEntries(Object.keys(bundledRelease.types).map((kind) => [kind, 'catalogue'])),
-    },
-    accounts: {
-      source: { read: unused, count: unused, page: unused },
-      hydrate: unused,
-      labels: { en: 'Accounts' },
-      icon: 'account',
-    },
-    ownerAdapters: {
-      collection: {
-        readiness: 'ready',
-        adapter: {
-          owner: 'commerce',
-          kind: 'collection',
-          metadata: { id: 'collection', labels: { en: 'Collections' }, icon: 'library' },
-          async readCurrent(ids) {
-            reads++;
-            expect(ids.length).toBeLessThanOrEqual(100);
-            return new Map(ids.map((currentId) => [currentId, rows.get(currentId)!] as const));
-          },
-        },
-      },
-      review: { readiness: 'unavailable' },
-      realm: { readiness: 'unavailable' },
-    },
+  const registry = collectionRegistry(async (ids) => {
+    reads++;
+    expect(ids.length).toBeLessThanOrEqual(100);
+    return new Map(ids.map((currentId) => [currentId, rows.get(currentId)!] as const));
   });
-  const candidates: DiscoveryOwnerCandidate[] = ids.map((id) => ({
-    key: { owner: 'commerce', kind: 'collection', route, id },
-    revision: '1',
-    sourcePosition: '4',
-  }));
-  const hits = await hydrateOwnerDiscoveryHits(registry, candidates, context);
+  const hits = await hydrateOwnerDiscoveryHits(registry, ids.map(candidate), context);
   expect(hits).toHaveLength(200);
   expect(hits.map((hit) => hit?.summary.value.id)).toEqual(ids);
-  expect(hits[0]?.summary.value.id).toBe(id);
   expect(hits[0]?.summary.value.title).toBe('Public shelf');
   expect(reads).toBe(4);
 });
@@ -159,41 +136,13 @@ test.each(['replacement', 'in-place'] as const)(
   async (mode) => {
     const rows = [collection('Public shelf', '1'), collection('Public shelf', '2')];
     let reads = 0;
-    const registry = createDiscoveryRegistry({
-      release: bundledRelease,
-      semantic: {
-        source: { read: unused, count: unused },
-        hydrate: unused,
-        icons: Object.fromEntries(Object.keys(bundledRelease.types).map((kind) => [kind, 'catalogue'])),
-      },
-      accounts: {
-        source: { read: unused, count: unused, page: unused },
-        hydrate: unused,
-        labels: { en: 'Accounts' },
-        icon: 'account',
-      },
-      ownerAdapters: {
-        collection: {
-          readiness: 'ready',
-          adapter: {
-            owner: 'commerce',
-            kind: 'collection',
-            metadata: { id: 'collection', labels: { en: 'Collections' }, icon: 'library' },
-            async readCurrent(ids) {
-              reads++;
-              if (mode === 'in-place' && reads === 2) Object.assign(rows[0]!, rows[1]);
-              return new Map(ids.map((currentId) => [currentId, rows[mode === 'in-place' ? 0 : reads - 1]!] as const));
-            },
-          },
-        },
-        review: { readiness: 'unavailable' },
-        realm: { readiness: 'unavailable' },
-      },
+    const registry = collectionRegistry(async (ids) => {
+      expect(ids).toEqual([id]);
+      reads++;
+      if (mode === 'in-place' && reads === 2) Object.assign(rows[0]!, rows[1]);
+      return new Map([[id, rows[mode === 'in-place' ? 0 : reads - 1]!]]);
     });
-    const candidates: DiscoveryOwnerCandidate[] = [
-      { key: { owner: 'commerce', kind: 'collection', route, id }, revision: '1', sourcePosition: '4' },
-    ];
-    await expect(hydrateOwnerDiscoveryHits(registry, candidates, context)).rejects.toMatchObject({
+    await expect(hydrateOwnerDiscoveryHits(registry, [candidate(id)], context)).rejects.toMatchObject({
       code: 'search_restart_required',
     });
     expect(reads).toBe(2);

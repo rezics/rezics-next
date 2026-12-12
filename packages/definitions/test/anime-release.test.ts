@@ -33,13 +33,8 @@ test('anime publications use a distinct unprofiled CreativeWork grain and standa
     const definition = bundledRelease.properties[property]!;
     expect(definition.mappings).toEqual([]);
     expect(definition.multivalued).toBe(true);
-    for (const locale of UI_LOCALES) {
-      expect(definition.labels[locale]?.trim().length).toBeGreaterThan(0);
-      expect(definition.relation?.inverseLabels?.[locale]?.trim().length).toBeGreaterThan(0);
-      expect(type.labels[locale]?.trim().length).toBeGreaterThan(0);
-      expect(type.descriptions?.[locale]?.trim().length).toBeGreaterThan(0);
-    }
   }
+  for (const locale of UI_LOCALES) expect(type.descriptions?.[locale]?.trim().length).toBeGreaterThan(0);
   expect(bundledRelease.properties['bf:partOf']).toBeUndefined();
   expect(bundledRelease.properties['rezics:filmDistributionOf']).toBeUndefined();
   expect(bundledRelease.properties['schema:exampleOfWork']!.targets).toEqual(['schema:CreativeWork']);

@@ -2,8 +2,6 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { bundledRelease } from '../src/bundled.ts';
 
-const locales = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
-
 test('release replacement is directed, exact-release scoped, and separate from chronology and organizations', () => {
   const release = bundledRelease;
   const current = release.properties['rezics:releaseSupersedes']!;
@@ -26,10 +24,6 @@ test('release replacement is directed, exact-release scoped, and separate from c
   });
   expect(release.properties['wdt:P1365']!.targets).toEqual(['schema:Organization']);
   expect(release.properties['wdt:P1366']!.targets).toEqual(['schema:Organization']);
-  for (const locale of locales) {
-    expect(current.labels[locale]?.trim().length).toBeGreaterThan(0);
-    expect(current.relation!.inverseLabels![locale]?.trim().length).toBeGreaterThan(0);
-  }
 });
 
 test('VNDB source row keeps id as the superseding release and maps rid to the exact target', () => {

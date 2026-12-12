@@ -27,7 +27,7 @@ import {
   logGrowthSeeding,
   seedSemanticPopulation,
   unrelatedSemanticPopulation,
-} from './planner-graph-fixtures.ts';
+} from './planner-fixtures.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -724,12 +724,18 @@ test('graph and summary covering reads use unforced indexed access as their popu
   const failures: unknown[] = [];
   for (const { scale, raw } of coveringCaptures) {
     try {
-      assertUnforcedIndexes('bounded graph expansion and node summaries', scale, raw, {
-        'semantic.subject': 'subject_pkey',
-        'semantic.fact': ['fact_label', 'fact_terms'],
-        'semantic.outbound_link': 'outbound_link_present',
-        'semantic.inbound_link': 'inbound_link_present',
-      });
+      assertUnforcedIndexes(
+        'bounded graph expansion and node summaries',
+        scale,
+        raw,
+        {
+          'semantic.subject': 'subject_pkey',
+          'semantic.fact': ['fact_label', 'fact_terms'],
+          'semantic.outbound_link': 'outbound_link_present',
+          'semantic.inbound_link': 'inbound_link_present',
+        },
+        'graph',
+      );
     } catch (error) {
       failures.push(error);
     }
