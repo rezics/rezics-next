@@ -3,7 +3,6 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { CreateTermsReview } from './create-terms-review';
-import { pageText } from '../pages/data';
 import type { StatementFieldsRead } from './statement-editor-view';
 import { StatementSummary } from './statement-summary';
 import type { PublicationItem, PublicationProfile } from './publication-editor';
@@ -15,7 +14,7 @@ import {
   type PublicationTerm,
 } from './publication-editor-guidance';
 
-const actionClassName = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center';
+const actionClassName = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center';
 
 export function PublicationReview({
   id,
@@ -27,6 +26,7 @@ export function PublicationReview({
   read,
   locale,
   onEdit,
+  disabled = false,
 }: {
   id: string;
   item: PublicationItem;
@@ -37,6 +37,7 @@ export function PublicationReview({
   read: StatementFieldsRead;
   locale: string;
   onEdit: (target: string) => void;
+  disabled?: boolean;
 }) {
   const o = { locale: locale as never };
   const name = (property: string) => pickText(read.release.properties[property]?.labels ?? {}, locale);
@@ -51,8 +52,12 @@ export function PublicationReview({
     }));
   });
   return (
-    <ContentItemFrame as="div" className="min-w-0 space-y-5 p-4 sm:p-6">
-      <ContentItemHeading id={`${id}-whole-review`} tabIndex={-1} className="text-xl font-semibold">
+    <ContentItemFrame as="div" className="min-w-0 space-y-5 bg-transparent">
+      <ContentItemHeading
+        id={`${id}-whole-review`}
+        tabIndex={-1}
+        className="text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+      >
         {m.publication_review({}, o)}
       </ContentItemHeading>
       <p className="text-sm text-muted-foreground">{m.publication_review_intro({}, o)}</p>
@@ -60,6 +65,8 @@ export function PublicationReview({
         <ContentItemHeading level={3} lang={profile.labelLang ?? undefined} className="text-lg font-semibold">
           {profile.label}
         </ContentItemHeading>
+        <code className="text-sm text-muted-foreground">{profile.id}</code>
+        <p>{m.publication_independent({}, o)}</p>
         {profile.description && (
           <p lang={profile.descriptionLang ?? undefined} className="text-sm text-muted-foreground">
             {profile.description}
@@ -72,7 +79,7 @@ export function PublicationReview({
         locale={locale}
         editTerm={(language, field) => {
           const term = terms.find((row) => row.language.trim() === language);
-          return term ? () => onEdit(publicationTermControl(id, field, term.id)) : undefined;
+          return term && !disabled ? () => onEdit(publicationTermControl(id, field, term.id)) : undefined;
         }}
       />
       {workStatement && (
@@ -85,6 +92,7 @@ export function PublicationReview({
             className={actionClassName}
             type="button"
             variant="outline"
+            disabled={disabled}
             onClick={() => onEdit(publicationWorkId(id))}
           >
             {m.publication_edit({}, o)}
@@ -101,7 +109,13 @@ export function PublicationReview({
             {name(entry.property).text || entry.property}
           </ContentItemHeading>
           <StatementSummary statement={entry.statement} read={read} locale={locale} />
-          <Button className={actionClassName} type="button" variant="outline" onClick={() => onEdit(entry.target)}>
+          <Button
+            disabled={disabled}
+            className={actionClassName}
+            type="button"
+            variant="outline"
+            onClick={() => onEdit(entry.target)}
+          >
             {m.publication_edit({}, o)}
           </Button>
         </section>

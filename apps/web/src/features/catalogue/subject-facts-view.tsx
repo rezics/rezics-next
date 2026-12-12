@@ -1,3 +1,4 @@
+import { SubjectEditHeading, SubjectFieldIndex } from './subject-edit-layout';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { SubjectTermsEntry } from './subject-terms-entry';
 import { StatementReferenceGroups } from './statement-reference-groups';
@@ -77,6 +78,8 @@ import {
 export { ExactReview };
 export { SelectedFacts };
 
+const factActionClassName = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
+
 type ReviewAddress = {
   property: string;
   candidate: string;
@@ -144,7 +147,7 @@ function SelectedFacts({ property, read, locale }: { property: string; read: Fac
   const o = { locale: locale as never };
   const selected = read.public.subject.statements[property] ?? [];
   return (
-    <section className="min-w-0 space-y-3 [overflow-wrap:anywhere] [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:whitespace-normal [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring">
+    <section className="min-w-0 space-y-3 [overflow-wrap:anywhere] [&_a]:min-h-11 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:whitespace-normal [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring">
       <ContentItemHeading level={4} className="text-sm font-semibold text-muted-foreground">
         {m.candidate_current({}, o)}
       </ContentItemHeading>
@@ -152,7 +155,7 @@ function SelectedFacts({ property, read, locale }: { property: string; read: Fac
       <ol className="min-w-0 space-y-3">
         {selected.map((statement, index) => (
           <li key={statement.id} className="min-w-0">
-            <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl bg-muted/30 p-4">
+            <ContentItemFrame as="div" className="min-w-0 space-y-2 border-s-2 border-border ps-4">
               <p className="text-sm font-semibold">{m.facts_selected_value({ number: index + 1 }, o)}</p>
               <div className="min-w-0 text-base leading-relaxed">
                 <PartValue part={statement} read={read} locale={locale} />
@@ -293,7 +296,7 @@ function FactDiscard({
         variant="outline"
         hidden={confirming}
         disabled={busy || locked || !!draft.command}
-        className="h-auto min-h-7 max-w-full whitespace-normal break-words"
+        className={factActionClassName}
         onClick={() => {
           const now = latest.current;
           if (
@@ -343,6 +346,8 @@ function FactDiscard({
 }
 
 function FactField({
+  fieldId,
+  summaryId,
   property,
   read,
   locale,
@@ -360,6 +365,8 @@ function FactField({
   focusReference,
   inspectionAvailability,
 }: {
+  fieldId?: string | undefined;
+  summaryId?: string | undefined;
   property: string;
   read: FactsCurrent;
   locale: string;
@@ -471,25 +478,38 @@ function FactField({
   if (!visible) return null;
   return (
     <section ref={row} aria-label={label} className="min-w-0 [overflow-wrap:anywhere]">
-      <ContentItemFrame as="div" className="min-w-0 space-y-4 rounded-xl bg-card p-4 sm:p-5">
-        <div lang={pageText(definition.labels, locale).lang}>
-          <ContentItemHeading level={3} className="text-lg font-semibold">
+      <ContentItemFrame
+        as="div"
+        className={
+          fieldId
+            ? 'grid min-w-0 gap-4 border-b border-border py-5 md:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)] md:gap-x-8'
+            : 'min-w-0 space-y-4 rounded-xl bg-card p-4 sm:p-5'
+        }
+      >
+        <div className="min-w-0 space-y-1">
+          <ContentItemHeading
+            id={fieldId}
+            tabIndex={fieldId ? -1 : undefined}
+            lang={pageText(definition.labels, locale).lang}
+            level={3}
+            className="scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+          >
             {label}
           </ContentItemHeading>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {definition.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
+          </p>
         </div>
-        <p className="text-sm text-muted-foreground">
-          {definition.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
-        </p>
         <SelectedFacts property={property} read={read} locale={locale} />
         {!draft ? (
-          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end md:col-start-2">
             {sourceUnavailable && (
               <p id={recoveryId} role="status" className="w-full text-sm text-muted-foreground">
                 {m.facts_source_unavailable({}, o)}
               </p>
             )}
             {(!!selected.length || sourceUnavailable) && (
-              <Field className="w-full min-w-0">
+              <Field className="w-full min-w-0 sm:min-w-48 sm:flex-1">
                 <FieldLabel className="min-w-0 flex-wrap [overflow-wrap:anywhere]" htmlFor={sourceId}>
                   {m.facts_choose_value({}, o)}
                 </FieldLabel>
@@ -532,7 +552,7 @@ function FactField({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal break-words"
+                className={factActionClassName}
                 disabled={!canEdit}
                 onClick={(event) => {
                   if (canEdit) stage(event, sourceSelected ? source : null);
@@ -544,7 +564,7 @@ function FactField({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-7 max-w-full whitespace-normal break-words"
+                  className={factActionClassName}
                   disabled={busy || !canStage}
                   onClick={(event) => stage(event, null)}
                 >
@@ -554,13 +574,13 @@ function FactField({
             </div>
           </div>
         ) : (
-          <div className="min-w-0 space-y-4 border-t border-border pt-4">
+          <div className="col-span-full min-w-0 space-y-4 border-s-2 border-primary ps-4 sm:ps-6">
             <ContentItemHeading
               id={privateHeadingId}
               data-fact-holder={factHolder(draft)}
               tabIndex={-1}
               level={4}
-              className="text-base font-semibold"
+              className="scroll-mt-24 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
             >
               {m.facts_private({}, o)}
               {draft.source && (
@@ -595,13 +615,13 @@ function FactField({
               <Field orientation="horizontal" className="min-w-0">
                 <Checkbox
                   id={includeId}
-
+                  className="size-11 after:inset-0 [&_svg]:size-5"
                   checked={draft.included}
                   disabled={busy || locked}
                   onCheckedChange={(included) => onChange({ ...draft, included: included === true }, draft)}
                 />
                 <FieldLabel
-                  className="min-w-0 items-center whitespace-normal [overflow-wrap:anywhere]"
+                  className="min-h-11 min-w-0 items-center whitespace-normal [overflow-wrap:anywhere]"
                   htmlFor={includeId}
                 >
                   {m.facts_include({}, o)}
@@ -620,8 +640,16 @@ function FactField({
                 onDiscard={onDiscard}
               />
             )}
+            {summaryId && !draft.result?.ok && factChanged(draft) && (
+              <a
+                href={`#${summaryId}`}
+                className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {m.facts_review_title({}, o)}
+              </a>
+            )}
             {draft.result && (
-              <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl bg-muted/30 p-4" role="status">
+              <ContentItemFrame as="div" className="min-w-0 space-y-3 border-s-2 border-border ps-4" role="status">
                 {draft.result.ok ? (
                   <>
                     <p className="font-semibold">{m.correction_proposed({}, o)}</p>
@@ -633,7 +661,8 @@ function FactField({
                         }
                         className={buttonVariants({
                           variant: 'outline',
-                          className: 'h-auto min-h-7 max-w-full whitespace-normal break-words',
+                          className:
+                            'h-auto min-h-7 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full whitespace-normal break-words',
                         })}
                         onClick={(event) => {
                           if (
@@ -705,7 +734,11 @@ export function ExcludedFact({
   const o = { locale: locale as never };
   const title = label?.text || draft.property;
   return (
-    <section ref={row} aria-label={title} className="min-w-0 space-y-3 rounded-xl bg-card p-4 [overflow-wrap:anywhere]">
+    <section
+      ref={row}
+      aria-label={title}
+      className="min-w-0 space-y-3 border-y border-border py-4 [overflow-wrap:anywhere]"
+    >
       <ContentItemHeading level={2} lang={label?.lang} className="font-semibold">
         {title}
       </ContentItemHeading>
@@ -738,7 +771,7 @@ export const SubjectFacts = catalogueEditor(SubjectFactsWorkspace);
 const factWorkspaceAddress = (location: AuthoringLocation) => JSON.stringify([location.pathname, location.search]);
 
 function SubjectFactsWorkspace(props: Parameters<typeof SubjectFactsLive>[0]) {
-  if (props.profile) return <SubjectFactsLive {...props} />;
+  if (props.profile && props.profile.path !== 'identifiers') return <SubjectFactsLive {...props} />;
   return (
     <AuthoringDepartureBoundary sessionBound={false} navigationContext={factWorkspaceAddress}>
       <SubjectFactsLive {...props} />
@@ -752,6 +785,7 @@ function SubjectFactsLive({
   transport,
   review,
   initialReview,
+  onlyProperty,
   readRepairAuthority,
   profile,
   profileHeadingRef,
@@ -765,6 +799,8 @@ function SubjectFactsLive({
   transport: FactsTransport;
   review: (property: string, session?: string, context?: string) => CandidateTransport;
   initialReview?: ReviewAddress | undefined;
+  /** A Changes handoff names a property, never a historical assertion to copy. */
+  onlyProperty?: string | undefined;
   readRepairAuthority?: CandidateLifecycle['read'];
   profile?: FactsProfile | undefined;
   profileHeadingRef?: Ref<HTMLHeadingElement> | undefined;
@@ -776,6 +812,9 @@ function SubjectFactsLive({
 }) {
   const lifetime = useEditorLifetime();
   const workspace = useEditorWorkspaceLifetime();
+  const ownsDrafts = !profile || profile.path === 'identifiers';
+  const reviewTarget = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const visible = useCurrentReadingVisible();
   const o = { locale: locale as never };
   const [read, setRead] = useState(initial);
@@ -820,8 +859,8 @@ function SubjectFactsLive({
   const groups = current ? factGroups(current) : { text: [], time: [], quantity: [] };
   const sectionId = useId();
   const editorHref = profile ? (profile.editorHref ?? `${href}/${profile.path}`) : undefined;
-  if (profile && current) {
-    const scope = new Set(profile.properties(current));
+  if (current && (profile || onlyProperty)) {
+    const scope = new Set(profile ? profile.properties(current) : [onlyProperty]);
     for (const group of Object.keys(groups) as (keyof typeof groups)[])
       groups[group] = groups[group].filter((property) => scope.has(property));
   }
@@ -864,14 +903,14 @@ function SubjectFactsLive({
     );
   useAuthoringDeparture(
     () =>
-      !profile &&
+      ownsDrafts &&
       workspace.active() &&
       (unresolved() || drafts.some((draft) => !draft.result?.ok && factChanged(draft))),
     unresolved,
     String(workspace.generation),
     undefined,
     () => {
-      if (profile) return;
+      if (!ownsDrafts) return;
       workspace.retire();
       running.current = false;
       setBusy(false);
@@ -894,7 +933,9 @@ function SubjectFactsLive({
   }
   function openHolder(holder: string, index?: number) {
     if (index != null) setFocusCopy({ holder, index, nonce: Date.now() });
-    const heading = document.querySelector<HTMLElement>(`[data-fact-holder="${CSS.escape(holder)}"]`);
+    const heading = Array.from(form.current?.querySelectorAll<HTMLElement>('[data-fact-holder]') ?? []).find(
+      (element) => element.dataset.factHolder === holder,
+    );
     heading?.focus();
     heading?.scrollIntoView?.({ block: 'center' });
   }
@@ -1075,97 +1116,119 @@ function SubjectFactsLive({
   if (!visible || !workspace.active()) return null;
   return (
     <article
-      className="mx-auto w-full min-w-0 max-w-4xl space-y-6 p-4 sm:p-6 [overflow-wrap:anywhere]"
+      className="mx-auto w-full min-w-0 max-w-4xl space-y-6 p-4 sm:p-6 [overflow-wrap:anywhere] [&_[data-slot=input]]:min-h-11 [&_[data-slot=select-trigger]]:min-h-11"
       aria-busy={busy}
     >
       {!embedded && (
-        <header className="space-y-3">
-          {profile ? (
-            <h1
-              ref={profileHeadingRef}
-              tabIndex={profileHeadingRef ? -1 : undefined}
-              className="font-sans text-2xl font-semibold"
-            >
-              {profile.title}
-            </h1>
-          ) : (
-            <h1 className="text-2xl font-semibold">{m.facts_title({}, o)}</h1>
-          )}
-          {subject && (
-            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span lang={pageText(subject.labels, locale).lang}>
-                <a
-                  href={href}
-                  className="inline-flex max-w-full items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  {label}
-                </a>
-              </span>
-              <span
-                lang={pageText(current?.release.types[subject.type]?.labels, locale).lang}
-                className="text-muted-foreground"
-              >
-                {pageText(current?.release.types[subject.type]?.labels, locale).text}
-              </span>
-            </p>
-          )}
-          {profile ? (
-            <p className="text-sm text-muted-foreground">{profile.intro}</p>
-          ) : (
-            <p className="text-sm text-muted-foreground">{m.facts_intro({}, o)}</p>
-          )}
-          <p className="text-sm text-muted-foreground">{m.correction_global({}, o)}</p>
+        <SubjectEditHeading
+          title={profile?.title ?? m.facts_title({}, o)}
+          headingRef={profileHeadingRef}
+          identity={
+            subject
+              ? {
+                  href,
+                  label,
+                  lang: pageText(subject.labels, locale).lang,
+                  type: pageText(current?.release.types[subject.type]?.labels, locale).text,
+                }
+              : undefined
+          }
+        >
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+            {profile?.intro ?? m.facts_intro({}, o)} {m.correction_global({}, o)}
+          </p>
           {profileIntro}
-          {profile && subject && (
-            <DefinitionGuideLink locale={locale} address={{ type: subject.type, returnTo: editorHref! }} />
-          )}
-          {!profile && (
-            <>
-              {subject && (
-                <DefinitionGuideLink locale={locale} address={{ type: subject.type, returnTo: `${href}/edit` }} />
-              )}
-            </>
+          {subject && (
+            <DefinitionGuideLink
+              locale={locale}
+              address={{
+                type: subject.type,
+                returnTo:
+                  editorHref ??
+                  `${href}/edit${onlyProperty ? `?${new URLSearchParams({ property: onlyProperty })}` : ''}`,
+              }}
+            />
           )}
           {proposalAvailability === 'unavailable' && <p role="status">{m.correction_actions_unavailable({}, o)}</p>}
           {proposalAvailability === 'denied' && <p role="status">{m.correction_denied({}, o)}</p>}
-        </header>
+        </SubjectEditHeading>
       )}
       {!read.ok && <EditorFailure reason={read.reason} locale={locale} />}
       {current && (
         <>
-          <details className="border-y border-border/70">
-            <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
-              {m.facts_other_editors({}, o)}
-            </NativeDisclosureSummary>
-            <nav
-              aria-label={m.facts_other_editors({}, o)}
-              className="flex min-w-0 flex-wrap gap-2 pb-3 [&_a]:h-auto [&_a]:min-h-10 [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:break-words"
+          {reviewing && (!profile || admitted.has(reviewing.property)) && (
+            <div
+              ref={reviewTarget}
+              tabIndex={-1}
+              className="min-w-0 scroll-mt-24 border-b border-border pb-6 focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <SubjectTermsEntry
-                id={current.public.subject.id}
-                label={label}
+              {repairFailure && <EditorFailure reason={repairFailure} locale={locale} />}
+              <ExactReview
+                key={JSON.stringify([reviewing.property, reviewing.candidate, reviewing.context])}
+                id={subject!.id}
                 locale={locale}
-                publicHref={profile?.publicHref}
-                className={buttonVariants({ variant: 'outline' })}
+                address={reviewing}
+                review={review}
+                onRepair={
+                  !profile &&
+                  readRepairAuthority &&
+                  proposalAvailability === 'allowed' &&
+                  drafts.length < factLimit &&
+                  !drafts.some((draft) => draft.property === reviewing.property)
+                    ? repair
+                    : undefined
+                }
               />
-              <a className={buttonVariants({ variant: 'outline' })} href={`${href}/relation-edit`}>
-                {m.relation_title({}, o)}
-              </a>
-              {current.release.types[subject!.type]?.properties.some(
-                (id) => current.release.properties[id]?.datatype === 'document',
-              ) && <AuthoredFieldEntry id={subject!.id} title={label} locale={locale} />}
-              <a className={buttonVariants({ variant: 'ghost' })} href={href}>
-                {m.candidate_view_public({}, o)}
-              </a>
-            </nav>
-          </details>
-          {profile && !Object.values(groups).some((properties) => properties.length) && <p>{profile.empty}</p>}
-          {!profile && (
-            <>{!Object.values(groups).some((properties) => properties.length) && <p>{m.facts_empty({}, o)}</p>}</>
+            </div>
           )}
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 border-y border-border/70">
+            {ownsDrafts && (
+              <SubjectFieldIndex
+                label={m.candidate_choose_field({}, o)}
+                fields={sections.flatMap((group) =>
+                  groups[group].map((property, index) => {
+                    const field = pageText(current.release.properties[property]?.labels, locale);
+                    return {
+                      id: `${sectionId}-${group}-${index}`,
+                      label: field.text || m.subject_value_unlabelled({}, o),
+                      lang: field.lang,
+                    };
+                  }),
+                )}
+              />
+            )}
+            <details className="min-w-0">
+              <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+                {m.facts_other_editors({}, o)}
+              </NativeDisclosureSummary>
+              <nav
+                aria-label={m.facts_other_editors({}, o)}
+                className="flex min-w-0 flex-wrap gap-2 pb-3 [&_a]:h-auto [&_a]:min-h-11 [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:break-words"
+              >
+                <SubjectTermsEntry
+                  id={current.public.subject.id}
+                  label={label}
+                  locale={locale}
+                  publicHref={profile?.publicHref}
+                  className={buttonVariants({ variant: 'outline' })}
+                />
+                <a className={buttonVariants({ variant: 'outline' })} href={`${href}/relation-edit`}>
+                  {m.relation_title({}, o)}
+                </a>
+                {current.release.types[subject!.type]?.properties.some(
+                  (id) => current.release.properties[id]?.datatype === 'document',
+                ) && <AuthoredFieldEntry id={subject!.id} title={label} locale={locale} />}
+                <a className={buttonVariants({ variant: 'ghost' })} href={href}>
+                  {m.candidate_view_public({}, o)}
+                </a>
+              </nav>
+            </details>
+          </div>
+          {!admitted.size && <p>{profile?.empty ?? m.facts_empty({}, o)}</p>}
           {staleDraft && <EditorFailure reason="stale" locale={locale} />}
           <form
-            className="space-y-6"
+            ref={form}
+            className="min-w-0 space-y-6"
             onSubmit={(event) => {
               event.preventDefault();
               void submit();
@@ -1182,14 +1245,14 @@ function SubjectFactsLive({
                 onDiscard={discard}
               />
             ))}
-            <fieldset disabled={staleDraft} className="space-y-6">
+            <fieldset disabled={staleDraft} className="min-w-0 space-y-6">
               {sections.length > 1 && (
                 <nav aria-label={m.thread_inspect_sections({}, o)} className="flex flex-wrap gap-x-4 gap-y-1">
                   {sections.map((group) => (
                     <a
                       key={group}
                       href={`#${sectionId}-${group}`}
-                      className="inline-flex min-h-10 items-center text-sm font-medium underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
+                      className="inline-flex min-h-11 items-center text-sm font-medium underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       {groupLabels[group]}
                     </a>
@@ -1197,7 +1260,7 @@ function SubjectFactsLive({
                 </nav>
               )}
               {sections.map((group) => (
-                <section key={group} className="space-y-4">
+                <section key={group} className={ownsDrafts ? 'min-w-0' : 'space-y-4'}>
                   <ContentItemHeading
                     id={`${sectionId}-${group}`}
                     tabIndex={-1}
@@ -1206,9 +1269,11 @@ function SubjectFactsLive({
                   >
                     {groupLabels[group]}
                   </ContentItemHeading>
-                  {groups[group].map((property) => (
+                  {groups[group].map((property, index) => (
                     <FactField
                       key={property}
+                      fieldId={ownsDrafts ? `${sectionId}-${group}-${index}` : undefined}
+                      summaryId={ownsDrafts ? `${sectionId}-summary` : undefined}
                       property={property}
                       read={current}
                       locale={locale}
@@ -1223,8 +1288,11 @@ function SubjectFactsLive({
                       reviewHref={profile?.reviewHref}
                       onReview={(address) => {
                         if (lifetime.active()) {
-                          profile?.onReviewIntent?.();
-                          setReviewing(address);
+                          flushSync(() => {
+                            profile?.onReviewIntent?.();
+                            setReviewing(address);
+                          });
+                          if (lifetime.active()) reviewTarget.current?.focus();
                         }
                       }}
                       onReuse={(index) => {
@@ -1269,47 +1337,57 @@ function SubjectFactsLive({
                   ))}
                 </section>
               ))}
-              {changedReview.status !== 'closed' && (
-                <FactsChangedReview
-                  items={projectChangedSet(drafts)}
-                  read={current}
-                  locale={locale}
-                  stale={changedReview.status === 'stale'}
-                  onJump={jumpTo}
-                />
-              )}
-              <FactsResultBoard drafts={drafts} read={current} locale={locale} />
-              <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl bg-card p-4 sm:p-5">
-                <ContentItemHeading level={2} className="text-lg font-semibold">
-                  {m.facts_selection({ count: changed.length, limit: factLimit }, o)}
-                </ContentItemHeading>
-                <p className="text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
-                {!!success && <p role="status">{m.facts_results({ count: success }, o)}</p>}
-                {busy && <p role="status">{m.correction_saving({}, o)}</p>}
-                <div className="flex min-w-0 flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-auto min-h-7 max-w-full whitespace-normal break-words"
-                    disabled={busy || !changed.length}
-                    onClick={() => lifetime.active() && setChangedReview({ status: 'current', fingerprint })}
-                  >
-                    {m.facts_review({}, o)}
-                  </Button>
-                  <Button
-                    type="submit"
-                    className="h-auto min-h-7 max-w-full whitespace-normal break-words"
-                    disabled={
-                      busy ||
-                      !changed.length ||
-                      (unsealed && proposalAvailability === 'allowed' && changedReview.status !== 'current') ||
-                      (unsealed && proposalAvailability !== 'allowed' && !preparedRetries.length)
-                    }
-                  >
-                    {m.facts_submit({}, o)}
-                  </Button>
-                </div>
-              </ContentItemFrame>
+              <div
+                id={`${sectionId}-summary`}
+                tabIndex={-1}
+                className="min-w-0 scroll-mt-24 space-y-5 focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {changedReview.status !== 'closed' && changed.length > 0 && (
+                  <FactsChangedReview
+                    items={projectChangedSet(drafts)}
+                    read={current}
+                    locale={locale}
+                    stale={changedReview.status === 'stale'}
+                    onJump={jumpTo}
+                  />
+                )}
+                <FactsResultBoard drafts={drafts} read={current} locale={locale} />
+                <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t border-border pt-5">
+                  <ContentItemHeading level={2} className="text-lg font-semibold">
+                    {m.facts_selection({ count: changed.length, limit: factLimit }, o)}
+                  </ContentItemHeading>
+                  <p className="text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
+                  {!!success && <p role="status">{m.facts_results({ count: success }, o)}</p>}
+                  {busy && <p role="status">{m.correction_saving({}, o)}</p>}
+                  <div className="flex min-w-0 flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={factActionClassName}
+                      disabled={busy || !changed.length}
+                      onClick={() => {
+                        if (!editable()) return;
+                        flushSync(() => setChangedReview({ status: 'current', fingerprint }));
+                        if (lifetime.active()) form.current?.querySelector<HTMLElement>('[data-fact-review]')?.focus();
+                      }}
+                    >
+                      {m.facts_review({}, o)}
+                    </Button>
+                    <Button
+                      type="submit"
+                      className={factActionClassName}
+                      disabled={
+                        busy ||
+                        !changed.length ||
+                        (unsealed && proposalAvailability === 'allowed' && changedReview.status !== 'current') ||
+                        (unsealed && proposalAvailability !== 'allowed' && !preparedRetries.length)
+                      }
+                    >
+                      {m.facts_submit({}, o)}
+                    </Button>
+                  </div>
+                </ContentItemFrame>
+              </div>
             </fieldset>
           </form>
           {reuse && (
@@ -1355,37 +1433,12 @@ function SubjectFactsLive({
             />
           )}
           {profileRelations}
-          {(!profile || admitted.has(reviewing?.property ?? '')) && (
-            <>
-              {reviewing && (
-                <>
-                  {repairFailure && <EditorFailure reason={repairFailure} locale={locale} />}
-                  <ExactReview
-                    key={`${reviewing.property}:${reviewing.candidate}`}
-                    id={subject!.id}
-                    locale={locale}
-                    address={reviewing}
-                    review={review}
-                    onRepair={
-                      !profile &&
-                      readRepairAuthority &&
-                      proposalAvailability === 'allowed' &&
-                      drafts.length < factLimit &&
-                      !drafts.some((draft) => draft.property === reviewing.property)
-                        ? repair
-                        : undefined
-                    }
-                  />
-                </>
-              )}
-            </>
-          )}
         </>
       )}
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-7 max-w-full whitespace-normal break-words"
+        className={factActionClassName}
         disabled={busy && !onReload}
         onClick={(event) => (onReload ? onReload(event) : void reload())}
       >

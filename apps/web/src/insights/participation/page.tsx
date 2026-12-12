@@ -33,7 +33,7 @@ export function ParticipationPage(props: Props) {
 }
 
 function Visit(props: Props & { owner: string; revision: number }) {
-  const { realmId, cursor, revision } = props;
+  const { realmId, cursor, revision, filters } = props;
   const client = useQueryClient();
   const locale = getLocale();
   const source = readerSessionSource(client);
@@ -47,6 +47,14 @@ function Visit(props: Props & { owner: string; revision: number }) {
   const current = () => source.snapshot() === revision && address.isCurrent();
   const busy = applied?.request !== request || address.cursor !== cursor;
   useLoadingFeedback(busy, applied ? 'activity' : 'cover');
+
+  // History can change both the cursor and period. Keep the visible page's filters until its successor settles.
+  const [displayed, setDisplayed] = useState(filters);
+  if (
+    !busy &&
+    (filters.days !== displayed.days || filters.window !== displayed.window || filters.from !== displayed.from)
+  )
+    setDisplayed(filters);
 
   useEffect(() => {
     if (address.cursor !== cursor || !current()) return;
@@ -84,6 +92,7 @@ function Visit(props: Props & { owner: string; revision: number }) {
   return (
     <ParticipationView
       {...props}
+      filters={busy ? displayed : filters}
       busy={busy}
       result={applied?.result ?? null}
       current={current}

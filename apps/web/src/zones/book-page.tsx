@@ -13,7 +13,8 @@ import { OverviewContext } from '../features/pages/overview';
 import { SectionHeading } from '../library/section-heading';
 import { m } from '../paraglide/messages.js';
 import { BookChapterTarget, BookReviewTarget, type BookChapterDestination } from './book-targets';
-import type { Locale } from '../paraglide/runtime.js';
+import { isLocale, type Locale } from '../paraglide/runtime.js';
+import { Check } from 'lucide-react';
 import { isZoneSubjectId } from './destinations';
 import type { ReceivedZonePage } from './receive';
 import { bookFilterHref, bookTabHref, matchesBookFilter, zoneMemberHref, zoneVisitHref, type ZoneVisit } from './visit';
@@ -98,7 +99,7 @@ export function BookPage({ context, children }: { context: BookContext; children
     <Books.Provider value={context}>
       <div ref={root} tabIndex={-1} className="min-w-0 scroll-mt-24">
         <p className="sr-only" role="status">
-          {missing ? m.subject_relation_changed({}, { locale: visit.locale as never }) : null}
+          {missing ? m.subject_relation_changed({}, { locale: isLocale(visit.locale) ? visit.locale : 'en' }) : null}
         </p>
         {children}
       </div>
@@ -109,21 +110,23 @@ export function BookPage({ context, children }: { context: BookContext; children
 function choiceClass(active: boolean) {
   return cn(
     buttonVariants({
-      variant: active ? 'default' : 'outline',
+      variant: active ? 'secondary' : 'ghost',
       size: 'sm',
     }),
-    'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere text-start',
+    'h-auto min-h-11 min-w-0 max-w-full whitespace-normal wrap-anywhere text-start',
+    active && 'font-semibold text-primary',
   );
 }
 
 function BookFilters({ context, node }: { context: BookContext; node: string }) {
   const { visit, page } = context;
   const selected = visit.selection?.filters?.filter((term) => term.node === node) ?? [];
-  const options = { locale: visit.locale as never };
+  const locale: Locale = isLocale(visit.locale) ? visit.locale : 'en';
+  const options = { locale };
   const terms = page.classifications?.filter((term) => term.node === node) ?? [];
   if (!terms.length && !selected.length) return null;
   return (
-    <div className="min-w-0 space-y-3">
+    <div data-zone-filters className="@container min-w-0 border-y border-border py-2">
       {(['schema:keywords', 'schema:genre'] as const).map((property) => {
         const group = terms.filter((term) => term.property === property);
         if (!group.length) return null;
@@ -132,36 +135,47 @@ function BookFilters({ context, node }: { context: BookContext; node: string }) 
             ? m.subject_tags({}, options)
             : page.genreLabel || m.manga_classification({}, options);
         return (
-          <div role="group" key={property} aria-label={label} className="flex flex-wrap items-center gap-2">
-            <span className="me-1 text-sm font-medium text-muted-foreground">{label}</span>
-            {group.map((term) => {
-              const active = selected.some((filter) => matchesBookFilter(filter, term));
-              if (!active && visit.selection?.filters?.length === MAX_BOOK_FILTERS)
+          <div
+            role="group"
+            key={property}
+            aria-label={label}
+            className="grid min-w-0 items-baseline gap-x-3 @min-[30rem]:grid-cols-[8rem_minmax(0,1fr)]"
+          >
+            <span className="py-1 text-sm font-medium wrap-anywhere text-muted-foreground">{label}</span>
+            <div className="flex min-w-0 flex-wrap gap-1">
+              {group.map((term) => {
+                const active = selected.some((filter) => matchesBookFilter(filter, term));
+                if (!active && visit.selection?.filters?.length === MAX_BOOK_FILTERS)
+                  return (
+                    <span
+                      key={term.scheme + term.concept}
+                      aria-disabled="true"
+                      className={cn(choiceClass(false), 'opacity-60')}
+                    >
+                      {term.label}
+                    </span>
+                  );
                 return (
-                  <span
+                  <a
                     key={term.scheme + term.concept}
-                    aria-disabled="true"
-                    className={cn(choiceClass(false), 'opacity-60')}
+                    href={bookFilterHref(visit, node, term)}
+                    aria-current={active ? 'true' : undefined}
+                    className={choiceClass(active)}
                   >
+                    {active && <Check className="size-4 shrink-0" aria-hidden="true" />}
                     {term.label}
-                  </span>
+                  </a>
                 );
-              return (
-                <a
-                  key={term.scheme + term.concept}
-                  href={bookFilterHref(visit, node, term)}
-                  aria-current={active ? 'true' : undefined}
-                  className={choiceClass(active)}
-                >
-                  {term.label}
-                </a>
-              );
-            })}
+              })}
+            </div>
           </div>
         );
       })}
       {selected.length > 0 && (
-        <a className={buttonVariants({ variant: 'link', size: 'sm' })} href={bookFilterHref(visit, node)}>
+        <a
+          className={buttonVariants({ variant: 'link', className: 'min-h-11 whitespace-normal wrap-anywhere' })}
+          href={bookFilterHref(visit, node)}
+        >
           {m.collection_filter_clear({}, options)}
         </a>
       )}
@@ -230,7 +244,7 @@ function BookTabs(props: Record<string, unknown>) {
       <SectionHeading id={group + '-group'} lang={title.lang}>
         {title.text}
       </SectionHeading>
-      <nav aria-label={title.text} className="flex flex-wrap gap-2">
+      <nav aria-label={title.text} className="flex min-w-0 flex-wrap items-baseline gap-x-5">
         {lists.map(({ props: { id, title } }) => {
           const label = pageText(title, visit.locale);
           return (
@@ -239,7 +253,7 @@ function BookTabs(props: Record<string, unknown>) {
               lang={label.lang}
               href={bookTabHref(visit, group, active.props.id, id)}
               aria-current={id === active.props.id ? 'page' : undefined}
-              className={choiceClass(id === active.props.id)}
+              className="inline-flex min-h-11 min-w-0 max-w-full items-center rounded-sm text-sm font-medium wrap-anywhere text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:no-underline"
             >
               {label.text}
             </a>

@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -35,37 +36,42 @@ export function CreatorEditionOriginPanel({
   return (
     <section
       aria-label={m.creator_edition_origin_heading()}
-      className="my-4 rounded-lg bg-muted/40 p-4"
+      className="mb-5 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b pb-4 text-sm wrap-anywhere"
       data-creator-edition-origin={isCurrent ? 'current' : 'lost'}
     >
-      <h2 className="text-lg font-semibold">{m.creator_edition_origin_heading()}</h2>
-      <p aria-live="polite" className="mt-2">
+      <h2 className="sr-only">{m.creator_edition_origin_heading()}</h2>
+      <p aria-live="polite" className="max-w-prose text-muted-foreground">
         {text}
       </p>
       {editionId || sourceRevisionId ? (
-        <dl className="mt-3 grid min-w-0 gap-2 text-sm sm:grid-cols-2">
-          {editionId ? (
-            <div className="min-w-0">
-              <dt className="text-muted-foreground">{m.creator_edition_origin_edition()}</dt>
-              <dd className="break-all font-mono select-all">{editionId}</dd>
-            </div>
-          ) : null}
-          {sourceRevisionId ? (
-            <div className="min-w-0">
-              <dt className="text-muted-foreground">{m.creator_edition_origin_source_revision()}</dt>
-              <dd className="break-all font-mono select-all">{sourceRevisionId}</dd>
-            </div>
-          ) : null}
-        </dl>
+        <details className="order-last w-full min-w-0 text-xs">
+          <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center font-medium">
+            {m.creator_edition_origin_heading()}
+          </NativeDisclosureSummary>
+          <dl className="mt-1 grid min-w-0 gap-2 text-sm sm:grid-cols-2">
+            {editionId ? (
+              <div className="min-w-0">
+                <dt className="text-muted-foreground">{m.creator_edition_origin_edition()}</dt>
+                <dd className="break-all font-mono select-all">{editionId}</dd>
+              </div>
+            ) : null}
+            {sourceRevisionId ? (
+              <div className="min-w-0">
+                <dt className="text-muted-foreground">{m.creator_edition_origin_source_revision()}</dt>
+                <dd className="break-all font-mono select-all">{sourceRevisionId}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </details>
       ) : null}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {isCurrent && onReturn ? (
           <Button variant="outline" onClick={onReturn} type="button">
             {m.creator_edition_origin_return()}
           </Button>
         ) : null}
         {onRestart ? (
-          <Button variant="outline" onClick={onRestart} type="button">
+          <Button variant="ghost" onClick={onRestart} type="button">
             {m.creator_edition_origin_restart()}
           </Button>
         ) : null}

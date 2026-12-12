@@ -1,3 +1,4 @@
+import type { ProfileAdvice } from './profile-correction';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { checkSubjectInput, type Violation } from '@rezics/definitions/validate';
@@ -26,14 +27,14 @@ export type PeopleProfile = {
 };
 export type PeopleRead =
   | CandidateFailure
-  | {
+  | (ProfileAdvice & {
       ok: true;
       release: Release;
       public: SubjectRead | null;
       work: SubjectRead | null;
       profiles: PeopleProfile[];
       credits: string[];
-    };
+    });
 export type PeopleItem = InitialSubject & { statements?: Record<string, StatementInput[]> };
 export type PeopleCommand = { key: string; item: PeopleItem };
 export type PeopleTransport = {

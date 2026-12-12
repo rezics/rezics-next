@@ -1,11 +1,13 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
 import { BellIcon, PlusIcon, UserPlusIcon } from 'lucide-react';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import type { FollowActionPresentation } from '../library/follow-control';
 import { m } from '../paraglide/messages.js';
 import { AccountActionDialog } from '../session/account-action-dialog';
+import type { NativeRealmHomeObservation } from './realm-home-native';
 import type { CommunityVisitApplication } from './contract/visit';
 
 export type RealmFollowSession = 'unknown' | 'unavailable' | 'signed-out' | 'signed-in';
@@ -20,7 +22,7 @@ export function RealmHomeActions({
   session,
   membership,
   moreActions,
-  discussionHref,
+  discussion,
   discussionWatch,
 }: {
   targetId: string;
@@ -30,39 +32,62 @@ export function RealmHomeActions({
   session: RealmFollowSession;
   membership?: ReactNode;
   moreActions: (follow: MenuEntry | null) => ReactNode;
-  discussionHref?: string | undefined;
+  discussion?: { observation: NativeRealmHomeObservation; current: () => boolean } | null;
   discussionWatch?: ReactNode;
 }) {
   const [accountOpen, setAccountOpen] = useState(false);
   const more = useRef<HTMLDivElement>(null);
 
+  function guardDiscussion(event: MouseEvent) {
+    if (discussion?.current()) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  function startDiscussion() {
+    if (!discussion?.current()) return null;
+    const { viewer, actions } = discussion.observation;
+    const label = (
+      <>
+        <PlusIcon aria-hidden="true" />
+        {m.board_start_thread()}
+      </>
+    );
+    const className = 'h-auto min-h-10 max-w-full whitespace-normal pointer-coarse:min-h-11';
+    if (session === 'signed-out' && viewer.state === 'anonymous' && actions.participate === 'sign-in') {
+      return (
+        <AccountActionDialog
+          returnTo={`/${locale}/discussions/new/${targetId}`}
+          trigger={
+            <Button variant="outline" className={className} onClickCapture={guardDiscussion}>
+              {label}
+            </Button>
+          }
+        />
+      );
+    }
+    // Native participation is independent of Join and the account's membership episode.
+    if (session !== 'signed-in' || viewer.state !== 'member' || actions.participate !== 'admitted') return null;
+    return (
+      <Link
+        to="/discussions/new/$placeId"
+        params={{ placeId: targetId }}
+        preload={false}
+        className={buttonVariants({ variant: 'outline', className })}
+        onClick={guardDiscussion}
+        onAuxClick={guardDiscussion}
+        onContextMenu={guardDiscussion}
+      >
+        {label}
+      </Link>
+    );
+  }
+
   function controls({ following, entry }: FollowActionPresentation) {
     const followEntry = !following && entry ? { ...entry, icon: <UserPlusIcon /> } : null;
     return (
       <div className="flex min-w-0 flex-wrap items-center gap-2" data-slot="community-home-actions">
-        {discussionHref ? (
-          session === 'signed-out' ? (
-            <AccountActionDialog
-              returnTo={discussionHref}
-              trigger={
-                <Button variant="outline" className="pointer-coarse:min-h-11">
-                  <PlusIcon aria-hidden="true" />
-                  {m.board_start_thread()}
-                </Button>
-              }
-            />
-          ) : (
-            <Button
-              nativeButton={false}
-              variant="outline"
-              className="pointer-coarse:min-h-11"
-              render={<a href={discussionHref} />}
-            >
-              <PlusIcon aria-hidden="true" />
-              {m.board_start_thread()}
-            </Button>
-          )
-        ) : null}
+        {startDiscussion()}
         {following ? (
           <RealmFollowNotifications locale={locale} entry={entry} discussionWatch={discussionWatch} />
         ) : null}

@@ -259,7 +259,10 @@ export function RecipeCorrectionReview({
     removed: m.recipe_evidence_removed({}, o),
   };
   return (
-    <section className="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-label={m.recipe_review_statement({}, o)}>
+    <section
+      className="@container min-w-0 space-y-4 [overflow-wrap:anywhere]"
+      aria-label={m.recipe_review_statement({}, o)}
+    >
       <ContentItemHeading level={3} className="text-base font-semibold" lang={label.lang ?? undefined}>
         {label.text || row.statement.property.id}
       </ContentItemHeading>
@@ -272,7 +275,7 @@ export function RecipeCorrectionReview({
           {m.recipe_review_stale({}, o)}
         </p>
       )}
-      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-4 @2xl:grid-cols-2">
         <ContentItemFrame as="div" className="min-w-0 space-y-3">
           <h4 className="text-sm font-semibold text-muted-foreground">{m.recipe_review_current({}, o)}</h4>
           {current ? (
@@ -283,7 +286,7 @@ export function RecipeCorrectionReview({
         </ContentItemFrame>
         <ContentItemFrame
           as="div"
-          className="min-w-0 space-y-3 border-t border-border pt-4 lg:border-s lg:border-t-0 lg:ps-4 lg:pt-0"
+          className="min-w-0 space-y-3 border-t border-border pt-4 @2xl:border-s @2xl:border-t-0 @2xl:ps-4 @2xl:pt-0"
         >
           <h4 className="text-sm font-semibold">{m.recipe_review_statement({}, o)}</h4>
           <RecipeAssertionPreview
@@ -301,7 +304,7 @@ export function RecipeCorrectionReview({
             <p className="font-medium">
               {m.correction_references({}, o)} {index + 1} · {changeLabel[group.change]}
             </p>
-            <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+            <div className="grid min-w-0 gap-3 @2xl:grid-cols-2">
               {group.current && (
                 <div className="min-w-0 space-y-2">
                   <p className="font-medium text-muted-foreground">{m.recipe_review_current({}, o)}</p>

@@ -1,7 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { useId } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { ProgressRecordInput } from './progress-reads';
 
@@ -37,7 +37,11 @@ export function ProgressChoice({
         disabled={disabled}
         onValueChange={(next) => onValueChange(next ?? '')}
       >
-        <SelectTrigger id={id} aria-labelledby={`${id}-label`} className="w-full">
+        <SelectTrigger
+          id={id}
+          aria-labelledby={`${id}-label`}
+          className="h-auto min-h-11 w-full whitespace-normal wrap-anywhere"
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
@@ -70,12 +74,22 @@ export function ProgressCorrectionReview({
   onCancel: () => void;
   onReload: () => void;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    heading.current?.focus();
+  }, []);
   return (
     <section
-      className="space-y-4 rounded-xl border border-border bg-muted/30 p-4"
+      className="min-w-0 space-y-4 border-b pb-5 [overflow-wrap:anywhere]"
       aria-label={m.library_progress_review()}
     >
-      <h2 className="text-xl font-semibold">{m.library_progress_review()}</h2>
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        className="text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        {m.library_progress_review()}
+      </h2>
       {data.measureId !== undefined ? (
         <p className="break-all">
           {m.library_progress_unit()}: {data.measureId}
@@ -126,7 +140,7 @@ export function ProgressCorrectionReview({
           )}
         </dl>
       )}
-      <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+      <div className="flex flex-wrap gap-2 [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal">
         <Button disabled={busy} onClick={onConfirm}>
           {data.clear ? m.library_progress_confirm_clear() : m.library_progress_confirm_correction()}
         </Button>

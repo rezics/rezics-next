@@ -1,4 +1,5 @@
 import { Gamepad, Gamepad2, MonitorPlay, Smartphone, Tablet } from 'lucide-react';
+import { sampleHomeLink } from './address';
 import { DiscoveryHome, rankedDiscoveryTabs, type DiscoveryHomeData, type DiscoveryShelf } from './discovery-home';
 import { gameWorks } from './games-data';
 import { SampleCataloguePage, sampleListPage, samplePlatformWorks, type SampleCatalogue } from './sample-catalogue';
@@ -126,6 +127,13 @@ const home = {
   catalogue: catalogue.path,
   featured,
   daily: featured,
+  overview: {
+    title: catalogue.title,
+    description: catalogue.description,
+    destination: { ...allTools, label: 'Browse all tools' },
+    secondary: { path: 'tools', label: 'Browse desktop apps', search: { platform: 'desktop' } },
+    icon: MonitorPlay,
+  },
   tabs,
   categories: toolIntents.map(({ path, label }) => listShelf(path, label)),
   spotlight: {
@@ -172,7 +180,7 @@ const home = {
 function SoftwareTopics(visit: SampleVisit) {
   return (
     <div className="zone-sample-reading zone-sample-discovery">
-      <SampleHeading title={topics.title} />
+      <SampleHeading title={topics.title} back={sampleHomeLink(visit)} />
       <SampleSection title="By task">
         <SampleLinks
           label="Software tasks"

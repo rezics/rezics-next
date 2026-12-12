@@ -41,17 +41,27 @@ export const Route = createFileRoute('/zones/')({
 });
 
 function Directory() {
-  const search = Route.useSearch();
+  const { cursor, primaryLanguage } = Route.useSearch();
   const navigate = Route.useNavigate();
   return (
     <ZoneDirectoryPage
       {...Route.useLoaderData()}
-      {...search}
+      {...(cursor ? { cursor } : {})}
+      {...(primaryLanguage ? { primaryLanguage } : {})}
       onLanguageChange={(primaryLanguage) => void navigate({ search: primaryLanguage ? { primaryLanguage } : {} })}
     />
   );
 }
 
 function DirectoryError({ error, reset }: { error: unknown; reset?: () => void }) {
-  return <ZoneDirectoryError error={error} reset={reset} locale={getLocale()} {...Route.useSearch()} />;
+  const { cursor, primaryLanguage } = Route.useSearch();
+  return (
+    <ZoneDirectoryError
+      error={error}
+      reset={reset}
+      locale={getLocale()}
+      cursor={cursor}
+      {...(primaryLanguage ? { primaryLanguage } : {})}
+    />
+  );
 }

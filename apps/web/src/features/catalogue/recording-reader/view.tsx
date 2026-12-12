@@ -17,17 +17,17 @@ import { useRecordingFactSelection } from './review/selection';
 
 const actionClass = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'h-auto min-h-11 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
   'underline',
 );
 const buttonActionClass = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'h-auto min-h-11 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
   'justify-center',
 );
 const navigationActionClass = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'h-auto min-h-11 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
   'w-full justify-center sm:w-auto sm:justify-start',
 );
 
@@ -176,15 +176,15 @@ function FieldGroup({
 }) {
   if (!fields.length) return null;
   return (
-    <section className="min-w-0 space-y-4">
-      <h3 className="min-w-0 border-b border-border/70 pb-2 text-lg font-semibold leading-snug [overflow-wrap:anywhere] sm:text-xl">
+    <section className="min-w-0 space-y-2">
+      <h3 className="min-w-0 text-base font-semibold leading-snug [overflow-wrap:anywhere]">
         {fieldGroupTitle(group, locale)}
       </h3>
-      <dl className="min-w-0 space-y-6">
+      <dl className="min-w-0 divide-y divide-border border-t border-border">
         {fields.map((field) => (
           <div
             key={field.property}
-            className="grid min-w-0 gap-y-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] sm:gap-x-6"
+            className="grid min-w-0 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] sm:gap-x-6"
           >
             <dt
               lang={field.label.lang ?? undefined}
@@ -205,7 +205,7 @@ function FieldGroup({
                       data-statement={fact.id}
                       data-recording-statement={fact.id}
                       tabIndex={-1}
-                      className="min-w-0 space-y-3 rounded-sm py-3 first:pt-0 last:pb-0 focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+                      className="grid min-w-0 items-start gap-x-5 gap-y-2 rounded-sm py-3 first:pt-0 last:pb-0 focus:outline-2 focus:outline-offset-2 focus:outline-ring sm:grid-cols-[minmax(0,1fr)_fit-content(38%)]"
                     >
                       {valueContent({
                         field,
@@ -216,26 +216,24 @@ function FieldGroup({
                         ...(context ? { context } : {}),
                         link: VisitLink,
                       })}
-                      <div className="flex min-w-0 justify-start">
-                        <button
-                          type="button"
-                          className={buttonActionClass}
-                          aria-expanded={selected}
-                          aria-controls={selected ? 'recording-fact-inspection' : undefined}
-                          onClick={(event) => onInspect(fact.id, event.currentTarget)}
-                          onKeyDown={(event) => {
-                            if (selected && event.key === 'Escape') {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              onClose();
-                            }
-                          }}
-                        >
-                          {selected
-                            ? m.recording_reader_close_inspection({}, options(locale))
-                            : m.recording_reader_inspect({}, options(locale))}
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        className={cn(buttonActionClass, 'justify-self-start')}
+                        aria-expanded={selected}
+                        aria-controls={selected ? 'recording-fact-inspection' : undefined}
+                        onClick={(event) => onInspect(fact.id, event.currentTarget)}
+                        onKeyDown={(event) => {
+                          if (selected && event.key === 'Escape') {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            onClose();
+                          }
+                        }}
+                      >
+                        {selected
+                          ? m.recording_reader_close_inspection({}, options(locale))
+                          : m.recording_reader_inspect({}, options(locale))}
+                      </button>
                       {selected ? inspection : null}
                     </li>
                   );
@@ -283,7 +281,7 @@ function FactInspection({
       id="recording-fact-inspection"
       aria-labelledby="recording-fact-inspection-heading"
       tabIndex={-1}
-      className="min-w-0 space-y-4 rounded-lg border-s-4 border-s-border/70 bg-muted/20 p-4 focus:outline-2 focus:outline-offset-2 focus:outline-ring sm:p-5"
+      className="col-span-full min-w-0 space-y-4 border-s-2 border-border py-2 ps-4 focus:outline-2 focus:outline-offset-2 focus:outline-ring [overflow-wrap:anywhere]"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();
@@ -446,8 +444,8 @@ export function RecordingReader({
   };
 
   return (
-    <article data-slot="recording-reader" className="min-w-0 space-y-8">
-      <header className="min-w-0 border-b border-border/60 pb-4">
+    <article data-slot="recording-reader" className="min-w-0 space-y-5">
+      <header className="min-w-0">
         <h2
           ref={headingRef}
           tabIndex={-1}
@@ -461,7 +459,7 @@ export function RecordingReader({
         </h2>
       </header>
       {visit.state !== 'ready' || showRecovery ? (
-        <section className="min-w-0 space-y-3 rounded-lg bg-muted/20 p-4 sm:p-5">
+        <section className="min-w-0 space-y-3 border-s-2 border-border ps-4 [overflow-wrap:anywhere]">
           {visit.state !== 'ready' ? (
             <p
               role={visit.state === 'loading' || visit.state === 'empty' ? 'status' : 'alert'}
@@ -492,54 +490,32 @@ export function RecordingReader({
       ) : null}
 
       {visit.state === 'ready' && release ? (
-        <div className="min-w-0 space-y-8">
-          <FieldGroup
-            group="details"
-            fields={visit.groups.details}
-            read={read}
-            release={release}
-            locale={locale}
-            {...(context ? { context } : {})}
-            link={link}
-            {...(currentAddress ? { returnTo: currentAddress } : {})}
-            {...(selection.selectedStatement ? { selectedStatement: selection.selectedStatement } : {})}
-            onInspect={selection.inspect}
-            onClose={selection.close}
-            inspection={inspection}
-          />
-          <FieldGroup
-            group="contributions"
-            fields={visit.groups.contributions}
-            read={read}
-            release={release}
-            locale={locale}
-            {...(context ? { context } : {})}
-            link={link}
-            {...(currentAddress ? { returnTo: currentAddress } : {})}
-            {...(selection.selectedStatement ? { selectedStatement: selection.selectedStatement } : {})}
-            onInspect={selection.inspect}
-            onClose={selection.close}
-            inspection={inspection}
-          />
-          <FieldGroup
-            group="associations"
-            fields={visit.groups.associations}
-            read={read}
-            release={release}
-            locale={locale}
-            {...(context ? { context } : {})}
-            link={link}
-            {...(currentAddress ? { returnTo: currentAddress } : {})}
-            {...(selection.selectedStatement ? { selectedStatement: selection.selectedStatement } : {})}
-            onInspect={selection.inspect}
-            onClose={selection.close}
-            inspection={inspection}
-          />
+        <div className="min-w-0 space-y-5">
+          {(['details', 'contributions', 'associations'] as const).map((group) => (
+            <FieldGroup
+              key={group}
+              group={group}
+              fields={visit.groups[group]}
+              read={read}
+              release={release}
+              locale={locale}
+              {...(context ? { context } : {})}
+              link={link}
+              {...(currentAddress ? { returnTo: currentAddress } : {})}
+              {...(selection.selectedStatement ? { selectedStatement: selection.selectedStatement } : {})}
+              onInspect={selection.inspect}
+              onClose={selection.close}
+              inspection={inspection}
+            />
+          ))}
         </div>
       ) : null}
 
       {selection.selectedStatement && !selectedFact && (visit.state === 'ready' || visit.state === 'empty') ? (
-        <section aria-live="polite" className="min-w-0 space-y-3 rounded-lg bg-muted/20 p-4 sm:p-5">
+        <section
+          aria-live="polite"
+          className="min-w-0 space-y-3 border-s-2 border-border ps-4 [overflow-wrap:anywhere]"
+        >
           <p role="status" className="min-w-0 text-sm leading-relaxed [overflow-wrap:anywhere]">
             {m.recording_reader_fact_retired({}, options(locale))}
           </p>
@@ -551,7 +527,7 @@ export function RecordingReader({
 
       {incomplete.length ? (
         <section
-          className="min-w-0 space-y-3 rounded-lg bg-muted/20 p-4 sm:p-5"
+          className="min-w-0 space-y-3 border-s-2 border-border ps-4 [overflow-wrap:anywhere]"
           aria-label={m.recording_reader_associations({}, options(locale))}
         >
           <ul className="space-y-2 text-sm text-muted-foreground">

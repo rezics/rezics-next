@@ -24,6 +24,7 @@ const reader = (index: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(index).padSt
 const readFor = (subject: string, value = profile, head = 7): Extract<CurationRead, { ok: true }> => ({
   ok: true,
   reader: subject,
+  advice: { viewer: 'account', publish: 'allowed', activate: 'allowed' },
   profile: value,
   head,
   digest: profileDigest(value),
@@ -50,6 +51,10 @@ async function mountedEditors() {
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLSelectElement: window.HTMLSelectElement,
+    PointerEvent: window.PointerEvent,
+    Event: window.Event,
+    MouseEvent: window.MouseEvent,
+    KeyboardEvent: window.KeyboardEvent,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
     HTMLIFrameElement: window.HTMLIFrameElement,
     Element: window.Element,
@@ -129,11 +134,11 @@ async function mountedEditors() {
     const labels = [...region.querySelectorAll('label')].filter((node) => node.textContent === name);
     expect(labels).toHaveLength(1);
     const label = labels[0]!;
-    const field = label.control!;
+    const field = window.document.getElementById(label.htmlFor)!;
     expect(field).not.toBeNull();
     expect(region.contains(field)).toBe(true);
     expect(window.document.getElementById(label.htmlFor)).toBe(field);
-    return field as InstanceType<typeof window.HTMLSelectElement> | InstanceType<typeof window.HTMLInputElement>;
+    return field as InstanceType<typeof window.HTMLButtonElement> | InstanceType<typeof window.HTMLInputElement>;
   };
   const button = (index: number, name: string) => {
     const matches = [...panel(index).querySelectorAll('button')].filter((node) => node.textContent?.trim() === name);
@@ -141,8 +146,20 @@ async function mountedEditors() {
     return matches[0]!;
   };
   const click = (node: Parameters<typeof user.click>[0]) => act(async () => user.click(node));
-  const select = (index: number, name: string, value: string) =>
-    act(async () => user.selectOptions(control(index, name), value));
+  const options = async (index: number, name: string, choose?: string) => {
+    await click(control(index, name));
+    const items = () => [...window.document.querySelectorAll('[role="option"]')];
+    await settle(() => items().length > 0);
+    const labels = items().map((item) => item.textContent?.trim());
+    if (choose) {
+      const match = items().find((item) => item.textContent?.trim() === choose);
+      expect(match, choose).toBeDefined();
+      await click(match!);
+    } else await act(async () => user.keyboard('{Escape}'));
+    await settle(() => !items().length);
+    return labels;
+  };
+  const select = (index: number, name: string, label: string) => options(index, name, label);
   const type = (index: number, value: string) => act(async () => user.type(control(index, m.curation_key()), value));
   const settle = async (ready: () => boolean) => {
     for (let count = 0; count < 150 && !ready(); count++)
@@ -161,6 +178,7 @@ async function mountedEditors() {
     close.focus();
     await act(async () => user.keyboard('{Enter}'));
     expect(panel(index).querySelector(`section[aria-label="${m.curation_editor()}"]`)).toBeNull();
+    expect(window.document.activeElement).toBe(button(index, m.rw_editions_edit_view()));
   };
   return {
     window,
@@ -179,6 +197,7 @@ async function mountedEditors() {
     button,
     click,
     select,
+    options,
     type,
     settle,
     ids,
@@ -209,15 +228,15 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
       ),
     );
     for (const index of [0, 1]) {
-      expect(h.control(index, m.curation_template()).tagName).toBe('SELECT');
-      expect(h.control(index, m.curation_view()).tagName).toBe('SELECT');
-      expect(h.control(index, m.curation_scope()).tagName).toBe('SELECT');
+      expect(h.control(index, m.curation_template()).getAttribute('role')).toBe('combobox');
+      expect(h.control(index, m.curation_view()).getAttribute('role')).toBe('combobox');
+      expect(h.control(index, m.curation_scope()).getAttribute('role')).toBe('combobox');
       expect(h.control(index, m.curation_key()).tagName).toBe('INPUT');
-      expect(h.control(index, m.curation_template()).value).toBe(JSON.stringify({ scope: 'generic', key: null }));
-      expect(h.control(index, m.curation_view()).value).toBe('overview');
+      expect(h.control(index, m.curation_template()).textContent).toBe(m.curation_generic());
+      expect(h.control(index, m.curation_view()).textContent).toBe(m.subject_overview());
       expect(h.panel(index).textContent).toContain(m.curation_saved());
       expect(h.panel(index).querySelector('[role="alert"]')).toBeNull();
-      expect(h.button(index, `generic: ${m.curation_generic()}`).disabled).toBe(false);
+      expect(h.button(index, m.rw_editions_edit_view()).disabled).toBe(false);
     }
     const savedSummary = h.panel(0).querySelector('summary')!;
     await act(async () => h.user.tab());
@@ -232,37 +251,35 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     );
     await h.click(savedSummary);
     await act(async () => h.user.tab());
-    expect(h.window.document.activeElement).toBe(h.button(0, m.curation_publish()));
-    const generic = h.button(0, `generic: ${m.curation_generic()}`);
+    expect(h.window.document.activeElement).toBe(h.button(0, m.curation_advice_refresh()));
+    const generic = h.button(0, m.rw_editions_edit_view());
     generic.focus();
     await act(async () => h.user.keyboard('{Enter}'));
     await h.closeEditor(0);
 
-    await h.select(0, m.curation_template(), JSON.stringify({ scope: 'type', key: longType }));
-    await h.select(0, m.curation_view(), 'details');
-    expect(h.control(0, m.curation_template()).value).toBe(JSON.stringify({ scope: 'type', key: longType }));
-    expect(h.control(0, m.curation_view()).value).toBe('details');
+    await h.select(0, m.curation_template(), `${m.curation_type()}: ${longType}`);
+    await h.select(0, m.curation_view(), m.subject_details());
+    expect(h.control(0, m.curation_template()).textContent).toBe(`${m.curation_type()}: ${longType}`);
+    expect(h.control(0, m.curation_view()).textContent).toBe(m.subject_details());
     const template = h.control(0, m.curation_template());
     const description = h.window.document.getElementById(template.getAttribute('aria-describedby')!)!;
     expect(description.textContent).toBe(`${m.curation_type()}: ${longType}`);
     expect(description.closest('details')).toBeNull();
     expect(description.className).toContain('[overflow-wrap:anywhere]');
-    expect(h.control(1, m.curation_template()).value).toBe(JSON.stringify({ scope: 'generic', key: null }));
-    expect(h.control(1, m.curation_view()).value).toBe('overview');
+    expect(h.control(1, m.curation_template()).textContent).toBe(m.curation_generic());
+    expect(h.control(1, m.curation_view()).textContent).toBe(m.subject_overview());
     await h.closeEditor(0);
-    expect(h.button(0, `type: ${longType}`).className).toContain('whitespace-normal');
+    expect(h.button(0, m.rw_editions_edit_view()).className).toContain('whitespace-normal');
 
-    await h.select(1, m.curation_template(), JSON.stringify({ scope: 'route', key: longRoute }));
-    expect(h.control(1, m.curation_template()).value).toBe(JSON.stringify({ scope: 'route', key: longRoute }));
-    expect([...h.control(1, m.curation_view()).querySelectorAll('option')].map((node) => node.value)).toEqual([
-      'overview',
-    ]);
+    await h.select(1, m.curation_template(), `${m.curation_route()}: ${longRoute}`);
+    expect(h.control(1, m.curation_template()).textContent).toBe(`${m.curation_route()}: ${longRoute}`);
+    expect(await h.options(1, m.curation_view())).toEqual([m.subject_overview()]);
     await h.closeEditor(1);
-    await h.select(1, m.curation_scope(), 'route');
-    expect(h.control(1, m.curation_scope()).value).toBe('route');
+    await h.select(1, m.curation_scope(), m.curation_route());
+    expect(h.control(1, m.curation_scope()).textContent).toBe(m.curation_route());
     await h.type(1, addedRoute);
     expect(h.control(1, m.curation_key()).value).toBe(addedRoute);
-    expect(h.control(0, m.curation_scope()).value).toBe('type');
+    expect(h.control(0, m.curation_scope()).textContent).toBe(m.curation_type());
     expect(h.control(0, m.curation_key()).value).toBe('');
     const keyDescription = h.control(1, m.curation_key()).getAttribute('aria-describedby')!.split(' ').at(-1)!;
     expect(h.window.document.getElementById(keyDescription)!.textContent).toBe(addedRoute);
@@ -270,26 +287,18 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     add.focus();
     expect(h.window.document.activeElement).toBe(add);
     await act(async () => h.user.keyboard('{Enter}'));
-    expect(h.control(1, m.curation_template()).value).toBe(JSON.stringify({ scope: 'route', key: addedRoute }));
+    expect(h.control(1, m.curation_template()).textContent).toBe(`${m.curation_route()}: ${addedRoute}`);
     expect(h.control(1, m.curation_key()).value).toBe('');
-    expect([...h.control(1, m.curation_scope()).querySelectorAll('option')].map((option) => option.value)).toEqual([
-      'base',
-      'type',
-      'route',
-    ]);
-    await h.select(1, m.curation_scope(), 'base');
+    expect(await h.options(1, m.curation_scope())).toEqual([m.curation_base(), m.curation_type(), m.curation_route()]);
+    await h.select(1, m.curation_scope(), m.curation_base());
     await h.type(1, 'schema:Thing');
     await h.click(h.button(1, m.curation_add()));
-    expect(h.control(1, m.curation_template()).value).toBe(JSON.stringify({ scope: 'base', key: 'schema:Thing' }));
-    expect([...h.control(1, m.curation_template()).querySelectorAll('option')].map((option) => option.value)).toContain(
-      JSON.stringify({ scope: 'base', key: 'schema:Thing' }),
-    );
-    expect([...h.control(0, m.curation_template()).querySelectorAll('option')].map((node) => node.value)).not.toContain(
-      JSON.stringify({ scope: 'route', key: addedRoute }),
-    );
-    expect(h.control(0, m.curation_view()).value).toBe('details');
+    expect(h.control(1, m.curation_template()).textContent).toBe(`${m.curation_base()}: schema:Thing`);
+    expect(await h.options(1, m.curation_template())).toContain(`${m.curation_base()}: schema:Thing`);
+    expect(await h.options(0, m.curation_template())).not.toContain(`${m.curation_route()}: ${addedRoute}`);
+    expect(h.control(0, m.curation_view()).textContent).toBe(m.subject_details());
     await h.closeEditor(1);
-    await h.select(1, m.curation_template(), JSON.stringify({ scope: 'route', key: addedRoute }));
+    await h.select(1, m.curation_template(), `${m.curation_route()}: ${addedRoute}`);
     h.uniqueIds();
     for (const index of [0, 1])
       expect(
@@ -317,7 +326,7 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     keep.focus();
     await act(async () => h.user.keyboard(' '));
     await h.settle(() => !h.window.document.querySelector('[role="alertdialog"]'));
-    expect(h.control(1, m.curation_template()).value).toBe(JSON.stringify({ scope: 'route', key: addedRoute }));
+    expect(h.control(1, m.curation_template()).textContent).toBe(`${m.curation_route()}: ${addedRoute}`);
     h.readResults[1] = async () => ({ ok: false, reason: 'unavailable' });
     await h.click(h.button(1, m.curation_reload()));
     await h.settle(() => !!h.window.document.querySelector('[role="alertdialog"]'));
@@ -335,6 +344,9 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
       reason: 'invalid',
       errors: [{ pointer: '/generic/views/overview/root/props', code: 'invalid' }],
     });
+    await h.type(0, 'schema:Article');
+    await h.click(h.button(0, m.curation_add()));
+    await h.closeEditor(0);
     await h.click(h.button(0, m.curation_publish()));
     expect(h.panel(0).textContent).toContain(m.curation_invalid_retained());
     expect(h.button(0, m.curation_new_intent()).disabled).toBe(true);
@@ -365,7 +377,7 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
       { panel: 0, subject: reader(1), head: 7 },
       { panel: 1, subject: reader(2), head: 7 },
     ]);
-    expect(h.publishes[0]!.input.profile).toEqual(profile);
+    expect(h.publishes[0]!.input.profile.types.map(({ type }) => type)).toEqual([longType, 'schema:Article']);
     expect(h.publishes[1]!.input.profile.routes.map((item) => item.route)).toContain(addedRoute);
     expect(h.publishes[1]!.input.profile.bases.map(({ base }) => base)).toEqual(['schema:Thing']);
     expect(h.reads).toHaveLength(1);
@@ -385,7 +397,7 @@ test('retiring one editor drops its draft and late publication without disturbin
     h.readResults[0] = () => admission.promise;
     await h.show();
     const otherIds = [...h.panel(1).querySelectorAll('[id]')].map((node) => node.id);
-    await h.select(0, m.curation_scope(), 'route');
+    await h.select(0, m.curation_scope(), m.curation_route());
     await h.type(0, addedRoute);
     await h.click(h.button(0, m.curation_add()));
     await h.closeEditor(0);
@@ -394,12 +406,12 @@ test('retiring one editor drops its draft and late publication without disturbin
     expect(h.reads).toHaveLength(0);
     h.subjects[0] = reader(3);
     await h.show();
-    expect(h.panel(0).querySelector('select')).toBeNull();
+    expect(h.panel(0).querySelector('[role="combobox"]')).toBeNull();
     expect(h.panel(0).textContent).not.toContain(addedRoute);
     expect(h.reads).toEqual([{ panel: 0, reader: reader(3) }]);
     const fresh = readFor(reader(3), { ...profile, routes: [{ route: '/fresh-reader', document: empty }] }, 30);
     await act(async () => admission.resolve(fresh));
-    await h.settle(() => !!h.panel(0).querySelector('select'));
+    await h.settle(() => !!h.panel(0).querySelector('[role="combobox"]'));
     const focus = h.control(1, m.curation_template());
     focus.focus();
     const statuses = [...h.host.querySelectorAll('[role="status"]')].map((node) => node.textContent);
@@ -408,12 +420,12 @@ test('retiring one editor drops its draft and late publication without disturbin
     );
     expect(h.window.document.activeElement).toBe(focus);
     expect([...h.host.querySelectorAll('[role="status"]')].map((node) => node.textContent)).toEqual(statuses);
-    expect(h.panel(0).textContent).toContain('/fresh-reader');
+    expect(await h.options(0, m.curation_template())).toContain(`${m.curation_route()}: /fresh-reader`);
     expect(h.panel(0).textContent).not.toContain(addedRoute);
     expect(h.panel(0).textContent).not.toContain(m.presentation_editor_published());
     expect(h.panel(0).textContent).not.toContain(m.curation_unknown());
     expect(h.panel(0).textContent).toContain(m.curation_saved());
-    expect(h.control(1, m.curation_template()).value).toBe(JSON.stringify({ scope: 'generic', key: null }));
+    expect(h.control(1, m.curation_template()).textContent).toBe(m.curation_generic());
     expect([...h.panel(1).querySelectorAll('[id]')].map((node) => node.id)).toEqual(otherIds);
     expect(h.reads).toHaveLength(1);
     expect(h.publishes).toHaveLength(1);
@@ -428,7 +440,7 @@ test('removing a selected keyed template requires confirmation and explicit publ
   const { m } = h;
   try {
     await h.show();
-    const selected = JSON.stringify({ scope: 'type', key: longType });
+    const selected = `${m.curation_type()}: ${longType}`;
     await h.select(0, m.curation_template(), selected);
     await h.closeEditor(0);
     await h.click(h.button(0, m.curation_remove()));
@@ -436,7 +448,7 @@ test('removing a selected keyed template requires confirmation and explicit publ
     expect(dialog.textContent).toContain(m.curation_remove_title({ template: `${m.curation_type()}: ${longType}` }));
     await h.click([...dialog.querySelectorAll('button')].find((button) => button.textContent === m.action_cancel())!);
     await h.settle(() => !h.window.document.querySelector('[role="alertdialog"]'));
-    expect(h.control(0, m.curation_template()).value).toBe(selected);
+    expect(h.control(0, m.curation_template()).textContent).toBe(selected);
     expect(h.publishes).toEqual([]);
 
     await h.click(h.button(0, m.curation_remove()));
@@ -444,7 +456,7 @@ test('removing a selected keyed template requires confirmation and explicit publ
     dialog = h.window.document.querySelector('[role="alertdialog"]')!;
     await h.click([...dialog.querySelectorAll('button')].find((button) => button.textContent === m.curation_remove())!);
     await h.settle(() => !h.window.document.querySelector('[role="alertdialog"]'));
-    expect(h.control(0, m.curation_template()).value).toBe(JSON.stringify({ scope: 'generic', key: null }));
+    expect(h.control(0, m.curation_template()).textContent).toBe(m.curation_generic());
     expect(h.publishes).toEqual([]);
     h.publishResults[0] = async () => ({
       ok: true,
@@ -474,11 +486,10 @@ test('growing only supplied template options preserves both identities and makes
       };
       h.initial[0] = readFor(reader(1), supplied);
       await h.show();
-      const options = [...h.control(0, h.m.curation_template()).querySelectorAll('option')];
+      const options = await h.options(0, h.m.curation_template());
       expect(options).toHaveLength(count + 2);
-      expect(options.at(-1)!.value).toBe(JSON.stringify({ scope: 'route', key: `${longRoute}/${count - 1}` }));
-      expect(options.at(-1)!.textContent).toBe(`${h.m.curation_route()}: ${longRoute}/${count - 1}`);
-      expect(h.control(1, h.m.curation_template()).querySelectorAll('option')).toHaveLength(3);
+      expect(options.at(-1)).toBe(`${h.m.curation_route()}: ${longRoute}/${count - 1}`);
+      expect(await h.options(1, h.m.curation_template())).toHaveLength(3);
       expect(h.ids()).toEqual(identities);
       expect(h.reads).toEqual([]);
       expect(h.publishes).toEqual([]);
