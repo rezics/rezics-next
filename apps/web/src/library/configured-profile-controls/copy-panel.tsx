@@ -101,6 +101,12 @@ export function ConfiguredCopyPanel({
                 {copy.kindLabel ?? copy.kind ?? m.library_other()}
                 {' · '}
                 {copy.statusLabel ?? copy.status}
+                {copy.platformId ? (
+                  <>
+                    {' · '}
+                    <bdi>{copy.platformLabel ?? copy.platformId}</bdi>
+                  </>
+                ) : null}
               </span>
               <Exposure operation="copy.get">
                 <Button
