@@ -67,7 +67,7 @@ test('PNG export wakes only admitted lazy images and cancels pending reads when 
   try {
     const controller = new AbortController();
     const ready = readyToExport(root, controller.signal);
-    expect(image.loading).toBe('eager');
+    expect(image).toHaveProperty('loading', 'eager');
     expect(unrevealed.loading).toBe('lazy');
     cover.dataset.state = 'loaded';
     expect(await ready).toBe(true);
