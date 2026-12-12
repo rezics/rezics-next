@@ -5,6 +5,9 @@ import { type ContentReadDependencies, type ThreadView } from './reads.ts';
 import { type BoardQuestionStatus } from './board-question-status.ts';
 import { type PublicReplyObservation } from './board-public-replies.ts';
 import type { ContentRuntime } from './runtime.ts';
+export declare class InvalidPublicationCursorError extends TypeError {
+    constructor();
+}
 export type ContentBoardDependencies = ContentReadDependencies & Pick<ContentRuntime, 'acceptedAnswerPlaceId'> & {
     /** Trusted service configuration, independent of authentication's wall clock. */
     cursorNow: () => number;
