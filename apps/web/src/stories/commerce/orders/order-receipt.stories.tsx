@@ -9,7 +9,12 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { ReconciliationSender } from '../../../checkout/order-reconcile';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
-import { receiptStoryMoney, setMappedCheckoutStory, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
+import {
+  prepareMappedOffer,
+  receiptStoryMoney,
+  setMappedCheckoutStory,
+  setReceiptMoneyStory,
+} from '../../../kernel/fake/checkout';
 import { setEntitlementStoryMode } from '../../../kernel/fake/entitlements';
 import { AppShell } from '../../../shell/shell';
 import {
@@ -97,6 +102,7 @@ export const Failed: Story = {
 };
 export const FailedAfterReturn: Story = {
   name: 'Checkout Return with Payment Failed',
+  beforeEach: prepareMappedOffer,
   play: orderFailedReady,
   render: () => <PageStory visitor="Signed In" path={`${pagePaths['order-failed']}?checkout=success`} />,
 };
