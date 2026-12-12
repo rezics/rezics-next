@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import {
@@ -124,6 +124,31 @@ export const HomeGuideReturn: Story = {
   name: 'Configured home → guide → home',
   play: staticJourneyReady,
   render: () => <PageStory visitor="Signed Out" path={`/zones/${siteHome.zone.id}`} />,
+};
+
+export const GuideSectionReturn: Story = {
+  name: 'Jump to a guide section and return from Zone home',
+  globals: { locale: 'zh-Hant' },
+  render: () => <PageStory visitor="Signed Out" path={`/zones/${siteGuide.zone.id}/guide`} />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const label = m.rwzonespot_on_this_page();
+    const name = localizedText(siteGuide, 'crossings');
+    const index = within(await view.findByRole('navigation', { name: label }));
+    const toggle = index.getByText(label);
+    await userEvent.click(toggle);
+    const jump = await index.findByRole('link', { name });
+    await openByKeyboard('#zone-heading-crossings')(jump);
+    const heading = () => view.getByRole('heading', { level: 2, name });
+    await expect(heading()).toHaveFocus();
+    expect(toggle.closest('details')).not.toHaveAttribute('open');
+
+    await followZoneHome(canvasElement, openByKeyboard(localizedZonePath(siteHome.zone.id)));
+    await view.findByRole('heading', { level: 1, name: siteHome.zone.labels[getLocale()] });
+    expect(view.queryByRole('navigation', { name: label })).toBeNull();
+    canvasElement.ownerDocument.defaultView!.history.back();
+    await waitFor(() => expect(heading()).toHaveFocus());
+  },
 };
 
 export const ConfiguredHeaderMode: Story = {
