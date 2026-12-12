@@ -2,6 +2,7 @@ import { useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Button } from '@rezics/ui/shadcn/button';
+import { hostedBookHref } from '../books/reader/address';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import type { StudioSection } from './creator-center';
@@ -86,6 +87,20 @@ function BookRow({
           {book.threadId === null ? (
             <a className={bookActionClass} href={localizeHref(href, options)}>
               {manuscriptCopy[locale].openBook}
+            </a>
+          ) : null}
+          {book.threadId === null && opening === 'published' ? (
+            <a
+              className={bookActionClass}
+              href={`${hostedBookHref(book.catalogueId, locale)}?view=opening`}
+              target="_blank"
+              rel="noopener"
+            >
+              {m.rw_studio_read_chapter({ title: manuscriptCopy[locale].opening }, options)}
+              <span className="sr-only">
+                {' '}
+                — {label} — {m.books_catalogue_new_tab({}, options)}
+              </span>
             </a>
           ) : null}
           <a className={bookActionClass} href={localizeHref(hostedOwnerBookHref(book, page.viewer, true), options)}>
