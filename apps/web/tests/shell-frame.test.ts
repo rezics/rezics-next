@@ -40,15 +40,18 @@ async function open(path: string, options: BrowserContextOptions = {}, beforeHyd
     await page.route('**/*', (route) =>
       route.request().resourceType() === 'script' ? route.abort() : route.continue(),
     );
-  await page.goto(`${origin}${path}`, { waitUntil: 'networkidle' });
+  await page.goto(`${origin}${path}`, { waitUntil: 'load' });
   if (options.javaScriptEnabled !== false && !beforeHydration)
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
   return page;
 }
 
 afterAll(async () => {
-  await browser?.close();
-  await server?.stop();
+  try {
+    await browser?.close();
+  } finally {
+    await server?.stop();
+  }
 });
 
 async function until(check: () => Promise<boolean>, what: string): Promise<void> {
@@ -109,6 +112,14 @@ test(
         expect(await skip.count(), where).toBe(1);
         expect(await page.getByRole('banner').count(), where).toBe(1);
         expect((await page.getByRole('banner').boundingBox())?.y, where).toBe(0);
+        if (viewport === phone) {
+          const bottom = await page.locator('[data-phone-navigation]').boundingBox();
+          expect(bottom).not.toBeNull();
+          const clearance = await page
+            .getByRole('main')
+            .evaluate((main) => parseFloat(getComputedStyle(main).paddingBottom));
+          expect(clearance, where).toBeGreaterThanOrEqual(bottom!.height);
+        }
         const before = await skip.boundingBox();
         expect(
           !before ||
@@ -220,13 +231,24 @@ test(
 );
 
 test(
-  'the collapsed navigation has no accessibility violations in either theme',
+  'the rail has a visible divider and stays accessible when collapsed in both themes',
   async () => {
     const origin = await site();
     const en = await messages('en');
     const found: string[] = [];
     for (const theme of ['light', 'dark']) {
       const wide = await open('/en', { storageState: themed(origin, theme) });
+      const edge = await wide.locator('[data-slot="sidebar-gap"]').evaluate((gap) => {
+        const style = getComputedStyle(gap);
+        const sample = document.createElement('span');
+        sample.style.color = 'var(--sidebar-border)';
+        gap.append(sample);
+        const color = getComputedStyle(sample).color;
+        sample.remove();
+        return { width: parseFloat(style.borderInlineEndWidth), color: style.borderInlineEndColor, expected: color };
+      });
+      expect(edge.width, theme).toBeGreaterThan(0);
+      expect(edge.color, theme).toBe(edge.expected);
       await wide.getByRole('button', { name: en.shell_collapse_navigation!, exact: true }).click();
       await wide.getByRole('button', { name: en.shell_expand_navigation!, exact: true }).waitFor();
       await until(async () => (await navigationWidth(wide, en.shell_navigation!)) <= 96, 'the navigation collapses');
@@ -234,6 +256,42 @@ test(
       await wide.context().close();
     }
     expect(found).toEqual([]);
+  },
+  timeout,
+);
+
+test(
+  'Home preloads its Latin font and serves one copy of the base stylesheet',
+  async () => {
+    const page = await open('/en');
+    try {
+      const font = page.locator('head link[rel="preload"][as="font"]');
+      expect(await font.count()).toBe(1);
+      expect(await font.getAttribute('type')).toBe('font/woff2');
+      expect(await font.getAttribute('crossorigin')).toBe('anonymous');
+      const href = await font.evaluate((link) => (link as HTMLLinkElement).href);
+      const asset = await page.request.get(href);
+      expect(asset.ok()).toBe(true);
+      expect((await asset.body()).subarray(0, 4).toString('ascii')).toBe('wOF2');
+      const sheets = await page
+        .locator('link[rel="stylesheet"]')
+        .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
+      const css = await Promise.all(sheets.map(async (sheet) => (await page.request.get(sheet)).text()));
+      expect(css.join('\n').match(/@layer theme,\s*base,\s*components,\s*utilities\b/g)).toHaveLength(1);
+      const resources = css.flatMap((body, index) =>
+        [...body.matchAll(/url\(\s*['"]?([^'")\s]+\.woff2(?:\?[^'")\s]+)?)/g)].map(
+          ([, url]) => new URL(url!, sheets[index]).href,
+        ),
+      );
+      expect(resources).toContain(href);
+      expect(
+        await page.evaluate(async () =>
+          (await document.fonts.load('16px "Manrope Variable"', 'Home')).some((face) => face.status === 'loaded'),
+        ),
+      ).toBe(true);
+    } finally {
+      await page.context().close();
+    }
   },
   timeout,
 );

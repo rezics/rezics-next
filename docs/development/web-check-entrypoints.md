@@ -276,7 +276,6 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/shell-frame.test.ts`                         | 21, 42, 66                                              | vite-dev-preview                   |
 | `apps/web/tests/shell-menus.test.ts`                         | 17, 29, 42, 74                                          | vite-dev-preview                   |
 | `apps/web/tests/shell-navigation.test.ts`                    | 40, 140, 161, 193                                       | vite-dev-preview                   |
-| `apps/web/tests/shell-polish.test.ts`                        | 50, 71, 95                                              | vite-dev-preview                   |
 | `apps/web/tests/shell-toast.test.tsx`                        | 21, 29, 46                                              | storybook-direct                   |
 | `apps/web/tests/shell.test.ts`                               | 31, 52, 76                                              | vite-dev-preview                   |
 | `apps/web/tests/signed-in-routes.test.ts`                    | 50, 93, 101, 169, 227, 270                              | vite-dev-preview                   |
@@ -287,7 +286,6 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/storybook-deploy.test.ts`                    | 99, 110, 243, 245, 253, 254, 785                        | inspect                            |
 | `apps/web/tests/storybook-local-manifest.test.ts`            | 43, 84                                                  | storybook-direct                   |
 | `apps/web/tests/subject-labels.test.ts`                      | 41                                                      | inspect                            |
-| `apps/web/tests/subject-polish.test.ts`                      | 20, 41, 65                                              | vite-dev-preview                   |
 | `apps/web/tests/subject-reactions-phone.test.ts`             | 36                                                      | inspect                            |
 | `apps/web/tests/subject-relation-continuation.test.tsx`      | 20, 28, 44                                              | storybook-direct                   |
 | `apps/web/tests/subject-urls.test.ts`                        | 110, 151, 167                                           | vite-dev-preview                   |

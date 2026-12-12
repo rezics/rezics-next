@@ -106,6 +106,8 @@ test(
       const page = await open(`/${locale}`, { javaScriptEnabled: false });
       await page.keyboard.press('Tab');
       expect((await page.locator(':focus').textContent())?.trim()).toBe(own.shell_skip_to_content);
+      const logo = page.getByRole('banner').getByRole('link', { name: 'REZICS', exact: true });
+      expect(await logo.getAttribute('href'), locale).toBe('/' + locale);
       const navigation = page.getByRole('navigation', { name: own.shell_navigation!, exact: true });
       expect(await navigation.getByRole('link', { name: own.nav_home!, exact: true }).count(), locale).toBe(1);
       await page.context().close();

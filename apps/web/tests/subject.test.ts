@@ -255,6 +255,16 @@ test(
       let page = await open(`/${locale}/subjects/${taketori.id}`, { javaScriptEnabled: false });
       const text = await page.locator('main').innerText();
       expect(text).toContain(own.subject_value_unknown!);
+      if (locale === 'en') {
+        const rows = page.locator('main [data-slot="fact-row"]');
+        for (const name of ['Author', 'Genre']) {
+          const row = rows.filter({ has: page.getByRole('term').filter({ hasText: new RegExp('^' + name + '$') }) });
+          expect(await row.count(), name).toBe(1);
+          expect(await row.locator(':scope > dt').count()).toBe(1);
+          if (name === 'Genre') expect(await row.locator(':scope > dd').count()).toBe(2);
+        }
+      }
+
       const unlabelled = page.getByRole('link', { name: own.subject_value_unlabelled!, exact: true });
       expect(await unlabelled.getAttribute('href')).toBe(
         `/${locale}/subjects/${dangling}/${encodeURIComponent(slug(own.subject_value_unlabelled!))}`,

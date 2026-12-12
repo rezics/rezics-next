@@ -193,12 +193,6 @@
     "tests/rate-limit.test.ts": {
       "wall": 186.4945
     },
-    "tests/shell-polish.test.ts": {
-      "wall": 141.9324
-    },
-    "tests/subject-polish.test.ts": {
-      "wall": 61.1432
-    },
     "tests/threads-read.test.ts": {
       "wall": 236.3769
     },
