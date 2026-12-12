@@ -1,3 +1,4 @@
+import { accountStorage } from './save-inventory';
 import { createCloud as agent } from './agent-cloud';
 import { cloudCommands, type CloudCommand, type CloudCommands } from '../shared/cloud';
 import type { CloudContext } from './cloud-context';
@@ -42,7 +43,7 @@ function accountServices(services: Services, accountId: string, signal: AbortSig
     },
   };
   const context = { ...session, sync: createSyncQueue(session) };
-  const groups: Group[] = [agent(context), activity(context), library(context), profiles(context), saves(context), sync(context)];
+  const groups: Group[] = [accountStorage(context), agent(context), activity(context), library(context), profiles(context), saves(context), sync(context)];
   const handlers: Partial<CloudCommands> = Object.assign({}, ...groups.map((group) => group.handlers));
   return {
     signal,

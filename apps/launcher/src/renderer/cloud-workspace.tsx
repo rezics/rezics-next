@@ -1,3 +1,4 @@
+import { StorageInventory } from './save-inventory';
 import { CloudPanel as Agent } from './agent-cloud';
 import type { Instance } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -122,6 +123,7 @@ export function CloudWorkspace({
       ) : (
         <InstallationPicker games={instances} choose={choose} />
       ))}
+      {page === 'saves' && <StorageInventory api={scoped} />}
       <Panel key={perGame ? instance?.id : page} {...props} />
     </section>
   );
