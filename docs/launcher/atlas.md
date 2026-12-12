@@ -15,6 +15,9 @@ Two editions of a game can open different revisions, even when both have the sam
    Overlay. These changes apply during play and leave the map and exploration history alone.
 
 Saving, editing and forgetting work offline. Launching a game never contacts REZICS for this shortcut.
+The normal launch and the tracked handoff both prepare the Atlas destination. When tracking loses the
+process or needs a manual close confirmation, the Overlay drops the destination. The installation's
+shortcut stays available from the game page.
 Opening the browser requires a connection and leaves Launcher mode unchanged. Archiving moves the
 shortcut with the installation. Restore the same installation to get it back. Changing its Subject
 changes the gallery search only.

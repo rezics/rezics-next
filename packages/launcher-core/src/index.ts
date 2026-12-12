@@ -311,6 +311,10 @@ export function createLauncher(options: LauncherOptions): Launcher {
   let minecraftProcess: ChildProcess | undefined;
 
   function notify(value: Session | null) {
+    if (!value?.pid) {
+      sessionAtlasVersion = null;
+      if (value) value = { ...value, destinations: value.destinations.filter((link) => link.id !== 'atlas') };
+    }
     session = value;
     for (const handler of subscriptions) {
       try {

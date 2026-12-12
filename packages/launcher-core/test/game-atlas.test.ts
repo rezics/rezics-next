@@ -10,12 +10,19 @@ const reader = 'https://rezics.com/ja/atlases/02345678-abcd-4abc-9abc-0123456789
 const pinned = reader + '?revision=7&sheet=castle&at=-1&branch=Night+%26+day&marker=Gate%2F1&layers=%5B%22roads%22%5D';
 const roots: string[] = [];
 
-async function fixture() {
+async function fixture(handoff = false) {
   const temp = fileURLToPath(new URL('../../../.temp/', import.meta.url));
   await mkdir(temp, { recursive: true });
   const folder = await mkdtemp(join(temp, 'launcher-atlas-'));
   roots.push(folder);
   const dataDir = join(folder, 'profile');
+  const observer = join(folder, 'observer');
+  if (handoff)
+    await writeFile(
+      observer,
+      '#!/bin/sh\ncat >/dev/null\necho started\nwhile [ ! -f "$0.release" ]; do sleep 0.02; done\necho drained 0\n',
+      { mode: 0o700 },
+    );
   const opened: string[] = [];
   const network = mock(async () => {
     throw new Error('Unexpected online read');
@@ -23,6 +30,7 @@ async function fixture() {
   const create = () =>
     createLauncher({
       dataDir,
+      ...(handoff && { gameObserver: observer }),
       webUrl: 'https://rezics.com',
       catalogUrl: 'https://api.rezics.com',
       locale: 'zh-TW',
@@ -38,12 +46,34 @@ async function fixture() {
     await writeFile(executable, '#!/bin/sh\nexec sleep 20\n', { mode: 0o700 });
     return launcher.importInstance({ name, executable, kind: 'visual-novel', subjectId });
   }
-  return { launcher, create, install, opened, network, dataDir };
+  return { launcher, create, install, opened, network, dataDir, observer };
 }
 
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((folder) => rm(folder, { recursive: true, force: true })));
 });
+
+test.skipIf(process.platform === 'win32')(
+  'a tracked session gets the same Atlas while the game job is active',
+  async () => {
+    const { launcher, install, observer, opened } = await fixture(true);
+    const { id } = await install('tracked');
+    const saved = await launcher.setGameAtlas(id, null, pinned);
+    const session = await launcher.launch(id, 'handoff');
+    try {
+      expect(session.lifetime).toBe('job');
+      expect(session.destinations.some((item) => item.id === 'atlas')).toBe(true);
+      await launcher.openDestination(session.sessionId, 'atlas');
+      await launcher.setGameAtlas(id, saved.version, null);
+      await expect(launcher.openDestination(session.sessionId, 'atlas')).rejects.toThrow('no longer available');
+    } finally {
+      await writeFile(observer + '.release', '');
+      await launcher.waitForGameWork();
+    }
+    expect(opened).toEqual([pinned]);
+    expect(await launcher.currentSession()).toBeNull();
+  },
+);
 
 test('one installation keeps its exact view across restart, Subject unlink and archiving', async () => {
   const { launcher, create, install, opened, network } = await fixture();
