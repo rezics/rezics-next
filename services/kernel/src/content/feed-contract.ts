@@ -142,13 +142,15 @@ function reactionAdvice() {
   );
 }
 /** Feed-local only: Semantic summaries and public Search caches carry no viewer slot. */
-const subjectReactionKinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
+const subjectReactionKinds = REACTION_KINDS;
 export type FeedSubjectReactionKind = (typeof subjectReactionKinds)[number];
 export const FeedSubjectReactionKindSchema = t.Unsafe<FeedSubjectReactionKind>(
   t.Union(subjectReactionKinds.map((kind) => t.Literal(kind))),
 );
 const subjectReactionCounts = t.Object(
   {
+    upvote: t.Optional(t.Integer({ minimum: 1 })),
+    downvote: t.Optional(t.Integer({ minimum: 1 })),
     like: t.Optional(t.Integer({ minimum: 1 })),
     love: t.Optional(t.Integer({ minimum: 1 })),
     laugh: t.Optional(t.Integer({ minimum: 1 })),

@@ -210,9 +210,9 @@ test('mounted Subject reactions refuse new sets and retain reads and clears of e
   expect(missingKey.response.status).toBe(400);
   expect(missingKey.value?.code).toBe('invalid_request');
   for (const kind of ['upvote', 'downvote']) {
-    const refused = await call('PUT', path, { bearer, body: { kind }, key: `subject-${kind}` });
-    expect(refused.response.status).toBe(400);
-    expect(refused.value?.code).toBe('invalid_request');
+    const vote = await call('PUT', path, { bearer, body: { kind }, key: `subject-${kind}` });
+    expect(vote.response.status).toBe(200);
+    expect((await call('GET', path, { bearer })).value).toEqual({ kind });
   }
 
   const cleared = await call('DELETE', path, { bearer, key: 'subject-clear' });

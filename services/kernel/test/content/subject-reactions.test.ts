@@ -90,26 +90,16 @@ test('a person sets, changes and clears one reaction on a subject, and counts an
   expect((await counts(targetId)).counts).toEqual([]);
 });
 
-test('subject reactions accept the five emoji kinds and reject score reactions with the invalid-kind error', async () => {
+test('subject reactions store votes and retained emoji kinds in the same slot', async () => {
   const targetId = await subject('Reaction kinds');
   const actor = await f.verified();
-  for (const kind of ['like', 'love', 'laugh', 'insightful', 'sad'] as const) {
+  for (const kind of ['like', 'love', 'laugh', 'insightful', 'sad', 'upvote', 'downvote'] as const) {
     await commands.setReaction(
       { clock: () => new Date(), pool: f.db.pool, access: f.access },
       actor,
       { targetKind: 'subject', targetId, kind },
       request(),
     );
-  }
-  for (const kind of ['upvote', 'downvote'] as const) {
-    await expect(
-      commands.setReaction(
-        { clock: () => new Date(), pool: f.db.pool, access: f.access },
-        actor,
-        { targetKind: 'subject', targetId, kind },
-        request(),
-      ),
-    ).rejects.toThrow('Invalid reaction kind');
   }
 });
 

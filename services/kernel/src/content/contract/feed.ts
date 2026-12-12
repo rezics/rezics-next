@@ -65,7 +65,7 @@ export type FeedKey<Owner extends string = string, Kind extends string = string>
   id: string;
 }>;
 
-export type FeedSubjectReactionKind = 'like' | 'love' | 'laugh' | 'insightful' | 'sad';
+export type FeedSubjectReactionKind = FeedReactionKind;
 export type FeedSubjectReactions = {
   target: { targetKind: 'subject'; targetId: string };
   counts:
@@ -464,11 +464,7 @@ export type FeedCursorPort = Readonly<{
 
 export type FeedRealmPort = Readonly<{
   open(actor: FeedActor, realmId: string, deadline: number): Promise<FeedRealmSession>;
-  openPopulation(
-    actor: FeedActor,
-    realm: FeedRealmSession,
-    deadline: number,
-  ): Promise<FeedRealmSession | undefined>;
+  openPopulation(actor: FeedActor, realm: FeedRealmSession, deadline: number): Promise<FeedRealmSession | undefined>;
 }>;
 
 export type FeedQuestionPort = Readonly<{

@@ -15,7 +15,7 @@ import { observeSql } from './support/sql-observer.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 
-test('selected native Subject projections distinguish coverage, five kinds, clear and private viewer slots', async () => {
+test('selected native Subject projections distinguish coverage, votes, historical kinds, clear and private viewer slots', async () => {
   const world = await createReactionRelayBase();
   let effects: Awaited<ReturnType<typeof world.startEffects>> | undefined;
   try {
@@ -53,7 +53,7 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
         target: { targetKind: 'subject', targetId: id },
         counts: { state: 'unavailable' },
         viewer: { state: 'available', kind: null },
-        action: 'denied',
+        action: 'allowed',
       },
     });
     effects = await world.startEffects();
@@ -68,13 +68,13 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
       const delivery = await capture.read();
       await effects!.waitForEffect(delivery.envelope, delivery.eventSeq);
     };
-    for (const kind of ['like', 'love', 'laugh', 'insightful', 'sad']) {
+    for (const kind of ['like', 'love', 'laugh', 'insightful', 'sad', 'upvote', 'downvote']) {
       await write(kind);
       expect(await read()).toMatchObject({
         subjectReactions: {
           counts: { state: 'available', values: { [kind]: 1 } },
           viewer: { state: 'available', kind },
-          action: 'denied',
+          action: 'allowed',
         },
       });
     }
@@ -97,7 +97,7 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
       subjectReactions: {
         counts: { state: 'available', values: {}, asOf: { epoch: expect.any(Number), position: expect.any(String) } },
         viewer: { state: 'available', kind: null },
-        action: 'denied',
+        action: 'allowed',
       },
     });
 
@@ -108,7 +108,7 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
       expect(projected).toHaveLength(2);
       for (const item of projected) {
         const projection = 'subjectReactions' in item.summary ? item.summary.subjectReactions : undefined;
-        expect(projection?.action).toBe('denied');
+        expect(projection?.action).toBe('sign_in');
         expect(projection).not.toHaveProperty('viewer');
         expect(projection?.counts).toEqual({ state: 'available', values: {}, asOf: expect.any(Object) });
       }

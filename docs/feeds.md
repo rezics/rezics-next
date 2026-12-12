@@ -455,12 +455,13 @@ frontier on dependency failure. It does not replace `projectFeedReactions` or it
 Only the three feed-local Semantic summary variants admit optional `subjectReactions: FeedSubjectReactions`.
 Semantic's `SubjectSummarySchema` and shared public summaries remain unchanged. `target` uses the native
 `{targetKind:'subject',targetId}` operand. `counts` is `{state:'available',values,asOf}` or `{state:'unavailable'}`;
-`values` admits only positive like/love/laugh/insightful/sad counts. A covered zero is an available empty map.
+`values` admits positive vote and retained reaction counts. A covered zero is an available empty map.
 `asOf` uses the native target's oldest count-row watermark and admits null without claiming source convergence.
 Missing aggregate coverage carries no values or watermark. A successful authenticated `viewer` is
 `{state:'available',kind:<native kind or null>}`; unavailable slots use `{state:'unavailable'}`. Anonymous reads omit
-`viewer` entirely. The mounted product marks `action: 'denied'` for every Subject while new non-vote reactions are
-paused. Existing counts, viewer slots and authorized clears retain their native meaning.
+`viewer` entirely. Guests receive `sign_in`. Members need a current viewer slot and the Global Context
+`reaction:set` grant to set or clear a vote. A first vote can be cast before aggregate coverage exists.
+The score remains unknown until totals arrive. Subject ratings remain independent.
 
 Decision: an exact selected Subject ID that redirects, changes type or loses readability is withheld without refill;
 its reaction slot is never rebound to a survivor card.

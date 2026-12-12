@@ -142,9 +142,18 @@ const reportReason = t.Union([
   t.Literal('other'),
 ]);
 const reportCreationTarget = t.Object(
-    { ...reportTarget.properties, kind: t.Union([t.Literal('thread'), t.Literal('post'), t.Literal('subject'), t.Literal('realm'), t.Literal('account')]) },
-    closed,
-  );
+  {
+    ...reportTarget.properties,
+    kind: t.Union([
+      t.Literal('thread'),
+      t.Literal('post'),
+      t.Literal('subject'),
+      t.Literal('realm'),
+      t.Literal('account'),
+    ]),
+  },
+  closed,
+);
 const reportInput = {
   target: reportTarget,
   revisionId: t.Optional(ContentIdSchema),
@@ -326,7 +335,7 @@ function reactionKind() {
     t.Unsafe<ViewerReactionKind>(t.Union(REACTION_KINDS.map((kind) => t.Literal(kind)))),
   );
 }
-const subjectReactionKinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
+const subjectReactionKinds = REACTION_KINDS;
 const subjectReactionKind = t.Unsafe<(typeof subjectReactionKinds)[number]>(
   t.Union(subjectReactionKinds.map((kind) => t.Literal(kind))),
 );

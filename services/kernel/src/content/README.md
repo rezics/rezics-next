@@ -2865,11 +2865,11 @@ with a continuation. The next request starts after the last examined key and pre
 ## Reactions
 
 People have one reaction slot per thread, post or subject. The mounted product accepts new upvotes and downvotes on
-threads and posts. Other mounted set requests return forbidden. Current reads and authorized clears can still handle
+threads, posts and Subjects. Other mounted set requests return forbidden. Current reads and authorized clears can still handle
 historical reactions; Subject likes and loves still supply Library Liked. Subject rating is a separate operation.
 
 The retained Content slot implementation understands upvote, downvote, like, love, laugh, insightful and sad.
-A Subject slot accepts the five non-vote kinds. The internal Subject operation requires an admitted actor with
+The internal Subject operation requires an admitted actor with
 `reaction:set` on the Global Context (route 0),
 then require the subject to be readable at the same authorization time as a subject read. After semantic setup,
 `setupContent` installs this standing grant for every active account. Its independent `content.setup` installation
