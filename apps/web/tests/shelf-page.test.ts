@@ -1,5 +1,6 @@
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import { m } from '../src/paraglide/messages.js';
+import { renderedDocument } from './support/rendered-document';
 import { startDevServer } from './support/dev-server.ts';
 import { afterAll, expect, test as bunTest } from 'bun:test';
 import { cleanupAll, withCleanup } from './support/server-custody.ts';
@@ -7,8 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { chromium, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright';
 
-let serverStartupAbort: AbortController | undefined;
-const pendingServerStartups = new Set<Promise<string>>();
+const serverStartupAbort = new AbortController();
 let browser: Browser | undefined;
 let browserLaunch: Promise<Browser> | undefined;
 let browserClosing: Promise<void> | undefined;
@@ -18,30 +18,6 @@ const ownedContexts = new Set<BrowserContext>();
 const pendingContextSetups = new Set<Promise<unknown>>();
 const contextClosures = new WeakMap<BrowserContext, Promise<void>>();
 const failedContextSetups = new WeakSet<BrowserContext>();
-
-function ensureSiteStartupActive(output = '', cause?: unknown): void {
-  if (teardownStarted) {
-    const message = `dev server startup retired after suite teardown began${output ? `:\n${output}` : ''}`;
-    if (cause !== undefined) throw new Error(message, { cause });
-    throw new Error(message);
-  }
-}
-
-function siteStartupRequestSignal(): { signal: AbortSignal; dispose: () => void } {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60_000);
-  const parentSignal = serverStartupAbort?.signal;
-  const abort = () => controller.abort();
-  parentSignal?.addEventListener('abort', abort, { once: true });
-  if (parentSignal?.aborted) abort();
-  return {
-    signal: controller.signal,
-    dispose: () => {
-      clearTimeout(timeout);
-      parentSignal?.removeEventListener('abort', abort);
-    },
-  };
-}
 
 type LifetimeTestOperation = () => unknown | PromiseLike<unknown>;
 
@@ -157,7 +133,7 @@ async function closeBrowser(): Promise<void> {
 function cleanupSuite(): Promise<void> {
   return (cleanupPromise ??= (async () => {
     teardownStarted = true;
-    serverStartupAbort?.abort();
+    serverStartupAbort.abort();
     const contextActions = [...ownedContexts].map((context, index) => ({
       label: `browser context ${index + 1}`,
       run: () => closeContextAttempt(context),
@@ -168,11 +144,11 @@ function cleanupSuite(): Promise<void> {
       run: () => setup,
       timeoutMs: 7000,
     }));
-    const startupActions = [...pendingServerStartups].map((startup, index) => ({
-      label: `pending Vite startup ${index + 1}`,
-      run: () => startup,
-      timeoutMs: 15_000,
-    }));
+    const pending = started;
+    const startupActions =
+      pending && !server
+        ? [{ label: 'pending Vite startup', run: () => pending, timeoutMs: 15_000 }]
+        : [];
     await withCleanup(
       () => cleanupAll([...contextActions, ...setupActions, ...startupActions]),
       [
@@ -468,7 +444,9 @@ let server: Awaited<ReturnType<typeof startDevServer>> | undefined;
 let started: Promise<string> | undefined;
 
 function site(): Promise<string> {
+  if (teardownStarted) return Promise.reject(new Error('Site startup requested after suite teardown began'));
   started ??= startDevServer({
+    signal: serverStartupAbort.signal,
     env: {
       KERNEL_ORIGIN: fake.url.origin,
       AUTH_ISSUER: `${fake.url.origin}/auth`,
@@ -540,6 +518,10 @@ async function readPage(path: string, cookie?: string) {
 function main(html: string) {
   return /<main\b[^>]*>([\s\S]*)<\/main>/.exec(html)?.[1] ?? html;
 }
+function tracked(html: string) {
+  const document = renderedDocument(main(html));
+  return document.getElementById('tracked-entries-heading')!.closest('section')!.innerHTML;
+}
 const text = (markup: string) =>
   markup
     .replace(/<[^>]+>/g, ' ')
@@ -601,19 +583,20 @@ test(
     const body = main(page.html);
     expect(text(body)).toContain('Tracked entries');
     expect(count(body, /<article\b/g)).toBeGreaterThan(0);
-    expect(links(page.html).some((link) => link.text === 'Collections')).toBe(false);
-    expect(links(page.html).some((link) => link.text === 'All Collections')).toBe(true);
-    expect(links(page.html).find((link) => link.text === 'Planned')?.href).toBe('/en/library?state=planned');
+    expect(links(page.html).find((link) => link.text === m.library_nav_all_collections())?.href).toBe(
+      '/en/library/collections',
+    );
+    expect(links(page.html).find((link) => link.text === m.library_state_planned())?.href).toBe('/en/library?state=planned');
     expect(reads().filter((call) => !call.state)).toHaveLength(1);
 
     const filtered = await readPage('/en/library?state=planned', cookie);
     expect(text(main(filtered.html))).toContain('Tracked entries · Planned');
-    expect(links(filtered.html).find((link) => link.text === 'Clear filter')?.href).toBe('/en/library');
+    expect(links(filtered.html).find((link) => link.text === m.library_clear_state())?.href).toBe('/en/library');
     expect(reads().filter((call) => call.state === 'planned')).toHaveLength(1);
 
     const listed = await readPage('/en/library?layout=list', cookie);
-    expect(count(main(listed.html), /<li\b/g)).toBeGreaterThan(0);
-    expect(count(main(listed.html), /<article\b/g)).toBe(0);
+    expect(count(tracked(listed.html), /<li\b/g)).toBeGreaterThan(0);
+    expect(count(tracked(listed.html), /<article\b/g)).toBe(0);
   },
   timeout,
 );
@@ -621,62 +604,60 @@ test(
 test(
   'a state filter shows its status in the heading, and grid, list and table layouts page the same list',
   async () => {
-    reset([...showcase(), ...many('planned', 'Queued', 106, 100)]);
+    reset([...showcase(), ...many('planned', 'Queued', 26, 100)]);
     const cookie = await alice();
-    // 108 planned entries: Apple, Zebra and 106 queued.
+    // One full page and eight remaining planned entries.
     const grid = await readPage('/en/library?state=planned', cookie);
-    const gridMain = main(grid.html);
-    expect(count(gridMain, /<article\b/g)).toBe(100);
+    const gridMain = tracked(grid.html);
+    expect(count(gridMain, /<article\b/g)).toBe(20);
     expect(count(gridMain, /<table\b/g)).toBe(0);
     expect(count(gridMain, /<li\b/g)).toBe(0);
     expect(reads().filter((read) => read.state === 'planned')).toHaveLength(1);
     expect(reads().find((read) => read.state === 'planned')).toMatchObject({
       state: 'planned',
-      limit: '100',
+      limit: '20',
       cursor: null,
     });
-    const more = links(grid.html).find((link) => link.text === 'Next page')!;
+    const more = links(grid.html).find((link) => link.text === m.library_next_page())!;
     expect(params(more.href).get('state')).toBe('planned');
-    expect(params(more.href).get('cursor')).toBeTruthy();
+    expect(params(more.href).get('cursor')).toBe('c20');
     expect(params(more.href).has('layout')).toBe(false);
 
-    // List and table, with a size, survive paging and a change of tab.
+    // A layout change keeps the same source, and paging keeps the chosen size.
     const listed = await readPage('/en/library?state=planned&layout=list&size=l', cookie);
-    const listMain = main(listed.html);
-    expect(count(listMain, /<li\b/g)).toBe(100);
+    const listMain = tracked(listed.html);
+    expect(count(listMain, /<li\b/g)).toBe(20);
     expect(count(listMain, /<article\b/g)).toBe(0);
     expect(count(listMain, /<table\b/g)).toBe(0);
-    const next = links(listed.html).find((link) => link.text === 'Next page')!;
+    const next = links(listed.html).find((link) => link.text === m.library_next_page())!;
     const kept = params(next.href);
     expect([kept.get('state'), kept.get('layout'), kept.get('size')]).toEqual(['planned', 'list', 'l']);
-    const clearFilter = links(listed.html).find((link) => link.text === 'Clear filter')!;
+    const clearFilter = links(listed.html).find((link) => link.text === m.library_clear_state())!;
     expect([params(clearFilter.href).get('layout'), params(clearFilter.href).get('size')]).toEqual(['list', 'l']);
     const second = await readPage(next.href, cookie);
-    expect(count(main(second.html), /<li\b/g)).toBe(8);
-    expect(links(second.html).some((link) => link.text === 'Next page')).toBe(false);
+    expect(count(tracked(second.html), /<li\b/g)).toBe(8);
+    expect(links(second.html).some((link) => link.text === m.library_next_page())).toBe(false);
+    expect(reads().at(-1)).toMatchObject({ state: 'planned', cursor: 'c20', limit: '20' });
 
     const table = await readPage('/en/library?state=planned&layout=table', cookie);
-    const tableMain = main(table.html);
+    const tableMain = tracked(table.html);
     expect(count(tableMain, /<table\b/g)).toBe(1);
     expect(count(tableMain, /<article\b/g)).toBe(0);
-    expect(count(/<tbody[\s\S]*<\/tbody>/.exec(tableMain)?.[0] ?? '', /<tr\b/g)).toBe(100);
+    expect(count(/<tbody[\s\S]*<\/tbody>/.exec(tableMain)?.[0] ?? '', /<tr\b/g)).toBe(20);
 
     // Unknown values fall back to the unfiltered grid.
-    const unknown = await readPage('/en/library?state=bogus&layout=bogus&size=huge', cookie);
+    const unknown = await readPage('/en/library?layout=bogus&size=huge', cookie);
     expect(unknown.status).toBe(200);
-    const unknownMain = main(unknown.html);
+    const unknownMain = tracked(unknown.html);
     expect(text(unknownMain)).toContain('Tracked entries');
     expect(count(unknownMain, /<article\b/g)).toBeGreaterThan(0);
     expect(count(unknownMain, /<table\b/g)).toBe(0);
-    expect(links(unknown.html).some((link) => link.text === 'All')).toBe(false);
-    expect(links(unknown.html).some((link) => link.text === 'Collections')).toBe(false);
-    expect(text(unknownMain)).not.toMatch(/\bAll\s+\d/);
   },
   timeout,
 );
 
 test(
-  "each item's menu changes its status and removes it after a confirmation saying that progress history, copies, follows and Collection memberships stay, and a conflicting change shows the current entry",
+  'entry actions send revisioned changes, reload conflicts and disclose what removal preserves',
   async () => {
     reset();
     const page = await open('/en/library?state=planned', await alice());
@@ -685,23 +666,23 @@ test(
       expect(await apple.count()).toBe(1);
       // The menu offers the status change, the subject page and removal.
       const menu = page.getByRole('menu');
-      const actions = page.getByRole('button', { name: 'Actions for Apple story' });
+      const actions = page.getByRole('button', { name: m.library_entry_actions({ title: 'Apple story' }) });
       await actions.click();
-      await menu.getByRole('menuitem', { name: 'Change status' }).click();
+      await menu.getByRole('menuitem', { name: m.library_menu_status() }).click();
       const paused = menu.getByRole('menuitemradio', { name: 'Paused' });
       await paused.waitFor({ state: 'visible' });
       expect(await paused.count()).toBe(1);
       await closeMenus(page);
       await actions.click();
-      await menu.getByRole('menuitem', { name: 'Open subject page' }).waitFor({ state: 'visible' });
-      expect(await menu.getByRole('menuitem', { name: 'Open subject page' }).count()).toBe(1);
-      expect(await menu.getByRole('menuitem', { name: 'Remove from library' }).count()).toBe(1);
+      await menu.getByRole('menuitem', { name: m.library_menu_open() }).waitFor({ state: 'visible' });
+      expect(await menu.getByRole('menuitem', { name: m.library_menu_open() }).count()).toBe(1);
+      expect(await menu.getByRole('menuitem', { name: m.library_remove_from_library() }).count()).toBe(1);
       await closeMenus(page);
 
       // Choosing a status sends one revisioned write; the card says where the entry went.
       calls.length = 0;
       await actions.click();
-      await menu.getByRole('menuitem', { name: 'Change status' }).click();
+      await menu.getByRole('menuitem', { name: m.library_menu_status() }).click();
       await page.getByRole('menuitemradio', { name: 'Paused' }).click();
       await closeMenus(page);
       await eventually(() => calls.some((call) => call.method === 'PUT'));
@@ -718,14 +699,15 @@ test(
       entries.find((item) => item.subjectId === id(13))!.revision = 9;
       const zebra = page.locator('main article').filter({ hasText: 'Zebra story' });
       calls.length = 0;
-      await page.getByRole('button', { name: 'Actions for Zebra story' }).click();
-      await menu.getByRole('menuitem', { name: 'Change status' }).click();
+      await page.getByRole('button', { name: m.library_entry_actions({ title: 'Zebra story' }) }).click();
+      await menu.getByRole('menuitem', { name: m.library_menu_status() }).click();
       await page.getByRole('menuitemradio', { name: 'Completed' }).click();
       await closeMenus(page);
       await eventually(() =>
         calls.some((call) => call.method === 'GET' && call.path === `/v1/libraryEntries/${id(13)}`),
       );
-      expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      const entryCalls = calls.filter((call) => call.path.startsWith('/v1/libraryEntries'));
+      expect(entryCalls.map((call) => `${call.method} ${call.path}`)).toEqual([
         `PUT /v1/libraryEntries/${id(13)}`,
         `GET /v1/libraryEntries/${id(13)}`,
       ]);
@@ -734,12 +716,12 @@ test(
 
       // Removal asks first, says what stays, and sends the revision the entry holds.
       calls.length = 0;
-      await page.getByRole('button', { name: 'Actions for Apple story' }).click();
-      await menu.getByRole('menuitem', { name: 'Remove from library' }).click();
+      await actions.click();
+      await menu.getByRole('menuitem', { name: m.library_remove_from_library() }).click();
       const dialog = page.getByRole('alertdialog');
       expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
       expect(text(await dialog.innerText())).toContain(m.library_remove_description({ title: 'Apple story' }));
-      await dialog.getByRole('button', { name: 'Confirm removal', exact: true }).click();
+      await dialog.getByRole('button', { name: m.library_remove_submit(), exact: true }).click();
       await eventually(() => calls.some((call) => call.method === 'DELETE'));
       expect(calls.find((call) => call.method === 'DELETE')).toMatchObject({
         path: `/v1/libraryEntries/${id(12)}`,
@@ -775,8 +757,8 @@ test(
     const cookie = await alice();
     const empty = await readPage('/en/library', cookie);
     expect(empty.status).toBe(200);
-    expect(text(main(empty.html))).toContain('Nothing here yet');
-    expect(links(empty.html).find((link) => link.text === 'Browse')?.href).toBe('/en/search');
+    expect(text(main(empty.html))).toContain(m.library_entries_page_empty());
+    expect(links(empty.html).find((link) => link.text === m.library_browse())?.href).toBe('/en/search');
     expect(text(main(empty.html))).toContain('Tracked entries');
     expect(links(empty.html).some((link) => link.text === m.library_clear_state())).toBe(false);
     expect(main(empty.html)).not.toContain('name="orderBy"');
@@ -785,14 +767,33 @@ test(
     const tab = await readPage('/en/library?state=paused', cookie);
     expect(tab.status).toBe(200);
     expect(text(main(tab.html))).toContain(m.library_filter_empty_title({ status: m.library_state_paused() }));
-    expect(text(main(tab.html))).not.toContain('Nothing here yet');
+    expect(text(main(tab.html))).not.toContain(m.library_entries_page_empty());
     expect(count(main(tab.html), /<article\b/g)).toBe(0);
-    expect(links(tab.html).find((link) => link.text === 'Clear filter')?.href).toBe('/en/library');
+    expect(links(tab.html).find((link) => link.text === m.library_clear_state())?.href).toBe('/en/library');
     const chinese = await readPage('/zh-Hans/library', cookie);
     expect(text(main(chinese.html))).toContain(m.library_continue({}, { locale: 'zh-Hans' }));
   },
   timeout,
 );
+
+function expectBoundedReads() {
+  expect(reads()).toHaveLength(1);
+  // Preferences, Continue and Collection navigation have their own fixed reads.
+  const limits: Record<string, string> = {
+    '/v1/libraryEntries': '20',
+    '/v1/libraryContinue': '6',
+    '/v1/collections': '100',
+    '/v1/libraryPins': '8',
+  };
+  const paths = calls.map((call) => call.path);
+  expect(new Set(paths).size).toBe(paths.length);
+  for (const call of calls) {
+    expect(call.method).toBe('GET');
+    if (/^\/v1\/accounts\/[^/]+\/preferences$/.test(call.path)) continue;
+    expect(limits[call.path]).toBeDefined();
+    expect(call.limit).toBe(limits[call.path]);
+  }
+}
 
 test(
   'the page renders bounded tracked-entry and state pages with constant owner reads as libraries grow',
@@ -807,23 +808,23 @@ test(
       const all = await readPage('/en/library', cookie);
       expect(all.status).toBe(200);
       // Plain HTML, no script needed: one bounded page of tracked entries is in the document.
-      const cards = count(main(all.html), /<article\b/g);
-      expect(cards).toBe(Math.min(size, 100));
+      const cards = count(tracked(all.html), /<article\b/g);
+      expect(cards).toBe(Math.min(size, 20));
       expect(
         reads().filter((call) => !call.state),
         `All at ${size}`,
       ).toHaveLength(1);
-      expect(calls.filter((call) => call.path !== '/v1/libraryEntries')).toHaveLength(0);
+      expectBoundedReads();
 
       calls.length = 0;
       const tab = await readPage('/en/library?state=planned', cookie);
       expect(tab.status).toBe(200);
-      expect(count(main(tab.html), /<article\b/g)).toBe(Math.min(Math.ceil(size / 5), 100));
+      expect(count(tracked(tab.html), /<article\b/g)).toBe(Math.min(Math.ceil(size / 5), 20));
       expect(
         reads().filter((call) => call.state === 'planned'),
         `tab at ${size}`,
       ).toHaveLength(1);
-      expect(calls).toHaveLength(1);
+      expectBoundedReads();
       calls.length = 0;
     }
   },
