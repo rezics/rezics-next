@@ -247,11 +247,9 @@ export default {
       const { x, y, width } = (await more.boundingBox())!;
       await page.mouse.click(x + width / 2, y - 6);
       await held(page);
-      await page
-        .locator('[data-slot="view-tabs"]')
-        .getByRole('link', { name: /^Overview/ })
-        .click();
+      await page.locator('[data-slot="subject-header"] #subject-heading a').click();
       await page.waitForFunction(() => !document.querySelector('[data-slot="relation-stream"]'));
+      await page.locator('[data-slot="subject-other-views"] > summary').click();
       await page
         .locator('[data-slot="view-tabs"]')
         .getByRole('link', { name: /^Relations/ })

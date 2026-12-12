@@ -183,7 +183,8 @@ export const Series: Story = {
     credits.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(activeTab('credits')).toHaveAttribute('aria-current', 'page'));
-    const overview = activeTab('overview')!;
+    const overview = canvasElement.querySelector<HTMLAnchorElement>('[data-slot="subject-header"] #subject-heading a')!;
+    await expect(overview.href).toBe(activeTab('overview')!.href);
     overview.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(activeTab('overview')).toHaveAttribute('aria-current', 'page'));
@@ -259,7 +260,7 @@ export const FilmInteractions: Story = {
       ),
     );
     await userEvent.click(
-      canvasElement.querySelector<HTMLAnchorElement>('[data-slot="view-tabs"] [data-view="overview"]')!,
+      canvasElement.querySelector<HTMLAnchorElement>('[data-slot="subject-header"] #subject-heading a')!,
     );
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-slot="view-tabs"] [data-view="overview"]')).toHaveAttribute(
