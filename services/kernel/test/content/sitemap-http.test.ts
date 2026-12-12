@@ -1,64 +1,41 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { fromPlainText } from '@rezics/document';
 import { createAccess } from '../../src/access/index.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
-import { runCommand } from '../../src/command/command.ts';
 import { applyBoardCandidate } from '../../src/content/board-projection.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
 import { actionCatalogue, SESSION_HEADER } from '../../src/http/request.ts';
-import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { newId, partitionOf } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 import { decodeListCursor } from '../../src/tokens/list-cursor.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
-import { SUBJECT_THREAD_EVENT_FIELDS } from '../support/subject-thread-event.ts';
+import { recordDiscussionPost, replayDiscussionEvents, seedDiscussionPlace } from './support/discussion-place-seed.ts';
+import type { NativeDiscussionPlace } from './support/native-board-host.ts';
 
 const routeKey = new Uint8Array(32).fill(7);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(8)]]) };
-const boardRoute = 0x4321;
+const placeRoute = 0x4321;
 const threadRoute = 0x1234;
-const accountId = newId(0x2468);
-const baseTime = Date.parse('2026-10-20T00:00:00.000Z');
+const now = Date.now();
+const path = '/v1/sitemap/threads';
+const binding = { route: `GET ${path}`, viewer: null, query: {} };
+let clock = Date.parse('2026-10-20T00:00:00.000Z');
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
 let fixture: Awaited<ReturnType<typeof standingFixture>>;
 let app: ReturnType<typeof createKernel>;
 let memberApp: ReturnType<typeof createKernel>;
 let bearer: string;
-let clock = 0;
-const now = Date.now();
-
-type Feed = 'boards' | 'threads';
-type Item = { id: string; title?: string | null; lastModified: string };
-type Fixture = {
-  publicBoard: string;
-  publicThreads: string[];
-  globalBoard: string;
-  globalThreads: string[];
-  hidden: string[];
-  hiddenBoards: string[];
-  thinBoards: string[];
-};
+let empty: Awaited<ReturnType<typeof get>>;
+let populated: Awaited<ReturnType<typeof populate>>;
 
 beforeAll(async () => {
   db = await openGrowthDatabase();
-  fixture = await standingFixture();
+  fixture = await standingFixture(['realm:read'], db.pool);
   await fixture.reset();
-  const authenticate = fixture.access.authenticate;
-  const issued: string[] = [];
-  fixture.access.authenticate = (token, boundary) => {
-    issued.push(token);
-    return authenticate(token, { ...boundary, pool: db.pool });
-  };
-  try {
-    await fixture.context();
-    bearer = issued[0]!;
-  } finally {
-    fixture.access.authenticate = authenticate;
-  }
+  bearer = (await fixture.context()).bearer;
   const config = { pool: db.pool, routeKey, tokens, content: { cursorNow: () => now } };
   app = createKernel(config);
-  // Production Access with the fixture's Auth: bearers authenticate, and the anonymous floor is the real one.
   memberApp = createKernel({
     ...config,
     access: (accessConfig) =>
@@ -66,6 +43,8 @@ beforeAll(async () => {
         authenticate: (token, boundary) => fixture.access.authenticate(token, boundary),
       }),
   });
+  empty = await get();
+  populated = await populate();
 });
 afterAll(async () => {
   await fixture?.close();
@@ -74,89 +53,32 @@ afterAll(async () => {
 
 function instant(): string {
   clock += 60_000;
-  return new Date(baseTime + clock).toISOString();
+  return new Date(clock).toISOString();
 }
 
-async function realm(visibility: 'public' | 'protected'): Promise<string> {
-  const createdAt = '2026-10-01T00:00:00.000Z';
-
-  const realmId = newId(boardRoute);
-  const realmRevisionId = newId(boardRoute);
-  const client = await db.admin.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query(
-      `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
-     VALUES ($1,$2,'active',$3,$4,$5,$6,$7)`,
-      [boardRoute, realmId,  visibility, GLOBAL_CONTEXT, realmRevisionId, createdAt, accountId],
-    );
-    await client.query(
-      `INSERT INTO community.realm_revision(route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,created_at,author)
-     VALUES ($1,$2,$3,NULL,'Sitemap Realm','',$4,$5,$6,$7)`,
-      [boardRoute, realmId, realmRevisionId, visibility, GLOBAL_CONTEXT, createdAt, accountId],
-    );
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-  return realmId;
-}
-
-async function board(realmId: string | null, visibility = 'published'): Promise<string> {
-  const id = newId(boardRoute);
+async function removeRealm(place: NativeDiscussionPlace) {
   await db.admin.query(
-    `INSERT INTO content.board(route,board_id,realm_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-     VALUES ($1,$2,$3,$4,'Sitemap board',$5,1,$2)`,
-    [boardRoute, id, realmId, newId(0x6789), visibility],
+    `UPDATE community.realm SET state='removed',removed_at=transaction_timestamp(),removed_by=$3,
+       remover_role='owner',removal_reason='Sitemap fixture',lifecycle_version=lifecycle_version+1
+     WHERE route=$1 AND realm_id=$2`,
+    [placeRoute, place.realmId, fixture.actor],
   );
-  return id;
 }
 
-type ThreadState = { thread?: string; post?: string; erased?: boolean };
-async function thread(boardId: string, state: ThreadState = {}, at = instant()): Promise<string> {
-  const id = newId(threadRoute);
-  const post = newId(threadRoute);
-  const revision = newId(threadRoute);
-  const body = Buffer.from(JSON.stringify(fromPlainText('sitemap body')));
-  await runCommand(db.pool, { partition: partitionOf(threadRoute) }, async (tx) => {
-    await tx.query(
-      `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at, publication_place_id, publication_audience_id)
-       VALUES ($1,$2,$3,$4,'Sitemap thread',$5,1,$2,$6,$7,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [threadRoute, id, accountId, boardId, state.thread ?? 'published', post, at],
-    );
-    await tx.query(
-      `INSERT INTO content.post(route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id,created_at)
-       VALUES ($1,$2,$3,$4,$5,$6,1,$3,$7)`,
-      [threadRoute, id, post, accountId, revision, state.post ?? 'published', at],
-    );
-    await tx.query(
-      `INSERT INTO content.revision(route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
-       VALUES ($1,$2,$3,$4,$5,sha256($5),'sitemap body','MIT','{}',$6,'available',$4)`,
-      [threadRoute, id, post, revision, body, boardId],
-    );
-    return {
-      value: null,
-      events: [
-        {
-          type: 'com.rezics.content.thread.created.v1',
-          subject: id,
-          data: {
-            threadId: id,
-            itemId: post,
-            revisionId: revision,
-            actorId: accountId,
-            ...SUBJECT_THREAD_EVENT_FIELDS,
-          },
-        },
-      ],
-    };
+async function candidate(
+  place: NativeDiscussionPlace,
+  state: 'published' | 'draft' | 'protected' | 'taken_down' | 'hidden-opening' | 'erased-opening' = 'published',
+) {
+  const at = instant();
+  const { id, post } = await recordDiscussionPost(db.pool, place, {
+    route: threadRoute,
+    author: fixture.actor,
+    text: 'Sitemap body',
+    at,
   });
-  await applyBoardCandidate(db.pool, { id, boardId, createdAt: at, epoch: 1, position: 1n });
-  if (state.erased) {
+  await applyBoardCandidate(db.pool, { id, boardId: place.policyId, createdAt: at, epoch: 1, position: 1n });
+  // Keep the candidate after the source changes. The feed must check disclosure again.
+  if (state === 'erased-opening') {
     await db.admin.query(
       "UPDATE content.post SET availability='erased',security_revision=security_revision+1 WHERE route=$1 AND post_id=$2",
       [threadRoute, post],
@@ -165,123 +87,114 @@ async function thread(boardId: string, state: ThreadState = {}, at = instant()):
       "UPDATE content.revision SET body=NULL,body_sha256=NULL,search_text=NULL,availability='erased' WHERE route=$1 AND thread_id=$2",
       [threadRoute, id],
     );
+  } else if (state === 'hidden-opening') {
+    await db.admin.query(
+      "UPDATE content.post SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND post_id=$2",
+      [threadRoute, post],
+    );
+  } else if (state !== 'published') {
+    await db.admin.query(
+      'UPDATE content.thread SET visibility=$3,security_revision=security_revision+1 WHERE route=$1 AND thread_id=$2',
+      [threadRoute, id, state],
+    );
   }
-  return id;
+  return { id, post };
 }
 
-async function get(feed: Feed, values: Record<string, string> = {}, token?: string) {
+async function populate() {
+  const place = await seedDiscussionPlace(db.admin, placeRoute, fixture.actor);
+  const protectedPlace = await seedDiscussionPlace(db.admin, placeRoute, fixture.actor, 'protected');
+  const removed = await seedDiscussionPlace(db.admin, placeRoute, fixture.actor);
+  const policyId = await readPublicationPolicy(
+    db.pool,
+    { placeId: GLOBAL_CONTEXT, kind: 'discussion' },
+    Date.now() + 10_000,
+  );
+  if (!policyId) throw new Error('Missing Global discussion policy');
+  const global = { realmId: GLOBAL_CONTEXT, policyId };
+  const visible = [await candidate(global), await candidate(global), await candidate(place)];
+  const protectedThread = await candidate(protectedPlace);
+  await fixture.grant(fixture.actor, 'realm:read', { route: placeRoute, id: protectedPlace.realmId });
+  await fixture.grant(fixture.actor, 'board:read', { route: placeRoute, id: protectedPlace.policyId });
+  await fixture.grant(fixture.actor, 'thread:read', { route: threadRoute, id: protectedThread.id });
+  await fixture.grant(fixture.actor, 'post:read', { route: threadRoute, id: protectedThread.post });
+  const hidden = [protectedThread, await candidate(removed)];
+  await removeRealm(removed);
+  for (const state of ['draft', 'protected', 'taken_down', 'hidden-opening', 'erased-opening'] as const)
+    hidden.push(await candidate(place, state));
+  // Place listed items on both sides of more hidden rows than a one-item page can inspect.
+  for (let i = 0; i < 12; i++) hidden.push(await candidate(place, i % 2 ? 'draft' : 'taken_down'));
+  visible.push(await candidate(place), await candidate(place));
+  return {
+    visible: visible.map(({ id }) => id),
+    hidden: hidden.map(({ id }) => id),
+    protectedThread: protectedThread.id,
+    hiddenPolicies: [protectedPlace.policyId, removed.policyId],
+  };
+}
+
+async function get(values: Record<string, string> = {}, token?: string, resource = path) {
   const response = await (token ? memberApp : app).handle(
-    new Request(`http://kernel.test/v1/sitemap/${feed}?${new URLSearchParams(values)}`, {
+    new Request(`http://kernel.test${resource}?${new URLSearchParams(values)}`, {
       headers: token ? { authorization: `Bearer ${token}` } : {},
     }),
   );
-  return { response, text: await response.clone().text(), body: await response.json() };
+  return { response, body: await response.json() };
 }
 
-async function walk(feed: Feed, limit: number, token?: string): Promise<{ items: Item[]; pages: number }> {
+type Item = { id: string; title: string | null; lastModified: string };
+async function walk(limit: number): Promise<Item[]> {
   const items: Item[] = [];
   let cursor: string | null = null;
   let pages = 0;
   do {
-    const page = await get(feed, { limit: String(limit), ...(cursor ? { cursor } : {}) }, token);
+    const page = await get({ limit: String(limit), ...(cursor ? { cursor } : {}) });
     expect(page.response.status).toBe(200);
     expect(page.body.items.length).toBeLessThanOrEqual(limit);
     items.push(...page.body.items);
     cursor = page.body.next;
     expect(++pages).toBeLessThan(500);
   } while (cursor);
-  return { items, pages };
+  return items;
 }
 
-/** A public and a protected Realm, a Global board, an empty board, and every kind of unlisted thread. */
-async function populate(): Promise<Fixture> {
-  const publicRealm = await realm('public');
-  const protectedRealm = await realm('protected');
-  const publicBoard = await board(publicRealm);
-  const protectedBoard = await board(protectedRealm);
-  const globalBoard = await board(null);
-  const removedBoard = await board(publicRealm, 'taken_down');
-  const emptyBoard = await board(publicRealm);
-  const emptyGlobalBoard = await board(null);
-  const publicThreads = [await thread(publicBoard), await thread(publicBoard), await thread(publicBoard)];
-  const globalThreads = [await thread(globalBoard), await thread(globalBoard)];
-  const hidden = [
-    await thread(protectedBoard),
-    await thread(removedBoard),
-    await thread(publicBoard, { thread: 'draft' }),
-    await thread(publicBoard, { thread: 'protected' }),
-    await thread(publicBoard, { thread: 'taken_down' }),
-    await thread(publicBoard, { post: 'taken_down' }),
-    await thread(publicBoard, { erased: true }),
-  ];
-  // A board whose only thread is unlisted is thin.
-  const draftOnly = await board(publicRealm);
-  hidden.push(await thread(draftOnly, { thread: 'draft' }));
-  return {
-    publicBoard,
-    publicThreads,
-    globalBoard,
-    globalThreads,
-    hidden,
-    hiddenBoards: [protectedBoard, removedBoard],
-    thinBoards: [emptyBoard, emptyGlobalBoard, draftOnly],
-  };
-}
-
-let populated: Fixture;
-
-test('the feeds are public, mount once and carry the shared shape', async () => {
-  const document = openApiDocument(app);
-  for (const feed of ['boards', 'threads'] as const) {
-    const operation = document.paths[`/v1/sitemap/${feed}`]?.get;
-    expect(operation?.operationId).toBe(`sitemap_${feed}.list`);
-    expect(operation?.['x-exposure']).toBe('public');
-    expect(operation?.description).toContain('next');
-    expect(actionCatalogue(app).has(operation?.['x-action'] as string)).toBe(true);
-    expect(app.routes.filter((route) => route.path === `/v1/sitemap/${feed}`)).toHaveLength(1);
-    const empty = await get(feed);
-    expect(empty.response.status).toBe(200);
-    expect(empty.body).toEqual({ items: [], next: null });
-  }
-  populated = await populate();
+test('the public thread feed mounts once and handles an empty publication list', () => {
+  const operation = committedOpenApi().paths[path]?.get;
+  expect(operation?.operationId).toBe('sitemap_threads.list');
+  expect(operation?.['x-exposure']).toBe('public');
+  expect(operation?.['x-action']).toBe('thread:read');
+  expect(actionCatalogue(app).has('thread:read')).toBe(true);
+  expect(app.routes.filter((route) => route.path === path && route.method === 'GET')).toHaveLength(1);
+  expect(empty.response.status).toBe(200);
+  expect(empty.body).toEqual({ items: [], next: null });
 });
 
-test('a sitemap cursor issued for one feed is invalid_cursor on every other feed', async () => {
-  for (const feed of ['boards', 'threads'] as const) {
-    const issued = await get(feed, { limit: '1' });
+test('Thread and Realm sitemap cursors cannot be exchanged', async () => {
+  const realms = '/v1/sitemap/realms';
+  for (const [source, target] of [
+    [path, realms],
+    [realms, path],
+  ] as const) {
+    const issued = await get({ limit: '1' }, undefined, source);
     expect(issued.response.status).toBe(200);
     expect(issued.body.next).toEqual(expect.any(String));
-    const decoded = await decodeListCursor(
-      tokens,
-      {
-        route: `GET /v1/sitemap/${feed}`,
-        viewer: null,
-        query: {},
-      },
-      issued.body.next!,
-      new Date(now),
-    );
-    expect(decoded.ok).toBe(true);
-    for (const other of ['boards', 'threads'] as const) {
-      if (other === feed) continue;
-      expect((await get(other, { cursor: issued.body.next! })).body).toMatchObject({ code: 'invalid_cursor' });
-    }
+    const crossed = await get({ cursor: issued.body.next }, undefined, target);
+    expect(crossed.response.status).toBe(400);
+    expect(crossed.body).toMatchObject({ code: 'invalid_cursor' });
   }
 });
 
-test('a sitemap cursor sealed under the previous key still resumes after rotation, and one under a retired key is invalid_cursor', async () => {
-  const issued = await get('boards', { limit: '1' });
+test('a cursor resumes after rotation until its key retires', async () => {
+  const issued = await get({ limit: '1' });
   expect(issued.body.next).toEqual(expect.any(String));
   const originalCurrent = tokens.current;
   const originalKeys = new Map(tokens.keys);
   try {
     tokens.current = 2;
     tokens.keys.set(2, new Uint8Array(32).fill(9));
-    expect((await get('boards', { limit: '1', cursor: issued.body.next! })).response.status).toBe(200);
+    expect((await get({ limit: '1', cursor: issued.body.next })).response.status).toBe(200);
     tokens.keys.delete(1);
-    expect((await get('boards', { limit: '1', cursor: issued.body.next! })).body).toMatchObject({
-      code: 'invalid_cursor',
-    });
+    expect((await get({ limit: '1', cursor: issued.body.next })).body).toMatchObject({ code: 'invalid_cursor' });
   } finally {
     tokens.current = originalCurrent;
     tokens.keys.clear();
@@ -289,175 +202,113 @@ test('a sitemap cursor sealed under the previous key still resumes after rotatio
   }
 });
 
-test('the board and thread sitemap feeds walk every listed item exactly once through their cursors', async () => {
-  const expectedThreads = [...populated.publicThreads, ...populated.globalThreads].sort();
+test('every public Realm and Global Thread appears once, including across long hidden ranges', async () => {
   for (const limit of [1, 2, 3, 1000]) {
-    const threads = await walk('threads', limit);
-    const ids = threads.items.map((item) => item.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    expect([...ids].sort()).toEqual(expectedThreads);
-    for (const item of threads.items) {
-      expect(item.title).toBe('Sitemap thread');
+    const items = await walk(limit);
+    const ids = items.map((item) => item.id);
+    expect(ids.sort()).toEqual([...populated.visible].sort());
+    for (const id of populated.hidden) expect(ids).not.toContain(id);
+    for (const item of items) {
+      expect(item.title).toBe('Current title');
       expect(Object.keys(item).sort()).toEqual(['id', 'lastModified', 'title']);
       expect(new Date(item.lastModified).toISOString()).toBe(item.lastModified);
     }
-    const boards = await walk('boards', limit);
-    const boardIds = boards.items.map((item) => item.id);
-    expect(new Set(boardIds).size).toBe(boardIds.length);
-    expect(boardIds.sort()).toEqual([populated.publicBoard, populated.globalBoard].sort());
-    for (const item of boards.items) expect(Object.keys(item).sort()).toEqual(['id', 'lastModified']);
   }
-  const first = await get('threads', { limit: '2' });
+  const first = await get({ limit: '2' });
   expect(first.body.items).toHaveLength(2);
   expect(first.body.next).toEqual(expect.any(String));
 });
 
-test('boards and threads under a protected Realm or a removed board, and draft, protected, taken-down and erased threads never appear', async () => {
-  const listed = new Set((await walk('threads', 1000)).items.map((item) => item.id));
-  for (const id of populated.hidden) expect(listed.has(id)).toBe(false);
-  const boards = new Set((await walk('boards', 1000)).items.map((item) => item.id));
-  for (const id of populated.hiddenBoards) expect(boards.has(id)).toBe(false);
-});
-
-test('a board with no listed thread is not listed', async () => {
-  const boards = new Set((await walk('boards', 1000)).items.map((item) => item.id));
-  expect(populated.thinBoards).toHaveLength(3);
-  for (const id of populated.thinBoards) expect(boards.has(id)).toBe(false);
-});
-
-test('a bearer caller receives the same feed as an anonymous caller', async () => {
-  for (const feed of ['boards', 'threads'] as const) {
-    for (const limit of ['1', '2', '1000']) {
-      const anonymous = await get(feed, { limit });
-      const member = await get(feed, { limit }, bearer);
-      expect(member.response.status).toBe(200);
-      expect(member.body.items).toEqual(anonymous.body.items);
-      expect(Boolean(member.body.next)).toBe(Boolean(anonymous.body.next));
-      if (member.body.next && anonymous.body.next) {
-        const binding = { route: `GET /v1/sitemap/${feed}`, viewer: null, query: {} };
-        const [memberCursor, anonymousCursor] = await Promise.all([
-          decodeListCursor(tokens, binding, member.body.next, new Date(now)),
-          decodeListCursor(tokens, binding, anonymous.body.next, new Date(now)),
-        ]);
-        expect(memberCursor.ok).toBe(true);
-        expect(anonymousCursor.ok).toBe(true);
-        if (memberCursor.ok && anonymousCursor.ok)
-          expect({ epoch: memberCursor.epoch, after: memberCursor.after }).toEqual({
-            epoch: anonymousCursor.epoch,
-            after: anonymousCursor.after,
-          });
-      }
-      // The cursor of a bearer caller continues the anonymous walk and the other way round.
-      if (anonymous.body.next) {
-        const next = await get(feed, { limit, cursor: anonymous.body.next });
-        const nextMember = await get(feed, { limit, cursor: anonymous.body.next }, bearer);
-        expect(nextMember.body.items).toEqual(next.body.items);
-      }
+test('bearer and anonymous readers see the same items and can resume each other’s cursors', async () => {
+  const direct = await get({}, bearer, `/v1/threads/${populated.protectedThread}`);
+  expect(direct.response.status).toBe(200);
+  for (const limit of ['1', '2', '1000']) {
+    const anonymous = await get({ limit });
+    const member = await get({ limit }, bearer);
+    expect(member.response.status).toBe(200);
+    expect(anonymous.response.headers.get(SESSION_HEADER)).toBeNull();
+    expect(member.body.items).toEqual(anonymous.body.items);
+    expect(Boolean(member.body.next)).toBe(Boolean(anonymous.body.next));
+    if (!anonymous.body.next) continue;
+    const decodes = await Promise.all(
+      [member, anonymous].map(({ body }) => decodeListCursor(tokens, binding, body.next, new Date(now))),
+    );
+    for (const decoded of decodes) expect(decoded.ok).toBe(true);
+    const [left, right] = decodes;
+    if (left?.ok && right?.ok) {
+      expect(left.epoch).toBe(right.epoch);
+      expect(left.after).toEqual(right.after);
     }
+    const next = await get({ limit, cursor: member.body.next });
+    const nextMember = await get({ limit, cursor: anonymous.body.next }, bearer);
+    expect(next.response.status).toBe(200);
+    expect(nextMember.response.status).toBe(200);
+    expect(nextMember.body.items).toEqual(next.body.items);
   }
-  const anonymous = await get('threads', { limit: '1' });
-  expect(anonymous.response.headers.get(SESSION_HEADER)).toBeNull();
 });
 
 test('invalid cursors and limits are refused', async () => {
-  for (const feed of ['boards', 'threads'] as const) {
-    for (const values of [{ limit: '0' }, { limit: '1001' }, { limit: '1.5' }, { limit: 'x' }]) {
-      const result = await get(feed, values);
-      expect(result.response.status).toBe(400);
-      expect(result.body).toMatchObject({ code: 'invalid_request' });
-    }
-    for (const cursor of ['nonsense', 'AAAA']) {
-      const result = await get(feed, { cursor });
-      expect(result.response.status).toBe(400);
-      expect(result.body).toMatchObject({ code: 'invalid_cursor' });
-    }
+  for (const limit of ['0', '1001', '1.5', 'x']) {
+    const result = await get({ limit });
+    expect(result.response.status).toBe(400);
+    expect(result.body).toMatchObject({ code: 'invalid_request' });
   }
-  // A cursor belongs to its feed.
-  const page = await get('boards', { limit: '1' });
-  expect(page.body.next).toEqual(expect.any(String));
-  const crossed = await get('threads', { cursor: page.body.next });
-  expect(crossed.response.status).toBe(400);
-  expect(crossed.body).toMatchObject({ code: 'invalid_cursor' });
-});
-
-test('lastModified follows a new reply and a new thread', async () => {
-  const id = await board(null);
-  const first = await thread(id);
-  const read = async () => {
-    const boards = (await walk('boards', 1000)).items.find((item) => item.id === id);
-    const threads = (await walk('threads', 1000)).items;
-    return { board: boards?.lastModified, thread: threads.find((item) => item.id === first)?.lastModified };
-  };
-  const before = await read();
-  expect(before.board).toBeDefined();
-  expect(before.thread).toBeDefined();
-
-  // A reply advances the thread's activity; the board's newest thread did not change.
-  const replyAt = instant();
-  await db.admin.query(
-    `UPDATE content.board_thread SET last_activity_at=$3, source_position=source_position+1
-     WHERE route=$1 AND thread_id=$2`,
-    [boardRoute, first, replyAt],
-  );
-  const afterReply = await read();
-  expect(afterReply.thread).toBe(replyAt);
-  expect(afterReply.thread! > before.thread!).toBe(true);
-  expect(afterReply.board).toBe(before.board);
-
-  // A new thread advances the board.
-  await thread(id);
-  const afterThread = await read();
-  expect(afterThread.board! > before.board!).toBe(true);
-  expect(afterThread.thread).toBe(afterReply.thread);
-});
-
-test('a cursor that stops on a skipped candidate contains no id, route or timestamp of that candidate in its decoded bytes', async () => {
-  const hiddenRealm = await realm('protected');
-  const hiddenBoards = [];
-  for (let i = 0; i < 6; i++) hiddenBoards.push(await board(hiddenRealm));
-  const visibleBoard = await board(null);
-  const hiddenThreads = [];
-  for (let i = 0; i < 12; i++) hiddenThreads.push(await thread(visibleBoard, { thread: 'draft' }));
-  await thread(visibleBoard);
-  for (const feed of ['boards', 'threads'] as const) {
-    let cursor: string | null = null;
-    let emptyPages = 0;
-    do {
-      const result = await get(feed, { limit: '1', ...(cursor ? { cursor } : {}) });
-      expect(result.response.status).toBe(200);
-      cursor = result.body.next;
-      if (!result.body.items.length && cursor) emptyPages++;
-      if (!cursor) continue;
-      const binding = { route: `GET /v1/sitemap/${feed}`, viewer: null, query: {} };
-      const decoded = await decodeListCursor(tokens, binding, cursor, new Date(now));
-      expect(decoded.ok).toBe(true);
-      if (!decoded.ok) throw new Error('Cursor did not decode');
-      const bytes = Buffer.from(cursor, 'base64url').toString('utf8');
-      for (const id of [...hiddenBoards, ...hiddenThreads]) expect(bytes).not.toContain(id);
-      // Only a key id and encrypted bytes belong in the readable signed position.
-      expect(decoded.epoch).toBe(1);
-      expect(decoded.after).toHaveLength(4);
-      expect(typeof decoded.after[0]).toBe('string');
-      expect(typeof decoded.after[1]).toBe('number');
-      const tamperedBytes = Buffer.from(cursor, 'base64url');
-      const lastByte = tamperedBytes[tamperedBytes.length - 1];
-      if (lastByte === undefined) throw new Error('Cursor bytes are empty');
-      tamperedBytes[tamperedBytes.length - 1] = lastByte ^ 1;
-      const tampered = tamperedBytes.toString('base64url');
-      expect((await get(feed, { cursor: tampered })).body).toMatchObject({ code: 'invalid_cursor' });
-    } while (cursor);
-    expect(emptyPages).toBeGreaterThan(0);
+  for (const cursor of ['nonsense', 'AAAA']) {
+    const result = await get({ cursor });
+    expect(result.response.status).toBe(400);
+    expect(result.body).toMatchObject({ code: 'invalid_cursor' });
   }
 });
 
-test('a board stays listed when more than eight newer candidates are hidden', async () => {
-  const id = await board(null);
-  const listed = await thread(id);
-  for (let i = 0; i < 12; i++) await thread(id, { thread: i % 2 ? 'draft' : 'taken_down' });
-  const threads = (await walk('threads', 1)).items;
-  const boards = (await walk('boards', 1)).items;
-  expect(threads.some((item) => item.id === listed)).toBe(true);
-  expect(boards.find((item) => item.id === id)?.lastModified).toBe(
-    threads.find((item) => item.id === listed)?.lastModified,
-  );
+test('a skipped candidate yields an opaque, tamper-resistant continuation even on empty pages', async () => {
+  let cursor: string | null = null;
+  let emptyPages = 0;
+  let pages = 0;
+  do {
+    expect(++pages).toBeLessThan(500);
+    const result = await get({ limit: '1', ...(cursor ? { cursor } : {}) });
+    expect(result.response.status).toBe(200);
+    cursor = result.body.next;
+    if (!cursor) continue;
+    if (!result.body.items.length) emptyPages++;
+    const decoded = await decodeListCursor(tokens, binding, cursor, new Date(now));
+    if (!decoded.ok) throw new Error('Cursor did not decode');
+    const bytes = Buffer.from(cursor, 'base64url');
+    const readable = bytes.toString('utf8');
+    for (const id of [...populated.hiddenPolicies, ...populated.hidden]) expect(readable).not.toContain(id);
+    expect(decoded.epoch).toBe(1);
+    expect(decoded.after).toHaveLength(4);
+    for (const component of decoded.after) {
+      if (typeof component === 'string' && component.length) expect(readable).not.toContain(component);
+    }
+    bytes[bytes.length - 1] = bytes[bytes.length - 1]! ^ 1;
+    expect((await get({ cursor: bytes.toString('base64url') })).body).toMatchObject({ code: 'invalid_cursor' });
+  } while (cursor);
+  expect(emptyPages).toBeGreaterThan(0);
+});
+
+test('a reply advances lastModified only for its Thread, and a new Thread has its own timestamp', async () => {
+  const place = await seedDiscussionPlace(db.admin, placeRoute, fixture.actor);
+  const source = { route: 0x6543, author: fixture.actor, text: 'Sitemap activity' };
+  const modified = async (id: string) => (await walk(1000)).find((item) => item.id === id)?.lastModified;
+  try {
+    const opened = instant();
+    const first = await recordDiscussionPost(db.pool, place, { ...source, at: opened });
+    await replayDiscussionEvents(db.pool, source.route);
+    expect(await modified(first.id)).toBe(opened);
+
+    const replied = instant();
+    await recordDiscussionPost(db.pool, place, { ...source, at: replied, replyTo: first });
+    await replayDiscussionEvents(db.pool, source.route);
+    expect(await modified(first.id)).toBe(replied);
+
+    const later = instant();
+    const second = await recordDiscussionPost(db.pool, place, { ...source, at: later });
+    await replayDiscussionEvents(db.pool, source.route);
+    const items = await walk(1000);
+    expect(items.find((item) => item.id === first.id)?.lastModified).toBe(replied);
+    expect(items.find((item) => item.id === second.id)?.lastModified).toBe(later);
+  } finally {
+    await removeRealm(place);
+  }
 });
