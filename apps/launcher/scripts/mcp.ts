@@ -25,7 +25,11 @@ const fixture = {
       oneOf: [
         {
           type: 'object',
-          properties: { executable: { type: 'string' }, name: { type: 'string' } },
+          properties: {
+            executable: { type: 'string' },
+            name: { type: 'string' },
+            evidence: { type: 'array', maxItems: 8, items: { type: 'string', maxLength: 180 } },
+          },
           required: ['executable', 'name'],
           additionalProperties: false,
         },

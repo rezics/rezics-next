@@ -9,10 +9,11 @@ import {
   type WorkbenchState,
 } from '@rezics/launcher-contract';
 import { randomUUID } from 'node:crypto';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import * as v from 'valibot';
+import { executableKey, matchGame } from './extensions/game-evidence.ts';
 import { readBounded, revisionOf } from './extensions/registry.ts';
-import { instanceView, type Instances, type StoredInstance } from './instances.ts';
+import { instanceView, type Instances, type LocalInstance, type StoredInstance } from './instances.ts';
 import { fileInfo, Locks, writeJson } from './storage.ts';
 
 const gameId = v.pipe(v.string(), v.regex(/^game-[a-zA-Z0-9_-]{1,115}$/u));
@@ -128,18 +129,14 @@ function checkSize(data: LibraryPreferences) {
   }
 }
 
-function keyOf(name: string) {
-  return process.platform === 'win32' ? name.toLowerCase() : name;
-}
-
-export function libraryProviders(records: StoredInstance[], state?: WorkbenchState) {
+async function libraryProviders(records: StoredInstance[], profile: string, state?: WorkbenchState) {
   const providers: LibraryProvider[] = [];
-  const byName = new Map<string, string[]>();
+  const byName = new Map<string, LocalInstance[]>();
   for (const entry of records) {
     if (entry.kind === 'minecraft') continue;
-    const name = keyOf(basename(entry.executable));
+    const name = executableKey(entry.executable);
     const matches = byName.get(name) ?? [];
-    matches.push(entry.id);
+    matches.push(entry);
     byName.set(name, matches);
   }
   for (const plugin of Object.values(bundledPluginManifests)) {
@@ -154,11 +151,15 @@ export function libraryProviders(records: StoredInstance[], state?: WorkbenchSta
       if (!enabled || dependencyPlan?.blocked) continue;
       for (const game of manifest.contributes.games ?? []) {
         if (!game.collection) continue;
+        const eligible = [];
+        for (const entry of byName.get(executableKey(game.executable)) ?? []) {
+          if (await matchGame(entry, game, profile)) eligible.push(entry.id);
+        }
         providers.push({
           id: manifest.id + '/' + game.id,
           extension: manifest.id,
           title: game.title,
-          eligible: byName.get(keyOf(game.executable)) ?? [],
+          eligible,
         });
       }
     }
@@ -227,7 +228,7 @@ export class GameLibraryStore {
   private readonly lane = new Locks();
 
   constructor(
-    root: string,
+    private readonly root: string,
     private readonly instances: Pick<Instances, 'activeRecords'>,
     private readonly workbench: { list(): Promise<WorkbenchState> },
   ) {
@@ -247,7 +248,7 @@ export class GameLibraryStore {
       this.instances.activeRecords(),
       this.workbench.list().catch(() => undefined),
     ]);
-    const providers = libraryProviders(records, state);
+    const providers = await libraryProviders(records, this.root, state);
     let issue: string | undefined;
     const data = await this.read().catch(() => {
       issue =

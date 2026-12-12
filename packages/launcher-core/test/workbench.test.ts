@@ -501,3 +501,74 @@ test('a loader cannot traverse a linked folder, treat directories as mods or man
   await mkdir(join(second.game, 'Skins', 'folder.skin'), { recursive: true });
   await expect(second.workbench.readMods(second.skins)).rejects.toThrow('regular mod files');
 });
+
+test('same executable, different evidence gates collections, save proposals and an independent loader offline', async () => {
+  const { open, root } = await fixture(['orchard-loader', 'orchard']);
+  const host = open();
+  const { workbench } = host;
+  async function edition(name: string) {
+    const folder = join(root, name);
+    const executable = join(folder, 'Game.exe');
+    await mkdir(join(folder, 'Data'), { recursive: true });
+    await mkdir(join(folder, 'Player', name), { recursive: true });
+    await writeFile(executable, 'offline fixture', { mode: 0o755 });
+    await writeFile(join(folder, 'Data', 'Orchard.dat'), 'base');
+    await writeFile(join(folder, 'Data', name + '.dat'), name);
+    return (await host.importInstance({ name, executable, kind: 'local' })).id;
+  }
+  const dawn = await edition('Dawn');
+  const dusk = await edition('Dusk');
+  const selection = { instanceId: dawn, game: 'example.orchard/dawn', directory: 'Player/Dawn' };
+  const context = await workbench.context(dawn);
+  expect(context.games.map((entry) => entry.id)).toEqual([selection.game]);
+  expect(context.loaders.map((entry) => entry.id)).toEqual(['example.orchard-loader/packs']);
+  expect((await workbench.context(dusk)).games.map((entry) => entry.id)).toEqual(['example.orchard/dusk']);
+  expect((await workbench.context(dusk)).loaders).toHaveLength(0);
+  const eligible = async () =>
+    (await host.library.list()).providers.find((entry) => entry.id === selection.game)?.eligible;
+  expect(await eligible()).toEqual([dawn]);
+  await expect(workbench.previewSave({ ...selection, instanceId: dusk })).rejects.toThrow('unavailable');
+  await expect(workbench.previewSave({ ...selection, directory: 'Data' })).rejects.toThrow('unavailable');
+  const preview = await workbench.previewSave(selection);
+  expect(preview.proposed).toBe(join(root, 'Dawn/Player/Dawn'));
+  expect((await host.readLocalGameSettings(dawn)).defaultSaveDirectory).toBe(true);
+  const marker = join(root, 'Dawn/Data/Dawn.dat');
+  await rename(marker, marker + '.gone');
+  expect(await eligible()).toEqual([]);
+  await expect(workbench.applySave(selection, preview.revision)).rejects.toThrow('unavailable');
+  await writeFile(marker, 'different edition build');
+  await expect(workbench.applySave(selection, preview.revision)).rejects.toThrow('changed');
+
+  // Relocating the installation requires another explicit review. Neither path supplies file contents.
+  const beforeMove = await workbench.previewSave(selection);
+  const moved = join(root, 'Relocated');
+  await rename(join(root, 'Dawn'), moved);
+  const settings = await host.readLocalGameSettings(dawn);
+  await host.updateLocalGameSettings(dawn, { executable: join(moved, 'Game.exe') }, settings.revision);
+  await expect(workbench.applySave(selection, beforeMove.revision)).rejects.toThrow('changed');
+  const fresh = await workbench.previewSave(selection);
+  await workbench.applySave(selection, fresh.revision);
+  await workbench.edit({ action: 'safe-mode', enabled: true });
+  expect((await open().readLocalGameSettings(dawn)).saveDirectory).toBe(join(moved, 'Player/Dawn'));
+  expect((await open().readLocalGameSettings(dusk)).defaultSaveDirectory).toBe(true);
+  await expect(workbench.previewSave(selection)).rejects.toThrow('unavailable');
+});
+
+test('linked markers and linked save proposals cannot identify or redirect an installation', async () => {
+  const { game, workbench, instanceId, root } = await fixture();
+  const source = local(join(root, 'marker.rezext'));
+  const provider = await manifest('starlight');
+  provider.contributes.games![0].evidence = ['Evidence/marker.dat'];
+  provider.contributes.games![0].saveDirectories = ['Player'];
+  await writeFile(source.file, JSON.stringify(provider));
+  await install(workbench, source);
+  await mkdir(join(root, 'outside'));
+  await writeFile(join(root, 'outside/marker.dat'), 'file');
+  await symlink(join(root, 'outside'), join(game, 'Evidence'), 'junction');
+  expect((await workbench.context(instanceId)).games).toEqual([]);
+  await rename(join(game, 'Evidence'), join(game, 'Player'));
+  await mkdir(join(game, 'Evidence'));
+  await writeFile(join(game, 'Evidence/marker.dat'), 'file');
+  const selection = { instanceId, game: 'example.starlight/game', directory: 'Player' };
+  await expect(workbench.previewSave(selection)).rejects.toThrow('without links');
+});

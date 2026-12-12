@@ -26,6 +26,20 @@ match a backup's location type. To restore a default-location backup after choos
 clear the override first. To restore a custom-location backup, choose its intended custom folder.
 Check the destination in the restore preview before continuing.
 
+## Review a suggested save folder
+
+For an imported local game, **Game extensions** lists active game providers and the files that
+identified each [edition](extension-sdk.md#recognize-an-edition-and-suggest-saves). Close the game,
+choose **Review folder** beside a suggestion and compare its full path with the current backup folder.
+Select **Use save folder** only for a dedicated folder you recognize. **Cancel** leaves settings untouched.
+Launcher checks the existing directory and active provider again on approval. Links, Launcher data,
+overlap with the provider's markers or an active mod folder, and stale reviews block the change.
+
+The accepted folder becomes the normal local custom setting. Disabling the provider leaves this
+setting in place. After moving the installation, select its new executable in **Settings**, then review
+the suggestion again against the new location. No backup destination changes silently. You can always
+select a different folder or clear the override from **Settings**.
+
 ## Launch arguments
 
 Enter one argument per line in **Settings**. For example, if a game accepts a profile name, these two
@@ -48,7 +62,7 @@ secrets out of this field.
 - A managed open-source game shows its package, version, release and local folders in **Overview**.
   Use **Repair game** for missing launch files. The host verifies this release when starting it.
   The editor refuses managed games even if a caller submits an update directly.
-- Desktop edits use only native picker selections for each path. Opening a folder takes an instance
+- Settings edits use native picker selections. A provider suggestion uses a separate Host review. Opening a folder takes an instance
   ID. The host checks the stored working folder again. Launch checks the executable, working folder
   and arguments again before spawning. Windows requires an `.exe` file.
 - A settings read checks three locations without scanning their contents. The host serializes an

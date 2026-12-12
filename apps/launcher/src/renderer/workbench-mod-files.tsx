@@ -79,6 +79,14 @@ export function ModFiles({
                   )}
                   <bdi>{mod.name}</bdi>
                 </strong>
+                {state.roots && (
+                  <span className="muted">
+                    {
+                      state.roots.find((root) => root.extensions.some((ext) => mod.name.toLowerCase().endsWith(ext)))
+                        ?.directory
+                    }
+                  </span>
+                )}
               </div>
               <div className="actions">
                 <Badge variant={mod.enabled ? 'secondary' : 'outline'}>{mod.enabled ? 'Enabled' : 'Disabled'}</Badge>

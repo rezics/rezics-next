@@ -7,6 +7,8 @@ import loader from '../../../../examples/launcher/extensions/starlight-loader/ma
 import minecraft from '../../../../examples/launcher/extensions/minecraft-info/manifest.json';
 import fieldKit from '../../../../examples/launcher/extensions/minecraft-workspace/manifest.json';
 import checkpoints from '../../../../examples/launcher/extensions/novel-workspace/manifest.json';
+import orchard from '../../../../examples/launcher/extensions/orchard/manifest.json';
+import orchardLoader from '../../../../examples/launcher/extensions/orchard-loader/manifest.json';
 import travelKit from '../../../../examples/launcher/extensions/starlight-workspace/manifest.json';
 
 export const marketplaceExamples = [
@@ -18,6 +20,8 @@ export const marketplaceExamples = [
   loader,
   travelKit,
   minecraft,
+  orchard,
+  orchardLoader,
 ].map((manifest) => validateExtensionManifest(manifest));
 
 export type MarketplacePage = Awaited<ReturnType<typeof searchMarketplace>>;

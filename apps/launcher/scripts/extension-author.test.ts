@@ -425,3 +425,15 @@ test('a mod author checks the active Minecraft ZIP scope, conflicting grants and
     expect(await readdir(join(root, 'author/.temp'))).toEqual([]);
   });
 }, 45000);
+
+test('the Orchard fixture seeds edition markers and routes the second author’s files by suffix', async () => {
+  await workspace(async (root) => {
+    const base = resolve(import.meta.dir, '../../../examples/launcher/extensions/orchard');
+    const fixture = JSON.parse(await readFile(join(base, 'fixture.json'), 'utf8'));
+    expect((await testExtension(root, base, fixture, true)).passed).toBe(true);
+    fixture.game.evidence.pop();
+    expect((await testExtension(root, base, fixture, true)).passed).toBe(false);
+    fixture.game.evidence.push('../marker.dat');
+    await expect(testExtension(root, base, fixture, true)).rejects.toThrow('game.evidence');
+  });
+});

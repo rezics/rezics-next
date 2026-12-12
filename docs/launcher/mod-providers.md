@@ -1,6 +1,6 @@
 # Mod providers for local games
 
-A game extension identifies a local game by executable. A separate extension can contribute a loader
+A game extension identifies a local game by executable and optional [edition markers](extension-sdk.md#recognize-an-edition-and-suggest-saves). A separate extension can contribute a loader
 for that game. Launcher owns the picker, directory checks, review and file changes. A loader never
 receives a path to the chosen file or an archive stream.
 
@@ -52,11 +52,32 @@ mod folder. It must use a different suffix from the mods. The limit is 128 KiB. 
 settings when changing an ordered JSON list. See the [script input contract](extension-sdk.md)
 for the types. Reject malformed input and return each installed file exactly once.
 
+## Route one batch to several folders
+
+The [Dawn scenery example](../../examples/launcher/extensions/orchard-loader/manifest.json) declares
+`directory: "Addons/Scenery"`, `extensions: [".scene"]` and this `additionalRoots` list.
+
+```json
+[{ "directory": "Addons/Sound", "extensions": [".sound"] }]
+```
+
+A flat ZIP containing `valley.scene` and `rain.sound` proposes one file in each folder. Check the
+destination next to each file in the review. Launcher stages each file in its destination and uses
+one receipt for the batch. A collision or changed file stops the batch. The ZIP cannot specify a
+path. A single-file import follows the same routing rule.
+
+Use up to seven additional directories. Give each suffix a single destination, with at most 16
+suffixes per directory. Directories must be distinct and cannot contain one another. All roots
+share a strategy. With `rename`, each file stays in its own directory. With `list` or `script`,
+there is one load order and one configuration file in the primary directory. Scripts still receive
+bare names, with no paths or native operations. Each change binds the review to every folder's
+contents and identity, the selected installation and the active game and loader revisions.
+
 ## What the host checks
 
-- Only the declared folder under the executable's directory is eligible. The Launcher profile and
+- Only declared folders under the executable's directory are eligible. The Launcher profile and
   save folder are excluded. Linked directories, linked mod or state files and ambiguous names
-  block management. The limit is 1,024 matching files per folder.
+  block management. The limit is 1,024 matching files per loader across all roots.
 - Two active loaders can share a folder if their file suffixes and configuration paths are disjoint.
   A loader cannot claim another loader's state as content. A conflict names both providers. Disable
   one in **Extensions**, or give the loaders distinct paths before reinstalling.
@@ -77,7 +98,7 @@ The original ZIP is unnecessary. This check runs on the next loader access, so o
 before starting the game if Launcher stopped during an import.
 
 The profile's `workbench` folder holds a flushed `mod-import-*.before.json` receipt before the first
-file is published. The receipt binds the loader and directory to the staged file identities, names,
+file is published. The receipt binds the loader, routing rules and destination directory identities to the staged file identities, names,
 sizes and SHA-256 digests. Launcher creates an exclusive `.after.json` link to that receipt when all
 files have been published.
 
@@ -90,6 +111,12 @@ files have been published.
   if present. Check for external edits, moved installations or a changed loader. Resolve the discrepancy
   from a trusted backup before rescanning. Files outside the receipt stay untouched, including unknown
   temporary files left by a stop before staging finished.
+
+If you moved an installation intact on the same volume, [locate its executable](local-game.md#locate-a-moved-game)
+and reopen the same loader. Recovery resolves current destinations from validated suffix rules.
+It requires the recorded directory and file identities in every affected root before deleting anything.
+A copy on another volume, a replaced folder or a different route fails this check. Keep the original
+files and receipt while resolving the discrepancy. A review made before the move must be repeated.
 
 ## Test through the host
 

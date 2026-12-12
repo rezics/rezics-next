@@ -1,4 +1,11 @@
-import type { Instance, LoaderState, ModAction, ModReview, WorkbenchContext } from '@rezics/launcher-contract';
+import type {
+  Instance,
+  LoaderState,
+  ModAction,
+  ModReview,
+  ProviderSaveReview,
+  WorkbenchContext,
+} from '@rezics/launcher-contract';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -12,7 +19,13 @@ import { ChangeReview } from './workbench-mod-review';
 type GameApi = ContributionsApi &
   Pick<
     DesktopApi,
-    'onModFolderChanged' | 'readWorkbenchMods' | 'previewWorkbenchMods' | 'chooseWorkbenchMod' | 'applyWorkbenchMods'
+    | 'previewProviderSave'
+    | 'applyProviderSave'
+    | 'onModFolderChanged'
+    | 'readWorkbenchMods'
+    | 'previewWorkbenchMods'
+    | 'chooseWorkbenchMod'
+    | 'applyWorkbenchMods'
   >;
 type Loader = WorkbenchContext['loaders'][number];
 
@@ -111,6 +124,7 @@ function Loaders({ api, instanceId, loaders }: { api: GameApi; instanceId: strin
                       ? 'Ordered list'
                       : 'Custom configuration',
                   loader.stateFile ? loader.directory + '/' + loader.stateFile : loader.directory,
+                  ...(loader.additionalRoots?.map((root) => root.directory) ?? []),
                   loader.extension,
                 ]}
               />
@@ -169,6 +183,15 @@ function Loaders({ api, instanceId, loaders }: { api: GameApi; instanceId: strin
             />
           )}
           <div className={review ? 'hidden' : 'grid min-w-0 gap-2'}>
+            {state.roots && (
+              <ul className="text-sm">
+                {state.roots.map((root) => (
+                  <li key={root.directory}>
+                    <code>{root.directory}</code> · {root.extensions.join(', ')}
+                  </li>
+                ))}
+              </ul>
+            )}
             {state.extensions?.length ? (
               <p className="muted">
                 Accepts {state.extensions.join(', ')}.{' '}
@@ -196,9 +219,111 @@ function Loaders({ api, instanceId, loaders }: { api: GameApi; instanceId: strin
 export function hasGameContributions(context?: WorkbenchContext) {
   return (
     !!context &&
-    (context.loaders.length > 0 ||
+    (context.games.length > 0 ||
+      context.loaders.length > 0 ||
       context.commands.length > 0 ||
       context.views.some(({ location }) => location === 'game'))
+  );
+}
+
+export function ProviderGames({
+  api,
+  instanceId,
+  games,
+  running,
+}: {
+  api: GameApi;
+  instanceId: string;
+  games: WorkbenchContext['games'];
+  running: boolean;
+}) {
+  const [review, setReview] = useState<ProviderSaveReview>();
+  const [notice, setNotice] = useState('');
+  const action = useAction();
+  useLoadingFeedback(action.pending);
+  if (!games.length) return null;
+
+  function preview(game: string, directory: string) {
+    void action.run(async () => {
+      setNotice('');
+      setReview(undefined);
+      const value = await api.previewProviderSave({ instanceId, game, directory });
+      if (value.current === value.proposed) setNotice('Already using ' + value.current + ' for saves.');
+      else setReview(value);
+    });
+  }
+
+  function apply(value: ProviderSaveReview) {
+    void action.run(async () => {
+      try {
+        const result = await api.applyProviderSave(value.revision);
+        setNotice('Now using ' + result.proposed + ' for saves.');
+      } finally {
+        setReview(undefined);
+      }
+    });
+  }
+
+  return (
+    <section aria-label="Recognized games" className="grid min-w-0 gap-3 pt-2 wrap-anywhere">
+      <h2>Game support</h2>
+      {games.map((game) => (
+        <div key={game.id} className="grid gap-1">
+          <p>
+            <strong>{game.title}</strong> · {game.extension}
+          </p>
+          {game.executable && (
+            <p className="muted">Matched {[game.executable, ...(game.evidence ?? [])].join(' · ')}</p>
+          )}
+          {game.saveDirectories?.map((directory) => (
+            <div key={directory} className="section-heading">
+              <span className="text-sm">
+                Suggested saves · <bdi>{directory}</bdi>
+              </span>
+              {game.selectedSave === directory ? (
+                <span className="muted">Selected for backups</span>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={running || action.pending || !!review}
+                  onClick={() => preview(game.id, directory)}
+                >
+                  Review folder
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      ))}
+      {running && games.some((game) => game.saveDirectories) && (
+        <p className="muted">Close the game to change saves.</p>
+      )}
+      {review && (
+        <section aria-label="Review save folder" className="grid gap-2 border-t pt-3 text-sm">
+          <h3>Use this folder for backups and restores?</h3>
+          <p>{review.game}</p>
+          <p>
+            Current · <bdi>{review.current}</bdi>
+          </p>
+          <p>
+            Suggested · <bdi>{review.proposed}</bdi>
+          </p>
+          <p className="muted">Existing files stay in place. You can choose another folder in Settings.</p>
+          <div className="actions">
+            <Button disabled={running || action.pending} onClick={() => apply(review)}>
+              Use save folder
+            </Button>
+            <Button variant="outline" disabled={action.pending} onClick={() => setReview(undefined)}>
+              Cancel
+            </Button>
+          </div>
+        </section>
+      )}
+      {action.pending && <Pending>Checking save folder…</Pending>}
+      <Failure error={action.error} />
+      {notice && <p role="status">{notice}</p>}
+    </section>
   );
 }
 
@@ -215,20 +340,15 @@ export function WorkbenchGame({
 }) {
   return (
     <>
-      {(context.games.length > 0 || context.loaders.length > 0) && (
+      <ProviderGames key={instance.id} api={api} instanceId={instance.id} games={context.games} running={running} />
+      {context.loaders.length > 0 && (
         <section className="grid min-w-0 gap-3 pt-2 wrap-anywhere" aria-label="Game support">
-          {context.loaders.length > 0 && <h2>Mod loaders</h2>}
-          {context.games.map((game) => (
-            <p key={game.id} className="muted">
-              {game.title} · {game.extension}
-            </p>
-          ))}
-          {context.loaders.length > 0 &&
-            (running ? (
-              <p className="muted">Close the game to manage mods.</p>
-            ) : (
-              <Loaders key={instance.id} api={api} instanceId={instance.id} loaders={context.loaders} />
-            ))}
+          <h2>Mod loaders</h2>
+          {running ? (
+            <p className="muted">Close the game to manage mods.</p>
+          ) : (
+            <Loaders key={instance.id} api={api} instanceId={instance.id} loaders={context.loaders} />
+          )}
         </section>
       )}
       <Contributions api={api} context={context} instanceId={instance.id} />

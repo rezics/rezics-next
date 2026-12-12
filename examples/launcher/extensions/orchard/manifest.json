@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "example.orchard",
+  "version": "1.0.0",
+  "name": "Orchard editions",
+  "description": "Distinguish two games called Game.exe by their edition files. Review the save folder for your edition.",
+  "contributes": {
+    "games": [
+      {
+        "id": "dawn",
+        "title": "Orchard at dawn",
+        "executable": "Game.exe",
+        "evidence": ["Data/Orchard.dat", "Data/Dawn.dat"],
+        "saveDirectories": ["Player/Dawn"],
+        "collection": true
+      },
+      {
+        "id": "dusk",
+        "title": "Orchard at dusk",
+        "executable": "Game.exe",
+        "evidence": ["Data/Orchard.dat", "Data/Dusk.dat"],
+        "saveDirectories": ["Player/Dusk"]
+      }
+    ]
+  }
+}
