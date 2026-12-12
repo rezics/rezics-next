@@ -337,6 +337,7 @@
   "arc_reader_unavailable": "지금은 읽을 수 없습니다. 다시 시도하세요.",
   "arc_reader_unsupported": "이 릴리스에는 이 읽기가 포함되지 않습니다. 사용 가능한 사실은 자세히에서 이어서 확인하세요.",
   "arc_reader_withheld": "이 읽기는 회원님에게 공개되지 않습니다.",
+  "arc_webt_language_help": "이 책에 저장된 장의 버전을 선택하거나 저장된 게시물을 사용하세요. 버전을 연결하면 이 언어로 저장된 기존 대체 버전을 덮어씁니다.",
   "author_erasure_action": "이 스레드에서 내 게시물 영구 삭제…",
   "author_erasure_admission_unavailable": "삭제 권한을 여기서 확인할 수 없어 삭제를 사용할 수 없습니다.",
   "author_erasure_back_thread": "스레드로 돌아가기",

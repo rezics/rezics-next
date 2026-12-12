@@ -24,6 +24,7 @@ import { useDraftEditPosition } from './draft-edit-position';
 import { DraftWordTargetSettings, maxDraftWordTarget, useDraftWordTarget } from './draft-word-target';
 import { workspaceEditorLabels, workspaceFailureMessage } from './workspace-language';
 import { BookOrganizer } from './book-organizer';
+import type { HostedOwnedBook } from './hosted-contract';
 import { bookDocumentCopy } from './book-document-copy';
 import { BookOutlineImport } from './book-outline-import-view';
 import { BookCatalogueSubjects } from './book-catalogue-subjects';
@@ -82,6 +83,7 @@ export type StudioWorkspaceProps = {
   input: StudioInput;
   port: StudioPort;
   bookPort?: BookOrganizerPort;
+  chapterLanguageOwner?: HostedOwnedBook;
   bookHistory?: HostedHistoryBinding;
   draftPicker?: HostedDraftPicker;
   hostedReleaseReader?: HostedReleaseReaderBinding;
@@ -145,6 +147,7 @@ function StudioWorkbenchVisit({
   input,
   port,
   bookHistory,
+  chapterLanguageOwner,
   draftPicker,
   hostedReleaseReader,
   bookStart,
@@ -940,6 +943,7 @@ function StudioWorkbenchVisit({
             </Button>
             <BookOrganizationCanvas
               organization={organization}
+              chapterLanguageOwner={chapterLanguageOwner}
               active={canvas === 'organize' && !pendingOrganization && !pendingOpen}
               disabled={blocked || !controller.canOrganize()}
               onCancel={() => {

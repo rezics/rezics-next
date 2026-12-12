@@ -337,6 +337,7 @@
   "arc_reader_unavailable": "This reading is unavailable. Try again.",
   "arc_reader_unsupported": "This release does not include this reading. Continue through Details for the available facts.",
   "arc_reader_withheld": "This reading is not disclosed to you.",
+  "arc_webt_language_help": "Choose a saved chapter version from this Book or use a saved Post. Attaching a version replaces any alternative already saved for this language.",
   "author_erasure_action": "Erase my posts in this thread…",
   "author_erasure_admission_unavailable": "Erasure is unavailable because permission to erase cannot be checked here.",
   "author_erasure_back_thread": "Back to thread",
