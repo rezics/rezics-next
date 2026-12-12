@@ -164,6 +164,7 @@ test('a mandatory or unknown kind in a patch is refused with 400 and changes not
         suitability: 'blur',
         shelf: {},
         editor: {},
+        launcher: {},
         notifications: DEFAULT_NOTIFICATIONS,
         version: 0,
       },
