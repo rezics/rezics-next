@@ -8,7 +8,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
-import { reporterStatusViewports, submittedReport } from './fixtures';
+import { prepareReportReads, reporterStatusViewports, submittedReport } from './fixtures';
 
 // Fixture-derived long references exercise the page presenter without claiming a native report receipt.
 const longId = (value: string) => `${value}-${value}-${value}`;
@@ -33,11 +33,32 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+const receiptId = '01a17a3b-0884-721b-91ef-d7ffd7bb58f3';
+function prepareReceipt(targetAvailability: 'available' | 'unavailable') {
+  return prepareReportReads((url) => {
+    if (url.pathname !== `/v1/reports/${receiptId}` || url.searchParams.get('view') !== 'reporter') return;
+    return {
+      report: {
+        ...submittedReport,
+        id: receiptId,
+        evidence: 'Repeated advertising in this discussion.',
+        createdAt: '2026-10-27T08:00:00.000Z',
+        outcome: 'dismissed',
+        resolvedAt: '2026-10-28T08:00:00.000Z',
+        targetAvailability,
+      },
+    };
+  });
+}
+
 export const SubmittedReport: Story = {
   render: () => (
     <PageStory
       visitor="Signed In"
-      path="/moderation/reports/01a17a3b-0884-721b-91ef-d7ffd7bb58f3?fixture=report-unavailable"
+      accountId={submittedReport.reporterId}
+      credentialMode="session"
+      path={`/moderation/reports/${receiptId}`}
+      prepareFixture={prepareReceipt('unavailable')}
     />
   ),
   play: async ({ canvasElement }) => {
@@ -75,11 +96,19 @@ export const SubmittedReport: Story = {
 
 export const CurrentTarget: Story = {
   tags: ['interaction'],
-  render: () => <PageStory visitor="Signed In" path="/moderation/reports/01a17a3b-0884-721b-91ef-d7ffd7bb58f3" />,
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={submittedReport.reporterId}
+      path={`/moderation/reports/${receiptId}`}
+      prepareFixture={prepareReceipt('available')}
+    />
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const page = within(await canvas.findByRole('main'));
-    await expect(page.getByText(m.reporter_status_available())).toBeVisible();
+    await expect(await page.findByText(m.reporter_status_available())).toBeVisible();
     await expect(page.getByText(m.reporter_status_post(), { exact: true })).toBeVisible();
     await expect(page.queryByRole('link', { name: m.reporter_status_post() })).toBeNull();
     await userEvent.click(page.getByText(m.reporter_status_reference(), { exact: true }));
@@ -94,7 +123,7 @@ export const IllustrativeLongReferences: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1, name: m.reporter_status_heading() })).toBeVisible();
-    await expect(canvas.getByText(longEvidence)).toBeVisible();
+    await expect(canvasElement.querySelector('blockquote')?.textContent).toBe(longEvidence);
     await expect(canvas.getByText(m.moderation_target_unavailable())).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.reporter_status_post() })).toBeNull();
     await userEvent.click(canvas.getByText(m.reporter_status_reference(), { exact: true }));

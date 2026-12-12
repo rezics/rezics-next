@@ -1,8 +1,10 @@
 # REZICS Launcher
 
-Run `bun install` at the monorepo root. Start the desktop app with `bun run --cwd apps/launcher dev`. The
-Electron CLI fetches its pinned runtime on first use. It loads the bundled renderer locally and keeps the host
-in the tray when its window closes. Use the tray menu to reopen or quit it.
+Run `bun install --frozen-lockfile` at the monorepo root. Start with `bun run --cwd apps/launcher dev`.
+Choose **Sign in to REZICS** (mock in development) or **Offline mode**. Both use the local Library.
+Electron fetches its pinned runtime on first use. Closing the window leaves the host in the tray.
+[Native debugging and hot reload](../../docs/launcher/debugging.md) ·
+[Agent and extension commands](../../docs/launcher/commands.md) · [Publish on GitHub](../../docs/launcher/github-releases.md)
 
 Build the Windows x64 Overlay with `bun run --cwd apps/overlay build` before packaging the Launcher. Run
 `bun run --cwd apps/launcher package:windows` for an NSIS installer under `apps/launcher/.temp/installers`.
@@ -30,10 +32,9 @@ credential encryption, the Launcher Core stores the Minecraft account using Elec
 Run `bun run --cwd apps/launcher check` for TypeScript, formatting and pipe fixture checks. Run
 `bun run --cwd apps/launcher build` to build the Electron main, sandbox preload and production renderer.
 
-In **Library**, switch to **Installed**, then choose **Import game**, **Scan a visual novel folder** and **Choose folder**. Review the
-detected games and select one executable per folder. Launcher preselects an unambiguous match for the current
-platform. Use single game import for unrecognized games. Folder import registers the selected installations and
-reports failures per game. You can link an imported installation to its REZICS Subject in Settings.
+Use **Library** → **Import game** → **Scan a visual novel folder** → **Choose folder**.
+Review the suggestions and choose one executable per game. Import unknown titles individually.
+Settings can link a local copy to a REZICS Subject.
 
 ## Headless Launcher host
 
@@ -49,18 +50,10 @@ a desktop or terminal host already open for the same profile.
 bun run --cwd apps/launcher host --data-dir /absolute/launcher-data list-installed
 bun run --cwd apps/launcher host --data-dir /absolute/launcher-data serve
 bun run --cwd apps/launcher host --data-dir /absolute/launcher-data read-library /absolute/library-query.json
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data read-library-device /absolute/library-query.json
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data discover-vn /absolute/galgames
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data inspect-vn /absolute/games.json
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data import-vn /absolute/selected-games.json
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data search-vn 'The Question'
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data search-vn-batch /absolute/queries.json
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data link-vn /absolute/associations.json
 ```
 
-The Windows installer places `rezics-launcher-host.exe` beside `REZICS Launcher.exe`. Run the command from
-PowerShell with the same explicit profile folder as desktop Launcher. Use a separate profile to operate
-independently of the desktop. The executable includes its own runtime and accepts stdin, stdout and stderr.
+The Windows installer includes a standalone `rezics-launcher-host.exe` beside `REZICS Launcher.exe`.
+Use the desktop profile to share its library or choose another folder for an independent host.
 
 ```powershell
 & 'C:\Path To Launcher\rezics-launcher-host.exe' --data-dir "$env:APPDATA\REZICS Launcher" list-installed
@@ -71,7 +64,7 @@ Run the host with `--commands` to read its versioned JSON command list. It inclu
 form, owning bundled plugin when applicable, and whether it requires a running host. Commands with
 `"stdin": "json"` accept `-` in place of the file path. Send one UTF-8 JSON value of up to 16 MiB.
 Relative paths in piped JSON resolve from the host command's working directory. For file input they resolve
-from the directory containing the JSON file. Both Library commands use a query file. `read-library` advertises
+from the directory containing the JSON file. Both Library commands use a query file. `read-library` and `sync-preferences` advertise
 `"stdin": "credential"`. `--help` prints the command names for terminal use. Both options work without a profile.
 
 ```sh
@@ -108,8 +101,7 @@ entry uses in-memory Minecraft credentials. Another host embedding the API can s
 port. Running games and showing Overlay require their normal operating-system facilities. The command writes URLs
 to stderr for the caller to open where needed.
 
-REZICS owns the online Library and its entries. The desktop Library defaults to **REZICS online**, which opens
-the existing Web Library. **Installed** is a device filter and includes games with or without a Subject link.
+The desktop opens local games with or without a Subject link. **REZICS online** opens the Web Library.
 An agent can use available, authorized REZICS CLI or MCP operations for online work and pass selected Subject
 IDs to the local host. Those REZICS clients are provisioned independently of Launcher.
 For a local batch, start with `discover-vn` or `list-installed`. Query REZICS for ambiguous titles or records,
@@ -141,6 +133,13 @@ When Kernel reports `semantic_not_ready` for the full shelf view, the command re
 view. The response keeps the Subject IDs, cursor and local matches, with null titles and `metadataUnavailable: true`.
 Both commands keep credentials in their own process memory.
 [REZICS account clients and consent](../../docs/accounts.md#4-clients-consent-requests-and-permission)
+
+### Native preference sync
+
+`sync-preferences request.json` takes an account credential on stdin. Begin with
+`{"accountId":"<UUID>","action":"preview"}`. Add the returned `revision` for `pull-overlay` or
+`pull-favorites`. For `push` or `clear` also include a fresh UUID in `key`.
+[Scope, conflict and retry behavior](../../docs/launcher/cloud-sync.md)
 
 ### Organize local installations without a window
 
@@ -440,68 +439,4 @@ failure is still recorded. An explicit retry reports the missing folder to the c
 
 ## Windows release qualification
 
-Use an unlocked, dedicated Windows x64 desktop with WebView2 and the release candidate. Run the
-[standalone Overlay qualification](../overlay/README.md#standalone-window-fixture), then point the launcher
-mode at the unpacked executable. For an installer release, install the same candidate on the test machine
-and repeat with the installed executable and its adjacent resources.
-
-```powershell
-powershell.exe -NoProfile -File apps/overlay/tools/qualify-windows.ps1 -Mode Launcher -Launcher 'apps/launcher/.temp/installers/win-unpacked/REZICS Launcher.exe'
-```
-
-In **Library**, select **Installed**, then **Import game** and **Other local game**, and select the printed fixture executable in the
-native picker. Import and play it. The script reserves the default Overlay shortcut in a fixture process,
-checks the conflict, selects F9 in Launcher and opens and closes Overlay over the same game. It releases
-the reservation and checks the default shortcut again. It runs the packaged host command and checks that
-the disposable desktop profile reports the same local instance. It then closes the game and observes the exit log and
-automatic backup. When prompted, preview that backup
-in **Saves** and restore it. The script compares the restored checkpoint and checks the recovery snapshot.
-It writes evidence and the disposable profile under `.temp/windows-qualification` and closes the
-processes it started or identified as its own fixture children. Use its isolated library and save folder
-for this run.
-
-The fixture uses loopback catalogue and web origins. Record official provider and licensed-account
-qualification separately on the packaged Windows candidate with a disposable library and test worlds.
-Package the approved Microsoft public-client ID and use a tester-owned licensed Minecraft Java account.
-The installed Launcher reads the client ID from `resources/minecraft-client-id.txt`. A package built before
-approval can run the local fixtures. Evidence mode reports its authentication configuration as blocked.
-The tester completes device sign-in themselves. Reload Launcher with a code pending, then approve in
-the browser. Check that Launcher shows the same code before approval and the verified profile after
-approval. Keep the device code, account secrets and encrypted account files out of the evidence.
-
-Cover the current stable Vanilla release, Fabric on Minecraft 1.21.1, Forge on 1.20.1, and NeoForge on
-1.21.1. Record the exact Minecraft, loader and Java selections, Windows build, candidate digest, and
-entry into a test world after sign-in and after a second launch. Exercise cancellation and retry,
-verification and repair of a controlled damaged download, compatible mods or pack state where the lane
-supports them, and a selected-world restore with a sibling world present. Record failures and their
-actual diagnostic or preparation states. Use the same test profile for first launch and relaunch.
-The [desktop Goal](../../docs/goals/launcher.md) defines the release conditions for this evidence.
-
-Keep the two native fixture reports and a `licensed-minecraft.json` record together. The evidence command
-reads `qualification.json` from the report directory and its immediate subdirectories. It compares artifact
-hashes with the supplied Launcher, its headless executable and its packaged resources, including the Minecraft client ID file.
-
-```powershell
-powershell.exe -NoProfile -File apps/overlay/tools/qualify-windows.ps1 -Mode Evidence -Launcher 'apps/launcher/.temp/installers/win-unpacked/REZICS Launcher.exe' -EvidenceDirectory '.temp/windows-qualification'
-```
-
-Create the licensed record from the actual tester's results. Set `schemaVersion` to `1`, `platform` to
-`windows-x64`, and copy the evidence command's `artifacts` object for that candidate. For a native attempt,
-record `runtime` as `native` and `windowsBuild` as a string such as `26100.1234` with the actual build number.
-Use a `lanes` array with one entry for each `loader` of `vanilla`, `fabric`, `forge`, and `neoforge`.
-Each entry has a `status` of `passed`, `failed`, or `blocked`. Include a brief non-sensitive `reason` for a
-failure or missing prerequisite. When all entries are blocked, the Windows build and runtime can be omitted.
-
-For a passing lane record the exact `gameVersion`, the `loaderVersion` for a modded lane, and
-`java` with a `policy` of `managed` or `custom` and a numeric `major`. For current stable Vanilla set
-`releaseType` to `release` after comparing the picker to the released version. In each lane, `checks`
-lists the outcomes observed.
-
-- `licensed-sign-in`, `install-or-import`, `progress`, `cancel-and-retry`, and `repair`.
-- `world-entry`, `second-launch`, and `selected-world-restore`.
-- For modded lanes add `compatible-content` and `content-interruption-and-retry`.
-
-Evidence mode can run on other hosts with PowerShell. It checks recorded outcomes and candidate identity.
-It reports missing files or lanes, unverified or mismatched reports, and recorded blockers or failures
-separately. A nonzero exit means the evidence is incomplete. Keep the native results and relevant test
-observations for review.
+Follow the [Windows qualification procedure](windows-qualification.md) for installed builds, Overlay and real accounts.

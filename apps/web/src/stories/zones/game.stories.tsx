@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { getLocale } from '../../paraglide/runtime.js';
 import { videoGameZoneIds, videoGameWorks } from '../../zones/candidates/game';
 import { gamesPreview } from '../../zones/previews/games';
 import { PageStory, pageReady } from '../page';
+import { followZoneHome, followZoneMenu } from '../zone-navigation';
 import { EditorialZoneSettings } from './editorial-settings';
 import { discoveryHomePlay, zonePreviewState, ZonePreview } from './preview';
 
@@ -32,10 +34,15 @@ export const CataloguePageTwo: Story = {
   args: { path: 'games', search: 'sort=title&page=2' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const pages = within(await canvas.findByRole('navigation', { name: 'Result pages' }));
-    await expect(pages.getByRole('link', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
-    await userEvent.click(pages.getByRole('link', { name: 'Previous page' }));
-    await waitFor(() => expect(pages.getByRole('link', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page'));
+    await canvas.findByRole('navigation', { name: 'Result pages' });
+    const pages = () => within(canvas.getByRole('navigation', { name: 'Result pages' }));
+    await expect(pages().getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
+    const previous = pages().getByRole('button', { name: 'Previous page' });
+    expect(previous).toHaveAttribute('href', `/${getLocale()}/zones/preview/games/games?sort=title`);
+    await userEvent.click(previous);
+    await waitFor(() =>
+      expect(pages().getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page'),
+    );
     await expect(canvas.getByRole('combobox', { name: 'Sort' })).toHaveValue('title');
   },
 };
@@ -81,13 +88,12 @@ function page(path: string) {
   return <PageStory visitor="Signed Out" path={path} previewNewTabs />;
 }
 
-function routeLink(canvasElement: HTMLElement, zoneId: string, route = ''): HTMLElement {
-  const suffix = `/zones/${zoneId}${route ? `/${route}` : ''}`;
-  const link = within(canvasElement)
-    .getAllByRole('link')
-    .find((item) => (item.getAttribute('href') ?? '').split(/[?#]/, 1)[0]!.endsWith(suffix));
-  if (!link) throw new Error(`The Zone route link ${route || '(home)'} is missing.`);
-  return link;
+function openGamePage(route = '') {
+  return async (link: HTMLElement) => {
+    const suffix = route ? `${previewPath}/${route}` : previewPath;
+    expect(link.getAttribute('href')?.split(/[?#]/, 1)[0]?.endsWith(suffix)).toBe(true);
+    await activateByKeyboard(link);
+  };
 }
 
 async function activateByKeyboard(link: HTMLElement): Promise<void> {
@@ -127,22 +133,22 @@ export const GatedSourceJourney: Story = {
     await heading('Video games');
     await waitFor(() => expect(main().getByText(/Development preview, deferred/)).toBeVisible());
 
-    await activateByKeyboard(routeLink(canvasElement, videoGameZoneIds.admittedPreview, 'add-ons'));
+    await followZoneMenu(canvasElement, 'Add Ons', openGamePage('add-ons'));
     await heading('Add-ons');
     expect(mainElement().querySelector('[data-slot="type-list"]')).toBeNull();
 
-    await activateByKeyboard(routeLink(canvasElement, videoGameZoneIds.admittedPreview));
+    await followZoneHome(canvasElement, openGamePage());
     await heading('Video games');
 
-    await activateByKeyboard(routeLink(canvasElement, videoGameZoneIds.admittedPreview, 'releases'));
+    await followZoneMenu(canvasElement, 'Releases', openGamePage('releases'));
     await heading('Releases');
     expect(mainElement().querySelector('[data-slot="type-list"]')).toBeNull();
 
-    await activateByKeyboard(routeLink(canvasElement, videoGameZoneIds.admittedPreview));
+    await followZoneHome(canvasElement, openGamePage());
     await heading('Video games');
 
     const firstWork = videoGameWorks[0]!;
-    const subjectLink = () => main().getByRole('link', { name: (name) => name.startsWith(firstWork.label) });
+    const subjectLink = () => main().getByRole('link', { name: new RegExp('^' + RegExp.escape(firstWork.label)) });
     await waitFor(() => expect(subjectLink()).toBeVisible());
     expect(subjectLink().getAttribute('href')).toContain(
       `/zones/${videoGameZoneIds.admittedPreview}/subjects/${firstWork.id}`,
@@ -150,7 +156,7 @@ export const GatedSourceJourney: Story = {
     await activateByKeyboard(subjectLink());
     await waitFor(() => expect(canvas.getByText(firstWork.description)).toBeVisible());
 
-    await activateByKeyboard(routeLink(canvasElement, videoGameZoneIds.admittedPreview));
+    await followZoneHome(canvasElement, openGamePage());
     await heading('Video games');
   },
 };

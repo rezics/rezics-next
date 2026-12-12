@@ -1,4 +1,5 @@
 import { Compass, Gamepad, Gamepad2, MonitorPlay, Puzzle, UsersRound } from 'lucide-react';
+import { sampleHomeLink } from './address';
 import { DiscoveryHome, rankedDiscoveryTabs, type DiscoveryHomeData, type DiscoveryShelf } from './discovery-home';
 import {
   coOpLinks,
@@ -148,7 +149,7 @@ const home = {
 function GamesTopics(visit: SampleVisit) {
   return (
     <div className="zone-sample-reading zone-sample-discovery">
-      <SampleHeading title={topics.title} />
+      <SampleHeading title={topics.title} back={sampleHomeLink(visit)} />
       <SampleSection title="Genres and play styles">
         <SampleLinks label="Genres and play styles" links={hrefs(visit, gameIntents)} />
       </SampleSection>

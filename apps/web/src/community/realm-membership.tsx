@@ -311,12 +311,11 @@ function NativeMembership({
     if (source.actions.participate === 'denied') return m.realm_native_access_denied();
     if (source.actions.participate === 'unavailable') return m.realm_membership_unavailable();
     if (source.actions.participate === 'sign-in') return null;
-    if (source.actions.participate === 'admitted' && source.viewer.state === 'member') return null;
     if (joinCandidate && !attempt) {
       if (visibility === 'protected') return m.realm_protected_admission();
       if (joinAdvice.isFetching || joinAdvice.isPending) return m.realm_membership_loading();
       if (joinAdvice.data?.state === 'refused') return m.realm_membership_advice_refused();
-      if (joinAdvice.data?.state === 'current' && !joinAdvice.data.allowed) return m.realm_native_access_denied();
+      if (joinAdvice.data?.state === 'current' && !joinAdvice.data.allowed) return m.rw_realm_public_join_denied();
       if (joinAdvice.data?.state === 'withheld') return m.realm_membership_unavailable();
       if (joinAdvice.isError || joinAdvice.data?.state === 'unavailable' || !caller.isReady())
         return m.realm_membership_unavailable();

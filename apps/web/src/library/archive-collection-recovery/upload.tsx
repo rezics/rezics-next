@@ -1,3 +1,4 @@
+import { ArchiveIntake } from '../private-export/archive-intake';
 import { ImportFileField } from '../../features/import-review/file-field';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { RECOVERY_UPLOAD_BYTES } from './contract';
@@ -161,75 +162,61 @@ export function ArchiveCollectionRecoveryUpload({
       <h2 id="recovery-upload-title" className="text-lg font-semibold">
         {m.library_archive_recovery_upload_title()}
       </h2>
-      <form className="grid gap-4" aria-busy={preparing || undefined} onSubmit={(event) => void submit(event)}>
-        <ImportFileField
-          ref={input}
-          label={m.library_archive_recovery_file()}
-          guidance={m.library_archive_recovery_upload_help({ megabytes: 34 })}
-          accept="application/json,.json"
-          disabled={busy || locked || preparing}
-          error={
-            error
-              ? {
-                  size: m.library_archive_recovery_upload_too_large,
-                  empty: m.library_archive_recovery_upload_empty,
-                  read: m.library_archive_recovery_upload_read_failed,
-                }[error]()
-              : undefined
-          }
-          onChange={(event) => {
-            if (!currentCheck.current()) return;
-            if (preparingRef.current) {
-              ticket.current++;
-              preparingRef.current = false;
-              setPreparing(false);
-            }
-            file.current = event.currentTarget.files?.[0] ?? null;
-            setHasFile(file.current !== null);
-            setError(null);
-          }}
-        />
-        {preparing ? (
-          <p role="status" aria-live="polite" aria-atomic="true" className="text-sm">
-            {m.library_archive_recovery_preparing()}
-          </p>
-        ) : null}
-        <Button
-          variant="outline"
-          className={actionClass}
-          type="submit"
-          disabled={!hasFile || busy || locked || preparing}
+      <ArchiveIntake
+        source={canUseOriginal ? 'original' : canUseCompleted ? 'completed' : null}
+        disabled={busy || locked || preparing}
+        onReuse={() => void (canUseOriginal ? onUseOriginal() : onUseCompleted())}
+      >
+        <form
+          className="grid min-w-0 gap-4"
+          aria-busy={preparing || undefined}
+          onSubmit={(event) => void submit(event)}
         >
-          {preparing
-            ? m.library_archive_recovery_preparing()
-            : busy
-              ? m.library_archive_recovery_uploading()
-              : m.library_archive_recovery_upload_action()}
-        </Button>
-        {canUseOriginal ? (
-          <Button
-            variant="outline"
-            className={actionClass}
-            type="button"
+          <ImportFileField
+            ref={input}
+            label={m.library_archive_recovery_file()}
+            guidance={m.library_archive_recovery_upload_help({ megabytes: 34 })}
+            accept="application/json,.json"
             disabled={busy || locked || preparing}
-            onClick={() => void onUseOriginal()}
-          >
-            {m.library_archive_recovery_restart_original()}
-          </Button>
-        ) : null}
-        {canUseCompleted && !canUseOriginal ? (
+            {...(error
+              ? {
+                  error: {
+                    size: m.library_archive_recovery_upload_too_large,
+                    empty: m.library_archive_recovery_upload_empty,
+                    read: m.library_archive_recovery_upload_read_failed,
+                  }[error](),
+                }
+              : {})}
+            onChange={(event) => {
+              if (!currentCheck.current()) return;
+              if (preparingRef.current) {
+                ticket.current++;
+                preparingRef.current = false;
+                setPreparing(false);
+              }
+              file.current = event.currentTarget.files?.[0] ?? null;
+              setHasFile(file.current !== null);
+              setError(null);
+            }}
+          />
+          {preparing ? (
+            <p role="status" aria-live="polite" aria-atomic="true" className="text-sm">
+              {m.library_archive_recovery_preparing()}
+            </p>
+          ) : null}
           <Button
-            variant="outline"
-            className={actionClass}
-            type="button"
-            disabled={busy || locked || preparing}
-            onClick={() => void onUseCompleted()}
+            className={actionClass + ' justify-self-start'}
+            type="submit"
+            disabled={!hasFile || busy || locked || preparing}
           >
-            {m.library_archive_use_completed_export()}
+            {preparing
+              ? m.library_archive_recovery_preparing()
+              : busy
+                ? m.library_archive_recovery_uploading()
+                : m.library_archive_recovery_upload_action()}
           </Button>
-        ) : null}
-      </form>
-      {canUseCompleted || canUseOriginal ? <p>{m.library_archive_completed_export_help()}</p> : null}
+        </form>
+      </ArchiveIntake>
       <p className="text-sm text-muted-foreground">{m.library_archive_recovery_private_evidence({ hours: 24 })}</p>
     </section>
   );

@@ -13,6 +13,7 @@ import { requestDigest } from '../http/request.ts';
 import type { Access, AccessContext, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { resourceAuthorization } from './resource-authorization.ts';
+import { isLauncherPreferences, type LauncherPreferences } from './launcher-preferences.ts';
 import {
   DEFAULT_NOTIFICATIONS,
   NOTIFICATION_KINDS,
@@ -99,6 +100,7 @@ export type AccountPreferences = {
   suitability: 'blur' | 'show';
   shelf: Shelf;
   editor: EditorPreferences;
+  launcher: LauncherPreferences;
   notifications: Notifications;
   version: number;
 };
@@ -109,6 +111,7 @@ export function DEFAULT_ACCOUNT_PREFERENCES(): Readonly<AccountPreferences> {
       suitability: 'blur',
       shelf: Object.freeze({}),
       editor: Object.freeze({}),
+      launcher: Object.freeze({}),
       notifications: DEFAULT_NOTIFICATIONS,
       version: 0,
     }),
@@ -203,6 +206,7 @@ export type PreferenceChange = {
   suitability?: 'blur' | 'show';
   shelf?: ShelfPatch | null;
   editor?: EditorPreferencePatch | null;
+  launcher?: LauncherPreferences | null;
   notifications?: NotificationsPatch | null;
 };
 
@@ -390,16 +394,18 @@ export async function readAccountPreferences(
   const route = routeOf(accountId);
   if (route === null) throw new ProblemError('invalid_request');
   const row = await read.run(client, { route, account_id: accountId });
-  return row
-    ? {
-        ...row,
-        spoilerLevel: row.spoilerLevel as 0 | 1 | 2,
-        suitability: row.suitability as 'blur' | 'show',
-        shelf: row.shelf as Shelf,
-        editor: validateEditorPreferences(row.editor) ? row.editor : {},
-        notifications: effectiveNotifications(row.notifications as NotificationsPatch),
-      }
-    : { ...DEFAULT_ACCOUNT_PREFERENCES(), shelf: {}, notifications: { ...DEFAULT_NOTIFICATIONS } };
+  if (!row) return { ...DEFAULT_ACCOUNT_PREFERENCES(), shelf: {}, notifications: { ...DEFAULT_NOTIFICATIONS } };
+  // A damaged value must survive an unrelated settings update for recovery.
+  if (!isLauncherPreferences(row.launcher)) throw new Error('Invalid stored Launcher preferences.');
+  return {
+    ...row,
+    spoilerLevel: row.spoilerLevel as 0 | 1 | 2,
+    suitability: row.suitability as 'blur' | 'show',
+    shelf: row.shelf as Shelf,
+    editor: validateEditorPreferences(row.editor) ? row.editor : {},
+    launcher: row.launcher,
+    notifications: effectiveNotifications(row.notifications as NotificationsPatch),
+  };
 }
 
 /** Serializable read/compare/write touches one preference row and the command receipt.
@@ -425,6 +431,7 @@ export function createPreferenceCommands(config: { pool: Pool; access: Access; c
         (input.suitability !== undefined && !['blur', 'show'].includes(input.suitability)) ||
         (input.shelf != null && !validShelfPatch(input.shelf)) ||
         (input.editor !== undefined && !validateEditorPreferencePatch(input.editor)) ||
+        (input.launcher != null && !isLauncherPreferences(input.launcher)) ||
         (input.notifications != null && !validNotificationsPatch(input.notifications)) ||
         Object.keys(input).some(
           (key) =>
@@ -436,6 +443,7 @@ export function createPreferenceCommands(config: { pool: Pool; access: Access; c
               'suitability',
               'shelf',
               'editor',
+              'launcher',
               'notifications',
             ].includes(key),
         )
@@ -478,6 +486,7 @@ export function createPreferenceCommands(config: { pool: Pool; access: Access; c
             suitability: input.suitability ?? current.suitability,
             shelf,
             editor,
+            launcher: input.launcher === undefined ? current.launcher : (input.launcher ?? {}),
             notifications:
               input.notifications === undefined
                 ? current.notifications
@@ -491,6 +500,7 @@ export function createPreferenceCommands(config: { pool: Pool; access: Access; c
             next.suitability !== current.suitability ||
             canonical(next.shelf) !== canonical(current.shelf) ||
             canonical(next.editor) !== canonical(current.editor) ||
+            canonical(next.launcher) !== canonical(current.launcher) ||
             canonical(next.notifications) !== canonical(current.notifications);
           const history = preferenceSubjectScope(route, input.accountId);
           await declareCommandHistory(tx, 'access.account.preferences', {
@@ -505,6 +515,7 @@ export function createPreferenceCommands(config: { pool: Pool; access: Access; c
             suitability: next.suitability,
             shelf: next.shelf,
             editor: next.editor,
+            launcher: next.launcher,
             notifications: notificationOverrides(next.notifications),
             expected_version: input.expectedVersion,
           });

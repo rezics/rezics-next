@@ -25,7 +25,7 @@ function RecoveryStory({ scenario = 'later' }: { scenario?: RecoveryExample }) {
     return value;
   }, [scenario, locale]);
   return (
-    <PatternStory path={`/subjects/${example.fixture.id}/producer`} visitor="Signed In">
+    <PatternStory path={`/subjects/${example.fixture.id}/paper-lantern-studio/producer`} visitor="Signed In">
       <AppShell>
         <main className="mx-auto w-full min-w-0 px-4 py-8 sm:px-8">
           <CandidateReaderBoundary
@@ -51,7 +51,7 @@ function UnsupportedContextStory() {
   const id = '00000000-0000-4000-8000-00000000d811';
   const context = '00000000-0000-4000-8000-00000000d812';
   return (
-    <PatternStory path={`/subjects/${id}/producer`} visitor="Signed In">
+    <PatternStory path={`/subjects/${id}/paper-lantern-studio/producer?context=${context}`} visitor="Signed In">
       <AppShell>
         <main className="mx-auto w-full min-w-0 px-4 py-8 sm:px-8">
           <ProducerHistoryOriginChoice

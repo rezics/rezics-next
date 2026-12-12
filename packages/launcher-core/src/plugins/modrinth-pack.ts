@@ -247,7 +247,9 @@ export class ModrinthPacks {
             const source = await store.previousFile(current.transaction, path);
             const destination = join(store.original, ...packPath(path));
             if (!(await copyVerifiedPackFile(source, destination, file, signal))) {
-              throw new Error(`An original override from the previous Modrinth pack is unavailable or damaged (${path}).`);
+              throw new Error(
+                `An original override from the previous Modrinth pack is unavailable or damaged (${path}).`,
+              );
             }
           }
           await this.stageFiles(store, draft, changes, signal, current.transaction);

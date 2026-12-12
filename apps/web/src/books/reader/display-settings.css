@@ -136,15 +136,40 @@
   max-inline-size: min(32ch, 100cqi);
 }
 
-@container book-reader (max-width: 24rem) {
-  /* Keep chapter actions in reading order and give each translated label the full measure. */
-  [data-slot='reading-content'] > .book-reading-display ~ nav {
-    grid-template-columns: minmax(0, 1fr);
+/* In the main canvas only, align chapter rows and passage tools to the title. */
+[data-slot='reading-content'] > [data-slot='book-outline'] {
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: auto;
+}
+
+.book-reading-display [data-slot='post-reading-controls'] {
+  margin-inline: auto;
+}
+
+/* Reduce the indent for long paths without changing the branch controls on Subject pages. */
+[data-slot='book-outline'] [data-branch]:not([data-branch='']) [data-occurrence] > div[id] {
+  margin-inline-start: 0.25rem;
+  padding-inline-start: 0.25rem;
+}
+
+@container book-reader (max-width: 39rem) {
+  [data-book-reader-tools] .book-tool-label,
+  [data-reading-mode='pinned'] .book-step-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
-  [data-slot='reading-content'] > .book-reading-display ~ nav > :is(a, button) {
-    min-inline-size: 0;
-    inline-size: 100%;
+  [data-reading-mode='pinned'] .book-step {
+    min-block-size: 2.75rem;
+  }
+
+  [data-reading-mode='flow'] [data-slot='reading-content'] > .book-reading-display ~ nav {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -154,5 +179,6 @@
   .book-reading-display [data-slot='post-reading-controls'],
   [data-slot='reading-content'] > .book-reading-display ~ [data-book-reader-tools] {
     position: static;
+    max-block-size: none;
   }
 }

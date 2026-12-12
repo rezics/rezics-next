@@ -146,8 +146,8 @@ no refill, count, per-row read, body fetch or title enrichment.
 Unavailable continuations retain same-page retry and offer explicit first-page restart through the existing localized
 links; route errors use the current validated cursor, and restarting drops only the cursor before a fresh session-bound read.
 Next and first-page restart use a native fragment on the existing, ready-only inventory boundary; its localized heading names the focus target without hydration or refresh focus effects.
-The rows display the native edition reference, state,
-edition version, fixed revision, licence and plain subject identifier. Drafts link to the declared resume destination
+Each row leads with the admitted Subject name or its disclosure state. Version, revision time, licence and state
+distinguish editions. A separate disclosure holds the exact identifiers and digest. Drafts link to the resume destination
 `/editions/new?editionId=…`. Published editions link separately to buyer reading `/editions/{id}` and the declared
 Commerce destination `/creator/offers/new?editionId=…`. The resume consumer and Commerce form own those destination
 implementations; this page sends only the real edition ID. Withdrawn editions expose neither action. Listing metadata
@@ -2525,7 +2525,14 @@ checks the single exact create/replay call at 1, 8 and 64 unrelated records; nat
 - **Growth check:** `tests/curate-presentation.test.ts`: template listing, immutable edits, publish/activate order and
   refusal handling
 
-Removing a keyed template requires confirmation; afterward the editor selects the generic template, preserving the
+An admitted curator starts with the draft version, separate publish and activate decisions, and the template
+and view selectors. The shell rail and phone menu move focus within this visit to the selectors, permissions,
+draft preview or active inspection when present. Moving between them leaves the draft and captured preview in
+place and issues no request. Opening the editor moves focus inside it. Closing it restores the trigger. Returning
+from draft preview focuses the open editor or the selectors. A reader replacement removes the workspace controls
+with the admitted editor.
+
+Removing a keyed template requires confirmation. Afterward the editor selects the generic template, preserving the
 selected view when generic defines it. Publication resolves through the existing route, type, structural-base and
 generic order.
 
@@ -3257,8 +3264,11 @@ revise admission; native execution captures the seller initiator and receipt. Th
 authority. A matching current metadata read must confirm the source revision, SHA-256, licence, creator, chosen original
 subject, edition ID, state and command version before the UI reports a draft or publication.
 
-The selector retains the original immutable revision's bounded subject IDs and displays those identifiers without
-per-row enrichment. Exactly one selected subject receives a current native point read, with redirects refused, before
+Keep the fixed document beside publication controls when both fit. On a phone, a keyboard-accessible shortcut
+moves past the document to the same controls. The selector lists only the original revision's bounded subjects
+using the supplied labels and disables unavailable choices. An edited replacement link cannot create a draft from
+the previous preview while the creator is choosing a different revision. Closing that choice keeps the loaded revision.
+Exactly one selected subject receives a current native point read, with redirects refused, before
 each command. Today's post head never supplies extra subjects. Native source reads retain live Context and ancestor
 authority; the UI constructs no fallback Context or permission formula. The existing Web DocumentBody wrapper renders
 the canonical snapshot with an explicit NativeDocumentImage callback from the sole `threads/document-media.ts`

@@ -23,6 +23,7 @@ import { m } from '../../paraglide/messages.js';
 import { canonicalRedirect, keepSearch } from '../../subject/subject-href';
 import { synopsisVisit, SUMMARY_VISIT_ADDRESS_BYTE_CAP } from '../../features/pages/subject-summary-reading/visit';
 import { SUMMARY_PROPERTY } from '../../features/pages/subject-summary-reading/contract';
+import { personBiographyReturn } from '../../features/pages/subject-visit-navigation';
 import { candidateContext } from '../../features/pages/visit-host-port';
 import {
   authoredGlobalVisitHref,
@@ -215,14 +216,15 @@ function AuthoredEditorRoute({
   const failureHeading = useRef<HTMLHeadingElement>(null);
   const focusedFailure = useRef<number>(undefined);
   const { state } = useSession();
+  const fromBiography = returnTo && personBiographyReturn(new URL(returnTo, 'https://rezics.invalid').hash);
   const returnLink = returnTo ? (
-    <p className="px-6 text-sm">
-      <a className="underline underline-offset-4" href={returnTo}>
-        {m.subject_synopsis_return()}
+    <p className="mx-auto w-full max-w-4xl px-4 pt-4 text-sm sm:px-6">
+      <a className="inline-flex min-h-10 items-center underline underline-offset-4" href={returnTo}>
+        {fromBiography ? m.people_biography_return() : m.subject_synopsis_return()}
       </a>
     </p>
   ) : publicReturnHref && publicVisit.kind === 'origin' ? (
-    <p className="px-6 text-sm">
+    <p className="mx-auto w-full max-w-4xl px-4 pt-4 text-sm sm:px-6">
       <AuthoredPublicReturnLink href={publicReturnHref} locale={locale} />
     </p>
   ) : null;
@@ -280,10 +282,17 @@ function AuthoredEditorRoute({
     return (
       <>
         {freshNotice}
-        <div className="p-6">
-          <EditorFailure reason="denied" locale={locale} />
-        </div>
         {returnLink}
+        <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 p-4 [overflow-wrap:anywhere] sm:p-6">
+          <h1 className="text-2xl font-semibold">{m.authored_title()}</h1>
+          <EditorFailure reason="denied" locale={locale} />
+          <a
+            className="inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            href={`/auth/sign-in?return_to=${encodeURIComponent(keepSearch(location.pathname, location.searchStr, location.hash))}`}
+          >
+            {m.account_sign_in()}
+          </a>
+        </article>
       </>
     );
   if (query.isError && !query.data)
@@ -314,6 +323,7 @@ function AuthoredEditorRoute({
   return (
     <>
       {freshNotice}
+      {returnLink}
       <AuthoredField
         key={editorWork.generation}
         initial={query.isError ? { ok: false, reason: 'unavailable' } : query.data}
@@ -351,7 +361,6 @@ function AuthoredEditorRoute({
           </a>
         </p>
       )}
-      {returnLink}
     </>
   );
 }

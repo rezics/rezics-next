@@ -1,8 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
-import { CreatorEditionsExample, creatorEditionFixture, publishedEditionFixture } from './creator-editions-fixtures';
+import {
+  CreatorEditionsExample,
+  creatorEditionFixture,
+  publishedEditionFixture,
+  publishedTitle,
+} from './creator-editions-fixtures';
 
 const meta = {
   title: 'Content/Editions/Creator Editions Page',
@@ -28,10 +33,16 @@ export const Editions: Story = {
       'href',
       localizeHref(`/creator/offers/new?editionId=${publishedEditionFixture.editionId}`),
     );
-    await expect(canvas.getByRole('link', { name: m.creator_editions_read() })).toHaveAttribute(
-      'href',
-      localizeHref(`/editions/${publishedEditionFixture.editionId}`),
-    );
+    const published = canvas.getByRole('link', { name: publishedTitle });
+    const summary = within(published.closest('li')!).getByText(m.edition_identity_details());
+    summary.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(summary.closest('details')).toHaveAttribute('open');
+    await expect(summary.closest('details')).toHaveTextContent(publishedEditionFixture.revisionId);
+    const withdrawn = canvas.getByRole('heading', { name: m.edition_identity_withheld() }).closest('li')!;
+    expect(within(withdrawn).queryByRole('link')).toBeNull();
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+    await expect(published).toHaveAttribute('href', localizeHref(`/editions/${publishedEditionFixture.editionId}`));
   },
 };
 export const Sparse: Story = {
@@ -43,7 +54,7 @@ export const Sparse: Story = {
     await expect(await canvas.findByRole('status')).toHaveTextContent(m.creator_editions_sparse());
     await expect(canvas.getByRole('link', { name: m.creator_editions_next() })).toHaveAttribute(
       'href',
-      localizeHref('/editions?cursor=constructed-next-page'),
+      localizeHref('/editions?cursor=constructed-next-page') + '#creator-editions-inventory',
     );
     await expect(canvas.queryByRole('list')).toBeNull();
   },

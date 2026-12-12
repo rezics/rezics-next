@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -46,7 +47,10 @@ export function IdentifierOriginChoice({
                 ? m.identifiers_origin_realm_named({ name: origin.realmTitle }, o)
                 : m.identifiers_origin_realm({}, o);
   return (
-    <section className="flex flex-col gap-4 p-6" data-slot="identifier-origin-choice">
+    <section
+      className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-3 p-4 wrap-anywhere sm:p-6"
+      data-slot="identifier-origin-choice"
+    >
       <ViewHeading label={m.identifiers_title({}, o)} headingClassName="font-sans" />
       <p role="status">{originMessage}</p>
       <p>{m.identifiers_global_only_notice({}, o)}</p>
@@ -59,14 +63,14 @@ export function IdentifierOriginChoice({
           {m.identifiers_open_global_subject({}, o)}
         </a>
       ) : null}
-      <Button type="button" variant="link" className="h-auto min-h-7 self-start" onClick={onChooseGlobal}>
+      <Button type="button" variant="outline" className={`${visitControl} self-start`} onClick={onChooseGlobal}>
         {m.identifiers_global_choice({}, o)}
       </Button>
     </section>
   );
 }
 
-const visitControl = 'h-auto min-h-7 max-w-full justify-start whitespace-normal text-start [overflow-wrap:anywhere]';
+const visitControl = 'h-auto min-h-11 max-w-full justify-start whitespace-normal text-start [overflow-wrap:anywhere]';
 const visitLinkClass = buttonVariants({ variant: 'link', className: visitControl });
 let nextSource = 0;
 
@@ -147,20 +151,24 @@ function IdentifierVisitReader({
     <section
       ref={region}
       data-slot="identifier-current-visit"
-      className="min-w-0 space-y-4 p-6 [overflow-wrap:anywhere]"
+      className="mx-auto w-full min-w-0 max-w-4xl border-b border-border px-4 py-3 [overflow-wrap:anywhere] sm:px-6"
     >
-      <ViewHeading
-        label={m.identifiers_public_heading({}, o)}
-        headingClassName="font-sans"
-        headingRef={heading}
-        headingTabIndex={-1}
-      />
-      {!opened ? (
-        <Button variant="link" className={visitControl} type="button" onClick={() => setOpened(true)}>
-          {m.identifiers_inspect_open({}, o)}
-        </Button>
-      ) : (
-        <>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {m.identifiers_public_heading({}, o)}
+        </h2>
+        {!opened && (
+          <Button variant="outline" className={visitControl} type="button" onClick={() => setOpened(true)}>
+            {m.identifiers_inspect_open({}, o)}
+          </Button>
+        )}
+      </div>
+      {opened && (
+        <div className="min-w-0 space-y-4 py-3">
           {!evidence && (
             <p role="status">
               {query.isFetching
@@ -207,50 +215,66 @@ function IdentifierVisitReader({
             </>
           ) : evidence ? (
             <>
-              <p lang={pageText(evidence.subject.labels, locale).lang}>
+              <p className="text-base font-medium" lang={pageText(evidence.subject.labels, locale).lang}>
                 {pageText(evidence.subject.labels, locale).text}
               </p>
               {!evidence.properties.some((property) => evidence.subject.statements[property]?.length) && (
                 <p>{m.identifiers_empty({}, o)}</p>
               )}
-              {evidence.properties.map((property) => (
-                <section key={property} className="min-w-0 space-y-3">
-                  <h2
-                    lang={pageText(evidence.definitions.properties[property]?.labels, locale).lang}
-                    className="font-semibold"
+              {evidence.properties
+                .filter((property) => evidence.subject.statements[property]?.length)
+                .map((property) => (
+                  <section
+                    key={property}
+                    className="grid min-w-0 gap-x-6 gap-y-3 border-t border-border py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)]"
                   >
-                    {pageText(evidence.definitions.properties[property]?.labels, locale).text}
-                  </h2>
-                  {(evidence.subject.statements[property] ?? []).map((item, index) => {
-                    const address = { property, statement: item.id };
-                    return (
-                      <div key={item.id} className="min-w-0 space-y-2 border-t border-border pt-3">
-                        <p>{m.facts_selected_value({ number: index + 1 }, o)}</p>
-                        <CandidateValue snak={item} related={evidence.related} locale={locale} />
-                        <Button
-                          variant="link"
-                          type="button"
-                          className={visitControl}
-                          ref={(node) => {
-                            const key = `${property}:${item.id}`;
-                            if (node) targets.current.set(key, node);
-                            else targets.current.delete(key);
-                          }}
-                          onClick={() => {
-                            focusLease.current?.cancel();
-                            setInspection(address);
-                          }}
-                        >
-                          {m.identifiers_inspect_exact({}, o)}
-                        </Button>
-                        <a className={visitLinkClass} href={identifierInspectionHref(editorHref, address)}>
-                          {m.identifiers_inspect_link({}, o)}
-                        </a>
-                      </div>
-                    );
-                  })}
-                </section>
-              ))}
+                    <h3
+                      lang={pageText(evidence.definitions.properties[property]?.labels, locale).lang}
+                      className="font-semibold"
+                    >
+                      {pageText(evidence.definitions.properties[property]?.labels, locale).text}
+                    </h3>
+                    <div className="min-w-0 divide-y divide-border">
+                      {(evidence.subject.statements[property] ?? []).map((item, index) => {
+                        const address = { property, statement: item.id };
+                        return (
+                          <div key={item.id} className="min-w-0 space-y-1 py-3 first:pt-0">
+                            <p className="text-sm text-muted-foreground">
+                              {m.facts_selected_value({ number: index + 1 }, o)}
+                            </p>
+                            <CandidateValue snak={item} related={evidence.related} locale={locale} />
+                            <div className="flex min-w-0 flex-wrap gap-x-4">
+                              <Button
+                                variant="outline"
+                                type="button"
+                                className={visitControl}
+                                ref={(node) => {
+                                  const key = `${property}:${item.id}`;
+                                  if (node) targets.current.set(key, node);
+                                  else targets.current.delete(key);
+                                }}
+                                onClick={(event) => {
+                                  if (!lifetime.active()) return;
+                                  const keyboard =
+                                    event.detail === 0 &&
+                                    event.currentTarget.ownerDocument.activeElement === event.currentTarget;
+                                  focusLease.current?.cancel();
+                                  flushSync(() => setInspection(address));
+                                  if (keyboard && lifetime.active()) heading.current?.focus();
+                                }}
+                              >
+                                {m.identifiers_inspect_exact({}, o)}
+                              </Button>
+                              <a className={visitLinkClass} href={identifierInspectionHref(editorHref, address)}>
+                                {m.identifiers_inspect_link({}, o)}
+                              </a>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
             </>
           ) : null}
           <Button
@@ -267,7 +291,7 @@ function IdentifierVisitReader({
           >
             {m.identifiers_public_reload({}, o)}
           </Button>
-        </>
+        </div>
       )}
     </section>
   );
@@ -290,7 +314,7 @@ export function IdentifierOccurrence({
     pageText(evidence.definitions.properties[id]?.labels ?? evidence.related[id]?.labels, locale);
   return (
     <article data-slot="identifier-exact-occurrence" className="min-w-0 space-y-4">
-      <dl className="space-y-3">
+      <dl className="grid min-w-0 gap-3 border-y border-border py-4 text-sm sm:grid-cols-3 [&_dt]:text-muted-foreground [&_dd]:mt-1 [&_dd]:font-medium">
         <div>
           <dt>{m.identifiers_inspect_holder({}, o)}</dt>
           <dd lang={pageText(evidence.subject.labels, locale).lang}>
@@ -306,7 +330,9 @@ export function IdentifierOccurrence({
           <dd>{statement.rank === 'preferred' ? m.candidate_rank_preferred({}, o) : m.candidate_rank_normal({}, o)}</dd>
         </div>
       </dl>
-      <CandidateValue snak={statement} related={evidence.related} locale={locale} />
+      <div className="min-w-0 text-xl font-medium leading-relaxed wrap-anywhere">
+        <CandidateValue snak={statement} related={evidence.related} locale={locale} />
+      </div>
       <dl className="space-y-2">
         {statement.qualifiers.map((part, index) => (
           <div key={index}>

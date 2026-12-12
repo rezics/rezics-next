@@ -13,7 +13,7 @@ import {
 } from '../../../kernel/fake/home-feed-stories';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { pickText } from '@rezics/composition';
+import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
 import { selectSharedOption } from '../../shared-select-interaction';
 import { Button } from '@rezics/ui/shadcn/button';
 
@@ -141,44 +141,94 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+function filterTrigger(canvasElement: HTMLElement) {
+  const header = canvasElement.querySelector('main > header');
+  if (!(header instanceof HTMLElement)) throw new Error('Home must expose a filter toolbar');
+  return within(header).getByRole('button', { name: m.search_filters() });
+}
+
+async function chooseQuestion(dialog: ReturnType<typeof within>, label: string | RegExp) {
+  await userEvent.click(dialog.getByRole('button', { name: m.home_questions_load() }));
+  const select = dialog.getByRole('combobox', { name: m.home_question_label() });
+  await waitFor(() => expect(select).toBeEnabled());
+  await selectSharedOption(select, label);
+}
+
 async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
-  await waitFor(() => expect(canvas.getByLabelText('Prepared feed reads')).not.toHaveTextContent(/^0$/));
-  const before = canvas.getByLabelText('Prepared feed reads').textContent;
-  const trigger = canvas.getByRole('button', { name: m.search_filters() });
+  const reads = canvas.getByLabelText('Prepared feed reads');
+  const request = canvas.getByLabelText('Prepared current request');
+  await waitFor(() => expect(reads).not.toHaveTextContent(/^0$/));
+  const before = reads.textContent;
+  const trigger = filterTrigger(canvasElement);
   trigger.focus();
   await userEvent.keyboard('{Enter}');
-  const dialog = within(await canvas.findByRole('dialog', { name: m.home_filter_title() }));
-  await expect(canvas.getByLabelText('Prepared feed reads')).toHaveTextContent(before!);
+  const panel = await canvas.findByRole('dialog', { name: m.home_filter_title() });
+  const dialog = within(panel);
+  const phone = window.matchMedia('(max-width: 639px)').matches;
+  await expect(panel).toHaveAttribute('data-home-filter-surface', phone ? 'sheet' : 'panel');
+  await expect(panel.getAttribute('aria-modal')).toBe(phone ? 'true' : null);
+  await expect(reads.textContent).toBe(before);
+
   await userEvent.click(dialog.getByRole('button', { name: m.home_kinds_load() }));
-  await selectSharedOption(
-    dialog.getByLabelText(m.home_kind_label()),
-    pickText(homeKindStoryPage().values[0]!.labels, getLocale()).text,
-  );
-  await userEvent.type(dialog.getByLabelText(m.home_realm_label()), homeStorySpace.address);
+  const kind = homeKindChoice(homeKindStoryPage().values[0]!, getLocale());
+  const type = dialog.getByRole('combobox', { name: m.home_kind_label() });
+  await waitFor(() => expect(type).toBeEnabled());
+  await selectSharedOption(type, kind.text);
+  await userEvent.type(dialog.getByRole('textbox', { name: m.home_realm_label() }), homeStorySpace.address);
   await userEvent.click(dialog.getByRole('button', { name: m.home_realm_lookup() }));
   await userEvent.click(await dialog.findByRole('button', { name: m.home_realm_select() }));
-  await userEvent.click(dialog.getByRole('button', { name: m.home_questions_load() }));
-  await selectSharedOption(
-    dialog.getByLabelText(m.home_question_label()),
-    homeQuestionStoryPage().ratingQuestions[0]!.label,
+  const question = homeQuestionStoryPage().ratingQuestions[0]!;
+  await chooseQuestion(dialog, question.label);
+  const selected = dialog.getByRole('list', { name: m.refinement_selected() });
+  await expect(selected).toBeVisible();
+  await expect(within(selected).getAllByRole('listitem')).toHaveLength(3);
+  await waitFor(() => expect(request).toHaveTextContent(question.id));
+  await expect(request).toHaveTextContent(homeStorySpace.realmId);
+  await expect(request).toHaveTextContent(kind.id);
+  const summaries = [...canvasElement.querySelectorAll('[data-home-filter-summary]')];
+  await expect(summaries).toHaveLength(2);
+  const outside = summaries.find((summary) => !panel.contains(summary));
+  if (!outside) throw new Error('The toolbar must retain selected filters');
+  await expect(Boolean(outside.closest('[inert]'))).toBe(phone);
+  await expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+  await userEvent.click(
+    within(selected).getByRole('button', { name: m.refinement_remove({ value: homeStorySpace.title }) }),
   );
-  const footer = within(canvasElement.querySelector('[data-home-filter-surface]')!.lastElementChild as HTMLElement);
-  await expect(footer.getByRole('list', { name: m.refinement_selected() })).toBeVisible();
-  await userEvent.click(footer.getByRole('button', { name: m.refinement_remove({ value: homeStorySpace.title }) }));
-  await expect(canvas.getByLabelText('Prepared current request')).not.toHaveTextContent('realmId');
+  await expect(request).not.toHaveTextContent('realmId');
+  await expect(
+    within(selected).getByRole('button', { name: m.refinement_remove({ value: question.label }) }),
+  ).toHaveFocus();
   await userEvent.keyboard('{Escape}');
-  await expect(trigger).toHaveFocus();
+  await waitFor(() => expect(trigger).toHaveFocus());
+  await expect(outside.closest('[inert]')).toBeNull();
+
+  // The sparse result has its own opener. Closing must return there without changing the page.
+  const results = canvas.getByRole('region', { name: m.home_feed_discovery() });
+  const recovery = within(results).getByRole('button', { name: m.search_filters() });
+  const retainedReads = reads.textContent;
+  recovery.focus();
+  await userEvent.keyboard('{Enter}');
+  await expect(panel).toBeVisible();
+  await userEvent.click(dialog.getByRole('button', { name: m.search_close_filters() }));
+  await waitFor(() => expect(recovery).toHaveFocus());
+  await expect(reads.textContent).toBe(retainedReads);
+
   await userEvent.click(canvas.getByRole('button', { name: m.home_feed_following() }));
   await userEvent.click(canvas.getByRole('button', { name: m.library_next_page() }));
+  await waitFor(() => expect(request).toHaveTextContent('prepared-feed-next'));
+  await expect(request).toHaveTextContent(kind.id);
+  await expect(request).toHaveTextContent(question.id);
   await userEvent.click(trigger);
-  const clear = within(canvas.getByRole('dialog')).getByRole('button', { name: m.refinement_clear() });
-  const reads = Number(canvas.getByLabelText('Prepared feed reads').textContent);
+  const clear = dialog.getByRole('button', { name: m.refinement_clear() });
+  const previousReads = Number(reads.textContent);
   await userEvent.click(clear);
-  await waitFor(() => expect(canvas.getByLabelText('Prepared feed reads')).toHaveTextContent(String(reads + 1)));
-  await expect(canvas.getByLabelText('Prepared current request')).toHaveTextContent('{"stream":"following"}');
-  await expect(within(canvas.getByRole('dialog')).queryByRole('list', { name: m.refinement_selected() })).toBeNull();
+  await waitFor(() => expect(Number(reads.textContent)).toBe(previousReads + 1));
+  await expect(request.textContent).toBe('{"stream":"following"}');
+  await expect(dialog.queryByRole('list', { name: m.refinement_selected() })).toBeNull();
+  await expect(dialog.getByRole('button', { name: m.search_close_filters() })).toHaveFocus();
   await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(trigger).toHaveFocus());
 }
 export const Journey: Story = { play: journey };
 
@@ -186,10 +236,9 @@ export const LongStrings: Story = {
   args: { long: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
+    await userEvent.click(filterTrigger(canvasElement));
     const dialog = within(canvas.getByRole('dialog'));
-    await userEvent.click(dialog.getByRole('button', { name: m.home_questions_load() }));
-    await selectSharedOption(dialog.getByLabelText(m.home_question_label()), /^Prepared question/);
+    await chooseQuestion(dialog, /^Prepared question/);
     const selected = dialog.getByRole('list', { name: m.refinement_selected() });
     await expect(selected).toHaveTextContent(/Prepared question/);
     await expect(selected.scrollWidth).toBeLessThanOrEqual(selected.clientWidth);
@@ -199,7 +248,7 @@ export const LongStrings: Story = {
 export const Keyboard: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const opener = canvas.getByRole('button', { name: m.search_filters() });
+    const opener = filterTrigger(canvasElement);
     opener.focus();
     await userEvent.keyboard('{Enter}');
     const dialog = canvas.getByRole('dialog');
@@ -215,16 +264,12 @@ export const Keyboard: Story = {
 export const UnavailableRetainedChoice: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
+    await userEvent.click(filterTrigger(canvasElement));
     let dialog = within(canvas.getByRole('dialog'));
-    await userEvent.click(dialog.getByRole('button', { name: m.home_questions_load() }));
-    await selectSharedOption(
-      dialog.getByLabelText(m.home_question_label()),
-      homeQuestionStoryPage().ratingQuestions[0]!.label,
-    );
+    await chooseQuestion(dialog, homeQuestionStoryPage().ratingQuestions[0]!.label);
     await userEvent.keyboard('{Escape}');
     await userEvent.selectOptions(canvas.getByLabelText('Prepared source state'), 'lost');
-    await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
+    await userEvent.click(filterTrigger(canvasElement));
     dialog = within(canvas.getByRole('dialog'));
     await userEvent.click(dialog.getByRole('button', { name: m.home_question_refresh() }));
     await expect(dialog.getAllByText(m.home_questions_lost()).length).toBeGreaterThan(0);
@@ -233,13 +278,9 @@ export const UnavailableRetainedChoice: Story = {
 export const OpenSheetAccountReplacement: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
+    await userEvent.click(filterTrigger(canvasElement));
     const dialog = within(canvas.getByRole('dialog'));
-    await userEvent.click(dialog.getByRole('button', { name: m.home_questions_load() }));
-    await selectSharedOption(
-      dialog.getByLabelText(m.home_question_label()),
-      homeQuestionStoryPage().ratingQuestions[0]!.label,
-    );
+    await chooseQuestion(dialog, homeQuestionStoryPage().ratingQuestions[0]!.label);
     // An external account observation can replace a visit while the modal contains keyboard focus.
     canvas.getByRole('button', { name: 'Prepared account A: replace', hidden: true }).click();
     await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());

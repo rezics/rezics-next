@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { RecentReviewCandidate, RecentReviewSource } from '../../src/content/review-discovery.ts';
+import { CollectionSourceLedger } from '../../src/library/collection-native-work.ts';
+import { scopeAllowance } from '../../src/search/scope-work.ts';
 import { readBookReviews } from '../../src/zones/book-reviews.ts';
 
 const publishedAt = '2026-06-01T00:00:00.000001Z';
@@ -156,4 +158,57 @@ test('a complete retained review selection is reauthorized without a new seek an
   ]) {
     await expect(readBookReviews({ ...input, retained })).rejects.toMatchObject({ code: 'invalid_cursor' });
   }
+});
+
+test('short and empty review tails keep the dispatched native row charge', async () => {
+  for (const count of [0, 1]) {
+    const work = new CollectionSourceLedger(scopeAllowance(256, crypto.randomUUID()), Date.now() + 10_000);
+    const result = await readBookReviews({
+      work,
+      source: {
+        async recentCandidates(after, size) {
+          expect(after).toEqual(candidates[103]!);
+          expect(size).toBe(101);
+          return candidates.slice(104, 104 + count);
+        },
+        hydrateRecent: hydrated,
+      },
+      works: labels,
+      authors: labels,
+      limit: 3,
+      after: candidates[103]!,
+    });
+    expect(result.rows).toHaveLength(count);
+    expect(result.next).toBeNull();
+    expect(work.receipt().used).toMatchObject({ statements: 2, nativeRows: 101, candidateKeys: count });
+  }
+});
+
+test('a small review reservation keeps lookahead for the next seek and refuses a non-progressing read', async () => {
+  const allowance = scopeAllowance(256, crypto.randomUUID());
+  const work = new CollectionSourceLedger(
+    { ...allowance, remaining: { ...allowance.remaining, nativeRows: 3 } },
+    Date.now() + 10_000,
+  );
+  let seeks = 0;
+  const input = {
+    work,
+    source: {
+      async recentCandidates(_after: unknown, size: number) {
+        seeks++;
+        expect(size).toBe(3);
+        return candidates.slice(0, size);
+      },
+      hydrateRecent: hydrated,
+    },
+    works: labels,
+    authors: labels,
+    limit: 3,
+  };
+  const first = await readBookReviews({ ...input, after: null });
+  expect(first.rows.map((row) => row.threadId)).toEqual([candidates[0]!.threadId, candidates[1]!.threadId]);
+  expect(first.next).toEqual({ publishedAt, threadId: candidates[1]!.threadId });
+  expect(work.receipt().used.nativeRows).toBe(3);
+  await expect(readBookReviews({ ...input, after: first.next })).rejects.toMatchObject({ code: 'semantic_not_ready' });
+  expect(seeks).toBe(1);
 });

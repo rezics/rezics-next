@@ -28,7 +28,7 @@ export function deferred<T>() {
 }
 
 /** Real page/control composition, controlled reader IO; no claim of native or browser acceptance. */
-export async function mountFollowing(initial: MineFollowingPage, readSpace?: FollowingRealmReader) {
+export async function mountFollowing(initial: MineFollowingPage, readRealm?: FollowingRealmReader) {
   mock.module('@tanstack/react-start', () => start);
   mock.module('@tanstack/react-start/server', () => start);
   mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -95,7 +95,7 @@ export async function mountFollowing(initial: MineFollowingPage, readSpace?: Fol
           page={current}
           cursor={route.useSearch().cursor}
           kind={route.useSearch().kind}
-          readSpace={readSpace}
+          readRealm={readRealm}
           onRefresh={() => refreshes++}
         />
       );
@@ -150,10 +150,9 @@ export async function mountFollowing(initial: MineFollowingPage, readSpace?: Fol
       ),
     inspect: async (id: string) => {
       const row = [...host.querySelectorAll<HTMLElement>('li[data-slot="list-row"]')].find(
-        (row) =>
-          row.querySelector('h2')?.textContent === initial.follows.find((item) => item.targetId === id)?.target?.label,
+        (row) => row.dataset.followTarget === id,
       );
-      const button = row?.querySelector<HTMLButtonElement>('button[aria-label^="Inspect "]');
+      const button = row?.querySelector<HTMLButtonElement>('button[data-following-inspect]');
       if (!button) throw new Error(`Missing inspect control ${id}`);
       await settle(() => button.click());
       return button;

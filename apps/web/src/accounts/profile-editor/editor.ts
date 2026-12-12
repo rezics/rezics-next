@@ -1,10 +1,23 @@
-import { profileChanges, type ProfileValues } from '../../settings/ports/profile-editor';
 import {
+  profileChanges,
+  profilePatchAdmitted,
+  type ProfileValues,
+  type ProfilePatch,
   ProfileEditor,
   profileFieldErrors,
   type ProfileEditorIO,
   type ProfileScope,
 } from '../../settings/ports/profile-editor';
+
+export function scopedChanges(known: ProfileValues, draft: ProfileValues, scope: ProfileScope): ProfilePatch {
+  const { publicViews, speakersListed, ...profile } = profileChanges(known, draft);
+  return scope === 'profile'
+    ? profile
+    : {
+        ...(publicViews ? { publicViews } : {}),
+        ...(speakersListed !== undefined ? { speakersListed } : {}),
+      };
+}
 
 /** An approval belongs to this instance's exact viewer/target and visible, locked draft. */
 export class AccountProfileEditor extends ProfileEditor {
@@ -29,24 +42,18 @@ export class AccountProfileEditor extends ProfileEditor {
   }
   override async submit(scope: ProfileScope) {
     if (!this.canWrite()) return;
-    const { known, draft, attempt, phase } = this.snapshot();
+    const { known, draft, attempt, phase, readAuthority, commandRetryAt, editing } = this.snapshot();
     if (!known || !draft || attempt || this.confirmation || ['saving', 'reloading', 'unavailable'].includes(phase))
       return;
-    const after =
-      scope === 'profile'
-        ? {
-            ...known,
-            displayName: draft.displayName,
-            biography: draft.biography,
-            avatar: draft.avatar,
-            links: draft.links,
-          }
-        : {
-            ...known,
-            publicViews: draft.publicViews,
-            ...(known.kind === 'organization' ? { speakersListed: draft.speakersListed } : {}),
-          };
-    if (Object.keys(profileFieldErrors(after)).length || !Object.keys(profileChanges(known, after)).length) return;
+    const patch = scopedChanges(known, draft, scope);
+    if (
+      readAuthority !== 'allowed' ||
+      commandRetryAt > this.ambient.now() ||
+      (scope === 'profile' && Object.keys(profileFieldErrors(draft)).length) ||
+      !Object.keys(patch).length ||
+      !profilePatchAdmitted(patch, editing)
+    )
+      return;
     this.announce(scope);
   }
   cancelConfirmation = () => {
@@ -65,6 +72,10 @@ export class AccountProfileEditor extends ProfileEditor {
     super.retire();
     this.cancelConfirmation();
     this.approvals.clear();
+  }
+  override unavailable(error?: unknown) {
+    this.cancelConfirmation();
+    super.unavailable(error);
   }
   override receive(current: ProfileValues) {
     this.cancelConfirmation();
