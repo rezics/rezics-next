@@ -27,6 +27,10 @@ WITH input AS NOT MATERIALIZED (
   FROM input i CROSS JOIN counter_time
   WHERE access.account.route = i.route AND access.account.account_id = i.account_id AND state <> 'deleted'
   RETURNING minimum_authn_epoch
+), erased_application_data AS (
+  DELETE FROM application_data.namespace n
+  USING input i, changed
+  WHERE i.tombstone AND n.route = i.route AND n.account_id = i.account_id
 ), erased_preferences AS (
   DELETE FROM access.account_preferences p
   USING input i, changed
