@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { runCommand } from '../../src/command/command.ts';
 import {
   applyBoardCandidate,
@@ -9,103 +9,47 @@ import {
 } from '../../src/content/board-projection.ts';
 import { CONTENT_EVENTS } from '../../src/content/events.ts';
 import { registerEffects } from '../../src/events/effects.ts';
-import { EVENT_TYPES, readBatch, type CloudEvent, type Envelope } from '../../src/events/log.ts';
+import { EVENT_TYPES, readBatch, type CloudEvent } from '../../src/events/log.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { checkStatement } from '../support/partition-binding.ts';
-import { SUBJECT_THREAD_EVENT_FIELDS } from '../support/subject-thread-event.ts';
+import { recordDiscussionPost, seedDiscussionPlace, seedDiscussionPlaces } from './support/discussion-place-seed.ts';
 
 const db = await openGrowthDatabase();
 afterAll(() => db.close());
 const sourceRoute = 0x1234;
 const boardRoute = 0x5678;
-const boardId = newId(boardRoute);
-const otherBoardId = newId(boardRoute);
 const authorId = newId(0x9abc);
 const createdAt = '2026-10-25T00:00:00.000Z';
 const created = 'com.rezics.content.thread.created.v1';
 const revised = 'com.rezics.content.revision.created.v1';
 
-async function board(id: string) {
-  await db.admin.query(
-    `INSERT INTO content.board
-     (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-     VALUES ($1, $2, $3, 'Books', 'published', 1, $4) ON CONFLICT DO NOTHING`,
-    [boardRoute, id, newId(0xdef0), randomUUID()],
-  );
-}
+const place = () => seedDiscussionPlace(db.admin, boardRoute, authorId);
 
-// Fixture setup uses the real command transaction and outbox, never a fabricated envelope.
-async function source(targetBoard = boardId) {
-  await board(targetBoard);
-  const threadId = newId(sourceRoute);
-  const itemId = newId(sourceRoute);
-  const revisionId = newId(sourceRoute);
-  const body = Buffer.from('private source bytes');
-  const command = await runCommand(db.pool, { partition: partitionOf(sourceRoute) }, async (tx, context) => {
-    await tx.query(
-      `INSERT INTO content.thread
-       (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, created_at, publication_place_id, publication_audience_id)
-       VALUES ($1, $2, $3, $4, 'Private title', 'published', 1, $5, $6,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [sourceRoute, threadId, authorId, targetBoard, context.transactionId, createdAt],
-    );
-    await tx.query(
-      `INSERT INTO content.post
-       (route, thread_id, post_id, author_account_id, head_revision_id, visibility, security_revision, recorded_transaction_id)
-       VALUES ($1, $2, $3, $4, $5, 'published', 1, $6)`,
-      [sourceRoute, threadId, itemId, authorId, revisionId, context.transactionId],
-    );
-    await tx.query(
-      `INSERT INTO content.revision
-       (route, thread_id, post_id, revision_id, body, body_sha256, search_text, licence,
-        subject_ids, board_id, availability, recorded_transaction_id, recorded_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'private source bytes', 'CC0-1.0', '{}', $7, 'available', $8, $9)`,
-      [
-        sourceRoute,
-        threadId,
-        itemId,
-        revisionId,
-        body,
-        createHash('sha256').update(body).digest(),
-        targetBoard,
-        context.transactionId,
-        createdAt,
-      ],
-    );
-    return {
-      value: { threadId, itemId, revisionId },
-      events: [
-        {
-          type: created,
-          subject: threadId,
-          data: { threadId, itemId, revisionId, actorId: authorId, ...SUBJECT_THREAD_EVENT_FIELDS },
-        },
-      ],
-    };
+async function source() {
+  const destination = await place();
+  const { id, post, revision } = await recordDiscussionPost(db.pool, destination, {
+    route: sourceRoute,
+    author: authorId,
+    text: 'private source bytes',
+    at: createdAt,
   });
-  return { ...command.value, command };
+  return { ...destination, threadId: id, itemId: post, revisionId: revision };
 }
 
-async function collect(): Promise<Envelope[]> {
-  const captured: Envelope[] = [];
+async function eventFor(subject: string, type = created): Promise<CloudEvent> {
+  const events: CloudEvent[] = [];
   const result = await readBatch(db.pool, {
     partition: partitionOf(sourceRoute),
     consumer: `board_${randomUUID().replaceAll('-', '')}`,
     apply: async (envelopes) => {
-      captured.push(...envelopes);
+      events.push(...envelopes.flatMap((envelope) => envelope.events));
     },
   });
   expect(result.status).toBe('read');
-  return captured;
-}
-
-async function eventFor(threadId: string): Promise<CloudEvent> {
-  const event = (await collect())
-    .flatMap((envelope) => envelope.events)
-    .find((event) => event.subject === threadId && event.type === created);
-  expect(event).toBeDefined();
-  return event!;
+  const event = events.find((event) => event.subject === subject && event.type === type);
+  if (!event) throw new Error(`Missing ${type} for ${subject}`);
+  return event;
 }
 
 test('closed content events are registered in the kernel relay catalogue', () => {
@@ -124,12 +68,27 @@ test('board effects feed the existing kernel registerEffects contract', () => {
 
 test('real command outbox creation is asynchronously and idempotently projected in the board partition', async () => {
   const fixture = await source();
-  expect(partitionOf(sourceRoute)).not.toBe(partitionOf(boardRoute));
+  const boardId = fixture.policyId;
+  const partition = partitionOf(sourceRoute);
+  expect(partition).not.toBe(partitionOf(boardRoute));
+  const outbox = await db.admin.query(
+    'SELECT epoch, position FROM core.outbox WHERE partition_no = $1 AND type = $2 AND subject = $3',
+    [partition, created, fixture.threadId],
+  );
+  expect(outbox.rows).toHaveLength(1);
+  const { epoch, position } = outbox.rows[0];
   const event = await eventFor(fixture.threadId);
   expect(event).toMatchObject({
-    source: `urn:rezics:log:${fixture.command.partition}.${fixture.command.epoch}`,
-    sequence: fixture.command.position.toString().padStart(19, '0'),
-    data: { threadId: fixture.threadId, itemId: fixture.itemId, revisionId: fixture.revisionId, actorId: authorId },
+    source: `urn:rezics:log:${partition}.${epoch}`,
+    sequence: position.toString().padStart(19, '0'),
+    data: {
+      threadId: fixture.threadId,
+      itemId: fixture.itemId,
+      revisionId: fixture.revisionId,
+      actorId: authorId,
+      placeId: fixture.realmId,
+      kind: 'discussion',
+    },
   });
   expect((await readBoardCandidates(db.pool, boardId, null, 200)).candidates).toEqual([]);
   // readBatch has released its source transaction before any effect runs.
@@ -141,8 +100,8 @@ test('real command outbox creation is asynchronously and idempotently projected 
       id: fixture.threadId,
       boardId,
       createdAt,
-      epoch: fixture.command.epoch,
-      position: fixture.command.position,
+      epoch,
+      position: BigInt(position),
     },
   ]);
   const before = await db.admin.query('SELECT position FROM core.partition WHERE partition_no = $1', [
@@ -154,19 +113,15 @@ test('real command outbox creation is asynchronously and idempotently projected 
     partitionOf(boardRoute),
   ]);
   expect(after.rows).toEqual(before.rows);
-  expect(
-    (
-      await db.admin.query('SELECT route, thread_id FROM content.board_thread WHERE route = $1 AND board_id = $2', [
-        boardRoute,
-        boardId,
-      ])
-    ).rows,
-  ).toEqual([{ route: boardRoute, thread_id: fixture.threadId }]);
+  const projected = await db.admin.query(
+    'SELECT route, thread_id FROM content.publication_policy_thread WHERE route = $1 AND board_id = $2',
+    [boardRoute, boardId],
+  );
+  expect(projected.rows).toEqual([{ route: boardRoute, thread_id: fixture.threadId }]);
 });
 
 test('stale or duplicate events cannot regress a per-thread source epoch and position or immutable ordering', async () => {
-  const targetBoard = newId(boardRoute);
-  await board(targetBoard);
+  const { policyId: targetBoard } = await place();
   const candidate: BoardCandidate = {
     id: newId(sourceRoute),
     boardId: targetBoard,
@@ -186,9 +141,8 @@ test('stale or duplicate events cannot regress a per-thread source epoch and pos
 });
 
 test('keyset ties are deterministic and newer insertion between pages cannot duplicate candidates or cross boards', async () => {
-  const targetBoard = newId(boardRoute);
-  await board(targetBoard);
-  await board(otherBoardId);
+  const { policyId: targetBoard } = await place();
+  const { policyId: otherBoardId } = await place();
   const ids = Array.from({ length: 4 }, () => newId(sourceRoute))
     .sort()
     .reverse();
@@ -219,8 +173,14 @@ test('keyset ties are deterministic and newer insertion between pages cannot dup
 });
 
 test('source references survive edits and erasure and old creation replay cannot restore searchable bytes', async () => {
-  const targetBoard = newId(boardRoute);
-  const fixture = await source(targetBoard);
+  const fixture = await source();
+  const targetBoard = fixture.policyId;
+  const sourceThread = await db.admin.query('SELECT title FROM content.thread WHERE route = $1 AND thread_id = $2', [
+    sourceRoute,
+    fixture.threadId,
+  ]);
+  const title = sourceThread.rows[0].title;
+  expect(title).toBeTruthy();
   const event = await eventFor(fixture.threadId);
   const effect = createBoardEffect(db.pool);
   await effect.run(event);
@@ -246,21 +206,24 @@ test('source references survive edits and erasure and old creation replay cannot
       events: [
         {
           type: revised,
-          subject: fixture.threadId,
+          subject: fixture.itemId,
           data: {
             threadId: fixture.threadId,
             itemId: fixture.itemId,
             revisionId,
             actorId: authorId,
-            ...SUBJECT_THREAD_EVENT_FIELDS,
+            placeId: fixture.realmId,
+            kind: 'discussion',
+            subjectIds: [],
+            previousSubjectIds: [],
+            activityAt: '2026-10-27T00:00:00.000Z',
+            threadPublishedAt: createdAt,
           },
         },
       ],
     };
   });
-  const revisionEvent = (await collect())
-    .flatMap((envelope) => envelope.events)
-    .find((event) => event.type === revised && event.subject === fixture.threadId)!;
+  const revisionEvent = await eventFor(fixture.itemId, revised);
   await effect.run(revisionEvent);
   await db.admin.query(
     `UPDATE content.post SET availability = 'erased', security_revision = security_revision + 1
@@ -277,21 +240,25 @@ test('source references survive edits and erasure and old creation replay cannot
   expect(candidate.id).toBe(original.id);
   expect(candidate.createdAt).toBe(original.createdAt);
   expect(candidate.position).toBeGreaterThan(original.position);
+  expect(candidate.position).toBe(BigInt(revisionEvent.sequence));
   const sourceRows = await db.admin.query(
-    'SELECT availability, body, body_sha256, search_text FROM content.revision WHERE route = $1 AND thread_id = $2 AND revision_id = $3',
-    [sourceRoute, candidate.id, revisionId],
+    `SELECT availability, body, body_sha256, search_text FROM content.revision
+     WHERE route = $1 AND thread_id = $2 AND revision_id = ANY($3::uuid[])`,
+    [sourceRoute, candidate.id, [fixture.revisionId, revisionId]],
   );
-  expect(sourceRows.rows).toEqual([{ availability: 'erased', body: null, body_sha256: null, search_text: null }]);
+  const erased = { availability: 'erased', body: null, body_sha256: null, search_text: null };
+  expect(sourceRows.rows).toEqual([erased, erased]);
   const projection = await db.admin.query(
-    'SELECT to_jsonb(c) AS value FROM content.board_thread c WHERE route = $1 AND board_id = $2',
+    'SELECT to_jsonb(c) AS value FROM content.publication_policy_thread c WHERE route = $1 AND board_id = $2',
     [boardRoute, targetBoard],
   );
   expect(JSON.stringify(projection.rows)).not.toContain('private source bytes');
-  expect(JSON.stringify(projection.rows)).not.toContain('Private title');
+  expect(projection.rows).toMatchObject([{ value: { source_revision_id: revisionId } }]);
+  expect(JSON.stringify(projection.rows)).not.toContain(title);
 });
 
 test('board projection SQL is partition bound and candidate pages do not join source partitions', async () => {
-  for (const name of ['upsert-board-thread', 'page-board-threads', 'page-board-thread-keys']) {
+  for (const name of ['board-rank-upsert', 'page-board-threads', 'page-board-thread-keys']) {
     const { default: query } = await import(`../../src/content/${name}.sql`);
     expect(await checkStatement(db.admin, query)).toMatchObject({ bound: true });
     expect(query.sql).not.toMatch(/\b(?:JOIN|OFFSET|COUNT)\b/i);
@@ -299,8 +266,7 @@ test('board projection SQL is partition bound and candidate pages do not join so
 });
 
 test('checkGrowth proves the declared three-scale machine-independent bound', async () => {
-  const targetBoard = newId(boardRoute);
-  await board(targetBoard);
+  const { policyId: targetBoard } = await place();
   const id = newId(sourceRoute);
   async function grow(database: GrowthDatabase, scale: number, previous: number) {
     // Setup is outside measurement. Grow both the exact board and same-route other boards.
@@ -309,15 +275,20 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
       other_id: newId(sourceRoute),
       other_board: newId(boardRoute),
     }));
+    await seedDiscussionPlaces(
+      database.admin,
+      authorId,
+      rows.map((row) => row.other_board),
+    );
     await database.admin.query(
-      `INSERT INTO content.board_thread (route, board_id, thread_id, created_at, source_epoch, source_position)
+      `INSERT INTO content.publication_policy_thread (route, board_id, thread_id, created_at, source_epoch, source_position)
        SELECT $1::integer, $2::uuid, x.thread_id, '2020-01-01'::timestamptz, 1::integer, 1::bigint
        FROM jsonb_to_recordset($3::jsonb) x(thread_id uuid)
        UNION ALL SELECT $1::integer, x.other_board, x.other_id, '2020-01-01'::timestamptz, 1::integer, 1::bigint
        FROM jsonb_to_recordset($3::jsonb) x(other_board uuid, other_id uuid)`,
       [boardRoute, targetBoard, JSON.stringify(rows)],
     );
-    await database.admin.query('VACUUM (ANALYZE) content.board_thread');
+    await database.admin.query('VACUUM (ANALYZE) content.publication_policy_thread');
   }
   const report = await checkGrowth(db, {
     name: 'board candidate upsert and fixed keyset page',
@@ -345,7 +316,7 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
     expect(cost.controlStatements).toBeGreaterThan(0);
     expect(cost.requestBytes).toBeGreaterThan(0);
     expect(cost.responseBytes).toBeGreaterThan(0);
-    expect(cost.relations?.['content.board_thread']?.rows ?? 0).toBeGreaterThan(0);
+    expect(cost.relations?.['content.publication_policy_thread']?.rows ?? 0).toBeGreaterThan(0);
   }
   console.info('Board projection GrowthReport', JSON.stringify(report));
 }, 60_000);
