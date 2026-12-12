@@ -1,4 +1,3 @@
-import type { PoolClient } from 'pg';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import {
   anonymousSubjectObservationSql,
@@ -119,13 +118,12 @@ export async function readPublishedBookSummary(
   languages: readonly string[],
   digest: string,
   prepareDecisions: () => Promise<SubjectSummaryBatchAuthorizer>,
-  readReference?: (client: PoolClient) => Promise<void>,
 ) {
   const route = routeOf(original);
   if (route === null || !supportsLanguages(languages)) return;
   const prepared = await preparePublishedBookSummary(deps, original, languages, digest, prepareDecisions);
   if (!prepared) return;
-  const summary = await withReadTransaction<BookCardVariant['summary'] | undefined>(
+  const summary = await withReadTransaction(
     deps.pool,
     async (client) => {
       const values = [[route], [original], languages.join(',')];
@@ -163,10 +161,7 @@ export async function readPublishedBookSummary(
       return close(row);
     },
     deps.deadline,
-    {
-      batchTransactionSetup: true,
-      chain: (summary) => (summary?.cover === null ? readReference : undefined),
-    },
+    { batchTransactionSetup: true },
   );
   // The closure has validated the captured packet, and its backend has returned to the pool.
   return summary === undefined ? undefined : structuredClone(summary);

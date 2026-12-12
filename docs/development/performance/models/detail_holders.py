@@ -125,7 +125,7 @@ def issuer(arm, s, r):
                 within=b["withinBudget"], missed=offered - b["withinBudget"], **trends, **ordinal_times(arm, r, offered))
 
 
-def charges(rows, summaries):
+def charges(rows, summaries, chain=False):
     permits = [p for r in rows for p in r["permits"] if p[0] == "normal"]
     calls, elapsed = Counter(), Counter()
     for r in rows:
@@ -141,6 +141,13 @@ def charges(rows, summaries):
         result[name + "_s"] = round(elapsed[signature] / 1000, 3) if signature in summaries else None
     result["commits"] = calls["COMMIT  9666599963978174428"]
     result["commit_ms"] = ratio(elapsed["COMMIT  9666599963978174428"], result["commits"])
+    if chain:
+        # Private observer normalizes only the timeout in the chained setup.
+        keys = [k for k in summaries if k.startswith("COMMIT_CHAIN  ")]
+        if len(keys) > 1:
+            raise ValueError("Ambiguous chained setup selector")
+        result["chains"] = calls[keys[0]] if keys else 0
+        result["chain_ms"] = ratio(elapsed[keys[0]], result["chains"]) if keys else None
     return result
 
 
@@ -172,7 +179,21 @@ def cohorts(arm, start, end):
                 **distribution("batch", (b["elapsedMs"] for b in rows if b["committed"])))
 
 
-def reduce_arm(arm, probes, split):
+def visibility(arm):
+    case = read_file(arm, "chain-visibility")
+    before = case.get("before") or {}
+    answer = case.get("after") or {}
+    fresh = case.get("next") or {}
+    priced = before == {"status": 200, "tag": True, "fact": True, "same": True}
+    crossed = bool(case.get("entered") and case.get("prior") and case.get("committed") == 1)
+    def current(body):
+        return body == {"status": 200, "tag": False, "fact": True, "same": True}
+    return dict(start_visible=priced, withdrawal_in_flight=crossed,
+                during_status=answer.get("status"), during_tag=answer.get("tag"), next_status=fresh.get("status"),
+                next_tag=fresh.get("tag"), visibility_ok=bool(priced and crossed and current(answer) and current(fresh)))
+
+
+def reduce_arm(arm, probes, split, chain=False):
     summary, start, end = offer_routes.interval(arm)
     report = read_file(arm, "report")
     original = issuer(arm, summary, report)
@@ -187,7 +208,7 @@ def reduce_arm(arm, probes, split):
     probes_seen = [r for r in all_starts if r["route"] != "detail"]
     background = charges(probes_seen, trace["summaries"])
     rows = [r for r in all_starts if r["route"] == "detail"]
-    enabled = arm.name.startswith("compact")
+    enabled = chain or arm.name.startswith("compact")
     groups = {}
     for r in rows:
         bits = r.get("compact", 0)
@@ -199,13 +220,13 @@ def reduce_arm(arm, probes, split):
     summaries = trace["summaries"]
     if split:
         for (ok, paid, stage), selected in sorted(groups.items()):
-            yield dict(arm=arm.name, ok=ok, paid=paid, stage=stage, **charges(selected, summaries))
+            yield dict(arm=arm.name, ok=ok, paid=paid, stage=stage, **charges(selected, summaries, chain))
         return
     # by_route clips occupancy at both window edges. Its hold and SQL averages follow
     # successful paid starts through drain. No-Normal successes are a follower proxy.
     pressure = next(x for x in by_route(arm) if x["lane"] == "detail")
     leaders = [r for (ok, paid, _), group in groups.items() if ok and paid for r in group]
-    paid = charges(leaders, summaries)
+    paid = charges(leaders, summaries, chain)
     errors = charges([r for r in rows if r["status"] != 200], summaries)
     total = charges(all_starts, summaries)
     share = ratio(len(leaders), pressure["http_ok"])
@@ -233,12 +254,59 @@ def reduce_arm(arm, probes, split):
     for stage in STAGES.values():
         for ok, label in ((True, "leader"), (False, "paid_error")):
             out[f"{label}_{stage}"] = len(groups.get((ok, True, stage), ()))
+    if chain:
+        expected = arm.name.startswith("compact")
+        if not expected and any(k.startswith("COMMIT_CHAIN  ") for k in summaries):
+            raise ValueError("Control unexpectedly ran a chained read")
+        out.update(chaining=expected, **visibility(arm))
     yield out
 
+
+def waves(arm):
+    """Count co-ready anonymous roots. Every request keeps its own final observation and deadline."""
+    _, start, end = offer_routes.interval(arm)
+    requests = [r for r in read_file(arm, "request-work")["requests"]
+                if start <= r["at"] < end and r["route"] == "detail"]
+    signals = [s for r in requests for s in r.get("summaryReady", [])]
+    if not signals:
+        raise ValueError("No Summary readiness samples")
+    ready = sorted(s for s in signals if s[1] > 0 and s[3])
+    excluded = len(signals)-len(ready)
+    # Only the first row uses the observed microtask boundary. Other rows let
+    # two independent deadlines overlap at a hypothetical, delayed dispatch.
+    for window in (0, .125, .25, .5, 1):
+        groups = []
+        for item in ready:
+            at, _, wave, _ = item
+            if groups:
+                head = groups[-1][0]
+                inside = wave == head[2] if window == 0 else at <= head[0] + window
+                if inside and len(groups[-1]) < 4:
+                    groups[-1].append(item)
+                    continue
+            groups.append([item])
+        widths = Counter(map(len, groups))
+        waits = []
+        expired = 0
+        for group in groups:
+            dispatch = group[-1][0] if window == 0 or len(group) == 4 else group[0][0] + window
+            waits.extend(dispatch-at for at, *_ in group)
+            expired += sum(at+remaining <= dispatch for at, remaining, *_ in group)
+        saved = len(ready)-len(groups)
+        yield dict(arm=arm.name, window_ms=window, detail_starts=len(requests),
+                   paid=sum(any(p[0] == "normal" for p in r["permits"]) for r in requests),
+                   signals=len(signals), excluded=excluded, eligible=len(ready),
+                   groups=len(groups), **{f"width_{n}": widths[n] for n in range(1, 5)},
+                   delay_ms=round(sum(waits), 3), deadline_risk=expired,
+                   max_tx_saved=saved, max_root_calls_saved=3*saved,
+                   reopen_break_even=ratio(saved, len(ready)-widths[1]))
+    
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifacts", type=Path, help="directory containing compact, control, controlr, compactr")
+    parser.add_argument("--chain", action="store_true", help="both arms use compact, first and last chain")
+    parser.add_argument("--waves", action="store_true", help="price co-ready anonymous Summary observations")
     parser.add_argument("--charges", action="store_true", help="nonempty status, payment and branch groups")
     args = parser.parse_args()
     arms = [args.artifacts / name for name in ARMS]
@@ -249,7 +317,9 @@ def main():
     if any(a[1] > b[0] for a, b in zip(windows, windows[1:])):
         raise ValueError("The four offers do not follow the expected ABBA order")
     digests = probes(arms)
-    rows = [row for arm in arms for row in reduce_arm(arm, digests[arm.name], args.charges)]
+    rows = [row for arm in arms for row in (
+        waves(arm) if args.waves else reduce_arm(arm, digests[arm.name], args.charges, args.chain)
+    )]
     writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)

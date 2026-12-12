@@ -1,64 +1,11 @@
 import { expect, test } from 'bun:test';
 import pg from 'pg';
 import type { QueryConfig } from 'pg';
-import { boundedReadCoversDeadline } from '../../src/database/bounded-read-lifetime.ts';
 import { markQueryAccountedPool } from '../../src/database/pool.ts';
-import {
-  currentReadSnapshot,
-  withReadStatement,
-  withReadTransaction,
-  withStaticReadStatement,
-} from '../../src/semantic/read.ts';
+import { withReadStatement, withReadTransaction, withStaticReadStatement } from '../../src/semantic/read.ts';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL must name the migrated test database');
-
-test('a chained read retains the lease deadline and discards the first snapshot identity', async () => {
-  const pool = new pg.Pool({ connectionString: url, max: 1 });
-  const options = { batchTransactionSetup: true };
-  const deadline = Date.now() + 5000;
-  const failure = new Error('Discard this reference');
-  let visits = 0;
-  const run = () =>
-    withReadTransaction(
-      pool,
-      async (first) => {
-        expect(currentReadSnapshot(pool)).toBe(first);
-        const { rows } = await first.query("SELECT pg_backend_pid() AS pid, set_config('application_name','phase1',true)");
-        return { first, pid: rows[0].pid };
-      },
-      deadline,
-      {
-        ...options,
-        chain: ({ first, pid }) => async (second) => {
-          visits++;
-          expect(second).not.toBe(first);
-          expect(currentReadSnapshot(pool)).toBe(second);
-          expect(boundedReadCoversDeadline(second, deadline)).toBeTrue();
-          const { rows } = await second.query(
-            "SELECT pg_backend_pid() AS pid, current_setting('application_name') AS name, " +
-              "current_setting('transaction_read_only') AS mode, current_setting('transaction_isolation') AS level",
-          );
-          expect(rows[0]).toMatchObject({ pid, mode: 'on', level: 'repeatable read' });
-          expect(rows[0].name).not.toBe('phase1');
-          throw failure;
-        },
-      },
-    );
-  try {
-    await expect(run()).rejects.toBe(failure);
-    expect(currentReadSnapshot(pool)).toBeUndefined();
-    await withReadTransaction(pool, async (outer) => {
-      expect((await run()).first).toBe(outer);
-    }, deadline);
-    markQueryAccountedPool(pool);
-    await run();
-    expect(visits).toBe(1);
-    expect((await pool.query('SHOW transaction_read_only')).rows[0].transaction_read_only).toBe('off');
-  } finally {
-    await pool.end();
-  }
-});
 
 test('a combined transaction setup preserves native custody and individually metered setup', async () => {
   const pool = new pg.Pool({ connectionString: url, max: 1 });

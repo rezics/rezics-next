@@ -279,7 +279,7 @@ The shorter paid path still issued more total statements in both pairs. Its paid
 The old scalar and preview exposure, charging shared calls to every participating holder, was
 155.59 / 156.84 permit-seconds. That exposure cannot be added to the measured hold reduction.
 
-Next, price an independently current target snapshot on the same checkout for an eligible
+We priced an independently current target snapshot on the same checkout for an eligible
 published root without a cover. [PostgreSQL COMMIT AND CHAIN](https://www.postgresql.org/docs/19/sql-commit.html)
 starts a new transaction with the previous characteristics. Reapply the remaining timeout and
 use a different transaction identity for all evidence. Saving one standalone commit per eligible
@@ -292,6 +292,37 @@ Run `python3 -B detail_holders.py ARTIFACTS` from the models directory for
 [issuer and resource totals](models/detail_arms.csv) and add `--charges` for
 [status, permit and branch costs](models/detail_charges.csv). A branch mark covers the invoking
 request context, which may serve multiple holders. These marks cannot count property resolutions.
+
+#### Reusing the checkout lost one comparison
+
+A `mxk8ls22-7424218c` repeated the 20 s Detail-only offer against the same bounded holder.
+The outer arms added `fb9e3fb02991f`. All four attempted 15,000 original visits with 5,000
+unused Search and Create slots and the independent publisher probes. The exact scheduled
+percentiles include late successes. The budget count requires correct completion inside both
+the 20 s window and the first 100 ms from the original slot.
+
+| Checkout in order | In window | Late exact | Overload | Within budget | Scheduled exact p50 / p95 / p99 ms | SQL per paid start | Mean Normal ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Retained | 13,657 | 92 | 1,251 | 5,238 | 110 / 187 / 320 | 9.56 | 75.63 |
+| Separate | 13,702 | 80 | 1,218 | 4,981 | 111 / 189 / 241 | 10.56 | 76.52 |
+| Separate | 13,725 | 58 | 1,217 | 5,908 | 106 / 188 / 261 | 10.48 | 73.02 |
+| Retained | 14,048 | 76 | 876 | 7,243 | 98 / 177 / 240 | 9.59 | 67.02 |
+
+The native fixture completed. All k6 exits were 99 and all-offered p95 and p99 remain
+unavailable. The 24 English probes agreed across arms. Each intervening tag withdrawal
+removed the visible tag both in flight and on the next request. All arms observed three
+publisher probes despite 4 / 7 / 4 / 3 failed visibility requests. One fewer submission
+per paid start failed the first useful-rate comparison by 45 originals, with a 79 ms
+increase in scheduled exact p99. We withdrew this change even though the reverse comparison
+gained 323 completions. Keep the independently qualified narrower holder.
+
+Use `--chain` for [these arms](models/chain_arms.csv) and
+`--chain --charges` for [work through drain](models/chain_charges.csv). The
+[readiness census](models/chain_waves.csv), using `--waves`, groups at most four eligible
+Summary signals observed together. At zero added delay the two separate-checkout controls
+have 4,188 and 4,566 potential duplicate transaction setups. These are upper bounds.
+Any grouping still owes current source and authorization decisions, deadline handling
+and individual fallback. A longer window changes the observed arrival process.
 
 ### Repricing on different processes
 

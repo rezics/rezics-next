@@ -4,7 +4,6 @@ import { nativeSourceQuery } from '../database/native-source-query.ts';
 import readStatementTimeout from './read-statement-timeout.sql';
 import restoreStatementTimeout from './restore-statement-timeout.sql';
 import { deadlineClient } from '../access/deadline.ts';
-import { chainedSnapshotClient } from '../database/bounded-read-lifetime.ts';
 import {
   AccessUnavailableError,
   classifyUnavailability,
@@ -191,11 +190,7 @@ export function withReadTransaction<T>(
   pool: Pool,
   read: (client: PoolClient) => Promise<T>,
   requestDeadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS),
-  options: {
-    batchTransactionSetup?: boolean;
-    /** Optional second snapshot on an owned, unmetered lease. Callers retain their ordinary fallback. */
-    chain?: (value: T) => ((client: PoolClient) => Promise<void>) | undefined;
-  } = {},
+  options: { batchTransactionSetup?: boolean } = {},
 ): Promise<T> {
   const inherited = snapshots.getStore()?.get(pool);
   const owned = inherited?.live ? inherited : undefined;
@@ -226,42 +221,10 @@ export function withReadTransaction<T>(
       snapshot = ownedSnapshot;
       const next = new Map(snapshots.getStore());
       next.set(pool, ownedSnapshot);
-      let value: T;
       try {
-        value = await snapshots.run(next, () => read(client));
+        return await snapshots.run(next, () => read(client));
       } finally {
         ownedSnapshot.live = false;
-      }
-      const follow = batchTransactionSetup && options.chain?.(value);
-      if (!follow) return value;
-
-      // A withdrawal after the first read must be visible to the second. Keep the RR
-      // and read-only attributes, renew the local timeout and leave the new snapshot unpinned.
-      requireAccessDeadline(deadline);
-      const remaining = Math.max(1, Math.min(2_147_483_647, Math.floor(deadline - Date.now())));
-      const setup = await client.query(`COMMIT AND CHAIN; SET LOCAL statement_timeout = '${remaining}ms'`);
-      if (
-        !Array.isArray(setup) ||
-        setup.length !== 2 ||
-        setup[0].command !== 'COMMIT' ||
-        setup[1].command !== 'SET' ||
-        client.getTransactionStatus() !== 'T'
-      ) {
-        client.release(true);
-        throw new Error('Invalid chained read transaction setup');
-      }
-      requireAccessDeadline(deadline);
-      // Keep client-keyed evidence and async contexts local to each transaction.
-      const fresh = { client: chainedSnapshotClient(client), deadline, live: true };
-      snapshot = fresh;
-      const following = new Map(snapshots.getStore());
-      following.set(pool, fresh);
-      try {
-        await snapshots.run(following, () => follow(fresh.client));
-        requireAccessDeadline(deadline);
-        return value;
-      } finally {
-        fresh.live = false;
       }
     },
     { ...readLifetimeOptions, batchTransactionSetup },
