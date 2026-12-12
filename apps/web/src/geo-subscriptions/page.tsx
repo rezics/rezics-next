@@ -1,11 +1,12 @@
 import { useLayoutEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Link } from '@tanstack/react-router';
 import { Badge } from '@rezics/ui/shadcn/badge';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { ContentItem } from '@rezics/ui/content-item';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { CircleDotIcon, MapPinIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
+import { CircleDotIcon, MapIcon, MapPinIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
 import { GeoChoice, GeographyLink } from '../geo/controls';
 import { PageHeading } from '../shell/page-heading';
 import {
@@ -53,6 +54,32 @@ function conditionLabel(condition: GeoSubscriptionCondition) {
 }
 
 type Draft = { kind: 'create'; area?: string } | { kind: 'edit'; record: GeoSubscription };
+
+function MapOrigin({ area, disabled }: { area: string; disabled: boolean }) {
+  const description = useId();
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <div id={description} className="min-w-0 flex-1 basis-64">
+        <span className="block font-medium">{m.rwgeoorigin_area()}</span>
+        <code dir="ltr" className="break-all text-xs text-muted-foreground">
+          {area}
+        </code>
+      </div>
+      {!disabled && (
+        <Link
+          to="/geography"
+          search={{ area }}
+          preload={false}
+          aria-describedby={description}
+          className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-11 max-w-full whitespace-normal' })}
+        >
+          <MapIcon aria-hidden="true" />
+          {m.geography_view_map()}
+        </Link>
+      )}
+    </div>
+  );
+}
 
 function ConditionEditor({
   draft,
@@ -241,6 +268,7 @@ export function SubscriptionInventory({
   const full = page.kind === 'ready' && page.subscriptions.length >= GEO_SUBSCRIPTION_LIMIT;
   const editing = draft !== null && (draft.kind === 'edit' || !full);
   const disabled = busy || pending !== null;
+  const origin = page.kind === 'ready' ? area : undefined;
   useLoadingFeedback(busy);
 
   useLayoutEffect(() => {
@@ -360,7 +388,7 @@ export function SubscriptionInventory({
       aria-labelledby="subscription-title"
     >
       <header className="space-y-2">
-        <GeographyLink />
+        {!origin && !disabled && <GeographyLink />}
         <PageHeading id="subscription-title">{m.geo_subscription_heading()}</PageHeading>
         <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.geo_subscription_description()}</p>
       </header>
@@ -379,6 +407,7 @@ export function SubscriptionInventory({
           )}
         </div>
       )}
+      {origin && <MapOrigin area={origin} disabled={disabled} />}
       {page.kind !== 'ready' ? (
         <div className="space-y-3">
           <p role="status">{page.kind === 'denied' ? m.geo_subscription_denied() : m.geo_subscription_unavailable()}</p>
@@ -455,7 +484,11 @@ export function SubscriptionInventory({
                   <ContentItem
                     key={row.id}
                     headingLevel={3}
-                    title={conditionLabel(row.condition)}
+                    title={
+                      row.condition.kind === 'area' && row.condition.areaSubjectId === origin
+                        ? m.rwgeoorigin_area()
+                        : conditionLabel(row.condition)
+                    }
                     visual={
                       row.condition.kind === 'area' ? (
                         <MapPinIcon aria-hidden="true" className="mt-1 size-5" />
@@ -468,14 +501,17 @@ export function SubscriptionInventory({
                         <Badge variant={row.state === 'active' ? 'secondary' : 'outline'}>
                           {row.state === 'active' ? m.access_active() : m.library_state_paused()}
                         </Badge>
-                        {row.condition.kind === 'area' && (
-                          <a
-                            href={subjectHref({ id: row.condition.areaSubjectId, label: '' }, getLocale()).href}
-                            className="break-all font-mono text-xs underline underline-offset-4"
-                          >
-                            {row.condition.areaSubjectId}
-                          </a>
-                        )}
+                        {row.condition.kind === 'area' &&
+                          (disabled ? (
+                            <code className="break-all text-xs">{row.condition.areaSubjectId}</code>
+                          ) : (
+                            <a
+                              href={subjectHref({ id: row.condition.areaSubjectId, label: '' }, getLocale()).href}
+                              className="break-all font-mono text-xs underline underline-offset-4"
+                            >
+                              {row.condition.areaSubjectId}
+                            </a>
+                          ))}
                       </>
                     }
                     actions={

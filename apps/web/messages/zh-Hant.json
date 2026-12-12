@@ -12466,6 +12466,7 @@
   "rwgeoarea_sources": "{place}的資料來源",
   "rwgeoentry_another": "審查其他候選項目",
   "rwgeoentry_proposal": "提議的地點資料",
+  "rwgeoorigin_area": "地圖上原先選取的區域",
   "rwgraphfact_back": "返回陳述 {number}",
   "rwgraphfact_review": "查看依據",
   "rwguilder_draft": "如需查看尚未儲存的變更，請切回原本的編輯器分頁。",

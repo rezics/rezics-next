@@ -12466,6 +12466,7 @@
   "rwgeoarea_sources": "Fuentes de {place}",
   "rwgeoentry_another": "Revisar otra propuesta",
   "rwgeoentry_proposal": "Datos del lugar propuestos",
+  "rwgeoorigin_area": "Área original del mapa",
   "rwgraphfact_back": "Volver al enunciado {number}",
   "rwgraphfact_review": "Ver fuentes",
   "rwguilder_draft": "Para ver los cambios sin guardar, vuelve a la pestaña original del editor.",
