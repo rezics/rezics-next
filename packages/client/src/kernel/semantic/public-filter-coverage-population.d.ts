@@ -106,6 +106,7 @@ type Row = PopulationBinding & {
     fenced: boolean;
     withdrawal_verified: boolean;
     pending_verified: boolean;
+    pending_keys: string[];
     book_rank_checked?: boolean;
     book_rank_verified?: boolean;
     tag_change_keys: number | null;
