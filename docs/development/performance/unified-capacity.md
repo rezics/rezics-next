@@ -815,6 +815,27 @@ directory. It matches the SQL of the [native home](../../../services/kernel/src/
 and timeout statements by recorded text hash. It does not assign costs by the order in which
 the listener first encountered a statement.
 
+#### Native Account and spelling observations
+
+On the [first shared reader](shared-subject-journeys.md#exact-native-reader-comparison-on-a),
+195 successful Text requests and 238 successful first ID pages included the same seven
+independent Account observations. For the occupied, claimed shape, three source reads
+each submitted position, Account home, Account, claim home and claim statements. Four
+summary observations submitted the same set without a separate position. The
+[Account owner](../../../services/kernel/src/access/account-discovery-contract.md)
+can transport those facts in one statement per snapshot. This cuts `3 × 5 + 4 × 4 = 31`
+submissions to seven per applicable request. It leaves transaction control, foreign owners,
+both evidence collections and their deadlines in place. Keep the original query count
+for all other traffic. On this fixed cohort the predicted saving is 10,392 submissions.
+It excludes the different identity mapping change above.
+
+Check the full two-page visit, including account-only and mixed ID ordering. Confirm
+at least two real source homes before crediting a paired mapping. Price the three source
+and four summary snapshots individually. Reject missing owner evidence on absent Accounts,
+stale or cross-Account handles, changed ordering or disclosure, wider native reads,
+missing cost charges or slower complete visits. The later 72-Subject run has a different
+population, so its ID pages cannot confirm the prediction.
+
 ### Independent publication, storage and visibility limits
 
 At 105 durable creates/s each active search family must settle at least 105 Books/s. Use a provisional
