@@ -10,7 +10,8 @@ from pathlib import Path
 
 from journey_stages import distribution
 from thread_preparation import (
-    CLOCK_ARMS, CLOCK_ORDERS, PLAN_ARMS, PLAN_ORDERS, ROOT_ARMS, ROOT_ORDERS, SHAPES, decode,
+    CLOCK_ARMS, CLOCK_ORDERS, DIRECT_ARMS, DIRECT_ORDERS,
+    PLAN_ARMS, PLAN_ORDERS, ROOT_ARMS, ROOT_ORDERS, SHAPES, decode,
 )
 
 
@@ -18,7 +19,7 @@ def family(tag):
     verb, objects, fingerprint = tag.split(" ")
     if not fingerprint.isdecimal():
         raise ValueError("Missing normalized statement identity")
-    if verb in ("buyer", "inverse", "chain"):
+    if verb in ("buyer", "inverse", "chain", "direct"):
         return verb
     if verb in ("BEGIN", "COMMIT", "ROLLBACK", "SET", "SHOW", "SAVEPOINT"):
         return verb.lower()
@@ -76,10 +77,12 @@ def price(item, reference):
                    **distribution("call_ms", values))
 
 
-def costs(path, plans=False, roots=False):
+def costs(path, plans=False, roots=False, direct=False):
     arms, orders = (PLAN_ARMS, PLAN_ORDERS) if plans else (CLOCK_ARMS, CLOCK_ORDERS)
     if roots:
         arms, orders = ROOT_ARMS, ROOT_ORDERS
+    if direct:
+        arms, orders = DIRECT_ARMS, DIRECT_ORDERS
     calls = decode(path / "f2-windows.jsonl", arms, orders)
     traces = [json.loads(s) for s in (path / "f2-costs.jsonl").read_text().splitlines()]
     keys = Counter((t["shape"], t["arm"]) for t in traces)
@@ -95,8 +98,9 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--plans", action="store_true")
     mode.add_argument("--roots", action="store_true")
+    mode.add_argument("--direct", action="store_true")
     args = parser.parse_args()
-    rows = list(costs(args.artifacts, args.plans, args.roots))
+    rows = list(costs(args.artifacts, args.plans, args.roots, args.direct))
     writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)

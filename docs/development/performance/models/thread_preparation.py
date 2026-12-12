@@ -19,6 +19,8 @@ PLAN_ARMS = ('unnamed', 'named')
 PLAN_ORDERS = [PLAN_ARMS, PLAN_ARMS[::-1]] * 4
 ROOT_ARMS = ('named', 'rows', 'combined')
 ROOT_ORDERS = list(itertools.permutations(ROOT_ARMS))
+DIRECT_ARMS = ('named', 'direct', 'buyer', 'both')
+DIRECT_ORDERS = [tuple(DIRECT_ARMS[(i + j) % 4] for j in (0, 1, 3, 2)) for i in range(4)] * 2
 SHAPES = ('point', 'member', 'guest', 'locate', 'return')
 TIMED = ('member', 'guest', 'return')
 SLOTS = ('member',) * 4 + ('guest',)
@@ -87,6 +89,26 @@ def decode(path, arms, orders):
                 expected = {'member': 8, 'guest': 4, 'return': 8}.get(shape, 0) if arm == 'combined' else 0
                 if plans.get('confirm_root_v1', 0) != expected:
                     raise ValueError('Unexpected number of opening confirmations')
+    if arms == DIRECT_ARMS:
+        if tuple(raw[0].get(k) for k in ('treatment', 'base', 'source', 'buyer')) != (
+            'direct-post', '2632350df9fe9', '4742ebed78949', 'a8a7fc6964167'
+        ):
+            raise ValueError('Unexpected permission treatment')
+        for shape in SHAPES:
+            base, direct, buyer, both = (calls['sql', shape, arm, 0] for arm in arms)
+            for key in ('buyerReads', 'openingReads', 'exactBodyReads', 'sampled', 'bytes', 'plans', 'statements'):
+                if not base[key] == direct[key] == buyer[key] == both[key]:
+                    raise ValueError(f'Changed {key} for {shape}')
+            if base['directReads'] or buyer['directReads'] or (shape == 'guest' and direct['directReads']):
+                raise ValueError('Unexpected direct permission check')
+            if base['buyerPlans'] or direct['buyerPlans'] or (shape == 'guest' and buyer['buyerPlans']):
+                raise ValueError('Unexpected prepared buyer proof')
+            if direct['directReads'] != both['directReads'] or buyer['buyerPlans'] != both['buyerPlans']:
+                raise ValueError('Non-independent treatment exposure')
+            if shape == 'member' and buyer['buyerPlans'] != 84:
+                raise ValueError('Unproved sibling buyer selections')
+            if shape == 'member' and not direct['directReads']:
+                raise ValueError('No direct permission checks on the member page')
     return calls
 
 
@@ -139,7 +161,8 @@ def sequential(calls, arms):
                 **{k: trace[k] for k in ('statements', 'buyerReads', 'openingReads', 'exactBodyReads')},
                 **({'inverseClocks': trace['sampled']} if arms == CLOCK_ARMS else {}),
                 **(dict(named=sum(trace['plans'].values()), names=len(trace['plans']))
-                   if arms in (PLAN_ARMS, ROOT_ARMS) else {}),
+                   if arms in (PLAN_ARMS, ROOT_ARMS, DIRECT_ARMS) else {}),
+                **(dict(direct=trace['directReads'], buyerPlans=trace['buyerPlans']) if arms == DIRECT_ARMS else {}),
                 **(dict(confirmations=trace['plans'].get('confirm_root_v1', 0)) if arms == ROOT_ARMS else {}),
                 **outcomes(times(arm), times(arms[0]), times('setup') if 'setup' in arms else None,
                            times('window') if arms == CLOCK_ARMS else None),
@@ -174,6 +197,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--plans', action='store_true', help='named versus unnamed page statements')
     mode.add_argument('--roots', action='store_true', help='current metadata and joined opening observations')
+    mode.add_argument('--direct', action='store_true', help='two-key discussion point decisions')
     mode.add_argument('--clock', action='store_true', help='solo listing and inverse clock matrix')
     parser.add_argument('--table', choices=['visits', 'simultaneous', 'resources'], default='visits')
     args = parser.parse_args()
@@ -182,6 +206,8 @@ def main():
         arms, orders = PLAN_ARMS, PLAN_ORDERS
     if args.roots:
         arms, orders = ROOT_ARMS, ROOT_ORDERS
+    if args.direct:
+        arms, orders = DIRECT_ARMS, DIRECT_ORDERS
     calls = decode(args.ledger, arms, orders)
     rows = list(sequential(calls, arms) if args.table == 'visits'
                 else concurrent(calls, args.table == 'resources', arms, orders))
