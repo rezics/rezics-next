@@ -1,3 +1,4 @@
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { createThread, revisePost } from '../../src/content/commands.ts';
@@ -43,11 +44,14 @@ test('a census maintenance turn yields after bounded progress and stops when aut
 
 test('a retained native census resumes, replaces restored lifecycles and keeps incomplete authority preparing', async () => {
   const signed = await fixture.context();
-  const author = () => fixture.access.authenticate(signed.bearer, { pool: fixture.pool, deadline: Date.now() + 30_000 });
+  const author = () =>
+    fixture.access.authenticate(signed.bearer, { pool: fixture.pool, deadline: Date.now() + 30_000 });
   const board = (
-    await fixture.reader.query("SELECT route,board_id FROM content.board WHERE realm_id IS NULL AND purpose='reviews'")
+    await fixture.reader.query(
+      "SELECT route,board_id FROM content.publication_policy WHERE realm_id IS NULL AND purpose='reviews'",
+    )
   ).rows[0]!;
-  await fixture.grant(signed.actor.accountId, 'thread:create', { route: board.route, id: board.board_id });
+  await fixture.grant(signed.actor.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
   const subject = newId(0x6bd0);
   await fixture.reader.query(
     `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,visibility,security_revision)
@@ -63,8 +67,8 @@ test('a retained native census resumes, replaces restored lifecycles and keeps i
         title: 'A census review',
         body: fromPlainText('A readable opening.'),
         licence: 'MIT',
-        subjectIds: [target],
-        boardId: board.board_id,
+        subjectId: target,
+        placeId: GLOBAL_CONTEXT,
         visibility: 'published',
       },
       { idempotencyKey: Bun.randomUUIDv7(), requestId: Bun.randomUUIDv7(), deadline: Date.now() + 30_000 },
@@ -198,6 +202,14 @@ test('a retained native census resumes, replaces restored lifecycles and keeps i
   const nativePosition = async () =>
     (await fixture.reader.query('SELECT position::text FROM core.partition WHERE partition_no=$1', [partition]))
       .rows[0]!.position;
+  // A publication policy must stay active. A security revision can still
+  // invalidate the census without publishing a domain event.
+  await expect(
+    fixture.reader.query(
+      "UPDATE content.publication_policy SET visibility='protected', security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
+      [board.route, board.board_id],
+    ),
+  ).rejects.toMatchObject({ code: '23514', constraint: 'publication_policy_active' });
   for (const repair of [
     [
       'UPDATE content.thread SET security_revision=security_revision+1 WHERE route=$1 AND thread_id=$2',
@@ -208,11 +220,7 @@ test('a retained native census resumes, replaces restored lifecycles and keeps i
       [routeOf(written.value.itemId), written.value.itemId],
     ],
     [
-      "UPDATE content.board SET visibility='protected',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-      [board.route, board.board_id],
-    ],
-    [
-      "UPDATE content.board SET visibility='published',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
+      'UPDATE content.publication_policy SET security_revision=security_revision+1 WHERE route=$1 AND board_id=$2',
       [board.route, board.board_id],
     ],
     [

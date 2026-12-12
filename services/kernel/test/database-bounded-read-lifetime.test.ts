@@ -599,7 +599,8 @@ test.each(['received', 'missing'])(
       expect(releases).toEqual([undefined]);
     } else {
       const error = await result;
-      expect(error).toBeInstanceOf(BoundedReadDeadlineError);
+      if (!(error instanceof BoundedReadDeadlineError))
+        throw new Error('Expected a bounded read deadline error', { cause: error });
       expect(calls).toEqual(['SELECT broken']);
       expect(releases).toEqual([error]);
     }

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import type { Pool } from 'pg';
 import {
   bootstrapGovernance,
-  bootstrapLocalShowcaseBoardCreation,
+  bootstrapLocalReviewedPersonMerge,
   BOOTSTRAP_GOVERNANCE_DEADLINE_MS,
   BootstrapGovernanceUnavailableError,
   PLATFORM_GOVERNANCE_ROLE,
@@ -61,7 +61,7 @@ test('malformed bootstrap input fails closed before I/O', async () => {
   });
   // The CLI installs History before the executor; valid identifiers then reach storage.
   installNativeHistoryPreload();
-  for (const helper of [bootstrapGovernance, bootstrapLocalShowcaseBoardCreation]) {
+  for (const helper of [bootstrapGovernance, bootstrapLocalReviewedPersonMerge]) {
     for (const id of [
       '',
       'root',

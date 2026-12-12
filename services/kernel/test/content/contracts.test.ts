@@ -124,7 +124,12 @@ function publishedSignatures(): void {
         postId: string,
         context: model.ReadContext,
         revisionId?: string,
-        retain?: reads.RetainContentRead<reads.PostEntry>,
+        retain?:
+          | reads.RetainContentRead<reads.PostEntry>
+          | Readonly<{
+              expectedSha256: string;
+              close: reads.RetainContentRead<reads.NativePostMetadata>;
+            }>,
       ) => Promise<model.Anchored<reads.PostEntry | null>>
     >
   >();
