@@ -169,7 +169,7 @@ test('human settings and ordered inherit/suppress facts lead while exact referen
     expect(visibleText(panel.host)).toContain('core:description');
     expect(firstRule.closest('details')!.textContent).toContain(m.ctx_reader_property_key({}, o));
     expect(visibleText(panel.host)).not.toContain('core:rating');
-    expect(panel.host.querySelector('input[type="checkbox"], select')).toBeNull();
+    expect(panel.host.querySelector('input[type="checkbox"], [role="combobox"]')).toBeNull();
     expect([reads, sends, searches, fixture.calls.length]).toEqual([0, 0, 0, 0]);
     expect(data).toEqual(before);
   } finally {

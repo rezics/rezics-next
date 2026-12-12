@@ -1,3 +1,4 @@
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, useState, type ReactNode } from 'react';
@@ -240,6 +241,12 @@ async function mounted() {
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
+    HTMLInputElement: window.HTMLInputElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    DocumentFragment: window.DocumentFragment,
+    ResizeObserver: window.ResizeObserver,
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     Element: window.Element,
     Node: window.Node,
     MutationObserver: window.MutationObserver,
@@ -292,14 +299,6 @@ async function mounted() {
       button(label).click();
     });
   };
-  const field = async (property: string) => {
-    await act(async () => {
-      const select = host.querySelector('#candidate-field')! as InstanceType<typeof window.HTMLSelectElement>;
-      expect(select).not.toBeNull();
-      select.value = property;
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
-  };
   const update = async (
     observed: ReturnType<typeof signedIn> | { state: 'signed-out' | 'unavailable'; subject: null; csrfToken: null },
   ) => {
@@ -327,7 +326,6 @@ async function mounted() {
     button,
     buttons,
     click,
-    field,
     update,
     queued,
     outside,
@@ -360,10 +358,8 @@ test('catalogue editors retain only their original live reader, exact address an
     await act(async () => {
       const element = ui.host.querySelector(selector)! as HTMLInputElement;
       expect(element).not.toBeNull();
-      const prototype =
-        element.tagName === 'SELECT' ? ui.window.HTMLSelectElement.prototype : ui.window.HTMLInputElement.prototype;
-      Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(element, value);
-      element.dispatchEvent(new ui.window.Event(element.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+      Object.getOwnPropertyDescriptor(ui.window.HTMLInputElement.prototype, 'value')!.set!.call(element, value);
+      element.dispatchEvent(new ui.window.Event('input', { bubbles: true }));
     });
   };
   const termsControl = (part: 'labels' | 'labels-mode') => {
@@ -376,18 +372,12 @@ test('catalogue editors retain only their original live reader, exact address an
     );
     return ui.window.document.getElementById(label?.htmlFor ?? '');
   };
-  const termsSelector = (part: 'labels' | 'labels-mode') => `[id="${termsControl(part)!.id}"]`;
-  const submitTerms = async () => {
-    const submit = ui.queued(termsControl('labels')!.closest('form')!);
-    await act(async () => {
-      void submit('onSubmit');
-    });
-  };
-  const terms = async (fixture: ReturnType<typeof catalogueTermsFixture>, title = 'Private original draft') => {
+  const submitTerms = () => act(async () => termsControl('labels')!.closest('form')!.requestSubmit());
+  const terms = async (title = 'Private original draft') => {
     await ui.render(createElement(SubjectTermsSession, { id: termsSubjectId, locale: 'en' }));
     await ui.until(() => !!termsControl('labels-mode'));
-    await input(termsSelector('labels-mode'), 'set');
-    await input(termsSelector('labels'), title);
+    await chooseSelect(termsControl('labels-mode'), 'set');
+    await input(`[id="${termsControl('labels')!.id}"]`, title);
   };
   const relation = async (fixture: ReturnType<typeof relationFixture>, read?: RelationTransport['read']) => {
     await ui.render(createElement(ComposedRelation, { fixture, locale: 'en', read }));
@@ -582,7 +572,7 @@ test('catalogue editors retain only their original live reader, exact address an
     // key, ETag, native body and continuity; the live retry replays all of them unchanged.
     const uncertainTerms = catalogueTermsFixture('uncertain');
     await activate(uncertainTerms);
-    await terms(uncertainTerms);
+    await terms();
     await ui.render(createElement(SubjectTermsSession, { id: termsSubjectId, locale: 'en' }));
     expect((termsControl('labels') as HTMLInputElement).value).toBe('Private original draft');
     await submitTerms();
@@ -618,7 +608,7 @@ test('catalogue editors retain only their original live reader, exact address an
       for (const transition of ['reader', 'sign-out', 'admission', 'target', 'locale', 'unmount'] as const) {
         const fixture = catalogueTermsFixture();
         await activate(fixture);
-        await terms(fixture);
+        await terms();
         const held = delay((data) => 'patch' in data);
         await submitTerms();
         await held.entered.promise;
@@ -670,7 +660,7 @@ test('catalogue editors retain only their original live reader, exact address an
 
     const retiredUncertain = catalogueTermsFixture('uncertain');
     await activate(retiredUncertain);
-    await terms(retiredUncertain, 'Lost original command');
+    await terms('Lost original command');
     await submitTerms();
     await ui.until(() => ui.buttons(m.catalogue_create_retry()).length > 0);
     const retiredRetry = ui.queued(ui.host.querySelector('form')!);
@@ -682,14 +672,14 @@ test('catalogue editors retain only their original live reader, exact address an
     });
     expect(retiredUncertain.calls).toHaveLength(retiredCount);
     expect(ui.buttons(m.catalogue_create_retry())).toHaveLength(0);
-    expect((termsControl('labels-mode') as HTMLSelectElement).value).toBe('keep');
+    expect(selectValue(termsControl('labels-mode'))).toBe('keep');
     await ui.update(signedIn());
     expect(ui.buttons(m.catalogue_create_retry())).toHaveLength(0);
 
     // Stale ETag requires an explicit current read/comparison and a new confirmed reapply.
     const staleTerms = catalogueTermsFixture('stale');
     await activate(staleTerms);
-    await terms(staleTerms, 'Explicit reapply');
+    await terms('Explicit reapply');
     await submitTerms();
     await ui.until(() => ui.host.textContent!.includes(m.catalogue_terms_stale()));
     const staleWrites = staleTerms.calls.filter((call) => call.method === 'PATCH');
@@ -703,7 +693,7 @@ test('catalogue editors retain only their original live reader, exact address an
     const choice = [...(overlap?.querySelectorAll('label') ?? [])].find(
       (element) => element.textContent === m.catalogue_terms_resolve_choice(),
     );
-    await input(`[id="${choice?.htmlFor}"]`, 'draft');
+    await chooseSelect(ui.window.document.getElementById(choice!.htmlFor), 'draft');
     await ui.click(m.catalogue_terms_review());
     await submitTerms();
     await ui.until(() => ui.host.textContent!.includes(m.catalogue_terms_saved()));
@@ -721,8 +711,8 @@ test('catalogue editors retain only their original live reader, exact address an
     expect(publicTerms.calls.every((call) => call.authorization === null)).toBe(true);
     await ui.update(signedIn(replacement));
     await ui.until(() => !!termsControl('labels-mode'));
-    await input(termsSelector('labels-mode'), 'set');
-    await input(termsSelector('labels'), 'Fresh reader title');
+    await chooseSelect(termsControl('labels-mode'), 'set');
+    await input(`[id="${termsControl('labels')!.id}"]`, 'Fresh reader title');
     await submitTerms();
     await ui.until(() => ui.host.textContent!.includes(m.catalogue_terms_saved()));
     expect(publicTerms.calls.find((call) => call.method === 'PATCH')!.body).toEqual({

@@ -1,3 +1,4 @@
+import { chooseSelect, selectTrigger, selectValue } from './support/select';
 // Authored UNRUN. Mounted DOM assertions do not establish browser geometry or native authority.
 // Original lifecycle, reader/session/credential, ABA and retirement campaigns remain unchanged.
 import { expect, mock, test } from 'bun:test';
@@ -59,6 +60,9 @@ test('Editorial Context family retains supplied comparison, independent controls
   const host = window.document.createElement('div') as unknown as HTMLDivElement;
   window.document.body.append(host);
   const root = createRoot(host);
+  const nameField = () => host.querySelector<HTMLInputElement>('input[data-editorial-control]')!;
+  const languages = new Intl.DisplayNames(['en'], { type: 'language' });
+  const chooseLanguage = (language: string) => chooseSelect(selectTrigger(host), languages.of(language)!);
   const render = async (node: ReactNode) => {
     await act(async () => root.render(node));
   };
@@ -237,7 +241,9 @@ test('Editorial Context family retains supplied comparison, independent controls
       </>,
     );
     const workspaces = [...host.querySelectorAll<HTMLElement>('[data-editorial-workspace]')];
-    const fields = [...host.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')];
+    const fields = [
+      ...host.querySelectorAll<HTMLElement>('input[data-editorial-control], [role="combobox"][data-editorial-control]'),
+    ];
     expect(new Set(fields.map((node) => node.id)).size).toBe(4);
     for (const workspace of workspaces) {
       expect(workspace.querySelector('h2[data-content-item-slot="title"]')).not.toBeNull();
@@ -260,9 +266,9 @@ test('Editorial Context family retains supplied comparison, independent controls
     await render(null);
     const unavailableCreation = editorialContextFixture('unavailable-actions');
     await render(<EditorialContextWorkspace locale="en" transport={unavailableCreation.transport} />);
-    await act(async () => userEvent.type(host.querySelector('input')!, 'Keep this private draft'));
+    await act(async () => userEvent.type(nameField(), 'Keep this private draft'));
     await until(() => host.textContent!.includes(m.ctxw_actions_unavailable({}, o)));
-    expect((host.querySelector('input') as HTMLInputElement).value).toBe('Keep this private draft');
+    expect(nameField().value).toBe('Keep this private draft');
     expect(button(m.editorial_create({}, o)).disabled).toBe(true);
     expect(editorialNativeCalls(unavailableCreation.calls)).toHaveLength(0);
 
@@ -296,7 +302,7 @@ test('Editorial Context family retains supplied comparison, independent controls
     const oldRetry = retained(button(m.editorial_retry({}, o)), 'onClick');
     const sealed = structuredClone(sent[0]);
     expect(buttons(host, m.editorial_revise({}, o))).toHaveLength(0);
-    await act(async () => oldRetry());
+    await click(m.editorial_retry({}, o));
     await until(() => buttons(host, m.editorial_restore({}, o)).length === 1);
     expect(sent[1]).toBe(sent[0]);
     expect(sent[1]).toEqual(sealed);
@@ -315,14 +321,15 @@ test('Editorial Context family retains supplied comparison, independent controls
     await render(null);
     const draft = editorialContextFixture('create');
     await render(<EditorialContextWorkspace locale="en" transport={draft.transport} />);
-    await act(async () => retained(host.querySelector('input')!, 'onChange')({ target: { value: 'Old' } }));
+    await act(async () => userEvent.type(nameField(), 'Old'));
     const oldDraft = retained(host.querySelector('form')!, 'onSubmit');
-    await act(async () => retained(host.querySelector('select')!, 'onChange')({ target: { value: 'ja' } }));
-    await act(async () => retained(host.querySelector('input')!, 'onChange')({ target: { value: 'Current' } }));
+    await chooseLanguage('ja');
+    await act(async () => userEvent.clear(nameField()));
+    await act(async () => userEvent.type(nameField(), 'Current'));
     await act(async () => oldDraft({ preventDefault() {} }));
     expect(editorialNativeCalls(draft.calls)).toHaveLength(0);
     const createCurrent = retained(host.querySelector('form')!, 'onSubmit');
-    await act(async () => createCurrent({ preventDefault() {} }));
+    await click(m.editorial_create({}, o));
     await until(() => buttons(host, m.editorial_delete({}, o)).length === 1);
     await act(async () => createCurrent({ preventDefault() {} }));
     expect(editorialNativeCalls(draft.calls).map((call) => call.method)).toEqual(['POST', 'GET']);
@@ -491,25 +498,25 @@ test('Editorial Context family retains supplied comparison, independent controls
       await render(null);
       const sample = editorialContextFixture(scenario);
       await render(<EditorialContextWorkspace locale="en" transport={sample.transport} />);
-      await act(async () => userEvent.type(host.querySelector('input')!, longName));
+      await act(async () => userEvent.type(nameField(), longName));
       await click(m.editorial_create({}, o));
       await until(() => !!host.querySelector('[role="alert"]'));
       expect(host.textContent).toContain(
         scenario === 'invalid' ? m.editorial_invalid({}, o) : m.editorial_conflict({}, o),
       );
-      expect(host.querySelector('input')!.value).toBe(longName);
+      expect(nameField().value).toBe(longName);
       expect(editorialNativeCalls(sample.calls).map((call) => call.method)).toEqual(['POST']);
     }
     await render(null);
     const uncertain = editorialContextFixture('uncertain');
     await render(<EditorialContextWorkspace locale="en" transport={uncertain.transport} />);
-    const input = host.querySelector('input')!;
+    const input = nameField();
     await act(async () => userEvent.type(input, longName));
     await click(m.editorial_create({}, o));
     await until(() => buttons(host, m.editorial_retry({}, o)).length === 1);
     expect(input.disabled).toBe(true);
     expect(input.value).toBe(longName);
-    expect(host.querySelector('select')!.disabled).toBe(true);
+    expect(selectTrigger(host).disabled).toBe(true);
     expect(buttons(host, m.editorial_revise({}, o))).toHaveLength(0);
     const retryCreate = button(m.editorial_retry({}, o));
     retryCreate.focus();
@@ -562,7 +569,7 @@ test('Editorial Context family retains supplied comparison, independent controls
         </CatalogueCurrentReading>
       );
       await render(view());
-      await act(async () => userEvent.type(host.querySelector('input')!, 'Private draft'));
+      await act(async () => userEvent.type(nameField(), 'Private draft'));
       if (intent === 'pointer') await click(m.editorial_create({}, o));
       else {
         button(m.editorial_create({}, o)).focus();
@@ -592,7 +599,7 @@ test('Editorial Context family retains supplied comparison, independent controls
         expect(boundary!.textContent).toContain(m.editorial_created({}, o));
         expect(boundary!.textContent).toContain(m.ctxw_unavailable({}, o));
         expect(boundary!.textContent).not.toContain(m.editorial_unavailable({}, o));
-        expect(host.querySelector('input')).toBeNull();
+        expect(nameField()).toBeNull();
         expect(editorialNativeCalls(sample.calls).map((call) => call.method)).toEqual(['POST', 'GET']);
       } else expect(host.textContent).not.toContain(m.editorial_created({}, o));
     }
@@ -675,13 +682,9 @@ test('Editorial Context family retains supplied comparison, independent controls
     await render(<RouterProvider router={router} />);
     await until(() => !!host.querySelector('[data-editorial-form]'));
     await until(() => !button(m.editorial_create({}, o)).disabled);
-    const nameInput = host.querySelector('input')!;
-    const languageSelect = host.querySelector('select')!;
+    const nameInput = nameField();
     await act(async () => userEvent.type(nameInput, 'Unfinished Context'));
-    await act(async () => {
-      languageSelect.value = 'ja';
-      languageSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    await chooseLanguage('ja');
     const unload = () => {
       const event = new window.Event('beforeunload', { cancelable: true });
       window.dispatchEvent(event);
@@ -702,12 +705,9 @@ test('Editorial Context family retains supplied comparison, independent controls
     await act(async () => userEvent.click(dialogButton(m.thread_authoring_stay({}, o))));
     await until(() => !window.document.querySelector('[role="alertdialog"]'));
     expect(nameInput.value).toBe('Unfinished Context');
-    expect(languageSelect.value).toBe('ja');
+    expect(selectValue(selectTrigger(host))).toBe('ja');
     await act(async () => userEvent.clear(nameInput));
-    await act(async () => {
-      languageSelect.value = 'en';
-      languageSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    await chooseLanguage('en');
     expect(unload()).toBe(false);
     await act(async () => userEvent.click(host.querySelector('a')!));
     await until(() => router.state.location.pathname === '/next');
@@ -715,7 +715,7 @@ test('Editorial Context family retains supplied comparison, independent controls
 
     await act(async () => router.navigate({ to: '/en/contexts/new' }));
     await until(() => !!host.querySelector('[data-editorial-form]'));
-    await act(async () => userEvent.type(host.querySelector('input')!, 'Leave this draft'));
+    await act(async () => userEvent.type(nameField(), 'Leave this draft'));
     const leaveDialog = await navigateNext();
     expect(leaveDialog.textContent).toContain(m.thread_authoring_leave_unsaved({}, o));
     await act(async () => userEvent.click(dialogButton(m.zone_editor_discard({}, o))));
@@ -724,7 +724,7 @@ test('Editorial Context family retains supplied comparison, independent controls
 
     await act(async () => router.navigate({ to: '/en/contexts/new' }));
     await until(() => !!host.querySelector('[data-editorial-form]'));
-    await act(async () => userEvent.type(host.querySelector('input')!, 'Saved Context'));
+    await act(async () => userEvent.type(nameField(), 'Saved Context'));
     await click(m.editorial_create({}, o));
     await until(
       () =>
@@ -868,7 +868,7 @@ test('Editorial Context family retains supplied comparison, independent controls
         expect(host.textContent).toContain(m.candidate_empty({}, o));
         continue;
       }
-      await act(async () => userEvent.selectOptions(host.querySelector('#context-mode')!, 'replace'));
+      await chooseSelect(host.querySelector('#context-mode'), m.context_replace({}, o));
       for (const choice of host.querySelectorAll<HTMLElement>('[role="checkbox"]'))
         if (choice.getAttribute('aria-checked') === 'true') await act(async () => userEvent.click(choice));
       const choice = [...host.querySelectorAll<HTMLElement>('[role="checkbox"]')].at(-1)!;
@@ -917,14 +917,14 @@ test('Editorial Context family retains supplied comparison, independent controls
       </CandidateReaderBoundary>
     );
     await render(boundary('0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10'));
-    await act(async () => userEvent.type(host.querySelector('input')!, 'Retired private name'));
+    await act(async () => userEvent.type(nameField(), 'Retired private name'));
     await click(m.editorial_create({}, o));
     await until(() => !!deliver);
     await render(boundary('0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e11'));
     await act(async () => deliver(result));
     await flush();
     expect(editorialNativeCalls(retired.calls).map((call) => call.method)).toEqual(['POST']);
-    expect(host.querySelector('input')!.value).toBe('');
+    expect(nameField().value).toBe('');
     expect(host.textContent).not.toContain(m.editorial_created({}, o));
   } finally {
     await act(async () => root.unmount());

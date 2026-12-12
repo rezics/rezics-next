@@ -1,3 +1,4 @@
+import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
@@ -28,6 +29,7 @@ test('Generic, Manga, Game and People discard retains siblings, withdrawn holder
   const { mangaFixture, mangaVolumeId } = await import('../src/kernel/fake/catalogue-manga-profile');
   const { readMangaProfile } = await import('../src/features/catalogue/manga-profile');
   const { setLocale } = await import('../src/paraglide/runtime.js');
+  const { m } = await import('../src/paraglide/messages.js');
   setLocale('en', { reload: false });
   const host = window.document.createElement('main') as HTMLElement;
   window.document.body.append(host);
@@ -38,14 +40,11 @@ test('Generic, Manga, Game and People discard retains siblings, withdrawn holder
     [...scope.querySelectorAll<HTMLButtonElement>('button')].find(
       (node) => !node.hidden && node.textContent?.trim() === text,
     )!;
-  const choose = (select: HTMLSelectElement, value: string) =>
-    act(async () => {
-      select.value = value;
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
   const enter = (row: HTMLElement, value: string) =>
     act(async () => {
-      const input = row.matches('input') ? (row as HTMLInputElement) : row.querySelector<HTMLInputElement>('input')!;
+      const input = row.matches('input')
+        ? (row as HTMLInputElement)
+        : row.querySelector<HTMLInputElement>('input:not([aria-hidden])')!;
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
       input.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
@@ -56,7 +55,7 @@ test('Generic, Manga, Game and People discard retains siblings, withdrawn holder
   const values = (scope: HTMLElement) =>
     [...scope.querySelectorAll<HTMLInputElement>('input')].map((input) => input.value);
   const scalarDelivery = (row: HTMLElement) => {
-    const input = row.querySelector('input')!;
+    const input = row.querySelector('input:not([aria-hidden])')!;
     const props = Reflect.get(
       input,
       Object.keys(input).find((key) => key.startsWith('__reactProps$'))!,
@@ -108,7 +107,7 @@ test('Generic, Manga, Game and People discard retains siblings, withdrawn holder
         : h(SubjectFacts, { initial: read, locale: 'en', transport: facts, review });
       await render(h('div', { key: String(manga) }, node));
       const row = field(property);
-      await choose(row.querySelector('select')!, source.id);
+      await chooseSelect(selectTrigger(row), m.facts_selected_value({ number: 1 }));
       await click(button(row, 'Edit this field'));
       await enter(row, '+240');
       const discardedScalar = scalarDelivery(row);
@@ -132,12 +131,13 @@ test('Generic, Manga, Game and People discard retains siblings, withdrawn holder
       expect(values(row)).toEqual(entered);
       await click(button(row, action));
       await click(button(row, action));
-      expect(row.querySelector('select')?.value).toBe(source.id);
-      expect(window.document.activeElement).toBe(row.querySelector('select'));
+      expect(selectValue(selectTrigger(row))).toBe(source.id);
+      expect(window.document.activeElement).toBe(selectTrigger(row));
       expect(values(field(properties[1]!))).toEqual(sibling);
       expect(requests).toBe(0);
       if (!manga) expect(button(field(properties[12]!), 'Edit this field').disabled).toBe(false);
-      await choose(row.querySelector('select')!, second.id);
+      await chooseSelect(selectTrigger(row), m.facts_selected_value({ number: 2 }));
+      expect(selectValue(selectTrigger(row))).toBe(second.id);
       await click(button(row, 'Edit this field'));
       expect(row.textContent).toContain('Selected value 2');
       await enter(row, '+241');
@@ -150,7 +150,7 @@ test('Generic, Manga, Game and People discard retains siblings, withdrawn holder
       await enter(citation, 'https://example.org/private-citation');
       await act(async () => beforeCitation());
       expect(citation.value).toBe('https://example.org/private-citation');
-      expect(row.querySelector<HTMLInputElement>('input')!.value).toBe('+241');
+      expect(row.querySelector<HTMLInputElement>('input:not([aria-hidden])')!.value).toBe('+241');
       await enter(row, '+242');
       expect(citation.value).toBe('https://example.org/private-citation');
       const beforeSeal = scalarDelivery(row);
@@ -191,7 +191,6 @@ test('Generic, Manga, Game and People discard retains siblings, withdrawn holder
     const { gameProfileFixture } = await import('../src/kernel/fake/catalogue-game-profile');
     const { peopleProfileFixture } = await import('../src/kernel/fake/catalogue-people-profile');
     const { peopleProfiles } = await import('../src/features/catalogue/people-profile');
-    const { m } = await import('../src/paraglide/messages.js');
     const { CatalogueCurrentReading } = await import('../src/features/catalogue/editor-lifetime');
     const callback = (node: HTMLElement) =>
       Reflect.get(
@@ -278,7 +277,7 @@ test('Generic, Manga, Game and People discard retains siblings, withdrawn holder
         const recovery = field(property);
         const action = `Remove draft for ${property}`;
         expect(recovery.querySelector('pre')!.textContent).toContain('https://example.org/private');
-        expect(recovery.querySelector('a, input, select')).toBeNull();
+        expect(recovery.querySelector('a, input, [role="combobox"]')).toBeNull();
         await submit();
         expect(commands.length).toBe(locked ? 1 : 0);
         if (locked) {
