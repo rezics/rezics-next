@@ -164,8 +164,10 @@ with the existing infrastructure owner and do not establish a runtime repair.
 
 Scope row: **Realms and Spaces**. Stage: **specified red** for the complete capability.
 
-User job: community creators and managers create and revise Spaces and Realms, publish subjects, manage membership
-and boards, and enforce protected admission and participation immediately when someone is banned.
+A creator can open a Realm, invite discussion and manage membership without choosing a Context. Test creation
+without catalogue access, a rejected explicit choice, a later authorized choice and replay of the first setup.
+Moderators can stop participation on ban. A retry removes only the implied follow from that membership episode.
+Keep an independently chosen follow and any new membership intact.
 
 Decision: one official-client publisher owns source compiler/construction/schema/module/bootstrap/dependency inputs,
 generation and named OpenAPI/client exports, and publishes independently of consumer completion. Web uses the
