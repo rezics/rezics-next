@@ -256,6 +256,29 @@ async function settleIntervals() {
   });
   for (let start = 0; start < settled.length; start += 32)
     console.info('linked-reading-settled', JSON.stringify({ start, windows: settled.slice(start, start + 32) }));
+  // Attribute the final response to the request's original window without retaining the URL or credential.
+  const feed = new Map<string, number>();
+  for (const [index, request] of requests.entries()) {
+    if (request.fixtureRequest || request.method !== 'GET' || request.url.split('?')[0] !== '/v1/feedItems') continue;
+    const params = new URL(request.url, stack.kernelOrigin).searchParams;
+    const streams = params.getAll('stream');
+    const [selected] = streams;
+    const known = selected === 'following' || selected === 'home';
+    const stream = !streams.length ? 'default' : streams.length === 1 && known ? selected : 'other';
+    const window = intervals.findIndex(({ start, stop }) => index >= start && index < stop);
+    const observation = {
+      window,
+      stream,
+      member: Boolean(request.authorization),
+      continuation: params.has('cursor'),
+      status: request.responseStatus ?? null,
+      pendingAtSample: window < 0 ? null : intervals[window]!.pending.includes(index),
+    };
+    const group = JSON.stringify(observation);
+    feed.set(group, (feed.get(group) ?? 0) + 1);
+  }
+  for (const [group, count] of feed)
+    console.info('linked-reading-feed', JSON.stringify({ ...JSON.parse(group), count }));
   const outside = requests.filter((r, index) => !r.fixtureRequest && !covered.has(index));
   console.info(
     'linked-reading-outside',
