@@ -113,7 +113,10 @@ async function changePartitionAfterCheckpointSelection<T>(
   const result = await withQueryAccounting(
     {
       query(sql, values, dispatch) {
-        if (sql === readCheckpoint.sql && values[readCheckpoint.params.indexOf('subject_id')] === subjectId)
+        if (
+          sql === readCheckpoint['~standard'].query.text &&
+          values[readCheckpoint.params.indexOf('subject_id')] === subjectId
+        )
           selected = true;
         return dispatch();
       },
@@ -133,8 +136,7 @@ async function changePartitionAfterCheckpointSelection<T>(
 }
 
 test('point resume and metadata bind saved and empty results to the current owner home', () =>
-  withChapterBodyReads(pointCurrentness),
-);
+  withChapterBodyReads(pointCurrentness));
 
 async function pointCurrentness(bodyReads: ChapterBodyReads) {
   const ownerId = f.native.system.actors.other.actor.accountId;
