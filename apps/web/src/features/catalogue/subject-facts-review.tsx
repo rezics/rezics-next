@@ -154,7 +154,7 @@ export function FactsChangedReview({
           const current = item.source
             ? (read.public.subject.statements[item.property] ?? []).find((statement) => statement.id === item.source)
             : undefined;
-          const baseline = current ? { ...statementInput(current), rank: current.rank } : item.baseline;
+          const baseline = current ? { ...statementInput(current), rank: current.rank } : undefined;
           return (
             <li key={item.holder}>
               <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t border-border py-4">
@@ -173,7 +173,9 @@ export function FactsChangedReview({
                     {baseline ? (
                       <StatementSummary statement={baseline} read={read} locale={locale} />
                     ) : (
-                      <p className="text-sm text-muted-foreground">{m.facts_no_value({}, o)}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {item.source ? m.facts_source_unavailable({}, o) : m.facts_no_value({}, o)}
+                      </p>
                     )}
                   </section>
                   <section
