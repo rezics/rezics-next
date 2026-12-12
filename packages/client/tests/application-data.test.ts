@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import {
   ApplicationDataError,
   clearApplicationData,
-  createKernelClient,
   exportApplicationData,
   isApplicationDataValue,
   isGameSaveValue,
@@ -15,6 +14,7 @@ import {
   type GameSaveValue,
   type LauncherPreferences,
 } from '../src/index.ts';
+import { recordingClient } from './recording-client.ts';
 
 const account = '019a1b2c-3d4e-7f00-8a00-000000000001';
 const key = 'b2fa71d8-da44-44bf-970d-a45fdcd01be8';
@@ -28,15 +28,7 @@ const saved = { ...target, generation: 2, revision: 8, value: settings };
 const change = { ...target, key, generation: 2, expectedRevision: 8, value: null };
 
 function fixture(reply: (request: Request) => Response) {
-  const requests: Request[] = [];
-  const client = createKernelClient('https://kernel.test', {
-    headers: { authorization: 'Bearer fixture' },
-    fetch: ((input, init) => {
-      const request = new Request(input, init);
-      requests.push(request);
-      return Promise.resolve(reply(request));
-    }) as typeof fetch,
-  });
+  const { client, sent: requests } = recordingClient(reply, { headers: { authorization: 'Bearer fixture' } });
   return { client, requests };
 }
 
