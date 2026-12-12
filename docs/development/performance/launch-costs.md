@@ -211,6 +211,13 @@ keys. It validates the complete prefix before deletion. One workflow step
 can therefore contain many storage operations. Track retries and sweep work
 separately. O11, O13 and M25 remain open for full-operation qualification.
 
+The first [four A attempts](models/erasure_a.csv) at 31 posts on
+`mxk9umqm-ecc9a017` failed during population with HTTP 403. None submitted
+the operation. The fixture asked the erasing author to revise the surviving
+author's post. `5ab7fddb90ad6` uses that post's author for the revision.
+Retain the surviving post and its history as positive controls. No runtime
+saving or production permission change follows from these four attempts.
+
 The [operation view](../../../services/kernel/src/content/operations.ts)
 can show an empty pending state when the content binding survives removal
 of the native execution. An absent record alone cannot distinguish that case

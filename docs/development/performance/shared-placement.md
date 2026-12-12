@@ -123,6 +123,45 @@ B/object permits a search price of 1.567 times the paired sample. A 61.07 GB mar
 only 35.88 hours at 100 net additional Books/s under those prices. Do not aim a one-device
 deployment at this edge without growth and restoration space.
 
+### The cost of a converged vote
+
+The compact estimate above depends on replacing both halves of the vote model.
+Price the 40 votes per 100 objects as ordinary active Post or Thread votes with
+distinct actor–target pairs. Each [accepted change](../../../services/kernel/src/content/reactions.ts)
+retains an actor slot and the command's receipt and outbox event. A
+[target contribution](../../../services/kernel/src/content/reaction-contribution-upsert.sql)
+also fences late delivery by epoch and position. An aggregate count cannot identify
+a previously applied change. The selected-path inventory above includes only the
+first row in this table.
+
+| State | Fixed columns B | Fixed PK fields B | Heap and PK B | GB for 400M |
+| --- | ---: | ---: | ---: | ---: |
+| Actor slot | 48 | 36 | 128 | 51.2 |
+| Target contribution | 48 | 36 | 128 | 51.2 |
+| Command receipt | 56 | 20 | 120 | 48.0 |
+| Outbox event | 48 | 16 | 104 | 41.6 |
+
+Use the same favorable tuple and leaf charges as above. Omit variable columns,
+the generated actor UUID on account receipts, secondary indexes, counts, totals,
+replacements and cleared tombstones. The receipt and event prices assume one
+changed command per retained pair and both records still present.
+
+At 1B the packed case allocates 48 B for each actor slot and another 48 B for
+non-Book History. Give **both** back for votes. With just the two native state
+rows the peak rises by `1.10 × 400M × (256 − 96)` bytes to 888.94 GB, 9.33 GB
+over the 80% limit. Including those minimum receipts and events gives 987.50 GB.
+Even granting free Book inventory and History, the selected native primary
+paths with the illustrative bodies and favorable paired Search prices reach
+952.44 GB for one label and 986.90 GB for the compound case.
+
+The [native proxy](models/vote_placement.csv) already included a general
+192 B surcharge per vote. Replace it with the three omitted paths at 352 B.
+The modeled raw space at 80% utilization becomes 5.38 / 16.08 / 53.40 TiB
+at 1B / 3B / 10B. These scenarios exclude replicas and give no measured
+placement or serving credit. Run `python3 vote_placement.py` beside the original
+[budget](models/placement_budget.csv). Any smaller design must still handle a
+lost reply, an old set delivered after a clear, an actor change and erasure.
+
 ## Locality and catch-up
 
 For each of four additional Detail paths, put 128 bytes for each Subject on 8 KiB pages.
