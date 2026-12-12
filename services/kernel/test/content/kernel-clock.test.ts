@@ -8,17 +8,21 @@ import { readBoard, threadPostsCursorBinding } from '../../src/content/reads.ts'
 import { createKernel } from '../../src/http/kernel.ts';
 import type { AccountActor } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 import { decodeCursor } from '../../src/tokens/cursor.ts';
 import { decodeListCursor } from '../../src/tokens/list-cursor.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 import { capture, checkGrowth, openGrowthDatabase, seed, type Population } from '../support/growth.ts';
 import { productionActions } from '../support/production-actions.ts';
+import { seedDiscussionPlaces } from './support/discussion-place-seed.ts';
 
 const routeKey = new Uint8Array(32).fill(41);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(42)]]) };
 const at = Date.parse('2026-01-01T00:00:00Z');
-const boardId = newId(0x4321);
-const timedBoardId = newId(0x4321);
+const placeRoute = 0x4321;
+const boardId = newId(placeRoute);
+const placeId = newId(placeRoute);
+const timedPlaceId = newId(placeRoute);
 const subjectId = newId(0x6789);
 const body = fromPlainText('Clock');
 const input = { body, licence: 'MIT', subjectIds: [subjectId] };
@@ -73,29 +77,41 @@ async function call(
 beforeAll(async () => {
   db = await openGrowthDatabase();
   db.pool.options.max = 1;
-  fixture = await standingFixture([], db.pool);
+  fixture = await standingFixture(['realm:read', 'realm:participate'], db.pool);
   installResourceRoleCatalogue(fixture.access, resolveResourceRoles(productionActions()));
   await fixture.reset();
   ({ actor, bearer } = await fixture.context());
-  for (const id of [boardId, timedBoardId]) {
+  // Both Realm heads must already exist at the start of the timed grant.
+  for (const id of [placeId, timedPlaceId]) {
+    const policyId = id === placeId ? boardId : newId(placeRoute);
     await db.admin.query(
-      `INSERT INTO content.board
-       (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-       VALUES ($1,$2,$3,'Clock board','published',1,$4)`,
-      [routeOf(id), id, subjectId, randomUUID()],
+      `WITH realm AS (
+         INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+         VALUES ($1,$2,'active','public',$3,$4,$5,$6)
+         RETURNING *
+       ), revision AS (
+         INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author)
+         SELECT route,realm_id,head_revision_id,'Clock Realm','',visibility,context_id,created_at,creator FROM realm
+       )
+       INSERT INTO content.publication_policy(route,board_id,realm_id,title,visibility,security_revision,recorded_transaction_id,created_at)
+       SELECT route,$7,realm_id,'Discussion','published',1,$7,created_at FROM realm`,
+      [placeRoute, id, GLOBAL_CONTEXT, newId(placeRoute), new Date(at), actor.accountId, policyId],
     );
-    await fixture.grant(actor.accountId, 'board:read', { route: routeOf(id)!, id });
+    const resource = { route: placeRoute, id };
+    await fixture.grant(actor.accountId, 'board:read', { route: placeRoute, id: policyId });
+    await fixture.grant(actor.accountId, 'realm:read', resource);
+    await fixture.grant(actor.accountId, 'realm:participate', resource);
     await fixture.grant(
       actor.accountId,
       'thread:create',
-      { route: routeOf(id)!, id },
-      id === timedBoardId ? '[2026-01-01T00:00:00Z,2026-01-02T00:00:00Z)' : '(,)',
+      resource,
+      id === timedPlaceId ? '[2026-01-01T00:00:00Z,2026-01-02T00:00:00Z)' : '(,)',
     );
   }
   app = kernel(clock);
   const created = await call(kernel(), 'POST', '/v1/threads', {
     ...input,
-    boardId,
+    placeId,
     visibility: 'published',
     title: 'Clock thread',
   });
@@ -120,7 +136,7 @@ test('one trusted kernel clock reaches native authoritative revision time and gr
     app,
     'POST',
     '/v1/threads',
-    { ...input, boardId: timedBoardId, visibility: 'published', title: 'At T' },
+    { ...input, placeId: timedPlaceId, visibility: 'published', title: 'At T' },
     {
       'x-command-time': '2099-01-01T00:00:00Z',
       'x-clock': '2099-01-01T00:00:00Z',
@@ -135,7 +151,7 @@ test('one trusted kernel clock reaches native authoritative revision time and gr
   now = Date.parse('2026-01-03T00:00:00Z');
   const denied = await call(app, 'POST', '/v1/threads', {
     ...input,
-    boardId: timedBoardId,
+    placeId: timedPlaceId,
     visibility: 'published',
     title: 'After grant',
   });
@@ -177,7 +193,7 @@ test('system clock is the default and request fields cannot provide authoritativ
     kernel(),
     'POST',
     '/v1/threads',
-    { ...input, boardId, visibility: 'published', title: 'System time' },
+    { ...input, placeId, visibility: 'published', title: 'System time' },
     {
       'x-command-time': new Date(at).toISOString(),
     },
@@ -190,7 +206,7 @@ test('system clock is the default and request fields cannot provide authoritativ
   expect(stored.rows[0].created_at.getTime()).toBeGreaterThanOrEqual(before);
   expect(stored.rows[0].created_at.getTime()).toBeLessThanOrEqual(Date.now());
   expect(
-    (await call(app, 'POST', '/v1/threads', { ...input, boardId, visibility: 'published', title: 'Spoof', clock: at }))
+    (await call(app, 'POST', '/v1/threads', { ...input, placeId, visibility: 'published', title: 'Spoof', clock: at }))
       .response.status,
   ).toBe(400);
 });
@@ -201,7 +217,7 @@ test('sampled invalid Dates fail without effects and domain time cannot revive e
     kernel(() => new Date(NaN)),
     'POST',
     '/v1/threads',
-    { ...input, boardId, visibility: 'published', title: 'Invalid' },
+    { ...input, placeId, visibility: 'published', title: 'Invalid' },
   );
   expect(result.response.status).toBe(500);
   expect((await db.admin.query('SELECT count(*) FROM content.revision')).rows).toEqual(before.rows);
@@ -265,23 +281,13 @@ test('fixed native command and actual pages retain their bounds at three informa
       const reactionTargetId = newId(thread.route);
       const principal = { subject_id: accountId, valid: '(,)', transaction_id: transaction };
       return {
-        'content.board': [
-          {
-            route: routeOf(boardId),
-            board_id: newId(routeOf(boardId)!),
-            subject_id: subjectId,
-            title: 'Neighbour',
-            visibility: 'published',
-            security_revision: 1,
-            recorded_transaction_id: transaction,
-          },
-        ],
         'content.thread': [
           {
             route: thread.route,
             thread_id: newId(thread.route),
             author_account_id: actor.accountId,
             board_id: boardId,
+            publication_place_id: placeId,
             title: 'Neighbour',
             visibility: 'published',
             security_revision: 1,
@@ -437,6 +443,8 @@ test('fixed native command and actual pages retain their bounds at three informa
     scales: [256, 1024, 4096],
     bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
     async grow(database, scale, previous) {
+      const policies = Array.from({ length: (scale - previous) * 2 }, () => newId(placeRoute));
+      await seedDiscussionPlaces(database.admin, actor.accountId, policies);
       await seed(database, population, { from: previous * 2, to: scale * 2 });
     },
     async operation() {
