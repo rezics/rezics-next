@@ -2067,7 +2067,7 @@
   "correction_submit": "Envoyer la proposition",
   "correction_timezone": "Décalage horaire en minutes",
   "correction_title": "Proposer une correction",
-  "correction_unavailable": "Indisponible pour le moment. Réessayez avec le même brouillon.",
+  "correction_unavailable": "Indisponible pour le moment.",
   "correction_unit": "Unité",
   "correction_unitless": "Sans unité",
   "correction_upper": "Borne supérieure",

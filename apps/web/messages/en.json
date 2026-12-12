@@ -2067,7 +2067,7 @@
   "correction_submit": "Submit proposal",
   "correction_timezone": "Timezone offset in minutes",
   "correction_title": "Propose correction",
-  "correction_unavailable": "Unavailable right now. Retry with the same draft.",
+  "correction_unavailable": "Unavailable right now.",
   "correction_unit": "Unit",
   "correction_unitless": "No unit",
   "correction_upper": "Upper bound",

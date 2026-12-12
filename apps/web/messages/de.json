@@ -2067,7 +2067,7 @@
   "correction_submit": "Vorschlag senden",
   "correction_timezone": "Zeitzonenversatz in Minuten",
   "correction_title": "Korrektur vorschlagen",
-  "correction_unavailable": "Derzeit nicht verfügbar. Versuche es mit demselben Entwurf erneut.",
+  "correction_unavailable": "Derzeit nicht verfügbar.",
   "correction_unit": "Einheit",
   "correction_unitless": "Ohne Einheit",
   "correction_upper": "Obergrenze",

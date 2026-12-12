@@ -2067,7 +2067,7 @@
   "correction_submit": "提交提議",
   "correction_timezone": "時區偏移（分鐘）",
   "correction_title": "提議更正",
-  "correction_unavailable": "目前無法使用。請用同一份草稿重試。",
+  "correction_unavailable": "目前無法使用。",
   "correction_unit": "單位",
   "correction_unitless": "無單位",
   "correction_upper": "上限",

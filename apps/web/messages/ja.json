@@ -2067,7 +2067,7 @@
   "correction_submit": "提案を送信",
   "correction_timezone": "タイムゾーンの時差（分）",
   "correction_title": "訂正を提案",
-  "correction_unavailable": "現在は利用できません。同じ下書きで再試行してください。",
+  "correction_unavailable": "現在利用できません。",
   "correction_unit": "単位",
   "correction_unitless": "単位なし",
   "correction_upper": "上限",

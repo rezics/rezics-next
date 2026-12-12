@@ -2067,7 +2067,7 @@
   "correction_submit": "Enviar propuesta",
   "correction_timezone": "Desfase horario en minutos",
   "correction_title": "Proponer corrección",
-  "correction_unavailable": "No está disponible ahora. Reintenta con el mismo borrador.",
+  "correction_unavailable": "No disponible en este momento.",
   "correction_unit": "Unidad",
   "correction_unitless": "Sin unidad",
   "correction_upper": "Límite superior",
