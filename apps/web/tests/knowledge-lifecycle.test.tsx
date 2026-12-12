@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { within } from '@testing-library/dom';
+import { m } from '../src/paraglide/messages.js';
 import { harness, access, viewer, csrfToken, credential } from './knowledge-history-harness';
 import { knowledgeBody, knowledgeSubjectId } from '../src/stories/content/knowledge/knowledge-document-fixtures';
 import type { KnowledgePrivateOperations } from '../src/knowledge/private-page';
@@ -43,6 +45,19 @@ const head = {
   subjectIds: [knowledgeSubjectId],
   body: knowledgeBody('Private text stays hidden in trash.'),
 };
+
+async function openDocumentActions(click: (control: HTMLElement) => PromiseLike<void>) {
+  const summary = within(document.body).getByText(m.knowledge_workspace_tools(), { selector: 'summary' });
+  const tools = summary.closest('details');
+  if (!tools) throw new Error('Missing document actions disclosure');
+  if (!tools.open) await click(summary);
+  expect(tools.open).toBe(true);
+  expect(within(tools).getByRole('button', { name: m.knowledge_lifecycle_trash() }).hasAttribute('disabled')).toBe(
+    false,
+  );
+  return tools;
+}
+
 const ready = (lifecycle: KnowledgeLifecycle): KnowledgeLifecycleRead => ({ state: 'ready', lifecycle, binding });
 function operations(lifecycle: NonNullable<KnowledgePrivateOperations['lifecycle']>): KnowledgePrivateOperations {
   return {
@@ -93,20 +108,20 @@ test('reload in trash reads metadata only; restore rereads lifecycle then privat
   };
   try {
     const view = await page.mount(address, ops, admitted);
-    await view.findText('Document in trash');
-    view.expectText('Restore before:');
+    await view.findText(m.knowledge_lifecycle_trashed());
+    view.expectText(m.knowledge_lifecycle_window());
     view.expectMissingText(head.title);
-    view.expectMissingText('Document title');
+    view.expectMissingText(m.knowledge_private_document_title());
     view.expectMissingText('Private text stays hidden in trash.');
     expect(calls).toEqual(['lifecycle']);
-    await view.click(view.button('Restore document'));
-    await view.click(view.button('Confirm restore'));
-    await view.findText('Preparing your private Knowledge visit');
+    await view.click(view.button(m.knowledge_lifecycle_restore()));
+    await view.click(view.button(m.knowledge_lifecycle_restore_confirm()));
+    await view.findText(m.knowledge_private_preparing());
     expect(calls).toEqual(['lifecycle', 'restore', 'lifecycle', 'head']);
-    view.expectMissingText('Document title');
+    view.expectMissingText(m.knowledge_private_document_title());
     release({ state: 'ready', ...binding, head: { ...head, title: 'Restored authoritative head' } });
     await page.flush();
-    expect((await view.findInput('Document title')).value).toBe('Restored authoritative head');
+    expect((await view.findInput(m.knowledge_private_document_title())).value).toBe('Restored authoritative head');
     expect(page.cachedValues().some((item) => JSON.stringify(item)?.includes('Restored authoritative head'))).toBe(
       false,
     );
@@ -130,29 +145,28 @@ test('dirty draft prevents trash; review locks editing and an uncertain command 
   });
   try {
     const view = await page.mount(address, ops, admitted);
-    const title = await view.findInput('Document title');
-    const tools = document.querySelector('#knowledge-publication')!.closest('details')!;
-    await view.click(tools.querySelector('summary')!);
+    const title = await view.findInput(m.knowledge_private_document_title());
+    const tools = await openDocumentActions(view.click);
     await view.setInput(title, 'Unsaved title');
-    expect(view.button('Move document to trash').disabled).toBe(true);
+    expect(view.button(m.knowledge_lifecycle_trash()).disabled).toBe(true);
     await view.setInput(title, head.title);
-    await view.click(view.button('Move document to trash'));
+    await view.click(view.button(m.knowledge_lifecycle_trash()));
     expect(intents).toHaveLength(0);
     expect(title.disabled).toBe(true);
-    await view.click(view.button('Cancel'));
+    await view.click(view.button(m.knowledge_lifecycle_cancel()));
     expect(title.disabled).toBe(false);
-    await view.click(view.button('Move document to trash'));
-    await view.click(view.button('Confirm move to trash'));
-    await view.findText('The command outcome is unknown.');
+    await view.click(view.button(m.knowledge_lifecycle_trash()));
+    await view.click(view.button(m.knowledge_lifecycle_trash_confirm()));
+    await view.findText(m.knowledge_lifecycle_uncertain());
     await view.click(tools.querySelector('summary')!);
     expect(tools.open).toBe(true);
     expect(title.disabled).toBe(true);
-    await view.click(view.button('Retry exact command'));
-    await view.findText('Document in trash');
+    await view.click(view.button(m.knowledge_private_retry_exact()));
+    await view.findText(m.knowledge_lifecycle_trashed());
     expect(intents).toHaveLength(2);
     expect(intents[1]).toEqual(intents[0]);
-    view.expectMissingText('Document title');
-    view.expectMissingText('Publication');
+    view.expectMissingText(m.knowledge_private_document_title());
+    view.expectMissingText(m.knowledge_publication_heading());
   } finally {
     await page.close();
   }
@@ -172,12 +186,13 @@ test('structure conflict rereads native state before reviewing a new trash', asy
   });
   try {
     const view = await page.mount(address, ops, admitted);
-    await view.findInput('Document title');
-    await view.click(view.button('Move document to trash'));
-    await view.click(view.button('Confirm move to trash'));
-    await view.findText('Review the freshly read status');
-    await view.click(view.button('Move document to trash'));
-    await view.click(view.button('Confirm move to trash'));
+    await view.findInput(m.knowledge_private_document_title());
+    await openDocumentActions(view.click);
+    await view.click(view.button(m.knowledge_lifecycle_trash()));
+    await view.click(view.button(m.knowledge_lifecycle_trash_confirm()));
+    await view.findText(m.knowledge_lifecycle_conflict());
+    await view.click(view.button(m.knowledge_lifecycle_trash()));
+    await view.click(view.button(m.knowledge_lifecycle_trash_confirm()));
     expect(intents[1]).toMatchObject({ expectedGeneration: '3', expectedStructureRevisionId: viewer });
     expect(intents[1]!.idempotencyKey).not.toBe(intents[0]!.idempotencyKey);
   } finally {
@@ -197,16 +212,16 @@ test('expiry and denied restore never disclose the editor; replaced visits ignor
   });
   try {
     const view = await page.mount(address, ops, admitted);
-    await view.findText('The restore window has ended.');
-    expect(view.button('Restore document').disabled).toBe(true);
+    await view.findText(m.knowledge_lifecycle_expired());
+    expect(view.button(m.knowledge_lifecycle_restore()).disabled).toBe(true);
     expect(commands).toBe(0);
     const current = operations({ ...ops.lifecycle!, read: async () => ready(trashed) });
     await page.replace(address, current, admitted);
-    await view.findText('Document in trash');
-    await view.click(view.button('Restore document'));
-    await view.click(view.button('Confirm restore'));
-    await view.findText('This account cannot access the private document or action.');
-    view.expectMissingText('Restore document');
+    await view.findText(m.knowledge_lifecycle_trashed());
+    await view.click(view.button(m.knowledge_lifecycle_restore()));
+    await view.click(view.button(m.knowledge_lifecycle_restore_confirm()));
+    await view.findText(m.knowledge_private_denied());
+    view.expectMissingText(m.knowledge_lifecycle_restore());
     view.expectMissingText(head.title);
     let release!: (value: KnowledgeLifecycleRead) => void;
     const late = operations({
@@ -220,7 +235,7 @@ test('expiry and denied restore never disclose the editor; replaced visits ignor
     await page.replace(address, current, { ...admitted, owner: 'replacement', viewer: structureRevisionId });
     release(ready(active));
     await page.flush();
-    view.expectMissingText('Document title');
+    view.expectMissingText(m.knowledge_private_document_title());
     view.expectMissingText(head.title);
   } finally {
     await page.close();
@@ -273,19 +288,26 @@ test('subtree trash and durable restore survive reload; refresh alone reopens a 
   };
   try {
     let view = await page.mount(address, ops, admitted);
-    await view.findInput('Document title');
-    await view.click(view.button('Move document to trash'));
-    await view.click(view.button('Confirm move to trash'));
-    await view.findText('Document in trash');
-    view.expectMissingText('Document title');
-    view.expectMissingText('Publication');
-    await view.click(view.button('Restore document'));
-    await view.click(view.button('Confirm restore'));
-    await view.findText('The command outcome is unknown.');
-    await view.click(view.button('Retry exact command'));
-    await view.findText('Processed documents: 64. Pending placements: 3.');
+    await view.findInput(m.knowledge_private_document_title());
+    await openDocumentActions(view.click);
+    await view.click(view.button(m.knowledge_lifecycle_trash()));
+    await view.click(view.button(m.knowledge_lifecycle_trash_confirm()));
+    await view.findText(m.knowledge_lifecycle_trashed());
+    view.expectMissingText(m.knowledge_private_document_title());
+    view.expectMissingText(m.knowledge_publication_heading());
+    await view.click(view.button(m.knowledge_lifecycle_restore()));
+    await view.click(view.button(m.knowledge_lifecycle_restore_confirm()));
+    await view.findText(m.knowledge_lifecycle_uncertain());
+    await view.click(view.button(m.knowledge_private_retry_exact()));
+    await view.findText(m.knowledge_lifecycle_restore_counts({ processed: '64', pending: '3' }));
     expect(intents[2]).toEqual(intents[1]);
-    view.expectMissingText('Restore document');
+    const result = within(document.body);
+    expect(result.getByRole('heading', { name: m.knowledge_lifecycle_restore(), level: 3 })).toBeDefined();
+    expect(result.queryByRole('button', { name: m.knowledge_lifecycle_restore(), hidden: true })).toBeNull();
+    expect(result.queryByRole('button', { name: m.knowledge_private_retry_exact(), hidden: true })).toBeNull();
+    expect(result.getByRole('button', { name: m.knowledge_lifecycle_refresh() })).toBe(
+      view.button(m.knowledge_lifecycle_refresh()),
+    );
     const before = reads;
     await page.flush();
     expect(reads).toBe(before);
@@ -293,28 +315,28 @@ test('subtree trash and durable restore survive reload; refresh alone reopens a 
     await page.close();
     page = await harness();
     view = await page.mount(address, ops, admitted);
-    await view.findText('Restoring document subtree');
-    view.expectMissingText('Document title');
-    view.expectMissingText('Publication');
+    await view.findText(m.knowledge_lifecycle_restoring());
+    view.expectMissingText(m.knowledge_private_document_title());
+    view.expectMissingText(m.knowledge_publication_heading());
     value = { ...restoring, restoreProgress: { processedDocuments: '9007199254740993', pendingPlacements: '1' } };
-    await view.click(view.button('Refresh restore status'));
-    await view.findText('Processed documents: 9007199254740993. Pending placements: 1.');
+    await view.click(view.button(m.knowledge_lifecycle_refresh()));
+    await view.findText(m.knowledge_lifecycle_restore_counts({ processed: '9007199254740993', pending: '1' }));
     expect(heads).toBe(1);
     unavailable = true;
-    await view.click(view.button('Refresh restore status'));
-    await view.findText('Document status is unavailable.');
-    view.expectMissingText('Document title');
-    view.expectMissingText('Restore document');
+    await view.click(view.button(m.knowledge_lifecycle_refresh()));
+    await view.findText(m.knowledge_lifecycle_unavailable());
+    view.expectMissingText(m.knowledge_private_document_title());
+    view.expectMissingText(m.knowledge_lifecycle_restore());
     expect(heads).toBe(1);
     unavailable = false;
-    await view.click(view.button('Read document status again'));
-    await view.findText('Restoring document subtree');
+    await view.click(view.button(m.knowledge_lifecycle_reread()));
+    await view.findText(m.knowledge_lifecycle_restoring());
     value = { ...active, generation: '3' };
-    await view.click(view.button('Refresh restore status'));
-    view.expectMissingText('Document title');
+    await view.click(view.button(m.knowledge_lifecycle_refresh()));
+    view.expectMissingText(m.knowledge_private_document_title());
     release({ state: 'ready', ...binding, head: { ...head, title: 'Fresh restored subtree' } });
     await page.flush();
-    expect((await view.findInput('Document title')).value).toBe('Fresh restored subtree');
+    expect((await view.findInput(m.knowledge_private_document_title())).value).toBe('Fresh restored subtree');
     expect(heads).toBe(2);
     expect(intents).toHaveLength(3);
     expect(publications).toBe(0);

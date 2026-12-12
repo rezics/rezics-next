@@ -195,7 +195,7 @@ export async function reserve(request: Request, env: MediaEnv): Promise<Response
   });
 }
 
-export async function avatarUploadAdvice(request: Request, env: MediaEnv): Promise<Response> {
+export async function avatarUploadAdvice(request: Request, env: Pick<MediaEnv, 'KERNEL_ORIGIN'>): Promise<Response> {
   if ([...new URL(request.url).searchParams.keys()].length) throw invalidRequest();
   const credential = viewerCredential(request);
   const viewerId = sessionSubject(request);

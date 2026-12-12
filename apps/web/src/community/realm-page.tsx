@@ -819,7 +819,7 @@ function RealmHome({
             <RealmDiscussionFeed
               realm={page.realm}
               locale={locale}
-              path={navigation.path}
+              path={`/${locale}${realmHomePath(page.realm.id)}`}
               discovery={<RealmViewNavigation navigation={navigation} />}
               origin={{
                 ...discussionControls,
