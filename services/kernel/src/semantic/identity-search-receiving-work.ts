@@ -105,8 +105,11 @@ function retainQuery(lifetime: QueryLifetime, query: Promise<unknown>) {
 function observeQueryLifetimes(pool: Pool) {
   if (queryPools.has(pool)) return;
   queryPools.add(pool);
-  pool.on('acquire', (client: PoolClient) => {
-    if (queryClients.has(client)) return;
+  // Collection accounting wraps the client when connect settles. pg emits
+  // acquire earlier, before that wrapper can settle a promise or callback.
+  const connect = pool.connect.bind(pool);
+  const bind = (client: PoolClient) => {
+    if (queryClients.has(client)) return client;
     queryClients.add(client);
     const query = client.query;
     let writing: QueryLifetime | undefined;
@@ -194,7 +197,12 @@ function observeQueryLifetimes(pool: Pool) {
       retainQuery(lifetime, observed);
       return observed;
     } as PoolClient['query'];
-  });
+    return client;
+  };
+  pool.connect = ((callback?: Parameters<Pool['connect']>[0]) => {
+    if (!callback) return connect().then(bind);
+    return connect((error, client, release) => callback(error, client && bind(client), release));
+  }) as Pool['connect'];
 }
 
 /** Keep both receipt attempts funded while dispatch commits and hands the request to OpenSearch. */
