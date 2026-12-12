@@ -190,14 +190,14 @@ test('publication refresh retires the old work reading, keeps private values and
     expect(canvas.queryByRole('link', { name: title })).toBeNull();
     expect(input(m.catalogue_create_label()).value).toBe('A local edition');
     mode = 'refusal';
-    await keyboard(m.catalogue_create_retry());
+    await keyboard(m.publication_refresh());
     await waitFor(() => expect(loads).toBe(4));
-    expect(window.document.activeElement).toBe(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
+    expect(window.document.activeElement).toBe(canvas.getByRole('button', { name: m.publication_refresh() }));
     expect(canvas.queryByRole('link', { name: title })).toBeNull();
     expect(input(m.catalogue_create_label()).value).toBe('A local edition');
 
     mode = 'unsupported';
-    await keyboard(m.catalogue_create_retry());
+    await keyboard(m.publication_refresh());
     await waitFor(() => expect(window.document.activeElement).toBe(canvas.getByText(m.publication_empty())));
     expect((canvas.getByRole('button', { name: m.catalogue_create_review_new() }) as HTMLButtonElement).disabled).toBe(
       true,

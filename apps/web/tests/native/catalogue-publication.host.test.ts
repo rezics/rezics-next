@@ -184,7 +184,7 @@ test('the production route creates Book and Anime releases, then retries only th
   );
   expect(failedRead).toBeDefined();
   const bookEditionId = failedRead!.url.slice('/v1/subjects/'.length);
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes(`/subjects/${bookEditionId}/`));
   expect(await page.getByRole('heading', { name: 'Native paperback edition', exact: true }).isVisible()).toBe(true);
 

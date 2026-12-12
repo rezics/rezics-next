@@ -445,7 +445,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
     await until(() => host.textContent!.includes(m.catalogue_create_unavailable()));
     expect(forms()).toHaveLength(0);
     expect(addresses).toEqual([{ work: addonWorkId }]);
-    await click(m.catalogue_create_retry());
+    await click(m.correction_reload());
     await until(() => forms().length === 1);
     expect((host.querySelector('input[id="create-label-0"]') as HTMLInputElement).value).toBe('Northern lights');
     expect((within(rows()[0]!).getByRole('textbox', { name: m.correction_value() }) as HTMLInputElement).value).toBe(
@@ -537,7 +537,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
             state === 'concealed' ? m.catalogue_create_concealed() : m.catalogue_create_reader_unavailable(),
           );
           const before = fixture.calls.length;
-          await click(m.catalogue_create_retry());
+          await click(m.catalogue_retry_loading_result());
           expect(fixture.calls.length - before).toBe(1);
           expect(fixture.calls.at(-1)!.path).toBe(`/v1/subjects/${addonCreatedId}`);
         }

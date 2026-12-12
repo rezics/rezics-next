@@ -485,7 +485,7 @@ export const CorrectableRejection: Story = {
     expect(canvas.getByRole('textbox', { name: m.catalogue_create_aliases() })).toHaveValue('Anko');
     const create = canvas.getByRole('button', { name: m.rw_catalogue_review() });
     expect(create).toBeDisabled();
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.correction_reload() }));
     await userEvent.clear(name);
     await userEvent.type(name, 'Sweet red bean paste');
     await checkIdentity(canvas);
@@ -547,7 +547,7 @@ export const CreatedReaderUnavailable: Story = {
     const canvas = await submit(canvasElement);
     expect(await canvas.findByText(m.catalogue_create_reader_unavailable())).toBeVisible();
     expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_retry_loading_result() }));
     await expect(canvas.getByText(m.catalogue_create_reader_unavailable()).closest('[role="status"]')).toBeVisible();
     expect(canvas.queryByRole('button', { name: m.catalogue_create_submit() })).toBeNull();
   },

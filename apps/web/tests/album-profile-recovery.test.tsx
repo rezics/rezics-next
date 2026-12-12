@@ -203,7 +203,7 @@ test('Album recovery retires every current surface and retains private drafts an
       await settle();
       expect(window.document.activeElement).toBe(outside);
       const retry = within(host).getByRole('button', {
-        name: scenario === 'missing' ? m.correction_reload() : m.correction_retry(),
+        name: scenario === 'missing' ? m.correction_reload() : m.catalogue_create_retry(),
       });
       const props = Reflect.get(
         retry,
@@ -225,7 +225,7 @@ test('Album recovery retires every current surface and retains private drafts an
           .map((node) => node.textContent),
       ).toEqual([m.candidate_loading()]);
       expect(within(host).queryByRole('alert')).toBeNull();
-      expect(within(host).queryByRole('button', { name: m.correction_retry() })).toBeNull();
+      expect(within(host).queryByRole('button', { name: m.catalogue_create_retry() })).toBeNull();
       expect(within(host).queryByRole('button', { name: m.correction_reload() })).toBeNull();
       expect(host.querySelector('form')).toBeNull();
       const recovered: AlbumRead = { ok: true, release: fixture.release, public: fixture.publicRead };
@@ -252,7 +252,7 @@ test('Album recovery retires every current surface and retains private drafts an
         await settle(staleRetry);
         expect(loads).toBe(2);
         nextInitial = recovered;
-        await click(m.correction_retry());
+        await click(m.catalogue_create_retry());
         await settle();
       } else await settle(() => finishInitial(recovered));
       expect(window.document.activeElement).toBe(
@@ -304,14 +304,14 @@ test('Album recovery retires every current surface and retains private drafts an
       { ...current, release: { ...current.release, types: {} } },
     ] as (EditorRead | Error)[]) {
       next = failure;
-      await click(m.correction_retry());
+      await click(m.correction_reload());
       retired();
     }
     const recovered: FactsCurrent = structuredClone(current);
     recovered.public.subject.labels.en = 'Fresh Album';
     fixture.publicRead.subject.labels.en = 'Fresh Album';
     next = recovered;
-    await click(m.correction_retry());
+    await click(m.correction_reload());
     await settle();
     expect(host.textContent).toContain('Fresh Album');
     expect(host.innerHTML).not.toContain('retired-candidate');
@@ -547,7 +547,7 @@ test('Album recovery retires every current surface and retains private drafts an
     expect(text(m.catalogue_create_label(), secondTerms).value).toBe('Album français');
     expect(submitted[1]).toBe(submitted[2]);
     expect(submitted[2]).toEqual(exactCommand);
-    await click(m.catalogue_create_retry());
+    await click(m.catalogue_retry_loading_result());
     await settle(() => finishReader({ state: 'ready', href: '/en/exact-returned-reader?session=kept' }));
     expect(within(host).getByRole('link', { name: m.catalogue_create_open() }).getAttribute('href')).toBe(
       '/en/exact-returned-reader?session=kept',

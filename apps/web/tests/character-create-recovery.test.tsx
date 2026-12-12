@@ -61,7 +61,7 @@ test('required Character metadata recovery fences retained term callbacks and pr
   const confirmCreate = () => click(m.character_create());
   const openReview = () => click(m.character_create_review());
   const submit = async () => {
-    if (canvas.queryByRole('button', { name: m.correction_retry() })) return click(m.correction_retry());
+    if (canvas.queryByRole('button', { name: m.catalogue_create_retry() })) return click(m.catalogue_create_retry());
     if (canvas.queryByRole('button', { name: m.character_create() })) return click(m.character_create());
     await openReview();
     if (canvas.queryByRole('button', { name: m.character_create() })) await confirmCreate();
@@ -218,7 +218,7 @@ test('required Character metadata recovery fences retained term callbacks and pr
     await act(async () => lockedTermChange({ target: { value: 'Uncertain mutation' } }));
     expect(input(m.catalogue_create_label(), 1).value).toBe('新しい旅人');
     expect(host.querySelector('[data-slot="character-create-recovery"]')!.textContent).toBe(uncertainFeedback);
-    await click(m.correction_retry());
+    await click(m.catalogue_create_retry());
     expect(commands).toHaveLength(3);
     expect(commands[2]).toBe(commands[1]);
     expect(commands[2]).toEqual(sealed);

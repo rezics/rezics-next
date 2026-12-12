@@ -392,9 +392,9 @@ test('People credit and Addon base references share installed parts without chan
       ];
       for (const failure of failures) {
         personNext = failure;
-        await click(m.correction_retry());
+        await click(m.candidate_reload());
         await waitFor(() => {
-          const retry = within(host).getByRole('button', { name: m.correction_retry() });
+          const retry = within(host).getByRole('button', { name: m.candidate_reload() });
           expect(retry.matches(':disabled, [aria-disabled="true"]')).toBe(false);
         });
         retired();
@@ -406,7 +406,7 @@ test('People credit and Addon base references share installed parts without chan
       recovered.work.subject.labels.en = 'Fresh Work';
       nested.public = recovered.public;
       personNext = recovered;
-      await click(m.correction_retry());
+      await click(m.candidate_reload());
       await waitFor(() => expect(host.textContent).toContain('Fresh Person'));
       for (const text of ['新しい名前', '新しい説明', '新しい別名', 'Fresh Work'])
         expect(host.textContent).toContain(text);
@@ -429,7 +429,7 @@ test('People credit and Addon base references share installed parts without chan
       });
       retired();
       personNext = recovered;
-      await click(m.correction_retry());
+      await click(m.candidate_reload());
       await render(currentPage(), 'signed-in', false, 'changed-session');
       await waitFor(() => expect(host.textContent).toContain('Fresh Person'));
       await act(async () =>

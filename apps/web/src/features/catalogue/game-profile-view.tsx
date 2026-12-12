@@ -753,7 +753,7 @@ function GameCorrection({
               className={gameActionClass}
               onClick={() => void client.invalidateQueries({ queryKey: ['session'] })}
             >
-              {m.catalogue_create_retry({}, o)}
+              {m.erasure_retry_session({}, o)}
             </Button>
           </div>
         ) : (

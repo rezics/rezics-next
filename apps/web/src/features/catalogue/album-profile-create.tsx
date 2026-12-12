@@ -495,7 +495,7 @@ function AlbumProfileCreateLive({
                     }
                   }}
                 >
-                  {m.catalogue_create_retry({}, o)}
+                  {m.catalogue_retry_loading_result({}, o)}
                 </Button>
               </>
             )}

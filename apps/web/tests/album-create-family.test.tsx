@@ -611,7 +611,7 @@ test('Album creation composes complete terms and initial facts while preserving 
     });
     expect(exactCommands[1]!.key).not.toBe(exactCommands[0]!.key);
     exact.setScenario('ready');
-    await click(exactPanel, m.catalogue_create_retry());
+    await click(exactPanel, m.catalogue_retry_loading_result());
     await until(() => within(exactPanel).queryByRole('link', { name: m.catalogue_create_open() }) !== null);
     expect(exactCommands).toHaveLength(2);
 
@@ -677,12 +677,12 @@ test('Album creation composes complete terms and initial facts while preserving 
     await settle();
     expect(readCount()).toBe(1);
     recovery.setScenario('concealed');
-    await click(saved, m.catalogue_create_retry());
+    await click(saved, m.catalogue_retry_loading_result());
     await until(() => saved.textContent!.includes(m.catalogue_create_concealed()));
     expect(readCount()).toBe(2);
     expect(within(saved).queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
     recovery.setScenario('ready');
-    await click(saved, m.catalogue_create_retry());
+    await click(saved, m.catalogue_retry_loading_result());
     await until(() => within(saved).queryByRole('link', { name: m.catalogue_create_open() }) !== null);
     expect(readCount()).toBe(3);
     expect(writes(recovery)).toHaveLength(1);

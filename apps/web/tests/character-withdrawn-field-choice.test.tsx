@@ -143,7 +143,7 @@ test('successful Character refresh withdraws only the choice and requires delibe
     expect(Object.keys(commands[1]!.item.statements)).toEqual(['schema:url', 'wdt:P3180']);
     const sealed = structuredClone(commands[1]);
     expect(chooser.closest('fieldset[disabled]')).not.toBeNull();
-    await click(m.correction_retry());
+    await click(m.catalogue_create_retry());
     expect(commands).toHaveLength(3);
     expect(commands[2]).toBe(commands[1]);
     expect(commands[2]).toEqual(sealed);

@@ -507,7 +507,9 @@ test('uncertain Concept retry keeps the exact command; known-id recovery reads w
     expect(commands[1]!.key).toBe(commands[0]!.key);
     expect(commands[1]!.item).toEqual(commands[0]!.item);
     expect(commands[0]!.item.type).toBe(concept);
-    await act(async () => page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_create_retry() })));
+    await act(async () =>
+      page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_retry_loading_result() })),
+    );
     await page.waitFor(() =>
       expect(page.canvas.getByRole('link', { name: page.m.catalogue_create_open() })).toBeDefined(),
     );
@@ -603,17 +605,23 @@ test('a remounted detour restores its acknowledged UUID, rereads it, and returns
     await page.remount();
     await page.waitFor(() => expect(page.host.textContent).toContain(createdId));
     expect(commands).toHaveLength(1);
-    await act(async () => page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_create_retry() })));
+    await act(async () =>
+      page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_retry_loading_result() })),
+    );
     await page.waitFor(() => expect(page.host.textContent).toContain(page.m.catalogue_create_reader_unavailable()));
     expect(page.host.textContent).toContain(createdId);
     expect(commands).toHaveLength(1);
 
-    await act(async () => page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_create_retry() })));
+    await act(async () =>
+      page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_retry_loading_result() })),
+    );
     await page.waitFor(() => expect(page.host.textContent).toContain(page.m.catalogue_create_reader_stale()));
     expect(page.host.textContent).toContain(createdId);
     expect(page.canvas.queryByRole('button', { name: page.m.classification_create_return_to_draft() })).toBeNull();
 
-    await act(async () => page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_create_retry() })));
+    await act(async () =>
+      page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_retry_loading_result() })),
+    );
     await page.waitFor(() =>
       expect(page.canvas.getByRole('link', { name: page.m.catalogue_create_open() })).toBeDefined(),
     );
@@ -651,7 +659,9 @@ test('a remounted detour restores its acknowledged UUID, rereads it, and returns
     };
     await page.remount();
     await page.waitFor(() => expect(page.host.textContent).toContain(createdId));
-    await act(async () => page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_create_retry() })));
+    await act(async () =>
+      page.user.click(page.canvas.getByRole('button', { name: page.m.catalogue_retry_loading_result() })),
+    );
     await page.waitFor(() => expect(readStarted).toBe(true));
     viewer = { state: 'signed-in', subject: 'bob', csrfToken: 'csrf-bob' };
     await page.refresh();

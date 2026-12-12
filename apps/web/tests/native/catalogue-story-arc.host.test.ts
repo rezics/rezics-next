@@ -123,7 +123,7 @@ test('creating a story arc keeps parent linking, read recovery, and selection as
   expect(arcRead.subject).toMatchObject({ id: arcId, type: storyArcType });
   expect(arcRead.subject.statements?.[storyArcProperty]).toBeUndefined();
 
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await playExpect(page.getByRole('link', { name: 'Connect and correct this arc' })).toBeVisible();
   await waitForSuggestion(fixture.stack, { id: arcId, type: storyArcType, label: arcLabel });
   const editor = subjectHref({ id: arcId, label: arcLabel }, 'en');
@@ -387,7 +387,7 @@ test('revoked Story Arc eligibility refuses a stale review, then exact-key recov
     status: 503,
     body: '{"title":"Reader temporarily unavailable"}',
   });
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
   await playExpect(page.getByRole('status').filter({ hasText: 'Subject created.' })).toBeVisible();
   const createdId = (await page.locator('code').innerText()).trim();
@@ -397,7 +397,7 @@ test('revoked Story Arc eligibility refuses a stale review, then exact-key recov
   expect(created.length).toBeGreaterThanOrEqual(1);
   expect(created.every((request) => request.idempotencyKey === created[0]?.idempotencyKey)).toBe(true);
   expect(created.every((request) => request.body === created[0]?.body)).toBe(true);
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await playExpect(page.getByRole('link', { name: 'Connect and correct this arc' })).toBeVisible();
   await fixture.stack.syncKernelRequests();
   expect(subjectPosts(arcLabel).length).toBe(created.length);

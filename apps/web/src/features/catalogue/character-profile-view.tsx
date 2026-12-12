@@ -466,7 +466,7 @@ function CharacterProfileLive({
                         }
                       }}
                     >
-                      {m.correction_retry({}, o)}
+                      {m.catalogue_retry_loading_result({}, o)}
                     </Button>
                   </>
                 )}

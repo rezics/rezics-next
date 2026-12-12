@@ -1063,7 +1063,7 @@ test('Game creation recovers rejected multilingual drafts and exact corrections 
     expect((button(m.catalogue_create_submit()) as HTMLButtonElement).disabled).toBe(true);
     expect(host.querySelectorAll('[data-slot="game-initial-fact"]')).toHaveLength(2);
     unavailable = false;
-    await click(button(m.catalogue_create_retry()));
+    await click(button(m.correction_reload()));
     await waitFor(() => expect((button(m.catalogue_create_submit()) as HTMLButtonElement).disabled).toBe(false));
     const links = [...host.querySelectorAll<HTMLAnchorElement>('[role="alert"] li a')];
     expect(links).toHaveLength(2);
@@ -1115,7 +1115,7 @@ test('Game creation recovers rejected multilingual drafts and exact corrections 
     await click(submit);
     expect(commands.at(-1)).toEqual(sealed);
     expect(commands[0]!.item.labels).toEqual({ en: 'Lantern', ja: '灯り' });
-    await click(button(m.catalogue_create_retry()));
+    await click(button(m.catalogue_retry_loading_result()));
     expect(navigations).toEqual(['/exact/returned-reader']);
     await show(replacementReader);
     await waitFor(() => expect(term.isConnected).toBe(false));
@@ -1128,6 +1128,6 @@ test('Game creation recovers rejected multilingual drafts and exact corrections 
     await show(originalReader, 'unavailable', gameId);
     await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_unavailable()));
     expect(host.textContent).not.toContain(m.catalogue_create_loading());
-    expect(button(m.catalogue_create_retry())).toBeDefined();
+    expect(button(m.erasure_retry_session())).toBeDefined();
   });
 });

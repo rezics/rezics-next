@@ -537,7 +537,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
       }
       await until(() => host.textContent!.includes(m.correction_unavailable()));
       expect(window.document.activeElement).toBe(outside);
-      const retry = within(host).getByRole('button', { name: m.correction_retry() }) as HTMLButtonElement;
+      const retry = within(host).getByRole('button', { name: m.catalogue_create_retry() }) as HTMLButtonElement;
       const props = Object.keys(retry).find((key) => key.startsWith('__reactProps$'))!;
       const queued = Reflect.get(retry, props).onClick as (event: {
         currentTarget: HTMLButtonElement;
@@ -560,7 +560,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
         await act(async () => deliver({ ok: false, reason: 'concealed' }));
         await until(() => !retry.disabled);
         expect(host.textContent).toContain(m.catalogue_create_concealed());
-        expect(within(host).getByRole('button', { name: m.correction_retry() })).toBe(retry);
+        expect(within(host).getByRole('button', { name: m.catalogue_create_retry() })).toBe(retry);
         expect(window.document.activeElement).toBe(retry);
         response = hold();
         await key(' ');
@@ -835,16 +835,16 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
       expect(firstCredit.contains(window.document.activeElement as unknown as Node)).toBe(false);
     }
     for (const count of [3, 4]) {
-      await click(host, m.catalogue_create_retry());
+      await click(host, m.correction_reload());
       await until(
         () =>
           metadataReads === count &&
-          !(within(host).getByRole('button', { name: m.catalogue_create_retry() }) as HTMLButtonElement).disabled,
+          !(within(host).getByRole('button', { name: m.correction_reload() }) as HTMLButtonElement).disabled,
       );
       expect(host.textContent).toContain(m.catalogue_create_unavailable());
       expect(submitted).toHaveLength(1);
     }
-    await click(host, m.catalogue_create_retry()); // Only successful current metadata recovers the draft.
+    await click(host, m.correction_reload()); // Only successful current metadata recovers the draft.
     await until(
       () =>
         metadataReads === 5 &&
@@ -895,7 +895,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
       .path.split('/')
       .at(-1)!;
     recovery.creation.setScenario('ready');
-    await click(host, m.catalogue_create_retry());
+    await click(host, m.catalogue_retry_loading_result());
     await until(() => opened.length === 1);
     expect(opened[0]).toContain(exactId);
     expect(recovery.creation.calls.filter((call) => call.method === 'GET').map((call) => call.path)).toEqual([

@@ -658,7 +658,7 @@ export function ScreenProfileReader({
       {visit.state === 'empty' ? <p role="status">{screenStateCopy('empty', locale)}</p> : null}
       {onRetry && visit.state !== 'ready' && visit.state !== 'loading' ? (
         <Button type="button" variant="outline" className={actionClass} onClick={onRetry}>
-          {m.correction_retry({}, o)}
+          {m.catalogue_create_retry({}, o)}
         </Button>
       ) : null}
       {publicRead && release && visit.state === 'ready' ? (

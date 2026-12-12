@@ -308,7 +308,7 @@ test('Manga departure retains hidden and nested drafts, exact recovery, and fenc
     expect(dialog()!.textContent).toContain(m.thread_authoring_leave_pending());
     await click(m.thread_authoring_stay(), dialog()!);
     expect((labels[1] as HTMLInputElement).value).toBe('紙の天文台');
-    await click(m.correction_retry());
+    await click(m.catalogue_create_retry());
     await until(() => host.textContent!.includes(m.manga_created()));
     expect(commands[1]).toBe(commands[0]);
     expect(posts()[1]).toEqual(exact);

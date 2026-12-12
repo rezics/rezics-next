@@ -374,7 +374,7 @@ async function mountCharacterCreate(options: {
     fixture,
     render,
     submit: async () => {
-      const retry = canvas().queryByRole('button', { name: m.correction_retry() });
+      const retry = canvas().queryByRole('button', { name: m.catalogue_create_retry() });
       if (retry) return act(async () => user.click(retry));
       const create = canvas().queryByRole('button', { name: m.character_create() });
       if (create) return act(async () => user.click(create));
@@ -501,7 +501,7 @@ test('fresh Character create rechecks eligibility; viewer replacement drops a la
     await page.waitFor(() => expect(page.host.textContent).toContain(page.m.identity_intake_authority_allowed()));
     await page.submit();
     await page.waitFor(() =>
-      expect(page.canvas().getByRole('button', { name: page.m.correction_retry() })).toBeDefined(),
+      expect(page.canvas().getByRole('button', { name: page.m.catalogue_create_retry() })).toBeDefined(),
     );
     expect(page.commands).toHaveLength(1);
     observation = { state: 'refused', reason: 'permission' };
@@ -511,7 +511,9 @@ test('fresh Character create rechecks eligibility; viewer replacement drops a la
     expect(page.commands[1]!.key).toBe(page.commands[0]!.key);
     expect(page.commands[1]!.item).toEqual(page.commands[0]!.item);
     expect(page.host.textContent).toContain(page.m.catalogue_create_reader_unavailable());
-    await page.act(async () => page.user.click(page.canvas().getByRole('button', { name: page.m.correction_retry() })));
+    await page.act(async () =>
+      page.user.click(page.canvas().getByRole('button', { name: page.m.catalogue_retry_loading_result() })),
+    );
     await page.waitFor(() =>
       expect(page.canvas().getByRole('link', { name: page.m.candidate_view_public() }).getAttribute('href')).toBe(
         `/en/subjects/${characterCreatedId}/recovered`,

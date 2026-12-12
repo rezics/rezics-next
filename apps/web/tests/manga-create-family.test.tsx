@@ -375,7 +375,7 @@ test('complete Manga creation keeps series and volume drafts, independent contro
     const boundsBeforeReplay = series.calls.length;
     await settle();
     expect(series.calls).toHaveLength(boundsBeforeReplay);
-    await click(a, m.correction_retry());
+    await click(a, m.catalogue_create_retry());
     await until(() => a.textContent!.includes(m.manga_created()));
     expect(commands).toHaveLength(2);
     expect(commands[0]).toBe(commands[1]);
@@ -579,7 +579,7 @@ test('complete Manga creation keeps series and volume drafts, independent contro
     });
     expect(within(b).queryByRole('link', { name: m.candidate_view_public() })).toBeNull();
     volume.setScenario('ready');
-    await click(b, m.correction_retry());
+    await click(b, m.catalogue_retry_loading_result());
     await until(() => within(b).queryByRole('link', { name: m.candidate_view_public() }) !== null);
     expect(volume.calls.at(-1)!.path).toBe(`/v1/subjects/${mangaVolumeId}`);
     expect(posts(volume)).toHaveLength(1);
@@ -724,7 +724,7 @@ test('complete Manga creation keeps series and volume drafts, independent contro
       await settle();
       expect(fixture.calls).toHaveLength(before);
       fixture.setScenario('ready');
-      await click(host, m.correction_retry());
+      await click(host, m.catalogue_retry_loading_result());
       await until(() => within(host).queryByRole('link', { name: m.candidate_view_public() }) !== null);
       expect(fixture.calls).toHaveLength(before + 1);
       expect(fixture.calls.at(-1)!.path).toBe(`/v1/subjects/${mangaSeriesId}`);
@@ -882,7 +882,7 @@ test('complete Manga creation keeps series and volume drafts, independent contro
       expect(fixture.calls).toEqual(before);
       expect(window.document.activeElement).toBe(outside);
       expect(host.textContent).not.toContain(m.manga_created());
-      expect(within(host).queryByRole('button', { name: m.correction_retry() })).toBeNull();
+      expect(within(host).queryByRole('button', { name: m.catalogue_create_retry() })).toBeNull();
       expect(input(host, m.catalogue_create_label()).value).toBe('');
       await replace(input(host, m.catalogue_create_label()), 'New reader draft');
       await createAfterReview(host);
@@ -980,10 +980,10 @@ test('complete Manga creation keeps series and volume drafts, independent contro
       await createAfterReview(host);
       await until(() => host.textContent!.includes(m.catalogue_create_reader_unavailable()));
       fixture.setScenario('ready');
-      const retry = within(host).getByRole('button', { name: m.correction_retry() });
+      const retry = within(host).getByRole('button', { name: m.catalogue_retry_loading_result() });
       const props = Object.keys(retry).find((key) => key.startsWith('__reactProps$'))!;
       const oldRetry = (Reflect.get(retry, props) as { onClick: () => Promise<void> }).onClick;
-      await click(host, m.correction_retry());
+      await click(host, m.catalogue_retry_loading_result());
       await entered.promise;
       await show(boundary('0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e11'));
       await until(ready);
