@@ -1,4 +1,5 @@
 import { chooseSelect } from './select-interaction';
+import { m } from '../src/paraglide/messages.js';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -6,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
 import type { SubjectRead } from '@rezics/client';
 
+const english = { locale: 'en' } as const;
 const anchor = '00000000-0000-4000-8000-00000000d101';
 const target = '00000000-0000-4000-8000-00000000d103';
 const contextA = '00000000-0000-4000-8000-000000000021';
@@ -397,7 +399,7 @@ test('selected Context stays bound through the Subject entry, route, session, ac
   };
   const returnLink = () =>
     [...host.querySelectorAll<HTMLAnchorElement>('a')].find(
-      (link) => link.textContent === 'Return to the source subject',
+      (link) => link.textContent === m.music_context_return_source({}, english),
     )!;
 
   try {
@@ -433,7 +435,7 @@ test('selected Context stays bound through the Subject entry, route, session, ac
     await resolve(4, contextA, 'Current Context A');
     await until(() => relationCalls.length === 5 && host.textContent?.includes('Current Context A') === true);
     expect(host.textContent).toContain('Current Context A');
-    expect(host.textContent).not.toContain('Propose a correction');
+    expect(host.textContent).not.toContain(m.music_context_correct({}, english));
     expect(host.textContent).not.toContain('Retired Context A');
     expect(host.textContent).not.toContain('Retired Context B');
     expect(returnLink().getAttribute('href')).toBe(compatibleReturn);
@@ -444,7 +446,7 @@ test('selected Context stays bound through the Subject entry, route, session, ac
     expect(relationCalls[4]?.fetch).toEqual({ cache: 'no-store', redirect: 'manual', signal: expect.any(AbortSignal) });
 
     const next = [...host.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
-      button.textContent?.includes('Next page'),
+      button.textContent?.includes(m.music_context_next_page({}, english)),
     );
     if (!next) throw new Error('The admitted Context did not expose its native continuation');
     await act(async () => {
@@ -464,7 +466,7 @@ test('selected Context stays bound through the Subject entry, route, session, ac
     });
 
     const previous = [...host.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
-      button.textContent?.includes('Previous page'),
+      button.textContent?.includes(m.music_context_previous_page({}, english)),
     );
     if (!previous) throw new Error('The admitted Context did not retain its bounded Previous address');
     await act(async () => {
@@ -511,7 +513,7 @@ test('selected Context stays bound through the Subject entry, route, session, ac
     expect(relationCalls).toHaveLength(8);
     expect(relationCalls.at(-1)?.query.context).toBe(contextA);
     const sourceRetry = [...host.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
-      button.textContent?.includes('Retry this page'),
+      button.textContent?.includes(m.music_context_retry_page({}, english)),
     );
     if (!sourceRetry) throw new Error('A source release change did not require a fresh read');
     await act(async () => sourceRetry.click());
@@ -522,9 +524,9 @@ test('selected Context stays bound through the Subject entry, route, session, ac
       () => `subjects=${subjectCalls.length}; relations=${relationCalls.length}; view=${host.textContent}`,
     );
     expect(relationCalls.at(-1)?.query.context).toBe(contextA);
-    expect(host.textContent).toContain('exact selected Context');
+    expect(host.textContent).toContain(m.music_context_exact_target_unsupported({}, english));
     const generalTarget = [...host.querySelectorAll<HTMLAnchorElement>('a')].find(
-      (link) => link.href.includes(target) && link.textContent?.includes('Open general Subject'),
+      (link) => link.href.includes(target) && link.textContent?.includes(m.music_context_open_general_target({}, english)),
     );
     if (!generalTarget) throw new Error('An unsupported target did not become an explicit general Subject visit');
     const generalVia = new URL(generalTarget.href).searchParams.get('via');
@@ -557,7 +559,7 @@ test('selected Context stays bound through the Subject entry, route, session, ac
     await resolve(12, contextA, 'Unavailable selected Context');
     await until(() => host.querySelector('[role="alert"]') !== null);
     const retrySelected = [...host.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
-      button.textContent?.includes('Retry this page'),
+      button.textContent?.includes(m.music_context_retry_page({}, english)),
     );
     if (!retrySelected) throw new Error('An unavailable selected-Context page did not expose Retry');
     await act(async () => retrySelected.click());
@@ -569,11 +571,11 @@ test('selected Context stays bound through the Subject entry, route, session, ac
 
     const beforeUnsupportedRealm = subjectCalls.length;
     await render(undefined, realm);
-    await until(() => host.textContent?.includes('cannot apply the selected Realm') === true);
+    await until(() => host.textContent?.includes(m.music_context_realm_unsupported({}, english)) === true);
     expect(subjectCalls).toHaveLength(beforeUnsupportedRealm);
     expect(returnLink()).toBeUndefined();
     const freshGlobal = [...host.querySelectorAll<HTMLAnchorElement>('a')].find((link) =>
-      link.textContent?.includes('Start a fresh Global reading'),
+      link.textContent?.includes(m.music_context_fresh_global({}, english)),
     );
     if (!freshGlobal) throw new Error('Unsupported Realm did not offer a deliberate fresh Global visit');
     expect(new URL(freshGlobal.href).searchParams.has('realm')).toBe(false);
