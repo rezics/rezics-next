@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import type { KernelClient } from '@rezics/client';
 import type { ReportReadInput } from '../src/moderation/reports-read';
+import { m } from '../src/paraglide/messages.js';
+
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 const { prepareModerationReportRead, readModerationReportPage, reportReadKey } =
@@ -39,7 +41,7 @@ const envelope = {
     currentTarget: {
       state: 'available',
       value: { id: postId, availability: 'available', body: 'The independently read current target.' },
-      destination: { boardId: 'board-current', threadId: 'thread-current', realmId: 'realm-current' },
+      destination: { placeId: 'board-opened', threadId: 'thread-current' },
     },
     viewer: { canDismiss: true, canTakeDown: false },
   },
@@ -86,7 +88,8 @@ test('a stable case request performs one exact report GET and keeps the captured
   const input = workbenchCaseInput(search!, reportId);
   expect(input.reportId).toBe(reportId);
   expect(new URL(workbenchCaseQueueHref(input), 'https://site.test').searchParams.get('cursor')).toBe(search!.cursor);
-  expect(reportReadKey(input)).toBe(reportReadKey({ reportId, boardId: 'another-board', cursor: 'new-page' }));
+  expect(reportReadKey(input)).toBe(reportReadKey({ ...input, cursor: 'new-page' }));
+  expect(reportReadKey(input)).not.toBe(reportReadKey({ reportId, boardId: 'another-place' }));
 
   const calls: Array<{ id: string; authorization: string | undefined }> = [];
   const nativeClient = {
@@ -107,7 +110,7 @@ test('a stable case request performs one exact report GET and keeps the captured
   expect(page.inspection).toEqual({
     currentState: 'available',
     reportedRevisionState: 'available',
-    destination: { boardId: 'board-current', threadId: 'thread-current', realmId: 'realm-current' },
+    destination: { placeId: 'board-opened', threadId: 'thread-current' },
     canDismiss: true,
     canTakeDown: false,
   });
@@ -141,7 +144,7 @@ test('current concealment withholds its body and advice while preserving the dis
             currentTarget: {
               state: 'withheld',
               value: { id: postId, body: 'PRIVATE CURRENT BODY' },
-              destination: { boardId: 'concealed-board', threadId: 'concealed-thread' },
+              destination: { placeId: 'concealed-place', threadId: 'concealed-thread' },
             },
             viewer: { canDismiss: false, canTakeDown: false },
           },
@@ -243,18 +246,15 @@ test('SPA navigation serializes the scoped case as an address and decodes it for
       return params.size ? `?${params}` : '';
     },
   });
-  for (const kind of ['space', 'realm'] as const) {
-    const id = `${kind}-one`;
-    const href = `/moderation/cases/${reportId}?scope=${kind}&container=${id}&status=pending`;
-    // The router's committed navigation includes route search validation before serialization.
-    const location = router.buildLocation({ href, _includeValidateSearch: true } as never);
-    const url = new URL(location.publicHref, 'https://test.invalid');
-    expect(url.searchParams.get('scope')).toBe(kind);
-    expect(url.searchParams.get('container')).toBe(id);
-    expect(CaseRoute.options.loaderDeps?.({ search: Object.fromEntries(url.searchParams) })).toMatchObject({
-      container: { kind, id },
-    });
-  }
+  const href = `/moderation/cases/${reportId}?scope=realm&container=realm-one&status=pending`;
+  const location = router.buildLocation({ href, _includeValidateSearch: true } as never);
+  const url = new URL(location.publicHref, 'https://test.invalid');
+  expect(url.searchParams.get('scope')).toBe('realm');
+  expect(url.searchParams.get('container')).toBe('realm-one');
+  expect(CaseRoute.options.loaderDeps?.({ search: Object.fromEntries(url.searchParams) })).toMatchObject({
+    container: { kind: 'realm', id: 'realm-one' },
+  });
+  expect(parseWorkbenchCaseSearch({ scope: 'space', container: 'realm-one' })).toBeNull();
 });
 
 test('the first browser-prepared case enables review after connecting its admitted reader', async () => {
@@ -288,14 +288,14 @@ test('the first browser-prepared case enables review after connecting its admitt
     const csrfToken = 'same-browser-reader-token';
     cache.setQueryData(['session'], { state: 'signed-in', subject, csrfToken });
     const origin = { subject, csrfFingerprint: await privateReaderFingerprint(csrfToken) };
-    const search = parseWorkbenchCaseSearch({ scope: 'space', container: 'space-one', status: 'pending' })!;
+    const search = parseWorkbenchCaseSearch({ scope: 'realm', container: 'realm-one', status: 'pending' })!;
     const input = workbenchCaseInput(search, reportId);
     const native = {
       reports: () => ({
         get: async () => ({
           status: 200,
           data: {
-            report: { ...envelope.report, target: { kind: 'space', id: 'space-one' }, revisionId: null },
+            report: { ...envelope.report, target: { kind: 'realm', id: 'realm-one' }, revisionId: null },
             inspection: {
               reportedRevision: { state: 'unavailable', value: null, destination: null },
               currentTarget: { state: 'available', value: null, destination: null },
@@ -321,11 +321,12 @@ test('the first browser-prepared case enables review after connecting its admitt
         </QueryClientProvider>,
       ),
     );
-    const review = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Review report');
+    const review = [...host.querySelectorAll('button')].find((button) => button.textContent === m.moderation_queue_review());
     expect(review?.disabled).toBe(false);
     await act(async () => review!.click());
     expect(review?.getAttribute('aria-expanded')).toBe('true');
-    const dismiss = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Dismiss');
+    const dismiss = [...host.querySelectorAll('button')].find((button) => button.textContent === m.moderation_dismiss());
+    expect(host.querySelector('textarea')).toBeNull();
     await act(async () => dismiss!.click());
     expect(onAction.mock.calls[0]?.[0]).toMatchObject({ action: 'dismiss', reportId });
     await act(async () => {

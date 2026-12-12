@@ -117,7 +117,7 @@ const { QueryClient, QueryClientProvider, QueryObserver } = await import('@tanst
 const { sessionQuery } = await import('../src/session/query');
 const { m } = await import('../src/paraglide/messages.js');
 const { privateReaderFingerprint } = await import('../src/moderation/private-reader-origin');
-const { ModerationReportsPage } = await import('../src/moderation/reports-page');
+const { WorkbenchCasePage } = await import('../src/moderation/workbench-case');
 const { ModerationAppealsPage } = await import('../src/moderation/appeals-tab');
 const { DecisionPageView } = await import('../src/moderation/decision-page');
 const { ReporterStatusCurrent } = await import('../src/moderation/reporter-status-view');
@@ -175,7 +175,22 @@ const decision = {
     source: { partition: 1, epoch: 1, position: '1' },
   },
 };
-let reports = [report];
+const reportInput = { boardId: scope.boardId, reportId: report.id, cursor: scope.cursor };
+const inspection = {
+  reportedRevision: { state: 'withheld', value: null, destination: null },
+  currentTarget: {
+    state: 'available',
+    value: {
+      id: report.target.id,
+      threadId: scope.threadId,
+      revisionId: id(31),
+      availability: 'available',
+      body: 'PRIVATE current content',
+    },
+    destination: { placeId: scope.boardId, threadId: scope.threadId },
+  },
+  viewer: { canDismiss: true, canTakeDown: false },
+};
 let appeals = [appeal];
 let continuation: string | null;
 let responseStatus: number;
@@ -200,15 +215,15 @@ const fetchNative: typeof fetch = Object.assign(
     expect(current.cache).toBe('no-store');
     const status = responseStatus;
     const closed = platformClosed;
-    const body = path.endsWith('/reports')
-      ? { reports, next: continuation }
-      : path.endsWith('/appeals')
-        ? { appeals, next: continuation }
-        : path.startsWith('/v1/moderation-decisions/')
-          ? decision
-          : path.startsWith('/v1/reports/')
-            ? { report: { ...report, reporterId: ownReporter, reason: 'other', targetAvailability: 'unavailable' } }
-            : null;
+    const body = path.endsWith('/appeals')
+      ? { appeals, next: continuation }
+      : path.startsWith('/v1/moderation-decisions/')
+        ? decision
+        : path === `/v1/reports/${report.id}`
+          ? new URL(current.url).searchParams.get('view') === 'reporter'
+            ? { report: { ...report, reporterId: ownReporter, targetAvailability: 'unavailable' } }
+            : { report, inspection }
+          : null;
     if (body) {
       await nativeGate?.promise;
       if (status !== 200)
@@ -220,7 +235,7 @@ const fetchNative: typeof fetch = Object.assign(
           { status },
         );
       return Response.json(body, {
-        headers: path.startsWith('/v1/moderation-decisions/') ? { 'rezics-session-token': 'opaque-final-source' } : {},
+        headers: { 'rezics-session-token': 'opaque-final-source' },
       });
     }
     return Response.json({ code: 'not_found', detail: 'PRIVATE target withheld' }, { status: 404 });
@@ -255,7 +270,7 @@ type Page = ReportsPage | AppealsPage | DecisionPage | ReporterPage;
 const kinds: Kind[] = ['reports', 'appeals', 'decision', 'reporter'];
 async function load(kind: Kind, client = cache): Promise<Page> {
   if (kind === 'reports')
-    return prepareModerationReportRead(client, scope, (data) => loadModerationReports({ data }), abort.signal);
+    return prepareModerationReportRead(client, reportInput, (data) => loadModerationReports({ data }), abort.signal);
   if (kind === 'appeals')
     return prepareModerationAppealRead(client, scope, (data) => loadModerationAppeals({ data }), abort.signal);
   const route = kind === 'decision' ? decisionRoute : reporterRoute;
@@ -273,11 +288,12 @@ async function load(kind: Kind, client = cache): Promise<Page> {
 function view(kind: Kind, page: Page): ReactNode {
   if (kind === 'reports')
     return (
-      <ModerationReportsPage
+      <WorkbenchCasePage
         page={page as ReportsPage}
-        input={scope}
+        reportId={report.id}
+        input={reportInput}
         navigation={navigation}
-        onNext={(cursor) => navigations.push(cursor)}
+        onReturnQueue={(href) => navigations.push(href)}
       />
     );
   if (kind === 'appeals')
@@ -309,6 +325,7 @@ const evidence = (kind: Kind) =>
 function hidden(kind: Kind) {
   expect(host.textContent).not.toContain(evidence(kind));
   expect(host.textContent).not.toContain('NEVER DISCLOSE');
+  expect(host.textContent).not.toContain('PRIVATE current content');
   expect(host.querySelector('textarea')).toBeNull();
 }
 function button(label: string): HTMLButtonElement {
@@ -347,7 +364,6 @@ beforeEach(() => {
   nativeGate = undefined;
   commandGate = undefined;
   explicitAuthorization = false;
-  reports = [report];
   appeals = [appeal];
   continuation = 'opaque-next+/==';
   responseStatus = 200;
@@ -416,7 +432,7 @@ for (const kind of kinds) {
       await paint(kind, committed);
       expect(host.textContent).toContain(evidence(kind));
       const count = nativeReads.length;
-      expect(count - before).toBe(kind === 'reports' ? 3 : 1);
+      expect(count - before).toBe(1);
       await paint(kind, { ...committed });
       // Observer activity is ordinary; no session success is committed here. Keep this extra
       // observer disabled so it cannot introduce an identity read on a later mount.
@@ -565,12 +581,10 @@ for (const kind of kinds) {
     credentialGate = undefined;
     await paint(kind, await load(kind));
     expect(host.textContent).toContain(evidence(kind));
-    expect(nativeReads.length - count).toBe(kind === 'reports' ? 3 : 1);
+    expect(nativeReads.length - count).toBe(1);
   });
 
   test(`${kind}: matching distinguished null admits reads and sends zero native commands`, async () => {
-    // Accepted 924 explicitly replaces the old initial-missing-CSRF denial oracle. A later
-    // transition to null remains retirement, tested separately below.
     preparedToken = null;
     cache.setQueryData(['session'], seed(null));
     const page = await load(kind);
@@ -780,9 +794,10 @@ for (const kind of kinds) {
     await paint(kind, page);
     const changed =
       kind === 'reports' ? (
-        <ModerationReportsPage
+        <WorkbenchCasePage
           page={page as ReportsPage}
-          input={{ ...scope, order: 'newest', cursor: 'successor-cursor' }}
+          reportId={report.id}
+          input={{ ...reportInput, boardId: id(500) }}
           navigation={navigation}
         />
       ) : kind === 'appeals' ? (
@@ -817,47 +832,32 @@ for (const kind of kinds) {
   });
 }
 
-for (const kind of ['reports', 'appeals'] as const) {
-  test(`${kind}: sparse opaque continuation and loaded-only maximum20 keep exact scope and bounded enrichment`, async () => {
-    if (kind === 'reports') reports = Array.from({ length: 20 }, (_, n) => ({ ...report, id: id(100 + n) }));
-    else appeals = Array.from({ length: 20 }, (_, n) => ({ ...appeal, id: id(100 + n) }));
-    await paint(kind, await load(kind));
-    const list = nativeReads[0]!;
-    const url = new URL(list.url);
-    expect(url.pathname).toBe(
-      kind === 'reports' ? `/v1/posts/${scope.postId}/reports` : `/v1/threads/${scope.threadId}/appeals`,
-    );
-    expect(Object.fromEntries(url.searchParams)).toEqual(
-      kind === 'reports'
-        ? { status: scope.status, targetKind: scope.targetKind, order: scope.order, cursor: scope.cursor, limit: '20' }
-        : { cursor: scope.cursor, limit: '20' },
-    );
-    expect(nativeReads).toHaveLength(kind === 'reports' ? 3 : 1);
-    reports = [];
-    appeals = [];
-    const page = await load(kind);
-    await paint(kind, page);
-    const count = nativeReads.length;
-    expect(host.textContent).toContain(
-      kind === 'reports' ? m.moderation_queue_empty_next() : m.moderation_appeals_read_sparse(),
-    );
-    await click(m.threads_next_page());
-    expect(navigations).toEqual(['opaque-next+/==']);
-    expect(nativeReads).toHaveLength(count);
-    expect(nativeWrites).toHaveLength(0);
-    hidden(kind);
-  });
-  test(`${kind}: a native oversized page is unavailable before target enrichment`, async () => {
-    reports = Array.from({ length: 21 }, (_, n) => ({ ...report, id: id(100 + n) }));
-    appeals = Array.from({ length: 21 }, (_, n) => ({ ...appeal, id: id(100 + n) }));
-    await paint(kind, await load(kind));
-    hidden(kind);
-    expect(nativeReads).toHaveLength(1);
-    expect(nativeWrites).toHaveLength(0);
-  });
-}
+test('a sparse appeal page continues from its opaque cursor after a full thread page', async () => {
+  appeals = Array.from({ length: 20 }, (_, n) => ({ ...appeal, id: id(100 + n) }));
+  await paint('appeals', await load('appeals'));
+  const url = new URL(nativeReads[0]!.url);
+  expect(url.pathname).toBe(`/v1/threads/${scope.threadId}/appeals`);
+  expect(Object.fromEntries(url.searchParams)).toEqual({ cursor: scope.cursor, limit: '20' });
+  expect(nativeReads).toHaveLength(1);
+  appeals = [];
+  await paint('appeals', await load('appeals'));
+  expect(host.textContent).toContain(m.moderation_appeals_read_sparse());
+  await click(m.threads_next_page());
+  expect(navigations).toEqual(['opaque-next+/==']);
+  expect(nativeReads).toHaveLength(2);
+  expect(nativeWrites).toHaveLength(0);
+  hidden('appeals');
+});
 
-test('Reports explicit unavailable route recovery performs one original-scope preparation per click without an automatic loop', async () => {
+test('an oversized appeal page is unavailable before target enrichment', async () => {
+  appeals = Array.from({ length: 21 }, (_, n) => ({ ...appeal, id: id(100 + n) }));
+  await paint('appeals', await load('appeals'));
+  hidden('appeals');
+  expect(nativeReads).toHaveLength(1);
+  expect(nativeWrites).toHaveLength(0);
+});
+
+test('retry prepares one exact case read without replaying the return cursor', async () => {
   responseStatus = 503;
   let page = await load('reports');
   let recovery: Promise<Page> | undefined;
@@ -868,7 +868,13 @@ test('Reports explicit unavailable route recovery performs one original-scope pr
     root.render(
       <StrictMode>
         <QueryClientProvider client={cache}>
-          <ModerationReportsPage page={page as ReportsPage} input={scope} navigation={navigation} onRetry={retry} />
+          <WorkbenchCasePage
+            page={page as ReportsPage}
+            input={reportInput}
+            reportId={report.id}
+            navigation={navigation}
+            onRetry={retry}
+          />
         </QueryClientProvider>
       </StrictMode>,
     );
@@ -890,8 +896,8 @@ test('Reports explicit unavailable route recovery performs one original-scope pr
       await tick();
     });
     expect(credentials).toBe(n + 2);
-    expect(nativeReads).toHaveLength(count + (n === 2 ? 3 : 1));
-    expect(new URL(nativeReads[count]!.url).searchParams.get('cursor')).toBe(scope.cursor);
+    expect(nativeReads).toHaveLength(count + 1);
+    expect(nativeReads[count]!.url).toBe(`https://kernel.test/v1/reports/${report.id}`);
   }
   expect(host.textContent).toContain(report.evidence);
   expect(nativeWrites).toHaveLength(0);

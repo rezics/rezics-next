@@ -9,11 +9,7 @@ import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
 import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from './private-reader-origin';
-import {
-  preparePrivateReaderRead,
-  privateReaderSessionSource,
-  type PrivateReaderRead,
-} from './private-reader-lifetime';
+import { preparePrivateReaderRead, type PrivateReaderRead } from './private-reader-lifetime';
 
 import { enrichModerationTargets, type ModerationEvidence } from './target-context';
 
@@ -83,7 +79,7 @@ export function reportReadKey(input: ReportReadInput): string {
     return JSON.stringify([
       'report-inspection',
       input.reportId,
-      ...(input.container ? [input.container.kind, input.container.id] : []),
+      ...(input.container ? [input.container.kind, input.container.id] : ['publication', input.boardId]),
     ]);
   const selection = reportSelection(input);
   return JSON.stringify([
@@ -239,6 +235,7 @@ export const loadModerationReports = createServerFn({ method: 'GET' })
       typeof value.reportId === 'string' && value.reportId.length > 0 && value.reportId.length <= 128
         ? value.reportId
         : undefined;
+    if (!reportId) throw notFound();
     if (value.threadId !== undefined && (typeof value.threadId !== 'string' || value.threadId.length > 128))
       throw notFound();
     if (value.postId !== undefined && (typeof value.postId !== 'string' || value.postId.length > 128)) throw notFound();
@@ -251,7 +248,6 @@ export const loadModerationReports = createServerFn({ method: 'GET' })
       const container = communityReportTarget(value.container);
       if (
         !container ||
-        !reportId ||
         value.boardId !== undefined ||
         value.threadId !== undefined ||
         value.postId !== undefined
@@ -264,11 +260,11 @@ export const loadModerationReports = createServerFn({ method: 'GET' })
         ...(typeof value.cursor === 'string' && value.cursor ? { cursor: value.cursor } : {}),
       };
     }
-    if (typeof value.boardId !== 'string' || value.boardId.length > 128) throw notFound();
+    if (typeof value.boardId !== 'string' || !value.boardId || value.boardId.length > 128) throw notFound();
     return {
       ...selection,
       boardId: value.boardId,
-      ...(reportId ? { reportId } : {}),
+      reportId,
       ...(typeof value.threadId === 'string' ? { threadId: value.threadId } : {}),
       ...(typeof value.postId === 'string' ? { postId: value.postId } : {}),
       ...(typeof value.cursor === 'string' && value.cursor ? { cursor: value.cursor } : {}),
@@ -524,16 +520,8 @@ function reportInspectionEnvelope(
 
 export type PrivateReportPage = Awaited<ReturnType<typeof readModerationReportPage>> &
   PrivateReaderRead & {
-    browserRevision?: number;
     inspection?: ReportInspectionRead;
   };
-type ReportSession = { state: string; subject?: string | null; csrfToken?: string | null };
-
-/** Compatibility facade for callers observing the original Reports cache. */
-export const reportSessionSource = privateReaderSessionSource;
-export function reportViewerIsReady(session: ReportSession | undefined, viewerId: string): boolean {
-  return !!viewerId && session?.state === 'signed-in' && session.subject === viewerId;
-}
 
 export async function prepareModerationReportRead(
   client: QueryClient,

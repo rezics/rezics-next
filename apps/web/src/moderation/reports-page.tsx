@@ -1,21 +1,11 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useContext, useId, useState } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
-import {
-  DEFAULT_REPORT_SELECTION,
-  reportPageIsCurrent,
-  reportReadKey,
-  reportSelection,
-  type PrivateReportPage,
-  type ReportReadInput,
-  type ReportSelection,
-  type ReportReadState,
-} from './reports-read';
+import { DEFAULT_REPORT_SELECTION, type ReportSelection, type ReportReadState } from './reports-read';
 import { useSession } from '../session/query';
-import { createPrivateReaderLifetime } from './private-reader-lifetime';
 import { moderationEvidence } from './target-context';
 import { m } from '../paraglide/messages.js';
 import { csrfHeaders } from '../threads/composer';
@@ -35,215 +25,10 @@ const submitReportAction: ReportQueueAction = async (data) => {
   return actionOnReport({ data, headers: csrfHeaders() });
 };
 
-export type ReportNavigation = { isCurrent: () => boolean; subscribe: (retire: () => void) => () => void };
-
-/** Default route binding. Only a fresh native read can replace a retired private visit. */
-export function ModerationReportsPage(props: {
-  page: PrivateReportPage;
-  input: ReportReadInput;
-  active?: boolean;
-  navigation?: ReportNavigation;
-  onAction?: ReportQueueAction;
-  onNext?: (cursor: string) => void;
-  onSelection?: (selection: ReportSelection) => void | Promise<void>;
-  onRestart?: () => void;
-  onRetry?: () => void;
-  onRefresh?: () => Promise<void>;
-}) {
-  const client = useContext(QueryClientContext);
-  const browserClient = typeof window !== 'undefined' ? client : undefined;
-  const visit = useRef<ReturnType<typeof createVisit> | null>(null);
-  const continuation = useRef<{ generation: string; cursor: string } | null>(null);
-  const focusGeneration = useRef<string | null>(null);
-  function createVisit() {
-    const original = props;
-    const page = original.page;
-    const owner = browserClient
-      ? createPrivateReaderLifetime(browserClient, page, reportReadKey(page.input), original.navigation)
-      : undefined;
-    let retired = false;
-    let departure = false;
-    let connected = true;
-    let serial = 0;
-    const listeners = new Set<() => void>();
-    const retire = () => {
-      if (continuation.current?.generation === page.generation) continuation.current = null;
-      if (retired) return;
-      retired = true;
-      serial++;
-      owner?.retire();
-      for (const listener of listeners) listener();
-    };
-    const observe = () => {
-      if (owner && !owner.healthy()) retire();
-      if (original.navigation?.isCurrent() === false) retire();
-      return retired;
-    };
-    const isCurrent = () => connected && !observe() && (!owner || owner.isCurrent());
-    const leave = (callback: (() => void) | undefined) => {
-      if (!departure && !isCurrent()) return;
-      departure = false;
-      retire();
-      callback?.();
-    };
-    return {
-      page,
-      canCommand: () => isCurrent() && (!owner || owner.canCommand()),
-      client: browserClient,
-      owner,
-      action: original.onAction,
-      navigation: original.navigation,
-      retire,
-      depart: () => {
-        if (!isCurrent()) return;
-        departure = true;
-        retire();
-      },
-      observe,
-      isCurrent,
-      subscribe(listener: () => void) {
-        connected = true;
-        listeners.add(listener);
-        const disconnectSession = owner?.subscribe(() => {
-          observe();
-          for (const listener of listeners) listener();
-        });
-        const disconnectNavigation = !owner ? original.navigation?.subscribe(retire) : undefined;
-        observe();
-        return () => {
-          connected = false;
-          // The original owner fences new mounts. Inputs may be structurally shared with
-          // a healthy new native generation and cannot serve as retirement markers.
-          serial++;
-          listeners.delete(listener);
-          disconnectSession?.();
-          disconnectNavigation?.();
-          // Strict Mode may reconnect synchronously; disconnected settlements are already fenced.
-          queueMicrotask(() => {
-            if (!connected) retire();
-          });
-        };
-      },
-      next: (cursor: string) =>
-        leave(() => {
-          continuation.current = { generation: page.generation, cursor };
-          original.onNext?.(cursor);
-        }),
-      select: (selection: ReportSelection) =>
-        leave(() => {
-          void original.onSelection?.(selection);
-        }),
-      restart: () => leave(original.onRestart),
-      retry: () => leave(original.onRetry),
-      async refresh() {
-        if (!isCurrent()) return;
-        const attempt = serial;
-        await original.onRefresh?.();
-        if (!isCurrent() || attempt !== serial) return;
-      },
-      async submit(input: Parameters<ReportQueueAction>[0]) {
-        // Keep the original transport and exact intent. A retired caller never starts it.
-        if (!isCurrent()) return;
-        if (owner && !owner.canCommand()) return { ok: false as const, state: 'forbidden' as const };
-        return (original.onAction ?? submitReportAction)(input);
-      },
-    };
-  }
-  const previous = visit.current;
-  if (!previous || previous.page.generation !== props.page.generation) {
-    if (previous) {
-      const requested = continuation.current;
-      continuation.current = null;
-      focusGeneration.current =
-        requested?.generation === previous.page.generation &&
-        requested.cursor === props.page.input.cursor &&
-        props.page.state === 'ready' &&
-        props.active !== false &&
-        reportPageIsCurrent(props.page, props.input)
-          ? props.page.generation
-          : null;
-    }
-    previous?.retire();
-    visit.current = createVisit();
-  }
-  const current = visit.current!;
-  if (
-    current.page.state !== props.page.state ||
-    current.page.readKey !== props.page.readKey ||
-    current.client !== browserClient ||
-    current.action !== props.onAction ||
-    current.navigation !== props.navigation ||
-    props.active === false ||
-    !reportPageIsCurrent(props.page, props.input)
-  )
-    current.retire();
-  useSyncExternalStore(
-    current.subscribe,
-    () => current.owner?.snapshot() ?? Number(current.observe()),
-    () => 0,
-  );
-  const retired = current.observe();
-  const focusContinuation =
-    focusGeneration.current === props.page.generation &&
-    !retired &&
-    props.page.state === 'ready' &&
-    props.active !== false &&
-    reportPageIsCurrent(props.page, props.input);
-  if (!focusContinuation && focusGeneration.current === props.page.generation) focusGeneration.current = null;
-  // The browser cache is authoritative even before a session hook has hydrated. Standalone SSR
-  // fixtures have no browser source; they retain only their explicit prepared native admission.
-  if (retired || (typeof window !== 'undefined' && !browserClient) || (current.owner && !current.owner.available()))
-    return (
-      <ModerationReadNotice role="status" message={m.moderation_target_unavailable()}>
-        {!retired && current.owner?.healthy() && props.onRetry ? (
-          <Button onClick={current.retry}>{m.moderation_queue_retry()}</Button>
-        ) : null}
-      </ModerationReadNotice>
-    );
-  const { page } = current;
-  const input = page.input;
-  if (!input.boardId) return null;
-  return (
-    <div
-      onClickCapture={(event) => {
-        if ((event.target as Element).closest('a') && !current.isCurrent()) event.preventDefault();
-      }}
-    >
-      <ModerationReportsView
-        key={page.generation}
-        boardId={input.boardId}
-        {...(input.threadId ? { threadId: input.threadId } : {})}
-        {...(input.postId ? { postId: input.postId } : {})}
-        selection={reportSelection(input)}
-        viewerId={page.viewerId}
-        reports={page.reports}
-        targets={page.targets}
-        revisions={page.revisions}
-        next={page.next}
-        state={page.state}
-        queueIdentity={page.generation}
-        focusContinuation={focusContinuation}
-        onContinuationFocused={() => {
-          if (focusGeneration.current === page.generation) focusGeneration.current = null;
-        }}
-        isCurrent={current.isCurrent}
-        onLeave={current.depart}
-        onAction={current.submit}
-        {...(props.onNext ? { onNext: current.next } : {})}
-        {...(props.onSelection ? { onSelection: current.select } : {})}
-        {...(props.onRestart ? { onRestart: current.restart } : {})}
-        {...(props.onRetry ? { onRetry: current.retry } : {})}
-        {...(props.onRefresh ? { onRefresh: current.refresh } : {})}
-      />
-    </div>
-  );
-}
+export type { PrivateReaderNavigation as ReportNavigation } from './private-reader-lifetime';
 
 type ModerationReportsViewProps = {
   queueIdentity?: string;
-  focusContinuation?: boolean;
-  onContinuationFocused?: () => void;
-  isCurrent?: () => boolean;
   boardId?: string;
   state?: ReportReadState;
   selection?: ReportSelection;
@@ -261,7 +46,6 @@ type ModerationReportsViewProps = {
   postId?: string;
   onNext?: (cursor: string) => void;
   onAction?: ReportQueueAction;
-  onLeave?: () => void;
 };
 
 export function ModerationReportsView(props: ModerationReportsViewProps) {
@@ -297,10 +81,6 @@ function ReportsView({
   onRestart,
   viewerId,
   queueIdentity,
-  focusContinuation = false,
-  onContinuationFocused,
-  isCurrent,
-  onLeave,
 }: ModerationReportsViewProps) {
   const session = useSession();
   const browserClient = useContext(QueryClientContext);
@@ -308,25 +88,8 @@ function ReportsView({
   const { requestNavigation } = useAuthoringDeparture(false, false, 'report-selectors');
   const controlsId = useId();
   const [retired, setRetired] = useState(false);
-  const continuationBoundary = useRef<HTMLElement>(null);
-  const continuationFocusHandled = useRef(false);
-  useLayoutEffect(() => {
-    if (
-      !focusContinuation ||
-      continuationFocusHandled.current ||
-      state !== 'ready' ||
-      retired ||
-      isCurrent?.() === false
-    )
-      return;
-    const boundary = continuationBoundary.current;
-    if (!boundary) return;
-    continuationFocusHandled.current = true;
-    boundary.focus();
-    onContinuationFocused?.();
-  }, [focusContinuation, state, retired, isCurrent, onContinuationFocused]);
   const select = (value: ReportSelection) => {
-    if (retired || isCurrent?.() === false) return;
+    if (retired) return;
     requestNavigation(() => {
       setRetired(true);
       void onSelection?.(value);
@@ -356,14 +119,11 @@ function ReportsView({
   }[selection.order];
   return (
     <article
-      ref={continuationBoundary}
-      tabIndex={-1}
       aria-label={m.moderation_reports_heading()}
       className="mx-auto w-full min-w-0 max-w-6xl space-y-6 text-foreground [overflow-wrap:anywhere] focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       onClick={(event) => {
         if (
           retired ||
-          isCurrent?.() === false ||
           event.defaultPrevented ||
           event.button !== 0 ||
           event.metaKey ||
@@ -391,7 +151,7 @@ function ReportsView({
         postId={postId}
         selection={selection}
         activeTab={tab}
-        admitted={state === 'ready' && !retired && isCurrent?.() !== false}
+        admitted={state === 'ready' && !retired}
         title={m.moderation_reports_heading()}
         description={postId ? m.moderation_queue_post_scope() : threadId ? m.moderation_thread_filter() : undefined}
       />
@@ -496,8 +256,6 @@ function ReportsView({
         </details>
       </section>
       <BoardReportQueue
-        {...(onLeave ? { onLeave } : {})}
-        {...(isCurrent ? { isCurrent } : {})}
         bulkEnabled={tab === 'reports'}
         queueIdentity={
           queueIdentity ??

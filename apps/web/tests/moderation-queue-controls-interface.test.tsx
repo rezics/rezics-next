@@ -58,10 +58,9 @@ afterAll(async () => {
     else Reflect.deleteProperty(globalThis, key);
   }
 });
-const { ModerationReportsPage, ModerationReportsView } = await import('../src/moderation/reports-page');
+const { ModerationReportsView } = await import('../src/moderation/reports-page');
 const { ModerationAppealsView } = await import('../src/moderation/appeals-tab');
-const { DEFAULT_REPORT_SELECTION, loadModerationReportsRequest, prepareModerationReportRead } =
-  await import('../src/moderation/reports-read');
+const { DEFAULT_REPORT_SELECTION } = await import('../src/moderation/reports-read');
 type Props = ComponentProps<typeof ModerationReportsView>;
 type Selection = NonNullable<Props['selection']>;
 
@@ -440,72 +439,5 @@ test('Pending selection and missing handlers disable only filters while read sta
       expect(host.innerHTML).not.toContain(postReport.id);
       expect(host.textContent).not.toContain(postReport.evidence!);
     }
-  });
-});
-
-test('An actual prepared Reports visit retires its controls, records and references on session replacement', async () => {
-  await withView(async ({ host, cache, render }) => {
-    const { createKernelClient } = await import('@rezics/client');
-    const input = { boardId: 'community', ...selectedQueueFixture.selection };
-    const native = createKernelClient('https://kernel.test', {
-      fetch: async (url, init) => {
-        const path = new URL(new Request(url, init).url).pathname;
-        return path.endsWith('/reports')
-          ? Response.json({ reports: [postReport], next: 'PRIVATE_CURSOR' })
-          : Response.json({ code: 'not_found' }, { status: 404 });
-      },
-    });
-    const environment = {
-      AUTH_ISSUER: 'https://auth.test',
-      API_RESOURCE: 'https://kernel.test',
-      WEBSITE_SCOPES: 'openid',
-      WEBSITE_CLIENT_ID: 'web',
-      WEBSITE_CLIENT_KEY: '{}',
-      SESSIONS: {
-        idFromName: (name: string) => name,
-        get: () => ({
-          credential: async () => ({
-            status: 'active',
-            subject: 'moderator',
-            accessToken: 'moderator',
-            csrfToken: 'AAAAAAAAAAAAAAAAAAAAAA',
-          }),
-        }),
-      },
-    } as unknown as import('../src/session/client').SessionEnv;
-    const page = await prepareModerationReportRead(
-      cache,
-      input,
-      (data) =>
-        loadModerationReportsRequest(
-          new Request('https://site.test/moderation/workbench?place=community', {
-            headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
-          }),
-          environment,
-          data,
-          () => native,
-        ),
-      new AbortController().signal,
-    );
-    await render(<ModerationReportsPage page={page} input={input} onSelection={() => {}} />);
-    expect(host.textContent).toContain(postReport.evidence!);
-    expect(host.querySelectorAll('[data-shell-context-navigation] a')).toHaveLength(4);
-    await act(async () =>
-      cache.setQueryData(['session'], {
-        state: 'signed-in',
-        subject: 'moderator',
-        csrfToken: 'BBBBBBBBBBBBBBBBBBBBBB',
-      }),
-    );
-    expect(host.textContent).toContain(m.moderation_target_unavailable());
-    expect(host.querySelector('nav, fieldset, ol, textarea, a')).toBeNull();
-    for (const secret of [
-      postReport.id,
-      postReport.target.id,
-      postReport.revisionId!,
-      postReport.evidence!,
-      'PRIVATE_CURSOR',
-    ])
-      expect(host.innerHTML).not.toContain(secret);
   });
 });
