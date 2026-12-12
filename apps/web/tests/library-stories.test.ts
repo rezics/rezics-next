@@ -1,97 +1,81 @@
 import { afterAll, expect, test } from 'bun:test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
-import { basename, join } from 'node:path';
-import { loadCsf } from 'storybook/internal/csf-tools';
+import { join } from 'node:path';
+import collection from '../src/kernel/recorded/library-collection.json';
+import collectionMembers from '../src/kernel/recorded/library-collection-members.json';
+import collections from '../src/kernel/recorded/library-collections.json';
+import copies from '../src/kernel/recorded/library-copies.json';
+import entries from '../src/kernel/recorded/library-entries.json';
+import follows from '../src/kernel/recorded/library-follows.json';
+import progressChanges from '../src/kernel/recorded/library-progress-changes.json';
+import progressSessions from '../src/kernel/recorded/library-progress-sessions.json';
+import publishedLog from '../src/kernel/recorded/library-published-log.json';
 import { installPageStory } from './support/page-story.ts';
 import { chromium, type Browser, type Page } from 'playwright';
 import { cleanupAll, ownNodeProcess, type ProcessCustody } from './support/server-custody.ts';
 
 const app = join(import.meta.dir, '..');
-const recorded = join(app, 'src/kernel/recorded');
 const locales = ['en', 'ja'];
 const timeout = 900_000;
 let child: ChildProcess | undefined;
 let storybookCustody: ProcessCustody | undefined;
 let browser: Browser | undefined;
-let serverPromise: Promise<string> | undefined;
+type Storybook = { origin: string; entries: Record<string, { id: string; type: string }> };
+let serverPromise: Promise<Storybook> | undefined;
 
 type Messages = Record<string, string>;
-type Recording = Record<string, any>;
-type Library = Record<string, Recording>;
-type LibraryPage = {
-  /** Route key in pagePaths. */
-  story: string;
-  file: string;
-  owner: string;
-  heading: (own: Messages, library: Library) => string;
-  /** Texts of seeded items; the page shows the first one. */
-  items: (library: Library) => string[];
-};
-
-const pages: LibraryPage[] = [
+const messages = new Map<string, Messages>();
+const pages = [
   {
-    story: 'library-entries',
-    file: 'library/shelf/library-entries.stories.tsx',
-    owner: 'SignedIn',
-    heading: (own) => own.library_heading!,
-    items: (library) => library['library-entries']!.libraryEntries.map((entry: Recording) => entry.subject.label.value),
+    id: 'pages-library-entries',
+    owner: 'signed-in',
+    heading: (own: Messages) => own.library_heading!,
+    item: entries.libraryEntries[0]!.subject.label.value,
   },
   {
-    story: 'library-collections',
-    file: 'library/collections/library-collections.stories.tsx',
-    owner: 'ManyCollections',
-    heading: (own) => own.library_collections_heading!,
-    items: (library) => library['library-collections']!.collections.map((collection: Recording) => collection.title),
+    id: 'pages-library-collections',
+    owner: 'many-collections',
+    heading: (own: Messages) => own.library_collections_heading!,
+    item: collections.collections[0]!.title,
   },
   {
-    story: 'library-copies',
-    file: 'library-copies.stories.tsx',
-    owner: 'ManyCopies',
-    heading: (own) => own.library_copy_heading!,
-    items: (library) => library['library-copies']!.copies.map((copy: Recording) => copy.subject.label),
+    id: 'pages-library-copies',
+    owner: 'many-copies',
+    heading: (own: Messages) => own.library_copy_heading!,
+    item: copies.copies[0]!.subject.label,
   },
   {
-    story: 'library-following',
-    file: 'library-following.stories.tsx',
-    owner: 'SignedIn',
-    heading: (own) => own.library_following_heading!,
-    items: (library) => library['library-follows']!.follows.map((follow: Recording) => follow.target.label),
+    id: 'pages-library-following',
+    owner: 'signed-in',
+    heading: (own: Messages) => own.library_following_heading!,
+    item: follows.follows[0]!.target.label,
   },
   {
-    story: 'library-progress',
-    file: 'library-progress.stories.tsx',
-    owner: 'SignedIn',
-    heading: (own) => own.library_progress_heading!,
-    items: (library) =>
-      library['library-progress-sessions']!.progressSessions.map((session: Recording) => session.subject.label),
+    id: 'pages-library-progress',
+    owner: 'signed-in',
+    heading: (own: Messages) => own.library_progress_heading!,
+    item: progressSessions.progressSessions[0]!.subject.label,
   },
   {
-    story: 'library-progress-session',
-    file: 'library-progress-session.stories.tsx',
-    owner: 'SignedIn',
-    heading: (own) => own.library_progress_heading!,
-    items: (library) => library['library-progress-changes']!.changes.map((change: Recording) => change.intent.locator),
+    id: 'pages-library-progress-session',
+    owner: 'signed-in',
+    heading: (own: Messages) => own.library_progress_heading!,
+    item: progressChanges.changes[0]!.intent.locator,
   },
   {
-    story: 'library-collection',
-    file: 'lists/collections/library-collection.stories.tsx',
-    owner: 'SignedIn',
-    heading: (_own, library) => library['library-collection']!.collection.title,
-    items: (library) =>
-      library['library-collection-members']!.members.map((member: Recording) => member.subject.label.value),
+    id: 'pages-library-collection',
+    owner: 'signed-in',
+    heading: () => collection.collection.title,
+    item: collectionMembers.members[0]!.subject.label.value,
   },
   {
-    story: 'library-log',
-    file: 'library-log.stories.tsx',
-    owner: 'SignedIn',
-    heading: (own) => own.library_logs_page_heading!,
-    items: (library) => [
-      library['library-published-log']!.publishedLog.note,
-      library['library-published-log']!.publishedLog.subject.label,
-    ],
+    id: 'pages-library-published-log',
+    owner: 'signed-in',
+    heading: (own: Messages) => own.library_logs_page_heading!,
+    item: publishedLog.publishedLog.note,
   },
-];
+] as const;
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -108,7 +92,7 @@ function freePort(): Promise<number> {
   });
 }
 
-async function storybook(): Promise<string> {
+async function storybook(): Promise<Storybook> {
   const port = await freePort();
   const executable = join(app, 'node_modules/.bin/storybook');
   child = spawn(executable, ['dev', '--ci', '--host', '127.0.0.1', '--port', String(port)], {
@@ -123,7 +107,11 @@ async function storybook(): Promise<string> {
   for (;;) {
     if (child.exitCode !== null) throw new Error(`Storybook exited with ${child.exitCode}:\n${custody.diagnostics()}`);
     try {
-      if ((await fetch(`${origin}/index.json`, { signal: AbortSignal.timeout(10_000) })).ok) return origin;
+      const response = await fetch(`${origin}/index.json`, { signal: AbortSignal.timeout(10_000) });
+      if (response.ok) {
+        const { entries } = (await response.json()) as Pick<Storybook, 'entries'>;
+        return { origin, entries };
+      }
     } catch {}
     if (Date.now() > deadline) throw new Error(`Storybook did not serve its index in time:\n${custody.diagnostics()}`);
     await Bun.sleep(500);
@@ -137,31 +125,18 @@ afterAll(async () => {
   ]);
 });
 
-async function readLibrary(): Promise<Library> {
-  const library: Library = {};
-  for (const name of new Bun.Glob('library-*.json').scanSync({ cwd: recorded }))
-    library[basename(name, '.json')] = await Bun.file(join(recorded, name)).json();
-  return library;
-}
-
 async function readMessages(locale: string): Promise<Messages> {
-  return Bun.file(join(app, 'messages', `${locale}.json`)).json();
+  const cached = messages.get(locale);
+  if (cached) return cached;
+  const catalogue: Messages = await Bun.file(join(app, 'messages', `${locale}.json`)).json();
+  messages.set(locale, catalogue);
+  return catalogue;
 }
 
-async function openNamedStory(file: string, exportName: string, locale: string, width: number) {
-  serverPromise ??= storybook();
-  const origin = await serverPromise;
-  const fileName = join(app, 'src/stories', file);
-  const source = await Bun.file(fileName).text();
-  const csf = loadCsf(source, { fileName, makeTitle: (title) => title }).parse();
-  const story = csf._stories[exportName];
-  if (!story) throw new Error(`Missing story export ${file}#${exportName}.`);
-  const index = (await (await fetch(`${origin}/index.json`)).json()) as {
-    entries: Record<string, { id: string; importPath: string; type: string; title: string }>;
-  };
-  const entry = index.entries[story.id];
-  if (entry?.type !== 'story' || join(app, entry.importPath) !== fileName)
-    throw new Error(`Missing ${file}#${exportName} (${story.id}) in Storybook.`);
+async function openStory(id: string, locale: string, width: number) {
+  const { origin, entries } = await (serverPromise ??= storybook());
+  const entry = entries[id];
+  if (entry?.type !== 'story' || entry.id !== id) throw new Error(`Missing Storybook story ${id}`);
   browser ??= await chromium.launch();
   const context = await browser.newContext({ viewport: { width, height: 860 }, reducedMotion: 'reduce' });
   try {
@@ -176,7 +151,6 @@ async function openNamedStory(file: string, exportName: string, locale: string, 
   }
 }
 
-/** The story renders the page, not an error: its heading and a seeded item are visible. */
 async function expectRendered(page: Page, own: Messages, heading: string, item: string) {
   const main = page.getByRole('main');
   const title = main.getByRole('heading', { level: 1 });
@@ -191,20 +165,19 @@ async function expectRendered(page: Page, own: Messages, heading: string, item: 
 test(
   'every library page has a story that renders its real route with recorded content',
   async () => {
-    const library = await readLibrary();
     for (const spec of pages) {
       for (const locale of locales) {
         const own = await readMessages(locale);
-        const opened = await openNamedStory(spec.file, spec.owner, locale, 1280);
+        const opened = await openStory(`${spec.id}--${spec.owner}`, locale, 1280);
         try {
-          await expectRendered(opened.page, own, spec.heading(own, library), spec.items(library)[0]!);
+          await expectRendered(opened.page, own, spec.heading(own), spec.item);
           const main = opened.page.getByRole('main');
-          if (spec.story === 'library-collection') {
+          if (spec.id === 'pages-library-collection') {
             const hero = main.locator('[data-slot="collection-hero"]');
             expect(await hero.innerText(), 'the owner sees visibility').toContain(own.library_visibility_public!);
             await hero.getByRole('button', { name: own.library_collection_add_items!, exact: true }).waitFor();
           }
-          if (spec.story === 'library-log')
+          if (spec.id === 'pages-library-published-log')
             await main.getByRole('button', { name: own.library_logs_delete!, exact: true }).waitFor();
           expect(await opened.page.getByRole('link', { name: own.account_sign_in!, exact: true }).count()).toBe(0);
         } finally {
@@ -219,13 +192,14 @@ test(
 test(
   'the public collection and published log stories render for a signed-out visitor',
   async () => {
-    const library = await readLibrary();
-    for (const spec of pages.filter((page) => ['library-collection', 'library-log'].includes(page.story))) {
+    for (const spec of pages.filter((page) =>
+      ['pages-library-collection', 'pages-library-published-log'].includes(page.id),
+    )) {
       for (const locale of locales) {
         const own = await readMessages(locale);
-        const opened = await openNamedStory(spec.file, 'SignedOut', locale, 1280);
+        const opened = await openStory(`${spec.id}--signed-out`, locale, 1280);
         try {
-          await expectRendered(opened.page, own, spec.heading(own, library), spec.items(library)[0]!);
+          await expectRendered(opened.page, own, spec.heading(own), spec.item);
           expect(
             await opened.page
               .getByRole('banner')
@@ -233,7 +207,7 @@ test(
               .count(),
           ).toBe(1);
           const main = opened.page.getByRole('main');
-          if (spec.story === 'library-collection') {
+          if (spec.id === 'pages-library-collection') {
             const hero = main.locator('[data-slot="collection-hero"]');
             expect(await hero.innerText(), 'the published visibility is public').toContain(
               own.library_visibility_public!,
@@ -264,7 +238,7 @@ test(
   async () => {
     const locale = await readMessages('en');
     for (const width of [390, 1280]) {
-      const following = await openNamedStory('library-following.stories.tsx', 'SignedIn', 'en', width);
+      const following = await openStory('pages-library-following--signed-in', 'en', width);
       try {
         await following.page
           .getByRole('button', { name: locale.library_follow_more_actions!.replace('{title}', 'Kokoro'), exact: true })
@@ -282,7 +256,7 @@ test(
         await following.context.close();
       }
 
-      const subject = await openNamedStory('subject.stories.tsx', 'SignedIn', 'en', width);
+      const subject = await openStory('pages-subjects-subject--signed-in', 'en', width);
       try {
         await subject.page.getByRole('button', { name: locale.library_subject_add_collection! }).click();
         if (width === 390) {
@@ -310,7 +284,7 @@ test(
   'the following ListRow link covers the row while its menu control keeps its own target',
   async () => {
     const locale = await readMessages('en');
-    const opened = await openNamedStory('library-following.stories.tsx', 'SignedIn', 'en', 1280);
+    const opened = await openStory('pages-library-following--signed-in', 'en', 1280);
     try {
       const link = opened.page.getByRole('main').getByRole('link', { name: 'Kokoro', exact: true });
       const row = link.locator('xpath=ancestor::li[1]');
@@ -352,12 +326,7 @@ test(
       ['en', 1366],
     ] as const) {
       const own = await readMessages(locale);
-      const { page, context } = await openNamedStory(
-        'library/collections/library-collections.stories.tsx',
-        'NoCollections',
-        locale,
-        width,
-      );
+      const { page, context } = await openStory('pages-library-collections--no-collections', locale, width);
       try {
         const main = page.getByRole('main');
         const create = main.getByRole('link', { name: own.library_collection_new!, exact: true });
@@ -383,16 +352,14 @@ test(
 test(
   'native Enter opens and closes the Game review and Anime synopsis with focus on the same summary',
   async () => {
-    for (const [file, story, selector, text] of [
+    for (const [id, selector, text] of [
       [
-        'subjects/games/game-showcase.stories.tsx',
-        'Main',
+        'pages-library-games--main',
         '[data-slot="native-text-disclosure"]',
         'The route clues are occasionally too easy to miss',
       ],
       [
-        'subjects/screen-works/anime-showcase.stories.tsx',
-        'Series',
+        'pages-library-anime--series',
         '[data-slot="summary-disclosure"]',
         'The first season follows a year of departures and reunions',
       ],
@@ -401,7 +368,7 @@ test(
         ['zh-Hant', 390],
         ['en', 1366],
       ] as const) {
-        const { page, context } = await openNamedStory(file, story, locale, width);
+        const { page, context } = await openStory(id, locale, width);
         try {
           const disclosure = page.getByRole('main').locator(selector).filter({ hasText: text });
           const toggle = disclosure.locator('details > summary');
@@ -428,22 +395,22 @@ test(
 test(
   'Library and All Collections navigation with pins do not scroll horizontally on a phone',
   async () => {
-    for (const [file, exportName] of [
-      ['library/shelf/library-page-states.stories.tsx', 'PinnedCollections'],
-      ['library/collections/library-collections.stories.tsx', 'CollectionsNinePins'],
-      ['library/shelf/library-navigation-patterns.stories.tsx', 'SelectorOpen'],
+    for (const id of [
+      'pages-library-personal-library--pinned-collections',
+      'pages-library-collections--collections-nine-pins',
+      'patterns-library-navigation--selector-open',
     ] as const) {
-      const opened = await openNamedStory(file, exportName, 'en', 390);
+      const opened = await openStory(id, 'en', 390);
       try {
         const canvas = opened.page.locator('body');
         const menu = opened.page.locator('[data-slot="drawer-content"]');
-        if (exportName === 'SelectorOpen') await menu.waitFor({ state: 'visible' });
+        if (id === 'patterns-library-navigation--selector-open') await menu.waitFor({ state: 'visible' });
         await canvas.waitFor({ state: 'visible' });
         const width = await opened.page.evaluate(() => ({
           client: document.documentElement.clientWidth,
           scroll: document.documentElement.scrollWidth,
         }));
-        expect(width.scroll, `${file}#${exportName} fits within ${width.client}px`).toBeLessThanOrEqual(width.client);
+        expect(width.scroll, `${id} fits within ${width.client}px`).toBeLessThanOrEqual(width.client);
       } finally {
         await opened.context.close();
       }
@@ -456,12 +423,7 @@ test(
   'pinning at the 100-pin maximum keeps the Collection unpinned and explains the limit',
   async () => {
     const own = await readMessages('en');
-    const opened = await openNamedStory(
-      'library/collections/library-collections.stories.tsx',
-      'PinAtCapacity',
-      'en',
-      1280,
-    );
+    const opened = await openStory('pages-library-collections--pin-at-capacity', 'en', 1280);
     try {
       const status = opened.page.getByRole('main').getByRole('status');
       await status.waitFor({ state: 'visible' });
