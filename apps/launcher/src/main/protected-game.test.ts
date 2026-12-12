@@ -1,10 +1,10 @@
 import { expect, mock, test } from 'bun:test';
 import type { Session } from '@rezics/launcher-contract';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { protectedGameDesktop } from './protected-game';
 
 function fixture() {
-  const directory = join('private', 'install', 'Orbit');
+  const directory = resolve('/private/install/Orbit');
   const review = {
     id: 'game-orbit',
     platform: 'win32' as const,
@@ -60,7 +60,8 @@ test('only Main sees host paths and the native prompt binds the exact installati
   expect(approve).not.toHaveBeenCalled();
   expect(await handlers.launchProtectedGame(preview.ticket, true)).toBe(true);
   const detail = approve.mock.calls[0]![1];
-  for (const value of [review.executable, review.directory, review.saves, 'LAN', 'C:\\Game\\play.exe', 'C:\\Saves']) {
+  expect(detail.split(/\r?\n/)).toEqual(expect.arrayContaining([review.executable, review.directory, review.saves]));
+  for (const value of ['LAN', 'C:\\Game\\play.exe', 'C:\\Saves']) {
     expect(detail).toContain(value);
   }
   expect(core.launchProtectedGame).toHaveBeenCalledWith(review.id, review.revision, true);

@@ -159,12 +159,14 @@ test('only a fully reviewed export cursor can clear the account, and a lost rece
     f.replies.push(Response.json(page), Response.json({ ...page, items: [], cursor: 'complete', hasMore: false }));
     const review = await handlers.reviewSyncData();
     expect(review.counts).toEqual({ settings: 1 });
+    expect(new URL(f.calls[1]!.url).searchParams.get('cursor')).toBe(page.cursor);
     await expect(handlers.clearSyncData('wrong')).rejects.toThrow('Review');
     f.replies.push(Response.json({}, { status: 503 }), Response.json({ generation: 3 }));
     await expect(handlers.clearSyncData(review.review)).rejects.toThrow('unavailable');
+    expect(f.calls).toHaveLength(3);
     await handlers.clearSyncData(review.review);
+    expect(f.calls.map((call) => call.method)).toEqual(['GET', 'GET', 'POST', 'POST']);
     for (const call of f.calls.slice(2)) {
-      expect(call.method).toBe('POST');
       expect(call.headers.get('idempotency-key')).toBe(JSON.stringify(review.review));
       expect(await call.json()).toEqual({ cursor: 'complete' });
     }
