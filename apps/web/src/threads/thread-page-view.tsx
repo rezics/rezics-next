@@ -99,7 +99,7 @@ const Route = getRouteApi('/threads/$id_/$slug');
 
 export function ThreadRouteError(props: ErrorComponentProps) {
   const { id } = Route.useParams();
-  const { placeReturn, post } = Route.useSearch();
+  const { placeReturn, pollReturn, subjectReturn, post } = Route.useSearch();
   // A replacement credential can retire the first load before any page has been admitted.
   const loaded = Route.useLoaderData();
   if (
@@ -109,7 +109,13 @@ export function ThreadRouteError(props: ErrorComponentProps) {
   )
     return <ThreadPage />;
   return isThreadPageCursorError(props.error) ? (
-    <ThreadPageError threadId={id} post={post} placeReturn={placeReturn} />
+    <ThreadPageError
+      threadId={id}
+      post={post}
+      placeReturn={placeReturn}
+      pollReturn={pollReturn}
+      subjectReturn={subjectReturn}
+    />
   ) : (
     <ClosedErrorPage {...props} />
   );
@@ -237,7 +243,16 @@ export function ThreadReadingHeader({
         <div data-slot="conversation-status" role="status" className="space-y-2">
           <p>{m.thread_post_unavailable()}</p>
           <a
-            href={threadLocation(getLocale(), { id: page.thread.id, title }, undefined, undefined, undefined, origin)}
+            href={threadLocation(
+              getLocale(),
+              { id: page.thread.id, title },
+              undefined,
+              undefined,
+              undefined,
+              origin,
+              directoryReturn,
+              subjectReturn,
+            )}
             className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
           >
             {m.thread_posts_heading()}
