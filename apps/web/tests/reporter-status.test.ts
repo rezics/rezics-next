@@ -2,7 +2,6 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { readFile } from 'node:fs/promises';
 import { ReporterStatusPage, ReporterStatusView } from '../src/moderation/reporter-status-view';
 import { reporterStatusResponse, type ReporterStatus } from '../src/moderation/reporter-status-model';
 import {
@@ -14,7 +13,6 @@ import {
 import * as start from '../.storybook/react-start';
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
-const { isSignedInPath } = await import('../src/session/guard');
 import { createKernelClient } from '@rezics/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
@@ -82,23 +80,6 @@ test('only the own-submission DTO is accepted and private additions cannot cross
   const withdrawn = { ...submission, outcome: 'withdrawn', resolvedAt: '2026-10-31T10:00:00.000Z' };
   expect(reporterStatusResponse({ report: withdrawn })).toEqual(withdrawn);
   expect(() => reporterStatusResponse({ report: { ...withdrawn, resolvedAt: null } })).toThrow();
-});
-
-test('successful receipt is retained and the served status route uses the private owning reader', async () => {
-  const [actions, route, reader, router] = await Promise.all([
-    readFile(new URL('../src/report/content-actions.tsx', import.meta.url), 'utf8'),
-    readFile(new URL('../src/routes/moderation/reports.$id.tsx', import.meta.url), 'utf8'),
-    readFile(new URL('../src/moderation/reporter-status-read.ts', import.meta.url), 'utf8'),
-    readFile(new URL('../src/router.tsx', import.meta.url), 'utf8'),
-  ]);
-  expect(actions).toContain('setReportId(result.reportId)');
-  expect(actions).toContain('/moderation/reports/${reportId}');
-  expect(route).toMatch(/beforeLoad:\s*requireSignedIn/);
-  expect(route).toContain('noindex, nofollow');
-  expect(reader).toContain('private, no-store');
-  expect(reader).toContain('result.status === 404');
-  expect(router).toContain('rememberPrivateReaderDocument(router)');
-  expect(isSignedInPath('/en/moderation/reports/report-1')).toBe(true);
 });
 
 test('a prepared private document keeps its original browser entry across later navigation', () => {

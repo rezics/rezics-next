@@ -121,6 +121,7 @@ const { WorkbenchCasePage } = await import('../src/moderation/workbench-case');
 const { ModerationAppealsPage } = await import('../src/moderation/appeals-tab');
 const { DecisionPageView } = await import('../src/moderation/decision-page');
 const { ReporterStatusCurrent } = await import('../src/moderation/reporter-status-view');
+const { isSignedInPath } = await import('../src/session/guard');
 const { Route: workbenchRoute } = await import('../src/routes/moderation/workbench');
 const { Route: caseRoute } = await import('../src/routes/moderation/cases.$id');
 const { Route: decisionRoute } = await import('../src/routes/moderation/decisions.$id');
@@ -396,15 +397,18 @@ afterAll(async () => {
   }
 });
 
-test('the workbench and exact case redirect guests and stay out of search results', async () => {
+test('private moderation routes redirect guests and stay out of search results', async () => {
   cache.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
   for (const [route, pathname] of [
     [workbenchRoute, '/moderation/workbench'],
     [caseRoute, `/moderation/cases/${report.id}`],
+    [decisionRoute, `/moderation/decisions/${decision.id}`],
+    [reporterRoute, `/moderation/reports/${report.id}`],
   ] as const) {
     const { beforeLoad, head } = route.options;
     if (!beforeLoad || !head) throw new Error('Expected a protected moderation route');
     const publicHref = `/en${pathname}`;
+    expect(isSignedInPath(publicHref)).toBe(true);
     const access = beforeLoad({ context: { queryClient: cache }, location: { publicHref } } as never);
     await expect(access).rejects.toMatchObject({
       options: { statusCode: 302, href: `/auth/sign-in?return_to=${encodeURIComponent(publicHref)}` },
@@ -421,8 +425,7 @@ for (const kind of kinds) {
       const before = nativeReads.length;
       responseHeaders.delete('cache-control');
       const next = await load(kind);
-      if (kind === 'reports' || kind === 'appeals')
-        expect(responseHeaders.get('cache-control')).toBe('private, no-store');
+      expect(responseHeaders.get('cache-control')).toBe('private, no-store');
       expect(next.readerOrigin).toEqual({ subject: id(1), csrfFingerprint: await privateReaderFingerprint(token) });
       expect(credentials).toBe(n + 1);
       expect(JSON.stringify(next)).not.toContain(token);
