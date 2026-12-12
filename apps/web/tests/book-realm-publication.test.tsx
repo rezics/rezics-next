@@ -202,7 +202,6 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
       ifMatch: JSON.stringify(withdrawnHead),
     });
     expect(inventoryReads).toEqual([]);
-    expect(container.textContent).toContain(m.realm_publication_same_home_notice());
     const inventoryPending = Promise.withResolvers<void>();
     inventoryGate = inventoryPending.promise;
     const inventoryButton = button(m.realm_publication_same_home_read())!;

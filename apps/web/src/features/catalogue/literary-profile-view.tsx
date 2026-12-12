@@ -1139,7 +1139,7 @@ function LiteraryCorrection({
             )}
           </>
         )}
-        {subject?.type === 'schema:Book' && (
+        {visible && subject?.type === 'schema:Book' && (
           <div
             tabIndex={-1}
             role="group"

@@ -156,7 +156,9 @@ function SelectedFacts({ property, read, locale }: { property: string; read: Fac
         {selected.map((statement, index) => (
           <li key={statement.id} className="min-w-0">
             <ContentItemFrame as="div" className="min-w-0 space-y-2 border-s-2 border-border ps-4">
-              <p className="text-sm font-semibold">{m.facts_selected_value({ number: index + 1 }, o)}</p>
+              {selected.length > 1 && (
+                <p className="text-sm font-semibold">{m.facts_selected_value({ number: index + 1 }, o)}</p>
+              )}
               <div className="min-w-0 text-base leading-relaxed">
                 <PartValue part={statement} read={read} locale={locale} />
               </div>
@@ -395,6 +397,7 @@ function FactField({
   const selection = JSON.stringify(selected.map((statement) => statement.id));
   const [choice, setChoice] = useState({
     source: selected.length === 1 ? selected[0]!.id : '',
+    automatic: selected.length === 1,
     unavailable: false,
     selection,
   });
@@ -403,6 +406,7 @@ function FactField({
     const next = reconcileFactSource(choice.source, selected);
     setChoice({
       source: next,
+      automatic: false,
       unavailable: choice.unavailable || (!!choice.source && !next),
       selection,
     });
@@ -498,11 +502,13 @@ function FactField({
           >
             {label}
           </ContentItemHeading>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {definition.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
-          </p>
+          {draft && (
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {definition.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
+            </p>
+          )}
         </div>
-        <SelectedFacts property={property} read={read} locale={locale} />
+        {(!!selected.length || draft) && <SelectedFacts property={property} read={read} locale={locale} />}
         {!draft ? (
           <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end md:col-start-2">
             {sourceUnavailable && (
@@ -510,19 +516,20 @@ function FactField({
                 {m.facts_source_unavailable({}, o)}
               </p>
             )}
-            {(!!selected.length || sourceUnavailable) && (
+            {!!selected.length && !choice.automatic && (
               <Field className="w-full min-w-0 sm:min-w-48 sm:flex-1">
                 <FieldLabel className="min-w-0 flex-wrap [overflow-wrap:anywhere]" htmlFor={sourceId}>
                   {m.facts_choose_value({}, o)}
                 </FieldLabel>
                 <Select
-                  disabled={busy || !canStage || !selected.length}
+                  disabled={busy || !canStage}
                   value={source === '' ? null : source}
                   onValueChange={(nextSelectValue) => {
                     if (!active()) return;
                     const next = nextSelectValue ?? '';
                     setChoice({
                       source: next,
+                      automatic: false,
                       selection,
                       unavailable: sourceUnavailable && !selected.some((statement) => statement.id === next),
                     });
@@ -1252,9 +1259,11 @@ function SubjectFactsLive({
                 {current.release.types[subject!.type]?.properties.some(
                   (id) => current.release.properties[id]?.datatype === 'document',
                 ) && <AuthoredFieldEntry id={subject!.id} title={label} locale={locale} />}
-                <a className={buttonVariants({ variant: 'ghost' })} href={href}>
-                  {m.candidate_view_public({}, o)}
-                </a>
+                {embedded && (
+                  <a className={buttonVariants({ variant: 'ghost' })} href={href}>
+                    {m.candidate_view_public({}, o)}
+                  </a>
+                )}
               </nav>
             </details>
           </div>
@@ -1360,13 +1369,9 @@ function SubjectFactsLive({
                       onStage={(source) => {
                         if (!lifetime.active()) return;
                         const draft = stageFact(current, property, source);
-                        if (draft)
-                          draftLabels.current.set(
-                            property,
-                            pageText(current.release.properties[property]!.labels, locale),
-                          );
-                        if (draft)
-                          setDrafts((previous) => (previous.length < factLimit ? [...previous, draft] : previous));
+                        if (!draft) return;
+                        draftLabels.current.set(property, pageText(current.release.properties[property]!.labels, locale));
+                        setDrafts((previous) => (previous.length < factLimit ? [...previous, draft] : previous));
                       }}
                     />
                   ))}
@@ -1399,7 +1404,9 @@ function SubjectFactsLive({
                   <ContentItemHeading level={2} className="text-lg font-semibold">
                     {m.facts_selection({ count: changed.length, limit: factLimit }, o)}
                   </ContentItemHeading>
-                  <p className="text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
+                  {changed.length > 0 && changedReview.status === 'closed' && (
+                    <p className="text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
+                  )}
                   {!!success && <p role="status">{m.facts_results({ count: success }, o)}</p>}
                   {busy && <p role="status">{m.correction_saving({}, o)}</p>}
                   <div className="flex min-w-0 flex-wrap gap-2">

@@ -78,6 +78,19 @@ Return here to check again after editing. **Reviewed this visit** is a reversibl
 only. It submits nothing. Rechecking clears the mark and prior links before loading. [Both lists](encyclopedia-tasks.tsx)
 discard removed rows, ignore late responses and clear on page departure or reader replacement.
 
+## Choosing a fact to correct
+
+A field with one selected statement on arrival opens that exact statement directly. Multiple selections
+retain their numbered evidence and require an explicit choice. When a refresh removes the chosen source,
+keep correction unavailable until the editor chooses its replacement, even after an intervening empty read.
+Adding another value remains a separate action for fields that allow it. Empty editable fields offer the
+action immediately. Once editing starts, the comparison distinguishes an absent baseline from an assertion
+that explicitly has no value.
+
+Book publication actions belong to the signed-in literary editor. Reading placements is optional and limited
+to the book’s partition. A known Realm destination can be checked independently. Only the prepared publication
+controls can confirm a change or retry an uncertain command.
+
 ## Catalogue reading and creation decisions
 
 Decision: Screen profile and episode continuation construct through the Semantic-owned reading application (`screen-reading-application.tsx`). Navigation descriptors in `screen-episode-reader/navigation.ts` are dependency-free values. Search installs the page-value, spoiler, href and visit-return port at `OverviewRoot` and `ScreenReadingBoundary`.

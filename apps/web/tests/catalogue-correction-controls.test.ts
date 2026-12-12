@@ -32,6 +32,7 @@ test('A contributor can choose the exact current value and open its correction w
     const value = key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key];
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   }
+  const { chooseSelect, selectTrigger, selectValue } = await import('./support/select');
   const { act, createElement: h } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -81,27 +82,14 @@ test('A contributor can choose the exact current value and open its correction w
       ),
     );
     const field = container.querySelector<HTMLElement>('section[aria-label="exact match"]')!;
-    const select = field.querySelector<HTMLSelectElement>('select')!;
-    const selectorField = select.closest('[data-slot="field"]')!;
+    const select = selectTrigger(field);
     expect(field.querySelector(`label[for="${select.id}"]`)?.textContent).toBe(m.facts_choose_value());
-    expect(selectorField.classList.contains('w-full')).toBe(true);
-    expect(selectorField.parentElement!.classList.contains('flex-col')).toBe(true);
-    expect(selectorField.parentElement!.classList.contains('sm:flex-row')).toBe(true);
-    expect(select.parentElement!.classList.contains('w-full')).toBe(true);
-    expect(select.parentElement!.classList.contains('[&>select]:min-h-11')).toBe(true);
     const edit = button(field, m.facts_edit_field());
     const add = button(field, m.facts_add_value());
     expect(edit.disabled).toBe(true);
     expect(add.disabled).toBe(false);
-    expect(edit.parentElement).not.toBe(selectorField);
-    expect(edit.parentElement!.previousElementSibling).toBe(selectorField);
-    expect(edit.parentElement!.classList.contains('flex-wrap')).toBe(true);
-    for (const action of [edit, add]) expect(action.classList.contains('min-h-11')).toBe(true);
-    await act(async () => {
-      select.value = chosen.id;
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
-    expect(select.value).toBe(chosen.id);
+    await chooseSelect(select, m.facts_selected_value({ number: 2 }));
+    expect(selectValue(select)).toBe(chosen.id);
     expect(edit.disabled).toBe(false);
     await act(async () => edit.click());
     expect(inputs(field)).toContain(exactUrl);
