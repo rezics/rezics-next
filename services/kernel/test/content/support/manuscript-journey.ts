@@ -253,12 +253,14 @@ function journey(system: NativeContentSystem, writer: ContentCredential) {
   return { system, authorId, id, request, get, post, checkReceipt, createBook };
 }
 
+export type ManuscriptJourney = ReturnType<typeof journey>;
+
 /**
  * Each case owns a migrated database clone and a real Auth host. Create all content and release
  * evidence through the mounted API. See manuscript-journey.md for the native fixture boundaries.
  */
 export async function withManuscriptJourney(
-  run: (fixture: ReturnType<typeof journey>) => Promise<void>,
+  run: (fixture: ManuscriptJourney) => Promise<void>,
   options: { manuscriptScopesOnly?: boolean } = {},
 ) {
   const databaseUrl = process.env.DATABASE_URL;
