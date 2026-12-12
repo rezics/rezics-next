@@ -90,7 +90,7 @@ test('the mounted control copies only the exact address and discards a retired c
   const { createRoot } = await import('react-dom/client');
   const { ValueExplanationPage } = await import('../src/features/catalogue/value-explanation-page');
   const { m } = await import('../src/paraglide/messages.js');
-  const fixture = valueExplanationFixture();
+  const fixture = valueExplanationFixture('recorded');
   const result = await readValueExplanation(fixture.client, fixture.address);
   if (result.kind !== 'ready' || !result.page.publicFactHref) throw new Error('Expected publicly disclosed fact');
   const host = window.document.createElement('main') as HTMLElement;
@@ -113,6 +113,10 @@ test('the mounted control copies only the exact address and discards a retired c
     await act(async () =>
       root.render(createElement(ValueExplanationPage, { result, locale: 'en', isCurrent: () => current })),
     );
+    const revision = host.querySelector<HTMLAnchorElement>('a[href$="/changes?revision=2"]')!;
+    expect(revision.getAttribute('href')).toBe(`${result.page.href}/changes?revision=2`);
+    expect(revision.getAttribute('referrerpolicy')).toBe('no-referrer');
+    expect(revision.hasAttribute('target')).toBe(false);
     const button = [...host.querySelectorAll('button')].find(
       (control) => control.textContent === m.value_copy_public_link({}, { locale: 'en' }),
     );
@@ -132,6 +136,11 @@ test('the mounted control copies only the exact address and discards a retired c
     });
     expect(writes).toHaveLength(2);
     current = false;
+    for (const type of ['click', 'auxclick', 'contextmenu']) {
+      const event = new window.MouseEvent(type, { bubbles: true, cancelable: true });
+      revision.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
     await act(async () => complete?.());
     expect(host.textContent).not.toContain(m.value_public_link_copied({}, { locale: 'en' }));
     await act(async () => button!.click());
@@ -140,6 +149,7 @@ test('the mounted control copies only the exact address and discards a retired c
       root.render(createElement(ValueExplanationPage, { result: { kind: 'missing' }, locale: 'en' })),
     );
     expect(host.textContent).not.toContain(m.value_copy_public_link({}, { locale: 'en' }));
+    expect(host.querySelector('a[href*="/changes?revision="]')).toBeNull();
   } finally {
     await act(async () => root.unmount());
     window.happyDOM.abort();
