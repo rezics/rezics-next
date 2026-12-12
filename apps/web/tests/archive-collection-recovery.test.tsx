@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, createElement, useState } from 'react';
@@ -1005,9 +1006,9 @@ test('an explicit current Type is sealed, retries its original confirmation afte
     expect(fake.calls.reviews[0]).toMatchObject({ body: { presentationKind: 'schema:Book' } });
     const sealed = view.host.querySelector('[data-recovery-presentation="sealed"]')!;
     expect(sealed.textContent).toContain('schema:Book');
-    const release = sealed.querySelector('details')!;
-    expect(release.open).toBe(false);
+    const release = await openResourceDetails(sealed as unknown as HTMLElement, m.library_archive_recovery_presentation_release());
     expect(release.textContent).toContain(choice.releaseDigest);
+    await closeResourceDetails(release);
     expect(sealed.textContent).toContain(m.library_archive_recovery_presentation_source_alternative());
     await click(view.host.querySelector('input[type=checkbox]')!);
     await click(button(view.host, m.library_archive_recovery_apply_action()));

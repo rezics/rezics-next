@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { act, createElement, type ComponentProps } from 'react';
@@ -242,7 +243,9 @@ test('a geographic rule without property filters preserves exact criteria and of
   try {
     await ui.click(m.saved_filter_review_open());
     expect(ui.host.textContent).toContain(m.search_input_field_geo());
-    expect(ui.host.querySelector('pre')?.textContent).toContain(subjectId);
+    const details = await openResourceDetails(ui.host as unknown as HTMLElement, m.saved_filter_review_exact());
+    expect(details.querySelector('pre')?.textContent).toContain(subjectId);
+    await closeResourceDetails(details);
     expect(ui.host.textContent).not.toContain(m.saved_filter_review_operands());
     expect(ui.host.textContent).not.toContain(m.saved_filter_review_value_labels());
   } finally {

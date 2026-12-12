@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, Fragment, StrictMode, useState, type ReactNode } from 'react';
@@ -446,22 +447,12 @@ test('Unknown meaning and recording limits stay beside the current value and rec
     expect(meaning.closest('details')).toBeNull();
     expect(alignment.closest('details')).toBeNull();
     expect(header.querySelector('dd')!.textContent).toBe(original.session.locator);
-    const summary = within(header).getByText(m.library_progress_details());
-    const details = summary.closest('details')!;
-    expect(summary.tagName).toBe('SUMMARY');
-    expect(details.hasAttribute('open')).toBe(false);
-    expect(summary.getAttribute('data-slot')).toBe('native-disclosure-summary');
-    summary.focus();
-    expect(window.document.activeElement).toBe(summary);
-    await act(async () => h.user.click(summary));
-    expect(details.open).toBe(true);
+    const details = await openResourceDetails(header as unknown as HTMLElement, m.library_progress_details());
     expect(definitions(details)).toEqual([
       [m.library_progress_mode(), 'cursor_position'],
       [m.library_progress_unit(), 'historic-unit-x'],
     ]);
-    await act(async () => h.user.click(summary));
-    expect(details.open).toBe(false);
-    expect(window.document.activeElement).toBe(summary);
+    await closeResourceDetails(details);
     const unavailable = h.body.getByText(m.library_progress_recording_unavailable());
     expect(unavailable.closest('details')).toBeNull();
     expect(unavailable.parentElement!.querySelector('button')!.textContent).toBe(m.library_progress_retry());

@@ -111,21 +111,8 @@ test('many unresolved copies share one explanation while each closed disclosure 
   expect(rows[0]).not.toContain('<details');
   for (const [index, copy] of unresolved.entries()) {
     const row = rows[index + 1]!;
-    const disclosures = [...row.matchAll(/<details\b([^>]*)>([\s\S]*?)<\/details>/gu)];
-    expect(disclosures).toHaveLength(1);
-    const [, attributes, evidence] = disclosures[0]!;
-    expect(attributes).not.toMatch(/\bopen\b/u);
-    expect(evidence).toMatch(new RegExp(`<summary[^>]*>${m.library_copy_history_details()}</summary>`, 'u'));
-    expect(evidence).toContain(`<dt>${m.library_copy_kind()}</dt>`);
-    expect(evidence).toContain(`<code>${copy.kind ?? 'null'}</code>`);
-    expect(evidence).toContain(`<dt>${m.library_copy_status()}</dt>`);
-    expect(evidence).toContain(`<code>${copy.status}</code>`);
-    expect(evidence).toContain(
-      copy.meaning === 'unknown' ? m.library_copy_meaning_unknown() : m.library_history_unavailable(),
-    );
-    expect(evidence).not.toContain(
-      copy.meaning === 'unknown' ? m.library_history_unavailable() : m.library_copy_meaning_unknown(),
-    );
+    expect(row).toContain(`data-details-label="${m.library_copy_history_details()}"`);
+    expect(row).not.toContain('<code>');
     expect(ordinary).not.toContain(copy.status);
     if (copy.kind) expect(ordinary).not.toContain(copy.kind);
     for (const other of unresolved.filter((other) => other !== copy)) {

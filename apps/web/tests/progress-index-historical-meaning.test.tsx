@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, type ReactNode } from 'react';
@@ -140,7 +141,7 @@ async function mount(sessions: Session[], locale: 'en' | 'de' = 'en', authority?
   };
 }
 
-test('Missing historical unit meaning is readable before exact, labelled native details without inferred ratios', async () => {
+test('Missing historical unit meaning is readable before exact, labelled details without inferred ratios', async () => {
   const sessions = [
     session(4),
     session(2, { amount: '0', unit: '' }),
@@ -170,23 +171,17 @@ test('Missing historical unit meaning is readable before exact, labelled native 
       '0',
     ]);
     for (const [index, row] of rows.entries()) {
-      const details = row.querySelector('details')!;
-      expect(details.open).toBe(false);
-      expect(details.previousElementSibling?.textContent?.trim()).toBe(
-        m.library_progress_index_reader_history_unavailable(),
-      );
-      expect(details.querySelector('summary')?.textContent).toBe(m.library_progress_details());
+      expect(row.textContent).toContain(m.library_progress_index_reader_history_unavailable());
+      const details = await openResourceDetails(row as unknown as HTMLElement, m.library_progress_details());
       expect(details.querySelector('dt')?.textContent).toBe(
         `${m.library_progress_mode()} / ${m.library_progress_unit()}`,
       );
       expect(details.querySelector('code')?.textContent).toBe(`${sessions[index]!.mode} / ${sessions[index]!.unit}`);
       expect(details.textContent).toContain(m.library_progress_unit_unspecified());
+      await closeResourceDetails(details);
       expect(row.querySelector('[role="progressbar"]')).toBeNull();
       expect(row.textContent).not.toMatch(/%|1\s*[-–]\s*2/);
     }
-    const summary = rows[0]!.querySelector('summary')!;
-    summary.focus();
-    expect(document.activeElement).toBe(summary);
     expect(sessions).toEqual(original);
     expect(request).not.toHaveBeenCalled();
   } finally {
@@ -200,9 +195,9 @@ test('Known unit labels, accepted totals and explicit progress semantics stay un
   try {
     expect(h.host.textContent).toContain('3 / 12 chapters');
     expect(h.host.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('25');
-    const details = h.host.querySelector('ol > li details')!;
-    expect(details.open).toBe(false);
+    const details = await openResourceDetails(h.host as unknown as HTMLElement, m.library_progress_details());
     expect(details.querySelector('code')?.textContent).toBe(`${saved.mode} / ${saved.unit}`);
+    await closeResourceDetails(details);
     expect(h.host.textContent).not.toContain(m.library_progress_index_reader_history_unavailable());
     expect(request).not.toHaveBeenCalled();
   } finally {

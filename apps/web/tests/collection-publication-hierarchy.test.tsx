@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -75,7 +76,7 @@ async function mount(locale: 'en' | 'de' = 'en') {
 }
 
 for (const locale of ['en', 'de'] as const) {
-  test(`Publication selection and visible consequences precede optional native details with ${locale === 'en' ? 'normal' : 'phone-length'} copy`, async () => {
+  test(`Publication selection and visible consequences precede optional details with ${locale === 'en' ? 'normal' : 'phone-length'} copy`, async () => {
     const h = await mount(locale);
     try {
       const title =
@@ -129,19 +130,13 @@ for (const locale of ['en', 'de'] as const) {
           expect(consequence.closest('details')).toBeNull();
         }
       }
-      const details = host.querySelector<HTMLDetailsElement>('details')!;
-      expect(details.open).toBe(false);
-      expect(group.compareDocumentPosition(details) & 4).toBeTruthy();
-      const summary = details.querySelector('summary')!;
-      expect(summary.textContent).toBe(m.library_publication_details());
+      const control = host.querySelector('[data-slot="resource-details"]')!;
+      expect(group.compareDocumentPosition(control) & 4).toBeTruthy();
+      const details = await openResourceDetails(host as unknown as HTMLElement, m.library_publication_details());
       expect(details.textContent).toContain(m.library_publication_description());
       expect(details.textContent).toContain(m.library_publication_canonical());
       expect(group.textContent).not.toContain(m.library_publication_canonical());
-      // The browser supplies keyboard disclosure semantics for this summary/details pair.
-      expect(summary.parentElement).toBe(details);
-      expect(summary.getAttribute('role')).toBeNull();
-      await h.click(summary);
-      expect(details.open).toBe(true);
+      await closeResourceDetails(details);
       expect(h.selection()[0]!.checked).toBe(true);
       expect(h.calls).toHaveLength(0);
     } finally {

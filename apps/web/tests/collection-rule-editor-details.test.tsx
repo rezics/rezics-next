@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { selectValue, selectOptions } from './support/select';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
@@ -179,42 +180,26 @@ test('available choices use supplied localized names, with exact saved and field
         // This is an honest numbered description, not a title inferred from the ID.
         expect(ui.select(m.library_rule_profile()).textContent).toBe(m.library_rule_profile_option({ number: 1 }));
         expect(ui.host.textContent).toContain(m.library_rule_profile_help());
-        for (const raw of [
-          'profile.books',
-          'states.books.v2',
-          'state.reading',
-          '00000000-0000-4000-8000-000000000001',
-          ready().rule.releaseDigest,
-          ready().rule.sourceGeneration,
-        ]) {
-          const code = [...ui.host.querySelectorAll('details code')].find(
-            (node) =>
-              node.textContent === raw &&
-              node
-                .closest('details')
-                ?.querySelector('summary')
-                ?.textContent?.startsWith(m.catalogue_technical_details()),
-          );
-          expect(code).toBeDefined();
-          const details = code!.closest('details')!;
-          expect(details.open).toBe(false);
-          expect(details.querySelector('summary')!.textContent).toContain(m.catalogue_technical_details());
-          expect(code!.textContent).toBe(raw);
+        const technical = (name: string) => `${m.catalogue_technical_details()} · ${name}`;
+        for (const [field, references] of [
+          [m.library_rule_profile(), ['profile.books']],
+          [m.library_rule_state(), ['states.books.v2', 'state.reading']],
+          [m.library_rule_label(), ['00000000-0000-4000-8000-000000000001']],
+          [m.library_rule_details(), [ready().rule.releaseDigest, ready().rule.sourceGeneration]],
+        ] as const) {
+          const dialog = await openResourceDetails(ui.host as unknown as HTMLElement, technical(field));
+          const codes = [...dialog.querySelectorAll('code')].map((code) => code.textContent);
+          for (const raw of references) expect(codes).toContain(raw);
+          await closeResourceDetails(dialog);
         }
         const select = ui.select(m.library_rule_state());
-        const details = [...ui.host.querySelectorAll('details')].find(
+        const control = [...ui.host.querySelectorAll('[data-slot="resource-details"]')].find(
           (node) => node.id === select.getAttribute('aria-details'),
         );
-        expect(details?.textContent).toContain('states.books.v2');
-        await act(async () => {
-          details!.open = true;
-        });
-        expect(details!.open).toBe(true);
+        expect(control?.getAttribute('data-details-label')).toBe(technical(m.library_rule_state()));
         expect(ui.host.textContent).not.toContain(m.library_rule_state_set_unavailable());
-        const savedDetails = [...ui.host.querySelectorAll('details')].find(
-          (node) =>
-            node.querySelector('summary')?.textContent ===
-            `${m.catalogue_technical_details()} · ${m.library_rule_details()}`,
+        const savedDetails = [...ui.host.querySelectorAll('[data-slot="resource-details"]')].find(
+          (node) => node.getAttribute('data-details-label') === technical(m.library_rule_details()),
         )!;
         expect(ui.host.querySelector('button[type="submit"]')!.compareDocumentPosition(savedDetails) & 4).toBe(4);
       } finally {
@@ -317,7 +302,12 @@ test('a mismatched state set retains distinct unknown states and exact identifie
         (option) => option.getAttribute('aria-selected') === 'true',
       ),
     ).toHaveLength(0);
-    expect(ui.host.textContent).toContain('states.books.v1');
+    const state = await openResourceDetails(
+      ui.host as unknown as HTMLElement,
+      `${m.catalogue_technical_details()} · ${m.library_rule_state()}`,
+    );
+    expect(state.textContent).toContain('states.books.v1');
+    await closeResourceDetails(state);
     expect(ui.select(m.library_rule_state()).textContent).not.toContain(stateLabels[getLocale()]);
   } finally {
     await ui.close();

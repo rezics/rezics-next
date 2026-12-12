@@ -287,8 +287,13 @@ test(
       ]) {
         await page.getByRole('button', { name: `Inspect ${title}`, exact: true }).click();
         const inspection = page.getByRole('dialog');
-        await inspection.getByText('References and follow details', { exact: true }).click();
-        expect(await inspection.innerText()).toContain(reason);
+        const name = 'References and follow details';
+        await inspection.locator('button[data-slot="content-action-trigger"]').click();
+        await page.getByText(name, { exact: true }).click();
+        const details = page.getByRole('dialog', { name });
+        expect(await details.innerText()).toContain(reason);
+        await page.keyboard.press('Escape');
+        await details.waitFor({ state: 'hidden' });
         await inspection.getByRole('button', { name: 'Close inspection' }).click();
       }
       await page.getByRole('button', { name: 'More actions for Followed subject' }).click();

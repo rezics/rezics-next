@@ -4,6 +4,7 @@ import {
   article,
   chooseEdition,
   calls,
+  copyHistory,
   copyLoans,
   copies,
   edition,
@@ -171,7 +172,7 @@ test(
       expect(await created.innerText()).toContain('Feb 2, 2030');
       expect(await created.innerText()).toContain('Feb 20, 2030');
       expect(await created.innerText()).not.toContain(newSubject);
-      expect(await created.locator('details code').allTextContents()).toEqual(['physical', 'disposed']);
+      expect(await copyHistory(created)).toEqual(['physical', 'disposed']);
       expect(await created.innerText()).toContain('Shelf');
       expect(await created.innerText()).toContain('Second shelf');
 
@@ -339,7 +340,7 @@ test(
       const edited = article(page, 'Loan');
       await edited.waitFor({ timeout: 15_000 });
       expect(requests).toHaveLength(1);
-      expect(await edited.locator('details code').allTextContents()).toEqual(['physical', 'disposed']);
+      expect(await copyHistory(edited)).toEqual(['physical', 'disposed']);
       expect(await edited.innerText()).toContain('Friend');
       expect(await edited.innerText()).toContain('Loan');
       await edited.getByRole('button', { name: 'More actions' }).click();
@@ -353,7 +354,7 @@ test(
       expect(await editedDialog.getByLabel('Note').inputValue()).toBe('Loan');
       await editedDialog.getByRole('button', { name: 'Cancel' }).click();
       const spareArticle = article(page, 'Spare copy');
-      expect(await spareArticle.locator('details code').allTextContents()).toEqual(['physical', 'owned']);
+      expect(await copyHistory(spareArticle)).toEqual(['physical', 'owned']);
       expect(await spareArticle.innerText()).toContain('Box');
       expect(await spareArticle.innerText()).toContain('Spare copy');
       const patches = calls.filter((call) => call.method === 'PATCH');

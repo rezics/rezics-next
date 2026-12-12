@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, describe, expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -230,19 +231,17 @@ describe('Copy items retain exact edition identity historical disclosure and ind
     });
     try {
       const rows = h.rows();
-      const details = rows[0]!.querySelector('details')!;
-      const summary = details.querySelector('summary')!;
-      expect(summary.textContent).toBe(m.library_copy_history_details());
-      expect(details.open).toBe(false);
-      await h.click(summary);
-      expect(details.open).toBe(true);
+      const details = await openResourceDetails(rows[0]! as unknown as HTMLElement, m.library_copy_history_details());
       expect(details.textContent).toContain(m.library_copy_meaning_unknown());
       expect([...details.querySelectorAll('code')].map((code) => code.textContent)).toEqual([first.kind, first.status]);
-      expect(rows[1]!.querySelector('details')?.textContent).toContain(m.library_history_unavailable());
-      expect([...rows[1]!.querySelectorAll('details code')].map((code) => code.textContent)).toEqual([
+      await closeResourceDetails(details);
+      const other = await openResourceDetails(rows[1]! as unknown as HTMLElement, m.library_copy_history_details());
+      expect(other.textContent).toContain(m.library_history_unavailable());
+      expect([...other.querySelectorAll('code')].map((code) => code.textContent)).toEqual([
         'null',
         second.status,
       ]);
+      await closeResourceDetails(other);
       expect(h.readDetail).not.toHaveBeenCalled();
       const trigger = within(rows[1]! as unknown as HTMLElement).getByRole('button', {
         name: m.library_copy_more_actions(),
@@ -255,8 +254,6 @@ describe('Copy items retain exact edition identity historical disclosure and ind
       const form = h.body.getByRole('form', { name: m.library_copy_edit() });
       expect(form.getAttribute('data-idempotency-key')).toBe(second.idempotencyKey);
       expect(form.textContent).toContain(second.statusLabel);
-      expect(details.open).toBe(true);
-      expect(rows[1]!.querySelector('details')?.open).toBe(false);
       expect(anchorClicks).toEqual([]);
       expect(window.location.pathname).toBe('/en/library/copies');
       expect(unexpectedIO).not.toHaveBeenCalled();

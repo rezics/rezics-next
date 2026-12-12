@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import type { NativeCopyPresentation } from '../src/library/copies-server';
 import type { LoanPage } from '@rezics/client';
-import { chromium, type Browser, type Page, type Request as BrowserRequest } from 'playwright';
+import { chromium, type Browser, type Locator, type Page, type Request as BrowserRequest } from 'playwright';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import { startDevServer } from './support/dev-server.ts';
 
@@ -601,6 +601,19 @@ export function observe(page: Page) {
   });
   return requests;
 }
+export async function copyHistory(row: Locator) {
+  const page = row.page();
+  const name = 'Stored kind and status';
+  await row.locator('button[data-slot="content-action-trigger"]').click();
+  await page.getByText(name, { exact: true }).click();
+  const dialog = page.getByRole('dialog', { name, exact: true });
+  await dialog.waitFor({ state: 'visible' });
+  const values = await dialog.locator('code').allTextContents();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  return values;
+}
+
 export const article = (page: Page, text: string) =>
   page.locator('main [data-slot="list-row"]').filter({ hasText: text });
 export const lists = () => calls.filter((call) => call.method === 'GET' && call.path === '/v1/copies');

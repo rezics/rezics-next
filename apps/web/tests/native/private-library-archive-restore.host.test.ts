@@ -1406,8 +1406,11 @@ async function restoreOwnerLibrary() {
     state: 'visible',
     timeout: 60_000,
   });
-  await labelResult.getByText(await message('en', 'library_archive_entry_evidence'), { exact: true }).click();
-  const labelEvidence = labelResult.locator('pre');
+  const evidenceName = await message('en', 'library_archive_entry_evidence');
+  await labelResult.locator('button[data-slot="content-action-trigger"]').click();
+  await page.getByText(evidenceName, { exact: true }).click();
+  const evidence = page.getByRole('dialog', { name: evidenceName });
+  const labelEvidence = evidence.locator('pre');
   const labelMapping = JSON.parse((await labelEvidence.textContent()) ?? 'null') as {
     ordinal?: unknown;
     section?: unknown;
@@ -1449,15 +1452,20 @@ async function restoreOwnerLibrary() {
   }
   expect(restoredLabelId).not.toBe(prepared.labelId);
 
+  await page.keyboard.press('Escape');
+  await evidence.waitFor({ state: 'hidden' });
   await readCurrent.click();
   const currentLabel = results.locator('section').filter({
     has: page.getByRole('heading', { name: await message('en', 'library_archive_entry_current'), exact: true }),
   });
   await currentLabel.getByText(prepared.labelName, { exact: true }).waitFor({ state: 'visible' });
-  await currentLabel.getByText(await message('en', 'library_archive_entry_evidence'), { exact: true }).click();
-  const displayed = JSON.parse((await currentLabel.locator('pre').textContent()) ?? 'null') as {
+  await currentLabel.locator('button[data-slot="content-action-trigger"]').click();
+  await page.getByText(evidenceName, { exact: true }).click();
+  const displayed = JSON.parse((await evidence.locator('pre').textContent()) ?? 'null') as {
     label?: { id?: unknown; name?: unknown; revision?: unknown };
   } | null;
+  await page.keyboard.press('Escape');
+  await evidence.waitFor({ state: 'hidden' });
   const { labels: currentLabels, next } = await readOwnerLabelPage(prepared.labelName);
   const pointResponse = await stack.kernel(
     `/v1/libraryLabelAssignments?${new URLSearchParams({ labelId: restoredLabelId, view: 'FULL', limit: '1' })}`,

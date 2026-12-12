@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
@@ -427,21 +428,17 @@ test('Unknown-unit disclosure keeps exact scalar, literal cursor and completed-c
       expect.stringContaining('2'),
     ]);
     for (const [index, row] of rows.entries()) {
-      const details = row.querySelector('details')!;
-      expect(details.hasAttribute('open')).toBe(false);
-      expect(row.querySelector('summary')?.textContent).toBe(m.library_progress_details());
+      const details = await openResourceDetails(row as unknown as HTMLElement, m.library_progress_details());
       expect(details.querySelector('dt')?.textContent).toBe(
         `${m.library_progress_mode()} / ${m.library_progress_unit()}`,
       );
       expect(details.querySelector('code')?.textContent).toBe(`${sessions[index]!.mode} / ${sessions[index]!.unit}`);
-      expect(row.textContent).toContain(m.library_progress_unit_unspecified());
-      expect(row.querySelector('code')?.closest('details')).toBe(details);
+      expect(details.textContent).toContain(m.library_progress_unit_unspecified());
+      await closeResourceDetails(details);
       expect(row.textContent).toContain(m.library_progress_state_active());
     }
     expect(h.view.queryByRole('progressbar')).toBeNull();
     expect(h.host.textContent).not.toMatch(/1\s*[-–]\s*2|\d%/);
-    await h.click(rows[0]!.querySelector('summary')!);
-    expect(rows[0]!.querySelector('details')!.open).toBe(true);
     expect(h.router.state.location.pathname).toBe('/library/progress');
     expect(reads).toHaveLength(0);
     expect(writes).toHaveLength(0);

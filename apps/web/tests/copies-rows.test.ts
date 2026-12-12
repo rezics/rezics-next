@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { article, calls, copies, edition, open, reset } from './library-copies.browser';
+import { article, calls, copyHistory, copies, edition, open, reset } from './library-copies.browser';
 
 const timeout = 300_000;
 
@@ -15,8 +15,7 @@ test(
       expect(await page.locator('main [data-slot="list-row"]').count()).toBe(2);
       const details = await row.innerText();
       for (const fact of ['Jan 1, 2030', 'Study', 'Bookshop']) expect(details).toContain(fact);
-      await row.getByText('Stored kind and status').click();
-      expect(await row.locator('details code').allInnerTexts()).toEqual(['physical', 'owned']);
+      expect(await copyHistory(row)).toEqual(['physical', 'owned']);
 
       const metadata = row.locator('[data-content-item-slot="metadata"]');
       const text = await metadata.boundingBox();

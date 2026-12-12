@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, describe, expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -247,10 +248,8 @@ describe('Private copy text stays exact and readable without opening mutation UI
     try {
       for (const [index, row] of h.rows().entries()) {
         const ui = within(row as unknown as HTMLElement);
-        const history = row.querySelector('details')!;
         await h.click(reader(row, m.library_copy_note()).control);
-        expect(history.open).toBe(false);
-        await h.click(history.querySelector('summary')!);
+        const history = await openResourceDetails(row as unknown as HTMLElement, m.library_copy_history_details());
         expect([...history.querySelectorAll('code')].map((value) => value.textContent)).toEqual([
           items[index]!.kind ?? 'null',
           items[index]!.status,
@@ -258,6 +257,7 @@ describe('Private copy text stays exact and readable without opening mutation UI
         expect(history.textContent).toContain(
           index === 0 ? m.library_copy_meaning_unknown() : m.library_history_unavailable(),
         );
+        await closeResourceDetails(history);
         if (index === 0) {
           expect(ui.getByRole('heading', { name: m.library_subject_unavailable() })).toBeDefined();
           expect(row.querySelector('[data-slot="list-row-link"]')).toBeNull();

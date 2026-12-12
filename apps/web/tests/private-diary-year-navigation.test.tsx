@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { createKernelClient } from '@rezics/client';
@@ -580,7 +581,10 @@ test('received occurrences keep repeated identity, supplied labels, date precisi
   const h = await mount(address);
   try {
     await h.show(value);
-    const items = [...h.host.querySelectorAll('li')].filter((item) => item.querySelector('details'));
+    const items = [...h.host.querySelectorAll('ol > li')].filter((item) =>
+      item.querySelector('[data-slot="resource-details"]'),
+    );
+    let facts = '';
     expect(items).toHaveLength(3);
     expect(h.host.textContent).toContain('Repeated title');
     expect(h.host.textContent).toContain('Supplied version');
@@ -588,28 +592,24 @@ test('received occurrences keep repeated identity, supplied labels, date precisi
     expect(h.host.textContent).toContain('2020-02');
     expect(h.host.textContent).toContain(m.library_diary_reported_not_reported());
     expect(h.host.textContent).toContain(m.library_diary_reported_unavailable());
-    expect(h.host.textContent).toContain(m.library_diary_assessment_value({ value: '0' }));
-    expect(h.host.textContent).toContain(m.library_diary_assessment_cleared());
-    expect(h.host.textContent).toContain(m.library_occurrence_assessment_unavailable());
-    expect(h.host.textContent).toContain(m.library_diary_version_not_attached());
-    expect(h.host.textContent).toContain(m.library_diary_version_unavailable());
-    expect(h.host.textContent).toContain('received-page-revision');
-    expect(h.host.textContent).toContain(m.library_diary_occurrence_revision());
-    expect(h.host.textContent).toContain('2025-03-04T05:06:07.123456Z');
 
     for (const [index, id] of [firstId, secondId, thirdId].entries()) {
       const item = items[index]!;
-      const details = item.querySelector('details')!;
-      const summary = details.querySelector('summary')!;
-      expect(summary.textContent).toBe(m.library_diary_review_details());
-      summary.click();
-      expect(details.open).toBe(true);
-      summary.click();
-      expect(details.open).toBe(false);
+      const details = await openResourceDetails(item as unknown as HTMLElement, m.library_diary_review_details());
+      facts += details.textContent;
+      await closeResourceDetails(details);
       const editor = item.querySelector<HTMLAnchorElement>('[id="diary-occurrence-' + id + '"]')!;
       expect(new URL(editor.href).pathname).toBe('/library/progress/' + id);
       expect(historyReturn(new URL(editor.href).searchParams.get('history'))).toMatchObject({ cursor: address.cursor });
     }
+    expect(facts).toContain(m.library_diary_assessment_value({ value: '0' }));
+    expect(facts).toContain(m.library_diary_assessment_cleared());
+    expect(facts).toContain(m.library_occurrence_assessment_unavailable());
+    expect(facts).toContain(m.library_diary_version_not_attached());
+    expect(h.host.textContent + facts).toContain(m.library_diary_version_unavailable());
+    expect(facts).toContain('received-page-revision');
+    expect(facts).toContain(m.library_diary_occurrence_revision());
+    expect(facts).toContain('2025-03-04T05:06:07.123456Z');
     expect(window.location.pathname).toBe('/library/history');
     expect(requestCount).toBe(0);
   } finally {
@@ -721,9 +721,9 @@ test('bucket return restores exact frontier/focus and rejects old bucket or chan
         expect(h.host.textContent).not.toContain(m.ctxw_denied());
         expect(h.host.textContent).not.toContain(m.platform_closed_message());
         await h.show({ ...value, address: returned });
-        expect(h.host.querySelector<HTMLDetailsElement>('li details')?.open).toBe(false);
+        expect(document.querySelector('[role="dialog"]')).toBeNull();
       }
-      h.host.querySelector<HTMLDetailsElement>('li details')!.open = true;
+      await openResourceDetails(h.host, m.library_diary_review_details());
       const receivedPage = value.diary.kind === 'ready' ? value.diary.page : undefined;
       await h.navigate({ year: 2020, month: 'unallocated' });
       await h.show({
@@ -734,16 +734,16 @@ test('bucket return restores exact frontier/focus and rejects old bucket or chan
       expect(h.host.querySelector<HTMLDetailsElement>('li details')).toBeNull();
       await h.navigate(returned);
       await h.show({ ...value, address: returned });
-      expect(h.host.querySelector<HTMLDetailsElement>('li details')?.open).toBe(false);
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
 
-      h.host.querySelector<HTMLDetailsElement>('li details')!.open = true;
+      await openResourceDetails(h.host, m.library_diary_review_details());
       await h.show({
         ...value,
         address: returned,
         diary: receivedPage ? { kind: 'ready', page: { ...receivedPage } } : value.diary,
       });
-      expect(h.host.querySelector<HTMLDetailsElement>('li details')?.open).toBe(false);
-      h.host.querySelector<HTMLDetailsElement>('li details')!.open = true;
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      await openResourceDetails(h.host, m.library_diary_review_details());
       await h.show({
         ...value,
         address: returned,
@@ -1058,24 +1058,24 @@ test('history groups supplied occurrences by recorded day and distinguishes spar
       '2026-11-13T08:00:00Z',
     ]);
     expect(choices.map((choice) => choice.querySelector('bdi')?.textContent)).toEqual(['夜の記録', '夜の記録']);
-    choices[1]!.click();
-    const reviews = h.host.querySelectorAll<HTMLDetailsElement>('ol > li details');
-    expect([...reviews].map((review) => review.open)).toEqual([false, true, false]);
+    const { within } = await import('@testing-library/dom');
+    const body = within(document.body);
+    await act(async () => choices[1]!.click());
+    const review = await body.findByRole('dialog', { name: m.library_diary_review_details() });
     expect(chooser.open).toBe(false);
-    expect(document.activeElement).toBe(reviews[1]!.querySelector('summary'));
-    expect(reviews[1]!.textContent).toContain('00000000-0000-4000-8000-000000000012');
-    reviews[1]!.querySelector('button')!.click();
+    expect(review.textContent).toContain('00000000-0000-4000-8000-000000000012');
+    const back = within(review).getByRole('button', { name: m.rwdiaryspot_back({ date: chooser.closest('section')!.getAttribute('aria-label')! }) });
+    await act(async () => back.click());
     expect(chooser.open).toBe(true);
     expect(document.activeElement).toBe(choices[1]!);
-    expect(reviews[1]!.open).toBe(false);
 
     sessionRead = false;
     await h.show(value);
     expect(h.host.querySelector('ol a')).toBeNull();
-    choices[0]!.click();
-    expect(reviews[0]!.open).toBe(true);
-    expect(reviews[0]!.textContent).toContain(row.recordedStartedAt);
-    expect(reviews[0]!.closest('li')?.querySelector('dl')?.textContent).toContain(
+    await act(async () => choices[0]!.click());
+    const earlier = await body.findByRole('dialog', { name: m.library_diary_review_details() });
+    expect(earlier.textContent).toContain(row.recordedStartedAt);
+    expect(h.host.querySelector('ol > li dl')?.textContent).toContain(
       m.library_diary_reported_not_reported(),
     );
     const page = value.diary.kind === 'ready' ? value.diary.page : null;

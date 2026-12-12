@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { act } from 'react';
@@ -243,7 +244,7 @@ test('mounted owner reads native progress, sets and clears a target, and reads b
     });
     expect(native.calls[0]!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
     expect(native.order).toEqual(['read:2026', 'write:12', 'read:2026']);
-    expect(page.container.textContent).toContain(m.library_yearly_goal_target_revision({ revision: '1' }));
+    expect(await targetDetails(page.container)).toContain(m.library_yearly_goal_target_revision({ revision: '1' }));
 
     await click(page.container, m.library_yearly_goal_clear());
     expect(window.document.activeElement?.textContent).toBe(m.library_yearly_goal_clear());
@@ -256,7 +257,7 @@ test('mounted owner reads native progress, sets and clears a target, and reads b
     expect(native.order).toEqual(['read:2026', 'write:12', 'read:2026', 'write:null', 'read:2026']);
     expect(page.container.textContent).toContain(m.library_yearly_goal_target_none());
     expect(page.container.querySelector('[data-slot="progress-row"]')).toBeNull();
-    expect(page.container.textContent).toContain(m.library_yearly_goal_target_revision({ revision: '2' }));
+    expect(await targetDetails(page.container)).toContain(m.library_yearly_goal_target_revision({ revision: '2' }));
   } finally {
     await page.dispose();
   }
@@ -286,7 +287,7 @@ test('an unset goal remains editable when native summary progress is unavailable
     expect(page.container.querySelector('input#yearly-goal-target-value')).not.toBeNull();
     await setTargetInput(page.container, '12');
     await submitTarget(page.container);
-    expect(page.container.textContent).toContain(m.library_yearly_goal_target_revision({ revision: '1' }));
+    expect(await targetDetails(page.container)).toContain(m.library_yearly_goal_target_revision({ revision: '1' }));
     expect(page.container.textContent).toContain(m.library_yearly_goal_saved());
     expect(page.container.querySelector('[data-slot="progress-row"]')).toBeNull();
     expect(page.container.textContent).toContain(m.library_diary_year_unavailable());
@@ -323,8 +324,8 @@ test('uncertain delivery retries the exact native command and resolves its recei
     expect(commands).toHaveLength(2);
     expect(commands[1]).toEqual(commands[0]);
     expect(native.order).toEqual(['read:2026', 'write:5', 'write:5', 'read:2026']);
-    expect(page.container.textContent).toContain(m.library_yearly_goal_target_revision({ revision: '1' }));
     expect(window.document.activeElement?.textContent).toBe('5');
+    expect(await targetDetails(page.container)).toContain(m.library_yearly_goal_target_revision({ revision: '1' }));
   } finally {
     await page.dispose();
   }
@@ -363,7 +364,7 @@ test('a stale revision keeps the proposal until explicit refresh and review agai
     await click(page.container, m.library_yearly_goal_refresh());
     expect(page.container.querySelector<HTMLInputElement>('#yearly-goal-target-value')?.value).toBe('9');
     expect(page.container.textContent).toContain(m.library_yearly_goal_review());
-    expect(page.container.textContent).toContain(m.library_yearly_goal_target_revision({ revision: '7' }));
+    expect(await targetDetails(page.container)).toContain(m.library_yearly_goal_target_revision({ revision: '7' }));
     const refresh = [...page.container.querySelectorAll('button')].filter(
       (button) => button.textContent === m.library_yearly_goal_refresh(),
     );
@@ -372,8 +373,8 @@ test('a stale revision keeps the proposal until explicit refresh and review agai
     await submitTarget(page.container);
     expect(commands[1]).toMatchObject({ target: 9, expectedRevision: '7' });
     expect(commands[1]!.idempotencyKey).not.toBe(commands[0]!.idempotencyKey);
-    expect(page.container.textContent).toContain(m.library_yearly_goal_target_revision({ revision: '8' }));
     expect(window.document.activeElement?.textContent).toBe('9');
+    expect(await targetDetails(page.container)).toContain(m.library_yearly_goal_target_revision({ revision: '8' }));
   } finally {
     await page.dispose();
   }
@@ -411,8 +412,8 @@ test('a delayed save does not reclaim focus after the reader moves to another co
     });
     expect(reads).toBe(2);
     expect(commands).toHaveLength(1);
-    expect(page.container.textContent).toContain(m.library_yearly_goal_target_revision({ revision: '1' }));
     expect(window.document.activeElement).toBe(elsewhere);
+    expect(await targetDetails(page.container)).toContain(m.library_yearly_goal_target_revision({ revision: '1' }));
   } finally {
     await page.dispose();
   }
@@ -445,8 +446,8 @@ test('year and viewer replacement retire late callbacks and the prior private ta
       await first.promise;
     });
     expect(page.container.textContent).toContain('2027');
-    expect(page.container.textContent).toContain(m.library_yearly_goal_target_revision({ revision: '2' }));
-    expect(page.container.textContent).not.toContain(m.library_yearly_goal_target_revision({ revision: '5' }));
+    expect(await targetDetails(page.container)).toContain(m.library_yearly_goal_target_revision({ revision: '2' }));
+    expect(await targetDetails(page.container)).not.toContain(m.library_yearly_goal_target_revision({ revision: '5' }));
     expect(page.container.textContent).not.toContain('99');
   } finally {
     await page.dispose();
@@ -516,7 +517,7 @@ test('acknowledgement survives failed readback; explicit refresh never resends t
     expect(page.container.textContent).not.toContain(m.library_yearly_goal_uncertain());
     expect(native.calls).toHaveLength(1);
     await click(page.container, m.library_yearly_goal_refresh());
-    expect(page.container.textContent).toContain(m.library_yearly_goal_target_revision({ revision: '1' }));
+    expect(await targetDetails(page.container)).toContain(m.library_yearly_goal_target_revision({ revision: '1' }));
     expect(page.container.textContent).toContain(m.library_yearly_goal_saved());
     expect(native.calls).toHaveLength(1);
   } finally {
@@ -573,7 +574,6 @@ test('source, locale and same-account reader replacement retire drafts and late 
     await page.render(2027, 'viewer-b', next.api);
     const focusAfterReplacement = window.document.activeElement;
     expect(page.container.querySelector('#yearly-goal-target-value')).toBeNull();
-    expect(page.container.textContent).toContain(m.library_yearly_goal_target_revision({ revision: '2' }));
     await act(async () => {
       writing.resolve({ state: 'applied' });
       await writing.promise;
@@ -581,6 +581,7 @@ test('source, locale and same-account reader replacement retire drafts and late 
     expect(oldReads).toBe(1);
     expect(oldWrites).toBe(1);
     expect(window.document.activeElement).toBe(focusAfterReplacement);
+    expect(await targetDetails(page.container)).toContain(m.library_yearly_goal_target_revision({ revision: '2' }));
     expect(page.container.textContent).not.toContain(m.library_yearly_goal_saved());
     expectCurrentGoal(page.container, 7);
     await click(page.container, m.library_yearly_goal_edit());
@@ -643,3 +644,10 @@ test('native actions and target limits keep denied controls out while progress z
     await page.dispose();
   }
 });
+
+async function targetDetails(root: unknown) {
+  const details = await openResourceDetails(root as HTMLElement, m.library_insights_exact_details());
+  const text = details.textContent;
+  await closeResourceDetails(details);
+  return text;
+}
