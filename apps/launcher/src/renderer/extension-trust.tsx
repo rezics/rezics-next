@@ -7,6 +7,7 @@ import {
   type ExtensionReview,
   type WorkbenchExtension,
 } from '@rezics/launcher-contract';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useState } from 'react';
 
@@ -21,6 +22,31 @@ function Origin({ source }: { source: ExtensionOrigin }) {
           <p className="muted">
             Repository #{source.repositoryId} · Release #{source.releaseId} · Asset #{source.assetId}
           </p>
+          {source.catalogue && (
+            <>
+              <p>
+                REZICS publisher ·{' '}
+                <strong>
+                  <bdi>{source.catalogue.publisher}</bdi>
+                </strong>
+              </p>
+              <p>Signed release · Verify that you trust the author before granting permissions.</p>
+              <NativeDisclosure label="Publisher and signature">
+                <p>
+                  Account · <code>{source.catalogue.accountId}</code>
+                </p>
+                <p>
+                  Ed25519 public key · <code>{source.catalogue.publicKey}</code>
+                </p>
+                <p>
+                  Signature · <code>{source.catalogue.signature}</code>
+                </p>
+                <p>
+                  Asset · <code>{source.url}</code>
+                </p>
+              </NativeDisclosure>
+            </>
+          )}
         </>
       ) : (
         <p>Local file · Only install files from authors you trust.</p>
@@ -187,7 +213,9 @@ export function ExtensionTrust({ review, installed = false }: { review: Extensio
           <bdi>{manifest.description}</bdi>
         </p>
       )}
-      <p>Declared publisher · {manifest.id.split('.')[0]} (unverified)</p>
+      {(source.kind !== 'github' || !source.catalogue) && (
+        <p>Declared publisher · {manifest.id.split('.')[0]} (unverified)</p>
+      )}
       <Origin source={source} />
       <Permissions
         review={installed || !permissions ? reviewExtensionPermissions(manifest) : permissions}

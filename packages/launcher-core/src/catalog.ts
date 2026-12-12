@@ -108,6 +108,10 @@ export async function getJson(
     signal: cancellation ? AbortSignal.any([cancellation, timeout]) : timeout,
     redirect: 'error',
   });
+  return readCatalogResponse(response);
+}
+
+export async function readCatalogResponse(response: Response): Promise<unknown> {
   if (!response.ok || !response.body) {
     await response.body?.cancel();
     throw new CatalogRequestError(response.status);

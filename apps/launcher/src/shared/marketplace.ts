@@ -1,5 +1,5 @@
-import { validateExtensionManifest, type ExtensionReview } from '@rezics/launcher-contract';
-import type { searchMarketplace } from '@rezics/launcher-core';
+import { validateExtensionManifest, type CatalogueSelection, type ExtensionReview } from '@rezics/launcher-contract';
+import type { Launcher, searchMarketplace } from '@rezics/launcher-core';
 import shelves from '../../../../examples/launcher/extensions/shelves/manifest.json';
 import starlight from '../../../../examples/launcher/extensions/starlight/manifest.json';
 import folders from '../../../../examples/launcher/extensions/starlight-folders/manifest.json';
@@ -23,7 +23,21 @@ export const marketplaceExamples = [
 export type MarketplacePage = Awaited<ReturnType<typeof searchMarketplace>>;
 export type MarketplaceRepository = MarketplacePage['items'][number];
 
+type Catalogue = Launcher['workbench']['catalogue'];
+export type Listings = Awaited<ReturnType<Catalogue['search']>>;
+export type ListedVersions = Awaited<ReturnType<Catalogue['releases']>>;
+export type ListingStatus = Awaited<ReturnType<Catalogue['status']>>;
+
 export interface MarketplaceApi {
+  searchExtensionCatalogue(query: string, cursor?: string): Promise<Listings>;
+  listExtensionVersions(id: string, cursor?: string): Promise<ListedVersions>;
+  previewListedExtension(selection: CatalogueSelection): Promise<ExtensionReview>;
+  checkExtensionListing(selection: CatalogueSelection): Promise<ListingStatus>;
+  reportExtensionListing(
+    selection: CatalogueSelection,
+    reason: string,
+    accountId: string,
+  ): Promise<{ reportId: string }>;
   searchMarketplace(query: string, page: number): Promise<MarketplacePage>;
   previewMarketplaceExample(id: string): Promise<ExtensionReview>;
   copyMarketplaceLink(value: string): Promise<void>;

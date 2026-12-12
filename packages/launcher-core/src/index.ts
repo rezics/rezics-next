@@ -316,6 +316,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
   const novelPresets = createVisualNovelPresets(root, instances, locks, closed);
   let contributedPanels: OverlayPanel[] = [];
   const workbench = new Workbench({
+    catalogUrl: options.catalogUrl,
     profile: root,
     fetcher,
     find: (id) => instances.find(id),

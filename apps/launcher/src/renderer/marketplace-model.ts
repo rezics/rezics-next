@@ -75,6 +75,7 @@ export function matchesExtension(
   const source = installed?.source;
   if (source?.kind === 'github') terms.push('github', source.repository, source.asset, source.tag);
   else terms.push(source ? 'local file' : 'included example');
+  if (source?.kind === 'github' && source.catalogue) terms.push('rezics', source.catalogue.publisher);
   const text = terms.join(' ').toLowerCase();
   return filter.query
     .trim()
