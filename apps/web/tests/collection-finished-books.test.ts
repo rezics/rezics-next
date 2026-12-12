@@ -101,19 +101,19 @@ test('the mounted finished-books switch keeps numbering and resets with the curr
       );
     });
   };
-  const toggle = () => host.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+  const toggle = () => host.querySelector<HTMLElement>('[role=checkbox]')!;
   try {
     const observation = {};
     await render(observation);
-    expect(toggle().checked).toBe(false);
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
     expect(host.textContent).toContain('Finished book');
     await act(() => toggle().click());
-    expect(toggle().checked).toBe(true);
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
     expect(host.textContent).not.toContain('Finished book');
     expect(host.textContent).toContain('Visible book');
     expect(host.textContent).toContain(m.library_collection_position_on_page({ position: 2 }));
     await render(observation, [...rows]);
-    expect(toggle().checked).toBe(false);
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
     expect(host.textContent).toContain('Finished book');
   } finally {
     await act(() => root.unmount());

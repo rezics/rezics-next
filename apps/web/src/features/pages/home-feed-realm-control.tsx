@@ -44,7 +44,7 @@ export function HomeFeedRealmControl({
           void selection.lookup(address, origin);
         }}
       >
-        <div className="min-w-0 flex-1 space-y-2">
+        <div className="min-w-0 grow basis-48 space-y-2">
           <Label htmlFor={id}>{m.home_realm_label({}, options)}</Label>
           <Input
             id={id}

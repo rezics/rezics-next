@@ -92,7 +92,8 @@ async function surface() {
       root.render(<CreatorOffersPage data={next} locale="en" guard={guard} offerPageAvailable={available} />),
     );
   const rows = () => [...host.querySelectorAll<HTMLLIElement>('ul > li')];
-  const toggle = (row = rows()[0]!) => row.querySelector<HTMLButtonElement>('button[aria-controls]')!;
+  const toggle = (row = rows()[0]!) =>
+    row.querySelector<HTMLButtonElement>('[data-content-item-slot="trailing"] button[aria-controls]')!;
   const panel = (row = rows()[0]!) => document.getElementById(toggle(row).getAttribute('aria-controls')!)!;
   const price = () => panel().querySelector<HTMLInputElement>('input[name="price"]')!;
   const button = (name: string) =>
@@ -146,9 +147,11 @@ test('Offer identity, money, state and full title stay outside independent keybo
     ]);
     const row = p.rows()[0]!;
     expect(row.querySelector('a')?.getAttribute('href')).toBe(`/en/offers/${p.first.id}`);
-    expect(row.querySelector('[data-content-item-slot="metadata"]')!.textContent).toContain('$12.00 USD');
+    expect(row.querySelector('[data-content-item-slot="metadata"]')!.textContent).toContain(
+      m.money_formatted_recorded_minor({ display: '$12.00', amount: '1200', currency: 'USD', exponent: '2' }),
+    );
     expect(row.querySelector('[data-content-item-slot="state"]')!.textContent).toBe(m.creator_offers_active());
-    expect(p.rows()[1]!.querySelector('a, form, button[aria-controls]')).toBeNull();
+    expect(p.rows()[1]!.querySelector('a, form, [data-content-item-slot="trailing"] button[aria-controls]')).toBeNull();
     expect(p.rows()[1]!.textContent).toContain(m.creator_offers_delisted());
     expect(p.panel().hidden).toBe(true);
     expect(p.toggle().getAttribute('aria-expanded')).toBe('false');
@@ -157,15 +160,21 @@ test('Offer identity, money, state and full title stay outside independent keybo
     expect(p.toggle().getAttribute('aria-controls')).not.toBe(p.toggle(p.rows()[2]!).getAttribute('aria-controls'));
     row.querySelector('a')!.focus();
     await act(async () => p.user.tab());
-    const summary = row.querySelector<HTMLElement>('summary')!;
+    expect(document.activeElement).toBe(row.querySelector('[data-content-item-slot="preview"] summary'));
+    await act(async () => p.user.tab());
+    const summary = row.querySelector<HTMLElement>('[data-content-item-slot="actions"] summary')!;
     expect(document.activeElement).toBe(summary);
     await p.click(summary);
-    expect(row.querySelector('details > p')?.textContent).toBe(p.first.title);
+    expect(summary.closest('details')?.querySelector('p')?.textContent).toBe(p.first.title);
+    await act(async () => p.user.tab());
+    expect(document.activeElement?.textContent).toBe(m.creator_offers_technical_details());
+    await act(async () => p.user.tab());
+    expect(document.activeElement?.textContent).toBe(m.creator_inspect_open());
     await act(async () => p.user.tab());
     expect(document.activeElement).toBe(p.toggle());
     await act(async () => p.user.keyboard(' '));
     expect(p.panel().hidden).toBe(false);
-    expect(row.querySelector('details')?.open).toBe(true);
+    expect(summary.closest('details')?.open).toBe(true);
     await act(async () => p.user.tab());
     expect(document.activeElement).toBe(p.price());
     await p.click(p.toggle());
@@ -296,7 +305,8 @@ test('Unavailable price rules preserve recorded unknowns and a separately usable
       },
     });
     const facts = p.rows()[0]!.querySelector('[data-content-item-slot="metadata"]')!.textContent;
-    expect(facts).toContain(m.creator_offers_amount_unavailable());
+    expect(facts).toContain(m.money_raw_minor_unknown_unit({ amount: '1200', currency: 'USD' }));
+    expect(facts).not.toContain('$12.00');
     expect(facts).toContain('USD');
     expect(facts).toContain(m.commerce_tax_unknown());
     expect(facts).toContain(m.creator_offers_unknown());

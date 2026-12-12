@@ -4,6 +4,9 @@ import { useSession } from '../../session/query';
 import { getLocale } from '../../paraglide/runtime.js';
 import { realmMembersLifetimeSource } from './lifetime';
 import { browserRealmMembersSource } from './native-source';
+import { m } from '../../paraglide/messages.js';
+import { PageHeading } from '../../shell/page-heading';
+import { GovernanceReturn, GovernanceSignIn, GovernanceLoading } from './governance-return';
 import { RealmMembersPage } from './page';
 const serverRevision = () => 0;
 
@@ -24,6 +27,25 @@ export function RealmMembersPanel({ realmId }: { realmId: string }) {
   if (previous.current !== caller) {
     previous.current.retire();
     previous.current = caller;
+  }
+  if (state === 'signed-out' || state === 'unknown') {
+    return (
+      <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 px-4 py-4 sm:px-6">
+        <GovernanceReturn realmId={realmId} />
+        <PageHeading className="text-2xl sm:text-3xl">{m.realm_members_heading()}</PageHeading>
+        {state === 'unknown' ? (
+          <>
+            <p role="status">{m.realm_members_loading()}</p>
+            <GovernanceLoading />
+          </>
+        ) : (
+          <>
+            <p className="max-w-prose text-muted-foreground">{m.rw_governance_members_sign_in()}</p>
+            <GovernanceSignIn />
+          </>
+        )}
+      </article>
+    );
   }
   return <RealmMembersPage realmId={realmId} source={pageSource} caller={caller} locale={locale} />;
 }

@@ -19,7 +19,7 @@ export type SessionAccess = {
 const signedInPaths = [
   /^\/books\/[^/]+\/play(?:\/|$)/,
   /^\/collections\/[^/]+\/publish(?:\/|$)/,
-  /^\/(?:drafts|operations|studio)(?:\/|$)/,
+  /^\/(?:drafts|insights|operations|studio)(?:\/|$)/,
   /^\/moderation\/(?:cases|reports|decisions|workbench)(?:\/|$)/,
   /^\/realms(?:\/?$|\/new(?:\/|$)|\/[^/]+\/(?:questions|claims|claim-requests|manage)(?:\/|$))/,
   /^\/my\/(?:contexts|footprints)(?:\/|$)/,

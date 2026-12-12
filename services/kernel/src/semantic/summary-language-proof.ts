@@ -30,9 +30,9 @@ export function summaryStatementName(
     return 'semantic_batch_summary_language_v1';
 }
 
-/** Current label facts use case-sensitive canonical BCP 47 keys. Give each explicit
- * preference a place before filling the remaining bounded slots with truncations
- * and likely subtags. Definitions still chooses among the disclosed labels.
+/** Exact SQL keys must cover canonical and supplied spellings, including
+ * lower-case stored terms. Reserve space for every explicit preference before
+ * truncating or expanding any one tag. Definitions chooses the disclosed label.
  */
 export function boundedLabelLanguages(languages: readonly string[]): string[] {
   const limit = 64;
@@ -40,11 +40,10 @@ export function boundedLabelLanguages(languages: readonly string[]): string[] {
   const ranges = languages
     .slice(0, MAX_LANGUAGE_PREFERENCES)
     .filter((range) => range.length <= MAX_LANGUAGE_KEY_LENGTH && languageRanges(null, range)[0] === range);
-  const include = (range: string) => {
-    const canonical = canonicalLanguageKey(range);
-    if (canonical && keys.size < limit) keys.add(canonical);
+  const include = (key: string) => {
+    if (keys.size < limit && key.length <= MAX_LANGUAGE_KEY_LENGTH) keys.add(key);
   };
-  const truncate = (range: string) => {
+  const parents = (range: string) => {
     const parts = range.split('-');
     while (parts.length && keys.size < limit) {
       parts.pop();
@@ -52,15 +51,27 @@ export function boundedLabelLanguages(languages: readonly string[]): string[] {
       if (parts.length) include(parts.join('-'));
     }
   };
-  for (const range of ranges) include(range);
-  for (const range of ranges) truncate(range);
-  for (const range of [...ranges, 'en']) {
+  const canonical = ranges.map((range) => canonicalLanguageKey(range) ?? range.toLowerCase());
+  for (const range of canonical) include(range);
+  for (const range of ranges) {
+    include(range.toLowerCase());
+    include(range);
+  }
+  for (const range of canonical) parents(range);
+  for (const range of ranges) {
+    parents(range.toLowerCase());
+    parents(range);
+  }
+  for (const range of [...canonical, 'en']) {
     if (keys.size === limit) break;
-    const canonical = canonicalLanguageKey(range);
-    if (!canonical) continue;
-    const likely = new Intl.Locale(canonical).maximize().toString();
+    // A valid HTTP language range need not be an Intl locale.
+    const key = canonicalLanguageKey(range);
+    if (!key) continue;
+    const likely = new Intl.Locale(key).maximize().toString();
     include(likely);
-    truncate(likely);
+    include(likely.toLowerCase());
+    parents(likely);
+    parents(likely.toLowerCase());
   }
   return [...keys];
 }

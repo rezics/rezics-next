@@ -22,6 +22,7 @@ const definitions: Readonly<Record<string, ZoneStarter>> = {
 export const starterChoices = Object.entries(definitions).map(([id, starter]) => ({
   id,
   labels: { ...starter.labels },
+  routes: starter.pages.map((page) => page.route),
 }));
 
 export function copyStarter(id: string): ZoneStarter | undefined {

@@ -16,7 +16,6 @@ import {
   readHomeQuestions,
 } from './home-queries';
 import { HomeFeedConsumer } from './home-feed';
-import { CommunityFeedLayout, FeedInformationSidebar } from '../feed/community-feed-layout';
 import type { HomeRealmRequest } from './home-feed-realms';
 import { homeFeedViewer, type FeedInput } from './home-feed-read';
 
@@ -90,33 +89,30 @@ export function Home() {
     [locale, subject],
   );
   return (
-    <CommunityFeedLayout>
-      <HomeFeedConsumer
-        as="div"
-        key={viewer ? `${locale}:${viewer.scope}:${sessionRevision}` : `${locale}:public`}
-        initial={loaded.feed}
-        catalogue={
-          loaded.catalogue === undefined ? undefined : (
-            <Suspense fallback={<p role="status">{m.route_loading_page()}</p>}>
-              <HomeCatalogue result={loaded.catalogue} locale={locale} />
-            </Suspense>
-          )
-        }
-        locale={locale}
-        signedIn={viewer !== null}
-        signedOut={settledSession?.state === 'signed-out'}
-        read={read}
-        readKinds={readKinds}
-        readRealm={readRealm}
-        readQuestions={readQuestions}
-        readQuestion={readQuestion}
-        origin={loaded.origin}
-        reader={viewer?.subject ?? null}
-        credentialEpoch={viewer?.scope ?? null}
-        catalogueObservation={homeCatalogueObservation(loaded.catalogue)}
-        verification={loaded.verification}
-      />
-      <FeedInformationSidebar />
-    </CommunityFeedLayout>
+    <HomeFeedConsumer
+      as="div"
+      key={viewer ? `${locale}:${viewer.scope}:${sessionRevision}` : `${locale}:public`}
+      initial={loaded.feed}
+      catalogue={
+        loaded.catalogue === undefined ? undefined : (
+          <Suspense fallback={<p role="status">{m.route_loading_page()}</p>}>
+            <HomeCatalogue result={loaded.catalogue} locale={locale} />
+          </Suspense>
+        )
+      }
+      locale={locale}
+      signedIn={viewer !== null}
+      signedOut={settledSession?.state === 'signed-out'}
+      read={read}
+      readKinds={readKinds}
+      readRealm={readRealm}
+      readQuestions={readQuestions}
+      readQuestion={readQuestion}
+      origin={loaded.origin}
+      reader={viewer?.subject ?? null}
+      credentialEpoch={viewer?.scope ?? null}
+      catalogueObservation={homeCatalogueObservation(loaded.catalogue)}
+      verification={loaded.verification}
+    />
   );
 }

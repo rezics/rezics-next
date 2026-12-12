@@ -34,3 +34,21 @@ export function footprintAddress(value: Record<string, unknown>): FootprintAddre
 export function footprintScope(address: FootprintAddress): FootprintScope {
   return Object.fromEntries(subjectRoles.flatMap((role) => (address[role] ? [[role, address[role]]] : [])));
 }
+
+/** Keep native occurrence order and the same UTC bucket as the duration read. */
+export function footprintDays<Entry extends { startedAt?: string | undefined; day?: string | undefined }>(
+  entries: readonly Entry[],
+) {
+  const days: { day: string | undefined; entries: Entry[] }[] = [];
+  for (const entry of entries) {
+    const day = entry.startedAt?.slice(0, 10) ?? entry.day;
+    const last = days.at(-1);
+    if (last && last.day === day) last.entries.push(entry);
+    else days.push({ day, entries: [entry] });
+  }
+  return days;
+}
+
+export function afterFootprintWrite(address: FootprintAddress, provider: boolean): FootprintAddress {
+  return { ...address, add: undefined, ...(provider ? { providerCursor: undefined } : { cursor: undefined }) };
+}

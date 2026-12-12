@@ -72,6 +72,25 @@ export const History: Story = {
     await expect(within(activeRow).getByText(m.creator_offers_active(), { exact: true })).toBeVisible();
     await expect(within(delistedRow).getByText(m.creator_offers_delisted(), { exact: true })).toBeVisible();
     await expect(within(delistedRow).queryByRole('link')).toBeNull();
+    await expect(view.getByRole('link', { name: m.creator_new_offer() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/creator/offers/new`,
+    );
+    const inspect = within(delistedRow).getByRole('button', {
+      name: m.creator_inspect_trigger_label({
+        title: creatorOfferFixture.title,
+        id: delistedCreatorOfferFixture.id,
+        revision: delistedCreatorOfferFixture.revision,
+      }),
+    });
+    inspect.focus();
+    await userEvent.keyboard('{Enter}');
+    const inspection = document.getElementById(inspect.getAttribute('aria-controls')!)!;
+    await expect(inspection.querySelector('h2')).toHaveFocus();
+    await expect(inspection).toHaveTextContent(delistedCreatorOfferFixture.id);
+    await expect(within(inspection).queryByRole('link')).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await expect(inspect).toHaveFocus();
     const activeDetails = within(activeRow).getByText(m.creator_offers_technical_details(), { exact: true });
     await userEvent.click(activeDetails);
     await expect(within(activeRow).getByText(creatorOfferFixture.id)).toBeVisible();
@@ -167,7 +186,7 @@ export const LongTitle: Story = {
     const link = await view.findByRole('link', { name: offer.title });
     await expect(link).toHaveAttribute('href', `/${getLocale()}/offers/${offer.id}`);
     const row = link.closest('li')!;
-    await expect(within(row).getByRole('heading', { name: offer.title })).toHaveClass('line-clamp-2');
+    await expect(within(row).getByRole('heading', { name: offer.title })).toBeVisible();
     await expect(row).toHaveTextContent(
       formatMinorAmount(getLocale(), offer.currency, offer.unitAmountMinor, recordedMoneyUnit(offer))!,
     );
@@ -175,7 +194,8 @@ export const LongTitle: Story = {
     const summary = within(row).getByText(m.commerce_full_title(), { exact: true });
     await expect(row.querySelector('details')).not.toHaveAttribute('open');
     await userEvent.click(summary);
-    await expect(row.querySelector('details')).toHaveAttribute('open');
-    await expect(row.querySelector('details p')).toHaveTextContent(offer.title);
+    await expect(summary.closest('details')).toHaveAttribute('open');
+    await expect(summary.closest('details')!.querySelector('p')).toHaveTextContent(offer.title);
+    await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
   },
 };

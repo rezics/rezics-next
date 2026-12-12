@@ -1,3 +1,4 @@
+import { Input } from '@rezics/ui/shadcn/input';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRef, useState, type FormEvent } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -10,7 +11,6 @@ import { CommandStatus, type SubmitEconomyCommand } from './spot-order-form';
 
 type Listing = ItemViewData['listings']['listings'][number];
 type SellerActionStatus = Parameters<typeof CommandStatus>[0]['status'];
-const inputStyle = 'w-full rounded-md border bg-background px-2 py-1.5 text-sm text-foreground';
 const listingStatus = {
   open: m.economy_resting,
   cancelled: m.economy_cancelled,
@@ -117,9 +117,9 @@ export function SellerItemView({
   }
 
   return (
-    <EconomySection title={m.economy_sell_item()}>
+    <EconomySection id="market-sell" title={m.economy_sell_item()}>
       {pending && (pending.kind === 'list-item' ? canList : canCancel) && (
-        <div className="space-y-3 rounded-md bg-muted p-3">
+        <div className="space-y-3 border-s-2 ps-4">
           <EconomyFacts
             entries={[
               [m.economy_owned_item_id(), <code>{pending.item}</code>],
@@ -140,13 +140,7 @@ export function SellerItemView({
       <form className="flex flex-wrap items-end gap-3" onSubmit={lookUp}>
         <label className="w-full space-y-1 text-sm sm:max-w-sm">
           <span>{m.economy_owned_item_id()}</span>
-          <input
-            className={inputStyle}
-            maxLength={64}
-            required
-            value={itemId}
-            onChange={(event) => setItemId(event.currentTarget.value)}
-          />
+          <Input maxLength={64} required value={itemId} onChange={(event) => setItemId(event.currentTarget.value)} />
         </label>
         <Button type="submit" size="sm" variant="outline" disabled={!isNativeEconomyId(itemId)}>
           {m.economy_find_owned_item()}
@@ -182,8 +176,7 @@ export function SellerItemView({
         <form className="flex flex-wrap items-end gap-3" onSubmit={list}>
           <label className="w-full space-y-1 text-sm sm:max-w-56">
             <span>{m.economy_listing_asset()}</span>
-            <input
-              className={inputStyle}
+            <Input
               maxLength={64}
               required
               value={asset}
@@ -193,8 +186,7 @@ export function SellerItemView({
           </label>
           <label className="w-full space-y-1 text-sm sm:max-w-56">
             <span>{m.economy_listing_price()}</span>
-            <input
-              className={inputStyle}
+            <Input
               inputMode="numeric"
               maxLength={19}
               required

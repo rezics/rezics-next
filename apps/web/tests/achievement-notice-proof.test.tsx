@@ -92,6 +92,8 @@ test('the Inbox link opens the exact earned proof and a replaced account never r
   }));
   // Bun does not apply the Start client transform. Keep the session and private
   // reader on the same real browser cache while selecting the browser accessor.
+  const kernel = { ...(await import('../src/kernel/client')) };
+  mock.module('../src/kernel/client', () => ({ ...kernel, preparePrivatePage: () => undefined }));
   mock.module('../src/session/query', () => ({ ...sessionModule, useSession: () => cachedBrowserSession(client) }));
 
   const [{ Route }, { InboxAchievementNotices }] = await Promise.all([
@@ -159,5 +161,6 @@ test('the Inbox link opens the exact earned proof and a replaced account never r
     await act(async () => root.unmount());
     client.clear();
     host.remove();
+    mock.module('../src/kernel/client', () => kernel);
   }
 });

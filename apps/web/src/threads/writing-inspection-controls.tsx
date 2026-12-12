@@ -78,9 +78,11 @@ function unavailableText(state: InspectionView): string {
 export function WritingInspectionControls({
   inspection,
   context,
+  readerFirst = false,
 }: {
   inspection: WritingInspection;
   context?: ReactNode;
+  readerFirst?: boolean;
 }) {
   const state = useSyncExternalStore(inspection.subscribe, inspection.snapshot, inspection.snapshot);
   const prefix = useId();
@@ -107,18 +109,23 @@ export function WritingInspectionControls({
     if (host.current) host.current.hidden = false;
   }, [state]);
   if (state.phase === 'retired') return null;
+  const preview = state.projection ? (
+    <WritingInspectionPreview projection={state.projection} prefix={prefix} context={context} navigation={navigation} />
+  ) : null;
   return (
     <>
-      <p className="mt-2 min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]" role="status">
-        {state.phase === 'ready' && state.projection
-          ? m.thread_inspection_compact({
-              points: state.projection.summary.textCodePoints,
-              bytes: state.projection.summary.jsonBytes,
-            })
-          : state.phase === 'pending'
-            ? m.thread_inspection_measuring()
-            : m.thread_inspection_unmeasured()}
-      </p>
+      {!readerFirst || state.projection ? (
+        <p className="mt-2 min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]" role="status">
+          {state.phase === 'ready' && state.projection
+            ? m.thread_inspection_compact({
+                points: state.projection.summary.textCodePoints,
+                bytes: state.projection.summary.jsonBytes,
+              })
+            : state.phase === 'pending'
+              ? m.thread_inspection_measuring()
+              : m.thread_inspection_unmeasured()}
+        </p>
+      ) : null}
       {state.focusMissing ? <p role="status">{m.thread_inspection_focus_missing()}</p> : null}
       <Dialog
         open={state.open}
@@ -130,7 +137,7 @@ export function WritingInspectionControls({
           showCloseButton={false}
           initialFocus={closeButton}
           finalFocus={inspection.returnFocus}
-          className="min-w-0 grid-cols-[minmax(0,1fr)] text-start sm:max-w-3xl motion-reduce:animate-none motion-reduce:transition-none"
+          className={`min-w-0 grid-cols-[minmax(0,1fr)] text-start sm:max-w-3xl motion-reduce:animate-none motion-reduce:transition-none ${readerFirst ? 'max-h-[calc(100dvh-2rem)] auto-rows-max gap-3 overflow-y-auto p-4 wrap-anywhere sm:p-6' : ''}`}
           onKeyDown={(event) => {
             // An inline editor's Escape belongs to this dialog while inspection is open.
             if (event.key === 'Escape') event.stopPropagation();
@@ -138,7 +145,9 @@ export function WritingInspectionControls({
         >
           <DialogTitle>{m.thread_inspection_open()}</DialogTitle>
           <DialogDescription>{m.thread_inspection_description()}</DialogDescription>
-          <div className="flex min-w-0 flex-wrap gap-2">
+          <div
+            className={`flex min-w-0 flex-wrap gap-2 ${readerFirst ? 'sticky -top-4 z-10 bg-popover py-2 sm:-top-6' : ''}`}
+          >
             <Button ref={closeButton} type="button" className={inspectionActionClass} onClick={inspection.close}>
               {m.thread_inspection_return()}
             </Button>
@@ -155,6 +164,7 @@ export function WritingInspectionControls({
               className="min-w-0 space-y-5"
               data-private-writing-inspection
             >
+              {readerFirst ? preview : null}
               <WritingInspectionSize summary={state.projection.summary} />
               <WritingInspectionOutline
                 projection={state.projection}
@@ -162,12 +172,7 @@ export function WritingInspectionControls({
                 prefix={prefix}
                 navigate={(entry) => navigateInspection(entry, navigation.current)}
               />
-              <WritingInspectionPreview
-                projection={state.projection}
-                prefix={prefix}
-                context={context}
-                navigation={navigation}
-              />
+              {readerFirst ? null : preview}
             </div>
           ) : (
             <p role="status" className="min-w-0 text-sm text-muted-foreground">

@@ -1,3 +1,4 @@
+import { CreatorCommerceNavigation } from './creator-commerce-navigation';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { MouseEvent } from 'react';
 import type { SalesCoordinate, SalesMovement } from './creator-sales-windows';
@@ -61,9 +62,9 @@ export function CreatorSalesPage({
             : m.creator_sales_unavailable();
   const context = (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeading id="creator-sales-heading">{m.creator_sales_heading()}</PageHeading>
-        {page.kind !== 'loading' &&
+        {page.kind === 'ready' &&
           (refresh ? (
             <Button variant="outline" disabled={refreshing} onClick={refresh}>
               {refreshing ? m.creator_review_refreshing_action() : m.statements_refresh()}
@@ -74,38 +75,21 @@ export function CreatorSalesPage({
             </a>
           ))}
       </div>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.creator_sales_intro()}</p>
+      {page.kind === 'ready' && (
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.rw_creator_sales_meaning()}</p>
+      )}
       {refreshing && (
         <p role="status" className="max-w-prose text-sm text-muted-foreground">
           {m.creator_review_refreshing_hint()}
         </p>
       )}
-      <nav aria-label={m.creator_sales_navigation()} className="flex flex-wrap gap-x-6 gap-y-2">
-        <a
-          className="inline-flex items-center text-primary underline underline-offset-4"
-          href={`/${locale}/creator/statements`}
-          onClick={(event) => {
-            if (!reading.sale || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-              return;
-            if (!reading.prepareDeparture(event.currentTarget.getAttribute('href') ?? '')) event.preventDefault();
-          }}
-        >
-          {m.statements_heading()}
-        </a>
-        <a
-          className="inline-flex items-center text-primary underline underline-offset-4"
-          href={`/${locale}/creator/offers`}
-          onClick={(event) => {
-            if (!reading.sale || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-              return;
-            if (!reading.prepareDeparture(event.currentTarget.getAttribute('href') ?? '')) event.preventDefault();
-          }}
-        >
-          {m.creator_offers_heading()}
-        </a>
-      </nav>
-      {page.kind !== 'ready' && (
-        <p className="max-w-prose text-sm text-muted-foreground">{m.creator_sale_statements_hint()}</p>
+      {page.kind === 'ready' && (
+        <CreatorCommerceNavigation
+          section="sales"
+          sectionHref={href}
+          locale={locale}
+          prepareDeparture={(target) => !reading.sale || reading.prepareDeparture(target)}
+        />
       )}
     </>
   );
@@ -137,15 +121,6 @@ export function CreatorSalesPage({
         {page.projectionState === 'preparing' && (
           <div className="space-y-3" role="status">
             <p>{m.creator_sales_preparing()}</p>
-            {refresh ? (
-              <Button variant="outline" disabled={refreshing} onClick={refresh}>
-                {m.statements_refresh()}
-              </Button>
-            ) : (
-              <a className="inline-flex items-center text-primary underline underline-offset-4" href={href}>
-                {m.statements_refresh()}
-              </a>
-            )}
           </div>
         )}
         {page.sales.length === 0 ? (
@@ -205,6 +180,7 @@ export function CreatorSalesPage({
           {m.creator_review_page_context()}
         </NativeDisclosureSummary>
         <div className="min-w-0 space-y-4 pt-4">
+          <p className="max-w-prose text-sm text-muted-foreground">{m.creator_sales_intro()}</p>
           <p className="text-sm text-muted-foreground">{m.creator_sale_statements_hint()}</p>
           <p className="text-sm text-muted-foreground">{m.creator_review_page_context_hint()}</p>
           <dl className="min-w-0 space-y-4 text-sm">
@@ -247,7 +223,7 @@ export function CreatorSalesPage({
     />
   ) : undefined;
   return (
-    <section className="max-w-7xl min-w-0 space-y-6 text-foreground" aria-labelledby="creator-sales-heading">
+    <section className="min-w-0 wrap-anywhere text-foreground" aria-labelledby="creator-sales-heading">
       <CreatorSalesWorkspace context={context} browsing={browsing} inspection={inspection} evidence={evidence} />
     </section>
   );

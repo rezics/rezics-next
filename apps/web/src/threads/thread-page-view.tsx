@@ -124,25 +124,23 @@ export function ThreadReadingHeader({
   isCurrent?: () => boolean;
 }) {
   const publication = page.publicationPlace;
+  const origin =
+    publicationReturnCurrent && publication
+      ? publicationReturnForPlace(placeReturn, publication.id, getLocale())
+      : undefined;
   const subjectReturn = publicationReturnCurrent
     ? subjectPublicationReturn(publicationReturn, page.thread.subjectIds, getLocale(), page.thread.id)
     : undefined;
   return (
-    <header
-      data-slot="conversation-header"
-      className="min-h-8 min-w-0 scroll-mt-24 space-y-5 px-1 [overflow-wrap:anywhere]"
-    >
-      <div data-slot="conversation-navigation" className="min-w-0 space-y-1">
+    <header data-slot="conversation-header" className="min-w-0 scroll-mt-24 space-y-2 [overflow-wrap:anywhere]">
+      <div data-slot="conversation-navigation" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <PublicationContext
           realm={page.realm}
           global={publication?.kind === 'global'}
-          returnHref={
-            publicationReturnCurrent && publication
-              ? publicationReturnForPlace(placeReturn, publication.id, getLocale())
-              : undefined
-          }
+          returnHref={origin && publication?.kind === 'global' ? `${origin}#discussion-${page.thread.id}` : origin}
           prominent
         />
+        <ConversationKind kind={page.thread.kind} />
         {subjectReturn ? (
           <a
             data-slot="thread-subject-return"
@@ -152,22 +150,11 @@ export function ThreadReadingHeader({
             {m.subject_connections_return()}
           </a>
         ) : null}
-      </div>
-      <div data-slot="conversation-identity" className="min-w-0 space-y-3">
-        <ConversationKind kind={page.thread.kind} />
-        <PageHeading className="max-w-[32ch] text-2xl leading-tight text-balance sm:text-3xl">
-          {title ?? m.threads_untitled()}
-        </PageHeading>
-        {watch ? (
-          <div data-slot="thread-watch-entry" className="flex min-w-0 flex-wrap items-center gap-2">
-            {watch}
-          </div>
-        ) : null}
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {page.thread.availability === 'available' && page.thread.firstPost.availability === 'available' ? (
-            <FavoriteButton />
-          ) : null}
-          {publicationReturnCurrent && publication && page.thread.firstPost.availability === 'available' ? (
+        {publicationReturnCurrent && publication && page.thread.firstPost.availability === 'available' ? (
+          <div
+            data-slot="thread-pin-actions"
+            className="ms-auto flex min-w-0 flex-wrap items-center gap-2 empty:hidden"
+          >
             <ThreadPublicationPin
               placeId={publication.id}
               kind={page.thread.kind}
@@ -176,11 +163,32 @@ export function ThreadReadingHeader({
               title={title ?? m.threads_untitled()}
               {...(isCurrent ? { isCurrent } : {})}
             />
+          </div>
+        ) : null}
+      </div>
+      <div data-slot="conversation-identity" className="min-w-0 space-y-3">
+        <PageHeading className="max-w-[38ch] text-2xl leading-tight text-pretty sm:text-3xl">
+          {title ?? m.threads_untitled()}
+        </PageHeading>
+        <div
+          data-slot="thread-reader-actions"
+          className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden"
+        >
+          {watch ? (
+            <div
+              data-slot="thread-watch-entry"
+              className="min-w-0 [&>div]:flex-row [&>div]:flex-wrap [&>div]:items-center [&>div]:gap-x-2"
+            >
+              {watch}
+            </div>
           ) : null}
-          <DiscussionPositionEntry thread={{ id: page.thread.id, title }} placeReturn={placeReturn} />
+          {page.thread.availability === 'available' && page.thread.firstPost.availability === 'available' ? (
+            <FavoriteButton />
+          ) : null}
+          <DiscussionPositionEntry thread={{ id: page.thread.id, title }} placeReturn={origin} />
         </div>
       </div>
-      <div data-slot="conversation-subject-context" className="min-w-0 space-y-3">
+      <div data-slot="conversation-subject-context" className="min-w-0 space-y-3 empty:hidden">
         <ThreadSubjects subjects={page.subjects} />
         <ThreadReviewContext
           context={page.reviewContext}
@@ -191,12 +199,12 @@ export function ThreadReadingHeader({
           locale={getLocale()}
         />
       </div>
-      {page.linkedPostUnavailable ? (
+      {publicationReturnCurrent && page.linkedPostUnavailable ? (
         <div data-slot="conversation-status" role="status" className="space-y-2">
           <p>{m.thread_post_unavailable()}</p>
           <a
             href={threadLocation(getLocale(), { id: page.thread.id, title }, undefined, undefined, undefined, origin)}
-            className="underline"
+            className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
           >
             {m.thread_posts_heading()}
           </a>
@@ -248,6 +256,7 @@ export function ThreadPage() {
     },
     placeReturn,
     pollReturn,
+    search.subjectReturn,
   );
   const returnTo = location.hash.replace(/^#/, '') === 'reply' ? `${resume.split('#')[0]}#reply` : resume;
   const routeSearch = JSON.stringify(location.search);
@@ -651,7 +660,9 @@ export function ThreadPage() {
             activityQueryKey={activeAdmission.queryKey}
             readerSubject={subject}
             Post={ThreadReadingPost}
-            signedOut={<SignInPrompt returnTo={returnTo} label={m.threads_sign_in_to_reply()} />}
+            signedOut={
+              <SignInPrompt returnTo={`${returnTo.split('#')[0]}#reply`} label={m.threads_sign_in_to_reply()} />
+            }
             personal={personal}
             session={session}
             pageCurrent={!currentPageUnavailable}
@@ -756,6 +767,7 @@ export function ThreadReadingPost({
   replyParents,
   replyParentReader,
   replyCount,
+  firstReplyAnchor,
   replyPending,
   onReply,
   acceptedAnswerAction,
@@ -796,6 +808,7 @@ export function ThreadReadingPost({
   replyParents: ReplyParents;
   replyParentReader?: ReplyParentReader | undefined;
   replyCount?: ConversationReplyCount | undefined;
+  firstReplyAnchor?: string | undefined;
   replyPending: boolean;
   onReply: () => void;
   acceptedAnswerAction?: ReactNode;
@@ -970,12 +983,14 @@ export function ThreadReadingPost({
     undefined,
     threadSearch(Object.fromEntries(historyOrigin.searchParams)).placeReturn,
   );
-  const replyShareTitle = target.kind === 'post' ? threadTitle : undefined;
-  const replyShareHref =
-    target.kind === 'post' ? threadPostShareLocation(getLocale(), post, replyShareTitle) : undefined;
+  const shareHref =
+    target.kind === 'post'
+      ? threadPostShareLocation(getLocale(), post, threadTitle)
+      : threadLocation(getLocale(), { id: target.id, ...(threadTitle === undefined ? {} : { title: threadTitle }) });
 
   async function copyLink() {
-    await copyThreadPostLink(post, replyShareTitle);
+    if (target.kind === 'post') return copyThreadPostLink(post, threadTitle);
+    await navigator.clipboard.writeText(new URL(shareHref, window.location.origin).href);
   }
 
   function cancelEdit() {
@@ -1290,9 +1305,9 @@ export function ThreadReadingPost({
       actions={
         <FeedActionBar
           locale={getLocale()}
-          {...(signedIn && replyShareHref ? { publicShareHref: replyShareHref } : {})}
+          {...(signedIn ? { publicShareHref: shareHref } : {})}
           href={actionHref}
-          title={m.threads_untitled()}
+          title={threadTitle ?? m.threads_untitled()}
           signedIn={signedIn}
           overflowPending={!sessionKnown}
           layout="detail"
@@ -1315,7 +1330,7 @@ export function ThreadReadingPost({
           replyCount={replyCount}
           reply={
             target.kind === 'thread'
-              ? { href: threadCommentsHref(actionHref), public: true }
+              ? { href: firstReplyAnchor ? `#${firstReplyAnchor}` : threadCommentsHref(actionHref), public: true }
               : { onReply, disabled: replyPending || !personalReady, label: m.thread_reply_to_post() }
           }
           overflow={
@@ -1344,7 +1359,7 @@ export function ThreadReadingPost({
               <ResourceMoreActions
                 target={target}
                 {...(post.revisionId ? { revisionId: post.revisionId } : {})}
-                {...(replyShareHref ? { canonicalHref: replyShareHref } : {})}
+                canonicalHref={shareHref}
                 verification={verification}
                 extraEntries={feedFeedbackEntries(getLocale(), signedIn, returnTo)}
               />
@@ -1372,7 +1387,9 @@ export function ThreadReadingPost({
         </FeedActionBar>
       }
       context={
-        <ReplyContext parentId={post.parentId} parents={replyParents} authors={authors} reader={replyParentReader} />
+        post.parentId ? (
+          <ReplyContext parentId={post.parentId} parents={replyParents} authors={authors} reader={replyParentReader} />
+        ) : null
       }
     >
       {editing ? (

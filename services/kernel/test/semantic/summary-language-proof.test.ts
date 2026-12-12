@@ -31,6 +31,13 @@ test('bounded observation keys preserve exact scripts, regions and their lookup 
     const visible = Object.fromEntries(Object.entries(labels).filter(([tag]) => keys.includes(tag)));
     expect(chooseLabel(visible, languages)).toEqual(chooseLabel(labels, languages));
   }
+  const stored = { en: 'History', 'pt-br': 'História' };
+  for (const languages of [['pt-BR'], ['PT-br'], ['pt-BR-x-local']]) {
+    const keys = boundedLabelLanguages(languages);
+    const visible = Object.fromEntries(Object.entries(stored).filter(([tag]) => keys.includes(tag)));
+    expect(chooseLabel(visible, languages)).toEqual(chooseLabel(stored, languages));
+    expect(keys).toContain('pt-br');
+  }
   const many = Array.from({ length: 15 }, (_, n) => `fr-CA-x-key-${n}-xtra-test`);
   const keys = boundedLabelLanguages([...many, 'zh-Hant', 'ja']);
   expect(keys).toContain('zh-Hant');

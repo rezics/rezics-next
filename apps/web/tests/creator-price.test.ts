@@ -1,3 +1,4 @@
+import { m } from '../src/paraglide/messages.js';
 import { describe, expect, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { parseCreatorPrice, validateCreatorPrice } from '../src/checkout/creator-price';
@@ -5,7 +6,7 @@ import { formatMinorAmount } from '../src/checkout/money';
 import { parseMoneySchema, recordedMoneyUnit } from '../src/checkout/money-schema';
 import { configuredPriceExample, configuredUsdRule, recordedStripeUnit } from '../src/kernel/fake/creator-offers';
 
-const locales = ['en', 'de', 'fr', 'es', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
+const locales = ['en', 'de', 'fr', 'es', 'ja', 'ko', 'zh-Hans', 'zh-Hant'] as const;
 describe('Actual creator offer editor plus exact recorded money display', () => {
   test('price intent and actual routes keep separate canonical stories with shared width, locale and theme globals', async () => {
     const story = await readFile(
@@ -14,11 +15,15 @@ describe('Actual creator offer editor plus exact recorded money display', () => 
     );
     expect([...story.matchAll(/export const (\w+): Story/g)].map((match) => match[1])).toEqual([
       'PriceIntent',
+      'DisabledPriceFields',
+      'PriceIntentJourney',
       'ActualRoute',
       'ActualOwnedOffers',
     ]);
-    expect(story).toContain('play: priceIntent');
-    expect(story).toContain('play: pageReady');
+    expect(story).toContain('await userEvent.type(amount,');
+    expect(story).toContain('await pageReady(context)');
+    expect(story).toContain('m.rw_creator_edition_choice()');
+    expect(story).toContain('m.creator_editions_heading()');
     expect(story).not.toMatch(/viewport|maxWidth/);
     const preview = await readFile(new URL('../.storybook/preview.tsx', import.meta.url), 'utf8');
     expect(preview).toContain("phone390: { name: 'Phone 390', styles: { width: '390px'");
@@ -120,8 +125,16 @@ describe('Actual creator offer editor plus exact recorded money display', () => 
           ['eur', 1299],
           ['usd', 0],
         ] as const)
-          expect(formatMinorAmount(locale, currency, raw, recordedStripeUnit)).toContain(
-            `${raw} ${currency.toUpperCase()} minor units (exponent 2)`,
+          expect(formatMinorAmount(locale, currency, raw, recordedStripeUnit)).toBe(
+            m.money_formatted_recorded_minor(
+              {
+                display: new Intl.NumberFormat(locale, { style: 'currency', currency }).format(raw / 100),
+                amount: String(raw),
+                currency: currency.toUpperCase(),
+                exponent: '2',
+              },
+              { locale },
+            ),
           );
       }
     expect(formatMinorAmount('en', 'usd', Number.MAX_SAFE_INTEGER, recordedStripeUnit)).toContain(
@@ -147,20 +160,24 @@ describe('Actual creator offer editor plus exact recorded money display', () => 
   test('recorded values keep zero exponents, signed adjustments and raw unknown units intelligible', () => {
     expect(formatMinorAmount('en', 'mga', 500, { ...recordedStripeUnit, exponent: 0 })).toContain('MGA\u00a0500');
     expect(formatMinorAmount('en', 'mga', 500, { ...recordedStripeUnit, exponent: 0 })).toContain(
-      '500 MGA minor units (exponent 0)',
+      '500 minor units of MGA (0 decimal places)',
     );
     expect(formatMinorAmount('en', 'isk', 500, recordedStripeUnit)).toContain('ISK\u00a05.00');
-    expect(formatMinorAmount('en', 'isk', 500, recordedStripeUnit)).toContain('500 ISK minor units (exponent 2)');
-    expect(formatMinorAmount('en', 'usd', 70)).toBe('Recorded amount 70 USD; unit meaning is unknown.');
-    expect(formatMinorAmount('en', 'usd', -70)).toBe('Recorded amount -70 USD; unit meaning is unknown.');
+    expect(formatMinorAmount('en', 'isk', 500, recordedStripeUnit)).toContain(
+      '500 minor units of ISK (2 decimal places)',
+    );
+    expect(formatMinorAmount('en', 'usd', 70)).toBe('Recorded amount 70 USD. The unit meaning is unknown.');
+    expect(formatMinorAmount('en', 'usd', -70)).toBe('Recorded amount -70 USD. The unit meaning is unknown.');
     expect(recordedMoneyUnit({ currency: 'usd', unitAmountMinor: 70 })).toBeNull();
-    expect(formatMinorAmount('en', 'zzz', 70, recordedStripeUnit)).toBe('Recorded 70 minor units of ZZZ (exponent 2).');
+    expect(formatMinorAmount('en', 'zzz', 70, recordedStripeUnit)).toBe(
+      'Recorded as 70 minor units of ZZZ (2 decimal places).',
+    );
     expect(formatMinorAmount('en', 'kwd', 70, { ...recordedStripeUnit, exponent: 3 })).toBe(
-      'Recorded amount 70 KWD; unit meaning is unknown.',
+      'Recorded amount 70 KWD. The unit meaning is unknown.',
     );
     expect(formatMinorAmount('en', 'usd', Number.MAX_SAFE_INTEGER + 1, recordedStripeUnit)).toBeNull();
     expect(formatMinorAmount('en', 'usd', 70, { ...recordedStripeUnit, factsVersion: 'unproved' })).toBe(
-      'Recorded amount 70 USD; unit meaning is unknown.',
+      'Recorded amount 70 USD. The unit meaning is unknown.',
     );
   });
 });

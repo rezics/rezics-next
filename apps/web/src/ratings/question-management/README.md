@@ -2,6 +2,31 @@
 
 This follows [Web](../../../../../docs/goals/web.md), the current [types](types.ts), [page](page.tsx),
 [address](address.ts) and [named route](../../routes/realms/$id_.questions.tsx).
+
+## Managing rating definitions
+
+Open rating questions from Publishing in Manage Realm. The [native projection](../../../../../services/kernel/src/rating/README.md)
+discloses the exact Realm ID and independently supplies action advice. Only create advice indicates current
+Realm management access for the return to `/realms/$id/manage?section=publishing`. A readable directory without
+that advice explains read-only access and returns to the public Realm. No title lookup or public discussion
+query runs. A denied command withdraws the inspection and all actions until an explicit read succeeds.
+
+The [December 12 GitHub Discussions review](../../../../../ref/web/reference-structure.md#outside-references)
+kept the selected scope visible beside the matching list. Here the active directory stays beside the selected
+definition on wide screens. On phones the definition and its actions come first, with a keyboard jump to the
+directory. The exact selection can be retired or outside the current page. It owns its own caption history.
+A directory row gives the caption once, the rated object, range and step. The immutable meaning, scale and
+revision details come from the selected observation.
+
+Review one change at a time. Creation includes the rated object and scale in departure protection even before
+typing a caption. Caption review uses the current caption revision. Lifecycle confirmation names the selected
+question and explains its effect. Activation, cancellation and successful readback use their original focus
+owners. A pending caption move keeps the same question’s last labels visible with its controls disabled.
+New selections, denial and retirement cannot reuse that display. Check manager, read-only and denied visits,
+long captions, independent paging, conflicting revisions and uncertain retries at desktop and phone widths.
+
+## Visit and command contract
+
 Decision: creation acknowledgements compare scale operands by value; JSON property order cannot turn the committed original definition into an uncertain command. A different scale remains uncertain and cannot select a new question.
 
 The existing management reader and commands own admission, immutable definitions, caption compare-and-set,
