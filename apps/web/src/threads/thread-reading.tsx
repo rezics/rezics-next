@@ -788,7 +788,9 @@ export function ThreadReading({
                             disabled={answerCommand.disabled}
                             onClick={() => void answerCommand.send(reply)}
                           >
-                            {selected ? m.thread_answer_replace() : m.thread_answer_accept()}
+                            {selected || selection?.canClear === true
+                              ? m.thread_answer_replace()
+                              : m.thread_answer_accept()}
                           </Button>
                         ) : null
                       }

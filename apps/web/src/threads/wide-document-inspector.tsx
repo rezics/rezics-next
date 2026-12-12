@@ -337,7 +337,7 @@ function WideDocumentInspector({
               onCopy={onCopy}
             />
           ) : (
-            <TableInspectionView inspection={active} locale={locale} />
+            <TableInspectionView inspection={active} locale={locale} isCurrent={isCurrent} />
           )}
         </DialogContent>
       ) : null}

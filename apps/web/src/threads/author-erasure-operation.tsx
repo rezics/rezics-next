@@ -141,6 +141,11 @@ function createOperationVisit(input: {
       visit.connected = false;
       visit.connection += 1;
       visit.serial += 1;
+      // Effect reconnection invalidates the old read's serial. Let the new connection revalidate.
+      if (visit.pending) {
+        visit.pending = false;
+        if (!operationFor(visit.state)) visit.needsRead = true;
+      }
       const disconnectedAt = visit.connection;
       queueMicrotask(() => {
         if (!visit.connected && visit.connection === disconnectedAt) visit.retire();

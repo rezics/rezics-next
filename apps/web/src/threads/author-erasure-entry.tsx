@@ -335,7 +335,7 @@ function AuthorErasureEntryVisit({
                   <Button
                     variant="outline"
                     className="h-auto min-h-7 max-w-full whitespace-normal text-left"
-                    disabled={pending || !sessionReady}
+                    disabled={pending || checking || !sessionReady}
                     onClick={() => void refresh()}
                   >
                     {m.author_erasure_check_again()}

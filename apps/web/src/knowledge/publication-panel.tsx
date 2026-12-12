@@ -158,7 +158,7 @@ export function KnowledgePublicationPanel({
       : null;
   const currentPreview = previewState?.source === previewSource.current ? previewState.state : null;
   const currentReceipt =
-    receipt && (receipt.before === observation || receipt.value.publicationId === head.publicationId)
+    receipt && (receipt.before === observation || (!needsRead && receipt.value.publicationId === head.publicationId))
       ? receipt.value
       : null;
   // A previous public lookup cannot establish what is current during a change or after a conflict.

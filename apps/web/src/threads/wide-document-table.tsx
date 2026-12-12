@@ -69,7 +69,9 @@ export function WideDocumentTable({
 export function TableInspectionView({
   inspection,
   locale,
+  isCurrent,
 }: {
+  isCurrent: () => boolean;
   inspection: Extract<WideDocumentInspection, { kind: 'table' }>;
   locale: string;
 }) {
@@ -78,6 +80,7 @@ export function TableInspectionView({
   const body = useRef<HTMLTableSectionElement>(null);
 
   function selectCells() {
+    if (!isCurrent()) return;
     const cells = body.current;
     // A spoiler can mount concealed again inside the dialog. Never select its hidden descendants.
     if (!cells || cells.querySelector('[aria-hidden="true"]')) return;
@@ -95,7 +98,6 @@ export function TableInspectionView({
           type="button"
           variant="outline"
           className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
-          aria-keyshortcuts="Control+A Meta+A"
           onClick={selectCells}
         >
           {m.editor_table_select_table({}, options)}
@@ -103,6 +105,7 @@ export function TableInspectionView({
       </div>
       <div
         ref={region}
+        aria-keyshortcuts="Control+A Meta+A"
         className="wide-document-inspector-table-scroll"
         role="region"
         aria-label={m.wide_document_table_scroll({}, options)}

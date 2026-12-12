@@ -38,6 +38,7 @@ export function PostReferenceView({
   const launcher = useRef<HTMLButtonElement>(null);
   const address = useRef<HTMLTextAreaElement>(null);
   const selectedRef = useRef<PostReferenceEntry | null>(null);
+  const pendingSource = useRef<PostReferenceEntry | null>(null);
   const copyAttempt = useRef(0);
   const activeDocument = useRef<Document | null>(null);
   const transferFocus = useRef(false);
@@ -66,6 +67,7 @@ export function PostReferenceView({
 
   const closeOther = useCallback(() => {
     transferFocus.current = true;
+    pendingSource.current = null;
     position.cancel();
     copyAttempt.current++;
     setCopyState('idle');
@@ -76,6 +78,7 @@ export function PostReferenceView({
     setEnhanced(true);
     return () => {
       copyAttempt.current++;
+      pendingSource.current = null;
       const document = activeDocument.current;
       if (document && activeReferences.get(document) === closeOther) activeReferences.delete(document);
       position.cancel();
@@ -83,13 +86,15 @@ export function PostReferenceView({
   }, [position, closeOther]);
 
   useLayoutEffect(() => {
-    if (!open || references.entries.length) return;
+    if ((!open && !pendingSource.current) || references.entries.length) return;
+    if (pendingSource.current) setUnavailable(true);
+    pendingSource.current = null;
     const document = activeDocument.current;
     if (document && activeReferences.get(document) === closeOther) activeReferences.delete(document);
     activeDocument.current = null;
     position.cancel();
     setOpen(false);
-    position.fallbackFocus()?.focus({ preventScroll: true });
+    if (position.isCurrent()) position.fallbackFocus()?.focus({ preventScroll: true });
   }, [open, references.entries.length, closeOther, position]);
 
   function retireCopy() {
@@ -101,6 +106,7 @@ export function PostReferenceView({
     if (!position.isCurrent()) return;
     if (next) {
       if (!position.open()) return;
+      pendingSource.current = null;
       const document = launcher.current?.ownerDocument;
       if (document) {
         const previous = activeReferences.get(document);
@@ -122,7 +128,19 @@ export function PostReferenceView({
   }
 
   function complete(next: boolean) {
-    if (next || !position.isCurrent()) return;
+    if (next) return;
+    const source = pendingSource.current;
+    pendingSource.current = null;
+    if (!position.isCurrent()) return;
+    if (source) {
+      const target = references.byPosition.get(source.position);
+      if (target?.href !== source.href || target.label !== source.label) {
+        position.cancel();
+        setUnavailable(true);
+        position.fallbackFocus()?.focus({ preventScroll: true });
+        return;
+      }
+    }
     const result = position.complete();
     if (!position.isCurrent()) return;
     setReturning(position.canReturn);
@@ -145,6 +163,7 @@ export function PostReferenceView({
 
   function returnToSource() {
     if (!selected || !position.chooseReference(selected.position)) return;
+    pendingSource.current = selected;
     retireCopy();
     selectedRef.current = null;
     setSelected(null);
