@@ -132,8 +132,11 @@ export const ReturnToSecondPage: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(await main.findByText(m.managed_holders_denied())).toBeVisible();
     await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
-    await expect(await main.findByRole('link', { name: directoryLinkName(readingGroup) })).toBeVisible();
-    await expect(main.getByRole('link', { name: directoryLinkName(archive) })).toBeVisible();
+    const returned = await main.findByRole('link', { name: directoryLinkName(readingGroup) });
+    await expect(returned).toBeVisible();
+    await expect(returned).toHaveFocus();
+    const operated = main.getByRole('link', { name: directoryLinkName(archive) });
+    await expect(operated).toBeVisible();
     for (const name of [m.managed_organizations_title(), m.managed_operated_title()]) {
       const section = within(main.getByRole('region', { name }));
       await expect(section.queryByRole('link', { name: `${m.prq_previous()} · ${name}` })).toBeNull();
@@ -141,6 +144,37 @@ export const ReturnToSecondPage: Story = {
         section.getByRole('link', { name: `${m.settings_managed_start_first_page()} · ${name}` }),
       ).toBeVisible();
     }
+    await userEvent.click(operated);
+    await expect(await main.findByRole('heading', { name: m.managed_operator_title() })).toBeVisible();
+    const back = main.getByRole('link', { name: m.managed_back() });
+    await expect(back).toHaveAttribute(
+      'href',
+      `/${getLocale()}/accounts?organizationsCursor=groups-2&operatorsCursor=operators-2`,
+    );
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await main.findByRole('link', { name: directoryLinkName(archive) })).toHaveFocus();
+    await expect(main.getByRole('link', { name: directoryLinkName(readingGroup) })).toBeVisible();
+  },
+};
+export const ReturnDuringTransfer: Story = {
+  tags: ['interaction', '!dev'],
+  render: () => render('paged'),
+  play: async (context) => {
+    await ready(context);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    const name = m.managed_operated_title();
+    await userEvent.click(main.getByRole('link', { name: `${m.managed_next()} · ${name}` }));
+    await userEvent.click(await main.findByRole('link', { name: directoryLinkName(archive) }));
+    await main.findByRole('heading', { name: m.managed_operator_title() });
+    selectManagementStory('transfer');
+    await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
+    const section = await main.findByRole('region', { name });
+    await expect(section).toHaveFocus();
+    await expect(within(section).getByText(m.managed_reconciling())).toBeVisible();
+    await expect(within(section).queryByRole('link', { name: directoryLinkName(archive) })).toBeNull();
+    const profile = within(section).getByRole('link', { name: `${m.acctdirectory_profile()} · @${archive.handle}` });
+    await expect(profile).toHaveAttribute('href', `/${getLocale()}/@${archive.handle}`);
   },
 };
 export const Preparing: Story = {
