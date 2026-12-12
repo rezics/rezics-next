@@ -6,6 +6,7 @@ import * as start from '../.storybook/react-start';
 import {
   albumTrackExample,
   exampleAddress,
+  exampleArtist,
   exampleRecording,
 } from '../src/features/catalogue/album-track-reader/examples';
 import type { AlbumTrackRead, AlbumTrackTransport } from '../src/features/catalogue/album-track-reader/model';
@@ -124,6 +125,8 @@ test('native rows open one exact membership inspection and accepted navigation c
     const firstOpener = await inspect(firstIndex);
     let inspection = mounted.host.querySelector<HTMLElement>('[data-slot="album-track-inspection"]')!;
     expect(inspection.closest('li')).toBe(firstOpener.closest('li'));
+    expect(inspection.textContent).toContain('Disc 1');
+    expect(inspection.querySelector(`a[href*="${exampleArtist}"]`)).toBeNull();
     expect(inspection.textContent).toContain(repeated[0]!.holder);
     expect(inspection.textContent).toContain(repeated[0]!.statementId);
     expect(inspection.textContent).toContain('source:unknownPosition');
@@ -152,8 +155,22 @@ test('native rows open one exact membership inspection and accepted navigation c
     await mounted.click(m.candidate_close());
     expect(mounted.host.querySelector('[data-slot="album-track-inspection"]')).toBeNull();
     expect(document.activeElement).toBe(firstOpener);
-    await inspect(secondIndex);
+    const secondOpener = await inspect(secondIndex);
     inspection = mounted.host.querySelector<HTMLElement>('[data-slot="album-track-inspection"]')!;
+    expect(inspection.closest('li')).toBe(secondOpener.closest('li'));
+    expect(inspection.textContent).toContain('Disc 2');
+    const artist = inspection.querySelector<HTMLAnchorElement>(`a[href*="${exampleArtist}"]`)!;
+    expect(artist.href).toBe(`https://site.example/en/subjects/${exampleArtist}/mara-lin`);
+    expect(artist.target).toBe('_blank');
+    expect(artist.rel).toBe('noopener');
+    expect(artist.textContent).toContain(m.catalogue_context_new_tab());
+    artist.focus();
+    artist.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    artist.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+    artist.blur();
+    window.dispatchEvent(new Event('focus'));
+    expect(document.activeElement).toBe(artist);
+    expect(addresses).toEqual([]);
     expect(inspection.textContent).toContain(repeated[1]!.holder);
     expect(inspection.textContent).toContain(repeated[1]!.statementId);
     expect(repeated[0]!.statementId).not.toBe(repeated[1]!.statementId);
@@ -163,6 +180,7 @@ test('native rows open one exact membership inspection and accepted navigation c
     window.dispatchEvent(new Event('focus'));
     expect(document.activeElement).toBe(selectedTarget);
     await mounted.click(m.candidate_close());
+    expect(document.activeElement).toBe(secondOpener);
     await mounted.click(m.work_parts_more());
     expect(mounted.host.textContent).toContain(m.album_tracks_next_unavailable());
     expect(mounted.host.querySelectorAll('[data-slot="album-track-row"]').length).toBe(3);
@@ -177,6 +195,30 @@ test('native rows open one exact membership inspection and accepted navigation c
     expect(addresses.length).toBe(2);
   } finally {
     await mounted.close();
+  }
+});
+
+test('a missing or mismatched artist summary cannot supply a destination for the selected occurrence', async () => {
+  for (const missing of [true, false]) {
+    const mounted = await ui();
+    try {
+      const fixture = albumTrackExample();
+      const related = fixture.first.links[2]!.related!;
+      if (missing) delete related[exampleArtist];
+      else related[exampleArtist]!.id = exampleRecording;
+      const initial = await fixture.read();
+      if (!initial.ok) throw new Error('Expected admitted album contents');
+      await mounted.render({ ...exampleAddress, locale: 'en', source: {}, reader: null, transport: fixture.read, initial });
+      const button = mounted.host.querySelectorAll<HTMLButtonElement>('[data-slot="album-track-inspect"]')[2]!;
+      await act(async () => button.click());
+      const inspection = mounted.host.querySelector<HTMLElement>('[data-slot="album-track-inspection"]')!;
+      expect(inspection.innerHTML).not.toContain(exampleArtist);
+      expect(inspection.textContent).not.toContain('Mara Lin');
+      expect(inspection.textContent).toContain(m.subject_value_unlabelled());
+      expect(inspection.querySelector(`a[href*="${exampleRecording}"]`)).not.toBeNull();
+    } finally {
+      await mounted.close();
+    }
   }
 });
 
