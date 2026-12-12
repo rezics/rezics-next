@@ -13,12 +13,15 @@ import {
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
 import { erasePostLogical } from '../../src/content/erase-post.ts';
 import { runAuthorErasure } from '../../src/content/erasure-workflow.ts';
+import nullErasedPage from '../../src/content/null-erased-revisions.sql';
 import { bindAuthorErasureWorkflow } from '../../src/content/erasure-workflow-identity.ts';
 import { beginAuthorErasure } from '../../src/content/operations.ts';
 import type { OperationProgress } from '../../src/content/operation-contract.ts';
 import { contentWorkWorkflowId } from '../../src/content/work-contract.ts';
 import { readBatch, type Envelope } from '../../src/events/log.ts';
 import { readPartition } from '../../src/partition/partition.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { composeWork } from '../../src/work/registry.ts';
@@ -131,7 +134,12 @@ async function scope(posts: number, revisions = 1, accountId = fixture.actor) {
   const actor = (await fixture.context(accountId)).actor;
   const body = Buffer.from(serializeDocument(fromPlainText('Private historical text')));
   const threadId = newId(route);
-  const boardId = newId(route);
+  const boardId = await readPublicationPolicy(
+    fixture.pool,
+    { placeId: GLOBAL_CONTEXT, kind: 'discussion' },
+    Date.now() + 10_000,
+  );
+  if (!boardId) throw new Error('Missing Global discussion policy');
   const ids = Array.from({ length: posts }, () => newId(route)).sort();
   const at = '2026-01-01T00:00:00.000000Z';
   const tx = await fixture.reader.connect();
@@ -139,10 +147,9 @@ async function scope(posts: number, revisions = 1, accountId = fixture.actor) {
     await tx.query('BEGIN');
     await tx.query(
       `INSERT INTO content.thread
-       (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-       VALUES ($1,$2,$3,$4,'Erasure fixture','published',1,$2,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [route, threadId, actor.accountId, boardId],
+       (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,publication_place_id)
+       VALUES ($1,$2,$3,$4,'Erasure fixture','published',1,$2,$5)`,
+      [route, threadId, actor.accountId, boardId, GLOBAL_CONTEXT],
     );
     const heads = ids.map(() => newId(route));
     await tx.query(
@@ -494,7 +501,7 @@ test('native workflow resolves persisted initiating identity and physically comp
 async function launchSelection(
   selected: Awaited<ReturnType<typeof scope>>,
   pause: false | 'logical' | 'cleanup' = false,
-  crash = false,
+  crash: boolean | 'cleanup' = false,
 ) {
   // Each launch is a new authenticated request, including growth runs after seeding.
   const actor = (await fixture.context(selected.actor.accountId)).actor;
@@ -544,7 +551,10 @@ async function launchSelection(
     pause === 'cleanup'
       ? `wf:${source.value.operationId}:revisions:${selected.ids[0]}:-infinity:${selected.ids[0]}`
       : logical;
-  if (crash) crashes.set(logical, selected.ids.slice(0, 100));
+  if (crash === 'cleanup') {
+    const first = selected.ids[0]!;
+    crashes.set(`wf:${source.value.operationId}:revisions:${first}:-infinity:${first}`, selected.ids);
+  } else if (crash) crashes.set(logical, selected.ids.slice(0, 100));
   // Initiation has its own T; observe only the workflow's logical commands.
   pagePrepares.length = 0;
   pageChecks.length = 0;
@@ -779,6 +789,47 @@ test('a denial on the last post rolls back the whole logical page', async () => 
   expect(revisions.rows.every((row) => row.body !== null)).toBe(true);
 });
 
+test('a recovered prefix gets a checkpoint before a second independent failure', async () => {
+  const selected = await scope(4);
+  const observer = observeSql(systemPool);
+  try {
+    // This worker grants two attempts per step. Post one has already committed.
+    // Its replay uses receipts. Post two then succeeds on execution three.
+    // Execution four belongs to post three and must get its own retry.
+    for (const occurrence of [2, 4])
+      observer.armFault({
+        match: { statement: nullErasedPage.sql, occurrence },
+        boundary: 'after',
+        error: new Error('Interrupted mechanical cleanup'),
+      });
+    const started = await launchSelection(selected);
+    expect(await started.handle.getResult()).toEqual({ processedPosts: 4, erasedRevisions: 4 });
+    expect(observer.records.filter((record) => record.statement === nullErasedPage.sql)).toHaveLength(6);
+  } finally {
+    await observer.close();
+  }
+});
+
+test('a lost first cleanup checkpoint replays the same 32 receipts before continuing', async () => {
+  const selected = await scope(31);
+  const started = await launchSelection(selected, false, 'cleanup');
+  expect(await started.handle.getResult()).toEqual({ processedPosts: 31, erasedRevisions: 31 });
+  const first = selected.ids[0]!;
+  expect(crashes.has(`wf:${started.operationId}:revisions:${first}:-infinity:${first}`)).toBe(false);
+  const events = await fixture.reader.query(
+    `SELECT count(*)::int AS events, count(DISTINCT r.idempotency_key)::int AS receipts
+       FROM core.outbox e JOIN core.receipt r USING (partition_no,epoch,position)
+      WHERE e.partition_no=$1 AND e.type='com.rezics.content.moderation.erasure.v1'
+        AND e.data->>'threadId'=$2 AND r.command_kind='content.author-erasure.cleanup'
+        AND r.principal_kind='account' AND r.principal_id=$3`,
+    [partition, selected.threadId, selected.actor.accountId],
+  );
+  expect(events.rows).toEqual([{ events: 62, receipts: 62 }]);
+  expect(await client.getEvent(started.workflowId, 'progress', -1)).toEqual({
+    processedPosts: 31, erasedRevisions: 31, steps: 1,
+  });
+});
+
 test('a committed logical page survives denied replay before its DBOS checkpoint and continues later pages', async () => {
   const selected = await scope(102, 3);
   const started = await launchSelection(selected, false, true);
@@ -906,6 +957,12 @@ test('checkGrowth proves fixed native erasure pages against unrelated and same-p
     await import('../../src/content/erasure-workflow.ts');
   const db = await openGrowthDatabase();
   configureTestReceiptKeys(db.pool, receiptKeys);
+  const policyId = await readPublicationPolicy(
+    db.pool,
+    { placeId: GLOBAL_CONTEXT, kind: 'discussion' },
+    Date.now() + 10_000,
+  );
+  if (!policyId) throw new Error('Missing Global discussion policy');
   const population = {
     name: 'erasure-history',
     hotPartition: partition,
@@ -915,7 +972,7 @@ test('checkGrowth proves fixed native erasure pages against unrelated and same-p
         revision = newId(seededRoute);
       const media = newId(seededRoute),
         author = newId(0x1234),
-        board = newId(seededRoute);
+        board = policyId;
       const body = Buffer.from(serializeDocument(fromPlainText('Unrelated history')));
       return {
         'content.thread': [
@@ -923,6 +980,7 @@ test('checkGrowth proves fixed native erasure pages against unrelated and same-p
             route: seededRoute,
             thread_id: thread,
             board_id: board,
+            publication_place_id: GLOBAL_CONTEXT,
             author_account_id: author,
             title: 'Unrelated',
             security_revision: 1,

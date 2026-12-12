@@ -161,3 +161,50 @@ fixed payloads as unrelated catalogue and revision history grow. Keep the
 [existing component decisions](neon-proposals.md) for N137–145 and N148.
 Their adoption does not authorize closed products or replace missing
 cross-owner receipts for N153.
+
+## An author removes their own posts
+
+The [author workflow](../../../services/kernel/src/content/erasure-workflow.ts)
+and the [Work retention budget](../../../services/kernel/src/work/contract/bounds.ts)
+meet at the native execution ID. Work prices 64 operation outputs, eight
+event keys and 64 history rows plus one status, input and output, or 139
+rows in these families and 10 MiB total. A page-size bound alone cannot
+establish this. Both a registered step and an event write consume an output.
+The [SDK patch marker](https://docs.dbos.dev/typescript/tutorials/upgrading-workflows)
+also consumes an entry for a new nonempty cleanup.
+
+For a successful run with stable ordering let `P` count nonempty 100-post
+pages, `E` the final empty seek after a full page, and `M` the actual prefix
+purges. Each post with `r` retained revisions costs `floor(r/100) + 1` revision
+commands and `r` media commands, even if none own media. Let `C` be their sum.
+Selection, the logical command, progress and cleanup selection cost four
+entries per page. Source and final progress cost two. Individual checkpoints
+therefore use `2 + 4P + E + C + M` outputs. For one revision per post and
+no media, 29 posts fill the allowance and 30 exceed it.
+
+With [bounded cleanup](../../../services/kernel/src/content/README.md#reads-and-author-erasure),
+split commands at post-page ends and after each nonempty media result.
+Sum the ceiling of each run length divided by 32 to obtain `B`. New nonempty
+executions use `3 + 4P + E + B + M` outputs and pay `C − B` additional active
+status reads on fault-free paths. Neither the cleanup receipt count nor the
+number of purges falls. The [model](models/erasure_work.py) and [cases](models/erasure_work.csv)
+predict 68 to 9 outputs for 31 posts, with 62 receipts and 60 additional
+status reads. Retry can shorten a block and add entries. A lost checkpoint
+can replay up to 32 commands. Inspect the original receipt, current authority
+and terminal outcome independently.
+
+Two posts with 32 independently owned objects each can still require 73
+outputs. 533 posts with a single revision and no media require 65. R2
+[prefix cleanup](../../../services/kernel/src/content/r2-storage.ts) admits
+at most 2 MiB and 1,000 entries per list, 10,000 pages and 100,000 distinct
+keys. It validates the complete prefix before deletion. One workflow step
+can therefore contain many storage operations. Track retries and sweep work
+separately. O11, O13 and M25 remain open for full-operation qualification.
+
+The [operation view](../../../services/kernel/src/content/operations.ts)
+can show an empty pending state when the content binding survives removal
+of the native execution. An absent record alone cannot distinguish that case
+from a not-yet-enqueued workflow. Preserve the original operation identity
+and never infer success. Content and Work need terminal evidence that lasts
+as long as the authorized operation view, and recovery across retention,
+before qualifying Cost 196.

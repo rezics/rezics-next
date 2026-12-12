@@ -3545,6 +3545,23 @@ expectations for Reylo `.run()` use its Standard Query text, including dispatch 
 observation in each phase, the original receipt operands, exact committed receipts and bounded cleanup; fixture
 repairs alone establish no production erasure defect.
 
+After the logical decisions, `erasure-workflow.ts` cleans only the committed
+prefix. Each revision page and each revision's owned media still have separate
+native commands, immutable receipt keys and events. One registered step can
+now checkpoint up to 32 of those commands. It stops at the post-page boundary
+or immediately before a purge. The next post, revision cursor, remaining
+revision IDs and pending purge identities are the only continuation data.
+No cleanup cursor admits a new logical decision. Each storage purge still has
+its own checkpoint and a fenced result remains a failure.
+
+Between commands check the active step signals and the exact workflow's
+pending status. A retry can replay the attempted prefix from the durable
+command receipts. It checkpoints that prefix before spending a new command's
+retry allowance. The SDK patch marker preserves the function IDs of running
+executions that already entered cleanup. Charge every replay and status read.
+The [execution model](../../../../docs/development/performance/launch-costs.md#an-author-removes-their-own-posts)
+separates the per-step limit from the remaining whole-operation retention risk.
+
 Authenticated `GET /v1/threads/{id}` adds the private optional envelope field
 `authorErasure: { authorId: string, mayErase: boolean }`. Anonymous reads omit it. The acting account supplies
 `authorId`; no request selector, displayed post, ownership flag or Global staff role supplies this admission.

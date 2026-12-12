@@ -156,30 +156,10 @@ export async function createAuthorErasureFixture(databaseUrl = process.env.DATAB
       return result.value!;
     }
     await bootstrapRelease(pool, bundledRelease);
-    const { subject: scheme } = await command('/v1/subjects', {
-      type: 'skos:ConceptScheme',
-      labels: { en: 'Native author erasure' },
-    });
-    const { subject: concept } = await command('/v1/subjects', {
-      type: 'skos:Concept',
-      labels: { en: 'Native author erasure board' },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-      },
-    });
     const { realm } = await command('/v1/realms', {
-
       title: 'Native author erasure',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,
-    });
-    await command(`/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, author, 200, 'PUT', {
-      'if-match': JSON.stringify(realm.headRevisionId),
-    });
-    const { board } = await command(`/v1/realms/${realm.realmId}/audiences`, {
-      conceptId: concept.id,
-      title: 'Native author erasure',
-      visibility: 'published',
     });
 
     async function reply(scope: Pick<NativeScope, 'threadId'>, credential: ContentCredential, text: string) {
@@ -189,7 +169,6 @@ export async function createAuthorErasureFixture(databaseUrl = process.env.DATAB
           body: fromPlainText(text),
           licence: 'CC0-1.0',
           subjectIds: [],
-          boardId: board.id,
         },
         credential,
       );
@@ -251,7 +230,7 @@ export async function createAuthorErasureFixture(databaseUrl = process.env.DATAB
         body: fromPlainText('Private author opening sentinel'),
         licence: 'CC0-1.0',
         subjectIds: [],
-        boardId: board.id,
+        placeId: realm.realmId,
         visibility: 'published',
       });
       const value: NativeScope = {
