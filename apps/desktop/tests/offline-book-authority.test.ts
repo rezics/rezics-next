@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { desktopProfile } from './profile-fixture';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { OfflineBookAuthority } from '../src/offline-book-authority';
 
 const origin = 'https://rezics.test';
@@ -9,18 +9,9 @@ const expiresAt = Date.now() + 60 * 60 * 1_000;
 const cookieA: WebsiteCookie = { value: 'A'.repeat(43), expiresAt };
 const cookieANew: WebsiteCookie = { value: 'N'.repeat(43), expiresAt };
 const cookieB: WebsiteCookie = { value: 'B'.repeat(43), expiresAt };
-const tempRoot = resolve(import.meta.dirname, '../.temp');
 const unavailable = { state: 'unavailable' } as const;
 
-async function withProfile(run: (file: string, profile: string) => Promise<void>) {
-  mkdirSync(tempRoot, { recursive: true, mode: 0o700 });
-  const profile = mkdtempSync(join(tempRoot, 'book-viewer-'));
-  try {
-    await run(join(profile, 'viewer.json'), profile);
-  } finally {
-    rmSync(profile, { recursive: true, force: true });
-  }
-}
+const withProfile = desktopProfile('book-viewer-', 'viewer.json');
 
 function viewer(value: unknown, status = 200, headers: Record<string, string> = {}) {
   return Response.json(value, {
