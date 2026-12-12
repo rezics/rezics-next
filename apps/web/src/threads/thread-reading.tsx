@@ -1,6 +1,6 @@
 import { usePublicationSlowMode } from '../community/realm-community/publication-controls';
 import { SlowModePortProvider } from './slow-mode';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { reactionKinds } from '@rezics/ui/reactions';
@@ -19,8 +19,9 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocation } from '@tanstack/react-router';
-import { ArrowRightIcon, PenLineIcon } from 'lucide-react';
+import { PenLineIcon } from 'lucide-react';
 import type { ThreadReadingPost } from './thread-page-view';
+import { ThreadPageNavigation } from './thread-page-navigation';
 import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/realm-community/polls-address';
 import { currentPollDirectoryViewer, usePollDirectoryAdmission } from '../community/realm-community/polls-admission';
 import { m } from '../paraglide/messages.js';
@@ -29,7 +30,7 @@ import type { PageAuthors } from '../identity/read';
 import type { SessionState } from '../session/state';
 import { readReplyParent } from './reads';
 import { parseHistoryReturnIntent } from './revision-return/history-return';
-import { rememberThreadSlug, threadLocation, threadPostsHeadingId, threadSearch } from './thread-href';
+import { rememberThreadSlug, threadPostsHeadingId, threadSearch } from './thread-href';
 import type { ThreadSubject } from './subjects';
 import type { LoadedThreadPage, ThreadPost } from './thread-page';
 import type { readThreadPersonal } from './reads';
@@ -823,79 +824,23 @@ export function ThreadReading({
               </p>
             ) : null}
             {pageCurrent && (posts.next || continuation) ? (
-              <nav
-                aria-label={m.rw_discussion_pages()}
-                className="mt-2 flex flex-wrap items-center gap-2 border-t pt-3"
-              >
-                {continuation ? (
-                  <a
-                    href={threadLocation(
-                      getLocale(),
-                      { id: thread.id, title: displayTitle },
-                      undefined,
-                      undefined,
-                      undefined,
-                      placeReturn,
-                      pollReturn,
-                      subjectReturn,
-                    )}
-                    className={buttonVariants({
-                      variant: 'ghost',
-                      className: 'h-auto min-h-11 max-w-full whitespace-normal',
-                    })}
-                  >
-                    {m.board_directory_restart()}
-                  </a>
-                ) : null}
-                {posts.next && cursorPending ? (
-                  <Button
-                    disabled
-                    aria-busy="true"
-                    variant="outline"
-                    className="ms-auto h-auto min-h-11 whitespace-normal"
-                  >
-                    {m.threads_next_page()}
-                    <ArrowRightIcon aria-hidden="true" className="rtl:rotate-180" />
-                  </Button>
-                ) : posts.next ? (
-                  <a
-                    onClick={(event) => {
-                      if (
-                        !onNextPage ||
-                        page.composed?.viewer.kind !== 'account' ||
-                        event.defaultPrevented ||
-                        event.button !== 0 ||
-                        event.metaKey ||
-                        event.ctrlKey ||
-                        event.shiftKey ||
-                        event.altKey
-                      )
-                        return;
-                      // Public SSR cannot redeem a continuation signed for a particular account and client.
-                      event.preventDefault();
-                      const href = event.currentTarget.getAttribute('href');
-                      if (href && observationMatches && isPageCallbackCurrent()) onNextPage(href);
-                    }}
-                    href={threadLocation(
-                      getLocale(),
-                      { id: thread.id, title: displayTitle },
-                      posts.next,
-                      undefined,
-                      undefined,
-                      placeReturn,
-                      pollReturn,
-                      subjectReturn,
-                    )}
-                    className={buttonVariants({
-                      variant: 'outline',
-                      className: 'ms-auto h-auto min-h-11 max-w-full whitespace-normal',
-                    })}
-                  >
-                    {m.threads_next_page()}
-                    <ArrowRightIcon aria-hidden="true" className="rtl:rotate-180" />
-                  </a>
-                ) : null}
-              </nav>
+              <ThreadPageNavigation
+                thread={{ id: thread.id, title: displayTitle }}
+                reader={signedInViewer}
+                cursor={continuation}
+                post={
+                  linkedPost && !page.linkedPostUnavailable && branches.byId.get(linkedPost)?.readable
+                    ? linkedPost
+                    : undefined
+                }
+                next={posts.next}
+                pending={cursorPending || !observationMatches}
+                placeReturn={placeReturn}
+                pollReturn={pollReturn}
+                subjectReturn={subjectReturn}
+                current={isPageCallbackCurrent}
+                onNextPage={onNextPage}
+              />
             ) : null}
           </section>
           {composer.current ? (
