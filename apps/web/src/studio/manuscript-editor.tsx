@@ -1,6 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { hasDocumentContent } from '@rezics/document';
-import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -9,11 +8,9 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { hostedBookHref } from '../books/reader/address';
 import { PreferredRichTextEditor } from '../editor/preferred-rich-text-editor';
-import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
-import { contentSubjectPreset, searchContentSubjects } from '../threads/content-subject-search';
 import { hostedBookNative, hostedDraftPointNative, hostedRootAppendNative } from './hosted-actions';
 import {
   sameHostedTarget,
@@ -27,6 +24,7 @@ import { hostedOwnerBookHref } from './hosted-inventory';
 import { manuscriptNative } from './manuscript-actions';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { ManuscriptList, ManuscriptReadOnly, ManuscriptVersions } from './manuscript-editor-history';
+import { ManuscriptSubjects } from './manuscript-editor-subjects';
 import { ManuscriptRecovery } from './manuscript-editor-recovery';
 import { manuscriptImagesAvailable, manuscriptUploader, useManuscriptImages } from './manuscript-editor-media';
 import {
@@ -99,8 +97,6 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
   const { phase, saved, working, snapshot, error, review, dirty, uploading } = state;
   const [history, setHistory] = useState(false);
   const [placementTitle, setPlacementTitle] = useState<string>();
-  const [subjects, setSubjects] = useState<EntityPickerSubject[]>();
-  const [overLimit, setOverLimit] = useState(false);
   const labels = useMemo(() => workspaceEditorLabels(locale), [locale]);
   const opening = selection.kind !== 'chapter';
   const placement = selection.kind === 'chapter' ? selection.placement : undefined;
@@ -317,22 +313,16 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
               </Field>
               <Field aria-labelledby={id + '-subjects'}>
                 <FieldTitle id={id + '-subjects'}>{m.own_drafts_subjects({}, options)}</FieldTitle>
-                <EntityPicker
-                  multiple
-                  label={m.own_drafts_subjects({}, options)}
-                  search={searchContentSubjects}
-                  src={coverSrc}
+                <ManuscriptSubjects
+                  key={imageSource?.revisionId ?? 'new'}
+                  subjectIds={working.subjectIds}
+                  locale={locale}
+                  current={visit.isCurrent}
                   disabled={busy}
-                  value={subjects ?? working.subjectIds.map((subject) => contentSubjectPreset(subject, subject))}
-                  onValueChange={(chosen) => {
-                    if (!visit.isCurrent() || visit.snapshot().phase !== 'editing') return;
-                    setOverLimit(chosen.length > 128);
-                    if (chosen.length > 128) return;
-                    setSubjects(chosen);
-                    visit.edit({ subjectIds: chosen.map((subject) => subject.id) });
+                  onChange={(subjectIds) => {
+                    if (visit.snapshot().working.subjectIds === working.subjectIds) visit.edit({ subjectIds });
                   }}
                 />
-                {overLimit ? <p role="alert">{m.thread_discussion_subject_limit({ limit: 128 }, options)}</p> : null}
               </Field>
             </div>
           </NativeDisclosure>
@@ -381,7 +371,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
               </a>
             ) : null}
           </div>
-          <ManuscriptReadOnly binding={binding} view={saved} current={visit.isCurrent} />
+          <ManuscriptReadOnly binding={binding} view={saved} current={visit.isCurrent} reviewSubjects />
         </>
       ) : null}
       {saved && !done && !review && phase !== 'failed-read' ? (
@@ -428,8 +418,6 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
               copyVersion={(source) => {
                 if (placementDirty || !visit.canCopyVersion()) return;
                 setHistory(false);
-                setSubjects(undefined);
-                setOverLimit(false);
                 void visit.copyVersion(source, (view, signal) => manuscriptImagesAvailable(binding, view, signal));
               }}
               current={visit.isCurrent}
@@ -504,7 +492,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
               <p className="studio-help">{copy.pinHelp}</p>
             </>
           )}
-          <ManuscriptReadOnly binding={binding} view={review.base} current={visit.isCurrent} />
+          <ManuscriptReadOnly binding={binding} view={review.base} current={visit.isCurrent} reviewSubjects />
           <div className="studio-action-row">
             <Button type="button" disabled={phase !== 'review'} onClick={() => void visit.confirm(review)}>
               {review.kind === 'visibility'

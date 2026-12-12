@@ -306,6 +306,8 @@
   "arc_author_recover_help": "Pega la copia en un lugar seguro antes de cerrar. JSON conserva la estructura del cuerpo del texto. Ambas copias omiten los archivos, la licencia y las referencias a temas.",
   "arc_author_recover_json": "Copiar el cuerpo como JSON",
   "arc_author_recover_text": "Copiar el título y el texto sin formato",
+  "arc_author_subject_number": "Referencia a tema {number}",
+  "arc_author_subject_review": "Consultar los nombres públicos de los temas ({count})",
   "arc_entry_books_denied": "No puedes acceder a tu lista de libros en esta sesión.",
   "arc_entry_books_page_stale": "Esta página de tu lista de libros ya no está disponible. Vuelve a empezar desde la primera página.",
   "arc_entry_books_restart": "Recargar la primera página",

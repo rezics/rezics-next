@@ -306,6 +306,8 @@
   "arc_author_recover_help": "閉じる前に、安全な場所に貼り付けてください。JSON では本文の構造が保持されます。どちらのコピーにもファイル、ライセンス、主題への参照は含まれません。",
   "arc_author_recover_json": "本文を JSON としてコピー",
   "arc_author_recover_text": "タイトルとプレーンテキストをコピー",
+  "arc_author_subject_number": "主題への参照 {number}",
+  "arc_author_subject_review": "主題の公開名を確認（{count} 件）",
   "arc_entry_books_denied": "このセッションではブック一覧にアクセスできません。",
   "arc_entry_books_page_stale": "ブック一覧のこのページは表示できなくなりました。最初のページからやり直してください。",
   "arc_entry_books_restart": "最初のページを再読み込み",

@@ -10,6 +10,7 @@ import { manuscriptNative } from './manuscript-actions';
 import type { ManuscriptPage, ManuscriptView } from './manuscript-contract';
 import type { ManuscriptBinding } from './manuscript-editor-visit';
 import { useManuscriptImages } from './manuscript-editor-media';
+import { ManuscriptSubjects } from './manuscript-editor-subjects';
 import { ManuscriptComparison } from './manuscript-editor-comparison';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import {
@@ -62,7 +63,8 @@ export function ManuscriptReadOnly({
   binding,
   current,
   view,
-}: Pick<Context, 'binding' | 'current'> & { view: ManuscriptView }) {
+  reviewSubjects = false,
+}: Pick<Context, 'binding' | 'current'> & { view: ManuscriptView; reviewSubjects?: boolean }) {
   const renderImage = useManuscriptImages(binding, view, current);
   const options = { locale: binding.locale };
   return (
@@ -74,7 +76,18 @@ export function ManuscriptReadOnly({
         <dt>{m.own_drafts_licence({}, options)}</dt>
         <dd>{view.licence}</dd>
         <dt>{m.own_drafts_subjects({}, options)}</dt>
-        <dd>{view.subjectIds.join(', ') || m.studio_book_history_none({}, options)}</dd>
+        <dd className="min-w-0">
+          {reviewSubjects && view.subjectIds.length ? (
+            <ManuscriptSubjects
+              key={view.revisionId}
+              subjectIds={view.subjectIds}
+              locale={binding.locale}
+              current={current}
+            />
+          ) : (
+            view.subjectIds.join(', ') || m.studio_book_history_none({}, options)
+          )}
+        </dd>
         <dt>{m.studio_root_append_digest({}, options)}</dt>
         <dd className="break-all">{view.sha256}</dd>
       </dl>
@@ -255,7 +268,7 @@ export function ManuscriptList(props: Listing) {
           exact.revisionId !== head.revisionId ? (
             <ManuscriptComparison key={exact.revisionId} source={exact} head={head} locale={locale} current={current} />
           ) : null}
-          <ManuscriptReadOnly view={exact} binding={binding} current={current} />
+          <ManuscriptReadOnly view={exact} binding={binding} current={current} reviewSubjects />
           {props.kind === 'history' &&
           props.head.visibility === 'draft' &&
           exact.visibility === 'draft' &&

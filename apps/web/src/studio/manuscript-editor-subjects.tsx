@@ -1,0 +1,181 @@
+import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { Button } from '@rezics/ui/shadcn/button';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { openingSubjectPageSize, readOpeningSubjects, type OpeningSubject } from '../books/reader/opening-subjects-read';
+import { coverSrc } from '../media/cover-src';
+import { m } from '../paraglide/messages.js';
+import type { Locale } from '../paraglide/runtime.js';
+import { subjectHref } from '../subject/subject-href';
+import { contentSubjectPreset, searchContentSubjects } from '../threads/content-subject-search';
+
+type Props = {
+  subjectIds: readonly string[];
+  locale: Locale;
+  current: () => boolean;
+  disabled?: boolean;
+  onChange?: (ids: string[]) => void;
+};
+
+/** The manuscript owns selection and order. Only an independent public read can supply a link. */
+export function ManuscriptSubjects({ subjectIds, locale, current, disabled = false, onChange }: Props) {
+  const options = { locale };
+  const [hints, setHints] = useState(new Map<string, EntityPickerSubject>());
+  const [labels, setLabels] = useState(new Map<string, OpeningSubject>());
+  const [overLimit, setOverLimit] = useState(false);
+  const [offset, setOffset] = useState<number>();
+  const [loading, setLoading] = useState(false);
+  const request = useRef<AbortController | null>(null);
+
+  useLayoutEffect(() => {
+    setOffset(undefined);
+    setLoading(false);
+    return () => {
+      request.current?.abort();
+      request.current = null;
+    };
+  }, [subjectIds, locale, current]);
+
+  async function load(start: number) {
+    if (!current() || disabled || request.current || start < 0 || start >= subjectIds.length) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setLoading(true);
+    setOffset(start);
+    const ids = subjectIds.slice(start, start + openingSubjectPageSize);
+    let rows: OpeningSubject[];
+    try {
+      rows = await readOpeningSubjects({ data: { locale, subjectIds: ids }, signal: controller.signal });
+    } catch {
+      rows = [];
+    }
+    if (controller.signal.aborted || !current()) return;
+    request.current = null;
+    const next = new Map(labels);
+    for (const id of ids) {
+      const subject = rows.find((row) => row.id === id);
+      if (subject) next.set(id, subject);
+      else next.delete(id);
+    }
+    setLabels(next);
+    setLoading(false);
+  }
+
+  function choose(chosen: EntityPickerSubject[]) {
+    if (disabled || !current() || !onChange) return;
+    setOverLimit(chosen.length > 128);
+    if (chosen.length > 128) return;
+    const ids = chosen.map((item) => item.id);
+    const selected = new Set(ids);
+    // Keep search hints distinct from numbered placeholders and independently approved labels.
+    const next = new Map([...hints].filter(([id]) => selected.has(id)));
+    for (const item of chosen) {
+      if (!subjectIds.includes(item.id) && item.title.trim() && item.title !== item.id) next.set(item.id, item);
+    }
+    setHints(next);
+    setLabels(new Map([...labels].filter(([id]) => selected.has(id))));
+    onChange(ids);
+  }
+
+  if (!current()) return null;
+  const page = offset === undefined ? [] : subjectIds.slice(offset, offset + openingSubjectPageSize);
+  return (
+    <div className="studio-stack min-w-0">
+      {subjectIds.length ? (
+        <div className="studio-stack" aria-busy={loading}>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto max-w-full whitespace-normal"
+            disabled={disabled}
+            aria-expanded={offset !== undefined}
+            onClick={() => {
+              if (!current()) return;
+              if (offset === undefined) return void load(0);
+              request.current?.abort();
+              request.current = null;
+              setLoading(false);
+              setOffset(undefined);
+            }}
+          >
+            {m.arc_author_subject_review({ count: subjectIds.length.toLocaleString(locale) }, options)}
+          </Button>
+          {loading ? <p role="status">{m.candidate_loading({}, options)}</p> : null}
+          {offset !== undefined && !loading ? (
+            <>
+              <ol className="list-decimal space-y-2 ps-6 wrap-anywhere" start={offset + 1} aria-live="polite">
+                {page.map((id) => {
+                  const row = labels.get(id);
+                  return (
+                    <li key={id}>
+                      {row ? (
+                        <a
+                          className="underline underline-offset-4"
+                          href={subjectHref(row, locale).href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(event) => {
+                            if (!current()) event.preventDefault();
+                          }}
+                        >
+                          <bdi lang={row.lang ?? undefined}>{row.label}</bdi>
+                          <span className="sr-only"> — {m.books_catalogue_new_tab({}, options)}</span>
+                        </a>
+                      ) : (
+                        m.discussion_provenance_details_subject_unavailable({}, options)
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+              <div className="studio-action-row">
+                {offset > 0 ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={disabled}
+                    onClick={() => void load(offset - openingSubjectPageSize)}
+                  >
+                    {m.av_previous_page({}, options)}
+                  </Button>
+                ) : null}
+                {page.some((id) => !labels.has(id)) ? (
+                  <Button type="button" variant="outline" disabled={disabled} onClick={() => void load(offset)}>
+                    {m.studio_workspace_retry({}, options)}
+                  </Button>
+                ) : null}
+                {offset + page.length < subjectIds.length ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={disabled}
+                    onClick={() => void load(offset + openingSubjectPageSize)}
+                  >
+                    {m.av_next_page({}, options)}
+                  </Button>
+                ) : null}
+              </div>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+      {onChange ? (
+        <EntityPicker
+          multiple
+          label={m.own_drafts_subjects({}, options)}
+          search={searchContentSubjects}
+          src={coverSrc}
+          disabled={disabled}
+          value={subjectIds.map((id, index) => {
+            const hint = hints.get(id);
+            const title = labels.get(id)?.label;
+            if (title) return contentSubjectPreset(id, title);
+            const number = (index + 1).toLocaleString(locale);
+            return hint ?? contentSubjectPreset(id, m.arc_author_subject_number({ number }, options));
+          })}
+          onValueChange={choose}
+        />
+      ) : null}
+      {overLimit ? <p role="alert">{m.thread_discussion_subject_limit({ limit: 128 }, options)}</p> : null}
+    </div>
+  );
+}

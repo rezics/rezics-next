@@ -306,6 +306,8 @@
   "arc_author_recover_help": "關閉前，請先將副本貼到安全的地方。JSON 會保留內文結構。兩種副本都不包含檔案、授權條款和主題引用。",
   "arc_author_recover_json": "將內文複製為 JSON",
   "arc_author_recover_text": "複製標題和純文字",
+  "arc_author_subject_number": "主題引用 {number}",
+  "arc_author_subject_review": "查看公開的主題名稱（{count} 個）",
   "arc_entry_books_denied": "目前的工作階段無法存取你的書籍清單。",
   "arc_entry_books_page_stale": "書籍清單的這一頁已失效。請從第一頁重新開始。",
   "arc_entry_books_restart": "重新載入第一頁",
