@@ -3,7 +3,7 @@ import { t } from 'elysia';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import { memoizedValue } from '../memoized.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
-import { GrantDeniedError } from '../access/contract/index.ts';
+import { ApprovalIdentityDeniedError, GrantDeniedError } from '../access/contract/index.ts';
 import type { Actor } from '../request/access.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
@@ -17,9 +17,11 @@ import {
   ContentForbiddenError,
   RevisionPreconditionError,
 } from './commands.ts';
-import { ContentNotFoundError } from './reads.ts';
+import { verifiedBearerExpiry } from './access-port.ts';
+import { ContentNotFoundError, type ContentReadDependencies } from './reads.ts';
 import {
   issueRevisionDisclosure,
+  readIssuerRevisionDisclosure,
   readRevisionDisclosure,
   revokeRevisionDisclosure,
   type RevisionDisclosureCommandValue,
@@ -29,8 +31,10 @@ import {
 } from './revision-disclosure.ts';
 import {
   RevisionDisclosureIssueSchema,
+  RevisionDisclosureQuerySchema,
   RevisionDisclosureReceiptSchema,
   RevisionDisclosureRevokeSchema,
+  RevisionDisclosureStatusSchema,
 } from './revision-disclosure-schemas.ts';
 import { HostedIdSchema } from './hosted-chapters-schemas.ts';
 
@@ -41,15 +45,12 @@ function params() {
   return memoizedValue(params, () => t.Object({ id: HostedIdSchema }, { additionalProperties: false }));
 }
 
-function failures() {
-  return memoizedValue(failures, () => ({
+function readFailures() {
+  return memoizedValue(readFailures, () => ({
     400: problemSchema('invalid_request'),
     401: problemSchema('authentication_required', 'invalid_credentials'),
     403: problemSchema('forbidden', 'platform_closed'),
     404: problemSchema('not_found'),
-    412: problemSchema('precondition_failed'),
-    413: problemSchema('content_too_large'),
-    422: problemSchema('idempotency_conflict', 'too_many_events'),
     429: problemSchema('rate_limited'),
     500: problemSchema('internal_error'),
     503: problemSchema(
@@ -60,6 +61,15 @@ function failures() {
       'dependency_unavailable',
       'rate_limit_unavailable',
     ),
+  }));
+}
+
+function failures() {
+  return memoizedValue(failures, () => ({
+    ...readFailures(),
+    412: problemSchema('precondition_failed'),
+    413: problemSchema('content_too_large'),
+    422: problemSchema('idempotency_conflict', 'too_many_events'),
   }));
 }
 
@@ -146,12 +156,64 @@ async function boundRevoke(
   return { disclosureId: observation.disclosureId };
 }
 
-/** Mount issue and revoke on the source Post. Catalogue routes do not admit these commands. */
+/** Recover, issue and revoke on the source Post under its own authority. */
 export function revisionDisclosureRoutes(
   app: ReturnType<typeof knowledgeRoutes>,
-  dependencies: RevisionDisclosureDependencies,
+  dependencies: RevisionDisclosureDependencies & ContentReadDependencies,
 ) {
   return app
+    .get(
+      '/v1/posts/:id/revisionDisclosure',
+      {
+        params: params(),
+        query: strictContentSchema(RevisionDisclosureQuerySchema()),
+        response: {
+          200: withHeaders(strictContentSchema(RevisionDisclosureStatusSchema()), responseHeaders),
+          ...readFailures(),
+        },
+        detail: {
+          operationId: 'post.get_revision_disclosure',
+          'x-exposure': 'public',
+          'x-resource-types': ['content.post'],
+          'x-action': 'post:revise',
+          'x-private-response': true,
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async ({ actor, params: { id }, query, request, admission, job, session, set }) => {
+        const issuer = accountActor(actor);
+        const authorization = request.headers.get('authorization');
+        const search = new URL(request.url).searchParams;
+        if (search.size !== 4 || Object.entries(query).some(([key, value]) => search.get(key) !== value))
+          throw new ProblemError('invalid_request');
+        const { catalogueId, threadId, revisionId, sha256 } = query;
+        try {
+          const result = await admission.run('normal', job, () =>
+            readIssuerRevisionDisclosure(
+              dependencies,
+              { catalogueId, target: { threadId, postId: id, revisionId, sha256 } },
+              { actor: issuer, deadline: job.deadline },
+            ),
+          );
+          if (!authorization || request.headers.get('authorization') !== authorization) throw new ContentNotFoundError();
+          verifiedBearerExpiry(dependencies.access, issuer, { pool: dependencies.pool, deadline: job.deadline });
+          for (const anchor of result.anchors)
+            session.record({ partition: anchor.partition.partitionNo, epoch: anchor.epoch, position: anchor.position });
+          set.headers['cache-control'] = 'private, no-store';
+          return result.value;
+        } catch (error) {
+          if (
+            error instanceof ContentNotFoundError ||
+            error instanceof CommandNotFoundError ||
+            error instanceof ContentForbiddenError ||
+            error instanceof GrantDeniedError ||
+            error instanceof ApprovalIdentityDeniedError
+          )
+            throw new ProblemError('not_found');
+          throw error;
+        }
+      },
+    )
     .post(
       customMethod('/v1/posts/:id', 'issueRevisionDisclosure'),
       {

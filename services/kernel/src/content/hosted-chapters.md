@@ -333,8 +333,17 @@ is unchanged.
 
 | Operation ID                      | Method and path                                | Input                                         |
 | --------------------------------- | ---------------------------------------------- | --------------------------------------------- |
+| `post.get_revision_disclosure`    | `GET /v1/posts/{id}/revisionDisclosure`        | `catalogueId`, `threadId`, `revisionId`, `sha256` |
 | `post.issue_revision_disclosure`  | `POST /v1/posts/{id}:issueRevisionDisclosure`  | `catalogueId`, exact `target`                 |
 | `post.revoke_revision_disclosure` | `POST /v1/posts/{id}:revokeRevisionDisclosure` | `disclosureId`, `catalogueId`, exact `target` |
+
+To revoke later, the opening Post author can look up one exact disclosure without issuing another.
+Supply each query field once. The authenticated author needs current source access and `post:revise`.
+The final Post observation checks the exact revision, current author and live grant for the specified Book.
+An existing grant can still be revoked after the source is published. A successful private, no-store read
+returns `{state: "issued", disclosureId, catalogueId}` or `{state: "none", catalogueId}` for confirmed absence.
+An inaccessible source or a different issuer returns 404. To revoke, submit the observed disclosure ID
+and the same exact source and Book to the existing revoke command.
 
 Both commands require an Idempotency-Key, return the original receipt (`disclosureId`, `state`, `catalogueId`,
 `reused`, optional `durableInitiator`) with `Cache-Control: private, no-store`, and replay that receipt. The path
