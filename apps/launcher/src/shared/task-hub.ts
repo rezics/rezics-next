@@ -3,7 +3,7 @@ export const taskNames = {
   restore: 'Restore saves',
   upload: 'Upload backup',
   download: 'Download backup',
-  sync: 'Sync application data',
+  sync: 'Sync account data',
   repair: 'Repair files',
   'game-repair': 'Repair installed game',
   'game-install': 'Install open-source game',

@@ -162,17 +162,28 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = fetch) {
             item.status !== 'conflict' && item.status !== 'rejected',
             'Read the online value, discard the queued change and make a fresh decision.',
           );
-          if (!(await linked(item.instanceId, item.subjectId))) {
-            item.status = 'conflict';
-            box.save(signal);
-            return;
-          }
-          // Persist the ambiguous state before dispatch so a crash always offers the identical retry.
-          item.status = 'uncertain';
-          box.save(signal);
+          let dispatched = false;
+          const moved = new ActivityError('The linked game changed.');
           try {
-            await sendNative(ctx, accountId, item, fetcher);
+            await ctx.tasks.run({ kind: 'sync', signal }, async ({ commit }) => {
+              if (!(await linked(item.instanceId, item.subjectId))) {
+                item.status = 'conflict';
+                box.save(signal);
+                throw moved;
+              }
+              signal.throwIfAborted();
+              commit();
+              // Persist uncertainty before dispatch so a crash offers the identical retry.
+              item.status = 'uncertain';
+              box.save(signal);
+              dispatched = true;
+              await sendNative(ctx, accountId, item, fetcher);
+            });
           } catch (error) {
+            if (!dispatched) {
+              if (error === moved) return;
+              throw error;
+            }
             item.status = error instanceof RemoteFailure ? error.status : 'uncertain';
             box.save(signal);
             return;
