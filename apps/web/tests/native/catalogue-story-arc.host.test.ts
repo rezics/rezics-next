@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Locator, Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
-import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-select.ts';
@@ -9,6 +8,7 @@ import {
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
+  withCreationRevoked,
 } from './catalogue-command-response.ts';
 import { hydrate, readPublicStatements, readSlotCandidates, waitForSuggestion } from './catalogue-relations-fixture.ts';
 import { startCatalogueStoryArcFixture, type NativeStoryArcFixture } from './catalogue-story-arc-fixture.ts';
@@ -326,44 +326,15 @@ test('revoked Story Arc eligibility refuses a stale review, then exact-key recov
   await playExpect(page.getByRole('region', { name: 'Review this story arc' })).toBeVisible();
 
   const alice = await fixture.stack.authPersona('alice');
-  const revoked = await fixture.stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: alice.accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(revoked.status);
-  await create.click();
-  await page
-    .getByRole('alert')
-    .filter({ hasText: m.identity_intake_authority_refused_permission() })
-    .waitFor({ state: 'visible' });
-  await fixture.stack.syncKernelRequests();
-  expect(subjectPosts(arcLabel)).toHaveLength(0);
-
-  const restored = await fixture.stack.kernel(
-    '/v1/grants',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: alice.accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(restored.status);
+  await withCreationRevoked(fixture.stack, alice.accountId, async () => {
+    await create.click();
+    await page
+      .getByRole('alert')
+      .filter({ hasText: m.identity_intake_authority_refused_permission() })
+      .waitFor({ state: 'visible' });
+    await fixture.stack.syncKernelRequests();
+    expect(subjectPosts(arcLabel)).toHaveLength(0);
+  });
   await page.getByRole('button', { name: m.identity_intake_authority_retry(), exact: true }).click();
   await page
     .getByRole('status')

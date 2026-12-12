@@ -3,12 +3,12 @@ import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
-import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import {
   creationPosts,
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
+  withCreationRevoked,
 } from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
@@ -160,45 +160,14 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
   await page.getByText(m.identity_intake_authority_allowed()).waitFor({ state: 'visible' });
 
   const alice = await stack.authPersona('alice');
-  const revoked = await stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: alice.accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(revoked.status);
-  await page.goto(`${stack.web}/en/catalogue/file`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(m.identity_intake_authority_refused_permission()).waitFor({ state: 'visible' });
-  const refusedLabel = `Refused catalogue file ${crypto.randomUUID().slice(0, 8)}`;
-  await nameRecord(page, 'media object', refusedLabel);
-  expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
-  expect(await creationPosts(stack, refusedLabel)).toHaveLength(0);
-
-  await json(
-    await stack.kernel(
-      '/v1/grants',
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-        body: JSON.stringify({
-          resource: { route: 0, id: GLOBAL_CONTEXT },
-          subject: { kind: 'account', id: alice.accountId },
-          actions: ['subject:create'],
-          valid: '(,)',
-        }),
-      },
-      'governor',
-    ),
-    'restore subject:create',
-  );
+  await withCreationRevoked(stack, alice.accountId, async () => {
+    await page.goto(`${stack.web}/en/catalogue/file`, { waitUntil: 'domcontentloaded' });
+    await page.getByText(m.identity_intake_authority_refused_permission()).waitFor({ state: 'visible' });
+    const refusedLabel = `Refused catalogue file ${crypto.randomUUID().slice(0, 8)}`;
+    await nameRecord(page, 'media object', refusedLabel);
+    expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
+    expect(await creationPosts(stack, refusedLabel)).toHaveLength(0);
+  });
 
   await page.goto(`${stack.web}/en/catalogue/file`, { waitUntil: 'domcontentloaded' });
   await page.getByText(m.identity_intake_authority_allowed()).waitFor({ state: 'visible' });
@@ -215,46 +184,15 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
   });
   await page.getByRole('button', { name: 'Create subject', exact: true }).click();
   await page.getByRole('alert').filter({ hasText: m.catalogue_create_uncertain() }).waitFor();
-  const sealed = await stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: alice.accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(sealed.status);
-  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
-  await page.getByRole('alert').filter({ hasText: m.catalogue_create_denied() }).waitFor();
-  const stale = await creationPosts(stack, staleLabel);
-  expect(stale).toHaveLength(2);
-  expect(stale[0]!.failure?.status).toBe(503);
-  expect(stale[1]!.responseStatus).toBe(403);
-  expect(stale[0]!.idempotencyKey).toBeTruthy();
-  expect(stale[1]!.idempotencyKey).toBe(stale[0]!.idempotencyKey);
-  expect(stale[1]!.body).toBe(stale[0]!.body);
-
-  await json(
-    await stack.kernel(
-      '/v1/grants',
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-        body: JSON.stringify({
-          resource: { route: 0, id: GLOBAL_CONTEXT },
-          subject: { kind: 'account', id: alice.accountId },
-          actions: ['subject:create'],
-          valid: '(,)',
-        }),
-      },
-      'governor',
-    ),
-    'restore subject:create after stale command',
-  );
+  await withCreationRevoked(stack, alice.accountId, async () => {
+    await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
+    await page.getByRole('alert').filter({ hasText: m.catalogue_create_denied() }).waitFor();
+    const stale = await creationPosts(stack, staleLabel);
+    expect(stale).toHaveLength(2);
+    expect(stale[0]!.failure?.status).toBe(503);
+    expect(stale[1]!.responseStatus).toBe(403);
+    expect(stale[0]!.idempotencyKey).toBeTruthy();
+    expect(stale[1]!.idempotencyKey).toBe(stale[0]!.idempotencyKey);
+    expect(stale[1]!.body).toBe(stale[0]!.body);
+  });
 });

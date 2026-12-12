@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { m } from '../../src/paraglide/messages.js';
 import type { Page } from 'playwright';
-import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import {
   chooseFood,
   creationPosts,
   failNextCreationCheck,
   failNextIdentitySearch,
+  withCreationRevoked,
 } from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
@@ -29,12 +29,6 @@ async function confirmIdentity(page: Page, label: string) {
   await page.locator('#create-label-0').fill(label);
   await page.getByRole('button', { name: m.identity_intake_search(), exact: true }).click();
   await page.getByRole('button', { name: m.identity_intake_continue(), exact: true }).click();
-}
-
-async function json<T>(response: Response, action: string): Promise<T> {
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${action} returned ${response.status}: ${text}`);
-  return (text ? JSON.parse(text) : {}) as T;
 }
 
 test('guest eligibility stays searchable and does not create', async () => {
@@ -69,48 +63,16 @@ test('identity search remains usable across revocation and restores the confirme
   expect(await creationPosts(stack, label)).toHaveLength(1);
 
   const alice = await stack.authPersona('alice');
-  const revoked = await stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: alice.accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(revoked.status);
-
-  await page.goto(`${stack.web}/en/catalogue/new`, { waitUntil: 'domcontentloaded' });
-  await page.locator('#create-type-query').waitFor({ state: 'visible' });
-  await page.getByRole('alert').filter({ hasText: m.identity_intake_authority_refused_permission() }).waitFor();
   const refusedLabel = `Refused identity ${crypto.randomUUID()}`;
-  await chooseFood(page);
-  await confirmIdentity(page, refusedLabel);
-  expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
-  expect(await creationPosts(stack, refusedLabel)).toHaveLength(0);
-
-  await json(
-    await stack.kernel(
-      '/v1/grants',
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-        body: JSON.stringify({
-          resource: { route: 0, id: GLOBAL_CONTEXT },
-          subject: { kind: 'account', id: alice.accountId },
-          actions: ['subject:create'],
-          valid: '(,)',
-        }),
-      },
-      'governor',
-    ),
-    'restore subject:create',
-  );
+  await withCreationRevoked(stack, alice.accountId, async () => {
+    await page.goto(`${stack.web}/en/catalogue/new`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#create-type-query').waitFor({ state: 'visible' });
+    await page.getByRole('alert').filter({ hasText: m.identity_intake_authority_refused_permission() }).waitFor();
+    await chooseFood(page);
+    await confirmIdentity(page, refusedLabel);
+    expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
+    expect(await creationPosts(stack, refusedLabel)).toHaveLength(0);
+  });
 
   await page.getByRole('button', { name: m.identity_intake_authority_retry(), exact: true }).click();
   await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();

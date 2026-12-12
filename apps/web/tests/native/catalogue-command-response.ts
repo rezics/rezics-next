@@ -1,5 +1,6 @@
 import { expect } from 'bun:test';
 import type { Locator, Page, Route } from 'playwright';
+import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { CATALOGUE_CREATE_PARENT_TYPE } from '../../src/features/catalogue/identity-intake.ts';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import type { NativeKernelRequest, NativeWebStack } from './stack.ts';
@@ -126,4 +127,31 @@ export async function failNextIdentitySearch(stack: NativeWebStack) {
     status: 503,
     body: '{"title":"Search unavailable","status":503,"code":"dependency_unavailable"}',
   });
+}
+
+export async function changeCreationGrant(stack: NativeWebStack, accountId: string, change: 'revoke' | 'restore') {
+  const response = await stack.kernel(
+    change === 'revoke' ? '/v1/grants:revoke' : '/v1/grants',
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+      body: JSON.stringify({
+        resource: { route: 0, id: GLOBAL_CONTEXT },
+        subject: { kind: 'account', id: accountId },
+        actions: ['subject:create'],
+        valid: '(,)',
+      }),
+    },
+    'governor',
+  );
+  expect(response.status).toBe(change === 'revoke' ? 200 : 201);
+}
+
+export async function withCreationRevoked(stack: NativeWebStack, accountId: string, exercise: () => Promise<void>) {
+  await changeCreationGrant(stack, accountId, 'revoke');
+  try {
+    await exercise();
+  } finally {
+    await changeCreationGrant(stack, accountId, 'restore');
+  }
 }

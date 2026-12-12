@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Page } from 'playwright';
-import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-select.ts';
-import { failNextCreationCheck, loseCommandResponse } from './catalogue-command-response.ts';
+import { failNextCreationCheck, loseCommandResponse, withCreationRevoked } from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -353,29 +352,16 @@ test('unavailable Recipe create observation keeps the draft; revoked authority d
   expect(await page.getByRole('textbox', { name: 'Name', exact: true }).inputValue()).toBe(kept);
 
   const alice = await stack.authPersona('alice');
-  const revoked = await stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: alice.accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(revoked.status);
-  await page.goto(`${stack.web}/en/catalogue/recipe`, { waitUntil: 'domcontentloaded' });
-  await page
-    .getByRole('alert')
-    .filter({ hasText: m.identity_intake_authority_refused_permission() })
-    .waitFor({ state: 'visible' });
-  await page.locator('form').waitFor({ state: 'visible' });
-  const refused = `Refused recipe ${crypto.randomUUID()}`;
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(refused);
-  expect(await page.getByRole('button', { name: 'Review this recipe' }).isDisabled()).toBe(true);
-  expect(await recipePosts(refused)).toHaveLength(0);
+  await withCreationRevoked(stack, alice.accountId, async () => {
+    await page.goto(`${stack.web}/en/catalogue/recipe`, { waitUntil: 'domcontentloaded' });
+    await page
+      .getByRole('alert')
+      .filter({ hasText: m.identity_intake_authority_refused_permission() })
+      .waitFor({ state: 'visible' });
+    await page.locator('form').waitFor({ state: 'visible' });
+    const refused = `Refused recipe ${crypto.randomUUID()}`;
+    await page.getByRole('textbox', { name: 'Name', exact: true }).fill(refused);
+    expect(await page.getByRole('button', { name: 'Review this recipe' }).isDisabled()).toBe(true);
+    expect(await recipePosts(refused)).toHaveLength(0);
+  });
 }, 300_000);

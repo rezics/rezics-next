@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { m } from '../../src/paraglide/messages.js';
 import type { Page } from 'playwright';
-import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import {
   creationPosts,
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
+  withCreationRevoked,
 } from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { createSubject, hydrate } from './catalogue-relations-fixture.ts';
@@ -106,43 +106,12 @@ test('eligible Character create from a work context retries unknown delivery and
   await page.getByRole('region', { name: m.character_create_review_title() }).waitFor({ state: 'visible' });
 
   const alice = await stack.authPersona('alice');
-  const revoked = await stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: alice.accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(revoked.status);
   const create = form.getByRole('button', { name: m.character_create(), exact: true });
-  await create.click();
-  await page.getByRole('alert').filter({ hasText: m.identity_intake_authority_refused_permission() }).waitFor();
-  expect(await creationPosts(stack, label)).toHaveLength(0);
-
-  await json(
-    await stack.kernel(
-      '/v1/grants',
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-        body: JSON.stringify({
-          resource: { route: 0, id: GLOBAL_CONTEXT },
-          subject: { kind: 'account', id: alice.accountId },
-          actions: ['subject:create'],
-          valid: '(,)',
-        }),
-      },
-      'governor',
-    ),
-    'restore subject:create',
-  );
+  await withCreationRevoked(stack, alice.accountId, async () => {
+    await create.click();
+    await page.getByRole('alert').filter({ hasText: m.identity_intake_authority_refused_permission() }).waitFor();
+    expect(await creationPosts(stack, label)).toHaveLength(0);
+  });
   await page.getByRole('button', { name: m.identity_intake_authority_retry(), exact: true }).click();
   await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();
 

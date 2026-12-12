@@ -3,13 +3,13 @@ import { m } from '../../src/paraglide/messages.js';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
-import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import {
   addCitationPart,
   creationPosts,
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
+  withCreationRevoked,
 } from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
@@ -93,12 +93,6 @@ test('Add-on creation reviews evidenced facts, copies a reference, and retries u
   expect(references?.[1]).toEqual(body.statements['schema:url']?.[0]?.references[0]);
 });
 
-async function json<T>(response: Response, action: string): Promise<T> {
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${action} returned ${response.status}: ${text}`);
-  return (text ? JSON.parse(text) : {}) as T;
-}
-
 test('guest, unavailable observation, and revoked grant keep add-on descriptors readable without creating', async () => {
   const guest = await (await auth.context('anonymous')).newPage();
   guest.setDefaultTimeout(30_000);
@@ -121,43 +115,12 @@ test('guest, unavailable observation, and revoked grant keep add-on descriptors 
   await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();
 
   const alice = await stack.authPersona('alice');
-  const revoked = await stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: alice.accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(revoked.status);
-  await page.goto(`${stack.web}/en/catalogue/addon`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(m.identity_intake_authority_refused_permission()).waitFor({ state: 'visible' });
-  const refusedLabel = `Refused add-on ${crypto.randomUUID().slice(0, 8)}`;
-  await page.locator('#create-label-0').fill(refusedLabel);
-  expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
-  expect(await creationPosts(stack, refusedLabel)).toHaveLength(0);
-
-  await json(
-    await stack.kernel(
-      '/v1/grants',
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-        body: JSON.stringify({
-          resource: { route: 0, id: GLOBAL_CONTEXT },
-          subject: { kind: 'account', id: alice.accountId },
-          actions: ['subject:create'],
-          valid: '(,)',
-        }),
-      },
-      'governor',
-    ),
-    'restore subject:create',
-  );
+  await withCreationRevoked(stack, alice.accountId, async () => {
+    await page.goto(`${stack.web}/en/catalogue/addon`, { waitUntil: 'domcontentloaded' });
+    await page.getByText(m.identity_intake_authority_refused_permission()).waitFor({ state: 'visible' });
+    const refusedLabel = `Refused add-on ${crypto.randomUUID().slice(0, 8)}`;
+    await page.locator('#create-label-0').fill(refusedLabel);
+    expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
+    expect(await creationPosts(stack, refusedLabel)).toHaveLength(0);
+  });
 });

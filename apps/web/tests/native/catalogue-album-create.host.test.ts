@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Page } from 'playwright';
-import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import {
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
+  withCreationRevoked,
 } from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
@@ -42,12 +42,6 @@ async function subjectPosts(label?: string) {
     const body = JSON.parse(request.body) as { type?: string; labels?: { en?: string } };
     return body.type === 'schema:MusicAlbum' && (label === undefined || body.labels?.en === label);
   });
-}
-
-async function json<T>(response: Response, action: string): Promise<T> {
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${action} returned ${response.status}: ${text}`);
-  return (text ? JSON.parse(text) : {}) as T;
 }
 
 async function readCreated(id: string) {
@@ -104,50 +98,18 @@ test('eligible album create, revoked authority, unknown delivery, and exact-id r
   expect(created.subject.statements['schema:inLanguage']?.[0]?.value).toEqual({ type: 'value', content: 'en' });
 
   const alice = await stack.authPersona('alice');
-  const revoked = await stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: alice.accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(revoked.status);
-
-  await page.goto(`${stack.web}/en/catalogue/album`, { waitUntil: 'domcontentloaded' });
-  await page.locator('form').waitFor({ state: 'visible' });
-  await page
-    .getByRole('alert')
-    .filter({ hasText: m.identity_intake_authority_refused_permission() })
-    .waitFor({ state: 'visible' });
-  const refusedLabel = `Refused album ${crypto.randomUUID()}`;
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(refusedLabel);
-  expect(await page.getByRole('button', { name: 'Review album', exact: true }).isDisabled()).toBe(true);
-  expect(await subjectPosts(refusedLabel)).toHaveLength(0);
-
-  await json(
-    await stack.kernel(
-      '/v1/grants',
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-        body: JSON.stringify({
-          resource: { route: 0, id: GLOBAL_CONTEXT },
-          subject: { kind: 'account', id: alice.accountId },
-          actions: ['subject:create'],
-          valid: '(,)',
-        }),
-      },
-      'governor',
-    ),
-    'restore subject:create',
-  );
+  await withCreationRevoked(stack, alice.accountId, async () => {
+    await page.goto(`${stack.web}/en/catalogue/album`, { waitUntil: 'domcontentloaded' });
+    await page.locator('form').waitFor({ state: 'visible' });
+    await page
+      .getByRole('alert')
+      .filter({ hasText: m.identity_intake_authority_refused_permission() })
+      .waitFor({ state: 'visible' });
+    const refusedLabel = `Refused album ${crypto.randomUUID()}`;
+    await page.getByRole('textbox', { name: 'Name', exact: true }).fill(refusedLabel);
+    expect(await page.getByRole('button', { name: 'Review album', exact: true }).isDisabled()).toBe(true);
+    expect(await subjectPosts(refusedLabel)).toHaveLength(0);
+  });
 
   await page.goto(`${stack.web}/en/catalogue/album`, { waitUntil: 'domcontentloaded' });
   await page

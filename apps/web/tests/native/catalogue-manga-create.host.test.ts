@@ -2,16 +2,17 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import { documentText, type DocumentSnapshot } from '@rezics/document';
-import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-select.ts';
 import {
+  changeCreationGrant,
   creationPosts,
   expectExactCreationRetry,
   failNextCreationCheck,
   failNextIdentitySearch,
   loseCreationResponse,
   withCommandRoute,
+  withCreationRevoked,
 } from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
@@ -68,42 +69,6 @@ async function readCreated(id: string) {
   };
 }
 
-async function revokeCreate(accountId: string) {
-  const response = await stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(response.status);
-}
-
-async function grantCreate(accountId: string) {
-  const response = await stack.kernel(
-    '/v1/grants',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(response.status);
-}
-
 async function expectGrains(page: Page) {
   const list = await openBrowserSelect(page.getByRole('combobox', { name: m.manga_grain() }));
   expect((await list.getByRole('option').allTextContents()).sort()).toEqual(['manga series', 'volume']);
@@ -145,18 +110,18 @@ test('Manga creation uses current parent authority, exact identity review and na
     .waitFor({ state: 'visible' });
 
   const alice = await stack.authPersona('alice');
-  await revokeCreate(alice.accountId);
-  await page.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
-  await page
-    .getByRole('alert')
-    .filter({ hasText: m.identity_intake_authority_refused_permission() })
-    .waitFor({ state: 'visible' });
-  const refusedLabel = `Refused manga ${crypto.randomUUID()}`;
-  await identity(page, refusedLabel);
-  await review(page);
-  expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
-  expect(await creationPosts(stack, refusedLabel)).toHaveLength(0);
-  await grantCreate(alice.accountId);
+  await withCreationRevoked(stack, alice.accountId, async () => {
+    await page.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
+    await page
+      .getByRole('alert')
+      .filter({ hasText: m.identity_intake_authority_refused_permission() })
+      .waitFor({ state: 'visible' });
+    const refusedLabel = `Refused manga ${crypto.randomUUID()}`;
+    await identity(page, refusedLabel);
+    await review(page);
+    expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
+    expect(await creationPosts(stack, refusedLabel)).toHaveLength(0);
+  });
 
   // Revoke after the page's current observation and after fresh eligibility, immediately before the native create.
   await page.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
@@ -168,24 +133,29 @@ test('Manga creation uses current parent authority, exact identity review and na
   await identity(page, staleLabel);
   await review(page);
   const submit = page.locator('#create-subject-submit');
-  await withCommandRoute(
-    page,
-    staleLabel,
-    async (route) => {
-      await revokeCreate(alice.accountId);
-      await route.fallback();
-    },
-    async () => {
-      await submit.click();
-      await page.getByRole('alert').filter({ hasText: m.identity_intake_authority_refused_permission() }).waitFor();
-    },
-  );
-  const stalePosts = await creationPosts(stack, staleLabel);
-  expect(stalePosts).toHaveLength(1);
-  expect(stalePosts[0]?.responseStatus).toBe(403);
-  expect(stalePosts[0]?.access).toMatchObject({ actorId: alice.accountId, authenticated: true, authorized: false });
-  expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
-  await grantCreate(alice.accountId);
+  let revoked = false;
+  try {
+    await withCommandRoute(
+      page,
+      staleLabel,
+      async (route) => {
+        await changeCreationGrant(stack, alice.accountId, 'revoke');
+        revoked = true;
+        await route.fallback();
+      },
+      async () => {
+        await submit.click();
+        await page.getByRole('alert').filter({ hasText: m.identity_intake_authority_refused_permission() }).waitFor();
+      },
+    );
+    const stalePosts = await creationPosts(stack, staleLabel);
+    expect(stalePosts).toHaveLength(1);
+    expect(stalePosts[0]?.responseStatus).toBe(403);
+    expect(stalePosts[0]?.access).toMatchObject({ actorId: alice.accountId, authenticated: true, authorized: false });
+    expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
+  } finally {
+    if (revoked) await changeCreationGrant(stack, alice.accountId, 'restore');
+  }
 
   await page.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
   const seriesLabel = `Native Manga series ${crypto.randomUUID()}`;
