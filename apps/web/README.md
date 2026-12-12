@@ -255,6 +255,10 @@ to compile the production Worker and browser assets before starting native servi
 fixture's current bindings to the emitted Worker. Use fixture-owned builds for cases with a different Worker
 entrypoint or compile-time bindings.
 
+[Production Web visits](../../docs/development/performance/web-visits.md) records the Search, shared Character,
+Following, reply and vote scenarios. Compare complete visits and script transfer separately, including unavailable
+results and interrupted work.
+
 Decision: explicit test files run one per fresh runtime, because Bun module mocks otherwise survive across file
 boundaries. A focused command that needs the shared dev server is wrapped per runtime by `scripts/with-dev-server.ts`, which
 reuses the warmed dependency cache; `--private-network` applies inside that wrapper, not outside it. Each focused
