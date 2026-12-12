@@ -250,7 +250,21 @@ test('the client sends one DELETE and one POST to the restore suffix with the ex
   expect(calls.every((call) => call.headers.get('authorization') === 'Bearer reader')).toBe(true);
 });
 
-test('rendered shelf and subject removal feedback carries a real POST Undo form, including without JavaScript', async () => {
+async function routedLibrary() {
+  const { LibraryQueryProvider } = await import('./helpers/library-query');
+  const { createElement } = await import('react');
+  const { createRouter, createMemoryHistory, createRootRoute, RouterContextProvider } =
+    await import('@tanstack/react-router');
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/en/library'] }),
+    isServer: true,
+  });
+  return ({ client, children }: Parameters<typeof LibraryQueryProvider>[0]) =>
+    createElement(RouterContextProvider, { router }, createElement(LibraryQueryProvider, { client }, children));
+}
+
+test('shelf and subject SSR withhold personal Undo until the document authorizes restore', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { createElement } = await import('react');
   const { mock } = await import('bun:test');
@@ -272,14 +286,15 @@ test('rendered shelf and subject removal feedback carries a real POST Undo form,
     }),
     restoreSubjectLibrarySlot: () => {},
   }));
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const LibraryQueryProvider = await routedLibrary();
+  const { QueryClient } = await import('@tanstack/react-query');
   const { PersonalLibraryPage } = await import('../src/library/entries-page');
   const { SubjectLibrarySlot } = await import('../src/library/subject-slot-view');
   const { m } = await import('../src/paraglide/messages.js');
   const client = new QueryClient();
   client.setQueryData(['exposure', 'anonymous'], ['personal_library', 'library_entry.restore']);
   const render = (component: Parameters<typeof createElement>[0], props: object) =>
-    renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(component, props)));
+    renderToStaticMarkup(createElement(LibraryQueryProvider, { client }, createElement(component, props)));
   const receipt = { subjectId, deletionId, revision: 12, idempotencyKey: restoreKey };
   const data = {
     session: 'signed-in',
@@ -295,7 +310,7 @@ test('rendered shelf and subject removal feedback carries a real POST Undo form,
     [
       PersonalLibraryPage,
       {
-        page: { signedIn: true, state: null, sections: [] },
+        page: { signedIn: true, state: null, entries: [], next: null },
         locale: 'en',
         display: { layout: 'grid', size: 'm' },
         undo: receipt,
@@ -308,36 +323,39 @@ test('rendered shelf and subject removal feedback carries a real POST Undo form,
     ],
   ] as const) {
     const html = render(component as never, props);
-    expect(html).toContain('method="post"');
-    expect(html).toContain('action="/library/entry"');
-    expect(html).toContain(`name="deletionId" value="${deletionId}"`);
-    expect(html).toContain('name="revision" value="12"');
-    expect(html).toContain('name="intent" value="restore"');
-    expect(html).toContain('name="csrf_token" value="csrf"');
-    expect(html).toContain(m.editor_undo());
-    expect(html).toContain(m.library_removed());
-    expect(html).not.toContain('name="state" value="planned"');
+    expect(html).not.toContain('name="deletionId"');
+    expect(html).not.toContain('name="intent" value="restore"');
   }
+  const { EntryUndoForm } = await import('../src/library/entry-undo');
+  const { operationIsAdmitted } = await import('../src/kernel/exposure');
+  const document = (grants: string[]) =>
+    render(EntryUndoForm, {
+      undo: receipt,
+      locale: 'en',
+      csrfToken: 'csrf',
+      admitted: operationIsAdmitted('library_entry.restore', grants),
+    });
+  expect(document(['personal_library'])).not.toContain('name="deletionId"');
+  const html = document(['personal_library', 'library_entry.restore']);
+  expect(html).toContain('method="post"');
+  expect(html).toContain('action="/library/entry"');
+  expect(html).toContain(`name="deletionId" value="${deletionId}"`);
+  expect(html).toContain('name="revision" value="12"');
+  expect(html).toContain('name="intent" value="restore"');
+  expect(html).toContain('name="csrf_token" value="csrf"');
+  expect(html).toContain(m.editor_undo());
+  expect(html).toContain(m.library_removed());
+  expect(html).not.toContain('name="state" value="planned"');
   // A legacy DELETE has no receipt: there must be no invented Undo.
   expect(
     render(PersonalLibraryPage, {
-      page: { signedIn: true, state: null, sections: [] },
+      page: { signedIn: true, state: null, entries: [], next: null },
       locale: 'en',
       display: { layout: 'grid', size: 'm' },
     }),
   ).not.toContain('name="deletionId"');
   expect(
     render(SubjectLibrarySlot, { subject: { id: subjectId, label: 'A book', type: 'book' }, locale: 'en', data }),
-  ).not.toContain('name="deletionId"');
-  // The operation itself must be exposed, rather than implicitly granted by its group.
-  client.setQueryData(['exposure', 'anonymous'], ['personal_library']);
-  expect(
-    render(PersonalLibraryPage, {
-      page: { signedIn: true, state: null, sections: [] },
-      locale: 'en',
-      display: { layout: 'grid', size: 'm' },
-      undo: receipt,
-    }),
   ).not.toContain('name="deletionId"');
   client.clear();
 });
@@ -347,7 +365,8 @@ test.each(['occupied', 'stale', 'expired'] as const)(
   async (reason) => {
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { createElement } = await import('react');
-    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+    const LibraryQueryProvider = await routedLibrary();
+    const { QueryClient } = await import('@tanstack/react-query');
     const { PersonalLibraryPage } = await import('../src/library/entries-page');
     const { SubjectLibrarySlot } = await import('../src/library/subject-slot-view');
     const { m } = await import('../src/paraglide/messages.js');
@@ -356,12 +375,22 @@ test.each(['occupied', 'stale', 'expired'] as const)(
     const restore = {
       ok: false,
       reason,
-      ...(reason === 'occupied' ? { entry: { ...entry, state: 'completed', revision: 15, subject: null } } : {}),
+      ...(reason === 'occupied'
+        ? {
+            entry: {
+              ...entry,
+              state: 'completed',
+              stateLabel: m.library_state_completed(),
+              revision: 15,
+              subject: null,
+            },
+          }
+        : {}),
     };
     const render = (component: Parameters<typeof createElement>[0], props: object) =>
-      renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(component, props)));
+      renderToStaticMarkup(createElement(LibraryQueryProvider, { client }, createElement(component, props)));
     const shelf = render(PersonalLibraryPage, {
-      page: { signedIn: true, state: null, sections: [] },
+      page: { signedIn: true, state: null, entries: [], next: null },
       locale: 'en',
       display: { layout: 'grid', size: 'm' },
       restore,
@@ -459,7 +488,8 @@ test.each([false, true])(
       expect(restored).toContain('data-restored-entry');
       expect(restored).toContain('data-entry-revision="7"');
       expect(restored).toContain('A book');
-      expect(restored).toContain('Planned');
+      // A bare wire receipt carries no profile label. It must not fabricate a state name.
+      expect(restored).toContain((await import('../src/paraglide/messages.js')).m.library_other());
       expect(restored).toContain(`href="${returnTo}"`);
       expect(restored).not.toContain('name="deletionId"');
       const writes = calls.filter((call) => new URL(call.url).pathname.startsWith('/v1/libraryEntries'));
@@ -557,19 +587,21 @@ test.each([
 ] as const)('remove form requires its own operation: %j', async (admitted, visible) => {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { createElement } = await import('react');
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const LibraryQueryProvider = await routedLibrary();
+  const { QueryClient } = await import('@tanstack/react-query');
   const { EntryRemoveForm } = await import('../src/library/entry-undo');
+  const { operationIsAdmitted } = await import('../src/kernel/exposure');
   const client = new QueryClient();
-  client.setQueryData(['exposure', 'anonymous'], admitted);
   const html = renderToStaticMarkup(
     createElement(
-      QueryClientProvider,
+      LibraryQueryProvider,
       { client },
       createElement(EntryRemoveForm, {
         locale: 'en',
         subjectId,
         revision: 7,
         idempotencyKey: deletionId,
+        admitted: operationIsAdmitted('library_entry.delete', admitted),
       }),
     ),
   );
@@ -580,7 +612,8 @@ test.each([
 test('both page components render the restored entry supplied in the restore response', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { createElement } = await import('react');
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const LibraryQueryProvider = await routedLibrary();
+  const { QueryClient } = await import('@tanstack/react-query');
   const { PersonalLibraryPage } = await import('../src/library/entries-page');
   const { SubjectLibrarySlot } = await import('../src/library/subject-slot-view');
   const client = new QueryClient();
@@ -596,7 +629,7 @@ test('both page components render the restored entry supplied in the restore res
     [
       PersonalLibraryPage,
       {
-        page: { signedIn: true, state: null, sections: [] },
+        page: { signedIn: true, state: null, entries: [], next: null },
         locale: 'en',
         display: { layout: 'grid', size: 'm' },
         restore,
@@ -623,7 +656,7 @@ test('both page components render the restored entry supplied in the restore res
   ] as const;
   for (const [component, data] of props) {
     const html = renderToStaticMarkup(
-      createElement(QueryClientProvider, { client }, createElement(component as never, data)),
+      createElement(LibraryQueryProvider, { client }, createElement(component as never, data)),
     );
     expect(html).toContain('data-restored-entry');
     expect(html).toContain('data-entry-revision="7"');

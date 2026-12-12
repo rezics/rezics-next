@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { Pool, type PoolClient, type QueryResultRow } from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createCurrentConsentReader } from '@rezics/auth/current-consent';
-import { bootstrapLocalShowcaseBoardCreation } from '../../../src/access/bootstrap-governance.ts';
 import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
 import { bindExecutionContract } from '../../../src/command/execution-contract.ts';
 import { createCommerceWork } from '../../../src/commerce/enqueue.ts';
@@ -202,13 +201,12 @@ export async function createTerminalErasureFixture() {
       actions: ['subject:create'],
       valid: '(,)',
     });
-    await bootstrapLocalShowcaseBoardCreation(pool, people.staff.accountId);
 
     async function editions(actor: Persona) {
       await json(people.staff, 'POST', '/v1/grants', {
         resource: { route: 0, id: GLOBAL_CONTEXT },
         subject: { kind: 'account', id: actor.accountId },
-        actions: ['subject:create', 'board:create'],
+        actions: ['subject:create', 'realm:create'],
         valid: '(,)',
       });
       const request: NativeEditionRequest = (method, path, body, headers) =>

@@ -51,8 +51,9 @@ test('an exact denial frontier tracks half-open intervals, revisions and source 
       `[${start.toISOString()},${end.toISOString()})`,
     );
     const original = await frontier();
+    if (!original) throw new Error('Missing matching denial frontier');
     expect(original).toMatchObject({ validUntil: start.getTime() });
-    expect(original?.epoch).not.toBe(beforeMatch?.epoch);
+    expect(original.epoch).not.toBe(beforeMatch?.epoch);
     expect(await readResourceDenialFrontier(client, { ...query, subjects: [realm, account, account] })).toEqual(
       original,
     );
@@ -60,12 +61,12 @@ test('an exact denial frontier tracks half-open intervals, revisions and source 
     expect(await frontier()).toEqual(original);
     expect(await readResourceDenialFrontier(client, { ...query, at: await mintReadTime(client, () => start) })).toEqual(
       {
-        epoch: original?.epoch,
+        epoch: original.epoch,
         validUntil: end.getTime(),
       },
     );
     expect(await readResourceDenialFrontier(client, { ...query, at: await mintReadTime(client, () => end) })).toEqual({
-      epoch: original?.epoch,
+      epoch: original.epoch,
       validUntil: null,
     });
 

@@ -467,7 +467,7 @@ test('ordinary Source repair uses the copied pending ticket and its exact logica
     for (let turn = 0; turn < 24; turn++) {
       const result = await repair();
       if (result.status !== 'repaired') continue;
-      ready = result.observation;
+      ready = result.observation ?? undefined;
       break;
     }
     if (!ready) throw new Error('Scheduled repair did not restore the exact logical Source scope');
@@ -796,7 +796,7 @@ test('foreign logical Everything commits positive copied-ticket and sealed first
     expect(await finishCapture()).toBe(sourceFence);
     expect(await readOwnerCapture()).toEqual({
       captureId: registered.captureId,
-      revision: ready?.committedRevision.toString(),
+      revision: ready!.committedRevision.toString(),
     });
     const {
       rows: [completed],

@@ -16,7 +16,7 @@ const row = (n: number) => ({
   kind: 'discussion',
   title: `Discussion ${n}`,
   createdAt: '2026-01-01T00:00:00.000Z',
-  firstPost: { availability: 'available', body: fromPlainText(`Excerpt ${n}`) },
+  firstPost: { threadId: id(n), availability: 'available', body: fromPlainText(`Excerpt ${n}`) },
 });
 
 test('Global discussion browsing requests the exact place, keeps native pins and returns the opaque continuation', async () => {
@@ -29,14 +29,14 @@ test('Global discussion browsing requests the exact place, keeps native pins and
       if (pathname === '/v1/accounts') return Response.json({ accounts: [] });
       return Response.json({
         placeId: PAGE_GLOBAL_CONTEXT,
-        pinnedThreads: [row(1)],
-        threads: [row(1), row(2)],
-        next: 'next window',
+        pinnedThreads: calls.length === 1 ? [row(1)] : [],
+        threads: calls.length === 1 ? [row(1), row(2)] : [row(3)],
+        next: calls.length === 1 ? 'next window' : null,
         rankRefreshedAt: null,
       });
     }) as typeof fetch,
   });
-  const search = discussionSearch({ sort: 'hot', cursor: 'original window', boardId: id(6) });
+  const search = discussionSearch({ sort: 'hot', boardId: id(6) });
   expect(await readGlobalDiscussions(client, search)).toMatchObject({
     state: 'ready',
     pinnedThreads: [{ id: id(1), excerpt: 'Excerpt 1' }],
@@ -48,14 +48,20 @@ test('Global discussion browsing requests the exact place, keeps native pins and
   expect(Object.fromEntries(query.searchParams)).toEqual({
     kind: 'discussion',
     sort: 'hot',
-    cursor: 'original window',
     limit: '20',
   });
   expect(calls[0]!.headers.get('authorization')).toBeNull();
   expect(calls).toHaveLength(2);
 
+  expect(await readGlobalDiscussions(client, { sort: 'hot', cursor: 'next window' })).toMatchObject({
+    state: 'ready',
+    pinnedThreads: [],
+    threads: [{ id: id(3) }],
+    next: null,
+  });
+  expect(new URL(calls[2]!.url).searchParams.get('cursor')).toBe('next window');
   await readGlobalDiscussions(client, {});
-  expect(new URL(calls[2]!.url).searchParams.get('sort')).toBe('newest');
+  expect(new URL(calls[4]!.url).searchParams.get('sort')).toBe('newest');
 });
 
 test('ordinary Thread context resolves native Realm or Global place without any Board request', async () => {
@@ -131,6 +137,8 @@ test('question status belongs only to this window and ranking time only to the h
   });
   expect(await readGlobalDiscussions(client, {})).toMatchObject({ state: 'ready', rankRefreshedAt: null });
   payload.questions = [{ threadId: id(9), status: 'answered' }];
+  expect(await readGlobalDiscussions(client, { sort: 'hot' })).toEqual({ state: 'unavailable' });
+  payload.questions = [];
   payload.rankRefreshedAt = 'unknown';
   expect(await readGlobalDiscussions(client, { sort: 'hot' })).toMatchObject({
     state: 'ready',

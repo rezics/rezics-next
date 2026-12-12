@@ -63,6 +63,10 @@ physical cell; uncovered positions and overlapping spans remain invalid. This ad
 supports full-table merged cells under the existing document version. An empty editable document
 contains one empty paragraph. Empty paragraph content can be omitted.
 
+A document can declare its language in `doc.attrs.lang` using the language syntax shared with blocks.
+The editor preserves it across edits. Canonical storage omits the root attributes when the editor has
+no language, so an untagged document keeps its original bytes. Block languages remain independent.
+
 Decision: Blocks tables have a static per-table expanded-map bound of 65,536
 cells, checked before ProseMirror node construction or `TableMap.get`. For a
 table with `R` rows, `R × W` bounds the dense map, where `W` is the largest

@@ -387,8 +387,10 @@ test('repeated Review failures leave Home and Book preparation eligible on the s
   const review = mock(async () => {
     throw new Error('Review receiver unavailable');
   });
-  const prepareDefaultHome = mock(async () => true);
-  const active = runner(5, undefined, { prepareDefaultHome } as RunnerOptions['publicPreparation'], review);
+  const prepareDefaultHome = mock(
+    async (_target: accountDiscovery.DiscoveryTarget, _deadline: number, _population: string) => true,
+  );
+  const active = runner(5, undefined, { prepareDefaultHome } as unknown as RunnerOptions['publicPreparation'], review);
   try {
     await expect(active.refresh()).rejects.toThrow('Review receiver unavailable');
     await expect(active.refresh()).rejects.toThrow('Review receiver unavailable');
@@ -410,8 +412,10 @@ test('Review may consume a whole turn without again preceding untried Book prepa
   const review = mock(async () => {
     offset += 30_001;
   });
-  const prepareDefaultHome = mock(async () => true);
-  const active = runner(5, undefined, { prepareDefaultHome } as RunnerOptions['publicPreparation'], review);
+  const prepareDefaultHome = mock(
+    async (_target: accountDiscovery.DiscoveryTarget, _deadline: number, _population: string) => true,
+  );
+  const active = runner(5, undefined, { prepareDefaultHome } as unknown as RunnerOptions['publicPreparation'], review);
   try {
     await expect(active.refresh()).rejects.toThrow('Search maintenance deadline expired');
     expect(prepareDefaultHome).not.toHaveBeenCalled();

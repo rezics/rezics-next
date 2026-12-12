@@ -7,12 +7,11 @@ configurations usable. The [private owner case](../continuous-improvement.md#bd-
 on `9907c8ea50720` matched two native lists in the browser. A shared keyword returned two Books. Adding
 the genre returned one. The owner opened that Book, returned to its focused row, reloaded and cleared the filters.
 
-An independently admitted visitor reached the filtered work on `5484afd95b7f3`. After withdrawal the
-Zone Subject read returned 404 and the rank dropped that work. The [filtered reread](../continuous-improvement.md#bd--browse-and-return-in-books--p1)
-stopped at the opening population check. Search and Semantic own fresh coverage for the remaining Books.
-Then verify that the visitor's return omits the work and its genre shortcut, keeps the shared keyword,
-focuses the section and refuses stale evidence on the original link and continuation. Keep public source
-admission unchanged.
+On `e8357fac0881a`, an independently admitted visitor [returned to Works after withdrawal](../continuous-improvement.md#bd--browse-and-return-in-books--p1).
+The shared keyword stayed selected, both surviving Books remained and focus moved to the section.
+The old continuation disclosed neither the removed work nor its genre shortcut. The original link
+returned 404. Public source admission stays unchanged. The separate Editions route still needs a
+bounded read of its pinned scope union.
 
 | Owner and write boundary | Prerequisite and smallest decisive observation |
 | --- | --- |
@@ -27,5 +26,5 @@ admission unchanged.
 Use the [Books evidence record](../continuous-improvement.md#bd--browse-and-return-in-books--p1)
 for integrated revisions and the first unproved transitions. An independently passing
 producer does not establish that its results reach the mounted page. Reuse the existing
-[Book withdrawal evidence](../performance/neon-qualification.md) for ordinary HTTP discovery. The configured
-Zone still needs its own population and replay checks. Keep [external checks](qualification.md) for pre-release.
+[Book withdrawal evidence](../performance/neon-qualification.md) for ordinary HTTP discovery. Keep the configured
+Zone population and replay checks separate from ordinary discovery. Keep [external checks](qualification.md) for pre-release.

@@ -1,3 +1,4 @@
+import { m } from '../src/paraglide/messages.js';
 import { expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router';
@@ -220,9 +221,7 @@ test('retired associations cannot add a destination return, and unsupported file
     missing.digest,
     unsupportedRead.subject.id,
   );
-  expect(unsupportedHtml).toContain(
-    'Current definitions do not admit this subject as a catalogue file or release group.',
-  );
+  expect(unsupportedHtml).toContain(m.catalogue_file_reader_unsupported({}, { locale: 'en' }));
   expect(unsupportedHtml).toContain('Generic file title');
   expect(unsupportedHtml).not.toContain('data-slot="catalogue-file-reader-recovery"');
   expect(unsupportedHtml).not.toMatch(/href="\/en\/subjects\/[^\"]+\/file(?:\?|\")/);
@@ -232,7 +231,7 @@ test('retired associations cannot add a destination return, and unsupported file
   const back = catalogueFileSourceReturnHref(catalogueFile, 'en', '', fileEvidenceAt(destination, 'en'))!;
   expect(
     renderSubject(unsupportedPage, unsupportedRead, missing.release, missing.digest, undefined, 'allowed', back),
-  ).toContain('Current definitions do not admit this subject as a catalogue file or release group.');
+  ).toContain(m.catalogue_file_reader_unsupported({}, { locale: 'en' }));
 });
 
 test('native page action decisions keep denied and unavailable correction controls closed', async () => {
@@ -258,8 +257,8 @@ test('native page action decisions keep denied and unavailable correction contro
   expect(unavailable).not.toContain('data-slot="catalogue-file-reader-correction"');
   expect(denied).toContain('Episode 1 file A');
   expect(unavailable).toContain('Episode 1 file A');
-  expect(denied).toContain('No current correction is allowed for this reader.');
-  expect(unavailable).toContain('Current proposal permission could not be confirmed.');
+  expect(denied).toContain(m.changes_correction_denied({}, { locale: 'en' }));
+  expect(unavailable).toContain(m.correction_actions_unavailable({}, { locale: 'en' }));
 });
 
 test('a viewer identity without catalogue action advice does not admit a correction', async () => {
@@ -385,13 +384,13 @@ test('one exact inspection keeps value provenance and grouped evidence while con
   );
   if (!episodeDestination) throw new Error('Expected the same-locale episode destination');
   const historicalMarkup = renderToStaticMarkup(createElement(CatalogueFileReader, { visit: historical }));
-  expect(historicalMarkup).toContain('This value was accepted under an earlier definition release.');
+  expect(historicalMarkup).toContain(m.release_fidelity_historical({}, { locale: 'en' }));
 
   historical.associations.forEach((item) => {
     item.readability = 'unreadable';
   });
   const unreadableMarkup = renderToStaticMarkup(createElement(CatalogueFileReader, { visit: historical }));
-  expect(unreadableMarkup).toContain('The linked work cannot currently be read.');
+  expect(unreadableMarkup).toContain(m.release_fidelity_work_unreadable({}, { locale: 'en' }));
   const emptyRead = structuredClone(result.public);
   emptyRead.subject.statements = {};
   emptyRead.subject.sourceRecords = [];
@@ -404,5 +403,5 @@ test('one exact inspection keeps value provenance and grouped evidence while con
   expect(empty.state).toBe('empty');
   const emptyMarkup = renderToStaticMarkup(createElement(CatalogueFileReader, { visit: empty }));
   expect(emptyMarkup).toContain('data-slot="catalogue-file-reader-empty"');
-  expect(emptyMarkup).toContain('Nothing was returned on this page.');
+  expect(emptyMarkup).toContain(m.catalogue_file_empty({}, { locale: 'en' }));
 });

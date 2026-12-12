@@ -40,7 +40,7 @@ export async function sendFilteredAdd(
       headers: {
         ...command.headers,
         authorization,
-        'idempotency-key': operationId === undefined ? command.previewKey : command.confirmKey,
+        'idempotency-key': JSON.stringify(operationId === undefined ? command.previewKey : command.confirmKey),
       },
       fetch: { cache: 'no-store', redirect: 'manual' } as const,
     };

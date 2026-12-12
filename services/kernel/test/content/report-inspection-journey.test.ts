@@ -4,6 +4,8 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { globalContextAnchor } from '../../src/semantic/context.ts';
+import { bindCommandHistoryEvidence } from '../../src/history/application/index.ts';
+import { ACCOUNT_ROLE_BITS } from '../../src/history/contract/index.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
@@ -59,7 +61,6 @@ async function call(
 async function realm(): Promise<string> {
   const owner = system.actors.other;
   const result = await call(owner, 'POST', '/v1/realms', {
-
     title: 'Inspection Realm',
     visibility: 'public',
     contextId: GLOBAL_CONTEXT,
@@ -78,7 +79,16 @@ async function catalogueSubject(): Promise<string> {
     release: { digest: bundledDigest, release: bundledRelease },
     idempotencyKey: crypto.randomUUID(),
     digest: createHash('sha256').update(id).digest(),
-    authorize: async () => true,
+    async authorize(tx) {
+      bindCommandHistoryEvidence(tx, [
+        {
+          accountId: actor.accountId,
+          accountRoute: routeOf(actor.accountId)!,
+          roles: ACCOUNT_ROLE_BITS.actor | ACCOUNT_ROLE_BITS.principal | ACCOUNT_ROLE_BITS['acting-human'],
+        },
+      ]);
+      return true;
+    },
   });
   return id;
 }
@@ -131,7 +141,7 @@ test('a retained pending report opens by exact id beyond its captured queue page
   const page = await call(moderator, 'GET', `/v1/realms/${targetId}/reports?limit=1`);
   expect(page.status).toBe(200);
   const pageIds = page.body.reports.map((entry: { id: string }) => entry.id);
-  expect(page.body.nextCursor).toBeTruthy();
+  expect(page.body.next).toBeString();
   const selectedId = created.find((id) => !pageIds.includes(id))!;
 
   const exact = await call(moderator, 'GET', `/v1/reports/${selectedId}`);
@@ -185,7 +195,6 @@ async function reportDiscussion(label: string) {
   const moderator = system.actors.moderator;
   const board = await provisionNativeDiscussionPlace(system.kernel, system.database.pool, owner, {
     label,
-
   });
   const grant = (target: string, actor: ContentCredential, actions: string[]) =>
     seedGovernanceAuthority(system.database.pool, routeOf(target)!, target, actor.actor.accountId, actions);
@@ -332,13 +341,9 @@ test('a Realm moderator cannot inspect a catalogue report without current Global
   await seedGovernanceAuthority(system.database.pool, routeOf(targetId)!, targetId, reporter.actor.accountId, [
     'subject:read',
   ]);
-  await seedGovernanceAuthority(
-    system.database.pool,
-    routeOf(realmId)!,
-    realmId,
-    moderator.actor.accountId,
-    ['moderation:read_reports'],
-  );
+  await seedGovernanceAuthority(system.database.pool, routeOf(realmId)!, realmId, moderator.actor.accountId, [
+    'moderation:read_reports',
+  ]);
 
   const created = await call(reporter, 'POST', '/v1/reports', {
     target: { kind: 'subject', id: targetId },
@@ -388,7 +393,6 @@ test('related moderation cases cross the queue window under exact current target
   const owner = nativeOperator(system);
   const board = await provisionNativeDiscussionPlace(system.kernel, system.database.pool, owner, {
     label: 'Related reports',
-
   });
   const grant = (target: string, actor: ContentCredential, actions: string[]) =>
     seedGovernanceAuthority(system.database.pool, routeOf(target)!, target, actor.actor.accountId, actions);

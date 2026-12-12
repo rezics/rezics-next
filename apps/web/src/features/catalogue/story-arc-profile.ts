@@ -1,5 +1,6 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
+import type { ProfileAdvice } from './profile-correction';
 import type { EditorRead } from './statement-editor';
 import type { CreateTransport } from './create-subject';
 import type { RelationRead } from '../../subject/relation-candidates';
@@ -11,7 +12,7 @@ export type StoryArcAddress = { id?: string | undefined; work?: string | undefin
 /** Public admission evidence. Creation permission is CreateTransport.eligibility, not this read. */
 export type StoryArcRead =
   | { ok: false; reason: 'invalid' | 'denied' | 'stale' | 'unavailable' }
-  | { ok: true; release: Release; arc: SubjectRead | null; work: SubjectRead | null };
+  | (ProfileAdvice & { ok: true; release: Release; arc: SubjectRead | null; work: SubjectRead | null });
 export type StoryArcTransport = {
   load: (address: StoryArcAddress) => Promise<StoryArcRead>;
   /** Creation consumes the shared parent subject.create observation. */
@@ -42,7 +43,13 @@ export function storyArcRelations(read: RelationRead, release: Release, work = f
 
 export function storyArcFacts(read: Extract<StoryArcRead, { ok: true }>): EditorRead {
   return read.arc
-    ? { ok: true, release: read.release, public: read.arc, source: null }
+    ? {
+        ok: true,
+        release: read.release,
+        public: read.arc,
+        source: null,
+        ...(read.actions ? { actions: read.actions } : {}),
+      }
     : { ok: false, reason: 'invalid' };
 }
 

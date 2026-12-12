@@ -202,8 +202,7 @@ test('an admitted last home does not hide later discoveries while its turn is he
   const [first, later] = (
     await admin.query<{ partition_no: number }>('SELECT partition_no FROM core.partition ORDER BY partition_no LIMIT 2')
   ).rows.map((row) => row.partition_no);
-  expect(first).toBeDefined();
-  expect(later).toBeDefined();
+  if (first === undefined || later === undefined) throw new Error('Consumer lag requires two partitions');
   const firstStarted = Promise.withResolvers<void>();
   const releaseFirst = Promise.withResolvers<void>();
   const runs: number[] = [];
@@ -252,10 +251,9 @@ test('an admitted last home does not hide later discoveries while its turn is he
     await checkpoint(first!);
     await append(later!);
     const expected = (
-      await admin.query<{ oldest: Date }>(
-        'SELECT max(recorded_at) AS oldest FROM core.outbox WHERE partition_no=$1',
-        [later],
-      )
+      await admin.query<{ oldest: Date }>('SELECT max(recorded_at) AS oldest FROM core.outbox WHERE partition_no=$1', [
+        later,
+      ])
     ).rows[0]!.oldest;
     await until(
       async () => (await readConsumerLag(admin, consumer))?.oldestPendingAt?.getTime() === expected.getTime(),

@@ -2,7 +2,13 @@
 import canonicalize from 'canonicalize';
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { TableMap } from 'prosemirror-tables';
-import { identifiableNodeNames, schemaForProfile, topLevelNodeNames, wireNodeChecker } from './schema.ts';
+import {
+  identifiableNodeNames,
+  schemaForProfile,
+  topLevelNodeNames,
+  validDocumentAttributes,
+  wireNodeChecker,
+} from './schema.ts';
 import { blockTablesFitBudget } from './table-map-budget.ts';
 import {
   documentVersion,
@@ -169,7 +175,8 @@ function checkBlocks(value: unknown): CheckedBlock[] | null {
   if (Object.keys(rest).length || version !== documentVersion) return null;
   if (profile !== 'text' && profile !== 'blocks') return null;
   if (!plainContainer(doc) || doc.type !== 'doc') return null;
-  const { type: _type, content, ...docRest } = doc;
+  const { type: _type, attrs, content, ...docRest } = doc;
+  if (Object.hasOwn(doc, 'attrs') && (!plainContainer(attrs) || !validDocumentAttributes(attrs))) return null;
   if (Object.keys(docRest).length || !Array.isArray(content) || !plainContainer(content)) return null;
   if (Object.keys(content).length !== content.length || !content.length) return null;
   const checked: CheckedBlock[] = [];
@@ -281,7 +288,11 @@ export function normalizeDocument(snapshot: DocumentSnapshot): DocumentSnapshot 
   const result: DocumentSnapshot = Object.freeze({
     version: documentVersion,
     profile: snapshot.profile,
-    doc: Object.freeze({ type: 'doc', content: Object.freeze(content) as DocumentNode[] }),
+    doc: Object.freeze({
+      type: 'doc',
+      ...(snapshot.doc.attrs?.lang == null ? {} : { attrs: Object.freeze({ lang: snapshot.doc.attrs.lang }) }),
+      content: Object.freeze(content) as DocumentNode[],
+    }),
   });
   normalizedSnapshots.add(result);
   return result;
@@ -429,7 +440,8 @@ export function serializeDocument(snapshot: DocumentSnapshot): string {
     if (Object.isFrozen(block)) serializedBlocks.set(block, text);
     return text;
   });
-  const text = `{"doc":{"content":[${content.join(',')}],"type":"doc"},"profile":${canonicalize(normalized.profile)},"version":${canonicalize(normalized.version)}}`;
+  const attributes = normalized.doc.attrs ? `"attrs":${canonicalize(normalized.doc.attrs)},` : '';
+  const text = `{"doc":{${attributes}"content":[${content.join(',')}],"type":"doc"},"profile":${canonicalize(normalized.profile)},"version":${canonicalize(normalized.version)}}`;
   recentTexts.delete(text);
   recentTexts.set(text, normalized);
   if (recentTexts.size > 8) recentTexts.delete(recentTexts.keys().next().value!);

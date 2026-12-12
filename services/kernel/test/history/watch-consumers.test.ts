@@ -37,9 +37,9 @@ async function watchRemoval(person: Awaited<ReturnType<CustodyFixture['auth']['p
   const key = crypto.randomUUID();
   const deps = { pool: f.db.pool, access: f.auth.access, tokens: {} as never, clock: () => new Date() };
   const ctx = await f.context(person);
-  const input = { kind: 'board' as const, watchId, expectedRevision: 1 };
+  const input = { kind: 'publication' as const, watchId, expectedRevision: 1 };
   await f.db.admin.query(
-    `INSERT INTO content.board_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
+    `INSERT INTO content.publication_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
      VALUES($1,$2,$3,$4,true,1,clock_timestamp())`,
     [route, person.accountId, boardId, watchId],
   );
@@ -192,7 +192,7 @@ test('watch copies minimize only after the real account barrier and effects sett
   ).toEqual([{ payload_state: 'minimized', data: {}, subject: null }]);
   expect(
     (
-      await f.db.admin.query('SELECT watching,revision FROM content.board_watch WHERE route=$1 AND watch_id=$2', [
+      await f.db.admin.query('SELECT watching,revision FROM content.publication_watch WHERE route=$1 AND watch_id=$2', [
         command.route,
         command.watchId,
       ])

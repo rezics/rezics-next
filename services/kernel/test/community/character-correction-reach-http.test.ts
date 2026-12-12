@@ -29,7 +29,7 @@ const spellings = ['Pao-yü', 'Jia Pao-yu', 'Jia Baoyu'];
 
 type View = { realm?: Realm; pinned: boolean };
 type Page = {
-  context: { id: string; population: { kind: string; id?: string } };
+  context: { id: string; population: { kind: string; id?: string; title?: string } };
   reads: Record<string, { status: number; body?: { subject?: Subject } }>;
 };
 type Footprint = {

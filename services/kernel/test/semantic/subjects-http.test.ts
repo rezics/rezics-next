@@ -33,7 +33,6 @@ import activeReleasePointer from '../../src/semantic/definitions-active.sql';
 import readRelatedVisibility from '../../src/semantic/read-subject-related-states.sql';
 import readLinkCheckpoint from '../../src/semantic/read-link-checkpoint.sql';
 import readSubjectIdentity from '../../src/semantic/read-subject-identity.sql';
-import readSubjectHolder from '../../src/semantic/read-subject.sql';
 import readScalarHeads from '../../src/semantic/slots-read-global-heads.sql';
 import readCompactScalars from '../../src/semantic/slots-read-global-compact.sql';
 import readSummaries from '../../src/semantic/summaries-read.sql';
@@ -790,7 +789,7 @@ test('public Detail shares one normal permit and one current permission observat
         expect(signedBody).not.toContain(hiddenId);
         expect(run.mock.calls.slice(signedStart).filter(([lane]) => lane === 'normal')).toHaveLength(1);
         const beforeWithdrawal = trace.records.length;
-        const afterHolder = trace.hold({ statement: readSubjectHolder['~standard'].query.text }, 'after');
+        const afterHolder = trace.hold({ statement: subjectDetailHolderBatchSql }, 'after');
         const inFlight = app.handle(new Request(`http://kernel.test${path}`));
         try {
           await Promise.race([
@@ -880,9 +879,11 @@ test('distinct ready Details share holder reads and independently disclose their
   const initial = await read(book);
   const anchor = initial.headers.get(SESSION_HEADER)!;
   const expectedBook = await response(initial);
-  const causal = await app.handle(new Request(`http://kernel.test/v1/subjects/${book}`, {
-    headers: { [SESSION_HEADER]: anchor },
-  }));
+  const causal = await app.handle(
+    new Request(`http://kernel.test/v1/subjects/${book}`, {
+      headers: { [SESSION_HEADER]: anchor },
+    }),
+  );
   expect(await response(causal)).toEqual(expectedBook);
   const expectedPeer = await response(await read(peer));
   const trace = observeSql(pool);

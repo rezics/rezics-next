@@ -2,7 +2,6 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
-import { bootstrapLocalShowcaseBoardCreation } from '../../src/access/bootstrap-governance.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { checkout } from '../../src/commerce/checkout.ts';
@@ -202,15 +201,11 @@ beforeAll(async () => {
     scopes: native.auth.ordinaryScopes,
   });
   grant = createGrantCommands({ pool: native.database.pool, access: native.access, managementAction: 'access:grant' });
-  await bootstrapLocalShowcaseBoardCreation(native.database.pool, governance.actor.accountId);
-  await grantAccess(native.actors.author.actor.accountId, { route: 0, id: GLOBAL_CONTEXT }, [
-    'board:create',
-    'offer:create',
-  ]);
+  await grantAccess(native.actors.author.actor.accountId, { route: 0, id: GLOBAL_CONTEXT }, ['offer:create']);
   for (const group of ['purchases', 'selling']) {
     await json(await requestAs(governance.bearer)('POST', `/v1/platform/exposure/${group}:open`, {}), 200);
   }
-  editions = await createNativeEditionFixture(requestAs(native.actors.author.bearer), { home: 'realm' });
+  editions = await createNativeEditionFixture(requestAs(native.actors.author.bearer));
   fake = startFakeStripe();
   stripe = createStripePort({
     apiKey: 'sk_test_paid_content_journey',
@@ -231,7 +226,7 @@ afterAll(async () => {
 
 test('Realm adapter preserves native permission evidence and a current Realm denial', async () => {
   // This case installs a current Realm denial; give it a separate home.
-  const fixture = await createNativeEditionFixture(requestAs(native.actors.author.bearer), { home: 'realm' });
+  const fixture = await createNativeEditionFixture(requestAs(native.actors.author.bearer));
   const edition = await fixture.publish({ title: 'Realm evidence', body: 'Protected adapter source' });
   const resource = { route: routeOf(edition.threadId)!, id: edition.threadId };
   const access = realmAwareContentAccess(native.access);
@@ -266,7 +261,7 @@ test('Realm adapter preserves native permission evidence and a current Realm den
   };
   expect(await decide()).toBe(true);
   const realm = await dependencies.pool.query<{ realm_id: string }>(
-    'SELECT realm_id FROM content.board WHERE route=$1 AND board_id=$2',
+    'SELECT realm_id FROM content.publication_policy WHERE route=$1 AND board_id=$2',
     [routeOf(edition.boardId), edition.boardId],
   );
   const realmId = realm.rows[0]!.realm_id;
@@ -277,7 +272,7 @@ test('Realm adapter preserves native permission evidence and a current Realm den
 });
 
 test('publisher restoration preserves exact actions and the buyer Realm denial', async () => {
-  const fixture = await createNativeEditionFixture(requestAs(native.actors.author.bearer), { home: 'realm' });
+  const fixture = await createNativeEditionFixture(requestAs(native.actors.author.bearer));
   const edition = await fixture.publish({ title: 'Publisher binding', body: 'Independently restored source' });
   const pool = native.database.pool;
   const buyer = native.actors.other;
@@ -306,7 +301,7 @@ test('publisher restoration preserves exact actions and the buyer Realm denial',
   };
   expect((await prepare())?.benefit.version).toEqual({ revisionId: edition.revisionId, sha256: edition.sha256 });
   const realm = await pool.query<{ realm_id: string }>(
-    'SELECT realm_id FROM content.board WHERE route=$1 AND board_id=$2',
+    'SELECT realm_id FROM content.publication_policy WHERE route=$1 AND board_id=$2',
     [routeOf(edition.boardId), edition.boardId],
   );
   const realmId = realm.rows[0]!.realm_id;

@@ -7,7 +7,6 @@ import type { MembershipResult } from '../src/community/realm-page-model';
 import type { NativeRealmHomeObservation } from '../src/community/realm-home-native';
 import type { RealmJoinAdvice } from '../src/community/native-operations';
 import type { RealmViewer } from '../src/community/realm-membership-queries';
-import { RealmMembershipLifetimeStore, useRealmMembershipCaller } from '../src/community/realm-membership-lifetime';
 import { realmMembershipTestReaders } from './realm-membership-test-fixture';
 import * as start from '../.storybook/react-start';
 
@@ -121,7 +120,8 @@ mock.module('../src/session/query', () => ({
 }));
 const { realmMembershipQuery } = await import('../src/community/realm-membership-queries');
 const { RealmMembership } = await import('../src/community/realm-membership');
-const { releaseRealmMembershipLifetime } = await import('../src/community/realm-membership-lifetime');
+const { RealmMembershipLifetimeStore, useRealmMembershipCaller, releaseRealmMembershipLifetime } =
+  await import('../src/community/realm-membership-lifetime');
 const { releaseRealmPageSessionSource } = await import('../src/community/realm-page-lifetime');
 const { m } = await import('../src/paraglide/messages.js');
 const { Window } = await import(
@@ -157,7 +157,6 @@ afterAll(async () => {
 
 const realmId = '0192f3a0-6c1e-7b2a-9d4e-000000000201';
 const nextRealmId = '0192f3a0-6c1e-7b2a-9d4e-000000000202';
-const spaceId = '0192f3a0-6c1e-7b2a-9d4e-000000000101';
 const subject = 'lifetime-person';
 const replacementSubject = 'replacement-person';
 const idempotencyKey = '123e4567-e89b-42d3-a456-426614174000';
@@ -194,7 +193,6 @@ function MembershipSurface({ config }: { config: SurfaceConfig }) {
   return createElement(RealmMembership, {
     realm,
     returnTo: '/realms/by-address/atlas',
-    spaceId,
     ...(config.onCompleted ? { onCompleted: config.onCompleted } : {}),
     ...(config.nativeObservation ? { nativeObservation: config.nativeObservation } : {}),
   });
@@ -234,6 +232,7 @@ async function makeSurface(
   options: { transitionWhileImportIsQueued?: boolean } = {},
 ) {
   const client = suppliedClient ?? new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  client.setQueryDefaults(sessionModule.sessionQuery.queryKey, { gcTime: Infinity });
   client.setQueryData(sessionModule.sessionQuery.queryKey, signedIn());
   const configRef = { current: config };
   let publishConfig: (next: SurfaceConfig) => void = () => {};
@@ -309,14 +308,16 @@ async function makeSurface(
     return host.textContent?.includes(text) ?? false;
   }
 
-  async function dispose() {
+  async function dispose(retainClient = false) {
     if (disposed) return;
     disposed = true;
     await act(async () => root.unmount());
-    client.cancelQueries();
-    client.clear();
-    releaseRealmMembershipLifetime(client);
-    releaseRealmPageSessionSource(client);
+    if (!retainClient) {
+      client.cancelQueries();
+      client.clear();
+      releaseRealmMembershipLifetime(client);
+      releaseRealmPageSessionSource(client);
+    }
     host.remove();
   }
 
@@ -467,7 +468,7 @@ test('late accepted and failed commands cannot update a replacement CSRF lifetim
     expect(surface.hasText(m.realm_leave_refused())).toBe(false);
     expect(surface.hasText(m.realm_leave_uncertain())).toBe(true);
     expect(surface.hasText('late failure detail')).toBe(false);
-    expect(surface.button(m.realm_leave()).disabled).toBe(false);
+    expect(surface.button(m.realm_leave_retry_same()).disabled).toBe(false);
     expect(followThrough.invalidations).toEqual([]);
     expect(followThrough.routerInvalidations()).toBe(0);
     expect(membershipCommands.map((entry) => entry.headers['X-CSRF-Token'])).toEqual([
@@ -501,7 +502,7 @@ test('an uncertain leave check retires on transition, then exact retry and curre
     await surface.until(() => surface.hasText(m.realm_leave_uncertain()), 'uncertain leave recovery');
     expect(membershipCommands).toHaveLength(1);
 
-    await click(surface, m.realm_membership_retry());
+    await click(surface, m.realm_leave_check_before_retry());
     await surface.until(() => standingReads.length === 2, 'the explicit uncertain leave check');
     await surface.setSessions(signedIn(subject, 'csrf-rotated'));
     await surface.until(
@@ -533,7 +534,7 @@ test('an uncertain leave check retires on transition, then exact retry and curre
     ]);
     expect(standingReads.length - 3).toBe(4);
     expect(delays.filter((delay) => delay > 0)).toEqual([500, 1500, 3000]);
-    expect(followThrough.invalidations).toEqual([['my-realms'], ['follow-state', spaceId]]);
+    expect(followThrough.invalidations).toEqual([['my-realms'], ['follow-state', subject, realmId]]);
     expect(followThrough.routerInvalidations()).toBe(1);
     expect(surface.host.textContent).not.toContain(m.realm_leave_uncertain());
   } finally {
@@ -607,7 +608,7 @@ test('refused leave recovery requires a current standing check before it release
     await click(surface, m.realm_leave());
     await surface.until(() => surface.hasText(m.realm_leave_refused()), 'refused leave recovery');
     const before = standingReads.length;
-    await click(surface, m.realm_membership_retry());
+    await click(surface, m.realm_leave_check_before_retry());
     await surface.until(
       () => !surface.hasText(m.realm_leave_refused()) && surface.button(m.realm_leave()).disabled === false,
       'current standing after refusal',
@@ -715,7 +716,7 @@ test('native join advice retries and retires across fetching, equal observations
     await surface.until(() => surface.hasText(m.realm_join()), 'replacement observation advice');
 
     const sameClient = surface.client;
-    await surface.dispose();
+    await surface.dispose(true);
     remounted = await makeSurface(config, sameClient);
     await remounted.until(
       () => joinAdviceReads.length === 7 && remounted!.hasText(m.realm_membership_loading()),
@@ -762,7 +763,7 @@ test('native uncertain join retains its original command through A-B-A and remou
     expect(membershipCommands).toHaveLength(1);
 
     const sameClient = surface.client;
-    await surface.dispose();
+    await surface.dispose(true);
     remounted = await makeSurface(config, sameClient);
     await remounted.setSessions(signedIn(subject, 'csrf-final'));
     await remounted.until(

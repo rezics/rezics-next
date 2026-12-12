@@ -303,7 +303,11 @@ function FollowControlState({
       if (result.ok) {
         intent.confirm(input);
         if (!input.following) reportRemovalUnsettled(false);
-        const onAccepted = committed.current?.onAccepted ?? running.onAccepted;
+        // Reconcile through the originating reader when a GET was replaced during this command.
+        const onAccepted =
+          committed.current?.readLifetime === running.readLifetime
+            ? (committed.current?.onAccepted ?? running.onAccepted)
+            : running.onAccepted;
         const accepted = onAccepted?.(result.following, input) ?? true;
         if (!runningCurrent(running)) return;
         if (accepted && committed.current?.readLifetime === running.readLifetime) {

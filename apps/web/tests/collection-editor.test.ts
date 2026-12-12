@@ -11,7 +11,7 @@ import {
 import { loadCollectionPage, subjectOf, type CollectionMember } from '../src/library/reads';
 import recording from '../src/kernel/recorded/library-collection.json';
 import memberRecording from '../src/kernel/recorded/library-collection-members.json';
-import { getLocale, locales, setLocale } from '../src/paraglide/runtime.js';
+import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
 
 function attributeText(value: string) {
@@ -30,7 +30,7 @@ function actionButton(row: string, name: string) {
 }
 
 test('Collection editor note boxes have visible localized Note labels bound to stable occurrence IDs in all eight locales', async () => {
-  const previousLocale = getLocale();
+  const previousLocale = getLocale;
   // Duplicate subjects still have separate note editors, even when both notes are empty.
   const members: CollectionMember[] = memberRecording.members.slice(0, 2).map((member) => ({
     ...member,
@@ -40,7 +40,7 @@ test('Collection editor note boxes have visible localized Note labels bound to s
   try {
     expect(locales).toHaveLength(8);
     for (const locale of locales) {
-      setLocale(locale, { reload: false });
+      overwriteGetLocale(() => locale);
       const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
       for (const ordered of [members, members.toReversed()]) {
         const html = renderToStaticMarkup(
@@ -60,7 +60,7 @@ test('Collection editor note boxes have visible localized Note labels bound to s
       }
     }
   } finally {
-    setLocale(previousLocale, { reload: false });
+    overwriteGetLocale(previousLocale);
   }
 });
 
@@ -83,7 +83,7 @@ test('the curated compatibility reader distinguishes a preparing response from a
       { id: recording.collection.id },
     );
     if (status === 202) {
-      await expect(page).rejects.toThrow('Collection preparation requires the dedicated membership reader');
+      await expect(page).rejects.toThrow('Collection members are preparing');
     } else {
       expect((await page).members).toEqual([]);
     }
@@ -95,7 +95,7 @@ test('the curated compatibility reader distinguishes a preparing response from a
 });
 
 test('Collection editor row actions identify their target for keyboard and screen reader users and preserve actual menu visibility behavior', async () => {
-  const previousLocale = getLocale();
+  const previousLocale = getLocale;
   const disclosed = subjectOf(memberRecording.members[0]!.subject)!;
   const members: CollectionMember[] = [
     ...memberRecording.members.slice(0, 2).map((member, index) => ({
@@ -108,7 +108,7 @@ test('Collection editor row actions identify their target for keyboard and scree
   const original = structuredClone(members);
   try {
     for (const locale of locales) {
-      setLocale(locale, { reload: false });
+      overwriteGetLocale(() => locale);
       const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
       for (const ordered of [members, members.toReversed()]) {
         const html = renderToStaticMarkup(
@@ -142,7 +142,10 @@ test('Collection editor row actions identify their target for keyboard and scree
             const name = `${action}: ${context}`;
             const button = actionButton(row, name);
             expect(button).toContain(`title="${attributeText(name)}"`);
-            expect(button).toContain('size-11');
+            expect(button).toContain('type="button"');
+            if (action === messages.library_member_move_up) expect(button.includes('disabled=""')).toBe(index === 0);
+            if (action === messages.library_member_move_down)
+              expect(button.includes('disabled=""')).toBe(index === ordered.length - 1);
             expect(name).not.toContain(member.id);
             expect(name).not.toContain(member.note ?? 'Concealed note must stay concealed');
             expect(names.has(name)).toBe(false);
@@ -170,7 +173,7 @@ test('Collection editor row actions identify their target for keyboard and scree
     }
     expect(members).toEqual(original);
   } finally {
-    setLocale(previousLocale, { reload: false });
+    overwriteGetLocale(previousLocale);
   }
 });
 
@@ -219,7 +222,7 @@ test('contextual row controls retain first, last and later-page boundaries and p
 });
 
 test('secondary Collection metadata keeps labelled fields and reveals invalid submitted text in every locale', () => {
-  const previous = getLocale();
+  const previous = getLocale;
   const props = {
     title: 'A local draft',
     description: 'Description',
@@ -231,7 +234,7 @@ test('secondary Collection metadata keeps labelled fields and reveals invalid su
   };
   try {
     for (const locale of locales) {
-      setLocale(locale, { reload: false });
+      overwriteGetLocale(() => locale);
       const html = renderToStaticMarkup(createElement(CollectionMetadataEditor, props));
       expect(html).toContain('for="collection-edit-title"');
       expect(html).toContain('id="collection-edit-title"');
@@ -247,6 +250,6 @@ test('secondary Collection metadata keeps labelled fields and reveals invalid su
       expect(invalid).toContain(attributeText(m.library_collection_text_input_required()));
     }
   } finally {
-    setLocale(previous, { reload: false });
+    overwriteGetLocale(previous);
   }
 });

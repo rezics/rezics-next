@@ -1,6 +1,7 @@
+import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, mock, test } from 'bun:test';
 import { act, useState, type ComponentProps } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import native from '@rezics/composition/profiles/platform.json';
@@ -45,7 +46,8 @@ function fixture(finite: boolean): SubjectPageData {
   const source: SubjectRead = {
     subject: {
       id: id(1),
-      type: 'schema:TVSeries',
+      // Use a generic Work with disclosed screen classification for the Work overview.
+      type: finite ? 'schema:TVSeries' : 'schema:CreativeWork',
       revision: 1,
       release: 'sha256:showcase',
       context: '00000000-0000-8000-8000-000000000000',
@@ -58,7 +60,15 @@ function fixture(finite: boolean): SubjectPageData {
       statements: { [property]: statements },
     },
     account: null,
-    summary: null,
+    summary: finite
+      ? null
+      : {
+          id: id(1),
+          type: 'schema:CreativeWork',
+          types: ['schema:TVSeries'],
+          label: { value: 'Work', lang: 'en' },
+          cover: null,
+        },
     related: Object.fromEntries(
       [0, 1, 2].map((level) => [
         id(200 + level),
@@ -135,6 +145,7 @@ test.each([
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
     fetch: requests,
+    scrollTo: () => {},
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -200,9 +211,9 @@ test.each([
     await router.load();
     await act(async () =>
       root.render(
-        <QueryClientProvider client={client}>
+        <PageVisitQueryProvider client={client}>
           <RouterProvider router={router} />
-        </QueryClientProvider>,
+        </PageVisitQueryProvider>,
       ),
     );
     const stream = region().querySelector('[data-work-node="franchise"]');

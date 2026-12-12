@@ -3,6 +3,7 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { parseText } from '@rezics/search-text';
 import type { Access, AccountActor } from '../../src/request/access.ts';
+import type { SubjectSummary } from '../../src/semantic/index.ts';
 import { routeOf } from '../../src/route/route.ts';
 import {
   currentDiscoveryCandidates,
@@ -548,8 +549,8 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
   wide = 0;
   let pages = 0;
   let anchorPages = 0;
-  const terms = new Map(
-    rows.map((row) => {
+  const terms = new Map<number, SubjectSnapshot>(
+    rows.map((row): [number, SubjectSnapshot] => {
       const partition = subjectPartition(row.id);
       return [
         partition,
@@ -559,7 +560,7 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
           epoch: 1,
           subjects: [{ ...row, statements: row.statements.filter(({ property }) => property === 'schema:wordCount') }],
         },
-      ] as const;
+      ];
     }),
   );
   source.readBookFilterCandidates = async (keys) => {
@@ -734,10 +735,10 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
   const original = registry(rows).get('schema:Book');
   if (original.owner !== 'semantic') throw new Error('Expected Subject owner');
   const { source } = original;
-  const initialBookTerms = new Map(
-    rows.map((row) => {
+  const initialBookTerms = new Map<number, SubjectSnapshot>(
+    rows.map((row): [number, SubjectSnapshot] => {
       const partition = subjectPartition(row.id);
-      return [partition, { partition, position: 3n, epoch: 1, subjects: [row] }] as const;
+      return [partition, { partition, position: 3n, epoch: 1, subjects: [row] }];
     }),
   );
   const batches: string[][] = [];
@@ -916,11 +917,11 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
     bookPage: {
       remaining: 20,
       seen: new Set(),
-      retainLookahead: (key) => expect(key.id).toBe(ids[20]),
+      retainLookahead: (key) => expect(key.id).toBe(ids[20]!),
       async readSummaries(keys, { limit }) {
         hydrated = true;
         const lookahead = keys[limit]!;
-        const summaries = new Map(await original.hydrate(keys.slice(0, limit), context));
+        const summaries = new Map<string, SubjectSummary | null>(await original.hydrate(keys.slice(0, limit), context));
         summaries.set(lookahead, null);
         return {
           summaries,
@@ -1020,7 +1021,7 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
   const serve = (cursor?: string) =>
     search(
       'anonymous',
-      { representation: 'discovery-v1', text: 'Book', filter, limit: 1, cursor },
+      { representation: 'discovery-v1', text: 'Book', filter, limit: 1, ...(cursor === undefined ? {} : { cursor }) },
       {
         ...context,
         deadline: Date.now() + 30_000,

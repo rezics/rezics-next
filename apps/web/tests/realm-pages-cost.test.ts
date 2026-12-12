@@ -80,7 +80,13 @@ function setup(size: number, signedIn: boolean, address: string | null = 'atlas'
             items: Array.from({ length: Math.min(size, COVER_ROW_LIMIT) }, (_, index) => {
               const subjectId = id(2000 + index);
               return {
-                publication: { realmId: realm, subjectId, publicationId: id(3000 + index) },
+                publication: {
+                  realmId: realm,
+                  subjectId,
+                  publicationId: id(3000 + index),
+                  verdict: 'adopt',
+                  subjectRevisionId: null,
+                },
                 summary: { id: subjectId, type: 'schema:Book', types: ['schema:Book'], label: null, cover: null },
               };
             }),

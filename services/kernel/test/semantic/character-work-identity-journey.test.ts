@@ -41,7 +41,7 @@ async function create(type: string, label: string) {
   return subject.id;
 }
 
-async function adopt(subject: string, statement: ReturnType<typeof cited>) {
+async function adopt(subject: string, statement: ReturnType<typeof cited>, head: number | null = null) {
   const path = `/v1/subjects/${subject}`;
   const proposed = await driver.request('editor', 'POST', `${path}/candidates`, { statement }, key());
   status(proposed, 201, `propose ${statement.property.id}`);
@@ -68,7 +68,7 @@ async function adopt(subject: string, statement: ReturnType<typeof cited>) {
       ...(target ? { target } : {}),
       mode: 'replace',
       selection: [{ candidate, rank: 'normal' }],
-      expected_head: null,
+      expected_head: head,
     },
     key(),
   );
@@ -76,12 +76,23 @@ async function adopt(subject: string, statement: ReturnType<typeof cited>) {
   return candidate;
 }
 
-async function waitLinks(id: string, property: string, direction: 'links' | 'relations' = 'links', count = 1) {
+async function waitLinks(
+  id: string,
+  property: string,
+  direction: 'links' | 'relations' = 'links',
+  count = 1,
+  candidate?: string,
+) {
   const path = `/v1/subjects/${id}/${direction}?property=${encodeURIComponent(property)}&limit=20`;
   for (let step = 0; step < 40; step++) {
     const page = await driver.request('anonymous', 'GET', path);
-    const rows = (page.body.links ?? page.body.relations) as unknown[] | undefined;
-    if (page.status === 200 && (rows?.length ?? 0) >= count) return page;
+    const rows = (page.body.links ?? page.body.relations) as { statement?: unknown }[] | undefined;
+    if (
+      page.status === 200 &&
+      (rows?.length ?? 0) >= count &&
+      (!candidate || rows?.some((row) => row.statement === candidate))
+    )
+      return page;
     await Bun.sleep(50);
   }
   const last = await driver.request('anonymous', 'GET', path);
@@ -171,13 +182,8 @@ test('a reader follows a Character identity and work appearance ages through nat
   expect(identityRows[0]?.statement.property.id).toBe(identityProperty);
   expect(identityRows[0]?.statement.value.content).toBe(twin);
   expect(identityRows[0]?.summary?.id).toBe(twin);
-  expect(
-    identityRows[0]?.statement.qualifiers.some(
-      (part) =>
-        part.property.id === 'rezics:spoilerLevel' &&
-        JSON.stringify(part.value.content) === JSON.stringify({ amount: '+1', unit: '1' }),
-    ),
-  ).toBe(true);
+  const spoiler = identityRows[0]?.statement.qualifiers.find((part) => part.property.id === 'rezics:spoilerLevel');
+  expect(spoiler?.value.content).toEqual({ amount: '+1', unit: '1' });
   await driver.grant('steward', ['moderation:hide'], twin);
   status(
     await driver.request(
@@ -228,19 +234,11 @@ test('a reader follows a Character identity and work appearance ages through nat
   });
   expect(editorPage.viewer).toMatchObject({ state: 'account', actions: { statementPropose: 'allowed' } });
   expect(acceptorPage.viewer.state).toBe('account');
-  const acceptorActions = new Set(
-    (acceptorPage.actions?.status === 'ready' ? (acceptorPage.actions.viewerActions ?? []) : []).flatMap((entry) =>
-      entry.operations.map((operation) => `${entry.action}:${operation}`),
-    ),
-  );
-  expect(
-    [...acceptorActions].some(
-      (entry) => entry.includes('accept') || entry.includes('adopt') || entry.includes('propose'),
-    ),
-  ).toBe(true);
+  expect(acceptorPage.actions, JSON.stringify(acceptorPage.actions)).toMatchObject({ status: 'ready' });
+  expect(acceptorPage.viewer.actions.statementPropose).toBe('allowed');
   expect(anonymous.headers.get('cache-control')).toBe('private, no-store');
 
-  const outsider = await driver.fixtures.person('character-outsider');
+  const outsider = await driver.fixtures.person('character-outsider', { scopes: ['subject:read'] });
   const denied = await driver.fixtures.send(
     outsider,
     'POST',
@@ -262,8 +260,9 @@ test('a reader follows a Character identity and work appearance ages through nat
       snak('wdt:P3831', role),
       snak(appearanceAgeProperty, { amount: '+17', unit: year }),
     ]),
+    1,
   );
-  const refreshed = await waitLinks(alice, appearanceProperty);
+  const refreshed = await waitLinks(alice, appearanceProperty, 'links', 2, correction);
   const springAge = (refreshed.body.links as typeof rows).find((row) => row.subject === spring);
   expect(
     springAge?.assertion?.qualifiers.find((part) => part.property.id === appearanceAgeProperty)?.value.content,

@@ -1,6 +1,3 @@
-import lookupDefinition from '../../src/semantic/public-filter-source-binding-lookup.sql';
-import { admitText } from '../../src/search/text.ts';
-import type { DiscoveryConsumerCaptureInput } from '../../src/search/discovery-api.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { enrollAccountDiscoveryHome, enrollNewAccountDiscoveryHomes } from '../../src/access/adapters/index.ts';
 import { CommandUnavailableError } from '../../src/access/unavailable.ts';
@@ -121,9 +118,10 @@ test('retained compound Book definitions compile once and retain their canonical
     const query = f.db.pool.query;
     let rotated = false;
     f.db.pool.query = ((...args: Parameters<typeof query>) => {
-      const result = Reflect.apply(query, f.db.pool, args) as Promise<unknown>;
+      const result: unknown = Reflect.apply(query, f.db.pool, args);
       const statement = args[0] as { text?: string } | string;
       if (rotated || typeof statement === 'string' || statement.text !== lookupDefinition.sql) return result;
+      if (!(result instanceof Promise)) throw Error('Expected promise-based definition lookup');
       return result.then(async (reply) => {
         rotated = true;
         await setNativePartitionEpochForFixture(f.db, 0, epoch + 1);
@@ -469,9 +467,10 @@ test('new compound Book definitions reuse the current Source and recover an owne
     const query = f.db.pool.query;
     let rotated = false;
     f.db.pool.query = ((...args: Parameters<typeof query>) => {
-      const result = Reflect.apply(query, f.db.pool, args) as Promise<unknown>;
+      const result: unknown = Reflect.apply(query, f.db.pool, args);
       const statement = args[0] as { text?: string } | string;
       if (rotated || typeof statement === 'string' || statement.text !== lookupDefinition.sql) return result;
+      if (!(result instanceof Promise)) throw Error('Expected promise-based definition lookup');
       return result.then(async (reply) => {
         rotated = true;
         await setNativePartitionEpochForFixture(f.db, 0, epoch + 1);

@@ -52,7 +52,7 @@ export async function exerciseDiscussionPressure(
           expect(feed.response.status, feed.text).toBe(200);
           const current = feed.value as FeedPage;
           expect(current.sources.following).toBe('ready');
-          expect(current.feedItems.map(({ key }) => key.id)).toEqual(ids);
+          expect(current.feedItems.map(({ key }) => key.id)).toEqual([...ids]);
           for (const item of current.feedItems)
             expect(item.summary).toMatchObject({ reactions: {}, viewerReaction: null });
           expect(thread.response.status, thread.text).toBe(200);

@@ -210,20 +210,27 @@ reproduced a missing hit template on a fresh OpenSearch prefix. The Books reader
 installation state and charges template writes and readbacks to its own slot. The case passed on
 `5484afd95b7f3`, including repeat use, failed installation and loss of a stored script.
 
-Managed B `mxkl94d3-f7f1d93d` on `5484afd95b7f3` reached the independently admitted visitor's filtered
-Works page. The shared keyword returned two of three works with a continuation. The visitor opened one
-in a second tab. After a moderator hid it, the visitor's Zone Subject read returned 404 and that work
-left the Book rank. The filtered reread returned `503 semantic_not_ready` at the
-[opening population check](../../services/kernel/src/search/zone-book-window.ts). The failed predicate
-is unknown. The return, surviving shortcuts, focus, original Book address and sparse
-continuation after withdrawal remain unverified.
+Managed B `mxkl94d3-f7f1d93d` on `5484afd95b7f3` reached the independent visitor's filtered
+Works page. After a moderator hid the opened work it left the Book rank and its Zone address returned 404.
+The filtered reread stopped at the opening population check. A local reproduction on migrated PostgreSQL
+and OpenSearch found one unacknowledged privacy position for the hidden work.
 
-A local simulation with OpenSearch and an unproved opening population left 67,276 of the two-row slot's
-77,824 bytes. With or without a keyword, the saved Zone scopes require a
-[release read](../../services/kernel/src/search/scope-source.ts) charged at 262,144 bytes before a general
-TypeList can run. Neither request qualifies for the [type-only Book search](../../services/kernel/src/search/request.ts)
-that checks settled withdrawals against a point-in-time snapshot. Search and Semantic need to establish
-current coverage for the surviving works within the slot. Keep both opening and final population checks.
+On `e8357fac0881a`, the [complete NAME window](../../services/kernel/src/search/zone-book-window.ts)
+checks the same bounded [withdrawal proof](../../services/kernel/src/semantic/public-filter-terminal-population.ts)
+at opening and final use. It requires a single matching visibility command, unchanged native coverage,
+a settled visible writer on the same physical generation and absence from the exhausted rank and native hits.
+The read leaves the catalogue acknowledgement unchanged. The [local case](../../services/kernel/test/zones/book-withdrawal.test.ts)
+also refused a second outstanding withdrawal and a stale continuation.
+
+Managed B `mxkmodjz-96c49208` on that revision passed the independent visitor case in 47.376 seconds
+with 39 assertions. The visitor returned from the withdrawn work to both surviving works, with the
+shared keyword selected and focus on the Works section. The withdrawn title, link and genre shortcut
+stayed absent after following the old continuation. The original Book address returned 404 without the title.
+
+The [released starter case](../../services/kernel/test/zones/book-page.test.ts) separately reached the
+home and filtered Works pages with seven works. Editions still uses the general TypeList. A twelve-row
+ordered slot has 323,584 bytes. The first pinned release read costs 262,144 bytes and leaves 61,440,
+too little for the second release check. Search and Zones own a bounded plan for this route.
 
 ### CI-GROWTH-01 · Open Check-in for the current Space · verified
 

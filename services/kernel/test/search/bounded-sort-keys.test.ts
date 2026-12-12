@@ -366,8 +366,8 @@ test('each physical writer retains only ambiguous native identities supported by
   delete historical.mappings._meta.match_atom_format;
   delete historical.mappings.properties.match_atoms;
   const expected = [
-    { field: 'title', language: 'en', value: 'Harbor' },
-    { field: 'alias', language: 'fr', value: 'Harbor' },
+    { field: 'title' as const, language: 'en', value: 'Harbor' },
+    { field: 'alias' as const, language: 'fr', value: 'Harbor' },
   ];
   try {
     for (const [name, mapping, attributed] of [
@@ -380,7 +380,10 @@ test('each physical writer retains only ambiguous native identities supported by
       expect(action.document.names).toEqual(['Harbor', 'Bay']);
       expect(action.document.match_atoms).toEqual(attributed ? expected : undefined);
       await search.request('PUT', '/' + name + '/_doc/' + current.id, action.document);
-      const result = await search.request<{ _source: { match_atoms?: unknown } }>('GET', '/' + name + '/_doc/' + current.id);
+      const result = await search.request<{ _source: { match_atoms?: unknown } }>(
+        'GET',
+        '/' + name + '/_doc/' + current.id,
+      );
       expect(result.body._source.match_atoms).toEqual(attributed ? expected : undefined);
     }
   } finally {

@@ -13,7 +13,12 @@ import { CollectionFilterFeedback } from '../src/library/collection-filters';
 import { m } from '../src/paraglide/messages.js';
 import { loadEditableCollectionPage } from '../src/library/collection-load';
 
-const harem = '00000000-0000-4000-8000-000000000123';
+import {
+  collectionFilterStoryId,
+  haremConceptId as harem,
+  preparingConceptId,
+  unmatchedConceptId,
+} from '../src/kernel/fake/collection-filters';
 const release = {
   types: {
     'schema:Book': {
@@ -181,9 +186,7 @@ test('the fake returns only members matching harem, a strict lower bound, and bo
   const fetch = createRecordedKernelFetch({});
   const members = async (document: unknown) => {
     const query = new URLSearchParams({ filter: JSON.stringify(document) });
-    const response = await fetch(
-      `http://kernel.local/v1/collections/01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba2/members?${query}`,
-    );
+    const response = await fetch(`http://kernel.local/v1/collections/${collectionFilterStoryId}/members?${query}`);
     return (await response.json()) as { members: { subject: { label: string } }[] };
   };
   const tag = { statement: { property: 'schema:keywords', in: [harem] } };
@@ -198,22 +201,19 @@ test('the fake returns only members matching harem, a strict lower bound, and bo
     'A long book without the tag',
   ]);
   expect((await members({ and: [tag, range] })).members.map((item) => item.subject.label)).toEqual(['Snow Country']);
-  expect(
-    (await members({ statement: { property: 'schema:keywords', in: ['00000000-0000-4000-8000-000000000999'] } }))
-      .members,
-  ).toEqual([]);
+  expect((await members({ statement: { property: 'schema:keywords', in: [unmatchedConceptId] } })).members).toEqual([]);
 });
 
 test('the fake rejects uncarried properties and marks a distinct query as preparing', async () => {
   const fetch = createRecordedKernelFetch({});
   const read = (document: unknown) => {
     const query = new URLSearchParams({ filter: JSON.stringify(document) });
-    return fetch(`http://kernel.local/v1/collections/01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba2/members?${query}`);
+    return fetch(`http://kernel.local/v1/collections/${collectionFilterStoryId}/members?${query}`);
   };
   const unsupported = await read({ statement: { property: 'schema:author', in: [harem] } });
   expect(unsupported.status).toBe(422);
   const preparing = await read({
-    statement: { property: 'schema:keywords', in: ['00000000-0000-4000-8000-000000000998'] },
+    statement: { property: 'schema:keywords', in: [preparingConceptId] },
   });
   expect(preparing.status).toBe(202);
   expect(preparing.headers.get('retry-after')).toBe('0');
@@ -281,7 +281,13 @@ test('one members request per filter change and page at 0, 20 and 100 members wi
                     id: `m-${index}`,
                     note: null,
                     addedAt: '2026-10-29T00:00:00Z',
-                    subject: { id: `s-${index}`, type: 'schema:Book', label: `Book ${index}` },
+                    subject: {
+                      id: `s-${index}`,
+                      type: 'schema:Book',
+                      types: ['schema:Book'],
+                      label: { value: `Book ${index}`, language: 'en' },
+                      cover: null,
+                    },
                   })),
                   next: null,
                 },
@@ -298,7 +304,8 @@ test('one members request per filter change and page at 0, 20 and 100 members wi
         { id, ...(filter ? { filter } : {}) },
         'anonymous',
       );
-      expect(page.members).toHaveLength(size);
+      expect(filter ? page.filteredMembers : page.members).toHaveLength(size);
+      if (filter) expect(page.members).toHaveLength(0);
       expect(requests).toHaveLength(1);
       expect(requests[0]).toEqual({
         view: 'FULL',
@@ -307,18 +314,4 @@ test('one members request per filter change and page at 0, 20 and 100 members wi
       });
     }
   }
-});
-
-test('a preparing Collection fake carries Retry-After for an identical reread', async () => {
-  const query = JSON.stringify({
-    statement: { property: 'schema:keywords', in: ['00000000-0000-4000-8000-000000000998'] },
-  });
-  const response = await createRecordedKernelFetch({})(
-    new Request(
-      `http://kernel.local/v1/collections/01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba2/members?filter=${encodeURIComponent(query)}`,
-    ),
-  );
-  expect(response.status).toBe(202);
-  expect(response.headers.get('retry-after')).toBe('0');
-  expect(await response.json()).toEqual({ preparing: true });
 });

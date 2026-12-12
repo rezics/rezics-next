@@ -15,16 +15,16 @@ import { readRelationsPage } from '../src/features/pages/relations-view';
 import { createKernelClient } from '@rezics/client';
 import { createRecordedKernelFetch } from '../src/kernel/fake';
 import { loadAgentPage } from '../src/features/pages/agent';
-import { withPageVisitHost } from './helpers/subject-render';
+import { withSubjectRoute } from './helpers/subject-render';
 
-const SubjectPage = withPageVisitHost(SubjectPageContent);
+const SubjectPage = withSubjectRoute(SubjectPageContent);
 
 const redirectedClient = (data: unknown) =>
   ({
     pages: { $read: { post: async () => ({ status: 200, data }) } },
   }) as never;
 
-test('a subject read redirected to an account handle is treated as an agent redirect', async () => {
+test('a merged subject without a linked account redirects to its surviving subject', async () => {
   const result = await loadSubjectPage(
     redirectedClient({ subject: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e81', reads: {} }),
     '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e80',
@@ -45,10 +45,13 @@ test('a followed subject redirect uses the handle returned by the page read', as
             status: 200,
             data: {
               subject: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e80',
-              account: 'account-id',
+              account: agentRecording.account,
               document: { root: { props: {} }, content: [{ type: 'AccountIdentity', props: { id: 'account' } }] },
               reads: {
-                r0: { status: 200, body: { accounts: [{ id: 'account-id', state: 'active', handle: 'helper' }] } },
+                r0: {
+                  status: 200,
+                  body: { accounts: [{ id: agentRecording.account, state: 'active', handle: 'helper' }] },
+                },
               },
             },
           };
@@ -189,10 +192,13 @@ test('a followed handle page takes precedence over a merged subject survivor wit
             status: 200,
             data: {
               subject: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e81',
-              account: 'account-id',
+              account: agentRecording.account,
               document: { root: { props: {} }, content: [{ type: 'AccountIdentity', props: { id: 'account' } }] },
               reads: {
-                r0: { status: 200, body: { accounts: [{ id: 'account-id', state: 'active', handle: 'helper' }] } },
+                r0: {
+                  status: 200,
+                  body: { accounts: [{ id: agentRecording.account, state: 'active', handle: 'helper' }] },
+                },
               },
             },
           };

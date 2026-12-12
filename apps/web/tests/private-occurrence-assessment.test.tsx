@@ -97,8 +97,9 @@ mock.module('../src/library/private-diary/occurrence-server', () => ({
   changeOccurrenceLifecycle: lifecycle,
 }));
 const { createRoot } = await import('react-dom/client');
-const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } =
+const { LibraryQueryProvider } = await import('./helpers/library-query');
+const { QueryClient } = await import('@tanstack/react-query');
+const { createBrowserHistory, createRootRoute, createRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { PrivateOccurrenceControls } = await import('../src/library/private-diary/occurrence-detail');
 const { m } = await import('../src/paraglide/messages.js');
@@ -143,9 +144,14 @@ async function mount() {
   const base = createRootRoute();
   const route = createRoute({ getParentRoute: () => base, path: '/library/progress/$id' });
   const history = createRoute({ getParentRoute: () => base, path: '/library/history' });
+  window.history.replaceState(null, '', '/library/progress/exact');
   const router = createRouter({
+    isServer: false,
     routeTree: base.addChildren([route, history]),
-    history: createMemoryHistory({ initialEntries: ['/library/progress/exact'] }),
+    history: createBrowserHistory(),
+  });
+  const unsubscribe = router.history.subscribe(() => {
+    void router.load();
   });
   await router.load();
   const click = (label: string) =>
@@ -161,7 +167,7 @@ async function mount() {
   ) => {
     await act(async () => {
       root.render(
-        <QueryClientProvider client={client}>
+        <LibraryQueryProvider client={client}>
           <RouterContextProvider router={router}>
             <PrivateOccurrenceControls
               session={{ ...session(id), ...observation }}
@@ -169,7 +175,7 @@ async function mount() {
               lifetime={lifetime}
             />
           </RouterContextProvider>
-        </QueryClientProvider>,
+        </LibraryQueryProvider>,
       );
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
@@ -230,6 +236,8 @@ async function mount() {
       }),
     close: async () => {
       await act(async () => root.unmount());
+      unsubscribe();
+      router.history.destroy();
       client.clear();
       host.remove();
     },

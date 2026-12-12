@@ -264,6 +264,7 @@ export async function createReleasedDiscoveryFixture(
     search?: 'native';
     searchWorker?: 'owned-child';
     searchPrimaryShards?: number;
+    coldPublicationDeadline?: number;
     subjectSubscriptionProtocol?: 1;
     writeRateOverrides?: string;
     includeRetainedReactionSets?: true;
@@ -1251,7 +1252,7 @@ export async function createReleasedDiscoveryFixture(
         };
       },
       async catchUp(subjects) {
-        if (native) return native.control.converge(subjects);
+        if (native) return native.control.converge(subjects, options.coldPublicationDeadline);
         const projection = linkProjection(driver.fixtures.pool);
         for (const partition of new Set(subjects.map((subject) => partitionOf(routeOf(subject.id)!)))) {
           let done = false;

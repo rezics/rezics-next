@@ -6,7 +6,6 @@ import * as start from '../.storybook/react-start';
 import type { CurrentFollowState, FollowWriteInput, FollowWriteResult } from '../src/library/follow-records';
 import type { SessionEnv } from '../src/session/client';
 
-// UNRUN: focused composed/deferred regressions for integration, using the existing mounted DOM facilities.
 // Controlled native responses exercise the actual reader; they establish no native or browser authorization proof.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -52,7 +51,11 @@ let admitted: string[];
 let actualRead: ((targetId: string) => Promise<CurrentFollowState>) | undefined;
 mock.module('@tanstack/react-start', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
-mock.module('../src/kernel/exposure', () => ({ useOperation: (operation: string) => admitted.includes(operation) }));
+// Exercise separately authorized reads and removals over the real scoped viewer cache.
+mock.module('../src/kernel/exposure', () => ({
+  useOperation: (operation: string) => admitted.includes(operation),
+  operationIsAdmitted: (operation: string, grants: string[]) => grants.includes(operation),
+}));
 mock.module('../src/library/follow-actions', () => ({
   readFollowState: async () => ({ state: 'unavailable' }),
   readCurrentFollowState: ({ data }: { data: { targetId: string } }) => {
@@ -69,15 +72,33 @@ mock.module('../src/library/follow-actions', () => ({
 }));
 const { createRoot } = await import('react-dom/client');
 const { flushSync } = await import('react-dom');
-const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { LibraryQueryProvider } = await import('./helpers/library-query');
+const { QueryClient } = await import('@tanstack/react-query');
 const { sessionQuery } = await import('../src/session/query');
+const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+function expose() {
+  const viewer = viewerExposureLifetime(client).getSnapshot();
+  if (viewer.state !== 'signed-in') throw new Error('Expected a signed-in viewer');
+  client.setQueryData(viewerExposureQuery(viewer.observation).queryKey, {
+    subject: viewer.observation.subject,
+    admitted,
+  });
+}
+function installViewer(identity: ReturnType<typeof viewer>) {
+  client.setQueryData(sessionQuery.queryKey, identity);
+  expose();
+}
 const { loadCurrentFollowState } = await import('../src/library/follow-records');
 const { prepareSession } = await import('../src/session/request');
 const { FollowTargetControl, followStateQuery } = await import('../src/library/follow-target-control');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const previousLocale = getLocale();
-const viewer = (subject = 'alice', csrfToken = 'csrf-one') => ({ state: 'signed-in', subject, csrfToken });
+const viewer = (subject = 'alice', csrfToken: string | null = 'csrf-one') => ({
+  state: 'signed-in',
+  subject,
+  csrfToken,
+});
 const page = (targetId = firstTarget, following = true, subject = 'alice'): CurrentFollowState => ({
   targetId,
   subject,
@@ -87,21 +108,24 @@ const host = window.document.createElement('main') as unknown as HTMLElement;
 window.document.body.append(host);
 let root: ReturnType<typeof createRoot>;
 let client: InstanceType<typeof QueryClient>;
+let stopExposure: () => void;
 let props: ComponentProps<typeof FollowTargetControl>;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
 const tree = () => (
-  <QueryClientProvider client={client}>
+  <LibraryQueryProvider client={client}>
     <FollowTargetControl {...props} />
-  </QueryClientProvider>
+  </LibraryQueryProvider>
 );
 const paint = () =>
   act(async () => {
+    expose();
     root.render(tree());
     await tick();
   });
 const replace = (update: () => void) =>
   act(async () => {
     update();
+    expose();
     flushSync(() => root.render(tree()));
     expect(host.textContent).not.toContain(m.library_following());
     await tick();
@@ -160,11 +184,13 @@ beforeEach(() => {
   props = { targetId: firstTarget, idempotencyKey: firstKey };
   setLocale('en', { reload: false });
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(sessionQuery.queryKey, viewer());
+  stopExposure = viewerExposureLifetime(client).subscribe(() => {});
+  installViewer(viewer());
   root = createRoot(host);
 });
 afterEach(async () => {
   await act(async () => root.unmount());
+  stopExposure();
   client.clear();
 });
 afterAll(async () => {
@@ -239,6 +265,9 @@ test('the mounted control rejects replacement credentials even for an actually a
   });
   actualRead = (targetId) => loadCurrentFollowState(native, request, env, targetId);
   await paint();
+  await act(async () => {
+    await tick();
+  });
   expect(calls).toHaveLength(1);
   expect(host.textContent).toContain(m.library_follow_unavailable());
   expect([...host.querySelectorAll('button')].some((node) => node.textContent === m.library_follow())).toBe(false);
@@ -247,7 +276,7 @@ test('the mounted control rejects replacement credentials even for an actually a
   await settle(writes[0]!, { ok: true, following: false });
   expect(client.getQueryData(followStateQuery('alice', firstTarget).queryKey)).toBeUndefined();
   expect(host.textContent).toContain(m.library_follow_unavailable());
-  await replace(() => client.setQueryData(sessionQuery.queryKey, viewer('bob')));
+  await replace(() => installViewer(viewer('bob')));
   expect(calls).toHaveLength(2);
   expect(current.calls).toBe(2);
   expect(button(m.library_follow()).disabled).toBe(false);
@@ -299,10 +328,10 @@ test('read admission ABA retires accepted data and old result/error/finally with
 
 test('The complete target follow edge read and action workflow accepts only actual current viewer target and admission lifetimes without reviving retired private edge state', async () => {
   await paint();
-  await replace(() => client.setQueryData(sessionQuery.queryKey, viewer('bob')));
+  await replace(() => installViewer(viewer('bob')));
   await settle(reads[1]!, page(firstTarget, false, 'bob'));
   expect(button(m.library_follow()).disabled).toBe(false);
-  await replace(() => client.setQueryData(sessionQuery.queryKey, viewer()));
+  await replace(() => installViewer(viewer()));
   expect(reads).toHaveLength(3);
   await settle(reads[0]!, page());
   expect(host.textContent).not.toContain(m.library_following());
@@ -365,7 +394,7 @@ test('supplied edges do no reads and uncertain retry retains exact intent throug
   const first = writes[0]!;
   props = { ...props, following: false, idempotencyKey: secondKey, onRemoved: () => currentRemoved++ };
   await act(async () => {
-    client.setQueryData(sessionQuery.queryKey, viewer('alice', 'csrf-two'));
+    installViewer(viewer('alice', 'csrf-two'));
     root.render(tree());
     await tick();
   });
@@ -377,7 +406,8 @@ test('supplied edges do no reads and uncertain retry retains exact intent throug
   await click(m.library_follow_unfollow());
   expect(writes[1]!.input).toBe(first.input);
   expect(writes[1]!.input).toEqual({ targetId: firstTarget, following: false, idempotencyKey: firstKey });
-  expect(writes[1]!.csrfToken).toBe('csrf-two');
+  expect(first.csrfToken).toBe('csrf-one');
+  expect(writes[1]!.csrfToken).toBe(first.csrfToken);
   await settle(writes[1]!, { ok: true, following: false });
   expect(oldRemoved).toBe(0);
   expect(currentRemoved).toBe(1);
@@ -399,12 +429,18 @@ test('a ready conflict requires deliberate current own-edge review and a separat
   await settle(reads[1]!, { ...page(), edge: { state: 'unavailable' } });
   expect(writes).toHaveLength(1);
   expect(host.textContent).toContain(m.library_follow_conflict_recovery_unavailable());
-  await act(async () => client.setQueryData(sessionQuery.queryKey, viewer('alice', null)));
+  await act(async () => {
+    installViewer(viewer('alice', null));
+    await tick();
+  });
   await click(m.library_follow_conflict_recovery_review());
   await settle(reads[2]!, page(firstTarget, false));
   expect(button(m.library_follow()).disabled).toBe(true);
   expect(writes).toHaveLength(1);
-  await act(async () => client.setQueryData(sessionQuery.queryKey, viewer('alice', 'csrf-two')));
+  await act(async () => {
+    installViewer(viewer('alice', 'csrf-two'));
+    await tick();
+  });
   await click(m.library_follow());
   expect(writes[1]!.input.idempotencyKey).not.toBe(firstKey);
   expect(writes[1]!.csrfToken).toBe('csrf-two');
@@ -418,7 +454,10 @@ test('read recovery never renews an uncertain command or replaces its original c
   const original = writes[0]!;
   await settle(original, { ok: false, reason: 'unavailable' });
   await act(async () => {
-    client.setQueryData(sessionQuery.queryKey, viewer('alice', 'csrf-two'));
+    installViewer(viewer('alice', 'csrf-two'));
+    await tick();
+  });
+  await act(async () => {
     void client.refetchQueries({ queryKey: ['follow-state'] });
     await tick();
   });

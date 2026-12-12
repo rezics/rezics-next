@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { deleteExpiredNoticesPage } from '../../src/content/notices.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -9,18 +9,6 @@ import { createContentNotificationDriver } from './notification-driver.ts';
 let fixture: Awaited<ReturnType<typeof reactionFixture>>;
 let kernel: ReturnType<typeof createKernel>;
 let db: GrowthDatabase;
-beforeAll(async () => {
-  fixture = await reactionFixture();
-  db = fixture.db;
-  kernel = createKernel({
-    pool: db.pool,
-    routeKey: new Uint8Array(32).fill(71),
-    access: fixture.access,
-    tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(8)]]) },
-  });
-}, 120_000);
-afterAll(async () => fixture?.close());
-
 async function call(path: string, method = 'GET', body?: unknown) {
   const response = await kernel.handle(
     new Request(`http://kernel.test${path}`, {
@@ -75,236 +63,271 @@ function mentionBody(accountId: string) {
   };
 }
 
-test("the inbox lists only the viewer's notices newest first with an opaque cursor, and another account's inbox answers 404", async () => {
-  const ids = await seed(3);
-  const base = `/v1/accounts/${fixture.accountId}/notifications`;
-  const first = await call(`${base}?limit=1`);
-  expect(first.response.status).toBe(200);
-  expect(first.value.items[0].id).toBe(ids[2]);
-  expect(first.value.next).toEqual(expect.any(String));
-  expect(first.value.next).not.toContain(ids[2]);
-  const second = await call(`${base}?limit=1&cursor=${encodeURIComponent(first.value.next)}`);
-  expect(second.value.items[0].id).toBe(ids[1]);
-  expect((await call(`/v1/accounts/${newId(0x7131)}/notifications`)).response.status).toBe(404);
-  const hiddenId = newId(routeOf(fixture.accountId)!);
-  const hiddenMentionId = newId(routeOf(fixture.accountId)!);
-  const inaccessiblePost = newId(fixture.targetRoute);
-  await db.admin.query(
-    `INSERT INTO content.notice(route,recipient_id,notice_id,kind,thread_id,post_id,source_id,created_at)
+describe('viewer admission and notice frontiers', () => {
+  beforeAll(async () => {
+    fixture = await reactionFixture();
+    db = fixture.db;
+    await fixture.grant(fixture.accountId, ['account:read']);
+    kernel = createKernel({
+      pool: db.pool,
+      routeKey: new Uint8Array(32).fill(71),
+      access: fixture.access,
+      tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(8)]]) },
+    });
+  }, 120_000);
+  afterAll(async () => fixture?.close());
+
+  test("the inbox lists only the viewer's notices newest first with an opaque cursor, and another account's inbox answers 404", async () => {
+    const ids = await seed(3);
+    const base = `/v1/accounts/${fixture.accountId}/notifications`;
+    const first = await call(`${base}?limit=1`);
+    expect(first.response.status).toBe(200);
+    expect(first.value.items[0].id).toBe(ids[2]);
+    expect(first.value.next).toEqual(expect.any(String));
+    expect(first.value.next).not.toContain(ids[2]);
+    const second = await call(`${base}?limit=1&cursor=${encodeURIComponent(first.value.next)}`);
+    expect(second.value.items[0].id).toBe(ids[1]);
+    expect((await call(`/v1/accounts/${newId(0x7131)}/notifications`)).response.status).toBe(404);
+    const hiddenId = newId(routeOf(fixture.accountId)!);
+    const hiddenMentionId = newId(routeOf(fixture.accountId)!);
+    const inaccessiblePost = newId(fixture.targetRoute);
+    await db.admin.query(
+      `INSERT INTO content.notice(route,recipient_id,notice_id,kind,thread_id,post_id,source_id,created_at)
      VALUES ($1,$2,$3,'reply',$4,$5,$5,now()+interval '1 minute'),
             ($1,$2,$6,'mention',$4,$5,$5,now()+interval '2 minutes')`,
-    [
-      routeOf(fixture.accountId),
-      fixture.accountId,
-      hiddenId,
-      newId(fixture.targetRoute),
-      inaccessiblePost,
-      hiddenMentionId,
-    ],
-  );
-  const filtered = await call(`${base}?limit=50`);
-  expect(
-    filtered.value.items.map((item: { id: string; postId: string | null }) => [item.id, item.postId]),
-  ).not.toContainEqual([hiddenId, inaccessiblePost]);
-  expect(
-    filtered.value.items.map((item: { id: string; postId: string | null }) => [item.id, item.postId]),
-  ).not.toContainEqual([hiddenMentionId, inaccessiblePost]);
-  expect(JSON.stringify(filtered.value)).not.toContain(inaccessiblePost);
-});
-
-test('the Inbox and unread summary omit notices without a current disclosed source', async () => {
-  const disclosed = await seed(3);
-  const hiddenIds = Array.from({ length: 5 }, () => newId(routeOf(fixture.accountId)!));
-  const hiddenPost = newId(fixture.targetRoute);
-  await db.admin.query(
-    `INSERT INTO content.notice(route,recipient_id,notice_id,kind,thread_id,post_id,source_id,created_at)
-     SELECT $1,$2,id,'reply',$3,$4,$4,now() + ordinality * interval '1 minute'
-     FROM unnest($5::uuid[]) WITH ORDINALITY AS notices(id,ordinality)`,
-    [routeOf(fixture.accountId), fixture.accountId, newId(fixture.targetRoute), hiddenPost, hiddenIds],
-  );
-  const base = `/v1/accounts/${fixture.accountId}/notifications`;
-  const page = await call(`${base}?limit=50`);
-  expect(page.response.status).toBe(200);
-  expect(page.value.items.map((item: { id: string }) => item.id)).toEqual([...disclosed].reverse());
-  expect(JSON.stringify(page.value)).not.toContain(hiddenPost);
-  expect((await call(`${base}/count`)).value).toMatchObject({
-    count: disclosed.length,
-    capped: false,
-    basis: 'current-visible-unread',
-    witness: { kind: 'current-disclosure', at: expect.any(String) },
+      [
+        routeOf(fixture.accountId),
+        fixture.accountId,
+        hiddenId,
+        newId(fixture.targetRoute),
+        inaccessiblePost,
+        hiddenMentionId,
+      ],
+    );
+    const filtered = await call(`${base}?limit=50`);
+    expect(
+      filtered.value.items.map((item: { id: string; postId: string | null }) => [item.id, item.postId]),
+    ).not.toContainEqual([hiddenId, inaccessiblePost]);
+    expect(
+      filtered.value.items.map((item: { id: string; postId: string | null }) => [item.id, item.postId]),
+    ).not.toContainEqual([hiddenMentionId, inaccessiblePost]);
+    expect(JSON.stringify(filtered.value)).not.toContain(inaccessiblePost);
   });
-});
 
-test('mounted list and exact notice independently admit native actor avatars and the original target', async () => {
-  await seed(0);
-  const target = await fixture.target();
-  for (const [id, action] of [
-    [target.board, 'board:read'],
-    [target.thread, 'thread:read'],
-    [target.post, 'post:read'],
-  ])
-    await fixture.grant(id!, [action!]);
-  const actor = fixture.managerId;
-  const actorRoute = routeOf(actor)!;
-  const media = newId(actorRoute);
-  await db.admin.query(
-    `INSERT INTO content.media
+  test('the Inbox and unread summary omit notices without a current disclosed source', async () => {
+    const disclosed = await seed(3);
+    const hiddenIds = Array.from({ length: 5 }, () => newId(routeOf(fixture.accountId)!));
+    const hiddenPost = newId(fixture.targetRoute);
+    await db.admin.query(
+      `INSERT INTO content.notice(route,recipient_id,notice_id,kind,thread_id,post_id,source_id,created_at)
+     SELECT $1,$2,id,'reply',$3,post,post,now() + ordinality * interval '1 minute'
+     FROM unnest($5::uuid[],$4::uuid[]) WITH ORDINALITY AS notices(id,post,ordinality)`,
+      [
+        routeOf(fixture.accountId),
+        fixture.accountId,
+        newId(fixture.targetRoute),
+        [hiddenPost, ...hiddenIds.slice(1).map(() => newId(fixture.targetRoute))],
+        hiddenIds,
+      ],
+    );
+    const base = `/v1/accounts/${fixture.accountId}/notifications`;
+    const page = await call(`${base}?limit=50`);
+    expect(page.response.status).toBe(200);
+    expect(page.value.items.map((item: { id: string }) => item.id)).toEqual([...disclosed].reverse());
+    expect(JSON.stringify(page.value)).not.toContain(hiddenPost);
+    expect((await call(`${base}/count`)).value).toMatchObject({
+      count: disclosed.length,
+      capped: false,
+      basis: 'current-visible-unread',
+      witness: { kind: 'current-disclosure', at: expect.any(String) },
+    });
+  });
+
+  test('mounted list and exact notice independently admit native actor avatars and the original target', async () => {
+    await seed(0);
+    const target = await fixture.target();
+    for (const [id, action] of [
+      [target.board, 'board:read'],
+      [target.thread, 'thread:read'],
+      [target.post, 'post:read'],
+    ])
+      await fixture.grant(id!, [action!]);
+    const actor = fixture.managerId;
+    const actorRoute = routeOf(actor)!;
+    const media = newId(actorRoute);
+    await db.admin.query(
+      `INSERT INTO content.media
       (route,media_id,container_id,uploader_id,reservation_request_id,purpose,media_type,
        byte_count,actual_byte_count,sha256,state,key,transaction_id,width,height,thumbhash,average_color)
-     VALUES ($1,$2,$3,$3,$2::text,'avatar','image/png',256,256,repeat('a',64),'available',
-             'unused-original-key',$2,64,64,decode('010203','hex'),'#123456')`,
-    [actorRoute, media, actor],
-  );
-  await db.admin.query('UPDATE access.account SET avatar=$3 WHERE route=$1 AND account_id=$2', [
-    actorRoute,
-    actor,
-    media,
-  ]);
-  const base = `/v1/accounts/${fixture.accountId}/notifications`;
-  const ids = Array.from({ length: 4 }, () => newId(routeOf(fixture.accountId)!));
-  await db.admin.query(
-    `INSERT INTO content.notice(route,recipient_id,notice_id,kind,source_id,actor_id,thread_id,post_id,created_at)
-     SELECT $1,$2,id,kind,$4,$5,$6,$4,now()+ordinality*interval '1 second'
-     FROM unnest($3::uuid[],ARRAY['reply','mention','thread_watch','publication_activity']) WITH ORDINALITY AS n(id,kind,ordinality)`,
-    [routeOf(fixture.accountId), fixture.accountId, ids, target.post, actor, target.thread],
-  );
-  try {
-    const page = await call(`${base}?limit=4`);
-    expect(page.response.status).toBe(200);
-    expect(page.value.items.map((item: { id: string }) => item.id)).toEqual([...ids].reverse());
-    const expected = {
-      actor: { state: 'available', accountId: actor, avatar: { media, width: 64, height: 64 }, avatarUrl: null },
-      target: { state: 'available', threadId: target.thread, postId: target.post, boardId: target.board },
-      actions: { open: { kind: 'thread_post', threadId: target.thread, postId: target.post } },
-      unread: true,
-    };
-    for (const item of page.value.items) expect(item).toMatchObject(expected);
-    const exact = await call(`${base}/${ids[0]}`);
-    expect(exact.response.status).toBe(200);
-    expect(exact.value).toMatchObject({ viewer: { state: 'current' }, notice: expected });
-    await db.admin.query('UPDATE content.media SET taken_down=true WHERE route=$1 AND media_id=$2', [
+     VALUES ($1,$2::uuid,$3,$3,$2::uuid::text,'avatar','image/png',256,256,repeat('a',64),'available',
+             'm/' || $2::uuid::text || '/original',$2,64,64,decode('010203','hex'),'#123456')`,
+      [actorRoute, media, actor],
+    );
+    await db.admin.query('UPDATE access.account SET avatar=$3 WHERE route=$1 AND account_id=$2', [
       actorRoute,
+      actor,
       media,
     ]);
-    expect((await call(`${base}/${ids[0]}`)).value.notice).toMatchObject({
-      ...expected,
-      actor: { state: 'available', avatar: null },
-    });
-    await db.admin.query("UPDATE access.account SET state='pending' WHERE route=$1 AND account_id=$2", [
-      actorRoute,
-      actor,
-    ]);
-    expect((await call(`${base}/${ids[0]}`)).value.notice).toMatchObject({
-      ...expected,
-      actorId: null,
-      actor: { state: 'withheld', displayName: 'Former or unavailable account', avatar: null },
-    });
-  } finally {
-    await db.admin.query("UPDATE access.account SET state='active',avatar=NULL WHERE route=$1 AND account_id=$2", [
-      actorRoute,
-      actor,
-    ]);
-  }
-});
-
-test('the unread count stops at 100 and the seen marker never moves backward', async () => {
-  const ids = await seed(102);
-  const base = `/v1/accounts/${fixture.accountId}/notifications`;
-  expect((await call(`${base}/count`)).value).toMatchObject({
-    count: 100,
-    capped: false,
-    basis: 'current-visible-unread',
-  });
-  const advanced = await call(`${base}:markSeen`, 'POST', { through: ids[80] });
-  expect(advanced.response.status).toBe(204);
-  expect((await call(`${base}:markSeen`, 'POST', { through: ids[12] })).response.status).toBe(204);
-  expect((await call(`${base}/count`)).value).toMatchObject({
-    count: 21,
-    capped: false,
-    basis: 'current-visible-unread',
-  });
-});
-
-test('one-item acknowledgement is exact, concurrent-safe and independent of the bulk frontier', async () => {
-  const ids = await seed(3);
-  const base = `/v1/accounts/${fixture.accountId}/notifications`;
-  const target = ids[1]!;
-  const path = `${base}/${target}:markSeen`;
-  const results = await Promise.all([call(path, 'POST'), call(path, 'POST')]);
-  expect(results.map((result) => result.response.status)).toEqual([204, 204]);
-  const page = await call(`${base}?limit=10`);
-  const flags = new Map(page.value.items.map((item: { id: string; unread: boolean }) => [item.id, item.unread]));
-  expect(flags.get(target)).toBe(false);
-  expect(ids.filter((id) => id !== target).every((id) => flags.get(id) === true)).toBe(true);
-  expect(
+    const base = `/v1/accounts/${fixture.accountId}/notifications`;
+    const ids = Array.from({ length: 4 }, () => newId(routeOf(fixture.accountId)!));
     await db.admin.query(
-      'SELECT count(*)::integer AS count FROM content.notice_seen WHERE route=$1 AND account_id=$2',
-      [routeOf(fixture.accountId), fixture.accountId],
-    ),
-  ).toMatchObject({ rows: [{ count: 0 }] });
-  expect((await call(`${base}/count`)).value).toMatchObject({ count: 2, capped: false });
-});
+      `INSERT INTO content.notice(route,recipient_id,notice_id,kind,source_id,actor_id,thread_id,post_id,created_at)
+     SELECT $1,$2,id,kind,$4,$5,$6,$4,now()+ordinality*interval '1 second'
+     FROM unnest($3::uuid[],ARRAY['reply','mention','thread_watch','publication_activity']) WITH ORDINALITY AS n(id,kind,ordinality)`,
+      [routeOf(fixture.accountId), fixture.accountId, ids, target.post, actor, target.thread],
+    );
+    try {
+      const page = await call(`${base}?limit=4`);
+      expect(page.response.status).toBe(200);
+      expect(page.response.headers.get('cache-control')).toBe('private, no-store');
+      const count = await call(`${base}/count`);
+      expect(count.response.status).toBe(200);
+      expect(count.response.headers.get('cache-control')).toBe('private, no-store');
+      expect(page.value.items.map((item: { id: string }) => item.id)).toEqual([...ids].reverse());
+      const expected = {
+        actor: { state: 'available', accountId: actor, avatar: { media, width: 64, height: 64 }, avatarUrl: null },
+        target: { state: 'available', threadId: target.thread, postId: target.post, boardId: target.board },
+        actions: { open: { kind: 'thread_post', threadId: target.thread, postId: target.post } },
+        unread: true,
+      };
+      for (const item of page.value.items) expect(item).toMatchObject(expected);
+      const exact = await call(`${base}/${ids[0]}`);
+      expect(exact.response.status).toBe(200);
+      expect(exact.response.headers.get('cache-control')).toBe('private, no-store');
+      expect(exact.value).toMatchObject({ viewer: { state: 'current' }, notice: expected });
+      await db.admin.query(
+        'UPDATE content.media SET taken_down=true, security_revision=security_revision+1 WHERE route=$1 AND media_id=$2',
+        [actorRoute, media],
+      );
+      expect((await call(`${base}/${ids[0]}`)).value.notice).toMatchObject({
+        ...expected,
+        actor: { state: 'available', avatar: null },
+      });
+      await db.admin.query("UPDATE access.account SET state='pending' WHERE route=$1 AND account_id=$2", [
+        actorRoute,
+        actor,
+      ]);
+      expect((await call(`${base}/${ids[0]}`)).value.notice).toMatchObject({
+        ...expected,
+        actorId: null,
+        actor: { state: 'withheld', displayName: 'Former or unavailable account', avatar: null },
+      });
+    } finally {
+      await db.admin.query("UPDATE access.account SET state='active',avatar=NULL WHERE route=$1 AND account_id=$2", [
+        actorRoute,
+        actor,
+      ]);
+    }
+  });
 
-test('retention preserves the precise seen frontier across delayed delivery and concurrent marks', async () => {
-  const ids = (await seed(105)).sort();
-  const r = routeOf(fixture.accountId)!;
-  const base = `/v1/accounts/${fixture.accountId}/notifications`;
-  const mark = (through: string) => call(`${base}:markSeen`, 'POST', { through });
-  const count = async () => (await call(`${base}/count`)).value;
-  const flags = async () => {
-    const items: Array<{ id: string; unread: boolean }> = [];
-    let cursor = '';
-    do {
-      const page = await call(`${base}?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
-      items.push(...page.value.items.map(({ id, unread }: { id: string; unread: boolean }) => ({ id, unread })));
-      cursor = page.value.next;
-    } while (cursor);
-    return items;
-  };
-  await db.admin.query(
-    `UPDATE content.notice n SET created_at='2026-01-01T00:00:00Z'::timestamptz +
+  test('the unread count stops at 100 and the seen marker never moves backward', async () => {
+    const ids = await seed(102);
+    const base = `/v1/accounts/${fixture.accountId}/notifications`;
+    expect((await call(`${base}/count`)).value).toMatchObject({
+      count: 100,
+      capped: true,
+      basis: 'current-visible-unread',
+    });
+    const advanced = await call(`${base}:markSeen`, 'POST', { through: ids[80] });
+    expect(advanced.response.status).toBe(204);
+    expect((await call(`${base}:markSeen`, 'POST', { through: ids[12] })).response.status).toBe(204);
+    expect((await call(`${base}/count`)).value).toMatchObject({
+      count: 21,
+      capped: false,
+      basis: 'current-visible-unread',
+    });
+  });
+
+  test('one-item acknowledgement is exact, concurrent-safe and independent of the bulk frontier', async () => {
+    const ids = await seed(3);
+    const base = `/v1/accounts/${fixture.accountId}/notifications`;
+    const target = ids[1]!;
+    const path = `${base}/${target}:markSeen`;
+    const results = await Promise.all([call(path, 'POST'), call(path, 'POST')]);
+    expect(results.map((result) => result.response.status)).toEqual([204, 204]);
+    const page = await call(`${base}?limit=10`);
+    const flags = new Map(page.value.items.map((item: { id: string; unread: boolean }) => [item.id, item.unread]));
+    expect(flags.get(target)).toBe(false);
+    expect(ids.filter((id) => id !== target).every((id) => flags.get(id) === true)).toBe(true);
+    expect(
+      await db.admin.query(
+        'SELECT count(*)::integer AS count FROM content.notice_seen WHERE route=$1 AND account_id=$2',
+        [routeOf(fixture.accountId), fixture.accountId],
+      ),
+    ).toMatchObject({ rows: [{ count: 0 }] });
+    expect((await call(`${base}/count`)).value).toMatchObject({ count: 2, capped: false });
+  });
+
+  test('retention preserves the precise seen frontier across delayed delivery and concurrent marks', async () => {
+    const ids = (await seed(105)).sort();
+    const r = routeOf(fixture.accountId)!;
+    const base = `/v1/accounts/${fixture.accountId}/notifications`;
+    const mark = (through: string) => call(`${base}:markSeen`, 'POST', { through });
+    const count = async () => {
+      const summary = (await call(`${base}/count`)).value;
+      expect(summary).toEqual({
+        count: expect.any(Number),
+        capped: expect.any(Boolean),
+        basis: 'current-visible-unread',
+        witness: { kind: 'current-disclosure', at: expect.any(String) },
+      });
+      return { count: summary.count, capped: summary.capped };
+    };
+    const flags = async () => {
+      const items: Array<{ id: string; unread: boolean }> = [];
+      let cursor = '';
+      do {
+        const page = await call(`${base}?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+        items.push(...page.value.items.map(({ id, unread }: { id: string; unread: boolean }) => ({ id, unread })));
+        cursor = page.value.next;
+      } while (cursor);
+      return items;
+    };
+    await db.admin.query(
+      `UPDATE content.notice n SET created_at='2026-01-01T00:00:00Z'::timestamptz +
        CASE WHEN i=105 THEN interval '999 microseconds' WHEN i=104 THEN interval '998 microseconds'
             WHEN i=103 THEN interval '1000 microseconds' WHEN i<=2 THEN interval '1001 microseconds'
             ELSE interval '2000 microseconds' END
      FROM unnest($1::uuid[]) WITH ORDINALITY AS v(id,i) WHERE n.route=$2 AND n.notice_id=v.id`,
-    [ids, r],
-  );
-  expect((await mark(ids[104]!)).response.status).toBe(204);
-  const before = await flags();
-  expect(before.filter((item) => !item.unread).map((item) => item.id)).toEqual([ids[104]!, ids[103]!]);
-  expect(await count()).toEqual({ count: 100, capped: true });
-  expect(await deleteExpiredNoticesPage(db.pool, r, new Date('2026-01-01T00:00:00.001Z'))).toBe(2);
-  expect(await flags()).toEqual(before.filter((item) => item.unread));
-  const delayed = newId(r);
-  await db.admin.query(
-    `INSERT INTO content.notice(route,recipient_id,notice_id,kind,source_id,created_at)
+      [ids, r],
+    );
+    expect((await mark(ids[104]!)).response.status).toBe(204);
+    const before = await flags();
+    expect(before.filter((item) => !item.unread).map((item) => item.id)).toEqual([ids[104]!, ids[103]!]);
+    expect(await count()).toEqual({ count: 100, capped: true });
+    expect(await deleteExpiredNoticesPage(db.pool, r, new Date('2026-01-01T00:00:00.001Z'))).toBe(2);
+    expect(await flags()).toEqual(before.filter((item) => item.unread));
+    const delayed = newId(r);
+    await db.admin.query(
+      `INSERT INTO content.notice(route,recipient_id,notice_id,kind,source_id,created_at)
      VALUES ($1,$2,$3,'moderation_decision',$3,'2026-01-01T00:00:00.000998Z')`,
-    [r, fixture.accountId, delayed],
-  );
-  expect((await flags()).at(-1)).toEqual({ id: delayed, unread: false });
-  expect((await mark(ids[104]!)).response.status).toBe(404);
-  await mark(ids[0]!);
-  expect(await count()).toEqual({ count: 100, capped: true });
-  await mark(ids[1]!);
-  expect(await count()).toEqual({ count: 100, capped: false });
-  await mark(ids[102]!);
-  expect(await count()).toEqual({ count: 100, capped: false });
-  expect((await flags()).filter((item) => !item.unread).map((item) => item.id)).toEqual([
-    ids[1]!,
-    ids[0]!,
-    ids[102]!,
-    delayed,
-  ]);
-  await db.admin.query('DELETE FROM content.notice_seen WHERE route=$1 AND account_id=$2', [r, fixture.accountId]);
-  db.pool.options.max = 4;
-  try {
-    expect((await Promise.all([mark(ids[2]!), mark(ids[1]!)])).map((result) => result.response.status)).toEqual([
-      204, 204,
+      [r, fixture.accountId, delayed],
+    );
+    expect((await flags()).at(-1)).toEqual({ id: delayed, unread: false });
+    expect((await mark(ids[104]!)).response.status).toBe(404);
+    await mark(ids[0]!);
+    expect(await count()).toEqual({ count: 100, capped: true });
+    await mark(ids[1]!);
+    expect(await count()).toEqual({ count: 100, capped: false });
+    await mark(ids[102]!);
+    expect(await count()).toEqual({ count: 100, capped: false });
+    expect((await flags()).filter((item) => !item.unread).map((item) => item.id)).toEqual([
+      ids[1]!,
+      ids[0]!,
+      ids[102]!,
+      delayed,
     ]);
-    expect(await count()).toEqual({ count: 99, capped: false });
-  } finally {
-    db.pool.options.max = 1;
-  }
+    await db.admin.query('DELETE FROM content.notice_seen WHERE route=$1 AND account_id=$2', [r, fixture.accountId]);
+    db.pool.options.max = 4;
+    try {
+      expect((await Promise.all([mark(ids[2]!), mark(ids[1]!)])).map((result) => result.response.status)).toEqual([
+        204, 204,
+      ]);
+      expect(await count()).toEqual({ count: 99, capped: false });
+    } finally {
+      db.pool.options.max = 1;
+    }
+  });
 });
 
 test('native inbox keeps readable public notices, hides a revoked protected notice, and omits a notice denied before send', async () => {
@@ -406,7 +429,7 @@ test('native inbox keeps readable public notices, hides a revoked protected noti
       boardId: people.publicPolicyId,
       threadTitle: 'Notification test thread',
     });
-    expect(publicNotice.currentTarget.boardTitle).toEqual(expect.any(String));
+    expect(publicNotice.currentTarget.boardTitle).toBeNull();
     expect(publicNotice.summary).toEqual(expect.any(String));
     expect(publicNotice.actions.open).toEqual({
       kind: 'thread_post',
@@ -606,7 +629,7 @@ test('actor erasure and a changed author decision are finished after actor hydra
     let resolution: Awaited<ReturnType<typeof driver.resolveAppeal>> | undefined;
     const current = await driver.inboxDuringActorHydration(people.author.id, people.author, { limit: 20 }, async () => {
       resolution = await driver.resolveAppeal(appeal.value!.id, 'reverse', 'The removal was mistaken', {
-        actor: people.moderator,
+        actor: people.secondModerator,
         key: JSON.stringify('hydration-appeal-resolution'),
       });
       await driver.fixtures.accountState(people.replier, 'deleted');

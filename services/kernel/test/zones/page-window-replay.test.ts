@@ -203,10 +203,11 @@ test.each([
   };
   const page: ZoneResourceRuntime['reads']['page'] = async (_actor, id, requestedRoute) => {
     expect(id).toBe(zoneId);
-    expect(books ? [route, 'other'] : [route]).toContain(requestedRoute);
+    expect(books ? [route, 'other'] : [route]).toContain(requestedRoute!);
     return {
       zone,
       document: configured,
+      bookContinuation: undefined,
       sources: { scopes: [], mounts: [collection], releaseDigest, revision },
       time: {} as Awaited<ReturnType<ZoneResourceRuntime['reads']['page']>>['time'],
       component: { partition: 0, epoch: 1, position: 0n },
@@ -459,6 +460,7 @@ test.each([
         expect(preparing.value).toEqual({ next: expect.any(String) });
         if (!('next' in preparing.value)) throw new Error('Expected a preparation cursor');
         expect(preparing.value.next).not.toBe(initial);
+        if (!preparing.value.next) throw Error('Missing preparation cursor');
         initial = preparing.value.next;
       }
     }
