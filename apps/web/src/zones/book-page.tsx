@@ -230,6 +230,8 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
       {atLimit && <BookFilterLimit context={context} node={node} locale={locale} />}
       {(['schema:keywords', 'schema:genre'] as const).map((property) => {
         const group = terms.filter((term) => term.property === property);
+        const displayKey = (value: string) => value.trim().replace(/\s+/g, ' ').normalize();
+        const byLabel = Map.groupBy(group, (term) => displayKey(term.label));
         // A valid saved selection can fall outside the current shortcut window.
         // Let the reader undo it without inventing a name or reusing an old label.
         const unlisted = selected.filter(
@@ -263,26 +265,41 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
               ))}
               {group.map((term) => {
                 const active = selected.some((filter) => matchesBookFilter(filter, term));
-                if (!active && atLimit)
-                  return (
-                    <span
-                      key={term.scheme + term.concept}
-                      aria-disabled="true"
-                      className={cn(choiceClass(false), 'opacity-60')}
-                    >
-                      {term.label}
-                    </span>
-                  );
-                return (
+                const key = term.scheme + term.concept;
+                const peers = byLabel.get(displayKey(term.label));
+                const ambiguous = peers && peers.length > 1;
+                const name = ambiguous
+                  ? m.bd_names_choice({ label: term.label, position: peers.indexOf(term) + 1 }, options)
+                  : term.label;
+                const choice = !active && atLimit ? (
+                  <span key={key} aria-disabled="true" className={cn(choiceClass(false), 'opacity-60')}>
+                    {name}
+                  </span>
+                ) : (
                   <a
-                    key={term.scheme + term.concept}
+                    key={key}
                     href={bookFilterHref(visit, node, term)}
                     aria-current={active ? 'true' : undefined}
+                    aria-label={active && ambiguous ? m.bd_names_remove({ name }, options) : undefined}
                     className={choiceClass(active)}
                   >
                     {active && <Check className="size-4 shrink-0" aria-hidden="true" />}
-                    {term.label}
+                    {name}
                   </a>
+                );
+                if (!ambiguous) return choice;
+                return (
+                  <div key={key} className="min-w-0 max-w-full">
+                    {choice}
+                    <details className="px-2 text-sm wrap-anywhere">
+                      <summary className="min-h-11 cursor-pointer py-3 text-muted-foreground">
+                        {m.bd_names_ids({}, options)}
+                        <span className="sr-only"> {name}</span>
+                      </summary>
+                      <p>{m.bd_names_scheme({ id: term.scheme }, options)}</p>
+                      <p>{m.bd_names_concept({ id: term.concept }, options)}</p>
+                    </details>
+                  </div>
                 );
               })}
             </div>
