@@ -986,7 +986,7 @@ test('a social Realm keeps the feed and management without mounting catalogue or
   expect(host.textContent).not.toContain(m.realm_catalogue_not_configured());
 });
 
-test('Characters continue through a sparse category page and open Discussion with the supplying window as the return', async () => {
+test('Characters continue through a sparse page and return from Discussion or Open entry to the same row', async () => {
   const page = await readNativeRealmHome(operations, input);
   const unrelatedWork = page.realm.published[0]!;
   const character = fixture(2).publications.items[1]!;
@@ -1045,14 +1045,17 @@ test('Characters continue through a sparse category page and open Discussion wit
     { realmId: id(1), category: 'characters' },
     { realmId: id(1), category: 'characters', cursor: 'continue-characters' },
   ]);
-  const link = category.querySelector<HTMLAnchorElement>('a[href*="/discussion"]')!;
+  const link = category.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]')!;
   const row = link.closest('li')!;
-  expect(row.querySelector('h3')?.textContent).toBe('Adopted character');
+  const title = row.querySelector('h3')!;
+  expect(title.textContent).toBe('Adopted character');
+  expect(document.getElementById(link.getAttribute('aria-labelledby')!)).toBe(title);
   expect(row.querySelector('[data-slot="cover"]')).toBeNull();
-  expect(row.querySelectorAll('a')).toHaveLength(1);
+  expect(row.querySelectorAll('a')).toHaveLength(2);
+  expect(row.querySelectorAll('a[data-slot="list-row-link"]')).toHaveLength(1);
   const action = document.getElementById(link.getAttribute('aria-describedby')!);
   expect(action?.textContent).toBe(m.subject_discussion());
-  expect(action?.classList.contains('sr-only')).toBe(true);
+  expect(action?.classList.contains('sr-only')).toBe(false);
   const destination = new URL(link.href);
   expect(destination.pathname).toBe(`/en/subjects/${character.summary.id}/adopted-character/discussion`);
   expect(destination.searchParams.get('realm')).toBe(id(1));
@@ -1060,8 +1063,21 @@ test('Characters continue through a sparse category page and open Discussion wit
   expect(back).toBe(
     `/en/realms/by-address/realm?node=characters&cursor=continue-characters#realm-character-${character.summary.id}`,
   );
+  const entry = row.querySelector<HTMLAnchorElement>('[data-slot="list-row-control"] a')!;
+  expect(entry.closest('button, a[data-slot="list-row-link"]')).toBeNull();
+  expect(entry.textContent).toBe(m.rwcentry_open());
+  expect(entry.getAttribute('aria-label')).toBe(m.rwcentry_read({ title: 'Adopted character' }));
+  const overview = new URL(entry.href);
+  expect(overview.pathname).toBe(`/en/subjects/${character.summary.id}/adopted-character`);
+  expect(overview.searchParams.getAll('realm')).toEqual([id(1)]);
+  expect(overview.searchParams.getAll('via')).toEqual([back]);
+  for (const target of [link, entry]) {
+    target.focus();
+    expect(document.activeElement).toBe(target);
+  }
+  expect(reads).toHaveLength(2);
   await act(async () => {
-    router.history.push(back);
+    router.history.push(overview.searchParams.get('via')!);
     await router.load();
   });
   await settle(() => {});

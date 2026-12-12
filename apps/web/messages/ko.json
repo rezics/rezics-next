@@ -12327,6 +12327,8 @@
   "rwcatfollow_category": "공간 카테고리",
   "rwcatfollow_concepts": "개념",
   "rwcatfollow_name": "{realm} · {category}",
+  "rwcentry_open": "항목 열기",
+  "rwcentry_read": "‘{title}’ 항목 열기",
   "rwchecklogs_empty_page": "이 페이지에 다른 Realm이 없습니다.",
   "rwchecklogs_history_denied": "이 범위의 XP 활동을 볼 수 없습니다.",
   "rwchecklogs_list_unavailable": "Realm 목록의 이 페이지를 불러올 수 없습니다.",

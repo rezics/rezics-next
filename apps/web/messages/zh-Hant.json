@@ -12327,6 +12327,8 @@
   "rwcatfollow_category": "社群分類",
   "rwcatfollow_concepts": "概念",
   "rwcatfollow_name": "{realm} · {category}",
+  "rwcentry_open": "開啟條目",
+  "rwcentry_read": "開啟條目「{title}」",
   "rwchecklogs_empty_page": "此頁沒有其他 Realm。",
   "rwchecklogs_history_denied": "你無法查看此範圍的 XP 紀錄。",
   "rwchecklogs_list_unavailable": "無法載入這一頁的 Realm 清單。",
