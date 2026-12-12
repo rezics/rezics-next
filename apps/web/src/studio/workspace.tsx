@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { fullDateTime } from '../threads/byline-time';
 import {
   useCallback,
   useEffect,
@@ -235,6 +235,10 @@ function StudioWorkbenchVisit({
   const documentTitle = selected?.title.trim() || m.own_drafts_no_title({}, options);
   const discussion = input.nativeDrafts && input.profile.kind === 'articles' && !input.profile.seriesTitle;
   const creatingDiscussion = discussion && canvas === 'create';
+  const creatingNative = input.nativeDrafts && canvas === 'create';
+  const localProgress =
+    (canvas === 'document' && selected && state.operation === 'save') ||
+    (creatingNative && state.operation === 'native-create');
   const workTitle = input.title.trim() || m.own_drafts_no_title({}, options);
   const draftHeading =
     input.profile.kind === 'book'
@@ -699,7 +703,7 @@ function StudioWorkbenchVisit({
       <header
         className={creatingDiscussion ? 'mb-3 flex flex-wrap items-center justify-between gap-2' : 'studio-header'}
       >
-        <div className={creatingDiscussion ? 'sr-only md:not-sr-only studio-work-heading' : 'studio-work-heading'}>
+        <div className={creatingDiscussion ? 'sr-only' : 'studio-work-heading'}>
           <p className="studio-eyebrow">
             {input.profile.kind === 'book'
               ? m.studio_workspace_book_profile({}, options)
@@ -715,12 +719,11 @@ function StudioWorkbenchVisit({
           ) : null}
         </div>
         <div className="studio-header-actions">
-          {input.canCreateDraft ? (
+          {input.canCreateDraft && canvas !== 'create' ? (
             <Button
               type="button"
               variant="outline"
               disabled={blocked && !nativeCreationPending}
-              aria-pressed={canvas === 'create'}
               onClick={newDraft}
             >
               {copy.newDraft}
@@ -756,7 +759,7 @@ function StudioWorkbenchVisit({
         </div>
       </header>
       <div className="studio-status" aria-live="polite" aria-atomic="true">
-        {state.busy ? <p role="status">{state.busy}</p> : state.message ? <p role="status">{state.message}</p> : null}
+        {!localProgress && (state.busy || state.message) ? <p role="status">{state.busy || state.message}</p> : null}
         {state.issue && !(selected?.conflicted && state.issue.kind === 'stale') ? (
           <div role="alert" className="studio-stack">
             <p>{workspaceFailureMessage(state.issue.kind, locale)}</p>
@@ -774,7 +777,7 @@ function StudioWorkbenchVisit({
                   {m.studio_book_language_heading({}, options)}
                 </Button>
               ) : null
-            ) : unresolved ? (
+            ) : unresolved && !(creatingNative && nativeCreationPending) ? (
               <Button
                 type="button"
                 variant="outline"
@@ -882,13 +885,9 @@ function StudioWorkbenchVisit({
           {!chapterOnly ? (
             <section aria-label={draftHeading} className="studio-stack">
               <h2>{draftHeading}</h2>
-              <p className="studio-help">
-                {input.profile.kind === 'book'
-                  ? m.studio_workspace_book_drafts_help({}, options)
-                  : discussion
-                    ? m.studio_account_intro({}, options)
-                    : m.studio_workspace_article_drafts_help({}, options)}
-              </p>
+              {input.profile.kind === 'book' ? (
+                <p className="studio-help">{m.studio_workspace_book_drafts_help({}, options)}</p>
+              ) : null}
               {input.nativeDrafts ? (
                 <div className="grid min-w-0 gap-2">
                   <label htmlFor={`${id}-draft-filter`}>{copy.draftFilter}</label>
@@ -934,10 +933,6 @@ function StudioWorkbenchVisit({
               ) : null}
             </section>
           ) : null}
-          <details className="studio-technical">
-            <NativeDisclosureSummary>{copy.workDetails}</NativeDisclosureSummary>
-            <p>{m.studio_workspace_private_help({}, options)}</p>
-          </details>
         </fieldset>
       </ShellContextNavigation>
       <fieldset className="studio-layout min-w-0" disabled={startingBook}>
@@ -1016,30 +1011,14 @@ function StudioWorkbenchVisit({
         >
           {selected ? (
             <>
-              <header className="studio-document-heading">
-                <p className="studio-eyebrow">
-                  {input.profile.kind === 'book'
-                    ? postId === state.structure?.catalogueId
-                      ? m.studio_workspace_book_profile({}, options)
-                      : copy.chapter
-                    : discussion
-                      ? m.own_drafts_discussion({}, options)
-                      : copy.article}
-                </p>
-                <h2 ref={editorHeading} tabIndex={-1}>
-                  {documentTitle}
-                </h2>
-                {!selected.source.permissions.edit ? (
-                  <div className="studio-document-feedback">
-                    <p role="status">{m.studio_workspace_readonly({}, options)}</p>
-                  </div>
-                ) : null}
-              </header>
               <div className="studio-document-toolbar">
                 <div className="min-w-0 flex-1">
-                  <span className="studio-toolbar-current" aria-hidden="true">
+                  <h2 ref={editorHeading} tabIndex={-1} className="studio-toolbar-current">
                     {documentTitle}
-                  </span>
+                  </h2>
+                  {!selected.source.permissions.edit ? (
+                    <p role="status">{m.studio_workspace_readonly({}, options)}</p>
+                  ) : null}
                   <p className="studio-help" role="status">
                     {state.operation === 'save'
                       ? m.studio_workspace_saving({}, options)
@@ -1055,7 +1034,10 @@ function StudioWorkbenchVisit({
                                 ? m.studio_workspace_snapshot_pending({}, options)
                                 : selected.dirty
                                   ? m.studio_workspace_unsaved({}, options)
-                                  : m.studio_workspace_saved_at({ savedAt: selected.source.revision.savedAt }, options)}
+                                  : m.studio_workspace_saved_at(
+                                      { savedAt: fullDateTime(selected.source.revision.savedAt, locale) },
+                                      options,
+                                    )}
                   </p>
                 </div>
                 <div className="studio-toolbar-actions">
@@ -1370,7 +1352,6 @@ function StudioWorkbenchVisit({
                     active={canvas === 'document' && historyOpen}
                     headingRef={historyHeading}
                     workingHelp={copy.historyHelp}
-                    returnToEditing={{ label: copy.closeHistory, onClick: closeHistory }}
                   />
                 ) : null}
               </section>

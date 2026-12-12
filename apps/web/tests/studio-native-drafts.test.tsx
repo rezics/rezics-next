@@ -393,6 +393,7 @@ test('direct creation opens the existing composer once and honors its capability
       if (form) {
         expect(getByRole(mounted.host, 'heading', { name: m.rw_studio_discussion_drafts() })).toBeTruthy();
         expect(queryByRole(mounted.host, 'heading', { name: m.studio_workspace_articles() })).toBeNull();
+        await act(async () => getByRole(mounted.host, 'button', { name: workbenchCopy.en.returnToDocument }).click());
         await act(async () => getByRole(mounted.host, 'button', { name: workbenchCopy.en.newDraft }).click());
         expect(getByRole(mounted.host, 'form', { name: m.studio_account_create() })).toBe(form);
       }

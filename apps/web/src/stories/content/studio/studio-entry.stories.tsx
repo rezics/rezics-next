@@ -207,8 +207,11 @@ export const PublicationHistory: Story = {
     await userEvent.click(row.getByRole('button', { name: m.studio_book_history_show() }));
     await expect(await row.findByText(m.studio_book_history_current_release())).toBeVisible();
     await expect(row.getByText(m.studio_book_history_current_draft())).toBeVisible();
-    await expect(row.getByText(m.rw_studio_history_help())).toBeVisible();
-    await expect(row.queryByText(m.studio_book_history_intro())).not.toBeInTheDocument();
+    const back = row.getByRole('button', { name: m.arc_history_back_to_book({ title: titles[1]! }) });
+    await userEvent.click(back);
+    await expect(book).toHaveFocus();
+    await userEvent.click(row.getByRole('button', { name: m.studio_book_history_hide() }));
+    await expect(row.queryByText(m.studio_book_history_current_release())).toBeNull();
   },
 };
 export const DraftsUnavailable: Story = {
