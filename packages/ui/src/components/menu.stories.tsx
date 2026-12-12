@@ -55,7 +55,7 @@ export const PlainEntries: Story = {
     const rows = [...panel.querySelectorAll('[data-slot="menu-entry-label"]')];
     await expect(rows.map((label) => label.textContent?.trim())).toEqual(['Open', 'Visit subject', 'Copy link']);
     for (const label of rows) {
-      const control = label.closest('button, a, [role="menuitem"]')!;
+      const control = label.closest<HTMLElement>('button, a, [role="menuitem"]')!;
       await expect(control).toBeVisible();
       await expect(control.offsetHeight).toBeGreaterThanOrEqual(sheetPresentation() ? 44 : 36);
     }
