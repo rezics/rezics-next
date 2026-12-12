@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { offlineBookFrame, offlineBookOrigin } from '../src/offline-book-bridge';
 import { developmentProfileName } from '../src/development-profile';
 import {
   externalWebLink,
@@ -139,7 +140,40 @@ test('passes exact shared chapter links to Web and retains only their frozen coo
   expect(launchLinkFromArguments(['rezics', app + link, webOrigin + overview], webOrigin)).toBeUndefined();
 });
 
+const manuscript = chapter.replace('bodyPost=', 'bodyDocument=');
+
+test('keeps only the exact manuscript pin when returning from playback to the packaged reader', () => {
+  const context = new URLSearchParams({
+    subject: id,
+    workReturn: '/fr/subjects/' + id + '/kokoro',
+    returnParent: occurrence,
+    returnCursor: 'chapter-page',
+    language: 'automatic',
+    preferred: 'zh-Hans,en',
+  });
+  const link = manuscript + '&' + context;
+  expect(launchLinkFromArguments(['rezics', app + link], webOrigin)).toEqual({
+    href: webOrigin + link,
+    chapter: manuscript,
+  });
+  expect(offlineBookFrame(offlineBookOrigin + manuscript)).toBe(manuscript);
+  expect(offlineBookFrame(offlineBookOrigin + link)).toBeUndefined();
+  expect(offlineBookFrame(offlineBookOrigin + manuscript.replace('/read', '/play'))).toBeUndefined();
+  const defaultLanguage = manuscript.replace('&bodyLanguage=zh-Hans', '');
+  expect(parseBookChapterLink(webOrigin + defaultLanguage, webOrigin)?.chapter).toBe(defaultLanguage);
+});
+
 test.each([
+  manuscript + '&bodyPost=' + post,
+  manuscript + '&bodyPost=',
+  manuscript + '&%62odyDocument=' + post,
+  manuscript.replace('&bodyDocument=' + post, ''),
+  manuscript.replace(post, id),
+  manuscript.replace(post, post.replace('1a2b', 'ffff')),
+  manuscript.replace(occurrence, occurrence.replace('1a2b', 'ffff')),
+  manuscript.replace(revision, revision.replace('1a2b', 'ffff')),
+  manuscript + '&workReturn=https%3A%2F%2Fforeign.test',
+  manuscript.replace('/read', '/play'),
   chapterPath,
   chapter.replace(/&bodySha256=[^&]+/u, ''),
   chapter.replace('view=chapter', 'view=contents'),
