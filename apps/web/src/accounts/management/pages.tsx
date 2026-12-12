@@ -1,4 +1,4 @@
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Input } from '@rezics/ui/shadcn/input';
 import {
@@ -9,11 +9,15 @@ import {
   BadgeCheck,
   Bot,
   Building2,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Plus,
   RefreshCw,
+  Search,
   Settings,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
 import { initials } from '@rezics/ui/avatar-initials';
@@ -150,6 +154,7 @@ function ManagementIdentityRow({
   showHandle = true,
   notice,
   management = false,
+  directoryRow,
 }: {
   account: Identity | null;
   state: string;
@@ -158,6 +163,7 @@ function ManagementIdentityRow({
   showHandle?: boolean;
   notice?: string | undefined;
   management?: boolean;
+  directoryRow?: string | undefined;
 }) {
   const identity = account && !showHandle ? { ...account, handle: null } : account;
   const title = identity ? name(identity) : m.managed_missing_title();
@@ -169,7 +175,12 @@ function ManagementIdentityRow({
       {...(href ? { href } : {})}
       {...(action ? { primaryLinkLabel: `${title} · ${action}`, primaryLinkDataSlot: 'management' } : {})}
       onClick={action ? onOpen : undefined}
-      className="min-h-14 [&_[data-content-item-slot=state]]:pointer-events-none"
+      data-directory-row={directoryRow}
+      tabIndex={directoryRow && !action ? -1 : undefined}
+      className={cn(
+        'min-h-14 [&_[data-content-item-slot=state]]:pointer-events-none',
+        directoryRow && 'focus-within:bg-muted/60 focus:outline-2 focus:outline-offset-2 focus:outline-ring',
+      )}
       headingLevel={3}
       visual={identity && <IdentityAvatar account={identity} />}
       title={title}
@@ -308,6 +319,149 @@ function WindowControls({
 }
 const regionClass =
   'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+
+function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HTMLDivElement | null> }) {
+  const input = useRef<HTMLInputElement>(null);
+  const status = useId();
+  const [find, setFind] = useState({ page, text: '', index: 0 });
+  if (find.page !== page) {
+    setFind({ page, text: '', index: 0 });
+    return null;
+  }
+  const organizations = page.organizations.state === 'ready' ? page.organizations.items : [];
+  if (organizations.length + page.responsibilities.items.length < 5) return null;
+  // Positions identify occurrences within this read, including the same identity in both lists.
+  const entries = [
+    ...organizations.map((item, index) => ({
+      row: `organization-${index}`,
+      section: m.managed_organizations_title(),
+      role: item.role === 'owner' ? m.managed_owner() : m.managed_member(),
+      account: item.navigation?.state === 'concealed' ? null : item.account,
+    })),
+    ...page.responsibilities.items.map((item, index) => ({
+      row: `operator-${index}`,
+      section: m.managed_operated_title(),
+      role: item.state === 'current' ? m.managed_current() : m.managed_reconciling(),
+      account: item.navigation?.state === 'concealed' ? null : item.account,
+    })),
+  ];
+  if (!entries.some(({ account }) => account?.displayName || account?.handle)) return null;
+  const locale = getLocale();
+  const fold = (text: string) => text.normalize('NFC').toLocaleLowerCase(locale);
+  const query = fold(find.text.trim());
+  const matches = query
+    ? entries.filter(({ account }) => {
+        if (!account) return false;
+        if (account.handle && fold(`@${account.handle}`).includes(query)) return true;
+        return !!account.displayName && fold(account.displayName).includes(query);
+      })
+    : [];
+  const match = matches[find.index];
+  const move = (step: number) => {
+    if (matches.length > 1) setFind({ ...find, index: (find.index + step + matches.length) % matches.length });
+  };
+  const jump = () => {
+    if (!match) return;
+    const row = lists.current?.querySelector<HTMLElement>(`[data-directory-row="${match.row}"]`);
+    if (!row) return;
+    const target = row.querySelector<HTMLAnchorElement>('a[data-content-item-link="management"]') ?? row;
+    target.focus({ preventScroll: true });
+    row.scrollIntoView?.({ block: 'center' });
+  };
+  const clear = () => {
+    setFind({ page, text: '', index: 0 });
+    input.current?.focus();
+  };
+  const iconClass = 'size-11 shrink-0';
+  return (
+    <div role="search" aria-label={m.rwacclocate_scope()} className="min-w-0 space-y-2">
+      <label className="block text-sm font-medium" htmlFor={`${status}-input`}>
+        {m.rwacclocate_scope()}
+      </label>
+      <div className="flex min-w-0 items-center gap-1">
+        <div className="relative min-w-0 flex-1">
+          <Search aria-hidden className="pointer-events-none absolute start-3 top-3.5 size-4 text-muted-foreground" />
+          <Input
+            ref={input}
+            id={`${status}-input`}
+            type="search"
+            aria-describedby={status}
+            placeholder={m.rwacclocate_query()}
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="go"
+            className="h-11 ps-9 [&::-webkit-search-cancel-button]:hidden"
+            value={find.text}
+            onChange={(event) => setFind({ page, text: event.currentTarget.value, index: 0 })}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+              if (event.key === 'Enter') jump();
+              else if (event.key === 'Escape' && find.text) clear();
+              else if (event.key === 'ArrowDown' && matches.length > 1) move(1);
+              else if (event.key === 'ArrowUp' && matches.length > 1) move(-1);
+              else return;
+              event.preventDefault();
+            }}
+          />
+        </div>
+        {find.text && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className={iconClass}
+            aria-label={m.profile_activity_search_clear()}
+            onClick={clear}
+          >
+            <X aria-hidden />
+          </Button>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <div id={status} role="status" aria-atomic="true" className="min-w-0 flex-1 basis-48 text-sm wrap-anywhere">
+          {match?.account ? (
+            <>
+              <p className="text-muted-foreground">
+                {m.reader_find_position({ position: find.index + 1, count: matches.length })} · {match.section} · {match.role}
+              </p>
+              <bdi className="font-medium">{name(match.account)}</bdi>
+              {match.account.displayName && match.account.handle && <bdi> @{match.account.handle}</bdi>}
+            </>
+          ) : query ? m.rw_access_no_matches() : null}
+        </div>
+        {match && (
+          <div className="flex max-w-full items-center gap-1">
+            {matches.length > 1 &&
+              ([-1, 1] as const).map((step) => {
+                const label = step < 0 ? m.reader_find_previous() : m.reader_find_next();
+                const Icon = step < 0 ? ChevronUp : ChevronDown;
+                return (
+                  <Button
+                    key={step}
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className={iconClass}
+                    aria-label={label}
+                    title={label}
+                    onClick={() => move(step)}
+                  >
+                    <Icon aria-hidden />
+                  </Button>
+                );
+              })}
+            <Button type="button" className={cn(retryClass, 'min-w-0 shrink')} onClick={jump}>
+              {m.rwacclocate_jump()}
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Responsibilities({
   directory,
   page,
@@ -338,9 +492,10 @@ function Responsibilities({
       <ContentSectionBody className="space-y-4">
         {page.items.length ? (
           <ul className="space-y-2 px-1">
-            {page.items.map((item) => (
+            {page.items.map((item, index) => (
               <ManagementIdentityRow
                 key={item.reservationId}
+                directoryRow={directory ? `operator-${index}` : undefined}
                 management
                 notice={item.state === 'reconciling' ? m.rw_account_pending() : m.rw_account_hold()}
                 account={item.account}
@@ -383,6 +538,7 @@ export function ManagedAccountsPage({
   retry: (event?: MouseEvent<HTMLElement>) => void;
   navigation?: WindowNavigation | undefined;
 }) {
+  const lists = useRef<HTMLDivElement>(null);
   if (page.state !== 'ready')
     return (
       <Frame title={m.managed_title()}>
@@ -465,7 +621,12 @@ export function ManagedAccountsPage({
             </div>
           )}
         </section>
-        <div className="min-w-0 space-y-6 @4xl:border-s @4xl:border-border @4xl:ps-9">
+        <div ref={lists} className="min-w-0 space-y-6 @4xl:border-s @4xl:border-border @4xl:ps-9">
+          <DirectoryFinder
+            key={JSON.stringify([getLocale(), account.id, cursors.organizationsCursor, cursors.operatorsCursor])}
+            page={page.value}
+            lists={lists}
+          />
           <ContentSection
             role="region"
             aria-label={m.managed_organizations_title()}
@@ -492,9 +653,10 @@ export function ManagedAccountsPage({
                 <p role="status">{m.managed_preparing_text()}</p>
               ) : page.value.organizations.items.length ? (
                 <ul className="space-y-2 px-1">
-                  {page.value.organizations.items.map(({ account, role, navigation: access }) => (
+                  {page.value.organizations.items.map(({ account, role, navigation: access }, index) => (
                     <ManagementIdentityRow
                       key={account.id}
+                      directoryRow={`organization-${index}`}
                       account={account}
                       management
                       href={access?.state === 'admitted' ? managementHref(account, cursors) : undefined}
