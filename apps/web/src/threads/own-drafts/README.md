@@ -24,6 +24,12 @@ review belong to Studio; the native account command adapter remains the only wri
 Decision: Keep browser and server writing as independent sources after every command acknowledgement. Require a
 named body choice before opening the editor, retain the browser copy, and report a later current read separately.
 
+An uncertain save or publication offers **Read current post** beside the recovery guidance. Each explicit read
+shows the current visibility, revision and supplied body under its own reading visit. It cannot acknowledge
+the request, replace either writing source or change the revision used for retry. Retrying the original command
+or leaving the editor retires that reading. A publication refused with HTTP 412 stays refused even when the
+separate request for comparison fails.
+
 Decision: Open each supplied Subject reference in a labelled new tab at its localized canonical unlabelled address, keeping the exact Subject ID visible so the private selection and both writing sources stay in their original tab.
 
 Decision: Keep the selected revision in the private erase retry intent and use the existing typed DELETE command,

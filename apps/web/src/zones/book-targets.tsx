@@ -26,6 +26,7 @@ import {
   type BookSelection,
   type BookChapterPage,
 } from '../books/reader/source';
+import { isRecord } from '../features/pages/shared';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { readerSessionSource } from '../reader/lifetime';
@@ -52,7 +53,7 @@ export type BookReviewTargetProps = Omit<BookTargetProps, 'title'> & {
 };
 type ChapterSource = { targetDocumentId: string } | { targetPostId: string };
 
-export function chapterSource(input: Record<string, unknown>): ChapterSource | undefined {
+function chapterSource(input: Record<string, unknown>): ChapterSource | undefined {
   if ('targetDocumentId' in input) {
     if (
       'targetPostId' in input ||
@@ -79,10 +80,9 @@ export type BookChapterDestination = Readonly<
   }
 >;
 
-export type BookChapterTargetProps = Omit<BookTargetProps, 'workId' | 'title'> & {
-  target: BookChapterDestination;
+export type BookChapterTargetProps = Omit<BookTargetProps, 'workId' | 'title' | 'locale'> & {
   onWithdraw?: () => void;
-};
+} & ({ target: BookChapterDestination; locale: Locale } | { reader: NonNullable<ReturnType<typeof bookChapterReader>> });
 
 const linkClass =
   'inline-flex min-w-0 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11';
@@ -176,7 +176,8 @@ async function readSample({ input, locale, selection }: ChapterRowProps, signal:
 }
 
 /** All chapter entries pin the same public reader selection without fetching its body. */
-export function bookChapterReader(target: BookChapterDestination, locale: Locale) {
+export function bookChapterReader(target: unknown, locale: Locale) {
+  if (!isRecord(target)) return null;
   const {
     workId,
     title,
@@ -189,7 +190,15 @@ export function bookChapterReader(target: BookChapterDestination, locale: Locale
     targetSha256,
   } = target;
   const source = chapterSource(target);
-  if (!source || !isZoneSubjectId(workId) || editionId === workId || !title.trim() || language === undefined)
+  if (
+    !source ||
+    typeof workId !== 'string' ||
+    !isZoneSubjectId(workId) ||
+    editionId === workId ||
+    typeof title !== 'string' ||
+    !title.trim() ||
+    language === undefined
+  )
     return null;
   const input = v.safeParse(hostedBookVisitSchema, {
     catalogueId,
@@ -209,7 +218,10 @@ export function bookChapterReader(target: BookChapterDestination, locale: Locale
   const selection = pinnedBookSelection(input.output.search);
   if (!selection) return null;
   return {
-    href: hostedBookHref(catalogueId, locale, input.output.search),
+    workId,
+    title,
+    locale,
+    href: hostedBookHref(input.output.catalogueId, locale, input.output.search),
     input: input.output,
     selection,
     targetKey: JSON.stringify([
@@ -224,18 +236,10 @@ export function bookChapterReader(target: BookChapterDestination, locale: Locale
   };
 }
 
-export function BookChapterTarget({ target, ...props }: BookChapterTargetProps) {
-  const reader = bookChapterReader(target, props.locale);
+export function BookChapterTarget(props: BookChapterTargetProps) {
+  const reader = 'reader' in props ? props.reader : bookChapterReader(props.target, props.locale);
   if (!reader) return null;
-  return (
-    <ChapterRow
-      key={JSON.stringify([target.workId, reader.href])}
-      {...props}
-      {...reader}
-      workId={target.workId}
-      title={target.title}
-    />
-  );
+  return <ChapterRow key={JSON.stringify([reader.workId, reader.href])} {...props} {...reader} />;
 }
 
 function ChapterRow(props: ChapterRowProps) {

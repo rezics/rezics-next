@@ -98,43 +98,37 @@ function WideDocumentReadingVisit({
   const activeRef = useRef<WideDocumentInspection | null>(null);
   activeRef.current = active;
   const [copyState, setCopyState] = useState<WideDocumentCopyState | undefined>();
-  const copyStateRef = useRef<WideDocumentCopyState | undefined>(copyState);
-  copyStateRef.current = copyState;
   const returnFocus = useRef<HTMLElement | null>(null);
   const pendingCopy = useRef<PendingCopy | null>(null);
   const lifetime = useRef({ visit: 0, operation: 0 });
   const wasOpen = useRef(false);
   const isCurrent = useCallback(() => isReadingCurrent?.() ?? true, [isReadingCurrent]);
 
-  const updateCopyState = useCallback((next: WideDocumentCopyState | undefined) => {
-    copyStateRef.current = next;
-    setCopyState(next);
-  }, []);
-
-  const clearPendingCopy = useCallback(() => {
+  // Manual recovery belongs only to the surface where the reader requested the copy.
+  const clearCopy = useCallback(() => {
     lifetime.current.operation += 1;
     if (pendingCopy.current) pendingCopy.current.text = '';
     pendingCopy.current = null;
-    if (copyStateRef.current?.status === 'pending') updateCopyState(undefined);
-  }, [updateCopyState]);
+    setCopyState(undefined);
+  }, []);
 
   const inspect = useCallback(
     (inspection: WideDocumentInspection, trigger: HTMLButtonElement) => {
       if (!isCurrent()) return;
-      clearPendingCopy();
+      clearCopy();
       returnFocus.current = trigger;
       activeRef.current = inspection;
       setActive(inspection);
     },
-    [clearPendingCopy, isCurrent],
+    [clearCopy, isCurrent],
   );
 
   const close = useCallback(() => {
     if (!activeRef.current) return;
-    clearPendingCopy();
+    clearCopy();
     activeRef.current = null;
     setActive(null);
-  }, [clearPendingCopy]);
+  }, [clearCopy]);
 
   useLayoutEffect(() => {
     if (!active) return;
@@ -146,9 +140,13 @@ function WideDocumentReadingVisit({
   }, [active, close, descriptorsByOccurrence]);
 
   const copy = useCallback(
-    async (descriptor: WideDocumentDescriptor) => {
+    async (descriptor: WideDocumentDescriptor, trigger: HTMLButtonElement) => {
       if (!isCurrent()) return;
       if (descriptor.kind !== 'code' || (descriptor.codeBytes ?? MAX_WIDE_CODE_BYTES + 1) > MAX_WIDE_CODE_BYTES) return;
+
+      if (descriptorsByOccurrence.code.get(descriptor.occurrence)?.node !== descriptor.node) return;
+      const rendered = trigger.closest('[data-slot="code-block"]')?.querySelector('[data-slot="code-block-code"]');
+      if (!rendered?.isConnected || rendered.querySelector('[aria-hidden="true"], [hidden]')) return;
 
       let text: string;
       try {
@@ -157,12 +155,16 @@ function WideDocumentReadingVisit({
         return;
       }
 
+      // HTML parsing can normalize line endings. Always write the original authored bytes.
+      if (rendered.textContent !== text && rendered.textContent !== text.replace(/\r\n?/g, '\n')) return;
+
+      if (pendingCopy.current) pendingCopy.current.text = '';
       const operation = ++lifetime.current.operation;
       const visit = lifetime.current.visit;
       const pending = { text, operation };
       text = '';
       pendingCopy.current = pending;
-      updateCopyState({ blockOrder: descriptor.order, status: 'pending' });
+      setCopyState({ blockOrder: descriptor.order, status: 'pending' });
       const result = await writeCodeToClipboard(pending.text, currentClipboard());
       if (
         !isCurrent() ||
@@ -177,13 +179,13 @@ function WideDocumentReadingVisit({
       pendingCopy.current = null;
       if (result === 'copied') {
         pending.text = '';
-        updateCopyState({ blockOrder: descriptor.order, status: 'copied' });
+        setCopyState({ blockOrder: descriptor.order, status: 'copied' });
         return;
       }
-      updateCopyState({ blockOrder: descriptor.order, status: result, text: pending.text });
+      setCopyState({ blockOrder: descriptor.order, status: result, text: pending.text });
       pending.text = '';
     },
-    [isCurrent, updateCopyState],
+    [isCurrent, descriptorsByOccurrence],
   );
 
   useLayoutEffect(() => {
@@ -224,13 +226,14 @@ function WideDocumentReadingVisit({
           documentLanguage={stringAttribute(node.attrs?.lang)}
           direction={textDirection(node.attrs?.dir)}
           locale={readingLocale}
-          copyState={copyState?.blockOrder === descriptor.order ? copyState : undefined}
+          isCurrent={isCurrent}
+          copyState={!active && copyState?.blockOrder === descriptor.order ? copyState : undefined}
           onCopy={copy}
           onInspect={inspect}
         />
       );
     },
-    [callerCodeBlock, copy, copyState, descriptorsByOccurrence, inspect, readingLocale],
+    [active, callerCodeBlock, copy, copyState, descriptorsByOccurrence, inspect, isCurrent, readingLocale],
   );
 
   const renderTable = useCallback(
@@ -271,6 +274,7 @@ function WideDocumentReadingVisit({
       />
       <WideDocumentInspector
         active={active}
+        isCurrent={isCurrent}
         locale={readingLocale}
         copyState={copyState?.blockOrder === active?.descriptor.order ? copyState : undefined}
         onCopy={copy}
@@ -290,15 +294,17 @@ function textDirection(value: unknown): TextDirection | undefined {
 
 function WideDocumentInspector({
   active,
+  isCurrent,
   locale,
   copyState,
   onCopy,
   onClose,
 }: {
   active: WideDocumentInspection | null;
+  isCurrent: () => boolean;
   locale: string;
   copyState?: WideDocumentCopyState | undefined;
-  onCopy: (descriptor: WideDocumentDescriptor) => void;
+  onCopy: (descriptor: WideDocumentDescriptor, trigger: HTMLButtonElement) => void;
   onClose: () => void;
 }) {
   const options = { locale: locale as never };
@@ -332,6 +338,7 @@ function WideDocumentInspector({
             <CodeInspectionView
               key={active.descriptor.order}
               inspection={active}
+              isCurrent={isCurrent}
               copyState={copyState}
               locale={locale}
               onCopy={onCopy}
@@ -347,20 +354,22 @@ function WideDocumentInspector({
 
 function CodeInspectionView({
   inspection,
+  isCurrent,
   copyState,
   locale,
   onCopy,
 }: {
   inspection: Extract<WideDocumentInspection, { kind: 'code' }>;
+  isCurrent: () => boolean;
   copyState?: WideDocumentCopyState | undefined;
   locale: string;
-  onCopy: (descriptor: WideDocumentDescriptor) => void;
+  onCopy: (descriptor: WideDocumentDescriptor, trigger: HTMLButtonElement) => void;
 }) {
   const [wrap, setWrap] = useState(inspection.wrap);
   const options = { locale: locale as never };
   const copyAvailable = (inspection.descriptor.codeBytes ?? MAX_WIDE_CODE_BYTES + 1) <= MAX_WIDE_CODE_BYTES;
   return (
-    <CodeBlock className="wide-document-inspector-code" data-wide-document-inspector-code="true">
+    <CodeBlock className="wide-document-inspector-code overflow-y-auto" data-wide-document-inspector-code="true">
       <CodeBlockHeader className="flex-col items-start gap-2 pb-1">
         <CodeBlockTitle className="max-w-full truncate">
           {m.wide_document_code_title({}, options)}
@@ -383,18 +392,15 @@ function CodeInspectionView({
             variant="outline"
             className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
             disabled={!copyAvailable}
-            onClick={() => onCopy(inspection.descriptor)}
+            onClick={(event) => onCopy(inspection.descriptor, event.currentTarget)}
           >
             {m.wide_document_code_copy({}, options)}
           </Button>
         </CodeBlockActions>
       </CodeBlockHeader>
-      <CodeBlockContent wrap={wrap} dir={inspection.direction ?? 'ltr'} lang={inspection.documentLanguage}>
-        {inspection.children}
-      </CodeBlockContent>
       {copyState ? (
         <CodeBlockFooter className="wide-document-code-feedback">
-          <WideDocumentCopyFeedback state={copyState} locale={locale} />
+          <WideDocumentCopyFeedback state={copyState} locale={locale} isCurrent={isCurrent} />
         </CodeBlockFooter>
       ) : null}
       {!copyAvailable ? (
@@ -402,6 +408,14 @@ function CodeInspectionView({
           <p role="status">{m.wide_document_code_too_large({}, options)}</p>
         </CodeBlockFooter>
       ) : null}
+      <CodeBlockContent
+        className="min-h-16"
+        wrap={wrap}
+        dir={inspection.direction ?? 'ltr'}
+        lang={inspection.documentLanguage}
+      >
+        {inspection.children}
+      </CodeBlockContent>
     </CodeBlock>
   );
 }

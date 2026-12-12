@@ -1,4 +1,6 @@
 import type { Meta } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
 import { editions, zoneEditionDirectoryPath } from '../../../kernel/fake/zone-static-editions';
 import { exploreZonePreviewId } from '../../../kernel/fake/zone-explore';
 import {
@@ -42,6 +44,59 @@ export const QuietCabinet = {
   },
 };
 export const FieldNotes = settingsStory({ id: staticZoneHomeFake.zone.id });
+export const SavedListSource = {
+  ...FieldNotes,
+  globals: { locale: 'en' },
+  name: 'Inspect a saved filter and return to its list block',
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const canvas = within(canvasElement);
+    const area = within(await canvas.findByRole('region', { name: m.zone_editor_preview() }));
+    await userEvent.click(area.getByRole('button', { name: m.zone_editor_preview() }));
+    await userEvent.click(await area.findByText(m.rwzonehandoff_sources()));
+    expect(area.getByText(m.rwzonehandoff_read({ key: 'r0' }), { exact: false })).toBeVisible();
+    await userEvent.click(area.getByText(m.rwzonehandoff_filter()));
+    expect(area.getByText(/"schema:Book"/)).toBeVisible();
+    const edit = area.getByRole('button', { name: m.rwzonehandoff_edit({ name: 'Books' }) });
+    edit.focus();
+    await userEvent.keyboard('{Enter}');
+    const composition = await canvas.findByRole('group', { name: m.zone_editor_compose() });
+    const filter = await waitFor(() => {
+      const field = composition.querySelector<HTMLTextAreaElement>('textarea[name="filter"]:focus');
+      if (!field) throw new Error('The selected list filter did not receive focus.');
+      return field;
+    });
+    expect(canvas.getByRole('button', { name: m.zone_editor_compose() })).toHaveAttribute('aria-expanded', 'true');
+    const pages = within(canvas.getByRole('region', { name: m.zone_editor_pages() }));
+    await userEvent.click(pages.getByRole('button', { name: m.rwzonehandoff_review() }));
+    await userEvent.click(area.getByRole('button', { name: m.rwzonehandoff_return() }));
+    expect(filter).toHaveFocus();
+  },
+};
+
+export const UnsavedPathReturn = {
+  ...FieldNotes,
+  globals: { locale: 'en' },
+  name: 'Keep a renamed path private and return to the exact input',
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const canvas = within(canvasElement);
+    const pages = within(await canvas.findByRole('region', { name: m.zone_editor_pages() }));
+    await userEvent.click(pages.getByRole('combobox', { name: m.zone_editor_page() }));
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'guide' }));
+    const path = pages.getByRole('textbox', { name: m.zone_editor_route() });
+    await userEvent.type(path, '-draft');
+    await userEvent.click(pages.getByRole('button', { name: m.rwzonehandoff_review() }));
+    const area = within(canvas.getByRole('region', { name: m.zone_editor_preview() }));
+    expect(area.getByRole('heading', { name: m.zone_editor_preview() })).toHaveFocus();
+    expect(area.getByText(m.rwzonehandoff_unsaved())).toBeVisible();
+    expect(area.queryByRole('link', { name: m.zone_editor_open() })).toBeNull();
+    expect(area.queryByRole('button', { name: m.zone_editor_copy() })).toBeNull();
+    expect(area.getByRole('button', { name: m.zone_editor_preview() })).toBeDisabled();
+    await userEvent.click(area.getByRole('button', { name: m.rwzonehandoff_return() }));
+    expect(path).toHaveFocus();
+    expect(path).toHaveValue('guide-draft');
+    expect(canvas.getByRole('button', { name: m.zone_editor_save() })).toBeEnabled();
+  },
+};
 export const SiltglassArchive = {
   render: () => (
     <SiltglassEncyclopedia

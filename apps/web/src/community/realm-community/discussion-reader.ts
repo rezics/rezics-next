@@ -48,6 +48,7 @@ function project(realmId: string, row: NativeDiscussion) {
   return {
     id: row.id,
     title: row.title,
+    ...(row.firstPost.availability === 'available' && row.question === true ? { question: true as const } : {}),
     authorId: row.authorId,
     createdAt: row.createdAt,
     excerpt: checkDocument(body) ? documentExcerpt(body, 280).text : '',

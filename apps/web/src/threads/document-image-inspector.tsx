@@ -18,6 +18,8 @@ import { selectDocumentImageInspectionVariant, type DocumentImageInspectionMode 
 export function DocumentImageInspector({
   image,
   alt,
+  title,
+  description,
   locale,
   onUnavailable,
   stage = false,
@@ -25,13 +27,25 @@ export function DocumentImageInspector({
 }: {
   image: DocumentImagePresentation;
   alt: string;
+  title: string | undefined;
+  description: string | undefined;
   locale: string;
   onUnavailable: () => void;
   stage?: boolean;
   stageImage?: ReactNode;
 }) {
   const options = { locale: locale as never };
+  const inspect = m.document_image_inspect({}, options);
   const [open, setOpen] = useState(false);
+  const metadata = open
+    ? [
+        title && m.editor_media_image_title({}, options),
+        alt && m.document_image_inspection_alt({}, options),
+        image.credit && m.document_image_credit({}, options),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : null;
   const [mode, setMode] = useState<DocumentImageInspectionMode>('fit');
   const openRef = useRef(false);
   const visitRef = useRef(0);
@@ -64,7 +78,7 @@ export function DocumentImageInspector({
         </DialogTrigger>
       )}
       <DialogTrigger
-        aria-label={stage ? m.document_image_inspect({}, options) : undefined}
+        aria-label={description ? `${inspect} — ${description}` : stage ? inspect : undefined}
         render={
           stage ? (
             <Button type="button" variant="secondary" size="icon" className="absolute end-0 bottom-0 size-12" />
@@ -73,7 +87,7 @@ export function DocumentImageInspector({
           )
         }
       >
-        {stage ? <Maximize aria-hidden="true" /> : m.document_image_inspect({}, options)}
+        {stage ? <Maximize aria-hidden="true" /> : inspect}
       </DialogTrigger>
       {open && variant ? (
         <DialogContent
@@ -86,11 +100,8 @@ export function DocumentImageInspector({
                 <DialogTitle className="[overflow-wrap:anywhere]">
                   {m.document_image_inspection_title({}, options)}
                 </DialogTitle>
-                <DialogDescription className="[overflow-wrap:anywhere]">
-                  {mode === 'fit'
-                    ? m.document_image_inspection_fit_state({}, options)
-                    : m.document_image_inspection_actual_state({}, options)}{' '}
-                  · {m.document_image_inspection_size({ width: variant.width, height: variant.height }, options)}
+                <DialogDescription className="sr-only">
+                  {description || m.document_image_inspection_size({ width: variant.width, height: variant.height }, options)}
                 </DialogDescription>
               </div>
               <DocumentImageInspectionControls mode={mode} variant={variant} locale={locale} onModeChange={setMode} />
@@ -134,36 +145,45 @@ export function DocumentImageInspector({
             />
           </div>
 
-          <div
-            role="region"
-            aria-label={m.document_image_inspection_title({}, options)}
-            tabIndex={0}
-            className="max-h-[25dvh] min-w-0 space-y-3 overflow-y-auto overscroll-contain [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {alt ? (
-              <section aria-label={m.document_image_inspection_alt({}, options)} className="min-w-0 space-y-1">
-                <h2 className="text-sm font-medium">{m.document_image_inspection_alt({}, options)}</h2>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed">{alt}</p>
-              </section>
-            ) : null}
-            {image.credit ? (
-              <figcaption
-                aria-label={m.document_image_credit({}, options)}
-                className="min-w-0 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]"
-              >
-                {image.credit.rightsHolder} · {m.document_image_via({}, options)}{' '}
-                <a
-                  href={image.credit.via.url}
-                  rel="noopener noreferrer nofollow ugc"
-                  className="break-words underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [overflow-wrap:anywhere]"
+          {metadata ? (
+            <div
+              role="region"
+              aria-label={metadata}
+              tabIndex={0}
+              className="max-h-[25dvh] min-w-0 space-y-3 overflow-y-auto overscroll-contain [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {title ? (
+                <section aria-label={m.editor_media_image_title({}, options)} className="min-w-0 space-y-1">
+                  <h2 className="text-sm font-medium">{m.editor_media_image_title({}, options)}</h2>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed">{title}</p>
+                </section>
+              ) : null}
+              {alt ? (
+                <section aria-label={m.document_image_inspection_alt({}, options)} className="min-w-0 space-y-1">
+                  <h2 className="text-sm font-medium">{m.document_image_inspection_alt({}, options)}</h2>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed">{alt}</p>
+                </section>
+              ) : null}
+              {image.credit ? (
+                <div
+                  role="group"
+                  aria-label={m.document_image_credit({}, options)}
+                  className="min-w-0 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]"
                 >
-                  {image.credit.via.name}
-                </a>
-                {' · '}
-                {image.credit.license}
-              </figcaption>
-            ) : null}
-          </div>
+                  {image.credit.rightsHolder} · {m.document_image_via({}, options)}{' '}
+                  <a
+                    href={image.credit.via.url}
+                    rel="noopener noreferrer nofollow ugc"
+                    className="break-words underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [overflow-wrap:anywhere]"
+                  >
+                    {image.credit.via.name}
+                  </a>
+                  {' · '}
+                  {image.credit.license}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </DialogContent>
       ) : null}
     </Dialog>

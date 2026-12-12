@@ -410,8 +410,8 @@ finds the maximum slot cost and distinct count without enumerating combinations.
 after selection because a refinement or continuation can separate formerly shared reads.
 
 `readCost` charges one slot for an identity or reaction and the result limit for ordinary lists. Shared
-descriptors count once. A review or chapter costs an additional slot for its work, including the latest
-chapter returned with an updated work. A guide charges for its works and exact chapter targets. A featured
+descriptors count once. A review or chapter costs an additional slot for its work. This includes both the
+opening chapter for New Serials and the current chapter for Updated. A guide charges for its works and exact chapter targets. A featured
 work with a Collection link costs two slots. A themed Collection costs one slot plus six ordered occurrences,
 including repeated works. A daily schedule reserves one slot regardless of its number of dates.
 

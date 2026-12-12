@@ -1,12 +1,16 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { ReactNode } from 'react';
-import { BookOpenIcon, MessageSquareIcon } from 'lucide-react';
+import { BookOpenIcon, MessageCircleQuestionIcon, MessageSquareIcon } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 
-/** Presentation of the admitted kind only; neither label grants contribution authority. */
-export function ConversationKind({ kind }: { kind: 'discussion' | 'review' }) {
-  const Icon = kind === 'review' ? BookOpenIcon : MessageSquareIcon;
+/** A question is a discussion. Its label does not imply a place offers answer acceptance. */
+export function ConversationKind({ kind, question }: { kind: 'discussion' | 'review'; question?: boolean }) {
+  const [Icon, label] = kind === 'review'
+    ? [BookOpenIcon, m.conversation_review()] as const
+    : question
+      ? [MessageCircleQuestionIcon, m.subject_question()] as const
+      : [MessageSquareIcon, m.conversation_discussion()] as const;
   return (
     <span
       data-slot="conversation-kind"
@@ -14,7 +18,7 @@ export function ConversationKind({ kind }: { kind: 'discussion' | 'review' }) {
       className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground [overflow-wrap:anywhere]"
     >
       <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-      <span>{kind === 'review' ? m.conversation_review() : m.conversation_discussion()}</span>
+      <span>{label}</span>
     </span>
   );
 }

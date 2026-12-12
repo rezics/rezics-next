@@ -1,6 +1,7 @@
 import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { ZoneRouteError, ZoneRouteNotFound } from '../../zones/selection-recovery';
 import { ZoneComposedPage, ZoneReadBoundary } from '../../zones/zone-shell';
 import { zonePageTitle } from '../../zones/zone-title';
 import { zoneReadSearch, zoneVisitSearch } from '../../zones/visit';
@@ -51,6 +52,8 @@ export const Route = createFileRoute('/zones/$id_/$')({
     ],
   }),
   component: ConfiguredZoneRoute,
+  notFoundComponent: ZoneRouteNotFound,
+  errorComponent: ZoneRouteError,
 });
 
 function ConfiguredZoneRoute() {

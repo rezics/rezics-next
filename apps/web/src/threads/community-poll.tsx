@@ -110,7 +110,7 @@ export function CommunityPoll({
     }
     if (!current(candidate)) return;
     setView(result);
-    // Keep a rejected choice through read retries, never across a loss of access.
+    // Keep a draft choice through read retries, never across a loss of access.
     if (result.state === 'unavailable') return;
     const poll = result.state === 'current' ? result.poll : null;
     const canRestore =
@@ -133,6 +133,41 @@ export function CommunityPoll({
     void read(opened);
     return () => opened.abort();
   }, [owner.threadId, owner.viewerId, owner.csrfToken, transport]);
+
+  useEffect(() => {
+    const opened = visit.current;
+    const poll = view.state === 'current' ? view.poll : null;
+    if (!opened || busy || retry || poll?.state !== 'open' || !poll.closesAt) return;
+
+    // Only the server closes the poll. Avoid a tight loop if the device clock is ahead.
+    const deadline = Date.parse(poll.closesAt);
+    const now = Date.now();
+    const refreshAt = deadline > now ? deadline : now + 30_000;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      clearTimeout(timer);
+      if (document.hidden || !current(opened) || changing.current || retained.current) return;
+      const remaining = refreshAt - Date.now();
+      if (remaining > 0) {
+        timer = setTimeout(schedule, Math.min(remaining, 2_147_483_647));
+        return;
+      }
+
+      changing.current = true;
+      setNotice(null);
+      setConfirmClose(false);
+      const draft = selection === poll.own?.optionId ? null : selection;
+      void read(opened, draft).finally(() => {
+        if (current(opened)) changing.current = false;
+      });
+    };
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', schedule);
+    };
+  }, [view, busy, retry, selection]);
 
   async function send(mutation?: PollMutation) {
     const opened = visit.current;

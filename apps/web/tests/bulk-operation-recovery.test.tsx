@@ -94,6 +94,9 @@ test('renders the captured operation and results without issuing a command', () 
 
   expect(html).toContain('Remove from Library');
   expect(html).toContain('Completed');
+  expect(html).toContain(m.bulk_operation_identity());
+  expect(html).toContain(`>${operationId}</code>`);
+  expect(html).toContain(m.rwshelfoperation_explicit());
   expect(html).toContain(subjectId);
   expect(html).toContain('2026-11-04T01:00:00.000Z');
   expect(calls).toEqual([]);
@@ -122,7 +125,8 @@ test('keeps empty completion distinct from forbidden, expired and unavailable re
   );
 
   expect(empty).toContain('Completed');
-  expect(empty).toContain(m.library_bulk_recovery_empty());
+  expect(empty).toContain(m.bulk_operation_empty_completed());
+  expect(empty).not.toContain(m.library_bulk_recovery_empty());
   expect(empty).toContain(bulkOperationUndoHref(getLocale(), operationId));
   for (const label of labels) expect(label).not.toContain('/undo');
   expect(new Set(labels).size).toBe(3);
@@ -308,6 +312,65 @@ test('refresh reads native progress at the exact current cursor and rejects over
     state: 'unavailable',
     operationId,
   });
+});
+
+test('separates the source list, repeated Subjects, cancellation progress and the original retry', () => {
+  const collectionId = '01b5b3de-6ad2-7fc8-a604-e058df922003';
+  const source = `/${getLocale()}/collections/${collectionId}`;
+  const members = ['membership-one', 'membership-two'];
+  const render = (cancelState: 'idle' | 'accepted' | 'uncertain', cancelAvailable = true, authorized = true) =>
+    renderToStaticMarkup(
+      <LibraryBulkOperationRecoveryView
+        addressOperationId={operationId}
+        authorized={authorized}
+        cancelState={cancelState}
+        cancelAvailable={cancelAvailable}
+        read={{
+          state: 'available',
+          operation: {
+            ...operation('applying'),
+            action: 'remove_from_collection',
+            collectionId,
+            cancelRequested: cancelState === 'accepted',
+            counts: {
+              ...operation('applying').counts,
+              scannedOccurrences: 2,
+              capturedOccurrences: 2,
+              targets: 2,
+              pending: 1,
+              applied: 1,
+            },
+          },
+          outcomes: members.map((memberId, index) => ({
+            ...outcome(index === 0 ? 'applied' : 'pending'),
+            ordinal: String(index),
+            memberId,
+          })),
+          next: null,
+        }}
+        readAgain={() => {}}
+        readMore={() => {}}
+      />,
+    );
+  const report = render('idle');
+  expect(report).toContain(source);
+  expect(report).toContain(m.bulk_operation_cancel_effect());
+  for (const id of members) expect(report).toContain(m.bulk_operation_member({ id }));
+  const unresolved = render('uncertain');
+  expect(unresolved).toContain(collectionId);
+  expect(unresolved).not.toContain(source);
+  expect(unresolved).toContain(m.library_bulk_recovery_cancel_retry());
+  expect(unresolved).not.toContain(m.library_bulk_recovery_cancel());
+  const unavailable = render('uncertain', false);
+  expect(unavailable).toContain(m.rwshelfoperation_cancel_unknown());
+  expect(unavailable).not.toContain(m.library_bulk_recovery_cancel_retry());
+  const accepted = render('accepted');
+  expect(accepted).toContain(source);
+  expect(accepted).toContain(m.bulk_operation_cancelled());
+  expect(accepted).not.toContain(m.library_bulk_recovery_cancel_accepted());
+  const denied = render('idle', true, false);
+  expect(denied).not.toContain(collectionId);
+  expect(denied).not.toContain(operationId);
 });
 
 test('only the authorized removal report links to receipt review, never to an automatic restore', () => {

@@ -31,8 +31,9 @@ import type { ReadCredentialMode } from '../session/reader';
 import { defaultReader, type Reader } from '../subject/reader';
 import { loadReader } from '../subject/load-reader';
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { NotFoundPage, StatusPage } from '../shell/shell';
+import { StatusPage } from '../shell/shell';
 import { RouteState } from '../shell/route-state';
+import { selectionRecovery } from './selection-recovery';
 import {
   SecondaryNavigation,
   secondarySearchLinks,
@@ -552,13 +553,16 @@ export function ZoneReadBoundary({
         retryDisabled={!retryReady}
       />,
     );
-  if (outcome.kind === 'missing') return recoveryRegion(m.not_found_heading(), <NotFoundPage />);
+  const resetSelection = selectionRecovery(!!request.selection && 'route' in request.target);
+  if (outcome.kind === 'missing')
+    return recoveryRegion(m.not_found_heading(), <RouteState kind="missing" recovery={resetSelection} />);
   return recoveryRegion(
     m.error_heading(),
     <RouteState
       kind="error"
       heading={m.error_heading()}
       message={m.error_message()}
+      recovery={resetSelection}
       onRetry={retry}
       retrying={current.retrying}
     />,

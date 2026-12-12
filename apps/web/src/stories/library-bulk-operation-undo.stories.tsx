@@ -194,18 +194,28 @@ export const ReadUnavailableRetry = fixture({ label: 'read unavailable and retry
 export const RetiredWriteAdmission = fixture({
   label: 'retired write admission',
   state: readyState({ outcomes: [outcome('0', 'fixture-book-one')] }),
+  attempts: new Map([['0', attempt('uncertain')]]),
   writeAvailable: false,
 });
 
 function RestoreJourney() {
   const [attempts, setAttempts] = useState(new Map<string, UndoAttempt>());
-  const state = readyState({
-    outcomes: [
-      outcome('0', 'fixture-book-one'),
-      outcome('1', '0192f3a0-6c1e-7b2a-9d4e-00000000bbbb', null),
-      outcome('2', '0192f3a0-6c1e-7b2a-9d4e-00000000cccc', { ...receipt, restoreUntil: '2020-10-25T02:00:00Z' }),
-    ],
-  });
+  const [laterPage, setLaterPage] = useState(false);
+  const state: UndoState = {
+    read: 'ready',
+    operation: operation('remove_from_library', 4),
+    previous: laterPage,
+    page: laterPage
+      ? { outcomes: [outcome('3', '0192f3a0-6c1e-7b2a-9d4e-00000000dddd', null)], next: null }
+      : {
+          outcomes: [
+            outcome('0', 'fixture-book-one'),
+            outcome('1', '0192f3a0-6c1e-7b2a-9d4e-00000000bbbb', null),
+            outcome('2', '0192f3a0-6c1e-7b2a-9d4e-00000000cccc', { ...receipt, restoreUntil: '2020-10-25T02:00:00Z' }),
+          ],
+          next: 'fixture-next-page',
+        },
+  };
   const path = `/library/operations/${operationId}/undo`;
   return (
     <PatternStory path={path} visitor="Signed In">
@@ -219,9 +229,9 @@ function RestoreJourney() {
         attempts={attempts}
         locale={getLocale()}
         onRead={fn()}
-        onMore={fn()}
-        onPrevious={fn()}
-        onFirst={fn()}
+        onMore={() => setLaterPage(true)}
+        onPrevious={() => setLaterPage(false)}
+        onFirst={() => setLaterPage(false)}
         onRetryRead={fn()}
         onRestore={(ordinal, retry) => {
           const previous = attempts.get(ordinal);
@@ -246,8 +256,14 @@ export const ReviewAndRetry: Story = {
     await userEvent.click(undo);
     await expect(await canvas.findByText(m.library_bulk_undo_uncertain())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.editor_undo() })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.bulk_operation_more() }));
+    await expect(canvas.queryByRole('link', { name: m.library_bulk_recovery_heading() })).toBeNull();
+    const jump = m.rwshelfoperation_restore_jump({ ordinal: '0' });
+    await userEvent.click(canvas.getByRole('button', { name: jump }));
+    await expect(canvas.getByRole('heading', { name: /fixture-book-one/ })).toHaveFocus();
     await userEvent.click(await canvas.findByRole('button', { name: m.library_entry_restore_retry_action() }));
     await expect(await canvas.findByText(m.library_bulk_undo_restored())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: jump })).toBeNull();
     await expect(canvas.getByRole('link', { name: m.library_bulk_recovery_heading() })).toHaveAttribute(
       'href',
       expect.stringContaining(`/library/operations/${operationId}`),

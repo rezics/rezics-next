@@ -148,7 +148,10 @@ export function ThreadReadingHeader({
           }
           prominent
         />
-        <ConversationKind kind={page.thread.kind} />
+        <ConversationKind
+          kind={page.thread.kind}
+          question={page.thread.firstPost.availability === 'available' && page.thread.question === true}
+        />
         {subjectReturn ? (
           <a
             data-slot="thread-subject-return"
