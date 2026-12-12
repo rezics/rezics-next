@@ -1,3 +1,4 @@
+import { validateHostedTarget } from './hosted-target.ts';
 import { routeOf } from '../route/route.ts';
 import {
   HOSTED_DEPTH_LIMIT,
@@ -25,10 +26,12 @@ export function isCompleteStableAncestorPath(path: readonly StableAncestor[], ma
 
 /** Whole-tree validation is bounded before any native attachment read or write. */
 export function orderHostedPlacements(
-  route: number,
+  catalogueId: string,
   placements: readonly HostedPlacement[],
 ): readonly OrderedHostedPlacement[] {
-  if (!Array.isArray(placements) || placements.length > HOSTED_PLACEMENT_LIMIT) throw new InvalidHostedStructureError();
+  const route = routeOf(catalogueId);
+  if (route === null || !Array.isArray(placements) || placements.length > HOSTED_PLACEMENT_LIMIT)
+    throw new InvalidHostedStructureError();
   const byId = new Map<string, HostedPlacement>();
   const children = new Map<string | null, HostedPlacement[]>();
   for (const placement of placements) {
@@ -47,18 +50,14 @@ export function orderHostedPlacements(
     )
       throw new InvalidHostedStructureError();
     if (placement.kind === 'chapter') {
-      const target = placement.target;
       if (
         (placement.chapterRole !== undefined &&
           placement.chapterRole !== 'main' &&
           placement.chapterRole !== 'bonus') ||
-        !target ||
-        routeOf(target.postId) === null ||
-        routeOf(target.threadId) !== routeOf(target.postId) ||
-        routeOf(target.revisionId) !== routeOf(target.postId) ||
-        !/^[0-9a-f]{64}$/.test(target.sha256)
+        !placement.target
       )
         throw new InvalidHostedStructureError();
+      validateHostedTarget(placement.target, catalogueId);
     } else if (placement.target !== undefined || 'chapterRole' in placement) throw new InvalidHostedStructureError();
     byId.set(placement.occurrenceId, placement);
     const siblings = children.get(placement.parentId) ?? [];

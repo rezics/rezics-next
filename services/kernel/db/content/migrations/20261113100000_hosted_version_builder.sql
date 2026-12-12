@@ -85,6 +85,7 @@ CREATE TABLE content.hosted_version_builder_point (
   title text CHECK (title IS NULL OR char_length(title) BETWEEN 1 AND 256),
   target_thread_id uuid,
   target_post_id uuid,
+  target_document_id uuid,
   target_revision_id uuid,
   target_sha256 bytea CHECK (target_sha256 IS NULL OR octet_length(target_sha256)=32),
   PRIMARY KEY (route,catalogue_id,input_id,source_ordinal),
@@ -111,14 +112,15 @@ CREATE TABLE content.hosted_version_builder_point (
       AND source_offset IS NOT NULL AND source_offset>=0 AND source_address_ordinal IS NULL)
   ),
   CHECK (
-    (kind='part' AND target_thread_id IS NULL AND target_post_id IS NULL
-      AND target_revision_id IS NULL AND target_sha256 IS NULL)
+    (target_thread_id IS NULL AND target_post_id IS NULL AND target_document_id IS NULL
+      AND target_revision_id IS NULL AND target_sha256 IS NULL AND (kind='part' OR title IS NULL))
     OR
-    (kind='chapter' AND (
-      (target_thread_id IS NULL AND target_post_id IS NULL AND target_revision_id IS NULL AND target_sha256 IS NULL)
+    (kind='chapter' AND target_revision_id IS NOT NULL AND target_sha256 IS NOT NULL AND (
+      (target_thread_id IS NOT NULL AND target_post_id IS NOT NULL AND target_document_id IS NULL)
       OR
-      (target_thread_id IS NOT NULL AND target_post_id IS NOT NULL AND target_revision_id IS NOT NULL
-        AND target_sha256 IS NOT NULL)
+      (target_thread_id IS NULL AND target_post_id IS NULL AND target_document_id IS NOT NULL
+        AND target_document_id<>catalogue_id AND route=get_byte(uuid_send(target_document_id),10)*256+get_byte(uuid_send(target_document_id),11)
+        AND route=get_byte(uuid_send(target_revision_id),10)*256+get_byte(uuid_send(target_revision_id),11))
     ))
   )
 );
@@ -182,7 +184,7 @@ CREATE TABLE content.hosted_version_builder_sequence_node (
 );
 
 -- A source cursor is applied at most once. The receipt contains only its two
--- cursors and counts; replay never re-runs tree writes.
+-- cursors, counts and a digest of the exact input, without storing private text.
 CREATE TABLE content.hosted_version_builder_page (
   route integer NOT NULL,
   catalogue_id uuid NOT NULL,
@@ -193,6 +195,7 @@ CREATE TABLE content.hosted_version_builder_page (
   to_segment text NOT NULL CHECK (to_segment IN ('base','prefix','complete')),
   to_after_ordinal bigint NOT NULL DEFAULT -1,
   to_after_offset bigint NOT NULL DEFAULT -1,
+  page_sha256 bytea NOT NULL CHECK (octet_length(page_sha256)=32),
   processed integer NOT NULL CHECK (processed BETWEEN 0 AND 20),
   source_current boolean NOT NULL CHECK (source_current),
   coverage_complete boolean NOT NULL,

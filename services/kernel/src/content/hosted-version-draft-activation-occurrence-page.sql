@@ -6,6 +6,7 @@ SELECT p.source_ordinal::text AS source_ordinal,
   p.title,
   p.target_thread_id,
   p.target_post_id,
+  p.target_document_id,
   p.target_revision_id,
   encode(p.target_sha256, 'hex') AS target_sha256
 FROM content.hosted_version_builder_point p

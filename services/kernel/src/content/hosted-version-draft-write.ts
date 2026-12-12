@@ -1,6 +1,8 @@
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { ContentNotFoundError, RevisionPreconditionError } from './commands.ts';
+import { validateHostedTarget } from './hosted-target.ts';
+import { hostedSourceColumns } from './hosted-version-target.ts';
 import { HOSTED_DEPTH_LIMIT } from './hosted-chapters-limits.ts';
 import {
   InvalidHostedStructureError,
@@ -259,10 +261,19 @@ export async function readHostedDraftPointSnapshot(
 async function insertOccurrenceIdentity(client: AccessClient, catalogueId: string, input: HostedDraftPointInsertInput) {
   const route = routeOf(catalogueId)!;
   const target = input.placement.kind === 'chapter' ? input.placement.target : null;
+  const source = hostedSourceColumns(target);
   const inserted = await client.query(
-    `INSERT INTO content.hosted_occurrence(route,catalogue_id,occurrence_id,kind,thread_id,post_id)
-     VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (route,catalogue_id,occurrence_id) DO NOTHING RETURNING occurrence_id`,
-    [route, catalogueId, input.occurrenceId, input.placement.kind, target?.threadId ?? null, target?.postId ?? null],
+    `INSERT INTO content.hosted_occurrence(route,catalogue_id,occurrence_id,kind,thread_id,post_id,document_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (route,catalogue_id,occurrence_id) DO NOTHING RETURNING occurrence_id`,
+    [
+      route,
+      catalogueId,
+      input.occurrenceId,
+      input.placement.kind,
+      source.thread_id,
+      source.post_id,
+      source.document_id,
+    ],
   );
   if (!inserted.rows.length) throw new InvalidHostedStructureError('Invalid hosted draft point anchor');
 }
@@ -386,6 +397,8 @@ export async function commitHostedDraftPointWrite(
   input: HostedDraftPointMutation,
 ): Promise<HostedVersionSnapshot> {
   try {
+    if (input.operation === 'insert' && input.placement.kind === 'chapter')
+      validateHostedTarget(input.placement.target, catalogueId);
     const snapshot = await resolveHostedDraftPointSnapshot(client, catalogueId, input.expectedRevisionId);
     const write = createHostedVersionWrite<HostedVersionPointValue>(client, snapshot);
     const payloads = new Map<string, HostedVersionPointValue>();

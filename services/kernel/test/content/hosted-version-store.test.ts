@@ -41,7 +41,7 @@ afterEach(async () => {
   closeFixture = undefined;
 });
 
-type BookNodeValue = Readonly<{ label: string; count: bigint }>;
+type BookNodeValue = Readonly<{ kind: 'part'; label: string; count: bigint }>;
 type BookWrite = HostedVersionWrite<BookNodeValue>;
 
 test('keeps exact temporal state and private generations separate from the legacy Book format', async () => {
@@ -117,15 +117,17 @@ test('keeps exact temporal state and private generations separate from the legac
   const firstWrite = writeFor(draft);
   const siblingSet = sequence(firstWrite, 'sibling');
   const topRoot = await insertVersionedOutlineSequenceNode(siblingSet, null, 0n, secondPart, {
+    kind: 'part',
     label: 'second',
     count: 2n,
   });
   const childRoot = await insertVersionedOutlineSequenceNode(siblingSet, null, 0n, firstPart, {
+    kind: 'part',
     label: 'superseded',
     count: 3n,
   });
   const stagedChild = (await siblingSet.readNode(firstPart))!;
-  siblingSet.writeNode({ ...stagedChild, value: { label: 'first', count: 9_007_199_254_740_995n } });
+  siblingSet.writeNode({ ...stagedChild, value: { kind: 'part', label: 'first', count: 9_007_199_254_740_995n } });
   const preorderSet = sequence(firstWrite, 'preorder');
   let preorderRoot = await insertVersionedOutlineSequenceNode(
     preorderSet,
@@ -133,12 +135,14 @@ test('keeps exact temporal state and private generations separate from the legac
     0n,
     secondPart,
     {
+      kind: 'part',
       label: 'preorder second',
       count: 1n,
     },
     1n,
   );
   preorderRoot = await insertVersionedOutlineSequenceNode(preorderSet, preorderRoot, 1n, firstPart, {
+    kind: 'part',
     label: 'preorder first',
     count: 1n,
   });
@@ -147,13 +151,13 @@ test('keeps exact temporal state and private generations separate from the legac
     null,
     0n,
     secondPart,
-    { label: 'chapter-only index', count: 7n },
+    { kind: 'part', label: 'chapter-only index', count: 7n },
     1n,
   );
   stageHostedVersionOccurrence(firstWrite, firstPart, {
     parentOccurrenceId: secondPart,
     subtreeSize: 1n,
-    value: { label: 'final first', count: 2n },
+    value: { kind: 'part', label: 'final first', count: 2n },
   });
   stageHostedVersionSiblingRoot(firstWrite, null, topRoot);
   stageHostedVersionSiblingRoot(firstWrite, secondPart, childRoot);
@@ -170,8 +174,9 @@ test('keeps exact temporal state and private generations separate from the legac
   expect(snapshotOne).not.toBeNull();
   const firstNode = await nodeAt(snapshotOne!, firstPart, 'sibling');
   expect(firstNode).toMatchObject({ id: firstPart, treeParentId: null });
-  expect(firstNode?.value).toEqual({ label: 'first', count: 9_007_199_254_740_995n });
+  expect(firstNode?.value).toEqual({ kind: 'part', label: 'first', count: 9_007_199_254_740_995n });
   expect((await nodeAt(snapshotOne!, secondPart, 'chapter'))?.value).toEqual({
+    kind: 'part',
     label: 'chapter-only index',
     count: 7n,
   });
@@ -180,16 +185,23 @@ test('keeps exact temporal state and private generations separate from the legac
 
   const secondWrite = writeFor(snapshotOne!);
   const previousChild = (await sequence(secondWrite, 'sibling').readNode(firstPart))!;
-  sequence(secondWrite, 'sibling').writeNode({ ...previousChild, value: { label: 'updated', count: 11n } });
+  sequence(secondWrite, 'sibling').writeNode({
+    ...previousChild,
+    value: { kind: 'part', label: 'updated', count: 11n },
+  });
   stageHostedVersionOccurrence(secondWrite, firstPart, {
     parentOccurrenceId: null,
     subtreeSize: 1n,
-    value: { label: 'updated first', count: 3n },
+    value: { kind: 'part', label: 'updated first', count: 3n },
   });
   draft = await commitHostedVersionWrite(native.pool, secondWrite);
   const exactTwo = await snapshotAt(draftId, 2n);
   expect(exactTwo).not.toBeNull();
-  expect((await nodeAt(exactTwo!, firstPart, 'sibling'))?.value).toEqual({ label: 'updated', count: 11n });
+  expect((await nodeAt(exactTwo!, firstPart, 'sibling'))?.value).toEqual({
+    kind: 'part',
+    label: 'updated',
+    count: 11n,
+  });
   expect((await occurrenceAt(exactTwo!, firstPart))?.parentOccurrenceId).toBeNull();
   expect((await occurrenceAt(snapshotOne!, firstPart))?.parentOccurrenceId).toBe(secondPart);
 
@@ -221,12 +233,21 @@ test('keeps exact temporal state and private generations separate from the legac
   const exactThree = await snapshotAt(draftId, 3n);
   expect(exactThree).not.toBeNull();
   expect(await occurrenceAt(exactThree!, firstPart)).toBeNull();
-  expect((await occurrenceAt(exactTwo!, firstPart))?.value).toEqual({ label: 'updated first', count: 3n });
+  expect((await occurrenceAt(exactTwo!, firstPart))?.value).toEqual({
+    kind: 'part',
+    label: 'updated first',
+    count: 3n,
+  });
   expect((await nodeAt(snapshotOne!, firstPart, 'sibling'))?.value).toEqual({
+    kind: 'part',
     label: 'first',
     count: 9_007_199_254_740_995n,
   });
-  expect((await nodeAt(exactTwo!, firstPart, 'sibling'))?.value).toEqual({ label: 'updated', count: 11n });
+  expect((await nodeAt(exactTwo!, firstPart, 'sibling'))?.value).toEqual({
+    kind: 'part',
+    label: 'updated',
+    count: 11n,
+  });
   expect((await siblingRootAt(exactThree!, secondPart))?.rootNodeId).toBeNull();
   const currentMembership = writeFor(exactThree!);
   expect(
@@ -250,12 +271,12 @@ test('keeps exact temporal state and private generations separate from the legac
     null,
     0n,
     secondPart,
-    { label: 'private candidate', count: 99n },
+    { kind: 'part', label: 'private candidate', count: 99n },
   );
   stageHostedVersionOccurrence(candidateWrite, secondPart, {
     parentOccurrenceId: null,
     subtreeSize: 1n,
-    value: { label: 'candidate-only', count: 99n },
+    value: { kind: 'part', label: 'candidate-only', count: 99n },
   });
   stageHostedVersionSiblingRoot(candidateWrite, null, candidateRoot);
   stageHostedVersionSnapshotRoots(candidateWrite, {
@@ -265,9 +286,21 @@ test('keeps exact temporal state and private generations separate from the legac
     chapterCount: 0n,
   });
   candidate = await commitHostedVersionWrite(native.pool, candidateWrite);
-  expect((await nodeAt(candidate, secondPart, 'sibling'))?.value).toEqual({ label: 'private candidate', count: 99n });
-  expect((await nodeAt(exactThree!, secondPart, 'sibling'))?.value).toEqual({ label: 'second', count: 2n });
-  expect((await occurrenceAt(candidate, secondPart))?.value).toEqual({ label: 'candidate-only', count: 99n });
+  expect((await nodeAt(candidate, secondPart, 'sibling'))?.value).toEqual({
+    kind: 'part',
+    label: 'private candidate',
+    count: 99n,
+  });
+  expect((await nodeAt(exactThree!, secondPart, 'sibling'))?.value).toEqual({
+    kind: 'part',
+    label: 'second',
+    count: 2n,
+  });
+  expect((await occurrenceAt(candidate, secondPart))?.value).toEqual({
+    kind: 'part',
+    label: 'candidate-only',
+    count: 99n,
+  });
   expect((await headAt(draftId))?.sequence).toBe(3n);
   expect((await headAt(candidateId))?.sequence).toBe(1n);
 
