@@ -33,38 +33,47 @@ const hydrated = (page: Page) => page.locator('html[data-hydrated]').waitFor({ s
 const replyRow = (page: Page, id: string) => page.locator(`[id="post-${id}"]`);
 const acceptedCard = (page: Page) => page.locator('[data-slot="thread-accepted-answer"]');
 
-async function waitForReplySubmission(
+async function waitForSubmission(
   stack: NativeWebStack,
   path: string,
   offset: number,
   stage: (operation: string) => void,
+  method: 'POST' | 'PUT' = 'POST',
 ) {
+  const operation = method.toLowerCase();
   const deadline = performance.now() + 30_000;
   let sampled = false;
-  let observedPost = false;
+  let observedWrite = false;
   do {
     const requests = await settledWithin(stack.sampleKernelRequests(), 2_000);
     if (requests) {
       sampled = true;
       const writes = requests
         .slice(offset)
-        .filter(({ fixtureRequest, method, url }) => !fixtureRequest && method === 'POST' && url === path);
+        .filter(({ fixtureRequest, method: verb, url }) => !fixtureRequest && verb === method && url === path);
       if (writes.length > 1) {
-        stage('native-post-duplicated');
-        throw new Error('The reply dispatched more than one native POST');
+        stage(`native-${operation}-duplicated`);
+        throw new Error(`The command dispatched more than one native ${method}`);
       }
       const [write] = writes;
-      observedPost ||= write !== undefined;
+      observedWrite ||= write !== undefined;
       if (write?.responseStatus !== undefined) {
-        stage(`native-post-http-${write.responseStatus}`);
-        if (write.responseStatus !== 201) throw new Error('Kernel did not accept the mounted reply');
+        stage(`native-${operation}-http-${write.responseStatus}`);
+        if (write.responseStatus !== (method === 'POST' ? 201 : 204))
+          throw new Error('Kernel did not accept the command');
         return;
       }
     }
     await Bun.sleep(250);
   } while (performance.now() < deadline);
-  stage(observedPost ? 'native-post-pending' : sampled ? 'native-post-unobserved' : 'native-observation-unavailable');
-  throw new Error('The mounted reply did not return a native receipt before the deadline');
+  stage(
+    observedWrite
+      ? `native-${operation}-pending`
+      : sampled
+        ? `native-${operation}-unobserved`
+        : 'native-observation-unavailable',
+  );
+  throw new Error('The command did not return a native receipt before the deadline');
 }
 
 async function readAnsweredBoardEvidence(
@@ -195,7 +204,7 @@ export async function answerQuestionAndReturn({
     mark('activate-send');
     await activate(composer.getByRole('button', { name: 'Send', exact: true }));
     mark('await-native-post');
-    await waitForReplySubmission(stack, postsPath, offset, mark);
+    await waitForSubmission(stack, postsPath, offset, mark);
     mark('read-current-native-post');
     const current = await readReply(text, (status) => mark(`read-current-native-post-http-${status}`));
     mark('show-exact-post');
@@ -229,12 +238,30 @@ export async function answerQuestionAndReturn({
   const confirmation = asker.getByRole('status').and(asker.locator('[data-slot="thread-answer-confirmation"]'));
   await expect(confirmation).toBeEmpty();
   const liveRegion = await confirmation.elementHandle();
+  const beforeSelection = (await stack.sampleKernelRequests()).length;
   await activate(replyRow(asker, reply.id).getByRole('button', { name: 'Accept as answer', exact: true }));
+  stage('answer-await-native-selection');
+  await waitForSubmission(stack, `/v1/threads/${threadId}/accepted-answer`, beforeSelection, stage, 'PUT');
   stage('announce-confirmed-answer');
-  await expect(confirmation).toHaveText('Answer accepted.');
+  try {
+    await expect(confirmation).toHaveText('Answer accepted.', { timeout: 30_000 });
+  } catch (error) {
+    const samples = await settledWithin(stack.sampleKernelRequests(), 2_000);
+    const read = samples
+      ?.slice(beforeSelection)
+      .findLast(
+        ({ method, url, fixtureRequest }) =>
+          !fixtureRequest && method === 'GET' && url === `/v1/threads/${threadId}/accepted-answer`,
+      );
+    const card = await acceptedCard(asker).isVisible();
+    stage(`answer-confirmation-read-${read?.responseStatus ?? 'absent'}-card-${card ? 'shown' : 'absent'}`);
+    throw error;
+  }
+  stage('answer-same-live-region');
   if (!(await confirmation.evaluate((node, original) => node === original, liveRegion)))
     throw new Error('Acceptance replaced the live region instead of announcing in the mounted status');
   await liveRegion.dispose();
+  stage('answer-link-exact-revision');
   const exactRevisionPath = `/en/posts/${reply.id}/revisions/${reply.revisionId}`;
   const chosenLink = acceptedCard(asker).getByRole('link', { name: 'Open accepted reply', exact: true });
   const chosen = new URL((await chosenLink.getAttribute('href')) ?? '/', asker.url());

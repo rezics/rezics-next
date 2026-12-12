@@ -514,14 +514,19 @@ export function ThreadReading({
     if (!isPageCallbackCurrent()) return;
     setPosts((current) => ({ ...current, posts: current.posts.map((item) => (item.id === post.id ? post : item)) }));
   }
-  async function refreshPage(reason?: ThreadPageRefreshReason) {
+  async function refreshReading(reason?: ThreadPageRefreshReason) {
     if (!isPageCallbackCurrent()) throw new Error('Thread reader changed');
     const scope = currentRefresh.current;
     const updated = await onPageRefresh(reason);
-    if (!mounted.current || currentRefresh.current !== scope || !isPageCallbackCurrent())
-      throw new Error('Thread reader changed');
+    if (!mounted.current) throw new Error('Thread reader changed');
     if (!updated) throw new Error('Current thread page unavailable');
-    setReading({ source: sourcePage, page: updated, redacted: false });
+    const current = currentRefresh.current === scope && isPageCallbackCurrent();
+    if (current) setReading({ source: sourcePage, page: updated, redacted: false });
+    return { updated, current };
+  }
+  async function refreshPage(reason?: ThreadPageRefreshReason) {
+    const { updated, current } = await refreshReading(reason);
+    if (!current) throw new Error('Thread reader changed');
     return updated;
   }
 
@@ -569,9 +574,11 @@ export function ThreadReading({
   function refreshAfterReply() {
     const pending = {};
     setReplyRefresh(pending);
-    void refreshPage().catch(() => {}).finally(() => {
-      if (mounted.current) setReplyRefresh((current) => current === pending ? undefined : current);
-    });
+    void refreshPage()
+      .catch(() => {})
+      .finally(() => {
+        if (mounted.current) setReplyRefresh((current) => (current === pending ? undefined : current));
+      });
   }
   // A reply can finish before the same visit's replacement caller connects.
   useEffect(() => {
@@ -606,7 +613,21 @@ export function ThreadReading({
   const answerCommand = useAcceptedAnswerCommand(
     answerOwner,
     () => isPageCallbackCurrent() && observation.snapshot() === sessionRevision,
-    async () => (await refreshPage()).acceptedAnswerSelection,
+    async () => {
+      const { updated, current } = await refreshReading();
+      // The route installs its new caller before the old callback resumes. Only the selection
+      // witness may cross this handoff. The new page must independently display that selection.
+      if (
+        !current &&
+        (currentWriteVisit.current !== writeVisit ||
+          observation.snapshot() !== sessionRevision ||
+          updated.thread.id !== thread.id ||
+          !answerViewer ||
+          updated.viewerId !== answerViewer)
+      )
+        throw new Error('Thread reader changed');
+      return updated.acceptedAnswerSelection;
+    },
   );
   const answerFeedbackAtReply = posts.posts.some(
     (post) => post.id === answerCommand.feedbackPost && post.availability === 'available',
@@ -731,7 +752,15 @@ export function ThreadReading({
                 pollReturn={pollReturn}
                 subjectReturn={subjectReturn}
                 scope={branchScope}
-                findKey={JSON.stringify([thread.id, cursor, linkedPost, getLocale(), session, readerSubject, sessionRevision])}
+                findKey={JSON.stringify([
+                  thread.id,
+                  cursor,
+                  linkedPost,
+                  getLocale(),
+                  session,
+                  readerSubject,
+                  sessionRevision,
+                ])}
                 current={pageCurrent}
                 placeReturn={placeReturn}
                 isCurrent={() => isPageCallbackCurrent() && (parentReader?.current() ?? true)}
@@ -893,11 +922,7 @@ export function ThreadReading({
             ) : null}
           </section>
           {replyLink && createdId ? (
-            <div
-              role="status"
-              data-slot="thread-reply-receipt"
-              className="flex flex-wrap items-center gap-2 text-sm"
-            >
+            <div role="status" data-slot="thread-reply-receipt" className="flex flex-wrap items-center gap-2 text-sm">
               <a
                 href={replyLink}
                 className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
@@ -907,8 +932,13 @@ export function ThreadReading({
                     return;
                   }
                   if (
-                    !onNextPage || event.defaultPrevented || event.button !== 0 ||
-                    event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                    !onNextPage ||
+                    event.defaultPrevented ||
+                    event.button !== 0 ||
+                    event.altKey ||
+                    event.ctrlKey ||
+                    event.metaKey ||
+                    event.shiftKey
                   )
                     return;
                   event.preventDefault();
@@ -981,7 +1011,11 @@ export function ThreadReading({
                   }}
                   onSuccess={(post) => {
                     if (currentWriteVisit.current !== writeVisit || post.threadId !== thread.id) return;
-                    if (currentPersonal?.viewerId && post.availability === 'available' && post.authorId === currentPersonal.viewerId)
+                    if (
+                      currentPersonal?.viewerId &&
+                      post.availability === 'available' &&
+                      post.authorId === currentPersonal.viewerId
+                    )
                       setReceipt({ visit: writeVisit, viewer: currentPersonal.viewerId, postId: post.id });
                     if (!isPageCallbackCurrent()) {
                       // A previous reply's refresh can replace the reader while this reply is in flight.
