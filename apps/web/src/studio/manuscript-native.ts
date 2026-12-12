@@ -2,6 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { decodeJwt } from 'jose';
 import * as v from 'valibot';
 import { editionDocumentDigest } from '../content-editions/edition-model';
+import { isPlatformClosedError } from '../kernel/platform-closed';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { StudioResult } from './contract';
@@ -50,6 +51,9 @@ const documentBody = (body: ManuscriptInput) => ({ ...body, subjectIds: [...body
 
 type Address = { catalogueId?: string; documentId?: string; revisionId?: string; expectedRevisionId?: string };
 type Response = { status: number; data?: unknown; error?: unknown };
+const commandProblem = v.object({
+  value: v.object({ status: v.number(), code: v.string(), effect_status: v.string() }),
+});
 
 /** A single admitted author client. Every operation uses only the manuscript routes. */
 export function createManuscriptNative(
@@ -63,14 +67,22 @@ export function createManuscriptNative(
   const invalid = () => hostedFailure('invalid', m.studio_document_invalid({}, options));
   const denied = () => hostedFailure('denied', m.studio_book_denied({}, options));
 
-  function failure(status: number, write: boolean) {
+  function failure(status: number, write: boolean, error?: unknown) {
     if (status === 401 || status === 403) return denied();
-    if (status === 404 || status === 410) return unavailable();
+    if (status === 404) return unavailable();
     if (status === 412) return hostedFailure('stale', m.studio_document_stale({}, options));
     if (!write && (status === 400 || status === 409))
       return hostedFailure('stale', m.studio_inventory_stale({}, options));
     if (status === 409) return hostedFailure('invalid', m.studio_media_unavailable({}, options));
     if (status === 400 || status === 413 || status === 422) return invalid();
+    if (write && v.is(commandProblem, error) && error.value.status === status) {
+      const problem = error.value;
+      // An applied command with an erased receipt can never be recovered by another replay.
+      if (status === 410 && problem.code === 'command_result_erased' && problem.effect_status === 'applied')
+        return hostedFailure('withdrawn', m.studio_visit_ended({}, options));
+      if ((status === 429 || status >= 500) && problem.effect_status === 'not_applied')
+        return hostedFailure('unavailable', m.studio_document_operation_unavailable({}, options));
+    }
     return write ? uncertain() : unavailable();
   }
 
@@ -121,8 +133,8 @@ export function createManuscriptNative(
         seen.add(id);
       }
       return { ok: true, value: parsed.output };
-    } catch {
-      return unavailable();
+    } catch (error) {
+      return isPlatformClosedError(error) ? denied() : unavailable();
     }
   }
 
@@ -137,7 +149,8 @@ export function createManuscriptNative(
     try {
       const response = await send();
       if (signal.aborted) return uncertain();
-      if (response.error || response.status !== (expectedRevisionId ? 200 : 201)) return failure(response.status, true);
+      if (response.error || response.status !== (expectedRevisionId ? 200 : 201))
+        return failure(response.status, true, response.error);
       const parsed = v.safeParse(hostedDocumentTarget, response.data);
       if (!parsed.success) return uncertain();
       const receipt = parsed.output;
@@ -155,8 +168,8 @@ export function createManuscriptNative(
       )
         return uncertain();
       return { ok: true, value: receipt };
-    } catch {
-      return uncertain();
+    } catch (error) {
+      return isPlatformClosedError(error) ? denied() : uncertain();
     }
   }
 
@@ -194,8 +207,8 @@ export function createManuscriptNative(
         )
           return unavailable();
         return { ok: true, value };
-      } catch {
-        return unavailable();
+      } catch (error) {
+        return isPlatformClosedError(error) ? denied() : unavailable();
       }
     },
     async listDocuments(data, signal) {
