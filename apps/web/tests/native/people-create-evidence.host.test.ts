@@ -41,6 +41,7 @@ function posts(label: string) {
 }
 
 test('Person creation reviews grouped evidence, copies a reference, and retries unknown delivery with the same key', async () => {
+  const { m } = await import('../../src/paraglide/messages.js');
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/people' });
   expect(journey.url).toBe(`${stack.web}/en/catalogue/people`);
   const page = journey.context.pages().at(-1)!;
@@ -84,7 +85,7 @@ test('Person creation reviews grouped evidence, copies a reference, and retries 
   await page.route('**/_serverFn/**', dropFirstCreateResponse);
   await confirmCreate(page);
   await page.getByRole('alert').waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes('/subjects/'));
   await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
 
