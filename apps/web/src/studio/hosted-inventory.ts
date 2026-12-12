@@ -103,7 +103,8 @@ export class HostedInventoryVisit {
     if (cursor === null) this.consumed.clear();
     const request = new AbortController();
     this.request = request;
-    const previous = this.state.kind === 'ready' ? this.state.page : null;
+    // A restored document must not keep offering the old opening's visibility actions.
+    const previous = this.state.kind === 'ready' && cursor !== this.state.cursor ? this.state.page : null;
     this.update({
       kind: 'loading',
       cursor,
@@ -166,6 +167,10 @@ export class HostedInventoryVisit {
   next = async (): Promise<void> => {
     if (this.state.kind === 'ready' && this.state.page.nextCursor !== null) await this.load(this.state.page.nextCursor);
   };
+}
+
+export function hostedBookAnchor(catalogueId: string) {
+  return `studio-book-${catalogueId}`;
 }
 
 /** This URL carries a native viewer comparison, never an account or home authorization claim. */

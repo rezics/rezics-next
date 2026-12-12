@@ -57,6 +57,7 @@ function BookReaderPending() {
 
 function BookReaderRoute() {
   const visit = Route.useLoaderData();
+  const responseVersion = Route.useMatch({ select: (match) => match.updatedAt });
   const router = useRouter();
   const { id } = Route.useParams();
   const search = Route.useSearch();
@@ -90,6 +91,7 @@ function BookReaderRoute() {
       {downloads}
       <HostedBookVisitView
         visit={visit}
+        responseVersion={responseVersion}
         navigation={navigation}
         location={{ catalogueId: id, search }}
         locale={locale}

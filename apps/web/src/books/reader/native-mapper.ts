@@ -411,6 +411,9 @@ export async function readHostedBook(
           ...(currentLocationUnavailable ? { currentLocationUnavailable: true as const } : {}),
           direction: 'auto',
           body: { document },
+          ...('documentId' in selection.body && exact.document
+            ? { manuscript: { licence: exact.document.licence, subjectIds: exact.document.subjectIds ?? [] } }
+            : {}),
           contents: contents(publication, row.parentId, address.selection, address.languagePreference),
           previous,
           next,

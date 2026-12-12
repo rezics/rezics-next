@@ -11,7 +11,7 @@ import {
 } from './hosted-publication-point';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { HostedReleaseReaderLink } from './hosted-release-reader-link-action';
-import { HostedSourceConsentView } from './hosted-source-consent-view';
+import { HostedSourceConsentView, usePointDeparture } from './hosted-source-consent-view';
 import './studio.css';
 
 function Anchor({ anchor, empty, locale }: { anchor: PublicationPointAnchor | null; empty: string; locale: Locale }) {
@@ -176,6 +176,10 @@ export function HostedPublicationPointView({
   const feedback = useRef<HTMLHeadingElement>(null);
   const options = { locale };
   const phase = state.kind === 'active' ? state.phase : 'ended';
+  const { permissionPending, requestNavigation } = usePointDeparture(visit.sourceConsent, locale, () => {
+    const current = visit.snapshot();
+    return current.kind === 'active' && (current.phase === 'submitting' || current.phase === 'uncertain');
+  });
   useEffect(() => {
     if (visit.isCurrent() && ['review', 'stale', 'rejected', 'uncertain', 'acknowledged'].includes(phase))
       feedback.current?.focus();
@@ -201,7 +205,7 @@ export function HostedPublicationPointView({
               type="button"
               variant="outline"
               disabled={phase === 'submitting' || phase === 'uncertain'}
-              onClick={onBack}
+              onClick={() => requestNavigation(onBack)}
             >
               {m.studio_point_back_draft({}, options)}
             </Button>
@@ -457,12 +461,12 @@ export function HostedPublicationPointView({
               </Button>
             ) : null}
             {phase === 'review' || phase === 'uncertain' ? (
-              <Button type="button" onClick={() => void visit.submit()}>
+              <Button type="button" disabled={permissionPending} onClick={() => void visit.submit()}>
                 {phase === 'uncertain' ? m.studio_draft_point_replay({}, options) : m.studio_point_confirm({}, options)}
               </Button>
             ) : null}
             {phase === 'review' ? (
-              <Button type="button" variant="outline" onClick={visit.cancelReview}>
+              <Button type="button" variant="outline" disabled={permissionPending} onClick={visit.cancelReview}>
                 {m.studio_draft_point_edit({}, options)}
               </Button>
             ) : null}

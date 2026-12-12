@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
-import type { HostedChapterTarget } from '../../src/content/hosted-chapters-model.ts';
+import type { HostedPostTarget } from '../../src/content/hosted-chapters-model.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 
@@ -15,9 +15,9 @@ afterAll(async () => {
   await f?.close();
 });
 
-type Item = Readonly<{ occurrenceId: string; title: string; target: HostedChapterTarget }>;
+type Item = Readonly<{ occurrenceId: string; title: string; target: HostedPostTarget }>;
 
-async function targetFor(thread: Awaited<ReturnType<typeof f.native.thread>>): Promise<HostedChapterTarget> {
+async function targetFor(thread: Awaited<ReturnType<typeof f.native.thread>>): Promise<HostedPostTarget> {
   const revisionId = thread.firstPost.revisionId;
   const digest = await f.native.pool.query<{ sha256: string }>(
     `SELECT encode(r.body_sha256,'hex') AS sha256
@@ -121,6 +121,16 @@ test('author issues and revokes exact Book consent over native HTTP without broa
   const consent = { catalogueId: f.catalogueId, target: privateTarget };
   const sourceIssue = issuePath(privateTarget.postId);
   const sourceRevoke = revokePath(privateTarget.postId);
+  const lookup = (catalogueId: string) => {
+    const { postId, threadId, revisionId, sha256 } = privateTarget;
+    const query = new URLSearchParams({ catalogueId, threadId, revisionId, sha256 });
+    return `/v1/posts/${postId}/revisionDisclosure?${query}`;
+  };
+  const statusPath = lookup(f.catalogueId);
+  expect((await f.native.call('GET', statusPath)).value).toEqual({ state: 'none', catalogueId: f.catalogueId });
+  expect((await f.native.call('GET', statusPath, undefined, { anonymous: true })).status).toBe(401);
+  expect((await f.native.call('GET', statusPath + '&unexpected=1')).status).toBe(400);
+  expect((await f.native.call('GET', statusPath + '&catalogueId=' + f.catalogueId)).status).toBe(400);
 
   const privateBefore = await f.native.call(
     'GET',
@@ -160,6 +170,21 @@ test('author issues and revokes exact Book consent over native HTTP without broa
   expect(issuedResponse.status).toBe(200);
   expect(issuedResponse.headers.get('cache-control')).toBe('private, no-store');
   expect(issuedResponse.headers.get(SESSION_HEADER)).toEqual(expect.any(String));
+  const recovered = await f.native.system.kernel.handle(
+    new Request(`https://content.test${statusPath}`, { headers: { authorization: `Bearer ${f.native.author.bearer}` } }),
+  );
+  expect(recovered.status).toBe(200);
+  expect(recovered.headers.get('cache-control')).toBe('private, no-store');
+  expect(await recovered.json()).toEqual({
+    state: 'issued',
+    catalogueId: f.catalogueId,
+    disclosureId: issued.disclosureId,
+  });
+  expect((await f.native.call('GET', statusPath, undefined, { other: true })).status).toBe(404);
+  expect((await f.native.call('GET', lookup(otherCatalogue.firstPost.id))).value).toEqual({
+    state: 'none',
+    catalogueId: otherCatalogue.firstPost.id,
+  });
   expect(issued).toEqual({
     disclosureId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
     state: 'issued',
@@ -239,6 +264,7 @@ test('author issues and revokes exact Book consent over native HTTP without broa
   const revoked = await revokedResponse.json();
   expect(revokedResponse.status).toBe(200);
   expect(revokedResponse.headers.get('cache-control')).toBe('private, no-store');
+  expect((await f.native.call('GET', statusPath)).value).toEqual({ state: 'none', catalogueId: f.catalogueId });
   expect(revoked).toEqual({
     disclosureId: issued.disclosureId,
     state: 'revoked',

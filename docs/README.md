@@ -75,16 +75,19 @@ An author starts *Night Train* in Studio. They publish a short introduction whil
 still a private draft. Readers can already open the introduction from a shared link. The author can
 link a character entry or start a discussion later. Neither is required to publish the book.
 
-The author chooses which saved chapter goes in the outline and releases it. When they correct a
-paragraph, readers keep seeing the published text until the author selects and releases the correction.
+The author links Mira’s entry from the first chapter, chooses a saved version for the outline and
+releases it. Readers can now look up Mira after the chapter. When the author corrects a paragraph
+or changes a reference, readers keep seeing the published version until the author releases the update.
 
 The author can also include a Post from the workshop. Its author keeps control over that text. Withdrawing
 permission for a private Post hides it even in an older release. The original chapters remain readable.
 
-A reader chooses a translation, adds it to their **Library**, and stops midway through a chapter.
-Continue brings them back to the saved paragraph in that edition. A different translation or a film
-adaptation has a separate identity. The reader's place belongs to them, even when thousands of readers
-are following the same release.
+A signed-in reader can name a passage and reopen it from another chapter in the same release, even
+before *Night Train* has an encyclopedia entry of its own. Only that reader sees their bookmarks.
+
+When an edition is listed in the catalogue, a reader can add it to their **Library** and stop midway
+through a chapter. Continue brings them back to the saved paragraph in that edition. Their position
+stays with the language they read, even when two translations contain identical text.
 
 [Write an original book](../apps/web/src/studio/manuscript-workspace.md) ·
 [Hosted books](../services/kernel/src/content/README.md#hosted-book-profile-of-studio) ·

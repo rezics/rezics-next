@@ -110,6 +110,7 @@ function fixture() {
             sha256,
             authorId,
             licence: 'CC0-1.0',
+            ...(target === original ? { subjectIds: [id(14)] } : {}),
           },
         });
       if (path.endsWith('/navigation')) return Response.json({ ...publication, items: [], nextCursor: null });
@@ -169,6 +170,7 @@ test('a document opens from a threadless catalogue and keeps its exact address t
   );
   if (result.state !== 'ready' || result.page.kind !== 'chapter') throw new Error('Expected the admitted document');
   expect(serializeDocument(result.page.body.document)).toBe(bytes.toString());
+  expect(result.page.manuscript).toEqual({ licence: 'CC0-1.0', subjectIds: [id(14)] });
   expect(images).toEqual([{ ...original, publicationId: release, occurrenceId, language: 'en' }]);
   const reads = calls.filter(({ pathname }) => /\/(metadata|body)$/.test(pathname));
   expect(reads).toHaveLength(2);

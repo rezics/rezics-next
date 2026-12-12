@@ -52,7 +52,9 @@ export const readOpeningContents = createServerFn({ method: 'GET' })
         catalogueId !== data.catalogueId ||
         kind !== 'publication' ||
         !sourceRevisionId ||
-        !items.some((row) => row.availability === 'available') ||
+        // An admitted continuation can lead past a whole page of unavailable chapters. Offer the
+        // root contents only. The reader obtains its own viewer-bound cursors and chapter admission.
+        (!nextCursor && !items.some((row) => row.availability === 'available')) ||
         items.some((row, index) => row.parentId !== null || (index > 0 && row.position <= items[index - 1]!.position)) ||
         new Set(items.map((row) => row.occurrenceId)).size !== items.length ||
         nextCursor === ''
