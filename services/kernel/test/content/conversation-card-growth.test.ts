@@ -739,7 +739,7 @@ test.serial(
     await seedAdjacentRows(population);
     for (const axis of axes) await grow(axis, population, 0, scales[0]);
     // The initial connection and permission plans change across the first
-    // complete visits even with all five populations held at 256. Charge
+    // complete visits even with all six populations held at 256. Charge
     // that transition explicitly before varying any history.
     for (let visit = 1; visit <= 6; visit++) {
       const current = await measureVisit(visit);

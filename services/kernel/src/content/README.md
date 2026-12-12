@@ -2719,6 +2719,14 @@ per-field currentness. Exact stored review citations remain on the entry and are
 state. Erased or withheld sources do not gain author, media, action, comment, or rating disclosure. Missing media
 does not trigger a refill, and unavailable activity never becomes a zero count.
 
+On a mounted Subject page, an authenticated reader's watch state is independent of the Realm follow.
+For two to twenty distinct threads about that Subject in one publication place, each watch observation
+reopens current thread disclosures together and then reads the viewer's edges by route, viewer and the
+disclosed IDs. The confirmation uses a fresh disclosure and a fresh edge query. Only a successful query
+can confirm an unwatched thread. A changed edge or failed check makes watch advice retryable. A withdrawn
+thread loses its card and actions without a refill. Guests need no personal query. Single-thread and mixed
+source reads keep their existing point checks.
+
 Decision: preserve the Subject page envelope, attach closed card disclosures to each retained thread, and expose
 only mounted selected-card action preconditions. Creation advice is separate and requires the explicit selected
 Board entry described above.
@@ -5041,7 +5049,7 @@ activity retries the same page frontier, while incomplete activity stays withhel
   known-zero/lower-bound/withheld, sparse, guest/private, dependency-failure and exact retry branches. Output length
   alone cannot bound authority/history work.
 - **Growth check:** independently grow unrelated threads and posts, selected contribution history, account
-  authority history, source repair backlog and other subscriptions at 256/1024/4096. Keep T, H, page limits
+  authority history, source repair backlog, other watches and other follows at 256/1024/4096. Keep T, H, page limits
   and admitted bytes fixed. The [consumer fixture](../../test/content/conversation-card-growth.test.ts) measures
   the first complete request to each page and records all subsequent SQL, control, plan and JSON work.
   [Feed growth](../../../../docs/feeds.md#cost-home-and-subject-conversation-activity-assembly) covers the operation and
