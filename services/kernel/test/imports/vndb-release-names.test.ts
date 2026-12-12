@@ -144,7 +144,7 @@ test('production operator imports authored VNDB release titles through ordinary 
     expect(legacy.digest).toBe(currentCreate.digest);
     expect(legacy.proposals[0]?.key).not.toBe(currentCreate.proposals[0]?.key);
     const again = await importVndbReleaseFidelity({
-      tables: await authoredCopy(directory),
+      tables: new CrossMediaDumpFiles(join(directory, 'bangumi'), directory),
       path,
       port: runtime.importTransport,
       bindings,

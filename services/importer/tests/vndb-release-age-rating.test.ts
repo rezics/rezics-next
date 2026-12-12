@@ -168,7 +168,7 @@ test('operator refreshes unchanged VNDB COPY releases with explicit age while re
     const previousCount = commands.length;
 
     const refreshed = await importVndbReleaseFidelity({
-      tables: await authoredCopy(directory),
+      tables: new CrossMediaDumpFiles(join(directory, 'bangumi'), directory),
       path,
       port: port(commands, readback, receipts),
       bindings,

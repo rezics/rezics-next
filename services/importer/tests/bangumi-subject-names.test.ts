@@ -1,18 +1,12 @@
 import { expect, test } from 'bun:test';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { converter_revision as entityRevision } from '@rezics/conversion/cross-media-entities';
-import {
-  CrossMediaDumpFiles,
-  crossMediaAliases,
-  planCrossMediaSeed,
-  seedCrossMedia,
-  type CrossMediaTables,
-} from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { crossMediaAliases, seedCrossMedia } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { createSourceRegistration, crossMediaBangumiRevision } from '../src/providers/source-registry.ts';
-import { bangumiNamePort, nameCommands } from './support/cross-media.ts';
+import { bangumiSubjectPort, nameCommands, planBangumiSubjects } from './support/cross-media.ts';
 
 const targetId = 990301;
 const target = (changed = false) => ({
@@ -41,24 +35,7 @@ const neighbor = { id: 990302, type: 1, name: 'Unselected neighbor' };
 const roots = resolve(import.meta.dir, '../../..');
 
 async function plan(directory: string, record: object) {
-  await writeFile(
-    join(directory, 'subject.jsonlines'),
-    [record, ...supportSubjects, neighbor].map((row) => JSON.stringify(row)).join('\n') + '\n',
-  );
-  const dump = new CrossMediaDumpFiles(directory, directory);
-  const vnIds = ['v101', 'v102', 'v103'];
-  const titles = ['STEINS;GATE', 'CLANNAD', 'Fate/stay night'];
-  const tables: CrossMediaTables = {
-    async *rows(provider, table) {
-      if (provider === 'bangumi' && table === 'subject') yield* dump.rows(provider, table);
-      if (provider === 'vndb' && table === 'vn_titles')
-        yield* vnIds.map((id, index) => ({ id, lang: 'ja', official: 't', title: titles[index]!, latin: null }));
-      if (provider === 'vndb' && table === 'vn') yield* vnIds.map((id) => ({ id, olang: 'ja', alias: null }));
-      if (provider === 'vndb' && table === 'entry_meta')
-        yield* vnIds.map((id) => ({ id, revision: '1', lastmod: '2026-10-25 00:00:00+00' }));
-    },
-  };
-  return planCrossMediaSeed(tables);
+  return planBangumiSubjects(directory, [record, ...supportSubjects, neighbor]);
 }
 
 test(
@@ -70,7 +47,7 @@ test(
     const sent: BatchCommand[] = [];
     const identities = new Map<string, string>();
     const created: string[] = [];
-    const api = bangumiNamePort(sent, identities, created);
+    const api = bangumiSubjectPort(sent, identities, created);
     const run = (input: Awaited<ReturnType<typeof plan>>) =>
       seedCrossMedia(input, state, api, undefined, { providers: ['bangumi'], mediaDeadlineMs: 0 });
     try {

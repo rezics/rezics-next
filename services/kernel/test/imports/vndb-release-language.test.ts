@@ -139,7 +139,7 @@ test('production operator imports authored VNDB release original languages throu
     expect((await read(unknownId!)).subject.statements['schema:inLanguage'] ?? []).toEqual([]);
     expect((await read(unsupportedId!)).subject.statements['schema:inLanguage'] ?? []).toEqual([]);
     const again = await importVndbReleaseLanguage({
-      tables: await authoredCopy(directory),
+      tables: new CrossMediaDumpFiles(join(directory, 'bangumi'), directory),
       path,
       port: runtime.importTransport,
       bindings,

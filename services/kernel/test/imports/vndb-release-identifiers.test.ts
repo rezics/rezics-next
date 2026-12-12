@@ -116,7 +116,7 @@ test('A production COPY/operator import preserves a supported explicit release G
     expect(unknownView.subject.type).toBe('wd:Q20631656');
     expect(unknownView.subject.statements['schema:gtin'] ?? []).toEqual([]);
     const again = await importVndbReleaseIdentifiers({
-      tables: await authoredCopy(directory),
+      tables: new CrossMediaDumpFiles(join(directory, 'bangumi'), directory),
       path,
       port: runtime.importTransport,
       bindings,

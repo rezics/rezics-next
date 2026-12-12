@@ -129,7 +129,7 @@ test('release age candidate is independently adopted, current, cited, fenced and
     );
 
     const again = await importVndbReleaseFidelity({
-      tables: await authoredCopy(directory),
+      tables: new CrossMediaDumpFiles(join(directory, 'bangumi'), directory),
       path,
       port: runtime.importTransport,
       bindings,
