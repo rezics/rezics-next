@@ -195,14 +195,19 @@ function CollectionExportActions({
     }
   }
 
+  const buttonClass = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
   return (
     <div role="group" aria-label={m.library_collection_export_label({}, messageOptions)} className="max-w-sm space-y-2">
+      <p id={descriptionId} className="text-sm text-muted-foreground">
+        {m.library_collection_export_note({}, messageOptions)}
+      </p>
       <div className="flex flex-wrap gap-2">
         {attempts['item-list'] ? (
           <>
             <Button
               type="button"
               variant="outline"
+              className={buttonClass}
               disabled={pending}
               aria-describedby={descriptionId}
               onClick={() => void perform('download')}
@@ -212,6 +217,7 @@ function CollectionExportActions({
             <Button
               type="button"
               variant="outline"
+              className={buttonClass}
               disabled={pending}
               aria-describedby={descriptionId}
               onClick={() => void perform('copy')}
@@ -224,6 +230,7 @@ function CollectionExportActions({
           <Button
             type="button"
             variant="outline"
+            className={buttonClass}
             disabled={pending}
             aria-describedby={descriptionId}
             onClick={() => void perform('copy', 'markdown')}
@@ -232,14 +239,11 @@ function CollectionExportActions({
           </Button>
         ) : null}
         {pending || Object.keys(prepared.current).length ? (
-          <Button type="button" variant="outline" onClick={cancel}>
+          <Button type="button" variant="outline" className={buttonClass} onClick={cancel}>
             {m.library_collection_cancel({}, messageOptions)}
           </Button>
         ) : null}
       </div>
-      <p id={descriptionId} className="text-sm text-muted-foreground">
-        {m.library_collection_export_note({}, messageOptions)}
-      </p>
       <p role="status" aria-live="polite" aria-atomic="true" className="text-sm">
         {notice}
       </p>
