@@ -270,6 +270,40 @@ export const TypeListFull: Story = {
   render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}`} />,
 };
 
+export const SourceWindowReturn: Story = {
+  parameters: sourcePreviewDocs,
+  globals: { locale: 'zh-Hant' },
+  name: 'Preview/deferred: return through a guide and a list window to the original heading',
+  render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}`} />,
+  play: async ({ canvasElement }) => {
+    await staticHomeReady({ canvasElement });
+    const canvas = within(canvasElement);
+    const history = canvasElement.ownerDocument.defaultView!.history;
+    const { more } = mountedBooks(canvasElement);
+    const memberHref = `/${getLocale()}/zones/${zone}/subjects/${subject}`;
+    const nextMember = `${memberHref}?${new URLSearchParams({ via: booksWindowHref() })}`;
+    more.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(mountedBooks(canvasElement).member).toHaveAttribute('href', nextMember));
+    await followZoneMenu(canvasElement, 'Guide', async (link) => {
+      expect(link).toHaveAttribute('href', `/${getLocale()}/zones/${zone}/guide`);
+      link.focus();
+      await userEvent.keyboard('{Enter}');
+    });
+    await configuredPageReady({ canvasElement });
+
+    history.back();
+    await waitFor(() => expect(mountedBooks(canvasElement).member).toHaveAttribute('href', nextMember));
+    history.back();
+    await waitFor(() => {
+      const initial = mountedBooks(canvasElement);
+      expect(initial.member).toHaveAttribute('href', memberHref);
+      expect(within(initial.region).getByRole('heading', { level: 2 })).toHaveFocus();
+    });
+    expect(canvas.queryByRole('navigation', { name: m.rwzonespot_on_this_page() })).toBeNull();
+  },
+};
+
 export const HomeLocales: Story = {
   parameters: sourcePreviewDocs,
   name: 'Preview/deferred: source-backed home in every launch locale',
