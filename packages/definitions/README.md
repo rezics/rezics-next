@@ -80,6 +80,12 @@ in a saved Definitions filter. The same property, filter and inverse reader work
 The released `catalogue/*` scopes let a Zone include platforms, organizations, people, software
 and concepts. A topic glossary can narrow Concepts by scheme or broader concept.
 
+All bundled listing types accept [private Copies](../../docs/library-and-collections.md).
+The eleven types with tracking profiles retain their existing states, units and kinds. For
+anime releases, manga, series, music and software the shared `catalogue.copies` profile provides
+only physical and digital holdings. A Copy points to exactly the recorded Subject. Owning a series
+does not add its constituent volumes, and a work's release cannot inherit that work's holdings.
+
 The name REZICS confers no authority. The platform and its listings use ordinary Subjects. Only
 [Commerce](../../docs/commerce.md) supplies a native purchase action. An external store link
 remains external even when its label matches an internal service. A [Zone](../../docs/zones.md)
@@ -646,15 +652,10 @@ the report, only when actually asserted. Existing language, date, format and cre
 retain their actual scope, source precision and qualifiers; do not copy work facts
 onto releases. Source-record `schema:version` is never a cut/edition label.
 
-For first public release, this catalogue subject appears in its **work page's
-releases/editions view** and can be curated in Collections. AnimeRelease has **no
-library profile**; typed tracking stays on the anime work. The existing eleven
-profile contracts remain unchanged. There is no Book/game/movie fallback or runtime
-inference. A release-level profile is a later separately specified addition. Generic
-label/curation capability retains existing owner rules and invents no automatic
-state, session or holding. The capability manifest must explain inapplicable release
-typed-state cells explicitly while retaining catalogue, page, curated, mounted and
-TypeList coverage and the rest of the anime vertical.
+A publication appears in its work's releases/editions view and can be curated in Collections.
+An AnimeRelease accepts a personal Copy through `catalogue.copies`. Entry state and watching
+progress stay on the specific anime work, season or episode. A label, listing or curated
+membership alone never adds a Copy or starts a viewing session.
 
 Before subsequent release implementation, register the required native API/grain case:
 actual released type and labels in all eight locales, saved filters, Context defaults

@@ -6,7 +6,7 @@ import { bundledRelease } from '../src/bundled.ts';
 const releaseType = 'rezics:AnimeRelease';
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('anime publications use a distinct unprofiled CreativeWork grain and standard release relations', () => {
+test('anime publications use a distinct CreativeWork with only copy tracking and standard release relations', () => {
   const type = bundledRelease.types[releaseType]!;
   expect(type).toMatchObject({
     iri: 'https://rezics.com/vocab/AnimeRelease',
@@ -15,7 +15,11 @@ test('anime publications use a distinct unprofiled CreativeWork grain and standa
     schemaOrgType: 'https://schema.org/CreativeWork',
     coverRatio: '5:7',
   });
-  expect(type.library).toBeUndefined();
+  expect(type.library).toEqual({ profileId: 'catalogue.copies' });
+  const profile = bundledRelease.libraryProfiles![type.library!.profileId]!;
+  expect(profile.entryStateSet).toBeUndefined();
+  expect(profile.progress).toBeUndefined();
+  expect(profile.copies?.kinds.map((kind) => kind.id)).toEqual(['physical', 'digital']);
   for (const property of [
     'schema:exampleOfWork',
     'bf:hasPart',

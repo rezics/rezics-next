@@ -226,3 +226,14 @@ propertyDescriptions:
   schema:location: 'El lugar donde ocurre este evento; no identifica el evento ni una actuación concreta.'
   schema:startDate: 'El comienzo indicado del intervalo temporal del sujeto, conservando la precisión y el calendario de la fuente.'
   schema:endDate: 'El final indicado del intervalo temporal del sujeto, conservando la precisión y el calendario de la fuente.'
+libraryProfiles:
+  catalogue.copies:
+    copyKinds:
+      physical: 'Físico'
+      digital: 'Digital'
+    copyStatuses:
+      physical:
+        owned: 'En propiedad'
+        disposed: 'Desprendido'
+      digital:
+        owned: 'En propiedad'

@@ -230,3 +230,14 @@ typeDescriptions:
   schema:City: 'A city with a distinct name and identity in the geographic catalogue.'
   schema:Country: 'A named country represented as an administrative place.'
   schema:Event: 'A bounded occurrence with its own identity, distinct from its venue and participants.'
+libraryProfiles:
+  catalogue.copies:
+    copyKinds:
+      physical: 'Physical'
+      digital: 'Digital'
+    copyStatuses:
+      physical:
+        owned: 'Owned'
+        disposed: 'Disposed'
+      digital:
+        owned: 'Owned'

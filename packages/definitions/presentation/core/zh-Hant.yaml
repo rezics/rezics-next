@@ -227,3 +227,14 @@ typeDescriptions:
   schema:City: '在地理目錄中有獨立名稱和識別碼的城市。'
   schema:Country: '以行政區表示的具名國家。'
   schema:Event: '具有自身身分與時間範圍的事件，與地點及參與者分別識別。'
+libraryProfiles:
+  catalogue.copies:
+    copyKinds:
+      physical: '實體'
+      digital: '數位'
+    copyStatuses:
+      physical:
+        owned: '擁有'
+        disposed: '已處置'
+      digital:
+        owned: '擁有'

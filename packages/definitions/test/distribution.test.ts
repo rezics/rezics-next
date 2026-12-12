@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { validateFilter } from '@rezics/filter';
+import { copyOnlyTypes } from './support/library-profiles.ts';
 import { bundledRelease as release } from '../src/bundled.ts';
 import { checkStatementInput, checkSubjectInput } from '../src/validate.ts';
 
@@ -62,4 +63,24 @@ test('a listing may omit a purchase action, but its URL and market are unambiguo
       code: 'invalid_format',
     });
   }
+});
+
+test('every listed medium supports private copies without invented progress or a platform fallback', () => {
+  const copyOnly: string[] = [];
+  for (const [id, type] of Object.entries(release.types)) {
+    if (!type.properties.includes(property)) continue;
+    const profile = release.libraryProfiles![type.library!.profileId]!;
+    const digital = profile.copies?.kinds.find((kind) => kind.id === 'digital');
+    expect(
+      digital?.statuses.map((status) => status.id),
+      id,
+    ).toContain('owned');
+    if (profile.id === 'catalogue.copies') copyOnly.push(id);
+  }
+  expect(copyOnly.sort()).toEqual([...copyOnlyTypes].sort());
+  expect(release.libraryProfiles!['catalogue.copies']!.copies).toEqual(
+    release.libraryProfiles!['book.reading']!.copies,
+  );
+  expect(release.types['rezics:Platform']!.library).toBeUndefined();
+  expect(release.types['schema:MediaObject']!.library).toBeUndefined();
 });

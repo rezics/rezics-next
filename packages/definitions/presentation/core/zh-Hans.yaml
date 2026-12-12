@@ -226,3 +226,14 @@ propertyDescriptions:
   schema:location: '此活动发生的地点；它不代表活动本身或某一场演出。'
   schema:startDate: '来源所述对象时间范围的起点，保留来源的精度和历法。'
   schema:endDate: '来源所述对象时间范围的终点，保留来源的精度和历法。'
+libraryProfiles:
+  catalogue.copies:
+    copyKinds:
+      physical: '实体'
+      digital: '数字'
+    copyStatuses:
+      physical:
+        owned: '拥有'
+        disposed: '已处置'
+      digital:
+        owned: '拥有'

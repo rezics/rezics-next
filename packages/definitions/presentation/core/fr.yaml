@@ -226,3 +226,14 @@ propertyDescriptions:
   schema:location: 'Le lieu où se déroule cet événement ; il n’identifie ni l’événement ni une représentation particulière.'
   schema:startDate: 'Le début déclaré de la période du sujet, en conservant la précision et le calendrier de la source.'
   schema:endDate: 'La fin déclarée de la période du sujet, en conservant la précision et le calendrier de la source.'
+libraryProfiles:
+  catalogue.copies:
+    copyKinds:
+      physical: 'Physique'
+      digital: 'Numérique'
+    copyStatuses:
+      physical:
+        owned: 'Possédé'
+        disposed: 'Cédé'
+      digital:
+        owned: 'Possédé'

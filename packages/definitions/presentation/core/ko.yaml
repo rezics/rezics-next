@@ -227,3 +227,14 @@ typeDescriptions:
   schema:City: '지리 목록에서 고유한 이름과 식별 정보를 갖는 도시입니다.'
   schema:Country: '행정 구역으로 나타낸 이름 있는 국가입니다.'
   schema:Event: '고유한 정체성을 가진 시간 범위가 정해진 사건으로, 장소 및 참여자와 구별됩니다.'
+libraryProfiles:
+  catalogue.copies:
+    copyKinds:
+      physical: '실물'
+      digital: '디지털'
+    copyStatuses:
+      physical:
+        owned: '소장'
+        disposed: '처분함'
+      digital:
+        owned: '소장'

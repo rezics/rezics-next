@@ -56,6 +56,34 @@ classes:
       - storyArc
     annotations:
       cover_ratio: 5:7
+  DistributableWork:
+    abstract: true
+    is_a: CreativeWork
+    slots:
+      - distributedOn
+    annotations:
+      library:
+        id: catalogue.copies
+        copies:
+          kinds:
+            - id: physical
+              statuses: [{ id: owned }, { id: disposed }]
+            - id: digital
+              statuses: [{ id: owned }]
+  DistributableSoftware:
+    abstract: true
+    is_a: Thing
+    slots:
+      - distributedOn
+    annotations:
+      library:
+        id: catalogue.copies
+        copies:
+          kinds:
+            - id: physical
+              statuses: [{ id: owned }, { id: disposed }]
+            - id: digital
+              statuses: [{ id: owned }]
   StoryArc:
     is_a: CreativeWork
     class_uri: wd:Q2620972
@@ -76,7 +104,7 @@ classes:
       cover_ratio: 5:7
   CreativeWorkSeries:
     abstract: true
-    is_a: CreativeWork
+    is_a: DistributableWork
     class_uri: schema:CreativeWorkSeries
     description: A series of creative works.
     slots:

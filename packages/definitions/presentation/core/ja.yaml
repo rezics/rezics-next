@@ -227,3 +227,14 @@ typeDescriptions:
   schema:City: '地理カタログで固有の名称を持ち、個別に識別される都市です。'
   schema:Country: '行政区域として表す名称のある国です。'
   schema:Event: '独自の識別対象となる期間の定まった出来事です。場所や参加者とは別に記録します。'
+libraryProfiles:
+  catalogue.copies:
+    copyKinds:
+      physical: '物理'
+      digital: 'デジタル'
+    copyStatuses:
+      physical:
+        owned: '所持'
+        disposed: '手放した'
+      digital:
+        owned: '所持'

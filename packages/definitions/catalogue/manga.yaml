@@ -35,7 +35,6 @@ classes:
       facets: keywords genre datePublished author illustrator voiceActor publisher contributor character partOfSeries inLanguage distributedOn
       schema_org_type: https://schema.org/ComicSeries
     slots:
-      - distributedOn
       - abstract
       - author
       - illustrator
@@ -52,7 +51,7 @@ classes:
       - datePublished
       - inLanguage
   MangaVolume:
-    is_a: CreativeWork
+    is_a: DistributableWork
     class_uri: schema:PublicationVolume
     description: >-
       A published volume of a manga work, referable on its own (https://schema.org/PublicationVolume;
@@ -68,7 +67,6 @@ classes:
       facets: keywords genre datePublished author illustrator voiceActor publisher contributor character partOfSeries inLanguage distributedOn
       schema_org_type: https://schema.org/PublicationVolume
     slots:
-      - distributedOn
       - author
       - illustrator
       - publisher

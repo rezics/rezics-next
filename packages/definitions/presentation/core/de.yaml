@@ -226,3 +226,14 @@ propertyDescriptions:
   schema:location: 'Der Ort, an dem dieses Ereignis stattfindet; er ist weder das Ereignis noch eine einzelne Aufführung.'
   schema:startDate: 'Der angegebene Beginn des Zeitraums dieses Subjekts, mit der Genauigkeit und dem Kalender der Quelle.'
   schema:endDate: 'Das angegebene Ende des Zeitraums dieses Subjekts, mit der Genauigkeit und dem Kalender der Quelle.'
+libraryProfiles:
+  catalogue.copies:
+    copyKinds:
+      physical: 'Physisch'
+      digital: 'Digital'
+    copyStatuses:
+      physical:
+        owned: 'Im Besitz'
+        disposed: 'Abgegeben'
+      digital:
+        owned: 'Im Besitz'

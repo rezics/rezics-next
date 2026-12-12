@@ -113,6 +113,9 @@
         ]
       },
       "schemaOrgType": "https://schema.org/CreativeWork",
+      "library": {
+        "profileId": "catalogue.copies"
+      },
       "descriptions": {
         "de": "Eine eigenständig identifizierte Veröffentlichung oder Vertriebsversion von Anime-Inhalten. Getrennt von Werk, Folge, Wiedergabedatei und persönlichem Exemplar; Sprachen und Formate allein erzeugen keine weiteren Veröffentlichungen.",
         "en": "An independently identified publication or distributed version of anime content. Distinct from the work, episode, playback file or personal copy; languages and formats alone do not create separate releases.",
@@ -1951,6 +1954,9 @@
         ]
       },
       "schemaOrgType": "https://schema.org/PublicationVolume",
+      "library": {
+        "profileId": "catalogue.copies"
+      },
       "descriptions": {
         "de": "Ein eigenständig benennbarer veröffentlichter Band eines Manga-Werks; Reihe verknüpfen und Bandnummer als Position angeben.",
         "en": "An independently referable published volume of a manga work; link its series and record its ordinal with position.",
@@ -2046,6 +2052,9 @@
         ]
       },
       "schemaOrgType": "https://schema.org/ComicSeries",
+      "library": {
+        "profileId": "catalogue.copies"
+      },
       "descriptions": {
         "de": "Ein Manga- oder Comicserienwerk unabhängig von seinen veröffentlichten Bänden; nicht auf japanische Herkunft beschränkt.",
         "en": "A manga or comic-series work independent of its published volumes; not restricted to works of Japanese origin.",
@@ -2326,6 +2335,9 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/BookSeries",
+      "library": {
+        "profileId": "catalogue.copies"
+      },
       "descriptions": {
         "de": "Eine Buchreihe; jedes Mitglied verweist mit der Serienzugehörigkeit auf sie und kann seine Position angeben.",
         "en": "A series of books; each member links to the series with part of the series, optionally recording its position.",
@@ -2397,6 +2409,9 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/CreativeWorkSeries",
+      "library": {
+        "profileId": "catalogue.copies"
+      },
       "descriptions": {
         "de": "Eine benannte Werkreihe, auch mit Sachwerken oder verschiedenen Medien; eine persönlich kuratierte Liste ist dagegen eine Collection.",
         "en": "A named series of creative works, including nonfiction or mixed media; a curated personal list is a Collection instead.",
@@ -2448,6 +2463,9 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/SoftwareApplication",
+      "library": {
+        "profileId": "catalogue.copies"
+      },
       "descriptions": {
         "de": "Eine identifizierbare Anwendung, etwa ein Leseprogramm; Spiele und ihre Veröffentlichungen haben eigene Typen.",
         "en": "An identified software application, such as a reading tool; game works and their releases have separate Types.",
@@ -2494,7 +2512,10 @@
         "imageAspect": "portrait",
         "keyFacts": []
       },
-      "schemaOrgType": "https://schema.org/Thing"
+      "schemaOrgType": "https://schema.org/Thing",
+      "library": {
+        "profileId": "catalogue.copies"
+      }
     },
     "wd:Q689445": {
       "iri": "http://www.wikidata.org/entity/Q689445",
@@ -2673,6 +2694,9 @@
         ]
       },
       "schemaOrgType": "https://schema.org/MusicAlbum",
+      "library": {
+        "profileId": "catalogue.copies"
+      },
       "descriptions": {
         "de": "Ein Musikalbum als Werk mit zusammengehörigen Titeln, unabhängig von einem bestimmten Exemplar oder einer vertriebenen Ausgabe.",
         "en": "A music album work grouping tracks, independent of a particular physical copy or distributed edition.",
@@ -2753,6 +2777,9 @@
         ]
       },
       "schemaOrgType": "https://schema.org/MusicRecording",
+      "library": {
+        "profileId": "catalogue.copies"
+      },
       "descriptions": {
         "de": "Eine identifizierte aufgenommene Darbietung eines Musikwerks, etwa ein Song-Take. Getrennt von Albumgruppierung, veröffentlichter Ausgabe, Wiedergabedatei und persönlichem Exemplar.",
         "en": "An identified recorded performance of a musical work, such as one song take. Distinct from the album grouping, a published edition, a playback file or a personal copy.",
@@ -2839,6 +2866,9 @@
         ]
       },
       "schemaOrgType": "https://schema.org/MusicRelease",
+      "library": {
+        "profileId": "catalogue.copies"
+      },
       "descriptions": {
         "de": "Eine bestimmte veröffentlichte Ausgabe eines Musikalbums mit Katalognummer, Format, Datum und geordneten Aufnahmen. Getrennt vom Albumwerk, persönlichem Exemplar, Wiedergabedatei und einzelner Aufnahme.",
         "en": "A specific published edition of a music album, with its catalogue number, format, date and ordered recordings. Distinct from the album work, a personal copy, a playback file or a recording.",
@@ -14682,6 +14712,82 @@
               "ko": "미지정",
               "zh-Hans": "未指定",
               "zh-Hant": "未指定"
+            }
+          }
+        ]
+      }
+    },
+    "catalogue.copies": {
+      "id": "catalogue.copies",
+      "copies": {
+        "kinds": [
+          {
+            "id": "physical",
+            "statuses": [
+              {
+                "id": "owned",
+                "labels": {
+                  "en": "Owned",
+                  "de": "Im Besitz",
+                  "es": "En propiedad",
+                  "fr": "Possédé",
+                  "ja": "所持",
+                  "ko": "소장",
+                  "zh-Hans": "拥有",
+                  "zh-Hant": "擁有"
+                }
+              },
+              {
+                "id": "disposed",
+                "labels": {
+                  "en": "Disposed",
+                  "de": "Abgegeben",
+                  "es": "Desprendido",
+                  "fr": "Cédé",
+                  "ja": "手放した",
+                  "ko": "처분함",
+                  "zh-Hans": "已处置",
+                  "zh-Hant": "已處置"
+                }
+              }
+            ],
+            "labels": {
+              "en": "Physical",
+              "de": "Physisch",
+              "es": "Físico",
+              "fr": "Physique",
+              "ja": "物理",
+              "ko": "실물",
+              "zh-Hans": "实体",
+              "zh-Hant": "實體"
+            }
+          },
+          {
+            "id": "digital",
+            "statuses": [
+              {
+                "id": "owned",
+                "labels": {
+                  "en": "Owned",
+                  "de": "Im Besitz",
+                  "es": "En propiedad",
+                  "fr": "Possédé",
+                  "ja": "所持",
+                  "ko": "소장",
+                  "zh-Hans": "拥有",
+                  "zh-Hant": "擁有"
+                }
+              }
+            ],
+            "labels": {
+              "en": "Digital",
+              "de": "Digital",
+              "es": "Digital",
+              "fr": "Numérique",
+              "ja": "デジタル",
+              "ko": "디지털",
+              "zh-Hans": "数字",
+              "zh-Hant": "數位"
             }
           }
         ]

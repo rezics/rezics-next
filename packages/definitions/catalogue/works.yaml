@@ -15,7 +15,7 @@ imports:
 classes:
   LaunchWork:
     abstract: true
-    is_a: CreativeWork
+    is_a: DistributableWork
     slots:
       - representativeEdition
       - datePublished
@@ -27,7 +27,6 @@ classes:
     exact_mappings:
       - wd:Q482994
     slots:
-      - distributedOn
       - bangumiSubjectId
     annotations:
       list_presentation:
@@ -37,7 +36,7 @@ classes:
       cover_ratio: 5:7
       schema_org_type: https://schema.org/MusicAlbum
   MusicRelease:
-    is_a: CreativeWork
+    is_a: DistributableWork
     class_uri: schema:MusicRelease
     description: >-
       A specific published edition of a music album, with its catalogue number, format, date, label
@@ -47,7 +46,6 @@ classes:
     exact_mappings:
       - wd:Q108041547
     slots:
-      - distributedOn
       - alternateName
       - abstract
       - datePublished
@@ -68,7 +66,7 @@ classes:
       cover_ratio: 5:7
       schema_org_type: https://schema.org/MusicRelease
   MusicRecording:
-    is_a: CreativeWork
+    is_a: DistributableWork
     class_uri: schema:MusicRecording
     description: >-
       An identified recorded performance of a musical work, such as one song take. Distinct from the
@@ -76,7 +74,6 @@ classes:
     exact_mappings:
       - wd:Q5057302
     slots:
-      - distributedOn
       - alternateName
       - datePublished
       - duration

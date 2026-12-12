@@ -121,7 +121,7 @@ source provenance, distinct from editorial acceptance. Relation pages that retur
 loaded page only; they never imply a complete tracklist or episode list.
 
 Type3 maps to MusicAlbum with no work/release/track split. The ordinary album contents reader consumes only admitted canonical containment streams; it does not publish tracks or recordings. MusicAlbum, MusicRelease and MusicRecording
-have no Library profile, so Library states, copies and progress stay unpublished. An album overview offers admitted inverse `schema:releaseOf` editions as destinations. Decision: the edition page
+support private physical and digital Copies on the selected identity. Listening progress and entry states remain unavailable. An album overview offers admitted inverse `schema:releaseOf` editions as destinations. Decision: the edition page
 defaults to the admitted `schema:track` window; listing-occurrence Concepts distinguish repeated recording slots and
 medium identity stays unpublished. An ordinary Subject Recording destination
 is available when its distinct type and fields are admitted by that subject's pinned immutable definition release. Type6 maps pinned movie platforms to
@@ -447,7 +447,7 @@ The ordinary Subject Recording overview reads only the current disclosed identit
 performer, composition and release associations admitted by that subject's pinned immutable definition release.
 Recording, musical work, album and release remain distinct identities. Each association preserves its declared
 direction, role/time qualifiers and exact target; unsupported vocabulary keeps the existing Facts and correction path.
-A Recording has no Library profile until Commerce publishes one.
+A Recording supports a private Copy, including its platform, independently of a Copy of an album or release.
 
 Decision: A Recording overview preserves each property's declared direction and exact target identity, and carries its
 exact statement focus in the current Subject address with at most one validated nested `via` return intent.

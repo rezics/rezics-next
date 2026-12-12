@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:ed3ed5c82a247ffe718f49cdfa536cc47729766929169d521b72ad42cdf0e5cc",
+  "digest": "sha256:901393a09a65b639be0531295e36f51004b07145a3a96f8bd372ada346dcc4be",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -586,7 +586,8 @@
           "ko": "논픽션이나 여러 매체를 아우를 수 있는 이름 있는 작품 시리즈입니다. 개인이 고른 목록은 컬렉션으로 다룹니다."
         },
         "schemaOrgType": "https://schema.org/CreativeWorkSeries",
-        "listPresentation": { "keyFacts": [], "imageAspect": "portrait" }
+        "listPresentation": { "keyFacts": [], "imageAspect": "portrait" },
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:Movie": {
         "iri": "http://schema.org/Movie",
@@ -1402,7 +1403,8 @@
           "ko": "책 시리즈입니다. 각 구성원이 시리즈 소속 관계로 연결하며 필요하면 순번을 기록합니다.",
           "zh-Hans": "一组书籍组成的丛书，各成员用所属系列关系连接，并可记录位置。",
           "zh-Hant": "由多本書組成的叢書，各成員以所屬系列關係連結，並可記錄位置。"
-        }
+        },
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:MusicAlbum": {
         "iri": "http://schema.org/MusicAlbum",
@@ -1471,7 +1473,8 @@
           "ko": "여러 곡을 묶은 음악 앨범 작품입니다. 특정 소장본이나 유통 판본과는 독립적입니다.",
           "zh-Hans": "汇集曲目的音乐专辑作品，独立于某一实体副本或发行版本。",
           "zh-Hant": "彙集曲目的音樂專輯作品，獨立於特定實體副本或發行版本。"
-        }
+        },
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:ComicSeries": {
         "iri": "http://schema.org/ComicSeries",
@@ -1556,7 +1559,8 @@
         "listPresentation": {
           "keyFacts": ["schema:author", "schema:datePublished", "schema:genre"],
           "imageAspect": "portrait"
-        }
+        },
+        "library": { "profileId": "catalogue.copies" }
       },
       "skos:ConceptScheme": {
         "iri": "http://www.w3.org/2004/02/skos/core#ConceptScheme",
@@ -1682,7 +1686,8 @@
           "zh-Hant": "具有獨立識別身分的動畫出版或發行版本，與作品本身分開。也與單集、播放檔案及個人副本區別，不因語言或格式不同就自動建立多個發行版。"
         },
         "schemaOrgType": "https://schema.org/CreativeWork",
-        "listPresentation": { "keyFacts": ["schema:datePublished", "schema:director"], "imageAspect": "portrait" }
+        "listPresentation": { "keyFacts": ["schema:datePublished", "schema:director"], "imageAspect": "portrait" },
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:Organization": {
         "iri": "http://schema.org/Organization",
@@ -1807,7 +1812,8 @@
           "ko": "독립적으로 참조할 수 있는 만화의 출판 권입니다. 소속 시리즈를 연결하고 위치로 권 번호를 기록합니다.",
           "zh-Hans": "可独立引用的漫画出版卷，通过所属系列关联作品，以位置记录卷号。",
           "zh-Hant": "可獨立參照的漫畫出版卷，透過所屬系列連結作品，以位置記錄卷號。"
-        }
+        },
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:SoftwareApplication": {
         "iri": "http://schema.org/SoftwareApplication",
@@ -1848,7 +1854,8 @@
           "ko": "독서 도구처럼 개별적으로 식별되는 응용 프로그램입니다. 게임 작품과 출시판에는 별도 유형이 있습니다.",
           "zh-Hans": "可独立识别的软件应用，如阅读工具；游戏作品及其发行版使用各自的类型。",
           "zh-Hant": "可獨立識別的軟體應用程式，例如閱讀工具；遊戲作品與其發行版各有專用類型。"
-        }
+        },
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:MediaObject": {
         "iri": "http://schema.org/MediaObject",
@@ -2022,7 +2029,8 @@
           "ko": "음악 작품의 식별된 녹음, 예를 들어 한 곡의 테이크입니다. 앨범 묶음, 발행판, 재생 파일, 개인 소장본과는 별개입니다.",
           "zh-Hans": "可识别的音乐作品录音，例如某一首歌的一次录制。与专辑汇总、发行版本、播放文件和个人藏本分开。",
           "zh-Hant": "可識別的音樂作品錄音，例如某一首歌的一次錄製。與專輯彙總、發行版本、播放檔和個人藏本分開。"
-        }
+        },
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:MusicRelease": {
         "iri": "http://schema.org/MusicRelease",
@@ -2097,7 +2105,8 @@
           "ko": "카탈로그 번호, 형식, 날짜와 정렬된 녹음을 가진 음악 앨범의 특정 발행판입니다. 앨범 작품, 개인 소장본, 재생 파일, 개별 녹음과는 별개입니다.",
           "zh-Hans": "带有目录号、载体、日期和有序录音的音乐专辑具体发行版。与专辑作品、个人藏本、播放文件和单条录音分开。",
           "zh-Hant": "帶有目錄號、載體、日期與有序錄音的音樂專輯具體發行版。與專輯作品、個人藏本、播放檔與單條錄音分開。"
-        }
+        },
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:Quotation": {
         "iri": "http://schema.org/Quotation",
@@ -2385,7 +2394,8 @@
         "facets": ["rezics:distributedOn"],
         "coverRatio": "5:7",
         "listPresentation": { "imageAspect": "portrait", "keyFacts": [] },
-        "schemaOrgType": "https://schema.org/Thing"
+        "schemaOrgType": "https://schema.org/Thing",
+        "library": { "profileId": "catalogue.copies" }
       },
       "schema:City": {
         "iri": "http://schema.org/City",
@@ -12572,6 +12582,82 @@
           ]
         },
         "importSources": []
+      },
+      "catalogue.copies": {
+        "id": "catalogue.copies",
+        "copies": {
+          "kinds": [
+            {
+              "id": "physical",
+              "statuses": [
+                {
+                  "id": "owned",
+                  "labels": {
+                    "en": "Owned",
+                    "de": "Im Besitz",
+                    "es": "En propiedad",
+                    "fr": "Possédé",
+                    "ja": "所持",
+                    "ko": "소장",
+                    "zh-Hans": "拥有",
+                    "zh-Hant": "擁有"
+                  }
+                },
+                {
+                  "id": "disposed",
+                  "labels": {
+                    "en": "Disposed",
+                    "de": "Abgegeben",
+                    "es": "Desprendido",
+                    "fr": "Cédé",
+                    "ja": "手放した",
+                    "ko": "처분함",
+                    "zh-Hans": "已处置",
+                    "zh-Hant": "已處置"
+                  }
+                }
+              ],
+              "labels": {
+                "en": "Physical",
+                "de": "Physisch",
+                "es": "Físico",
+                "fr": "Physique",
+                "ja": "物理",
+                "ko": "실물",
+                "zh-Hans": "实体",
+                "zh-Hant": "實體"
+              }
+            },
+            {
+              "id": "digital",
+              "statuses": [
+                {
+                  "id": "owned",
+                  "labels": {
+                    "en": "Owned",
+                    "de": "Im Besitz",
+                    "es": "En propiedad",
+                    "fr": "Possédé",
+                    "ja": "所持",
+                    "ko": "소장",
+                    "zh-Hans": "拥有",
+                    "zh-Hant": "擁有"
+                  }
+                }
+              ],
+              "labels": {
+                "en": "Digital",
+                "de": "Digital",
+                "es": "Digital",
+                "fr": "Numérique",
+                "ja": "デジタル",
+                "ko": "디지털",
+                "zh-Hans": "数字",
+                "zh-Hant": "數位"
+              }
+            }
+          ]
+        }
       }
     }
   },
