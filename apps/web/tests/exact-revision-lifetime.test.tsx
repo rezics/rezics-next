@@ -3,7 +3,6 @@ import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
-import { boardRequestHref, boardRowAnchor } from '../src/threads/board-navigation';
 import type { ExactRevisionState } from '../src/threads/exact-revision';
 import type {
   HistoricalActualReader,
@@ -154,7 +153,6 @@ const { createMemoryHistory, createRootRouteWithContext, createRouter, Outlet, R
 const { createRoot } = await import('react-dom/client');
 const { Route } = await import('../src/routes/posts/$id.revisions.$revisionId');
 const { AcceptedAnswerCard } = await import('../src/threads/accepted-answer-card');
-const { recordAcceptedAnswerBoardReturn } = await import('../src/threads/accepted-answer-board-return');
 const { ExactRevisionCaller } = await import('../src/threads/exact-revision-caller');
 const { m } = await import('../src/paraglide/messages.js');
 
@@ -171,7 +169,6 @@ async function mount({
   revisionId = selected.revisionId,
   strict = true,
   search = '',
-  startingState,
 }: {
   session?: Session | null;
   credentialMode?: Mode;
@@ -179,7 +176,6 @@ async function mount({
   revisionId?: string;
   strict?: boolean;
   search?: string;
-  startingState?: (client: InstanceType<typeof QueryClient>) => Record<string, unknown>;
 } = {}) {
   reads.length = 0;
   editionReads.length = 0;
@@ -198,7 +194,6 @@ async function mount({
     getParentRoute: () => parent,
   } as never);
   const history = createMemoryHistory({ initialEntries: [`/posts/${postId}/revisions/${revisionId}${search}`] });
-  if (startingState) history.replace(history.location.href, startingState(client) as never);
   const router = createRouter({
     routeTree: parent.addChildren([Route]),
     context: { queryClient: client, credentialMode },
@@ -295,78 +290,31 @@ afterAll(async () => {
   mock.restore();
 });
 
-test('an accepted answer returns through its exact revision to the original Board window only for a matching Board', async () => {
-  const subjectReturn = `/en/subjects/${id(40)}/work/reviews?realm=${id(41)}&cursor=subject%2F%2Bopaque&node=reviews#subject-community-reviews`;
-  const boardWindow = (boardId: string, locale = 'en') =>
-    `${boardRequestHref(locale, boardId, { sort: 'new', cursor: 'next/+?=&', questionStatus: 'answered', returnTo: subjectReturn })}#${boardRowAnchor(selected.threadId, { section: 'ordinary', index: 1 })}`;
-  const origin = boardWindow(selected.boardId);
+test('an accepted answer links to its immutable revision and only a disclosed result can link back to its post', async () => {
   const card = window.document.createElement('div');
   card.innerHTML = renderToStaticMarkup(
-    <AcceptedAnswerCard
-      answer={{ postId: selected.id, revisionId: selected.revisionId, excerpt: null }}
-      locale="en"
-      boardReturn={origin}
-    />,
+    <AcceptedAnswerCard answer={{ postId: selected.id, revisionId: selected.revisionId, excerpt: null }} locale="en" />,
   );
-  const link = new URL(card.querySelector('a')!.href);
-  expect(link.pathname).toBe(`/en/posts/${selected.id}/revisions/${selected.revisionId}`);
-  expect(link.searchParams.get('boardReturn')).toBe(origin);
+  expect(card.querySelector('a')?.getAttribute('href')).toBe(`/en/posts/${selected.id}/revisions/${selected.revisionId}`);
 
-  const response = { ...recordedReady, thread: { ...recordedReady.thread, boardId: selected.boardId } };
-  const standalone = threadLocation('en', response.thread, undefined, selected.id);
-  for (const [search, href] of [
-    [link.search, threadLocation('en', response.thread, undefined, selected.id, undefined, origin)],
-    [`?boardReturn=${encodeURIComponent(boardWindow(id(130)))}`, standalone],
-    [`?boardReturn=${encodeURIComponent(boardWindow(selected.boardId, 'ja'))}`, standalone],
-  ] as const) {
-    const visit = await mount({ search });
-    try {
-      expect(reads[0]!.data).toMatchObject({ postId: selected.id, revisionId: selected.revisionId });
-      expect(visit.host.querySelector('a[href*="/threads/"]')).toBeNull();
-      await visit.settle(0, response);
-      expect(visit.host.querySelector('a[href*="/threads/"]')?.getAttribute('href')).toBe(href);
-    } finally {
-      await visit.dispose();
-    }
+  const visit = await mount();
+  try {
+    expect(visit.host.querySelector('a[href*="/threads/"]')).toBeNull();
+    await visit.settle(0, recordedReady);
+    const href = threadLocation('en', recordedReady.thread, undefined, selected.id);
+    expect(visit.host.querySelector('a[href*="/threads/"]')?.getAttribute('href')).toBe(href);
+  } finally {
+    await visit.dispose();
   }
-});
 
-test('an unavailable answer only returns with both a same-entry receipt and a native Board admission', async () => {
-  const origin = `${boardRequestHref('en', selected.boardId, { sort: 'hot', cursor: 'answered/+next=', questionStatus: 'answered' })}#${boardRowAnchor(selected.threadId, { section: 'ordinary', index: 0 })}`;
-  const identity = { postId: selected.id, revisionId: selected.revisionId };
-  for (const choice of ['trusted', 'denied', 'copied'] as const) {
-    const visit = await mount({
-      search: `?boardReturn=${encodeURIComponent(origin)}`,
-      startingState: (client) => ({
-        acceptedAnswerOrigin:
-          choice === 'copied'
-            ? crypto.randomUUID()
-            : recordAcceptedAnswerBoardReturn(client, identity, {
-                href: origin,
-                threadId: selected.threadId,
-                boardId: selected.boardId,
-                locale: 'en',
-                viewerId: null,
-              }),
-      }),
-    });
-    try {
-      expect((reads[0]!.data as { recoveryBoardId?: string }).recoveryBoardId).toBe(
-        choice === 'copied' ? undefined : selected.boardId,
-      );
-      await visit.settle(0, {
-        state: 'unavailable',
-        status: 404,
-        ...(choice === 'denied' ? {} : { recoveryBoardId: selected.boardId }),
-      });
-      expect(visit.host.textContent).toContain(m.exact_revision_unavailable());
-      expect(visit.host.querySelector('a[href*="/audiences/"]')?.getAttribute('href')).toBe(
-        choice === 'trusted' ? origin : undefined,
-      );
-      visit.hiddenNow();
-    } finally {
-      await visit.dispose();
-    }
+  const copied = await mount({ search: `?historyReturn=${crypto.randomUUID()}` });
+  try {
+    await copied.settle(0, { state: 'unavailable', status: 404 });
+    expect(copied.host.textContent).toContain(m.exact_revision_unavailable());
+    expect(copied.host.querySelector('a[href*="/realms/"], a[href*="/discussions"]')).toBeNull();
+    copied.hiddenNow();
+  } finally {
+    await copied.dispose();
   }
 });
 
