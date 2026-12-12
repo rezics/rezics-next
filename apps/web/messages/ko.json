@@ -14900,6 +14900,7 @@
   "wikicontext_choose": "아래에서 필드를 선택해 Global과 이 Context의 값을 비교하세요.",
   "wikicontext_return_realm": "이 Realm의 항목으로 돌아가기",
   "wikicontext_whole_field": "필드 전체의 상태",
+  "wikicontextnav_return": "컨텍스트 목록으로 돌아가기",
   "wikiqueue_back": "제안 목록으로 돌아가기",
   "wikiqueue_compare_only": "이 제안에 대해 내릴 수 있는 결정이 없습니다.",
   "wikiqueue_jump": "이 페이지의 제안으로 이동",

@@ -14900,6 +14900,7 @@
   "wikicontext_choose": "在下方选择字段，比较 Global 和此 Context 的值。",
   "wikicontext_return_realm": "返回此 Realm 中的条目",
   "wikicontext_whole_field": "整个字段的状态",
+  "wikicontextnav_return": "返回语境列表",
   "wikiqueue_back": "返回建议列表",
   "wikiqueue_compare_only": "当前无法对这些建议作出决定。",
   "wikiqueue_jump": "跳转到本页的建议",

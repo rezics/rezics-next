@@ -14900,6 +14900,7 @@
   "wikicontext_choose": "下の項目を選択すると、Global とこの Context の値を比較できます。",
   "wikicontext_return_realm": "この Realm の公開項目に戻る",
   "wikicontext_whole_field": "フィールド全体の状態",
+  "wikicontextnav_return": "コンテキスト一覧に戻る",
   "wikiqueue_back": "候補一覧に戻る",
   "wikiqueue_compare_only": "これらの候補については判断を記録できません。",
   "wikiqueue_jump": "このページの候補に移動",
