@@ -29,7 +29,7 @@ export type ZoneVisit = {
 export type ZonePageSearch = { cursor?: string; selection?: string; focus?: string };
 
 const nodeId = /^[A-Za-z0-9_-]{1,64}$/;
-function validFocus(value: unknown): value is string {
+export function validZoneFocus(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   const [node, subject, row, ...extra] = value.split('.');
   return (
@@ -118,7 +118,7 @@ export function zonePageSearch(search: Record<string, unknown>): ZonePageSearch 
   return {
     ...(validZoneCursor(search.cursor) ? { cursor: search.cursor } : {}),
     ...(typeof search.selection === 'string' ? { selection: search.selection } : {}),
-    ...(validFocus(search.focus) ? { focus: search.focus } : {}),
+    ...(validZoneFocus(search.focus) ? { focus: search.focus } : {}),
   };
 }
 
