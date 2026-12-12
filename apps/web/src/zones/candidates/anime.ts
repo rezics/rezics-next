@@ -2,14 +2,19 @@ import type { CompositionDocument, ZoneConfiguration } from '@rezics/composition
 import animeStarter from '../../../../../packages/definitions/presentation/anime/zone.json';
 import type { ZonePageResponse } from '../appearance';
 import {
+  animeBrowseDocument,
   animeCandidateSubjectIds,
   animeDiscoveryCatalogue,
   animeDiscoveryHome,
   animeDiscoveryRows,
   animeDiscoveryWorks,
+  animePair,
+  animePairRoute,
+  animeShortFilms,
+  animeShortRoute,
   type AnimeDiscoveryWork,
 } from './anime-discovery';
-import { animeSeasonDocument, animeSeasonRows } from './anime-seasons';
+import { animeSeasonDocument, animeSeasonRoutes, animeSeasonRows } from './anime-seasons';
 
 export { animeCandidateSubjectIds } from './anime-discovery';
 
@@ -42,13 +47,18 @@ const navigation = [
   { route: 'series' },
   { route: 'releases' },
 ];
-const previewCopy =
-  'Anime candidate — gated development preview; these fictional rows are admitted only for this Storybook fixture while source opening is deferred. No official Anime site or live public release catalogue is adopted.';
+const discoveryNavigation = [
+  ...navigation,
+  ...animeSeasonRoutes.map((route) => ({ route })),
+  { route: animeShortRoute },
+  { route: animePairRoute },
+];
 
 const release = {
   id: animeCandidateSubjectIds.release,
   type: 'rezics:AnimeRelease',
   labels: { en: 'The Lantern on Sora Bay — home-video release' },
+  description: 'The two-disc edition pairs the film with a location sketchbook and a recording of the harbour score.',
 } as const;
 
 export type AnimeCandidateSubject = AnimeDiscoveryWork | typeof release;
@@ -69,15 +79,14 @@ const homeDocument: CompositionDocument = {
         id: 'page',
         gap: 'md',
         children: [
-          { type: 'Heading', props: { id: 'title', text: 'Anime', level: 2 } },
+          { type: 'Heading', props: { id: 'title', text: 'Anime', level: 1 } },
           {
             type: 'Text',
             props: {
               id: 'intro',
-              text: 'A starting page for anime films and television series. Seasons and episodes are parts of those works.',
+              text: 'Films and television series by title.',
             },
           },
-          { type: 'Text', props: { id: 'preview', text: previewCopy } },
           {
             type: 'TypeList',
             props: {
@@ -115,16 +124,15 @@ const releasesDocument: CompositionDocument = {
         children: [
           {
             type: 'Heading',
-            props: { id: 'title', text: 'Anime releases', level: 2 },
+            props: { id: 'title', text: 'Home video', level: 1 },
           },
           {
             type: 'Text',
             props: {
               id: 'intro',
-              text: 'Independently identified anime publications and distributed versions. Tracking stays on the anime work.',
+              text: 'The Lantern on Sora Bay comes to disc with a location sketchbook and the original score.',
             },
           },
-          { type: 'Text', props: { id: 'preview', text: previewCopy } },
           {
             type: 'TypeList',
             props: {
@@ -169,8 +177,7 @@ const mediaGuides = new Map(
 function routeDocument(id: string, route: string): CompositionDocument | undefined {
   if (id === animeCandidateIds.admittedPreview) {
     if (route === '') return animeDiscoveryHome(id);
-    const season = animeSeasonDocument(id, route);
-    if (season) return season;
+    return animeSeasonDocument(id, route) ?? animeBrowseDocument(id, route) ?? documents.get(route);
   }
   if (id === animeCandidateIds.platformClosed || id === animeCandidateIds.semanticUnavailable) {
     const guide = mediaGuides.get(route);
@@ -186,7 +193,7 @@ export const animeCandidateZone = (id: string): ZonePageResponse['zone'] => ({
   primaryLanguage: 'en',
   visibility: 'unlisted',
   appearance: {},
-  navigation,
+  navigation: id === animeCandidateIds.admittedPreview ? discoveryNavigation : navigation,
 });
 
 export function animeCandidatePage(
@@ -211,6 +218,8 @@ export function animeCandidateRows(zoneId: string, route: string, node?: string)
   if (zoneId === animeCandidateIds.readyEmpty) return [];
   if (zoneId === animeCandidateIds.admittedPreview) {
     if (route === '' && node !== undefined) return animeDiscoveryRows(node);
+    if (route === animeShortRoute) return animeShortFilms;
+    if (route === animePairRoute) return animePair;
     const seasonal = animeSeasonRows(route);
     if (seasonal) return seasonal;
   }
