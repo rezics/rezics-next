@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
+import type { MouseEvent } from 'react';
 import {
   AppWindow,
   BookOpen,
@@ -44,6 +45,14 @@ type Destination = { title: string; href: string; icon: LucideIcon; all?: { labe
 
 function Group({ heading, items }: { heading: string; items: Destination[] }) {
   const navigate = useNavigate();
+  const open = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)
+      return;
+    const href = event.currentTarget.getAttribute('href');
+    if (!href) return;
+    event.preventDefault();
+    void navigate(href.includes('#search') ? { href, resetScroll: false, hashScrollIntoView: false } : { href });
+  };
   return (
     <section className="min-w-0">
       <h2 className="mb-2 text-xl font-semibold tracking-tight">{heading}</h2>
@@ -52,20 +61,7 @@ function Group({ heading, items }: { heading: string; items: Destination[] }) {
           <li key={href} className="flex flex-wrap items-center justify-between gap-x-3">
             <a
               href={href}
-              onClick={(event) => {
-                if (
-                  !href.includes('#search') ||
-                  event.defaultPrevented ||
-                  event.button ||
-                  event.metaKey ||
-                  event.ctrlKey ||
-                  event.altKey ||
-                  event.shiftKey
-                )
-                  return;
-                event.preventDefault();
-                void navigate({ href, resetScroll: false, hashScrollIntoView: false });
-              }}
+              onClick={open}
               className="inline-flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 font-medium wrap-anywhere underline-offset-4 hover:underline"
             >
               <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
@@ -74,6 +70,7 @@ function Group({ heading, items }: { heading: string; items: Destination[] }) {
             {all && (
               <a
                 href={all.href}
+                onClick={open}
                 className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
                 {all.label}

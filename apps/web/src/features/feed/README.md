@@ -141,7 +141,7 @@ detail. Its Storybook entry is `Feeds/Items/Reaction Bar` with the existing `pat
 feed supplies it in `ContentItem.actions`. Direct contribution votes reuse the same `ThreadReactions` controls.
 
 The bar uses 32 px pills, 16 px icons, and 12 px gaps. Upvote, score, and downvote share one pill. The comments
-pill shows a bubble and the available numeric count. Save uses the same bookmark icon for posts and works.
+pill shows a bubble and the available numeric count. Save uses the bookmark icon. The book icon opens Library controls for a work.
 Vote, comments and Save extend their hit areas for coarse pointers. Library, watch, moderation and the composer
 retain their own controls and destinations.
 
@@ -189,9 +189,9 @@ published feed window. Watch, Favorite, votes and follows also require their own
 Place More at the top trailing edge of each feed card, including books. Put Share beside Copy link there
 when sharing is admitted. Keep Watch and Report in the menu when available. Place Save in the bottom bar.
 For a thread or reply, both the bookmark and More open the same collection picker. A reader chooses
-Favorites or a private collection and confirms before a change is sent. Guests sign in and return to the
+Favorites or one of their curated Collections and confirms the private link before writing. Guests sign in and return to the
 selected discussion or post. Read membership only on demand, and retire the picker when the card or reader
-changes. For works, the Library bookmark opens the Subject Library slot. Keep reading actions on the book page.
+changes. For works, More includes Save, and the book icon opens the Subject Library slot. Keep reading actions on the book page.
 Show only implemented actions in More. Signing in cannot enable Hide or Mute author, so neither belongs in
 the anonymous or signed-in menu. Conversation notification preferences are independent of account moderation.
 A review shows the question and cited units. The current question scale may differ from the historical one.

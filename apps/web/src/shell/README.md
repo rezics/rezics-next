@@ -20,7 +20,7 @@ remains available. Review current shell navigation in [App Shell](https://storyb
 ## Global sidebar
 
 The desktop rail, script-free fallback and phone drawer start with Home and a signed-in reader's Library.
-Library indicates when its operation is unavailable. The Discover group opens Browse by type, global Discussions,
+Library indicates when its operation is unavailable. The Discover group opens Browse by type, global Discussions, admitted Templates,
 the [encyclopedia](../features/catalogue/README.md#encyclopedia), Realms and Zones. These public entrances stay useful before a visitor joins
 or follows anything. Render the native discussion contribution once. Keep configured Zones and actual
 subscriptions in their own short groups below the public links. Directories still resolve their assigned

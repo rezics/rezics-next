@@ -50,7 +50,8 @@ reader for current Subject, Collection, Realm and Zone summaries. A Zone uses it
 Only the source owner supplies the displayed title. Save and Unsave leave following, membership and
 shelf status unchanged. Each destination has one entry for a page across card and hero placements.
 
-Favorites is the default destination. A nonempty `collectionId` selects the private saved links of
+Favorites is the default destination. An admitted reader can also open New collection in another tab,
+return to the picker and select the new destination. Creation never saves a link on its own. A nonempty `collectionId` selects the private saved links of
 an active curated Collection owned by this account. Library rechecks that destination on list, state
 and save. Its current curator can read the links on the Collection detail page. Publication, membership,
 search and exports of the curated works do not include these private links. The same source can be saved

@@ -36,7 +36,7 @@ destination. The composer reads fresh publication advice before showing the work
 change from Global to a joined Realm or back before writing. A change uses guarded navigation, so drafts
 and optional rating citations remain scoped to their original place and work.
 
-An existing review conflict opens the native review link. Keep the author's draft available until a
+An existing review conflict offers a link to the original review. Keep the author's draft available until a
 confirmed publication. A successful review opens its Thread with the original reading return address.
 
 ## Community polls

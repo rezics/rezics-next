@@ -30,6 +30,7 @@ type Destinations = {
   loading: boolean;
   failed: boolean;
   retry: () => void;
+  restart: () => void;
   next?: () => void;
   previous?: () => void;
 };
@@ -92,6 +93,7 @@ export function useSaveDestinations(reader: FavoritesReader | null, enabled: boo
       [],
     loading: page ? !response : !!currentReader && admission === 'unknown',
     failed: (!!currentReader && admission === 'unavailable') || (!!response && !loaded),
+    restart: () => go([]),
     retry: () => {
       if (admission === 'unavailable' && currentReader?.current()) {
         void client.invalidateQueries({ queryKey: viewerExposureQuery(currentReader).queryKey });

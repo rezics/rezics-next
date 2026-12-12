@@ -290,6 +290,10 @@ export const FoldedCommunities: Story = {
       : await canvas.findByRole('navigation', { name: m.shell_navigation() });
     const surface = within(navigation);
     const discover = within(navigation.querySelector<HTMLElement>('[data-shell-discovery-links]')!);
+    await expect(discover.getByRole('link', { name: m.discover_by_type() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/discover`,
+    );
     await expect(discover.getByRole('link', { name: m.board_directory_discussion() })).toHaveAttribute(
       'href',
       `/${getLocale()}/discussions`,

@@ -1,9 +1,21 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { useQuery } from '@tanstack/react-query';
-import { Bookmark, Folder, LockKeyhole } from 'lucide-react';
-import { createContext, useContext, useId, useMemo, useState, type RefObject } from 'react';
+import { Bookmark, ExternalLink, Folder, LockKeyhole } from 'lucide-react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { useOperationAdmission } from '../kernel/exposure';
 import type { FavoriteCommand, FavoriteStates } from './contract';
 import {
   favoritesKey,
@@ -120,7 +132,19 @@ function NativePicker({ save, current, onOpenChange }: Visit) {
   const canRemove = useFavoriteAdmission('remove') === 'available';
   const enabled = !!reader?.csrfToken && canRead && (canSave || canRemove);
   const available = useSaveDestinations(reader, enabled);
+  const canCreate = useOperationAdmission('collection.create', undefined, true) === 'available';
+  const canChoose = useOperationAdmission('collection.list', undefined, true) === 'available';
+  const creating = useRef(false);
   const [destination, select] = useState('');
+  useEffect(() => {
+    const refresh = () => {
+      if (!creating.current || !current() || !reader?.current()) return;
+      creating.current = false;
+      available.restart();
+    };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [reader, current, available.restart]);
   const excluded = 'resource' in save && save.resource.resourceKind === 'collection' ? save.resource.resourceId : null;
   const page = { ...available, destinations: available.destinations.filter(({ id }) => id !== excluded) };
   const valid =
@@ -169,6 +193,24 @@ function NativePicker({ save, current, onOpenChange }: Visit) {
   return (
     <Choices
       page={page}
+      create={
+        canCreate && canChoose && canSave && !mutation.busy && enabled ? (
+          <a
+            href={`/${getLocale()}/collections/new`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-10 items-center gap-1 font-medium text-foreground hover:underline"
+            onClick={(event) => {
+              if (!reader?.current() || !current()) event.preventDefault();
+              else creating.current = true;
+            }}
+          >
+            {m.library_collection_new()}
+            <ExternalLink className="size-3.5" aria-hidden="true" />
+            <span className="sr-only">{m.books_catalogue_new_tab()}</span>
+          </a>
+        ) : null
+      }
       destination={destination}
       select={select}
       saved={!!saved}
@@ -187,6 +229,7 @@ function NativePicker({ save, current, onOpenChange }: Visit) {
 
 function Choices({
   page,
+  create,
   destination,
   select,
   saved,
@@ -198,6 +241,7 @@ function Choices({
   confirm,
 }: {
   page: Page;
+  create?: ReactNode;
   destination: string;
   select: (id: string) => void;
   saved: boolean;
@@ -234,10 +278,10 @@ function Choices({
       <fieldset disabled={busy} className="min-w-0">
         <legend className="sr-only">{m.favorites_save_to()}</legend>
         {row({ id: '', title: m.favorites_heading() })}
-        {(page.destinations.length > 0 || page.previous || page.next || page.failed || page.loading) && (
+        {(create || page.destinations.length > 0 || page.previous || page.next || page.failed || page.loading) && (
           <>
-            <div className="mt-2 border-t px-3 py-2 text-xs font-medium text-muted-foreground">
-              {m.library_nav_collections()}
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t px-3 py-1 text-xs font-medium text-muted-foreground">
+              {m.library_nav_collections()} {create}
             </div>
             <div className="max-h-[35dvh] space-y-1 overflow-y-auto">{page.destinations.map(row)}</div>
             {page.loading && (
@@ -255,7 +299,6 @@ function Choices({
                 <Button
                   variant="ghost"
                   onClick={() => {
-                    select('');
                     page.previous?.();
                   }}
                 >
@@ -267,7 +310,6 @@ function Choices({
                   variant="ghost"
                   className="ms-auto"
                   onClick={() => {
-                    select('');
                     page.next?.();
                   }}
                 >
