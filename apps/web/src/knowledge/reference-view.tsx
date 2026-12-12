@@ -1,6 +1,6 @@
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { useKnowledgeImageRenderer } from './media-view';
-import { useLayoutEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useLayoutEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { DocumentSnapshot } from '@rezics/document';
@@ -417,6 +417,8 @@ export function KnowledgeReferenceBody({
   inspectable = true,
   mediaSelection = null,
   visitKey,
+  bodyRef,
+  children,
   ...props
 }: {
   document: DocumentSnapshot;
@@ -425,9 +427,11 @@ export function KnowledgeReferenceBody({
   inspectable?: boolean;
   mediaSelection?: KnowledgeMediaSelection | null;
   visitKey?: string;
+  bodyRef?: RefObject<HTMLDivElement | null>;
+  children?: ReactNode;
 }) {
-  const renderImage = useKnowledgeImageRenderer(props.document, mediaSelection, props.locale);
-  return (
+  const { renderImage, sources } = useKnowledgeImageRenderer(props.document, mediaSelection, props.locale);
+  const body = (
     <>
       <DocumentBody {...props} {...(visitKey === undefined ? {} : { visitKey })} renderImage={renderImage} />
       <KnowledgeReferenceList
@@ -436,6 +440,19 @@ export function KnowledgeReferenceBody({
         locale={props.locale}
         inspectable={inspectable}
       />
+    </>
+  );
+  return (
+    <>
+      {bodyRef ? (
+        <div ref={bodyRef} className="min-w-0">
+          {body}
+        </div>
+      ) : (
+        body
+      )}
+      {children}
+      {sources}
     </>
   );
 }

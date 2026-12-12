@@ -8,10 +8,10 @@ export const knowledgeOtherRevisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000012';
 export const knowledgePublicationId = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
 export const knowledgeSubjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
 export const knowledgeAuthorId = '0192f3a0-6c1e-7b2a-9d4e-000000000090';
-export const knowledgeTitle = 'Selected public knowledge';
+export const knowledgeTitle = 'The last ferry and the timing of a choice';
 export const knowledgeLongTitle =
-  'Selected public knowledge whose wrapped heading must remain readable on a 390px phone and a 1280px desktop';
-export const knowledgePublicationText = 'The selected publication keeps these exact words.';
+  'Mara at the lighthouse: how a letter and an empty cup change the ending';
+export const knowledgePublicationText = 'Mara hears the ferry just after she decides to leave.';
 export const knowledgeLicence = 'CC-BY-SA-4.0';
 export const knowledgePublishedAt = '2026-10-30T12:00:00.000Z';
 export const knowledgeSha256 = 'a'.repeat(64);
