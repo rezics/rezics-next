@@ -1162,6 +1162,7 @@ export const BoardThreadsQuerySchema = t.Object(
     ...ContentPageQuerySchema.properties,
     sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active'), t.Literal('hot')])),
     query: t.Optional(t.String({ maxLength: 4096 })),
+    questionsOnly: t.Optional(t.Literal('yes')),
     questionStatus: t.Optional(boardQuestionStatus),
   },
   closed,
@@ -1286,6 +1287,8 @@ export const BoardPageQuerySchema = t.Object(
   {
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
     sort: t.Optional(t.Union([t.Literal('new'), t.Literal('active'), t.Literal('hot')])),
+    query: t.Optional(t.String({ maxLength: 4096 })),
+    questionsOnly: t.Optional(t.Literal('yes')),
     questionStatus: t.Optional(boardQuestionStatus),
   },
   closed,
