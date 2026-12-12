@@ -51,7 +51,7 @@ test('one Auth pass retains independent failures and skips only missing prerequi
   expect(result).toContain('lint: lint detail');
 });
 
-test('placed runner preserves executable, caller cwd, production environment, reference and exact test filter', async () => {
+test('placed runner preserves executable, caller cwd, production environment, caller options and exact test filter', async () => {
   const directory = temporary();
   const events: string[] = [];
   try {
@@ -63,8 +63,8 @@ test('placed runner preserves executable, caller cwd, production environment, re
          expect(process.cwd()).toBe(${JSON.stringify(directory)});
          expect(process.execPath).toBe(${JSON.stringify(process.execPath)});
          expect(process.env.NODE_ENV).toBe('production');
-         expect(process.env.CONSENT_OUTCOME_REFERENCE).toBe('correct');
-         expect(process.env.SPEC_STRICT).toBe('1');
+         expect(process.env.PLACEMENT_CALLER_VALUE).toBe('correct');
+         expect(process.env.PLACEMENT_CALLER_FLAG).toBe('1');
          expect(process.env.PLACEMENT_FIXTURE).toBe('owned');
          console.info('selected native receipt');
        });
@@ -74,7 +74,7 @@ test('placed runner preserves executable, caller cwd, production environment, re
       [process.execPath, 'test', file, '--test-name-pattern', '^selected native case$'],
       {
         cwd: directory,
-        env: { ...process.env, NODE_ENV: 'production', CONSENT_OUTCOME_REFERENCE: 'correct', SPEC_STRICT: '1' },
+        env: { ...process.env, NODE_ENV: 'production', PLACEMENT_CALLER_VALUE: 'correct', PLACEMENT_CALLER_FLAG: '1' },
       },
       lane(events),
     );

@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createHash, generateKeyPairSync, verify } from 'node:crypto';
 import { chromium, type Browser } from '../packages/ui/node_modules/playwright/index.js';
@@ -717,15 +717,18 @@ const pages = {
   </body></html>`,
 };
 
+let browserLaunch: Promise<Browser> | undefined;
+function pageDataBrowser() {
+  return (browserLaunch ??= chromium.launch({ headless: true, args: ['--disable-dev-shm-usage'] }));
+}
+afterAll(async () => (await browserLaunch)?.close());
+
 test('fixture pages exercise classification, reader readiness and coverage after navigation timeout', async () => {
-  const browser = await chromium.launch({ headless: true, args: ['--disable-dev-shm-usage'] });
+  const browser = await pageDataBrowser();
   let irrelevantResourceStarted = false;
   let irrelevantResourceFinished = false;
-  let releaseIrrelevantResource: (() => void) | undefined;
-  let finishIrrelevantResource: () => void = () => {};
-  const irrelevantResourceSettled = new Promise<void>((resolve) => {
-    finishIrrelevantResource = resolve;
-  });
+  const irrelevantResource = Promise.withResolvers<void>();
+  const irrelevantResourceSettled = Promise.withResolvers<void>();
   const web = Bun.serve({
     port: 0,
     async fetch(request) {
@@ -736,11 +739,9 @@ test('fixture pages exercise classification, reader readiness and coverage after
       if (path === '/en/readiness') return new Response(pages.readiness, { headers: { 'content-type': 'text/html' } });
       if (path === '/irrelevant.png') {
         irrelevantResourceStarted = true;
-        await new Promise<void>((resolve) => {
-          releaseIrrelevantResource = resolve;
-        });
+        await irrelevantResource.promise;
         irrelevantResourceFinished = true;
-        finishIrrelevantResource();
+        irrelevantResourceSettled.resolve();
         return new Response(new Uint8Array(), { headers: { 'content-type': 'image/png' } });
       }
       if (path === '/en/slow') {
@@ -851,21 +852,19 @@ test('fixture pages exercise classification, reader readiness and coverage after
     expect(result.defects).toBeGreaterThan(0);
     expect(result.results.every((entry) => printed.includes(formatLine(entry)))).toBe(true);
   } finally {
-    releaseIrrelevantResource?.();
-    if (irrelevantResourceStarted) await irrelevantResourceSettled;
-    await browser.close();
-    web.stop(true);
-    kernel.stop(true);
+    irrelevantResource.resolve();
+    if (irrelevantResourceStarted) await irrelevantResourceSettled.promise;
+    await Promise.all([web.stop(true), kernel.stop(true)]);
   }
 }, 60_000);
 
 test('bounded native-page observation recovers redirects and context replacement with independent evidence', async () => {
-  const browser = await chromium.launch({ headless: true, args: ['--disable-dev-shm-usage'] });
-  let releaseIrrelevantResource: (() => void) | undefined;
+  const browser = await pageDataBrowser();
+  const irrelevantResource = Promise.withResolvers<void>();
   let irrelevantResourceStarted = false;
   let irrelevantResourceFinished = false;
   let releaseLateRedirect: (() => void) | undefined;
-  const releaseServerFunctions: (() => void)[] = [];
+  const pendingServerFunctions = Promise.withResolvers<void>();
   const serverFunctionSettlements: Promise<void>[] = [];
   let lateRedirectStartedAt = 0;
   let lateTargetStarted = false;
@@ -882,9 +881,7 @@ test('bounded native-page observation recovers redirects and context replacement
       if (path === '/_serverFn/ready') return Response.json({ result: 'ready' });
       if (path === '/_serverFn/fail') return Response.json({ result: 'failed' }, { status: 503 });
       if (path === '/_serverFn/pending') {
-        const pending = new Promise<Response>((resolve) => {
-          releaseServerFunctions.push(() => resolve(Response.json({ result: 'late' })));
-        });
+        const pending = pendingServerFunctions.promise.then(() => Response.json({ result: 'late' }));
         serverFunctionSettlements.push(pending.then(() => undefined));
         return await pending;
       }
@@ -953,9 +950,7 @@ test('bounded native-page observation recovers redirects and context replacement
       }
       if (path === '/irrelevant.png') {
         irrelevantResourceStarted = true;
-        await new Promise<void>((resolve) => {
-          releaseIrrelevantResource = resolve;
-        });
+        await irrelevantResource.promise;
         irrelevantResourceFinished = true;
         return new Response(new Uint8Array(), { headers: { 'content-type': 'image/png' } });
       }
@@ -1196,19 +1191,17 @@ test('bounded native-page observation recovers redirects and context replacement
     expect(output.join('')).not.toContain('irrelevant.png');
     expect(result.incomplete).toBe(true);
   } finally {
-    releaseIrrelevantResource?.();
+    irrelevantResource.resolve();
     releaseLateRedirect?.();
-    for (const release of releaseServerFunctions) release();
+    pendingServerFunctions.resolve();
     await Promise.all(serverFunctionSettlements);
     if (lateTargetStarted) await lateRedirectFinished;
-    await browser.close();
-    web.stop(true);
-    kernel.stop(true);
+    await Promise.all([web.stop(true), kernel.stop(true)]);
   }
 }, 60_000);
 
 test('member browser sign-in uses visible controls before document lifecycle and verifies the returned session', async () => {
-  const browser = await chromium.launch({ headless: true, args: ['--disable-dev-shm-usage'] });
+  const browser = await pageDataBrowser();
   let release!: () => void;
   const pending = new Promise<Response>((resolve) => {
     release = () => resolve(new Response(''));
@@ -1256,17 +1249,20 @@ test('member browser sign-in uses visible controls before document lifecycle and
   const credentials = { origin: issuer.url.origin, email: 'member@example.test', password: 'private-password' };
   try {
     const context = await browser.newContext();
-    const page = await context.newPage();
-    let issuerLoaded = false;
-    page.on('domcontentloaded', () => {
-      if (new URL(page.url()).origin === issuer.url.origin) issuerLoaded = true;
-    });
-    await signInBrowser(page, web.url, credentials, 1_000, (line) => evidence.push(line));
-    expect(issuerLoaded).toBe(false);
-    expect(evidence.join('\n')).toContain('phase=callback document=303');
-    expect(evidence.at(-1)).toBe('Member browser sign-in phase=session verified');
-    expect(evidence.join('\n')).not.toMatch(/private-state|private-code|private-password/);
-    await context.close();
+    try {
+      const page = await context.newPage();
+      let issuerLoaded = false;
+      page.on('domcontentloaded', () => {
+        if (new URL(page.url()).origin === issuer.url.origin) issuerLoaded = true;
+      });
+      await signInBrowser(page, web.url, credentials, 1_000, (line) => evidence.push(line));
+      expect(issuerLoaded).toBe(false);
+      expect(evidence.join('\n')).toContain('phase=callback document=303');
+      expect(evidence.at(-1)).toBe('Member browser sign-in phase=session verified');
+      expect(evidence.join('\n')).not.toMatch(/private-state|private-code|private-password/);
+    } finally {
+      await context.close();
+    }
     // A returned Web origin and a session cookie cannot turn a refused callback or signed-out reader green.
     for (failure of ['callback', 'session'] as const) {
       const fresh = await browser.newContext();
@@ -1294,7 +1290,6 @@ test('member browser sign-in uses visible controls before document lifecycle and
     }
   } finally {
     release();
-    await browser.close();
     await Promise.all([web.stop(true), issuer.stop(true)]);
   }
 }, 15_000);

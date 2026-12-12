@@ -1,0 +1,53 @@
+import { DEVICE_AUTHORIZATION_CLIENT_ID, WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
+import type { AccountActor } from '../request/access.ts';
+
+export const launcherAccess = {
+  clientId: DEVICE_AUTHORIZATION_CLIENT_ID,
+  operation: 'application_data',
+  read: 'app_data:read',
+  write: 'app_data:write',
+} as const;
+
+export const gameSaveAccess = {
+  clientId: WEBSITE_CLIENT_ID,
+  operation: 'game_save',
+  read: 'game_save:read',
+  write: 'game_save:write',
+} as const;
+
+export const atlasAccess = {
+  clientId: WEBSITE_CLIENT_ID,
+  operation: 'application_data.atlas',
+  read: 'app_data:read',
+  write: 'app_data:write',
+} as const;
+
+const products = [launcherAccess, atlasAccess, gameSaveAccess] as const;
+export type ApplicationAccess = (typeof products)[number];
+
+// Atlas and Launcher share scopes. Discovery must also match the mounted operation when it is known.
+function ownsOperation(product: ApplicationAccess, operationId: string) {
+  if (product === atlasAccess)
+    return operationId === 'application_data.atlas_read' || operationId === 'application_data.atlas_write';
+  if (operationId === product.operation + '.read' || operationId === product.operation + '.write') return true;
+  return (
+    product === launcherAccess &&
+    ['application_data.list', 'application_data.export', 'application_data.clear'].includes(operationId)
+  );
+}
+
+export function applicationDataClient(
+  actor: Pick<AccountActor, 'requestedBy' | 'clientId'>,
+  action: string,
+  operationId?: string,
+) {
+  return (
+    actor.requestedBy === null &&
+    products.some(
+      (product) =>
+        actor.clientId === product.clientId &&
+        (action === product.read || action === product.write) &&
+        (operationId === undefined || ownsOperation(product, operationId)),
+    )
+  );
+}

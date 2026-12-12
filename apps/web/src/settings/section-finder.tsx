@@ -6,7 +6,7 @@ import { m } from '../paraglide/messages.js';
 import type { SettingsSection } from './sections-navigation';
 
 type Section = SettingsSection['id'];
-type Scope = { personal: boolean; shelf: boolean };
+type Scope = { personal: boolean; shelf: boolean; gameSaves?: boolean };
 
 /** Match only section names and local control labels. Never index a panel's contents or form values. */
 function topics(id: Section, scope: Scope): string[] {
@@ -51,6 +51,7 @@ function topics(id: Section, scope: Scope): string[] {
             m.account_security_settings(),
             m.account_sign_out(),
             m.settings_account_rename_heading(),
+            ...(scope.gameSaves ? [m.settings_game_save_heading()] : []),
             m.settings_account_delete_heading(),
             m.proposal_recovery_title(),
           ]

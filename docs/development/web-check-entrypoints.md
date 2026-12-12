@@ -182,125 +182,157 @@ particular:
 - Bounded mock/compiler/helper fixtures in the inventory need positive shared classification, not a blanket browser
   label. Neither an import match nor the historical inventory establishes heavy work or proves closure.
 
-The following current-source API sites extend the prior 134-file receiving inventory. Line numbers are insertion
-seams for follow-through, not new frozen tests or executed evidence. Categories come from that receiving inventory;
-`inspect` marks additional/unclassified sites, including embedded fixture source. All rows remain audit work unless
-an owning wrapper above is actually on their invocation path.
+### Finding launch sites
 
-| Source                                                       | Process/browser/listener API lines                      | Receiving category                 |
-| ------------------------------------------------------------ | ------------------------------------------------------- | ---------------------------------- |
-| `apps/web/tests/agent-handle-forwarding.test.ts`             | 33, 66, 88                                              | vite-dev-preview                   |
-| `apps/web/tests/anonymous-reads.test.ts`                     | 67, 183, 246                                            | vite-dev-preview                   |
-| `apps/web/tests/auth-binding.host.test.ts`                   | 50, 133                                                 | inspect                            |
-| `apps/web/tests/check-fresh.host.test.ts`                    | 12, 25                                                  | inspect                            |
-| `apps/web/tests/checkout-cost.test.ts`                       | 129, 280, 295                                           | vite-dev-preview                   |
-| `apps/web/tests/checkout.test.ts`                            | 234, 354, 374, 443                                      | vite-dev-preview                   |
-| `apps/web/tests/closed-controls.test.ts`                     | 59, 189, 225, 294, 441                                  | vite-dev-preview                   |
-| `apps/web/tests/cover-viewer.test.ts`                        | 83                                                      | inspect                            |
-| `apps/web/tests/csrf.test.ts`                                | 22, 73                                                  | vite-dev-preview                   |
-| `apps/web/tests/dev-dependencies.test.ts`                    | 29, 40, 61, 85, 103, 132                                | vite-dev-preview, inspect          |
-| `apps/web/tests/dev-inspector.test.ts`                       | 14, 25, 51                                              | vite-dev-preview                   |
-| `apps/web/tests/dev-server.test.ts`                          | 70, 74                                                  | inspect                            |
-| `apps/web/tests/dev-vars.test.ts`                            | 80, 108                                                 | inspect                            |
-| `apps/web/tests/fake-modules.test.ts`                        | 211, 255, 284, 301                                      | inspect, storybook-direct          |
-| `apps/web/tests/focused-runner.test.ts`                      | 148                                                     | inspect                            |
-| `apps/web/tests/format.test.ts`                              | 10                                                      | inspect                            |
-| `apps/web/tests/generate.test.ts`                            | 24                                                      | inspect                            |
-| `apps/web/tests/header-search-composition.test.tsx`          | 55, 83, 85                                              | storybook-direct                   |
-| `apps/web/tests/home-continue.test.ts`                       | 140, 332, 352, 430, 450                                 | vite-dev-preview                   |
-| `apps/web/tests/hydration.test.ts`                           | 30                                                      | inspect                            |
-| `apps/web/tests/inbox-list-rows.test.ts`                     | 110                                                     | inspect                            |
-| `apps/web/tests/label-shelf.test.ts`                         | 23                                                      | inspect                            |
-| `apps/web/tests/library-collection-editing.test.ts`          | 220, 551, 572, 649                                      | vite-dev-preview                   |
-| `apps/web/tests/library-collection.test.ts`                  | 192, 334, 354                                           | vite-dev-preview                   |
-| `apps/web/tests/library-copies-filter.test.ts`               | 162, 328, 347, 418                                      | vite-dev-preview                   |
-| `apps/web/tests/library-copies.browser.ts`                   | 188, 484                                                | inspect                            |
-| `apps/web/tests/library-entries.test.ts`                     | 156, 332, 352, 483                                      | vite-dev-preview                   |
-| `apps/web/tests/library-logs.test.ts`                        | 42                                                      | inspect                            |
-| `apps/web/tests/library-mine.test.ts`                        | 151, 292, 310, 387                                      | vite-dev-preview                   |
-| `apps/web/tests/library-profiles.test.ts`                    | 308                                                     | inspect                            |
-| `apps/web/tests/library-progress.test.ts`                    | 40                                                      | vite-dev-preview                   |
-| `apps/web/tests/library-rebuild.test.ts`                     | 248, 430, 450, 565                                      | vite-dev-preview                   |
-| `apps/web/tests/library-stories.test.ts`                     | 81, 97, 131                                             | storybook-direct                   |
-| `apps/web/tests/library-subject-slot.test.ts`                | 81, 310, 327, 391                                       | vite-dev-preview                   |
-| `apps/web/tests/locale-labels.test.ts`                       | 159, 212, 231                                           | vite-dev-preview                   |
-| `apps/web/tests/media-reserve.test.ts`                       | 46, 153, 164                                            | vite-dev-preview                   |
-| `apps/web/tests/media.test.ts`                               | 61, 130, 150                                            | vite-dev-preview                   |
-| `apps/web/tests/meta-separators.test.ts`                     | 9, 11                                                   | inspect                            |
-| `apps/web/tests/mine-cards.test.ts`                          | 15, 27, 67                                              | storybook-direct                   |
-| `apps/web/tests/native-lifecycle.test.ts`                    | 88, 100                                                 | inspect                            |
-| `apps/web/tests/native/auth-stack.ts`                        | 85, 168, 191, 262                                       | vite-dev-preview                   |
-| `apps/web/tests/native/library-labels.host.test.ts`          | 107, 152                                                | inspect                            |
-| `apps/web/tests/native/lifecycle-injection.ts`               | 53, 68, 73, 85, 89, 191, 199                            | inspect, inspect, inspect, inspect |
-| `apps/web/tests/native/lifecycle.ts`                         | 423                                                     | inspect                            |
-| `apps/web/tests/native/native-auth-security-fixture.ts`      | 27, 50                                                  | inspect                            |
-| `apps/web/tests/native/native-moderation-fixture.ts`         | 37                                                      | inspect                            |
-| `apps/web/tests/native/private-browser-host.ts`              | 20                                                      | inspect                            |
-| `apps/web/tests/native/private-browser.ts`                   | 41, 85, 454                                             | inspect                            |
-| `apps/web/tests/native/search-stack.host.test.ts`            | 7                                                       | inspect                            |
-| `apps/web/tests/native/stack.host.test.ts`                   | 175, 237                                                | inspect                            |
-| `apps/web/tests/native/stack.ts`                             | 169, 198, 328, 432, 439, 536, 557, 821, 862, 1343, 1561 | vite-dev-preview, inspect, inspect |
-| `apps/web/tests/native/subject-rating.host.test.ts`          | 88                                                      | inspect                            |
-| `apps/web/tests/native/web-publication-wrapper.host.test.ts` | 57                                                      | inspect                            |
-| `apps/web/tests/network-isolation.test.ts`                   | 16, 20, 27                                              | inspect                            |
-| `apps/web/tests/new-thread-media-cost.test.ts`               | 85                                                      | inspect                            |
-| `apps/web/tests/new-thread-media.test.ts`                    | 170, 401, 454                                           | vite-dev-preview                   |
-| `apps/web/tests/page-heading.test.ts`                        | 89, 126, 146, 180                                       | vite-dev-preview                   |
-| `apps/web/tests/page-stories.test.ts`                        | 47, 102, 117, 161                                       | storybook-direct, vitest-indirect          |
-| `apps/web/tests/platform-closed.test.ts`                     | 117, 322, 338, 403                                      | vite-dev-preview                   |
-| `apps/web/tests/post-history-recovery.test.ts`               | 114                                                     | inspect                            |
-| `apps/web/tests/progress-pages-layout.test.ts`               | 124                                                     | inspect                            |
-| `apps/web/tests/rate-limit.test.ts`                          | 18                                                      | vite-dev-preview                   |
-| `apps/web/tests/record-script.test.ts`                       | 102, 110, 149                                           | inspect, inspect                   |
-| `apps/web/tests/recorded-responses.test.ts`                  | 18                                                      | inspect                            |
-| `apps/web/tests/recorder-isolation.test.ts`                  | 8, 16, 40                                               | inspect                            |
-| `apps/web/tests/refresh-errors.test.ts`                      | 37, 127, 147, 297                                       | vite-dev-preview                   |
-| `apps/web/tests/report.test.ts`                              | 146, 330, 350, 430                                      | vite-dev-preview                   |
-| `apps/web/tests/request-cost.test.ts`                        | 128, 251                                                | vite-dev-preview                   |
-| `apps/web/tests/request-languages.test.ts`                   | 151, 214, 229, 269                                      | vite-dev-preview                   |
-| `apps/web/tests/scaffold.test.ts`                            | 20, 40                                                  | vite-dev-preview                   |
-| `apps/web/tests/screenshots-build.test.ts`                   | 11                                                      | inspect                            |
-| `apps/web/tests/screenshots.test.ts`                         | 44                                                      | inspect                            |
-| `apps/web/tests/security-headers.test.ts`                    | 63, 91, 96, 125, 126, 134                               | vite-dev-preview, vite-dev-preview |
-| `apps/web/tests/server-custody.test.ts`                      | 102, 109, 140, 146                                      | inspect                            |
-| `apps/web/tests/session-controls.test.ts`                    | 20, 34, 52                                              | vite-dev-preview                   |
-| `apps/web/tests/session-token.ts`                            | 33                                                      | inspect                            |
-| `apps/web/tests/session.test.ts`                             | 19                                                      | vite-dev-preview                   |
-| `apps/web/tests/settings-notifications.test.ts`              | 65, 198, 216, 280                                       | vite-dev-preview                   |
-| `apps/web/tests/settings-page.test.ts`                       | 86, 223, 241, 318, 368                                  | vite-dev-preview                   |
-| `apps/web/tests/shelf-page.test.ts`                          | 127, 295, 315, 425                                      | vite-dev-preview                   |
-| `apps/web/tests/shell-frame.test.ts`                         | 19, 30                                                  | vite-dev-preview                   |
-| `apps/web/tests/shell-menus.test.ts`                         | 12, 22, 40                                              | vite-dev-preview                   |
-| `apps/web/tests/shell-navigation.test.ts`                    | 29, 152, 167, 168, 169                                  | vite-dev-preview                   |
-| `apps/web/tests/shell-toast.test.tsx`                        | 21, 29, 46                                              | storybook-direct                   |
-| `apps/web/tests/shell.test.ts`                               | 30, 42                                                  | vite-dev-preview                   |
-| `apps/web/tests/signed-in-routes.test.ts`                    | 50, 93, 101, 169, 227, 270                              | vite-dev-preview                   |
-| `apps/web/tests/sitemap-serve.test.ts`                       | 338, 348, 369                                           | vite-dev-preview                   |
-| `apps/web/tests/space-story.test.ts`                         | 20, 32, 64                                              | storybook-direct                   |
-| `apps/web/tests/stabilize-bootstrap.test.ts`                 | 101, 106, 326                                           | inspect                            |
-| `apps/web/tests/storybook-catalogue.test.ts`                 | 33, 34, 53, 66                                          | inspect                            |
-| `apps/web/tests/storybook-deploy.test.ts`                    | 99, 110, 243, 245, 253, 254, 785                        | inspect                            |
-| `apps/web/tests/storybook-local-manifest.test.ts`            | 43, 84                                                  | storybook-direct                   |
-| `apps/web/tests/subject-labels.test.ts`                      | 41                                                      | inspect                            |
-| `apps/web/tests/subject-reactions-phone.test.ts`             | 36                                                      | inspect                            |
-| `apps/web/tests/subject-relation-continuation.test.tsx`      | 20, 28, 44                                              | storybook-direct                   |
-| `apps/web/tests/subject-urls.test.ts`                        | 110, 151, 167                                           | vite-dev-preview                   |
-| `apps/web/tests/subject-view-continuation.test.ts`           | 203, 231, 240                                           | vite-dev-preview                   |
-| `apps/web/tests/subject.test.ts`                             | 25, 40, 61                                              | vite-dev-preview                   |
-| `apps/web/tests/support/browser-issuer.ts`                   | 22                                                      | vite-dev-preview                   |
-| `apps/web/tests/support/dev-server.ts`                       | 28, 92, 201                                             | inspect                            |
-| `apps/web/tests/support/library-browser.ts`                  | 28, 96                                                  | vite-dev-preview                   |
-| `apps/web/tests/support/media-session.ts`                    | 45                                                      | vite-dev-preview                   |
-| `apps/web/tests/support/pages-worker-fixture.ts`             | 28, 53, 178                                             | vite-dev-preview                   |
-| `apps/web/tests/support/public-render-fixture.ts`            | 45, 166, 211, 219, 264                                  | vite-dev-preview                   |
-| `apps/web/tests/support/reaction-pages.ts`                   | 119, 343, 438, 643                                      | inspect                            |
-| `apps/web/tests/support/session-browser.ts`                  | 58, 94                                                  | vite-dev-preview                   |
-| `apps/web/tests/thread-replies.test.ts`                      | 162, 170, 187                                           | storybook-direct                   |
-| `apps/web/tests/thread-urls.test.ts`                         | 35, 68                                                  | vite-dev-preview                   |
-| `apps/web/tests/type-names.test.ts`                          | 88, 108, 127                                            | vite-dev-preview                   |
-| `apps/web/tests/upload-memory.test.ts`                       | 49                                                      | inspect                            |
-| `apps/web/tests/vite-config.test.ts`                         | 84                                                      | inspect                            |
-| `apps/web/tests/worker-persistence-isolation.test.ts`        | 29, 40, 168, 214, 466                                   | vite-dev-preview                   |
-| `apps/web/tests/zone-shell.test.ts`                          | 27, 47, 71                                              | vite-dev-preview                   |
-| `packages/ui/tests/consumer-types.test.ts`                   | 36                                                      | inspect                            |
-| `packages/ui/scripts/check-stories.ts`                       | Shared by the UI and Editor story selections           | vitest-indirect                    |
+Look up current call sites from the repository root before changing admission or cleanup. Follow each caller
+through its fixture and wrapper to the first resource acquisition. This search includes embedded fixture source,
+mock listeners and new browser pages. Check aliases and indirect calls separately.
+
+```sh
+rg -n -g '*.ts' -g '*.tsx' \
+  -e '\b(startDevServer|start(Web|Auth|NativeStack|NativeWeb|TestServer|Server)|createServer)\s*\(' \
+  -e '\b(exec(File)?(Sync)?|spawn(Sync)?|fork|serve)\s*\(' \
+  -e '\b(launch(PersistentContext|Server)?|connectOverCDP|newContext|newPage)\s*\(' \
+  apps/web/tests packages/ui/tests packages/ui/scripts/check-stories.ts
+```
+
+The groups below retain the receiving categories of previously identified files. Review new matches too.
+`inspect` marks a site awaiting classification. Multiple categories on one file cover different call paths.
+A file remains open for review until the relevant wrapper covers its invocation path. The UI and Editor story
+selections share the indirect Vitest launcher in `packages/ui/scripts/check-stories.ts`.
+
+#### `inspect`
+
+- `apps/web/tests/auth-binding.host.test.ts`
+- `apps/web/tests/check-fresh.host.test.ts`
+- `apps/web/tests/cover-viewer.test.ts`
+- `apps/web/tests/dev-server.test.ts`
+- `apps/web/tests/dev-vars.test.ts`
+- `apps/web/tests/focused-runner.test.ts`
+- `apps/web/tests/format.test.ts`
+- `apps/web/tests/generate.test.ts`
+- `apps/web/tests/hydration.test.ts`
+- `apps/web/tests/inbox-list-rows.test.ts`
+- `apps/web/tests/label-shelf.test.ts`
+- `apps/web/tests/library-copies.browser.ts`
+- `apps/web/tests/library-logs.test.ts`
+- `apps/web/tests/library-profiles.test.ts`
+- `apps/web/tests/meta-separators.test.ts`
+- `apps/web/tests/native-lifecycle.test.ts`
+- `apps/web/tests/native/library-labels.host.test.ts`
+- `apps/web/tests/native/lifecycle-injection.ts`
+- `apps/web/tests/native/lifecycle.ts`
+- `apps/web/tests/native/native-auth-security-fixture.ts`
+- `apps/web/tests/native/native-moderation-fixture.ts`
+- `apps/web/tests/native/private-browser-host.ts`
+- `apps/web/tests/native/private-browser.ts`
+- `apps/web/tests/native/search-stack.host.test.ts`
+- `apps/web/tests/native/stack.host.test.ts`
+- `apps/web/tests/native/subject-rating.host.test.ts`
+- `apps/web/tests/native/web-publication-wrapper.host.test.ts`
+- `apps/web/tests/network-isolation.test.ts`
+- `apps/web/tests/new-thread-media-cost.test.ts`
+- `apps/web/tests/post-history-recovery.test.ts`
+- `apps/web/tests/progress-pages-layout.test.ts`
+- `apps/web/tests/record-script.test.ts`
+- `apps/web/tests/recorded-responses.test.ts`
+- `apps/web/tests/recorder-isolation.test.ts`
+- `apps/web/tests/screenshots-build.test.ts`
+- `apps/web/tests/screenshots.test.ts`
+- `apps/web/tests/server-custody.test.ts`
+- `apps/web/tests/session-token.ts`
+- `apps/web/tests/stabilize-bootstrap.test.ts`
+- `apps/web/tests/storybook-catalogue.test.ts`
+- `apps/web/tests/storybook-deploy.test.ts`
+- `apps/web/tests/subject-labels.test.ts`
+- `apps/web/tests/subject-reactions-phone.test.ts`
+- `apps/web/tests/support/dev-server.ts`
+- `apps/web/tests/support/reaction-pages.ts`
+- `apps/web/tests/upload-memory.test.ts`
+- `apps/web/tests/vite-config.test.ts`
+- `packages/ui/tests/consumer-types.test.ts`
+
+#### `storybook-direct`
+
+- `apps/web/tests/header-search-composition.test.tsx`
+- `apps/web/tests/library-stories.test.ts`
+- `apps/web/tests/mine-cards.test.ts`
+- `apps/web/tests/shell-toast.test.tsx`
+- `apps/web/tests/space-story.test.ts`
+- `apps/web/tests/storybook-local-manifest.test.ts`
+- `apps/web/tests/subject-relation-continuation.test.tsx`
+- `apps/web/tests/thread-replies.test.ts`
+
+#### `vite-dev-preview`
+
+- `apps/web/tests/agent-handle-forwarding.test.ts`
+- `apps/web/tests/anonymous-reads.test.ts`
+- `apps/web/tests/checkout-cost.test.ts`
+- `apps/web/tests/checkout.test.ts`
+- `apps/web/tests/closed-controls.test.ts`
+- `apps/web/tests/csrf.test.ts`
+- `apps/web/tests/dev-inspector.test.ts`
+- `apps/web/tests/home-continue.test.ts`
+- `apps/web/tests/library-collection-editing.test.ts`
+- `apps/web/tests/library-collection.test.ts`
+- `apps/web/tests/library-copies-filter.test.ts`
+- `apps/web/tests/library-entries.test.ts`
+- `apps/web/tests/library-mine.test.ts`
+- `apps/web/tests/library-progress.test.ts`
+- `apps/web/tests/library-rebuild.test.ts`
+- `apps/web/tests/library-subject-slot.test.ts`
+- `apps/web/tests/locale-labels.test.ts`
+- `apps/web/tests/media-reserve.test.ts`
+- `apps/web/tests/media.test.ts`
+- `apps/web/tests/native/auth-stack.ts`
+- `apps/web/tests/new-thread-media.test.ts`
+- `apps/web/tests/page-heading.test.ts`
+- `apps/web/tests/platform-closed.test.ts`
+- `apps/web/tests/rate-limit.test.ts`
+- `apps/web/tests/refresh-errors.test.ts`
+- `apps/web/tests/report.test.ts`
+- `apps/web/tests/request-cost.test.ts`
+- `apps/web/tests/request-languages.test.ts`
+- `apps/web/tests/scaffold.test.ts`
+- `apps/web/tests/security-headers.test.ts`
+- `apps/web/tests/session-controls.test.ts`
+- `apps/web/tests/session.test.ts`
+- `apps/web/tests/settings-notifications.test.ts`
+- `apps/web/tests/settings-page.test.ts`
+- `apps/web/tests/shelf-page.test.ts`
+- `apps/web/tests/shell-frame.test.ts`
+- `apps/web/tests/shell-menus.test.ts`
+- `apps/web/tests/shell-navigation.test.ts`
+- `apps/web/tests/shell.test.ts`
+- `apps/web/tests/signed-in-routes.test.ts`
+- `apps/web/tests/sitemap-serve.test.ts`
+- `apps/web/tests/subject-urls.test.ts`
+- `apps/web/tests/subject-view-continuation.test.ts`
+- `apps/web/tests/subject.test.ts`
+- `apps/web/tests/support/browser-issuer.ts`
+- `apps/web/tests/support/library-browser.ts`
+- `apps/web/tests/support/media-session.ts`
+- `apps/web/tests/support/pages-worker-fixture.ts`
+- `apps/web/tests/support/public-render-fixture.ts`
+- `apps/web/tests/support/session-browser.ts`
+- `apps/web/tests/thread-urls.test.ts`
+- `apps/web/tests/type-names.test.ts`
+- `apps/web/tests/worker-persistence-isolation.test.ts`
+- `apps/web/tests/zone-shell.test.ts`
+
+#### `vitest-indirect`
+
+- `packages/ui/scripts/check-stories.ts`
+
+#### `inspect`, `storybook-direct`
+
+- `apps/web/tests/fake-modules.test.ts`
+
+#### `storybook-direct`, `vitest-indirect`
+
+- `apps/web/tests/page-stories.test.ts`
+
+#### `vite-dev-preview`, `inspect`
+
+- `apps/web/tests/dev-dependencies.test.ts`
+- `apps/web/tests/native/stack.ts`

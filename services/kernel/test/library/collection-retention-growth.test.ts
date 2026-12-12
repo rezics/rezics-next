@@ -5,7 +5,7 @@ import {
   type CollectionDeletionKey,
 } from '../../src/library/collection-retention.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
+import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { seedCollectionGrowthPopulation } from './support/collection-growth-population.ts';
 import { createProfileEntryFixture } from './support/profile-entry-fixture.ts';
 
@@ -18,40 +18,13 @@ test('Collection due seek retains one selected episode while unrelated owner, Co
     const owner = await f.identity(['subject:read', 'collection:create', 'collection:read', 'collection:delete']);
     expect((await f.send('steward', 'POST', '/v1/platform/exposure/collections:open')).status).toBe(200);
     const subjectId = await f.createSubject('game');
-    const made = await f.send(owner.bearer, 'POST', '/v1/collections', {
-      title: 'Fixed due target',
-      visibility: 'private',
-    });
-    expect(made.status).toBe(201);
-    const selected = (await made.json()).collection;
-    expect(
-      (
-        await f.send(
-          owner.bearer,
-          'DELETE',
-          `/v1/collections/${selected.id}?revision=${selected.revision}`,
-          undefined,
-          crypto.randomUUID(),
-        )
-      ).status,
-    ).toBe(204);
-    const retained = (
-      await f.pool.query<{ purgeAfter: string; deletionId: string; revision: number }>(
-        'SELECT purge_after::text AS "purgeAfter", deletion_id::text AS "deletionId", revision FROM library.collection WHERE route=$1 AND collection_id=$2',
-        [routeOf(selected.id), selected.id],
-      )
-    ).rows[0]!;
-    const key: CollectionDeletionKey = {
-      ...retained,
-      route: routeOf(selected.id)!,
-      collectionId: selected.id,
-      accountId: owner.actor.accountId,
-    };
-    now = Date.parse(key.purgeAfter);
+    const pageSize = 64;
+    const scales = [1, 8, 64] as const;
+    const key = await createExpired(0);
 
     const report = await checkGrowth(db, {
       name: 'Collection due partition seek with a fixed selected deletion',
-      scales: [1, 8, 64],
+      scales,
       bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
       grow: (database, scale, previous) =>
         seedCollectionGrowthPopulation(database, scale, previous, owner.actor.accountId, subjectId),
@@ -68,14 +41,7 @@ test('Collection due seek retains one selected episode while unrelated owner, Co
     });
     expect(report.samples).toHaveLength(3);
 
-    async function createExpired(count: number): Promise<CollectionDeletionKey> {
-      const created = await f.send(owner.bearer, 'POST', '/v1/collections', {
-        title: `Selected cleanup ${count}`,
-        visibility: 'private',
-      });
-      expect(created.status).toBe(201);
-      const collection = (await created.json()).collection;
-      const route = routeOf(collection.id)!;
+    async function seedMembers(route: number, collectionId: string, count: number) {
       const occurrences = Array.from({ length: count }, (_, index) => {
         const memberId = newId(route);
         return {
@@ -86,7 +52,7 @@ test('Collection due seek retains one selected episode while unrelated owner, Co
           added_at: clock().toISOString(),
         };
       });
-      await f.pool.query(
+      const inserted = await f.pool.query(
         `WITH owner AS (
            UPDATE library.collection
            SET member_count=$3::integer, revision=revision+$3::integer,
@@ -103,8 +69,21 @@ test('Collection due seek retains one selected episode while unrelated owner, Co
          SELECT owner.route, owner.collection_id, occurrences.member_id, occurrences.subject_id,
                 occurrences.ordinal_key, occurrences.transaction_id, occurrences.added_at
          FROM owner CROSS JOIN occurrences ORDER BY occurrences.ordinal_key`,
-        [route, collection.id, count, JSON.stringify(occurrences)],
+        [route, collectionId, count, JSON.stringify(occurrences)],
       );
+      expect(inserted.rowCount).toBe(count);
+    }
+
+    async function createExpired(memberPages: number): Promise<CollectionDeletionKey> {
+      const count = memberPages * pageSize;
+      const created = await f.send(owner.bearer, 'POST', '/v1/collections', {
+        title: `Selected cleanup ${count}`,
+        visibility: 'private',
+      });
+      expect(created.status).toBe(201);
+      const collection = (await created.json()).collection;
+      const route = routeOf(collection.id)!;
+      if (count) await seedMembers(route, collection.id, count);
       const deleted = await f.send(
         owner.bearer,
         'DELETE',
@@ -119,6 +98,9 @@ test('Collection due seek retains one selected episode while unrelated owner, Co
           [route, collection.id],
         )
       ).rows[0]!;
+      expect(retained.revision).toBe(collection.revision + count + 1);
+      expect(deleted.headers.get('Library-Collection-Deletion-Id')).toBe(retained.deletionId);
+      expect(deleted.headers.get('Library-Collection-Deletion-Revision')).toBe(String(retained.revision));
       const selectedKey = {
         ...retained,
         route,
@@ -129,74 +111,57 @@ test('Collection due seek retains one selected episode while unrelated owner, Co
       return selectedKey;
     }
 
-    async function drain(key: CollectionDeletionKey): Promise<{ pages: number; removed: number }> {
-      let pages = 0;
-      let removed = 0;
-      for (;;) {
-        const result = await purgeExpiredCollectionPage({ pool: f.pool, clock }, key);
-        pages += 1;
-        removed += result.removed;
-        if (result.status === 'purged') return { pages, removed };
-        expect(result.status).toBe('progress');
-      }
+    const purge = (target: CollectionDeletionKey) => purgeExpiredCollectionPage({ pool: f.pool, clock }, target);
+    async function drain(target: CollectionDeletionKey, memberPages: number) {
+      for (let page = 0; page < memberPages; page++)
+        expect(await purge(target)).toEqual({ status: 'progress', removed: pageSize });
+      // Even a never-edited, empty Collection has one metadata history state before its head.
+      expect(await purge(target)).toEqual({ status: 'progress', removed: 1 });
+      expect(await purge(target)).toEqual({ status: 'purged', removed: 1 });
     }
 
     let activeKey!: CollectionDeletionKey;
-    const perPage = await checkGrowth(db, {
-      name: 'Collection retention page with independently growing selected children',
-      scales: [1, 8, 64],
+    let remainingPages: number | undefined;
+    // The first page commits even on a cold-backend discard. Drain its remaining children outside capture.
+    async function finishPartial() {
+      if (remainingPages === undefined) return;
+      await drain(activeKey, remainingPages);
+      remainingPages = undefined;
+    }
+    const selected = {
+      scales,
       repetitions: 1,
+      grow: finishPartial,
+      prepare: async (_database: GrowthDatabase, scale: number) => {
+        await finishPartial();
+        activeKey = await createExpired(scale);
+      },
+      warmup: async (_database: GrowthDatabase, scale: number) => {
+        await f.refresh(owner);
+        await drain(await createExpired(scale), scale);
+      },
+    };
+    const perPage = await checkGrowth(db, {
+      ...selected,
+      name: 'Collection retention page with independently growing selected children',
       bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
-      grow: async () => {},
-      prepare: async (_database, scale) => {
-        activeKey = await createExpired(scale * 64);
-      },
-      warmup: async (_database, scale) => {
-        const target = await createExpired(scale * 64);
-        await drain(target);
-      },
-      operation: async () => {
-        const result = await purgeExpiredCollectionPage({ pool: f.pool, clock }, activeKey);
-        expect(result).toEqual({ status: 'progress', removed: 64 });
-        return result;
-      },
-      verify: async (_database, scale, _repetition, result) => {
-        expect(result).toEqual({ status: 'progress', removed: 64 });
-        expect(await drain(activeKey)).toEqual({ pages: scale + 1, removed: scale * 64 + 1 });
+      operation: async (_database, scale) => {
+        expect(await purge(activeKey)).toEqual({ status: 'progress', removed: pageSize });
+        remainingPages = scale - 1;
       },
     });
+    await finishPartial();
     expect(perPage.samples).toHaveLength(3);
 
     const total = await checkGrowth(db, {
+      ...selected,
       name: 'Collection retention total child progress is change-proportional',
-      scales: [1, 8, 64],
-      repetitions: 1,
       bounds: { rows: 'linear', statements: 'linear', blocks: 'linear' },
-      grow: async () => {},
-      prepare: async (_database, scale) => {
-        activeKey = await createExpired(scale * 64);
-      },
-      warmup: async (_database, scale) => {
-        const target = await createExpired(scale * 64);
-        await drain(target);
-      },
-      operation: async (_database, scale) => {
-        const progress = await drain(activeKey);
-        expect(progress).toEqual({ pages: scale + 1, removed: scale * 64 + 1 });
-        return progress;
-      },
-      verify: async (_database, scale, _repetition, result) => {
-        expect(result).toEqual({ pages: scale + 1, removed: scale * 64 + 1 });
-      },
+      operation: (_database, scale) => drain(activeKey, scale),
     });
     expect(total.samples).toHaveLength(3);
 
-    let target = key;
-    for (;;) {
-      const result = await purgeExpiredCollectionPage({ pool: f.pool, clock }, target);
-      if (result.status === 'purged') break;
-      expect(result.status).toBe('progress');
-    }
+    await drain(key, 0);
   } finally {
     await f.close();
     await db.close();

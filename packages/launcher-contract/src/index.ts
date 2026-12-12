@@ -51,9 +51,15 @@ export type OverlayPanel = {
 export type Session = {
   sessionId: string;
   instanceId: string;
-  /** Direct process or Job Object observer. Zero while no verified process is attached. */
+  protection?: {
+    platform: 'linux' | 'win32';
+    executable?: string;
+    network?: boolean;
+    failed?: boolean;
+  };
+  /** Direct process, sandbox client or Job Object observer. Zero while no verified process is attached. */
   pid: number;
-  lifetime?: 'job' | 'manual' | 'confirm' | 'lost' | 'interrupted' | 'cleanup';
+  lifetime?: 'sandbox' | 'job' | 'manual' | 'confirm' | 'lost' | 'interrupted' | 'cleanup';
   title: string;
   startedAt: number;
   destinations: { id: DestinationId; label: string }[];
@@ -78,7 +84,7 @@ export function isOverlayShortcut(value: unknown): value is OverlayShortcut {
 export type OverlayInput = {
   v: 1;
   type: 'session';
-  session: (Omit<Session, 'lifetime'> & { gameJob?: true }) | null;
+  session: (Omit<Session, 'lifetime' | 'protection'> & { gameJob?: true }) | null;
 };
 export type OverlayOutput =
   | { v: 1; type: 'ready'; sessionFrameLimit?: typeof overlaySessionFrameLimit; shortcut?: OverlayShortcut }

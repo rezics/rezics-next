@@ -65,6 +65,11 @@ exercise the first two game families.
   and move a portable backup to another local installation. Tests preserve unrelated worlds, instances
   and files across restore and interruption.
 
+- A player can follow a disclosed [external release](../launcher/player-services.md), review one
+  protected run of a compatible portable game and resume a reviewed local save on a second installation.
+  A separately registered browser game can request scoped slot access. Denial, revocation, conflicting
+  versions, an unavailable sandbox and missing cloud access preserve ordinary play and private data.
+
 ## Connected desktop outcomes
 
 - A player grants a named device only the operations they choose. The selected device can be removed

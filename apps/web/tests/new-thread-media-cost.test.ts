@@ -48,7 +48,8 @@ if (!('DigestStream' in crypto))
   Object.defineProperty(crypto, 'DigestStream', { value: DigestStream, configurable: true });
 
 const contentId = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
-const boardId = contentId(1);
+const policyId = contentId(1);
+const placeId = contentId(2);
 const threadId = contentId(3);
 const idempotencyKey = '550e8400-e29b-41d4-a716-446655440000';
 const sessionId = 'a'.repeat(43);
@@ -64,7 +65,7 @@ const opening: DocumentSnapshot = {
 };
 
 type Metrics = { K: number; D: number; R: number; A: number };
-type KernelCall = { method: string; path: string; body: unknown };
+type KernelCall = { method: string; path: string; body: unknown; key: string | null };
 type Reservation = {
   id: string;
   state: string;
@@ -93,7 +94,7 @@ const kernel = Bun.serve({
     }
     const body = request.method === 'GET' || request.method === 'HEAD' ? null : await request.json().catch(() => null);
     metrics.K += 1;
-    calls.push({ method: request.method, path: url.pathname, body });
+    calls.push({ method: request.method, path: url.pathname, body, key: request.headers.get('idempotency-key') });
     if (url.pathname === '/v1/media' && request.method === 'GET') {
       return Response.json({ media: [...reservations.values()] });
     }
@@ -105,7 +106,7 @@ const kernel = Bun.serve({
         byteCount: bytes.byteLength,
         mediaType: 'image/png',
         sha256: null,
-        containerId: contentId(80),
+        containerId: threadId,
         uploaderId: 'member',
         key: `private/${id}/original`,
         reservationRequestId: contentId(81),
@@ -122,9 +123,11 @@ const kernel = Bun.serve({
     if (match && media && request.method === 'GET') return Response.json({ media });
     if (url.pathname === '/v1/threads' && request.method === 'POST') {
       const draft = body as { mediaIds?: string[]; title?: string } | null;
-      return Response.json({
+      const result = {
         thread: {
           id: threadId,
+          kind: 'discussion',
+          placeId,
           route: 0,
           authorId: contentId(90),
           title: draft?.title ?? null,
@@ -134,13 +137,15 @@ const kernel = Bun.serve({
           createdAt: '2026-01-01T00:00:00.000Z',
           licence: 'LicenseRef-rezics-terms',
           subjectIds: [],
-          boardId,
+          boardId: policyId,
           firstPost: {
             id: contentId(13),
             threadId,
-            boardId,
+            boardId: policyId,
             authorId: contentId(90),
             parentId: null,
+            revisedAt: null,
+            voteCitation: null,
             revisionId: contentId(113),
             sha256: 'a'.repeat(64),
             licence: 'LicenseRef-rezics-terms',
@@ -154,7 +159,8 @@ const kernel = Bun.serve({
             body: opening,
           },
         },
-      });
+      };
+      return Response.json(result, { status: 201 });
     }
     return Response.json({ status: 404, code: 'not_found' }, { status: 404 });
   },
@@ -251,7 +257,7 @@ test("a new thread's opening image keeps K/D/R/A fixed as stored media grows", a
       'POST',
       '/media',
       JSON.stringify({
-        newThread: { boardId, idempotencyKey },
+        newThread: { placeId, idempotencyKey },
         purpose: 'post-image',
         mediaType: 'image/png',
         byteCount: bytes.byteLength,
@@ -266,7 +272,7 @@ test("a new thread's opening image keeps K/D/R/A fixed as stored media grows", a
     expect(read.status, await read.clone().text()).toBe(200);
     const started = await startThreadRequest(
       {
-        boardId,
+        placeId,
         title: 'A charted reading',
         body: opening,
         idempotencyKey,
@@ -277,8 +283,10 @@ test("a new thread's opening image keeps K/D/R/A fixed as stored media grows", a
       client,
       refused,
     );
-    expect(started.ok).toBe(true);
-    if (started.ok) expect(started.thread.id).toBe(threadId);
+    expect(started).toMatchObject({
+      ok: true,
+      thread: { id: threadId, placeId, boardId: policyId, kind: 'discussion' },
+    });
     expect(metrics).toEqual({ K: 5, D: 4, R: 1, A: 0 });
     expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
       'POST /v1/media',
@@ -288,13 +296,20 @@ test("a new thread's opening image keeps K/D/R/A fixed as stored media grows", a
       'POST /v1/threads',
     ]);
     expect(calls[0]?.body).toEqual({
-      newThread: { boardId, idempotencyKey },
+      newThread: { placeId, idempotencyKey },
       purpose: 'post-image',
       mediaType: 'image/png',
       byteCount: bytes.byteLength,
     });
-    expect((calls[4]?.body as { mediaIds?: string[] }).mediaIds).toEqual([created.media.id]);
-    expect(calls).toHaveLength(5);
+    expect(calls[4]?.key).toBe(JSON.stringify(idempotencyKey));
+    expect(calls[4]?.body).toEqual({
+      placeId,
+      title: 'A charted reading',
+      body: opening,
+      licence: 'LicenseRef-rezics-terms',
+      visibility: 'published',
+      mediaIds: [created.media.id],
+    });
     expect(reservations.size).toBe(size + 1);
   }
 });

@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import { createHostedCatalogueApi, hostedId } from '../books/reader/native-api';
 import { hasKernelOrigin, kernelClient } from '../kernel/client';
 import { isLocale } from '../paraglide/runtime';
+import { boundedBytes, rawJson } from '../security/bounded-body';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { narrataArtifact, narrataDigest, narrataEditions, type NarrataBookBinding, type NarrataEdition } from './book';
@@ -32,41 +33,6 @@ function upstreamOrigin(value: string) {
   )
     throw new Error('Invalid Narrata reader origin');
   return url;
-}
-
-async function boundedBytes(message: Request | Response, limit: number) {
-  const length = message.headers.get('content-length');
-  if (length !== null && (!/^\d+$/.test(length) || Number(length) > limit))
-    throw new RangeError('Narrata payload is too large');
-  if (!message.body) return new Uint8Array();
-  const reader = message.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const next = await reader.read();
-      if (next.done) break;
-      size += next.value.byteLength;
-      if (size > limit) {
-        await reader.cancel();
-        throw new RangeError('Narrata payload is too large');
-      }
-      chunks.push(next.value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
-}
-
-function rawJson(bytes: Uint8Array) {
-  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as unknown;
 }
 
 function matchingOpen(result: v.InferOutput<typeof narrataOpen>, edition: NarrataEdition) {

@@ -3,6 +3,9 @@ types:
   wd:Q20631656: '版本'
   wd:Q209163: '追加内容'
 properties:
+  rezics:gamePlayUrl: '网页游玩网址'
+  schema:downloadUrl: '下载网址'
+  rezics:gameStoreUrl: '商店网址'
   rezics:gameMinimumSystemRequirements: "最低系统要求"
   rezics:gameRecommendedSystemRequirements: "推荐系统要求"
   rezics:gameRequirementOperatingSystem: "操作系统"
@@ -102,6 +105,9 @@ libraryProfiles:
       digital:
         owned: '拥有'
 propertyDescriptions:
+  rezics:gamePlayUrl: '可在浏览器中游玩本游戏的 HTTPS 页面。'
+  schema:downloadUrl: '获取本游戏或此发行版本的 HTTPS 链接。'
+  rezics:gameStoreUrl: '本游戏或此发行版本的 HTTPS 商店页面。'
   schema:gamePlatform: '游戏或发行版可运行的平台概念，可用语言限定词保留平台与语言的对应。'
   schema:gtin: '此发行版的全球贸易项目代码，使用不带分隔符的 8、12、13 或 14 位数字。'
   wdt:P2899: '此发行版分级所对应的最低年龄，以年（wd:Q577）为单位的非负整数数量记录。'

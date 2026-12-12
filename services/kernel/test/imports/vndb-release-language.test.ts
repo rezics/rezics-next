@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bundledDigest } from '@rezics/definitions/bundled';
@@ -7,31 +7,27 @@ import { bundledDigest } from '@rezics/definitions/bundled';
 import { CrossMediaDumpFiles, crossMediaAliases } from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openCrossMediaRuntime, openTrustedEditor } from './cross-media-fixture.ts';
+import { replaceVndbRows, writeReleaseDump } from './cross-media-dump.ts';
 import { importVndbReleaseLanguage } from '../../../importer/src/dev-fixtures/seed/selected-import.ts';
 
 const globalContext = GLOBAL_CONTEXT;
 
+function releaseRows(language: string) {
+  return [
+    `r1\t20200229\t${language}`,
+    'r2\t20200300\tpt-br',
+    'r3\t20200400\t\\N',
+    'r4\t20200500\tsimple',
+  ].join('\n');
+}
+
 /** Authored COPY tables. These are not observed public dump evidence. */
-async function authoredCopy(
-  directory: string,
-  languages: Record<string, string | null> = { r1: 'ja', r2: 'pt-br', r3: null, r4: 'simple' },
-) {
-  const db = join(directory, 'db');
-  await mkdir(db, { recursive: true });
-  const olang = (id: string) => (languages[id] === null || languages[id] === undefined ? '\\N' : languages[id]!);
-  const files: Record<string, [string, string]> = {
+function authoredCopy(directory: string) {
+  return writeReleaseDump(directory, {
     vn: ['id\tolang\tdevstatus\talias', 'v1\tja\t1\t\\N'],
     vn_titles: ['id\tlang\tofficial\ttitle\tlatin', 'v1\tja\tt\tAuthored work\t\\N'],
     entry_meta: ['id\trevision\tlastmod', 'v1\t1\t2026-10-25 00:00:00+00'],
-    releases: [
-      'id\treleased\tolang',
-      [
-        `r1\t20200229\t${olang('r1')}`,
-        `r2\t20200300\t${olang('r2')}`,
-        `r3\t20200400\t${olang('r3')}`,
-        `r4\t20200500\t${olang('r4')}`,
-      ].join('\n'),
-    ],
+    releases: ['id\treleased\tolang', releaseRows('ja')],
     releases_titles: [
       'id\tlang\tmtl\ttitle\tlatin',
       [
@@ -42,13 +38,7 @@ async function authoredCopy(
       ].join('\n'),
     ],
     releases_vn: ['id\tvid\trtype', 'r1\tv1\tcomplete\nr2\tv1\tcomplete\nr3\tv1\tcomplete\nr4\tv1\tcomplete'],
-    releases_supersedes: ['id\trid', ''],
-  };
-  for (const [name, [header, body]] of Object.entries(files)) {
-    await writeFile(join(db, `${name}.header`), `${header}\n`);
-    await writeFile(join(db, name), `${body}\n`);
-  }
-  return new CrossMediaDumpFiles(join(directory, 'bangumi'), directory);
+  });
 }
 
 type Candidate = {
@@ -147,7 +137,7 @@ test('production operator imports authored VNDB release original languages throu
     });
     expect(idOf(again.readings.find((row) => row.externalId === 'r1')!)).toBe(japaneseId);
     const changed = await importVndbReleaseLanguage({
-      tables: await authoredCopy(directory, { r1: 'en', r2: 'pt-br', r3: null, r4: 'simple' }),
+      tables: await replaceVndbRows(directory, 'releases', releaseRows('en')),
       path,
       port: runtime.importTransport,
       bindings,
@@ -157,6 +147,7 @@ test('production operator imports authored VNDB release original languages throu
     const languages = await editor.http(
       `/v1/subjects/${japaneseId}/candidates?${new URLSearchParams({ property: 'schema:inLanguage', context: globalContext, limit: '100' })}`,
     );
+    expect(languages.status).toBe(200);
     expect(
       (languages.body as { candidates: Candidate[] }).candidates.some((item) => item.statement.value.content === 'en'),
     ).toBe(true);
@@ -171,7 +162,7 @@ test('production operator imports authored VNDB release original languages throu
     });
     expect(fence.status).toBe(200);
     await importVndbReleaseLanguage({
-      tables: await authoredCopy(directory, { r1: 'zh-Hans', r2: 'pt-br', r3: null, r4: 'simple' }),
+      tables: await replaceVndbRows(directory, 'releases', releaseRows('zh-Hans')),
       path,
       port: runtime.importTransport,
       bindings,
@@ -180,6 +171,7 @@ test('production operator imports authored VNDB release original languages throu
     const fenced = await editor.http(
       `/v1/subjects/${japaneseId}/candidates?${new URLSearchParams({ property: 'schema:inLanguage', context: globalContext, limit: '100' })}`,
     );
+    expect(fenced.status).toBe(200);
     expect(
       (fenced.body as { candidates: Candidate[] }).candidates.some(
         (item) => item.statement.value.content === 'zh-Hans',

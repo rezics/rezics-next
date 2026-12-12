@@ -60,14 +60,15 @@ test('an ordinary edit inherits a non-default licence and preserves document/blo
     currentPost: { revisionId: id(8) },
   });
   expect(input.body).toEqual(body);
-  await startThreadRequest(
-    { boardId: id(4), title: 'New post', body, idempotencyKey: id(5) },
+  const started = await startThreadRequest(
+    { placeId: id(4), title: 'New post', body, idempotencyKey: id(5) },
     request(),
     {},
     kernel,
     refusal,
   );
-  expect(sent.at(-1)!.body.licence).toBe('LicenseRef-rezics-terms');
+  expect(started).toMatchObject({ ok: true, thread: { id: id(9) } });
+  expect(sent.at(-1)!.body).toMatchObject({ placeId: id(4), body, licence: 'LicenseRef-rezics-terms' });
 });
 
 test('two revisions retain their references/citations after a vote change; only the author gets private comparisons', async () => {

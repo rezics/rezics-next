@@ -32,7 +32,7 @@ async function checkpoint() {
   return { root, folder, release, world, sibling, store, record, bytes, roots };
 }
 
-async function unpack(bytes: Buffer, expected = scope) {
+async function unpack(bytes: Buffer, expected: Parameters<typeof decodeCloudSave>[2] = scope) {
   const dir = await directories.create();
   const handle = await open(join(await directories.create(), 'download'), 'wx+');
   try {
@@ -82,4 +82,139 @@ test('rejects all-world backups, another profile, mismatched worlds, traversal a
   await expect(store.importSnapshot(await unpack(altered), 'minecraft', async () => roots)).rejects.toThrow('manifest');
   expect(await store.list()).toEqual(before);
   expect(await readFile(join(world, 'level.dat'), 'utf8')).toBe('original');
+});
+
+test('a local archive needs exactly one selected root and cannot be relabeled as a VN save', async () => {
+  const root = await directories.create();
+  const path = join(root, 'saves');
+  await mkdir(path);
+  const slot = join(path, 'slot.sav');
+  await writeFile(slot, 'safe content');
+  const local = { profileId: randomUUID(), kind: 'local-save', worldId: null } as const;
+  const vn = { ...local, kind: 'vn-save' } as const;
+  const store = new Saves(join(root, 'instance'), async () => [{ id: 'selected', path }], 'local');
+  async function make(id: string) {
+    const snapshot = await store.create([{ id, path }], undefined);
+    return store.exportSnapshot(snapshot.id, root);
+  }
+  await expect(encodeCloudSave(await make('local'), local, signal)).rejects.toThrow('scope');
+  const source = await make('selected');
+  const encoded = await encodeCloudSave(source, local, signal);
+  const bytes = await buffer(encoded.content());
+  expect(encoded.files).toEqual([{ name: 'slot.sav', bytes: 12 }]);
+  await expect(unpack(bytes, vn)).rejects.toThrow('scope');
+  await expect(unpack(bytes, { ...local, worldId: 'world' })).rejects.toThrow('scope');
+  await expect(unpack(bytes, { ...local, profileId: randomUUID() })).rejects.toThrow('scope');
+  const header = JSON.parse(bytes.toString('utf8', 4, 4 + bytes.readUInt32BE()));
+  header.manifest.snapshot.bytes = 2 * 1024 ** 3 + 1;
+  header.manifest.roots[0].bytes = header.manifest.snapshot.bytes;
+  const oversized = Buffer.from(JSON.stringify(header));
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(oversized.length);
+  await expect(unpack(Buffer.concat([length, oversized]), local)).rejects.toThrow('scope');
+  const legacy = await encodeCloudSave(source, vn, signal);
+  await expect(unpack(await buffer(legacy.content()), local)).rejects.toThrow('scope');
+  for (const [original, replacement] of [
+    ['slot.sav', 'game.exe'],
+    ['slot.sav', '../x.sav'],
+    ['safe content', 'MZprogram...'],
+    ['safe content', 'password=123'],
+  ] as const) {
+    const altered = Buffer.from(bytes);
+    altered.write(replacement, altered.indexOf(original));
+    await expect(unpack(altered, local)).rejects.toThrow();
+  }
+  for (const contents of ['MZbinary', '#!/bin/sh', 'token=private', '-----BEGIN OPENSSH PRIVATE KEY-----']) {
+    await writeFile(slot, contents);
+    const unsafe = await encodeCloudSave(await make('selected'), local, signal);
+    await expect(buffer(unsafe.content())).rejects.toThrow('credentials');
+  }
+});
+
+test('explicitly selected native slots travel with their exact companions and still undergo content review', async () => {
+  const local = { profileId: randomUUID(), kind: 'local-save', worldId: null } as const;
+  for (const [directory, slot, companions] of [
+    ['game/saves', 'quick-2-LT123.save', ['persistent', 'persistent.bak']],
+    ['www/save', 'file1.rpgsave', ['config.rpgsave.bak', 'global.rpgsave', 'file1.rpgsave.bak']],
+    ['save', 'file0.rmmzsave', ['config.rmmzsave', 'global.rmmzsave.bak', 'file0.rmmzsave.bak']],
+  ] as const) {
+    const root = await directories.create();
+    const path = join(root, directory);
+    const executable = join(root, 'play.exe');
+    const dataDir = join(root, 'profile');
+    await mkdir(path, { recursive: true });
+    await writeFile(executable, 'local program');
+    const game = { kind: 'local', id: 'game-portable', name: 'Portable', executable, workingDirectory: root } as const;
+    const roots = [{ id: 'selected', path }];
+    const store = new Saves(join(dataDir, game.id), async () => roots, 'local', undefined, {
+      dataDir,
+      game: { ...game, saveDirectory: path },
+      activeGames: async () => [game],
+    });
+    for (const name of companions) await writeFile(join(path, name), 'companion');
+    await store.create(roots, undefined);
+    expect((await store.localCloudHistory()).snapshots).toHaveLength(0);
+    await writeFile(join(path, slot), 'recorded progress');
+    if (directory === 'game/saves') {
+      const implicitRoots = [{ id: 'local', path }];
+      const implicit = new Saves(join(dataDir, game.id), async () => implicitRoots, 'local', undefined, {
+        dataDir,
+        game,
+        activeGames: async () => [game],
+      });
+      await implicit.createAutomatic(implicitRoots, undefined);
+      expect((await implicit.localCloudHistory()).folder).toBeUndefined();
+      expect((await store.localCloudHistory()).snapshots).toHaveLength(0);
+    }
+    const source = await store.create(roots, undefined);
+    const { snapshots, folder } = await store.localCloudHistory();
+    expect(snapshots).toEqual([source]);
+    const exportArchive = async (id: string) => {
+      const bundle = await store.exportSnapshot(id, root, { revision: folder!.revision, signal });
+      const archive = await encodeCloudSave(bundle, local, signal);
+      return buffer(archive.content());
+    };
+    const bytes = await exportArchive(source.id);
+    const unpacked = await unpack(bytes, local);
+    expect((await readdir(join(unpacked, 'data', 'selected'))).sort()).toEqual([slot, ...companions].sort());
+    await writeFile(join(path, companions[0]), 'token=private');
+    await expect(exportArchive((await store.create(roots, undefined)).id)).rejects.toThrow('credentials');
+    const missingSlot = Buffer.from(bytes);
+    missingSlot.write('x'.repeat(slot.length - 4) + '.sav', missingSlot.indexOf(slot));
+    await expect(unpack(missingSlot, local)).rejects.toThrow('unsupported');
+    const altered = Buffer.from(bytes);
+    altered.write('MZprogram', altered.indexOf('companion'));
+    await expect(unpack(altered, local)).rejects.toThrow('credentials');
+    if (directory === 'game/saves') {
+      await writeFile(join(path, companions[0]), 'companion');
+      await writeFile(join(path, slot), 'PK\x03\x04compressed');
+      await expect(exportArchive((await store.create(roots, undefined)).id)).rejects.toThrow('ZIP-based');
+    }
+  }
+});
+
+test('native companions never grant general backup suffixes or mixed save formats', async () => {
+  const root = await directories.create();
+  const path = join(root, 'save');
+  await mkdir(path);
+  const roots = [{ id: 'selected', path }];
+  const store = new Saves(join(root, 'instance'), async () => roots, 'local');
+  const local = { profileId: randomUUID(), kind: 'local-save', worldId: null } as const;
+  await writeFile(join(path, 'file1.rpgsave'), 'slot');
+  for (const name of [
+    'other.bak',
+    'other.rpgsave',
+    'other.rpgsave.bak',
+    'file1234567.rpgsave.bak',
+    'global.rmmzsave.bak',
+    'persistent',
+    'persistent.bak.bak',
+    'Persistent.bak',
+  ]) {
+    await writeFile(join(path, name), 'unexpected');
+    const source = await store.create(roots, undefined);
+    const archive = await encodeCloudSave(await store.exportSnapshot(source.id, root), local, signal);
+    await expect(buffer(archive.content())).rejects.toThrow('unsupported');
+    await rm(join(path, name));
+  }
 });

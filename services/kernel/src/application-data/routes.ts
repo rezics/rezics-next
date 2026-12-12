@@ -1,6 +1,6 @@
-import { DEVICE_AUTHORIZATION_CLIENT_ID } from '@rezics/auth-contract';
 import { t } from 'elysia';
 import type { Pool, PoolClient } from 'pg';
+import { Value } from 'typebox/value';
 import { runCommand, principalCommandIdentity } from '../command/command.ts';
 import { strictContentSchema } from '../content/schema-validation.ts';
 import { partitionReadClient, withBoundedReadOnlyTransaction } from '../database/pool.ts';
@@ -11,6 +11,7 @@ import { defineRateLimit } from '../http/route-metadata.ts';
 import { accessCheck, accessCommandAuthorization, type Access, type Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
+import { gameSaveAccess, launcherAccess, type ApplicationAccess } from './access.ts';
 import {
   applicationDataLimits as limits,
   applicationDataNamespace,
@@ -20,20 +21,37 @@ import {
   type ApplicationDataKey,
   type ApplicationDataRecord,
 } from './contract.ts';
+import { gameSaveKeySchema, gameSaveValueSchema, isGameSaveValue, type GameSaveValue } from './game-saves.ts';
 import { createApplicationDataStore, type Owner, type Mutation } from './store.ts';
 
 type Config = { pool: Pool; access(): Access; clock(): Date; tokens: KeyRing };
-type RequestContext = { actor: Actor; job: JobContext; admission: Admission; params: { accountId: string } };
-type LauncherMutation = Mutation<ApplicationDataKey['kind'], NonNullable<ApplicationDataRecord['value']>>;
-const store = createApplicationDataStore<ApplicationDataKey['kind'], NonNullable<ApplicationDataRecord['value']>>({
+type RequestContext = {
+  actor: Actor;
+  job: JobContext;
+  admission: Admission;
+  params: { accountId: string };
+  set: { headers: Record<string, unknown> };
+};
+type LauncherValue = NonNullable<ApplicationDataRecord['value']>;
+const launcherStore = createApplicationDataStore<ApplicationDataKey['kind'], LauncherValue>({
   name: applicationDataNamespace,
   isKey: isApplicationDataKey,
   isValue: isApplicationDataValue,
 });
 const closed = { additionalProperties: false } as const;
-const path = '/v1/accounts/:accountId/application-data/launcher';
+const gameRecord = t.Object({ kind: t.Literal('game'), id: gameSaveKeySchema }, closed);
+const saveStore = createApplicationDataStore<'game', GameSaveValue>({
+  name: 'game_saves',
+  isKey: (key): key is { kind: 'game'; id: string } => Value.Check(gameRecord, key),
+  isValue: (_kind, input): input is GameSaveValue => isGameSaveValue(input),
+});
+const base = '/v1/accounts/:accountId/application-data';
+const path = `${base}/launcher`;
 const recordPath = `${path}/:kind/:id`;
+const gamePath = `${base}/game-saves/:gameKey`;
 const accountId = t.String({ format: 'uuid' });
+const gameParams = t.Object({ accountId, gameKey: gameSaveKeySchema }, closed);
+const gameValue = t.Union([gameSaveValueSchema, t.Null()]);
 const kind = t.Unsafe<ApplicationDataKey['kind']>(
   t.Union(Object.keys(applicationDataSchemas).map((k) => t.Literal(k))),
 );
@@ -42,6 +60,7 @@ const account = t.Object({ accountId }, closed);
 const recordParams = t.Object({ accountId, kind, id }, closed);
 const headers = t.Object({ 'idempotency-key': t.String({ minLength: 3, maxLength: 1024 }) });
 const revision = t.Integer({ minimum: 0, maximum: 2147483647 });
+const expectedRevision = t.Integer({ minimum: 0, maximum: 2147483646 });
 const cursor = t.String({ minLength: 1, maxLength: 4096 });
 const query = t.Object(
   {
@@ -81,10 +100,12 @@ const failures = {
     'transaction_retry_exhausted',
   ),
 };
-function detail(verb: string, write = false) {
+type Operation = 'read' | 'write' | 'list' | 'export' | 'clear';
+function detail(product: ApplicationAccess, verb: Operation) {
+  const write = verb === 'write' || verb === 'clear';
   return {
-    operationId: 'application_data.' + verb,
-    'x-action': write ? 'app_data:write' : 'app_data:read',
+    operationId: product.operation + '.' + verb,
+    'x-action': write ? product.write : product.read,
     'x-authority-anchor': 'own-account',
     'x-authority-resource-types': ['access.account'],
     'x-exposure': 'gate:application_data',
@@ -97,12 +118,13 @@ function detail(verb: string, write = false) {
   };
 }
 
-function ownerOf({ actor, params }: RequestContext) {
+function ownerOf({ actor, params, set }: RequestContext, product: ApplicationAccess) {
+  set.headers['cache-control'] = 'private, no-store';
   // The namespace is a product identity. Only explicitly enrolled clients may act for that product.
   if (
     actor.kind !== 'account' ||
     actor.accountId !== params.accountId ||
-    actor.clientId !== DEVICE_AUTHORIZATION_CLIENT_ID ||
+    actor.clientId !== product.clientId ||
     actor.requestedBy !== null
   )
     throw new ProblemError('forbidden');
@@ -117,16 +139,20 @@ function keyOf({ kind, id }: { kind: string; id: string }): ApplicationDataKey {
   return key;
 }
 
-export function applicationDataRoutes(app: ReturnType<typeof createApp>, config: Config) {
+function operations<K extends string, V>(
+  config: Config,
+  product: ApplicationAccess,
+  store: ReturnType<typeof createApplicationDataStore<K, V>>,
+) {
   async function read<T extends object>(
     ctx: RequestContext,
     load: (db: Pick<PoolClient, 'query'>, owner: Owner) => Promise<T>,
   ) {
-    const { actor, owner } = ownerOf(ctx);
+    const { actor, owner } = ownerOf(ctx, product);
     const context = { pool: config.pool, deadline: ctx.job.deadline };
-    const check = await accessCheck(config.access(), actor, 'app_data:read', owner, context);
-    const write = actor.scopes.includes('app_data:write')
-      ? await accessCheck(config.access(), actor, 'app_data:write', owner, context)
+    const check = await accessCheck(config.access(), actor, product.read, owner, context);
+    const write = actor.scopes.includes(product.write)
+      ? await accessCheck(config.access(), actor, product.write, owner, context)
       : undefined;
     return ctx.admission.run('normal', ctx.job, () =>
       withBoundedReadOnlyTransaction(config.pool, ctx.job.deadline, async (client) => {
@@ -138,14 +164,14 @@ export function applicationDataRoutes(app: ReturnType<typeof createApp>, config:
     );
   }
 
-  async function command(ctx: RequestContext & { headers: { 'idempotency-key': string } }, input: LauncherMutation) {
-    const { actor, owner } = ownerOf(ctx);
+  async function command(ctx: RequestContext & { headers: { 'idempotency-key': string } }, input: Mutation<K, V>) {
+    const { actor, owner } = ownerOf(ctx, product);
     const key = idempotencyKeyOf(ctx.headers['idempotency-key']);
     if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(key)) throw new ProblemError('invalid_request');
     const authorization = await accessCommandAuthorization(
       config.access(),
       actor,
-      'app_data:write',
+      product.write,
       owner,
       { pool: config.pool, deadline: ctx.job.deadline },
       () => new ProblemError('forbidden'),
@@ -170,6 +196,21 @@ export function applicationDataRoutes(app: ReturnType<typeof createApp>, config:
     );
   }
 
+  return {
+    detail: (verb: Operation) => detail(product, verb),
+    command,
+    readRecord(ctx: RequestContext, key: { kind: K; id: string }) {
+      return read(ctx, (db, owner) => store.readRecord(db, owner, key));
+    },
+    page(ctx: RequestContext & { query: { cursor?: string; limit?: number } }, mode: 'list' | 'export') {
+      return read(ctx, (db, owner) => store.pageRecords(db, config.tokens, owner, mode, ctx.query));
+    },
+  };
+}
+
+export function applicationDataRoutes(app: ReturnType<typeof createApp>, config: Config) {
+  const launcher = operations(config, launcherAccess, launcherStore);
+  const games = operations(config, gameSaveAccess, saveStore);
   return app
     .get(
       path,
@@ -177,9 +218,9 @@ export function applicationDataRoutes(app: ReturnType<typeof createApp>, config:
         params: account,
         query,
         response: { 200: page, ...failures },
-        detail: detail('list'),
+        detail: launcher.detail('list'),
       },
-      (ctx) => read(ctx, (db, owner) => store.pageRecords(db, config.tokens, owner, 'list', ctx.query)),
+      (ctx) => launcher.page(ctx, 'list'),
     )
     .get(
       `${path}/export`,
@@ -187,41 +228,32 @@ export function applicationDataRoutes(app: ReturnType<typeof createApp>, config:
         params: account,
         query,
         response: { 200: page, ...failures },
-        detail: detail('export'),
+        detail: launcher.detail('export'),
       },
-      (ctx) => read(ctx, (db, owner) => store.pageRecords(db, config.tokens, owner, 'export', ctx.query)),
+      (ctx) => launcher.page(ctx, 'export'),
     )
     .get(
       recordPath,
       {
         params: recordParams,
         response: { 200: t.Object({ ...fields, writable: t.Boolean() }, closed), ...failures },
-        detail: detail('read'),
+        detail: launcher.detail('read'),
       },
-      (ctx) => read(ctx, (db, owner) => store.readRecord(db, owner, keyOf(ctx.params))),
+      (ctx) => launcher.readRecord(ctx, keyOf(ctx.params)),
     )
     .put(
       recordPath,
       {
         params: recordParams,
         headers,
-        body: strictContentSchema(
-          t.Object(
-            {
-              expectedRevision: t.Integer({ minimum: 0, maximum: 2147483646 }),
-              generation: revision,
-              value,
-            },
-            closed,
-          ),
-        ),
+        body: strictContentSchema(t.Object({ expectedRevision, generation: revision, value }, closed)),
         response: { 200: record, ...failures },
-        detail: detail('write', true),
+        detail: launcher.detail('write'),
       },
       async (ctx) => {
         const key = keyOf(ctx.params);
         const body = ctx.body;
-        const outcome = await command(ctx, { operation: 'write', key, ...body });
+        const outcome = await launcher.command(ctx, { operation: 'write', key, ...body });
         ctx.session.record(outcome);
         // A retry has the exact originally reviewed value. The receipt itself stores counters only.
         return { ...key, ...outcome.value, value: body.value };
@@ -234,12 +266,49 @@ export function applicationDataRoutes(app: ReturnType<typeof createApp>, config:
         headers,
         body: strictContentSchema(t.Object({ cursor }, closed)),
         response: { 200: t.Object({ generation: revision }, closed), ...failures },
-        detail: detail('clear', true),
+        detail: launcher.detail('clear'),
       },
       async (ctx) => {
-        const outcome = await command(ctx, { operation: 'clear', cursor: ctx.body.cursor });
+        const outcome = await launcher.command(ctx, { operation: 'clear', cursor: ctx.body.cursor });
         ctx.session.record(outcome);
         return { generation: outcome.value.generation };
+      },
+    )
+    .get(
+      gamePath,
+      {
+        params: gameParams,
+        response: {
+          200: t.Object({ generation: revision, revision, value: gameValue, writable: t.Boolean() }, closed),
+          ...failures,
+        },
+        detail: games.detail('read'),
+      },
+      async (ctx) => {
+        const { generation, revision, value, writable } = await games.readRecord(ctx, {
+          kind: 'game',
+          id: ctx.params.gameKey,
+        });
+        return { generation, revision, value, writable };
+      },
+    )
+    .put(
+      gamePath,
+      {
+        params: gameParams,
+        headers,
+        body: strictContentSchema(t.Object({ expectedRevision, generation: revision, value: gameValue }, closed)),
+        response: { 200: t.Object({ generation: revision, revision }, closed), ...failures },
+        detail: games.detail('write'),
+      },
+      async (ctx) => {
+        const outcome = await games.command(ctx, {
+          operation: 'write',
+          key: { kind: 'game', id: ctx.params.gameKey },
+          ...ctx.body,
+        });
+        ctx.session.record(outcome);
+        return outcome.value;
       },
     );
 }

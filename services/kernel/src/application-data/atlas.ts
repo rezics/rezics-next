@@ -10,6 +10,7 @@ import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { accessCheck, type Access, type Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
+import { atlasAccess } from './access.ts';
 import { createApplicationDataStore, type Owner } from './store.ts';
 
 type Config = { pool: Pool; access(): Access; clock(): Date; tokens: KeyRing };
@@ -59,7 +60,7 @@ function ownerOf(actor: Actor, accountId: string) {
   if (
     actor.kind !== 'account' ||
     actor.accountId !== accountId ||
-    actor.clientId !== 'rezics-website' ||
+    actor.clientId !== atlasAccess.clientId ||
     actor.requestedBy !== null
   )
     throw new ProblemError('forbidden');
@@ -87,15 +88,15 @@ export function atlasExplorationRoutes(app: ReturnType<typeof createApp>, config
       {
         params,
         response: { 200: t.Object({ ...counters, value, writable: t.Boolean() }, closed), ...failures },
-        detail: { ...detail, operationId: 'application_data.atlas_read', 'x-action': 'app_data:read' },
+        detail: { ...detail, operationId: 'application_data.atlas_read', 'x-action': atlasAccess.read },
       },
       async (ctx) => {
         ctx.set.headers['cache-control'] = 'private, no-store';
         const { actor, owner } = ownerOf(ctx.actor, ctx.params.accountId);
         const context = { pool: config.pool, deadline: ctx.job.deadline };
-        const read = await accessCheck(config.access(), actor, 'app_data:read', owner, context);
-        const write = actor.scopes.includes('app_data:write')
-          ? await accessCheck(config.access(), actor, 'app_data:write', owner, context)
+        const read = await accessCheck(config.access(), actor, atlasAccess.read, owner, context);
+        const write = actor.scopes.includes(atlasAccess.write)
+          ? await accessCheck(config.access(), actor, atlasAccess.write, owner, context)
           : null;
         return ctx.admission.run('normal', ctx.job, () =>
           withBoundedReadOnlyTransaction(config.pool, ctx.job.deadline, async (client) => {
@@ -135,7 +136,7 @@ export function atlasExplorationRoutes(app: ReturnType<typeof createApp>, config
         detail: {
           ...detail,
           operationId: 'application_data.atlas_write',
-          'x-action': 'app_data:write',
+          'x-action': atlasAccess.write,
           'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
           'x-body-limit': explorationBytes + 1024,
         },

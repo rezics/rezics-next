@@ -1,64 +1,17 @@
-import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { constants, type BigIntStats } from 'node:fs';
 import { lstat, mkdir, open, opendir, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
-import { createInterface } from 'node:readline';
 import { pathOverlaps } from '../instances.ts';
 import { isPortableSaveName } from '../saved-worlds.ts';
 import { isMissing, storagePath } from '../storage.ts';
+import { windowsAttributes } from '../windows-file-attributes.ts';
 
 const unsafe = 'Choose a local instance without links, reparse points, special files or mounted folders.';
 export const staleFolder = 'The instance folder changed. Close Minecraft and review the folder again.';
 const fileFlags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
 const entryLimit = 20_000;
 const totalLimit = 8 * 1024 ** 3;
-
-// lstat exposes junctions and symbolic links but omits some Windows reparse tags.
-// Ask the system for attributes only. Paths are data on stdin, never command text.
-function windowsAttributes(signal: AbortSignal) {
-  const system = process.env.SystemRoot;
-  if (!system || !isAbsolute(system)) throw new Error(unsafe);
-  const script = [
-    "$ErrorActionPreference = 'Stop'",
-    'while ($null -ne ($line = [Console]::ReadLine())) {',
-    '$path = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($line))',
-    '[Console]::WriteLine([int]([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint))',
-    '}',
-  ].join('\n');
-  const child = spawn(
-    join(system, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
-    ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
-    { cwd: system, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] },
-  );
-  const lines = createInterface({ input: child.stdout });
-  const replies = lines[Symbol.asyncIterator]();
-  const close = () => {
-    lines.close();
-    child.stdin.destroy();
-    child.kill();
-    signal.removeEventListener('abort', close);
-  };
-  child.on('error', () => lines.close());
-  child.stdin.on('error', () => lines.close());
-  signal.addEventListener('abort', close, { once: true });
-  return {
-    async check(path: string) {
-      const timeout = setTimeout(close, 10_000);
-      try {
-        child.stdin.write(Buffer.from(path).toString('base64') + '\n');
-        const result = await replies.next();
-        signal.throwIfAborted();
-        if (result.done)
-          throw new Error('Could not verify Windows file attributes. Choose a local, accessible folder.');
-        if (result.value !== '0') throw new Error(unsafe);
-      } finally {
-        clearTimeout(timeout);
-      }
-    },
-    close,
-  };
-}
 
 function unchanged(left: BigIntStats, right: BigIntStats) {
   return (
@@ -188,7 +141,7 @@ export async function withMinecraftFolder<T>(
   if (root === path || pathOverlaps(path, data) || pathOverlaps(path, await storagePath(data))) {
     throw new Error('Choose an instance separate from the Launcher data folder.');
   }
-  const attributes = process.platform === 'win32' ? windowsAttributes(signal) : undefined;
+  const attributes = process.platform === 'win32' ? windowsAttributes(signal, unsafe) : undefined;
   try {
     const reader = new MinecraftFolderSource(signal, attributes);
     let current = root;

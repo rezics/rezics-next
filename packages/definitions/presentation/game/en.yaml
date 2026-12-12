@@ -3,6 +3,9 @@ types:
   wd:Q20631656: 'release'
   wd:Q209163: 'add-on'
 properties:
+  rezics:gamePlayUrl: 'Browser play URL'
+  schema:downloadUrl: 'Download URL'
+  rezics:gameStoreUrl: 'Store URL'
   schema:gamePlatform: game platform
   rezics:gameMinimumSystemRequirements: minimum system requirements
   rezics:gameRecommendedSystemRequirements: recommended system requirements
@@ -105,6 +108,9 @@ libraryProfiles:
       digital:
         owned: 'Owned'
 propertyDescriptions:
+  rezics:gamePlayUrl: 'HTTPS page where people can play this game in a browser.'
+  schema:downloadUrl: 'HTTPS link to get this game or this exact release.'
+  rezics:gameStoreUrl: 'HTTPS store listing for this game or this exact release.'
   schema:gamePlatform: 'A platform Concept on which the game or release runs; a language qualifier can preserve the platform-language association.'
   rezics:gameMinimumSystemRequirements: 'Name the platform for this exact release. Add the known components as qualifiers and cite the source.'
   rezics:gameRecommendedSystemRequirements: 'Name the platform for this exact release. Add the known components as qualifiers and cite the source.'

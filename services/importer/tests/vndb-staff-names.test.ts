@@ -1,15 +1,15 @@
 import { expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { converter_revision, convertCrossMediaEntity } from '@rezics/conversion/cross-media-entities';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import {
-  CrossMediaDumpFiles,
   planCrossMediaSeed,
   seedCrossMedia,
   type CrossMediaTables,
 } from '../src/dev-fixtures/seed/cross-media-seed.ts';
+import { familyTables, writeFamilyDump } from './support/cross-media-dump.ts';
 import { vndbReleasePortFixture } from './support/vndb-release.ts';
 
 function families(
@@ -19,37 +19,12 @@ function families(
   ],
   extra: Record<string, Record<string, unknown>[]> = {},
 ): CrossMediaTables {
-  const rows: Record<string, Record<string, unknown>[]> = {
-    'bangumi/subject': [
-      { id: 1, type: 2, name: 'STEINS;GATE' },
-      { id: 2, type: 2, name: 'CLANNAD' },
-      { id: 3, type: 2, name: 'Fate/stay night' },
-    ],
-    'vndb/vn_titles': [
-      { id: 'v1', lang: 'ja', official: 't', title: 'STEINS;GATE', latin: null },
-      { id: 'v2', lang: 'ja', official: 't', title: 'CLANNAD', latin: null },
-      { id: 'v3', lang: 'ja', official: 't', title: 'Fate/stay night', latin: null },
-    ],
-    'vndb/vn': [
-      { id: 'v1', olang: 'ja', alias: null },
-      { id: 'v2', olang: 'ja', alias: null },
-      { id: 'v3', olang: 'ja', alias: null },
-    ],
-    'vndb/entry_meta': [
-      { id: 'v1', revision: '1', lastmod: '2026-10-25 00:00:00+00' },
-      { id: 'v2', revision: '1', lastmod: '2026-10-25 00:00:00+00' },
-      { id: 'v3', revision: '1', lastmod: '2026-10-25 00:00:00+00' },
-    ],
+  return familyTables({
     'vndb/vn_staff': [{ id: 'v1', aid: '20', role: 'scenario', note: 'Writer Alias' }],
     'vndb/staff_alias': aliases,
     'vndb/staff': [{ id: 's4', gender: null, lang: 'ja', main: '10', description: '', prod: null }],
     ...extra,
-  };
-  return {
-    async *rows(provider, table) {
-      yield* rows[`${provider}/${table}`] ?? [];
-    },
-  };
+  });
 }
 
 const vndbSeed = { providers: ['vndb'] as const, mediaDeadlineMs: 0, entitiesFirst: true };
@@ -136,78 +111,19 @@ test('authored COPY headers feed the dump reader and sealed reopen keeps name co
   const directory = await mkdtemp(join(tmpdir(), 'vndb-staff-names-copy-'));
   const commands: BatchCommand[] = [];
   try {
-    const bangumi = join(directory, 'bangumi');
-    const vndb = join(directory, 'vndb', 'db');
-    await mkdir(bangumi, { recursive: true });
-    await mkdir(vndb, { recursive: true });
-    await writeFile(
-      join(bangumi, 'subject.jsonlines'),
-      [
-        JSON.stringify({ id: 1, type: 2, name: 'STEINS;GATE' }),
-        JSON.stringify({ id: 2, type: 2, name: 'CLANNAD' }),
-        JSON.stringify({ id: 3, type: 2, name: 'Fate/stay night' }),
-      ].join('\n') + '\n',
-    );
-    for (const name of [
-      'subject-relations',
-      'subject-characters',
-      'person-characters',
-      'episode',
-      'person',
-      'character',
-      'subject-persons',
-      'person-relations',
-    ])
-      await writeFile(join(bangumi, `${name}.jsonlines`), '');
-    const files: Record<string, [string, string]> = {
-      vn: ['id\tolang\talias', 'v1\tja\t\\N\nv2\tja\t\\N\nv3\tja\t\\N'],
-      vn_titles: [
-        'id\tlang\tofficial\ttitle\tlatin',
-        'v1\tja\tt\tSTEINS;GATE\t\\N\nv2\tja\tt\tCLANNAD\t\\N\nv3\tja\tt\tFate/stay night\t\\N',
-      ],
-      entry_meta: [
-        'id\trevision\tlastmod',
-        'v1\t1\t2026-10-25 00:00:00+00\nv2\t1\t2026-10-25 00:00:00+00\nv3\t1\t2026-10-25 00:00:00+00',
-      ],
+    const openDump = await writeFamilyDump(directory, {
       vn_staff: ['id\taid\trole\teid\tnote', 'v1\t20\tscenario\t\\N\tWriter Alias'],
       staff: ['id\tgender\tlang\tmain\tdescription\tprod', 's4\t\\N\tja\t10\t\t\\N'],
       staff_alias: ['id\taid\tname\tlatin', 's4\t10\tPreferred Alias\t\\N\ns4\t20\tLater Alias\t\\N'],
-      staff_extlinks: ['id\tlink', ''],
-      producers: ['id', ''],
-      producers_relations: ['id\tpid\trelation', ''],
-      producers_extlinks: ['id\tlink', ''],
-      releases_platforms: ['id\tplatform', ''],
-      releases_media: ['id\tmedium\tqty', ''],
-      releases_extlinks: ['id\tlink', ''],
-      releases_supersedes: ['id\trid', ''],
-      releases_titles: ['id\tlang\tmtl\ttitle\tlatin', ''],
-      releases_vn: ['id\tvid\trtype', ''],
-      chars: [
-        'id\timage\tbloodt\tcup_size\tsex\tspoil_sex\tgender\tspoil_gender\tmain\tmain_spoil\ts_bust\ts_waist\ts_hip\tbirthday\theight\tweight\tage\tdescription',
-        '',
-      ],
-      chars_names: ['id\tlang\tname\tlatin', ''],
-      chars_alias: ['id\tspoil\tname\tlatin', ''],
-      chars_vns: ['id\tvid\trid\trole\tspoil', ''],
-      extlinks: ['id\tsite\tvalue', ''],
-      vn_extlinks: ['id\tlink', ''],
-    };
-    for (const name of ['anime', 'releases', 'releases_producers', 'vn_anime', 'vn_relations', 'vn_seiyuu'])
-      files[name] ??= ['id', ''];
-    for (const [name, [header, body]] of Object.entries(files)) {
-      await writeFile(join(vndb, `${name}.header`), `${header}\n`);
-      await writeFile(join(vndb, name), body ? `${body}\n` : '');
-    }
-    await expect(
-      Array.fromAsync(new CrossMediaDumpFiles(bangumi, join(directory, 'vndb')).rows('vndb', 'staff_alias')),
-    ).resolves.toEqual([
+    });
+    await expect(Array.fromAsync(openDump().rows('vndb', 'staff_alias'))).resolves.toEqual([
       { id: 's4', aid: '10', name: 'Preferred Alias', latin: null },
       { id: 's4', aid: '20', name: 'Later Alias', latin: null },
     ]);
-    await expect(
-      Array.fromAsync(new CrossMediaDumpFiles(bangumi, join(directory, 'vndb')).rows('vndb', 'staff')),
-    ).resolves.toEqual([{ id: 's4', gender: null, lang: 'ja', main: '10', description: '', prod: null }]);
-    const plan = await planCrossMediaSeed(new CrossMediaDumpFiles(bangumi, join(directory, 'vndb')));
+    await expect(Array.fromAsync(openDump().rows('vndb', 'staff'))).resolves.toEqual([
+      { id: 's4', gender: null, lang: 'ja', main: '10', description: '', prod: null },
+    ]);
+    const plan = await planCrossMediaSeed(openDump());
     const reviewed = vndbReleasePortFixture();
     const currentPort = reviewed.port(commands, ['wdt:P3180', 'schema:name']);
     const path = join(directory, 'state.sqlite');

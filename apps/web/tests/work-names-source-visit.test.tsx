@@ -18,7 +18,7 @@ import { namesReturn } from '../src/features/catalogue/work-names/navigation';
 import { contextHref } from '../src/features/pages/context-navigation';
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';
 import definitions from '../src/kernel/recorded/definitions-release.json';
-import { work } from './work-title-variants.test';
+import { work } from './work-title-fixture.ts';
 
 const realm = '00000000-0000-4000-8000-000000000777';
 const admitted = (revision = 1, variants = true) => {

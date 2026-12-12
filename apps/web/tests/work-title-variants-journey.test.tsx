@@ -22,7 +22,7 @@ import { supportsReleasedWorkNames } from '../src/features/catalogue/work-names/
 import { contextHref } from '../src/features/pages/context-navigation';
 import type { TermsPageAuthority } from '../src/features/catalogue/subject-terms';
 import definitions from '../src/kernel/recorded/definitions-release.json';
-import { work } from './work-title-variants.test';
+import { work } from './work-title-fixture.ts';
 
 const denied: TermsPageAuthority = { viewer: 'signed-in', actions: { state: 'ready', actions: [] } };
 const realm = '00000000-0000-4000-8000-000000000777';

@@ -4,21 +4,49 @@ import { randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
 import { unlink } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { ProtectedGamePlan } from './protected-game/contract.ts';
+import type { ProtectedGameReview } from './protected-game/review.ts';
 import { humanText, isMissing, pathnameId, writeJson } from './storage.ts';
 
 type Target = { executable: string; cwd: string; args: readonly string[] };
 type Result = { state: 'drained' | 'confirm' | 'lost'; code: number | null };
-type Observation = { lifetime: 'job' | 'manual'; pid: number; ended: Promise<Result> };
+export type GameObservation = {
+  lifetime: 'job' | 'manual' | 'sandbox';
+  pid: number;
+  ended: Promise<Result>;
+  sandbox?: { review: ProtectedGameReview; network: boolean; cleanup?: () => Promise<void> };
+};
 const lost: Result = { state: 'lost', code: null };
 
-function manual({ executable, cwd, args }: Target): Promise<Observation> {
-  const child = spawn(executable, args, { cwd, shell: false, stdio: 'ignore' });
+function observe(
+  { executable, cwd, args }: Target,
+  protectedRun?: { plan: ProtectedGamePlan; review: ProtectedGameReview; network: boolean },
+): Promise<GameObservation> {
+  const child = spawn(executable, args, {
+    cwd,
+    shell: false,
+    stdio: 'ignore',
+    ...(protectedRun && { env: protectedRun.plan.env }),
+  });
   return new Promise((resolve, reject) => {
     const ended = new Promise<Result>((done) => {
-      child.once('exit', (code) => done({ state: 'confirm', code }));
+      child.once('exit', (code) => {
+        // A .wsb client can exit while the VM is still running. Only the Linux wrapper owns the guest tree.
+        const finished = protectedRun?.review.platform === 'linux' && code === 0;
+        done({ state: finished ? 'drained' : 'confirm', code });
+      });
     });
     child.once('error', reject);
-    const ready = () => resolve({ lifetime: 'manual', pid: child.pid!, ended });
+    const ready = () => {
+      if (!protectedRun) return resolve({ lifetime: 'manual', pid: child.pid!, ended });
+      const { review, network, plan } = protectedRun;
+      resolve({
+        lifetime: 'sandbox',
+        pid: child.pid!,
+        ended,
+        sandbox: { review, network, ...(plan.cleanup && { cleanup: plan.cleanup }) },
+      });
+    };
     if (child.pid) ready();
     else child.once('spawn', ready);
   });
@@ -27,8 +55,8 @@ function manual({ executable, cwd, args }: Target): Promise<Observation> {
 // The helper's stdout is a private control pipe. The game inherits none of its streams.
 // Only a definite pre-spawn failure permits another attempt. Ambiguous failures
 // retain the instance lock until the player confirms closure.
-function observeJob(child: ChildProcess): Promise<Observation | 'unavailable'> {
-  const start = Promise.withResolvers<Observation | 'unavailable'>();
+function observeJob(child: ChildProcess): Promise<GameObservation | 'unavailable'> {
+  const start = Promise.withResolvers<GameObservation | 'unavailable'>();
   const end = Promise.withResolvers<Result>();
   let transcript = '';
   let started = false;
@@ -90,10 +118,12 @@ export class GameHandoff {
   interrupted(): Session | null {
     let title = 'Interrupted game';
     let instanceId = 'unknown';
+    let protection: Session['protection'];
     try {
       const info = lstatSync(this.file);
       if (info.isFile() && info.size <= 2048) {
         const saved = JSON.parse(readFileSync(this.file, 'utf8')) as Record<string, unknown>;
+        if (saved.sandbox === 'win32' || saved.sandbox === 'linux') protection = { platform: saved.sandbox };
         if (typeof saved.instanceId === 'string') instanceId = pathnameId(saved.instanceId);
         if (typeof saved.title === 'string') title = humanText(saved.title, 160, 'game title');
       }
@@ -107,6 +137,7 @@ export class GameHandoff {
       startedAt: Date.now(),
       pid: 0,
       lifetime: 'interrupted',
+      ...(protection && { protection }),
       destinations: [],
     };
   }
@@ -116,7 +147,7 @@ export class GameHandoff {
     sessionId: string,
     target: Target,
     observer?: string,
-  ): Promise<Observation> {
+  ): Promise<GameObservation> {
     await writeJson(this.file, { instanceId: instance.id, title: instance.name });
     try {
       if (observer) {
@@ -126,7 +157,22 @@ export class GameHandoff {
         const job = await result;
         if (job !== 'unavailable') return job;
       }
-      return await manual(target);
+      return await observe(target);
+    } catch (error) {
+      await this.clear();
+      throw error;
+    }
+  }
+
+  async startProtected(
+    instance: { id: string; name: string },
+    review: ProtectedGameReview,
+    network: boolean,
+    plan: ProtectedGamePlan,
+  ): Promise<GameObservation> {
+    await writeJson(this.file, { instanceId: instance.id, title: instance.name, sandbox: review.platform });
+    try {
+      return await observe({ executable: plan.command, args: plan.args, cwd: plan.cwd }, { review, network, plan });
     } catch (error) {
       await this.clear();
       throw error;

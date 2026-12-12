@@ -145,6 +145,7 @@ export function SectionsNavigation({
   selected = 'reading',
   personal = false,
   shelf = false,
+  gameSaves = false,
   onSelect,
 }: {
   sections: readonly SettingsSection[];
@@ -152,9 +153,10 @@ export function SectionsNavigation({
   selected?: SectionId;
   personal?: boolean;
   shelf?: boolean;
+  gameSaves?: boolean;
   onSelect?: (id: SectionId, event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
-  const finder = useSectionFinder(sections, { personal, shelf });
+  const finder = useSectionFinder(sections, { personal, shelf, gameSaves });
   const first = finder.matches.keys().next().value;
   const groups: Record<Group, string> = {
     preferences: m.rw_settings_preferences(),

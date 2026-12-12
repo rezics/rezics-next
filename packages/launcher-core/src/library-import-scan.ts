@@ -18,7 +18,7 @@ export function libraryExecutableKey(path: string) {
   return windows ? resolve(path).toLowerCase() : resolve(path);
 }
 
-function segment(name: string, ancestor = false) {
+export function safeLibrarySegment(name: string, ancestor = false) {
   return (
     name.length > 0 &&
     name.length <= 255 &&
@@ -34,11 +34,11 @@ export function validLibraryName(name: string) {
   return name.length <= 120 && !!name.trim() && !unsafe.test(name);
 }
 
-function executable(name: string) {
+export function libraryGameBinary(name: string) {
   const extension = extname(name).toLowerCase();
   const stem = basename(name, extname(name));
   if (
-    !segment(name) ||
+    !safeLibrarySegment(name) ||
     helper.test(stem) ||
     /^(steam|steamcmd|start|launch|cmd|powershell|rundll32|msiexec|regedit|wscript|cscript|javaw?|python\d*|node)$/i.test(
       stem,
@@ -84,7 +84,7 @@ export async function boundaryFor(root: string, dataDir: string): Promise<Bounda
   const drive = parse(absolute).root;
   if (drive === absolute || inside(dataDir, absolute)) unavailable();
   const parts = absolute.slice(drive.length).split(sep);
-  if (parts.length > 64 || !parts.every((part) => segment(part, true))) unavailable();
+  if (parts.length > 64 || !parts.every((part) => safeLibrarySegment(part, true))) unavailable();
   let current = drive;
   let info = await directory(drive);
   for (const part of parts) {
@@ -117,7 +117,7 @@ export async function checkedFolder(boundary: Boundary, path: string) {
   await directory(current, boundary);
   for (const part of relative(current, path).split(sep)) {
     if (!part) continue;
-    if (!segment(part)) unavailable();
+    if (!safeLibrarySegment(part)) unavailable();
     current = join(current, part);
     await directory(current, boundary);
   }
@@ -142,7 +142,7 @@ async function regularFile(boundary: Boundary, path: string) {
 
 export async function recheckExecutable(boundary: Boundary, path: string, revision: string) {
   const fresh = await boundaryFor(boundary.root, boundary.dataDir);
-  if (fresh.device !== boundary.device || !executable(basename(path))) unavailable();
+  if (fresh.device !== boundary.device || !libraryGameBinary(basename(path))) unavailable();
   await checkedFolder(fresh, parse(path).dir);
   if (fingerprint(await regularFile(fresh, path)) !== revision) unavailable();
 }
@@ -207,7 +207,8 @@ export async function scanLibrary(root: string, source: LibraryImportSource, dat
         return true;
       });
       const app = parseSteamManifest(new TextDecoder('utf-8', { fatal: true }).decode(buffer), id);
-      if (!segment(app.directory) || ignoredFolder.test(app.directory) || !validLibraryName(app.name)) unavailable();
+      if (!safeLibrarySegment(app.directory) || ignoredFolder.test(app.directory) || !validLibraryName(app.name))
+        unavailable();
       const directory = join(boundary.root, 'common', app.directory);
       const key = libraryExecutableKey(directory);
       if (visited.has(key)) return;
@@ -235,7 +236,7 @@ export async function scanLibrary(root: string, source: LibraryImportSource, dat
           break;
         }
         const { name } = entry;
-        if (entry.isSymbolicLink() || !segment(name)) continue;
+        if (entry.isSymbolicLink() || !safeLibrarySegment(name)) continue;
         if (index) {
           const match = /^appmanifest_([1-9]\d{0,9})\.acf$/i.exec(name);
           if (entry.isFile() && match) await steam(name, match[1]!);
@@ -243,7 +244,7 @@ export async function scanLibrary(root: string, source: LibraryImportSource, dat
         }
         const file = join(path, name);
         if (entry.isDirectory() && !ignoredFolder.test(name)) enqueue(file, depth + 1, game);
-        if (!entry.isFile() || !executable(name)) continue;
+        if (!entry.isFile() || !libraryGameBinary(name)) continue;
         try {
           const info = await regularFile(boundary, file);
           if (!windows && (info.mode & 0o111n) === 0n) continue;

@@ -29,6 +29,7 @@ import { action, linkClass } from './reading/controls';
 import { WorkReleaseComparison } from './reading/comparison';
 import { GameFact, GameEvidence } from './reading/evidence';
 import { useEditionWindow } from './reading/window';
+import { GameExternalLinks } from './reading/external';
 import { useReaderFocus } from './reading/focus';
 import { EditionInspection, type EditionSelection } from './reading/edition';
 import { RetiredReading, SafeNavigation } from './reading/recovery';
@@ -572,6 +573,20 @@ function GameWindow({
             {lead}
           </GameLeadContext>
         </GameLeadMediaContext>
+      ) : null}
+      {page?.admitted &&
+      page.destinationFields?.length &&
+      !page.public.account &&
+      page.public.subject.id === id &&
+      page.public.subject.context === context &&
+      page.public.subject.type === type ? (
+        <GameExternalLinks
+          key={window.revision}
+          subject={page.public.subject}
+          fields={page.destinationFields}
+          locale={locale}
+          current={current}
+        />
       ) : null}
       <div
         className={cn(

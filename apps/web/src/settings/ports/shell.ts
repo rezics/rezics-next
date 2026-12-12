@@ -10,6 +10,8 @@ export type SettingsSessionObservation = {
 
 export type SettingsExposureOperation =
   | 'account.collections'
+  | 'game_save.read'
+  | 'game_save.write'
   | 'agent_verification.request'
   | 'payment_method.list'
   | 'collection.update'

@@ -1,8 +1,8 @@
 import type { LocalGameSettingsPatch } from '@rezics/launcher-contract';
 import { afterEach, expect, test } from 'bun:test';
 import { fixtureDirectories } from './fixtures/directories.ts';
-import { mkdir, readFile, realpath, rename, writeFile } from 'node:fs/promises';
-import { join, parse } from 'node:path';
+import { link, mkdir, readFile, realpath, rename, symlink, unlink, writeFile } from 'node:fs/promises';
+import { dirname, join, parse } from 'node:path';
 import { createLauncher } from '../src/index.ts';
 import { Instances } from '../src/instances.ts';
 import { createLocalGamePlugin } from '../src/plugins/local-game-plugin.ts';
@@ -250,6 +250,14 @@ setTimeout(() => {}, 600);`,
     await expect(launcher.updateLocalGameSettings(id, { name: 'Changed' }, configured.revision)).rejects.toThrow(
       'Close the game',
     );
+    await expect(
+      launcher.workbench.previewSave({
+        instanceId: id,
+        game: 'rezics.local',
+        directory: 'save',
+        evidenceRevision: 'a'.repeat(64),
+      }),
+    ).rejects.toThrow('Close the game');
   } finally {
     await launcher.waitForGameWork();
   }
@@ -333,4 +341,116 @@ test('desktop backup cancellation before publication leaves the previous snapsho
   const retry = await launcher.createSnapshot(instance.id);
   expect(retry.id).not.toBe(previous.id);
   expect(await launcher.listSnapshots(instance.id)).toHaveLength(2);
+});
+
+const portableGames = [
+  ['RPG Maker MV', 'www/js/rpg_core.js', 'www/data/System.json', 'www/save', 'file1.rpgsave', 'global.rpgsave'],
+  ['RPG Maker MV', 'js/rpg_core.js', 'data/System.json', 'save', 'file5.rpgsave', 'config.rpgsave'],
+  ['RPG Maker MZ', 'js/rmmz_core.js', 'data/System.json', 'save', 'file0.rmmzsave', 'global.rmmzsave'],
+  ["Ren'Py", 'renpy/__init__.py', 'renpy/bootstrap.py', 'game/saves', 'quick-1-LT1.save', 'persistent'],
+] as const;
+
+async function portable(layout: (typeof portableGames)[number]) {
+  const context = await fixture();
+  const [, script, system, directory, file, companion] = layout;
+  const folder = join(context.game, directory);
+  const slot = join(folder, file);
+  const marker = join(context.game, script);
+  for (const path of [marker, join(context.game, system), slot, join(folder, companion)]) {
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, 'fixture bytes');
+  }
+  return { ...context, folder, slot, marker };
+}
+
+for (const layout of portableGames) {
+  const [engine, script, system, directory] = layout;
+  test(`${engine} in ${directory} requires a closed-game review and backs up only the approved directory`, async () => {
+    const { launcher, settings, game, instance, folder, slot, store } = await portable(layout);
+    const before = await settings();
+    const { selection } = before.saveSuggestion!;
+    expect(before.saveSuggestion).toMatchObject({
+      engine,
+      evidence: [script, system],
+      fileCount: 2,
+      selection: { instanceId: instance.id, game: 'rezics.local', directory },
+    });
+    expect((await launcher.workbench.context(instance.id)).games).toEqual([]);
+    expect(before.defaultSaveDirectory).toBe(true);
+    const review = await launcher.workbench.previewSave(selection);
+    expect(review).toMatchObject({ ...selection, current: join(game, 'saves'), proposed: folder });
+    expect((await settings()).revision).toBe(before.revision);
+    expect(await launcher.listSnapshots(instance.id)).toEqual([]);
+    await launcher.workbench.applySave(review, review.revision);
+    expect(await store.find(instance.id)).toMatchObject({ saveDirectory: folder });
+    expect((await settings()).saveSuggestion).toBeUndefined();
+    expect(await readFile(slot, 'utf8')).toBe('fixture bytes');
+    const backup = await launcher.createSnapshot(instance.id);
+    expect((await launcher.previewRestore(instance.id, backup.id)).targets.map(({ path }) => path)).toEqual([folder]);
+    await expect(launcher.workbench.applySave(review, review.revision)).rejects.toThrow('changed');
+  });
+}
+
+test('a proposal is bound to its instance, approved directory, engine markers, slot identities and settings', async () => {
+  const { launcher, settings, marker, slot, folder, instance, root } = await portable(portableGames[0]);
+  const { workbench } = launcher;
+  const original = await settings();
+  const { selection } = original.saveSuggestion!;
+  await expect(workbench.previewSave({ ...selection, directory: '../outside' })).rejects.toThrow('changed');
+  await expect(workbench.previewSave({ ...selection, evidenceRevision: 'f'.repeat(64) })).rejects.toThrow('changed');
+  const duplicate = await launcher.importInstance({
+    kind: 'local',
+    name: 'Second import',
+    executable: original.executable,
+  });
+  await expect(workbench.previewSave({ ...selection, instanceId: duplicate.id })).rejects.toThrow('changed');
+  const review = await workbench.previewSave(selection);
+  await rename(marker, marker + '.old');
+  await writeFile(marker, 'fixture bytes');
+  await expect(workbench.applySave(review, review.revision)).rejects.toThrow('changed');
+  const fresh = async () => workbench.previewSave((await settings()).saveSuggestion!.selection);
+  const beforeWrite = await fresh();
+  await writeFile(slot, 'later progress');
+  await expect(workbench.applySave(beforeWrite, beforeWrite.revision)).rejects.toThrow('changed');
+  const beforeLink = await fresh();
+  const moved = join(root, 'moved saves');
+  await rename(folder, moved);
+  await symlink(moved, folder, 'junction');
+  expect((await settings()).saveSuggestion).toBeUndefined();
+  await expect(workbench.applySave(beforeLink, beforeLink.revision)).rejects.toThrow('changed');
+  expect((await settings()).revision).toEqual(original.revision);
+  await unlink(folder);
+  await rename(moved, folder);
+  const beforeManual = await fresh();
+  const manual = join(root, 'manual');
+  await mkdir(manual);
+  await launcher.updateLocalGameSettings(instance.id, { saveDirectory: manual }, original.revision);
+  await expect(workbench.applySave(beforeManual, beforeManual.revision)).rejects.toThrow('changed');
+  expect((await settings()).saveSuggestion).toBeUndefined();
+  expect((await settings()).saveDirectory).toBe(manual);
+});
+
+test('engine markers alone, mixed files, linked data, oversized roots and ambiguous layouts do not qualify', async () => {
+  const { game, settings, slot, marker, root, folder } = await portable(portableGames[2]);
+  const absent = async () => expect((await settings()).saveSuggestion).toBeUndefined();
+  await unlink(slot);
+  await absent();
+  await writeFile(slot, 'progress');
+  const unrelated = join(folder, 'program.exe');
+  await writeFile(unrelated, 'unrelated');
+  await absent();
+  await unlink(unrelated);
+  const alias = join(root, 'alias');
+  for (const path of [slot, marker]) {
+    await link(path, alias);
+    await absent();
+    await unlink(alias);
+  }
+  const second = join(game, 'js/rpg_core.js');
+  await writeFile(second, 'different engine');
+  await absent();
+  await unlink(second);
+  expect((await settings()).saveSuggestion).toBeDefined();
+  for (let i = 1; i <= 255; i++) await writeFile(join(folder, `file${i}.rmmzsave`), 'slot');
+  await absent();
 });

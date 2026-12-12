@@ -52,6 +52,31 @@ destination. Payment methods and contribution progress keep their own access che
 [withdrawn proposals](../features/catalogue/README.md#returning-to-a-recovered-proposal) on the same private
 page as the encyclopedia. Settings never loads the author's proposal list.
 
+## Browser game save privacy
+
+Under **Settings → Account**, open **Browser game cloud saves** and choose a registered game by name
+and HTTPS origin. This loads up to 64 registrations including retired games. An entry says nothing
+about whether the player has played that game. Selecting one loads only its slot names and byte counts
+(up to 16 slots). No save contents, account IDs or personal game lists enter the finder, URLs or
+browser storage. The [connection window](../../../../docs/launcher/player-services.md#games-that-request-saves)
+is independent. Closing or disconnecting one window ends its permission and leaves other windows alone.
+
+The active personal Account panel needs the current session, CSRF token and `game_save.read`.
+Entering Settings makes no game data requests. Each deliberate action sends one same-origin, uncached
+POST to `/api/game-saves` with redirects disabled. The game origin is a value to verify, never a
+destination. Denial or a missing registration removes both the registry and slot details. Leaving the
+panel, losing read access or retiring the session discards this review and ignores late replies.
+
+With `game_save.write` and current writable advice, confirm deletion for the displayed game and origin.
+The command carries the reviewed generation and revision and a fresh UUID. It removes only that game's
+cloud saves. Other games, local copies and connection permissions remain unchanged. A connected writer
+can save again after reading the new version. Stale writes cannot restore deleted slots.
+
+Only a matching receipt acknowledges deletion. A conflict, unexpected receipt or ten-second timeout
+requires an explicit reload and a new review before another deletion. Reload reads current state and
+never resends a command. [Transport scenarios](../../tests/settings-game-saves.test.ts) and the
+[Account interactions](../stories/account/security/game-saves.stories.tsx) cover these controls.
+
 ## Settings capabilities
 
 Search settings exposes the Search owner's browser preference for query operators. It defaults to enabled

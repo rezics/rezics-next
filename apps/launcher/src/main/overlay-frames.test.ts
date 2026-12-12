@@ -69,5 +69,8 @@ test('the native host gets a job identity only while its observer is attached', 
     JSON.parse(encodeOverlaySession({ ...session, lifetime }, overlaySessionFrameLimit)!).session;
   expect(frame('job')).toEqual({ ...session, gameJob: true });
   expect(frame('manual')).toEqual(session);
+  expect(
+    encodeOverlaySession({ ...session, lifetime: 'sandbox', protection: { platform: 'win32' } }, overlaySessionFrameLimit),
+  ).toBeUndefined();
   expect(encodeOverlaySession({ ...session, pid: 0, lifetime: 'lost' }, overlaySessionFrameLimit)).toBeUndefined();
 });

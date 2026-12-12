@@ -4690,7 +4690,7 @@ CREATE TABLE access.private_file (
     CONSTRAINT private_file_check2 CHECK ((parent_id IS DISTINCT FROM snapshot_id)),
     CONSTRAINT private_file_check3 CHECK (((state <> 'complete'::text) OR (next_chunk = ((size_bytes + 524287) / 524288)))),
     CONSTRAINT private_file_hash_state_check CHECK ((octet_length(hash_state) = 32)),
-    CONSTRAINT private_file_kind_check CHECK ((kind = ANY (ARRAY['vn-save'::text, 'minecraft-world'::text]))),
+    CONSTRAINT private_file_kind_check CHECK ((kind = ANY (ARRAY['vn-save'::text, 'minecraft-world'::text, 'local-save'::text]))),
     CONSTRAINT private_file_profile_id_check CHECK ((profile_id ~ '^[A-Za-z0-9_-]{1,128}$'::text)),
     CONSTRAINT private_file_sha256_check CHECK ((sha256 ~ '^[a-f0-9]{64}$'::text)),
     CONSTRAINT private_file_size_bytes_check CHECK (((size_bytes >= 1) AND (size_bytes <= '2147483648'::bigint))),

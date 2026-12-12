@@ -3,6 +3,9 @@ types:
   wd:Q20631656: 'versión'
   wd:Q209163: 'complemento'
 properties:
+  rezics:gamePlayUrl: 'URL para jugar en el navegador'
+  schema:downloadUrl: 'URL de descarga'
+  rezics:gameStoreUrl: 'URL de la tienda'
   rezics:gameMinimumSystemRequirements: "Requisitos mínimos del sistema"
   rezics:gameRecommendedSystemRequirements: "Requisitos recomendados del sistema"
   rezics:gameRequirementOperatingSystem: "Sistema operativo"
@@ -108,6 +111,9 @@ libraryProfiles:
       digital:
         owned: 'En propiedad'
 propertyDescriptions:
+  rezics:gamePlayUrl: 'Página HTTPS para jugar en el navegador.'
+  schema:downloadUrl: 'Enlace HTTPS para obtener este juego o esta edición concreta.'
+  rezics:gameStoreUrl: 'Página HTTPS de la tienda para este juego o esta edición concreta.'
   schema:gamePlatform: 'Un concepto de plataforma en la que funciona el juego o lanzamiento; el calificador de idioma conserva su asociación con la plataforma.'
   schema:gtin: 'El Global Trade Item Number del lanzamiento, con 8, 12, 13 o 14 dígitos sin separadores.'
   wdt:P2899: 'Edad mínima de la clasificación del lanzamiento, como cantidad entera no negativa en años (wd:Q577).'

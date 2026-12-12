@@ -11,7 +11,7 @@ import { WORK_NAMES_BYTES, workNames } from '../src/features/catalogue/work-name
 import { NAMES_RETURN_BYTES, namesReturn } from '../src/features/catalogue/work-names/navigation';
 import { readTermsPageAuthority } from '../src/features/catalogue/subject-terms-request';
 import { readSubjectTerms } from '../src/features/catalogue/subject-terms-request';
-import { work } from './work-title-variants.test';
+import { work } from './work-title-fixture.ts';
 
 test('native-valid complete term sets can exceed the Web presentation budget', () => {
   const s = work();

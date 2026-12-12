@@ -32,6 +32,14 @@ reviewed `generation`, `expectedRevision`, `kind`, `id`, replacement `value` and
 `listApplicationData` and `exportApplicationData` accept `{ cursor, limit, signal }` and return bounded pages.
 `clearApplicationData` requires a final reviewed cursor and its own command UUID.
 
+For [browser game saves](../../services/kernel/src/application-data/README.md#browser-game-saves), the Website
+uses `readGameSave(client, accountId, gameKey, signal?)` with the lowercase UUID it derived from the registered
+game and HTTPS origin. Check `writable` on the review and the player's current consent before relaying a write.
+Call `writeGameSave(client, accountId, { gameKey, generation, expectedRevision, value, key }, signal?)`
+with all slots or null to erase the game. The helper quotes the command UUID in the header and returns only
+the generation and new revision. Keep a conflicting local save while reading the current revision.
+`isGameSaveKey`, `isGameSaveValue` and `gameSaveLimits` expose the same bounds as Kernel.
+
 `ApplicationDataError.status` reports refusals without copying private response contents. A transport failure
 can leave delivery unknown. Retry the same input and key and read again for current state. The installed
 package ships the same closed value validators as Kernel.

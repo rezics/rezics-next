@@ -23,6 +23,7 @@ import { subjectTabs } from '../src/features/pages/views';
 import { subjectPageMessages, viewTabLabels } from '../src/features/pages/route-support';
 import { GLOBAL } from '../src/features/pages/subject-ratings';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
+import { interfaceRealmId } from '../src/kernel/fake/realm-home-interface';
 import {
   communityAuthor,
   communitySubject,
@@ -354,12 +355,15 @@ test('native community identity uses the public identity batch: live, unknown, a
 });
 
 test('ordinary discussion creation keeps the chosen subject and review conflicts retain the author-owned native target', async () => {
-  const bodies: object[] = [];
-  const { client } = fixture((request) =>
-    request.method === 'POST' && new URL(request.url).pathname === '/v1/threads'
-      ? Response.json({ code: 'conflict', existingThreadId: communityThread('review').id }, { status: 409 })
-      : undefined,
-  );
+  const review = communityThread('review');
+  const discussion = { ...communityThread('discussion'), placeId: interfaceRealmId };
+  const reviewKey = crypto.randomUUID();
+  const { client, requests } = fixture((request) => {
+    if (request.method !== 'POST' || new URL(request.url).pathname !== '/v1/threads') return;
+    return request.headers.get('idempotency-key') === JSON.stringify(reviewKey)
+      ? Response.json({ code: 'conflict', existingThreadId: review.id }, { status: 409 })
+      : Response.json({ thread: discussion }, { status: 201 });
+  });
   const sessionEnv = {
     AUTH_ISSUER: 'https://auth.example.test',
     API_RESOURCE: 'https://api.example.test',
@@ -382,32 +386,35 @@ test('ordinary discussion creation keeps the chosen subject and review conflicts
     headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
   });
   const input = {
-    boardId: communityThread('review').boardId,
     subjectId: communitySubject.id,
     title: 'A second review',
     body: fromPlainText('Another reading', 'blocks'),
-    idempotencyKey: crypto.randomUUID(),
   };
-  const result = await startThreadRequest({ ...input, kind: 'review' }, request, sessionEnv, client, () => ({
-    ok: false,
-    reason: 'conflict',
-  }));
-  expect(result).toMatchObject({ ok: false, existingReviewId: communityThread('review').id });
-  if (result.ok || !result.existingReviewId) throw new Error('Expected native review conflict');
-  expect(renderToStaticMarkup(createElement(ExistingReviewNotice, { reviewId: result.existingReviewId }))).toContain(
-    `/en/threads/${communityThread('review').id}`,
-  );
-  const discussion = fixture((sent) => {
-    if (sent.method !== 'POST' || !new URL(sent.url).pathname.endsWith('/threads')) return;
-    return Response.json({ thread: communityThread('discussion') }, { status: 201 });
-  });
-  await startThreadRequest(
-    { ...input, boardId: communityThread('discussion').boardId },
+  const result = await startThreadRequest(
+    { ...input, placeId: GLOBAL, kind: 'review', idempotencyKey: reviewKey },
     request,
     sessionEnv,
-    discussion.client,
+    client,
+    () => ({ ok: false, reason: 'conflict' }),
+  );
+  expect(result).toMatchObject({ ok: false, existingReviewId: review.id });
+  if (result.ok || !result.existingReviewId) throw new Error('Expected native review conflict');
+  expect(renderToStaticMarkup(createElement(ExistingReviewNotice, { reviewId: result.existingReviewId }))).toContain(
+    `/en/threads/${review.id}`,
+  );
+  const started = await startThreadRequest(
+    { ...input, placeId: interfaceRealmId, idempotencyKey: crypto.randomUUID() },
+    request,
+    sessionEnv,
+    client,
     () => ({ ok: false, reason: 'unavailable' }),
   );
-  bodies.push(await discussion.requests[0]!.json());
-  expect(bodies[0]).toMatchObject({ subjectIds: [communitySubject.id] });
+  expect(started).toMatchObject({
+    ok: true,
+    thread: { id: discussion.id, placeId: interfaceRealmId, boardId: discussion.boardId },
+  });
+  const opening = { ...input, licence: 'LicenseRef-rezics-terms', visibility: 'published' };
+  expect(requests).toHaveLength(2);
+  expect(await requests[0]!.json()).toEqual({ ...opening, placeId: GLOBAL, kind: 'review' });
+  expect(await requests[1]!.json()).toEqual({ ...opening, placeId: interfaceRealmId });
 });

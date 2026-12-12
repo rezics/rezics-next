@@ -1,7 +1,11 @@
+import { beforeNativeKernelTests } from './support/native-kernel.ts';
+import { authenticator } from './support/passkey-authenticator.ts';
 import { openAuthGrowthDatabase } from './support/auth-growth-database.ts';
 import { expect, test } from 'bun:test';
-import { authenticator, passkeyDatabase, passkeyFixture, cookies } from './passkeys.test.ts';
+import { passkeyDatabase, passkeyFixture, cookies } from './support/passkey-fixture.ts';
 import { checkGrowth, GrowthBoundError } from '../../kernel/test/support/growth.ts';
+
+beforeNativeKernelTests();
 
 for (const path of ['signin', 'list'] as const)
   test(`passkey ${path} remains bounded as unrelated credentials and own consumed effects grow at 1x/8x/64x`, async () => {

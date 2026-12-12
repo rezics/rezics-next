@@ -49,6 +49,7 @@ export default {
       ...(process.env.HOSTED_BOOK_PRINT_OFFER
         ? { HOSTED_BOOK_PRINT_OFFER: fixtureBinding(process.env.HOSTED_BOOK_PRINT_OFFER) }
         : {}),
+      ...(process.env.GAME_SAVE_APPS ? { GAME_SAVE_APPS: fixtureBinding(process.env.GAME_SAVE_APPS) } : {}),
       ...(process.env.NARRATA_BOOKS
         ? {
             NARRATA_BOOKS: fixtureBinding(process.env.NARRATA_BOOKS),

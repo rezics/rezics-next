@@ -7,6 +7,58 @@ import {
   isLauncherPreferences,
   launcherShortcuts,
 } from '../../src/application-data/contract.ts';
+import { applicationDataClient, atlasAccess, launcherAccess } from '../../src/application-data/access.ts';
+import { isGameSaveKey, isGameSaveValue } from '../../src/application-data/game-saves.ts';
+
+test('application discovery also honors the product when the launcher and website share scopes', () => {
+  const website = { clientId: atlasAccess.clientId, requestedBy: null };
+  const device = { clientId: launcherAccess.clientId, requestedBy: null };
+  expect(applicationDataClient(website, 'app_data:read', 'application_data.atlas_read')).toBe(true);
+  expect(applicationDataClient(website, 'app_data:read', 'application_data.list')).toBe(false);
+  expect(applicationDataClient(website, 'game_save:write', 'game_save.write')).toBe(true);
+  expect(applicationDataClient(device, 'game_save:write', 'game_save.write')).toBe(false);
+  expect(applicationDataClient(device, 'app_data:write', 'application_data.atlas_write')).toBe(false);
+  expect(applicationDataClient(device, 'app_data:write', 'application_data.clear')).toBe(true);
+});
+
+test('browser games use lowercase keys and distinct, case-sensitive names within one decoded budget', () => {
+  const game = 'c592ab51-b5a0-8f31-8b3e-6d067330307b';
+  expect(isGameSaveKey(game)).toBe(true);
+  for (const key of [game.toUpperCase(), game + '\n', 'game', '../' + game, 0, null])
+    expect(isGameSaveKey(key)).toBe(false);
+  expect(isApplicationDataKey({ kind: 'game', id: game })).toBe(false);
+  const slot = { name: 'Save_1-A', data: '' };
+  const full = { name: 's'.repeat(48), data: 'AAAA'.repeat(32768) };
+  const slots = Array.from({ length: 15 }, (_, index) => ({ name: String(index), data: '' }));
+  expect(isGameSaveValue({ slots: [...slots, full] })).toBe(true);
+  expect(isGameSaveValue({ slots: [...slots, full, slot] })).toBe(false);
+  expect(isGameSaveValue({ slots: [slot, { ...slot, name: 'save_1-a' }] })).toBe(true);
+  expect(isGameSaveValue({ slots: [full, { ...slot, data: 'AA==' }] })).toBe(false);
+  expect(
+    isGameSaveValue({
+      slots: [
+        { ...full, data: 'AAAA'.repeat(32767) + '/w==' },
+        { ...slot, data: '//8=' },
+      ],
+    }),
+  ).toBe(true);
+  for (const value of [
+    null,
+    { slots: [] },
+    { slots: [slot, { ...slot, data: 'AQ==' }] },
+    { slots: [slot], gameKey: game },
+    { slots: [{ ...slot, token: 'secret' }] },
+    ...['', '../slot', 'a.b', 'a\n', 'x'.repeat(49)].map((name) => ({ slots: [{ ...slot, name }] })),
+  ])
+    expect(isGameSaveValue(value)).toBe(false);
+});
+
+test('base64 rejects missing, excessive, misplaced and nonzero padding, whitespace and URL encoding', () => {
+  const valid = (data: string) => isGameSaveValue({ slots: [{ name: 'auto', data }] });
+  for (const data of ['', 'Zg==', 'Zm8=', 'Zm9v', '+/8=', '////']) expect(valid(data)).toBe(true);
+  for (const data of ['Zg', 'Zg=', 'Zg===', 'Zg==AA==', 'Zh==', 'Zm9=', 'Zm 8', 'Zm8=\n', '-_8=', 'A'.repeat(131076)])
+    expect(valid(data)).toBe(false);
+});
 
 test('the portable preferences contract excludes device-specific data at both API and client boundaries', () => {
   const validator = Compile(applicationDataSchemas.settings);

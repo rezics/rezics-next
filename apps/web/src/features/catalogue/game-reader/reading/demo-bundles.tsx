@@ -1,6 +1,6 @@
 import { createContext, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { subjectHref, subjectViewHref } from '../../../../subject/subject-href';
+import { subjectHref } from '../../../../subject/subject-href';
 import { contextHref } from '../../../pages/context-navigation';
 import type { RequirementEdition } from '../../game-requirements/read';
 
@@ -30,7 +30,7 @@ export function GameDemoEditionPanels({
   const amount = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' });
   const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 });
   const base = editions[0]!;
-  const releaseHref = (edition: RequirementEdition) => contextHref(subjectViewHref(edition, locale, 'release'), realm);
+  const releaseHref = (edition: RequirementEdition) => contextHref(subjectHref(edition, locale).href, realm);
   const actions = (edition: RequirementEdition, title: string, price: DemoPrice) => {
     const added = selected.has(edition.id);
     return (

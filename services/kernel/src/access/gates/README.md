@@ -45,7 +45,9 @@ No live decision is cached. Removing or narrowing one device leaves the account 
 
 [Application Data](../../application-data/README.md) requires the direct `gate:application_data`
 Global identity grant plus the requested action scope on the signed-in owner's approved client.
-Device approval and this grant have independent lifetimes.
+Device approval and this grant have independent lifetimes. Website game saves and Launcher records
+use separate client and scope pairs. Discovery reports `game_save.read` and `game_save.write`
+independently for an admitted, nondelegated Website credential.
 
 Content favorites use the same direct-account rule via `gate:content_favorites`, scoped to the mounted list and
 manage actions. Exposure discovery includes each visible `content_favorite.*` operation so a read-only first-party

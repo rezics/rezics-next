@@ -11,6 +11,7 @@ import { pickText } from '@rezics/composition';
 import { gameGroups, gameType, gameUuid, type GameGroup } from '../game-profile';
 import type { GuideRelease } from '../definition-guide';
 import { isA, selectedStatements } from '../release-fidelity/model';
+import { gameDestinationFields } from './external';
 import { encodedBytes } from '../release-fidelity/encoding';
 
 export const editionProperty = 'schema:exampleOfWork';
@@ -26,6 +27,7 @@ export type GameReaderRead =
       public: SubjectRead;
       digest: string;
       admitted: boolean;
+      destinationFields?: string[];
       grain: ReturnType<typeof pickText>;
       groups: { id: GameGroup; fields: GameReaderField[] }[];
       unsupported: ('platform' | 'engine' | 'language' | 'status')[];
@@ -152,6 +154,7 @@ export async function readGameReader(
       public: read,
       digest: release.digest,
       admitted,
+      destinationFields: gameDestinationFields(release, address.type),
       grain: pickText(release.types[address.type]?.labels ?? {}, locale),
       groups: grouped,
       unsupported,
