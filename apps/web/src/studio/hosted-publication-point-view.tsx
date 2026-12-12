@@ -1,6 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { DocumentBody } from '../document-body';
+import { HostedPointVersion } from './hosted-draft-point-version-view';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import type { HostedOutlineWindow } from './hosted-outline-window';
@@ -170,6 +170,7 @@ export function HostedPublicationPointView({
   }, [visit, phase]);
   if (state.kind === 'ended') return <p role="alert">{m.studio_draft_point_ended({}, options)}</p>;
   const locked = !visit.canEdit() || phase === 'review';
+  const manuscript = state.chapter?.item.kind === 'chapter' && 'documentId' in state.chapter.item.target;
   const acknowledged = phase === 'acknowledged';
   const review = phase === 'review' || phase === 'uncertain' || phase === 'submitting' || acknowledged;
   const activeParent =
@@ -349,23 +350,19 @@ export function HostedPublicationPointView({
           <section className="studio-stack" aria-label={m.studio_draft_point_version({}, options)}>
             <h2>{m.studio_draft_point_version({}, options)}</h2>
             <div className="studio-action-row">
-              <Button type="button" variant="outline" disabled={locked} onClick={() => void visit.readVersion()}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={locked || state.chapter.observation !== state.observation}
+                onClick={() => void visit.readVersion()}
+              >
                 {m.studio_draft_point_reread({}, options)}
               </Button>
             </div>
             {state.version ? (
               <>
                 <h3>{state.chapter.item.title}</h3>
-                <time dateTime={state.version.savedAt}>{state.version.savedAt}</time>
-                <dl className="grid min-w-0 gap-2 break-all sm:grid-cols-[auto_minmax(0,1fr)]">
-                  <dt>{m.studio_root_append_post({}, options)}</dt>
-                  <dd>{state.version.exact.postId}</dd>
-                  <dt>{m.studio_root_append_revision({}, options)}</dt>
-                  <dd>{state.version.exact.revisionId}</dd>
-                  <dt>{m.studio_root_append_digest({}, options)}</dt>
-                  <dd>{state.version.exact.sha256}</dd>
-                </dl>
-                <DocumentBody document={state.version.body} visitKey={JSON.stringify([state.version.exact, locale])} />
+                <HostedPointVersion current={visit.isCurrent} version={state.version} locale={locale} />
               </>
             ) : null}
           </section>
@@ -395,7 +392,13 @@ export function HostedPublicationPointView({
           ) : null}
           {phase === 'stale' ? <p role="alert">{m.studio_draft_point_stale_help({}, options)}</p> : null}
           {phase === 'uncertain' ? <p role="alert">{m.studio_draft_point_replay_help({}, options)}</p> : null}
-          {phase === 'rejected' ? <p role="alert">{m.studio_point_eligibility_help({}, options)}</p> : null}
+          {phase === 'rejected' ? (
+            <p role="alert">
+              {manuscript
+                ? m.studio_point_manuscript_unavailable({}, options)
+                : m.studio_point_eligibility_help({}, options)}
+            </p>
+          ) : null}
           {state.error ? <p role="alert">{m.studio_point_recovery({}, options)}</p> : null}
           {acknowledged ? (
             <p role="status" className="break-all">
@@ -403,7 +406,8 @@ export function HostedPublicationPointView({
             </p>
           ) : null}
           {state.readbackError ? <p role="alert">{m.studio_point_readback_help({}, options)}</p> : null}
-          {review && visit.sourceConsent ? (
+          {review && manuscript && !acknowledged ? <p>{m.studio_point_manuscript_public({}, options)}</p> : null}
+          {review && !manuscript && visit.sourceConsent ? (
             <HostedSourceConsentView
               visit={visit.sourceConsent}
               bookTitle={state.owner.title ?? m.threads_untitled({}, options)}

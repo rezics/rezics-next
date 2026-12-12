@@ -1,3 +1,4 @@
+import { hostedCatalogueAuthorization } from './hosted-catalogue-authorization.ts';
 import type { Actor } from '../request/access.ts';
 import {
   authoritativeTimeValue,
@@ -9,12 +10,7 @@ import {
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
-import {
-  ContentNotFoundError,
-  hostedPostAuthorization,
-  RevisionPreconditionError,
-  type ContentCommandDependencies,
-} from './commands.ts';
+import { ContentNotFoundError, RevisionPreconditionError, type ContentCommandDependencies } from './commands.ts';
 import { prepareHostedVersionDraftMovePlan } from './hosted-version-draft-edit.ts';
 import type {
   HostedVersionDraftMoveInput,
@@ -113,7 +109,7 @@ export async function moveHostedVersionDraftOccurrence(
     key: context.idempotencyKey,
     digest: requestDigest(kind, actor, { catalogueId, input }),
   };
-  const authorization = hostedPostAuthorization(deps, actor, initial.thread_id, catalogueId, context, receipt);
+  const authorization = hostedCatalogueAuthorization(deps, actor, initial.thread_id, catalogueId, context);
   const revisionId = newId(route);
 
   return runCommand<HostedCommandValue>(

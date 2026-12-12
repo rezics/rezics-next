@@ -19,6 +19,7 @@ import {
   commandContext,
 } from './hosted-chapter-http.ts';
 import { hostedChapterLanguageRoutes } from './hosted-chapter-language-routes.ts';
+import { manuscriptRoutes } from './manuscript-routes.ts';
 import { HostedLanguageOccurrenceQuerySchema } from './hosted-chapter-language-schemas.ts';
 import {
   createHostedCatalogue,
@@ -105,7 +106,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
     return response;
   });
   const activationRoutes = hostedPublicationActivationRoutes(preparationRoutes, deps);
-  return hostedChapterLanguageRoutes(activationRoutes, deps)
+  return manuscriptRoutes(hostedChapterLanguageRoutes(activationRoutes, deps), deps)
     .get(
       '/v1/accounts/:accountId/hostedCatalogues',
       {

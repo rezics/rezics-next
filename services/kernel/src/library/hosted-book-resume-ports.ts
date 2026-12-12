@@ -1,6 +1,7 @@
 import type { AccountActor } from '../request/access.ts';
 import type { ProgressSession } from './progress-model.ts';
 import type { createSessionCommands } from './sessions.ts';
+import type { HostedReadingChapterTarget } from './contract/hosted-reading.ts';
 import type { HostedBookResumeAddress } from './hosted-book-resume-identity.ts';
 
 /** Reuse native private owner, scope, account, partition and final session-currentness checks. */
@@ -56,7 +57,7 @@ export type HostedBookResumeNativeResolution = Readonly<{
       | Readonly<{
           availability: 'available';
           kind: 'chapter';
-          target: Readonly<{ threadId: string; postId: string; revisionId: string; sha256: string }>;
+          target: HostedReadingChapterTarget;
         }>
     );
   document: Readonly<{ encoding: 'base64'; sha256: string }> | null;

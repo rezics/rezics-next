@@ -6,6 +6,23 @@ const preparationChanged = Type.Object({ catalogueId: uuid, stageId: uuid }, { a
 
 /** Payloads name immutable snapshots; private chapter selections never enter the outbox. */
 export const HOSTED_CHAPTER_EVENTS = {
+  'com.rezics.content.manuscript.changed.v1': Type.Object(
+    { catalogueId: uuid, documentId: uuid, revisionId: uuid },
+    { additionalProperties: false },
+  ),
+  'com.rezics.content.manuscript.visibility.v1': Type.Object(
+    { catalogueId: uuid, revisionId: uuid, visibility: Type.Union([Type.Literal('draft'), Type.Literal('published')]) },
+    { additionalProperties: false },
+  ),
+  'com.rezics.content.hosted-catalogue-subject.projected.v1': Type.Object(
+    {
+      subjectId: uuid,
+      catalogueId: uuid,
+      sourceEpoch: Type.Integer({ minimum: 1 }),
+      sourcePosition: Type.String({ pattern: '^[1-9][0-9]*$' }),
+    },
+    { additionalProperties: false },
+  ),
   'com.rezics.content.hosted-catalogue.create.v1': changed,
   'com.rezics.content.hosted-catalogue.revise.v1': changed,
   'com.rezics.content.hosted-catalogue.publish.v1': changed,

@@ -109,23 +109,40 @@ CREATE INDEX hosted_publication_staging_input_pending
 CREATE INDEX hosted_publication_staging_input_identity
   ON content.hosted_publication_staging_input(route, catalogue_id, stage_id, occurrence_id, input_position);
 
--- A successful exact native Post metadata check is recorded separately from
+-- Post sources can live on a different route. A manuscript chapter always
+-- belongs to this Book and cannot name the opening as its own chapter.
+CREATE FUNCTION content.valid_hosted_stage_target(
+  catalogue uuid, source_key text, document_id uuid, revision_id uuid
+) RETURNS boolean LANGUAGE sql IMMUTABLE STRICT AS $$
+  SELECT substring(uuid_send(document_id) FROM 11 FOR 2) = substring(uuid_send(revision_id) FROM 11 FOR 2)
+    AND CASE
+      WHEN source_key = 'book/' || catalogue::text THEN
+        document_id <> catalogue AND
+        substring(uuid_send(document_id) FROM 11 FOR 2) = substring(uuid_send(catalogue) FROM 11 FOR 2)
+      WHEN source_key ~ '^thread/[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' THEN
+        substring(uuid_send(document_id) FROM 11 FOR 2) =
+        substring(uuid_send(substring(source_key FROM 8)::uuid) FROM 11 FOR 2)
+      ELSE false
+    END;
+$$;
+
+-- A successful exact source metadata check is recorded separately from
 -- selection membership. It is neither current public eligibility nor activation proof.
 CREATE TABLE content.hosted_publication_staging_target (
   route integer NOT NULL,
   catalogue_id uuid NOT NULL,
   stage_id uuid NOT NULL,
-  thread_id uuid NOT NULL,
-  post_id uuid NOT NULL,
+  source_key text COLLATE "C" NOT NULL,
+  document_id uuid NOT NULL,
   target_revision_id uuid NOT NULL,
   body_sha256 bytea NOT NULL CHECK (octet_length(body_sha256) = 32),
   author_account_id uuid NOT NULL,
   licence text NOT NULL,
   observed_at timestamptz NOT NULL DEFAULT clock_timestamp() CHECK (isfinite(observed_at)),
-  PRIMARY KEY (route, catalogue_id, stage_id, thread_id, post_id, target_revision_id, body_sha256),
+  PRIMARY KEY (route, catalogue_id, stage_id, source_key, document_id, target_revision_id, body_sha256),
   FOREIGN KEY (route, catalogue_id, stage_id)
     REFERENCES content.hosted_publication_staging(route, catalogue_id, stage_id),
-  CHECK (thread_id IS NOT NULL AND post_id IS NOT NULL AND target_revision_id IS NOT NULL)
+  CHECK (content.valid_hosted_stage_target(catalogue_id,source_key,document_id,target_revision_id))
 );
 
 CREATE TABLE content.hosted_publication_staging_candidate (
@@ -138,8 +155,8 @@ CREATE TABLE content.hosted_publication_staging_candidate (
   position bigint NOT NULL CHECK (position >= 0),
   source_segment text NOT NULL CHECK (source_segment IN ('snapshot', 'base', 'append')),
   kind text NOT NULL CHECK (kind IN ('part', 'chapter')),
-  thread_id uuid,
-  post_id uuid,
+  source_key text COLLATE "C",
+  document_id uuid,
   target_revision_id uuid,
   body_sha256 bytea,
   PRIMARY KEY (route, catalogue_id, stage_id, source_order),
@@ -148,15 +165,15 @@ CREATE TABLE content.hosted_publication_staging_candidate (
     REFERENCES content.hosted_publication_staging(route, catalogue_id, stage_id),
   FOREIGN KEY (route, catalogue_id, occurrence_id)
     REFERENCES content.hosted_occurrence(route, catalogue_id, occurrence_id),
-  FOREIGN KEY (route, catalogue_id, stage_id, thread_id, post_id, target_revision_id, body_sha256)
+  FOREIGN KEY (route, catalogue_id, stage_id, source_key, document_id, target_revision_id, body_sha256)
     REFERENCES content.hosted_publication_staging_target
-      (route, catalogue_id, stage_id, thread_id, post_id, target_revision_id, body_sha256),
+      (route, catalogue_id, stage_id, source_key, document_id, target_revision_id, body_sha256),
   CHECK (route = get_byte(uuid_send(occurrence_id), 10) * 256 + get_byte(uuid_send(occurrence_id), 11)),
   CHECK (parent_id IS NULL OR route = get_byte(uuid_send(parent_id), 10) * 256 + get_byte(uuid_send(parent_id), 11)),
   CHECK (
-    (kind = 'part' AND thread_id IS NULL AND post_id IS NULL AND target_revision_id IS NULL AND body_sha256 IS NULL)
+    (kind = 'part' AND source_key IS NULL AND document_id IS NULL AND target_revision_id IS NULL AND body_sha256 IS NULL)
     OR
-    (kind = 'chapter' AND thread_id IS NOT NULL AND post_id IS NOT NULL AND target_revision_id IS NOT NULL
+    (kind = 'chapter' AND source_key IS NOT NULL AND document_id IS NOT NULL AND target_revision_id IS NOT NULL
       AND body_sha256 IS NOT NULL AND octet_length(body_sha256) = 32)
   )
 );
@@ -257,6 +274,7 @@ DROP TABLE content.hosted_publication_staging_seal;
 DROP TABLE content.hosted_publication_staging_step;
 DROP TABLE content.hosted_publication_staging_candidate;
 DROP TABLE content.hosted_publication_staging_target;
+DROP FUNCTION content.valid_hosted_stage_target(uuid,text,uuid,uuid);
 DROP TABLE content.hosted_publication_staging_input;
 DROP TABLE content.hosted_publication_staging_batch;
 DROP INDEX content.hosted_publication_staging_expiry;

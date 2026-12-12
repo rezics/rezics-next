@@ -1,6 +1,9 @@
 import type { CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
 import type { QueryResultRow } from 'pg';
+import { hostedBuilderTargetColumns } from './hosted-version-target.ts';
+import { anonymousRequestDigest } from '../command/request.ts';
+import insertPoints from './hosted-version-builder-points.sql';
 import { HOSTED_DEPTH_LIMIT } from './hosted-chapters-model.ts';
 import {
   createVersionedOutlineSequenceReadWriteSet,
@@ -613,7 +616,16 @@ function sequenceChanges(indexes: HostedVersionBuilderIndexes): readonly Readonl
   return changes;
 }
 
-function pointFactRows(facts: readonly HostedVersionBuilderPointFact[]): readonly Readonly<Record<string, unknown>>[] {
+export function hostedBuilderPageDigest(page: object): string {
+  return Buffer.from(anonymousRequestDigest('content.hosted-catalogue.builder-page', { semantic: page })).toString(
+    'hex',
+  );
+}
+
+export function hostedBuilderPointRows(
+  catalogueId: string,
+  facts: readonly HostedVersionBuilderPointFact[],
+): readonly Readonly<Record<string, unknown>>[] {
   return facts.map((fact) => ({
     source_ordinal: String(fact.sourceOrdinal),
     address_segment: fact.address.segment,
@@ -626,10 +638,7 @@ function pointFactRows(facts: readonly HostedVersionBuilderPointFact[]): readonl
     position: String(fact.position),
     kind: fact.kind,
     title: fact.title,
-    target_thread_id: fact.target?.threadId ?? null,
-    target_post_id: fact.target?.postId ?? null,
-    target_revision_id: fact.target?.revisionId ?? null,
-    target_sha256: fact.target?.sha256 ?? null,
+    ...hostedBuilderTargetColumns(catalogueId, fact.target),
   }));
 }
 
@@ -642,24 +651,14 @@ async function persistPage(
   const route = routeFor(page.result.source.catalogueId, page.inputId);
   const catalogueId = page.result.source.catalogueId;
   if (application.pointFacts.length > 0) {
-    await trackedQuery(
-      tx,
-      work,
-      'write',
-      `INSERT INTO content.hosted_version_builder_point
-         (route,catalogue_id,input_id,source_ordinal,address_segment,source_revision_id,source_stream_id,
-          source_offset,source_address_ordinal,occurrence_id,parent_id,position,kind,title,target_thread_id,
-          target_post_id,target_revision_id,target_sha256)
-       SELECT $1,$2,$3,x.source_ordinal::bigint,x.address_segment,x.source_revision_id,x.source_stream_id,
-              x.source_offset::bigint,x.source_address_ordinal::bigint,x.occurrence_id,x.parent_id,
-              x.position::bigint,x.kind,x.title,x.target_thread_id,x.target_post_id,x.target_revision_id,
-              CASE WHEN x.target_sha256 IS NULL THEN NULL ELSE decode(x.target_sha256,'hex') END
-       FROM jsonb_to_recordset($4::jsonb) AS x(
-         source_ordinal text,address_segment text,source_revision_id uuid,source_stream_id uuid,source_offset text,
-         source_address_ordinal text,occurrence_id uuid,parent_id uuid,position text,kind text,title text,
-         target_thread_id uuid,target_post_id uuid,target_revision_id uuid,target_sha256 text)`,
-      [route, catalogueId, page.inputId, JSON.stringify(pointFactRows(application.pointFacts))],
-    );
+    const written = await trackedQuery(tx, work, 'write', insertPoints.sql, [
+      route,
+      catalogueId,
+      page.inputId,
+      JSON.stringify(hostedBuilderPointRows(catalogueId, application.pointFacts)),
+    ]);
+    if (written.rowCount !== application.pointFacts.length)
+      throw new HostedVersionBuilderError('source-mismatch', 'Hosted migration points changed the captured source');
   }
 
   if (application.siblingRootChanges.length > 0) {
@@ -704,11 +703,12 @@ export async function applyHostedVersionBuilderPage(
       to_segment: 'base' | 'prefix' | 'complete';
       to_after_ordinal: string;
       to_after_offset: string;
+      page_sha256: string;
     }>(
       tx,
       work,
       'read',
-      `SELECT to_segment,to_after_ordinal::text,to_after_offset::text
+      `SELECT to_segment,to_after_ordinal::text,to_after_offset::text,encode(page_sha256,'hex') AS page_sha256
        FROM content.hosted_version_builder_page
        WHERE route=$1 AND catalogue_id=$2 AND input_id=$3
          AND from_segment=$4 AND from_after_ordinal=$5::bigint AND from_after_offset=$6::bigint`,
@@ -721,7 +721,8 @@ export async function applyHostedVersionBuilderPage(
       !sameHostedVersionBuilderSource(state.identity, page.result.source) ||
       receipt.to_segment !== toSegment ||
       receipt.to_after_ordinal !== toOrdinal ||
-      receipt.to_after_offset !== toOffset
+      receipt.to_after_offset !== toOffset ||
+      receipt.page_sha256 !== hostedBuilderPageDigest(page)
     ) {
       throw new HostedVersionBuilderError(
         'stale-frontier',
@@ -810,8 +811,8 @@ export async function applyHostedVersionBuilderPage(
     'write',
     `INSERT INTO content.hosted_version_builder_page
        (route,catalogue_id,input_id,from_segment,from_after_ordinal,from_after_offset,to_segment,
-        to_after_ordinal,to_after_offset,processed,source_current,coverage_complete,created_at)
-     VALUES ($1,$2,$3,$4,$5::bigint,$6::bigint,$7,$8::bigint,$9::bigint,$10,true,$11,transaction_timestamp())`,
+        to_after_ordinal,to_after_offset,processed,source_current,coverage_complete,page_sha256,created_at)
+     VALUES ($1,$2,$3,$4,$5::bigint,$6::bigint,$7,$8::bigint,$9::bigint,$10,true,$11,decode($12,'hex'),transaction_timestamp())`,
     [
       route,
       page.result.source.catalogueId,
@@ -824,6 +825,7 @@ export async function applyHostedVersionBuilderPage(
       toOffset,
       page.result.items.length,
       page.result.coverage.complete,
+      hostedBuilderPageDigest(page),
     ],
   );
 
@@ -927,7 +929,7 @@ export async function requireHostedVersionBuilderSealFacts(
        FROM content.hosted_catalogue c
        JOIN content.hosted_migration_input i
          ON i.route=c.route AND i.catalogue_id=c.catalogue_id
-       WHERE c.route=$1 AND c.catalogue_id=$2 AND i.input_id=$3
+       WHERE c.route=$1 AND c.catalogue_id=$2 AND i.input_id=$3 AND c.thread_id IS NOT NULL
        FOR SHARE OF c,i`,
       [route, source.identity.catalogueId, source.inputId],
     )

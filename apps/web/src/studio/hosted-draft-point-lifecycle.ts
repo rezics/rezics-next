@@ -275,6 +275,11 @@ export class HostedDraftCommandVisit<Request, Choice> {
       this.state.refreshing
     )
       return;
+    await this.startNextEdit();
+  };
+
+  protected async startNextEdit() {
+    if (this.state.kind !== 'active') return;
     const state = this.state;
     // Retire even an unfinished receipt readback before observing the next current owner head.
     this.request?.abort();
@@ -291,7 +296,7 @@ export class HostedDraftCommandVisit<Request, Choice> {
       intent: null,
       error: null,
     });
-  };
+  }
 
   private async readHead(state: Extract<HostedDraftCommandState<Request, Choice>, { kind: 'active' }>) {
     const request = new AbortController();

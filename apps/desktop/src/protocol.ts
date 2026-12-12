@@ -19,6 +19,7 @@ const chapterSearchKeys = new Set([
   'release',
   'occurrence',
   'bodyPost',
+  'bodyDocument',
   'bodyRevision',
   'bodySha256',
   'bodyLanguage',
@@ -26,6 +27,7 @@ const chapterSearchKeys = new Set([
   'language',
   'preferred',
   'subject',
+  'workReturn',
   'returnParent',
   'returnCursor',
   'catalogueReturn',
@@ -107,16 +109,27 @@ export function parseSubjectLink(input: unknown, webOrigin: string): SubjectRout
   }
 }
 
-export function isBookReaderPath(pathname: string): boolean {
+function bookReaderPath(pathname: string) {
   const [root, locale, resource, catalogueId, read, extra] = pathname.split('/');
-  return (
+  if (
     root === '' &&
     isSubjectLocale(locale) &&
     resource === 'books' &&
-    hostedId.test(catalogueId ?? '') &&
+    catalogueId &&
+    hostedId.test(catalogueId) &&
     read === 'read' &&
     extra === undefined
-  );
+  )
+    return { locale, catalogueId };
+}
+
+export function isBookReaderPath(pathname: string): boolean {
+  return bookReaderPath(pathname) !== undefined;
+}
+
+// Route bytes 10 and 11 of a hosted UUID identify the manuscript's home.
+function hostedRoute(id: string): string {
+  return id.slice(24, 28);
 }
 
 /** Accept the Web reader's complete frozen chapter selection without normalizing the incoming query. */
@@ -125,7 +138,8 @@ export function parseBookChapterLink(input: unknown, webOrigin: string): BookCha
   const address = launchAddress(input, webOrigin);
   if (!address || address.hash || address.search.length > maxSearchAndHashLength) return;
   const { pathname, search } = address;
-  if (!isBookReaderPath(pathname)) return;
+  const book = bookReaderPath(pathname);
+  if (!book) return;
 
   try {
     if (/[\u0000-\u001f\u007f\\\uD800-\uDFFF]/u.test(decodeURIComponent(search))) return;
@@ -140,16 +154,35 @@ export function parseBookChapterLink(input: unknown, webOrigin: string): BookCha
   }
   const release = query.get('release');
   const occurrence = query.get('occurrence');
-  const bodyPost = query.get('bodyPost');
+  if (query.has('bodyDocument') === query.has('bodyPost')) return;
+  const source = query.has('bodyDocument') ? 'bodyDocument' : 'bodyPost';
+  const bodyId = query.get(source);
   const bodyRevision = query.get('bodyRevision');
   const bodySha256 = query.get('bodySha256');
   const bodyLanguage = query.get('bodyLanguage');
-  if (!release || !occurrence || !bodyPost || !bodyRevision || !bodySha256) return;
-  if (![release, occurrence, bodyPost, bodyRevision].every((id) => hostedId.test(id)) || !bodyDigest.test(bodySha256))
+  if (!release || !occurrence || !bodyId || !bodyRevision || !bodySha256) return;
+  const ids = [release, occurrence, bodyId, bodyRevision];
+  if (!ids.every((id) => hostedId.test(id)) || !bodyDigest.test(bodySha256)) return;
+  if (source === 'bodyDocument') {
+    const route = hostedRoute(book.catalogueId);
+    if (bodyId === book.catalogueId || ids.some((id) => hostedRoute(id) !== route)) return;
+  }
+  const workReturn = query.get('workReturn');
+  if (
+    workReturn !== null &&
+    (!workReturn.startsWith('/') || parseSubjectLink(webOrigin + workReturn, webOrigin)?.locale !== book.locale)
+  )
     return;
   if (!validChapterContext(query, bodyLanguage)) return;
 
-  const locator = new URLSearchParams({ view: 'chapter', release, occurrence, bodyPost, bodyRevision, bodySha256 });
+  const locator = new URLSearchParams({
+    view: 'chapter',
+    release,
+    occurrence,
+    [source]: bodyId,
+    bodyRevision,
+    bodySha256,
+  });
   if (bodyLanguage !== null) locator.set('bodyLanguage', bodyLanguage);
   const href = new URL(`${pathname}${search}`, webOrigin).href;
   if (href.length > maxUrlLength) return;

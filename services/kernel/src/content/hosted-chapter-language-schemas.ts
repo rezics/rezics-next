@@ -17,13 +17,9 @@ const choice = { ...HostedSelectionFields, ...HostedLanguagePreferenceQueryField
 /** A partial exact tuple cannot accidentally become a preference-based selection. */
 export const HostedLanguageOccurrenceQuerySchema = t.Union([
   t.Object(choice, closed),
+  t.Object({ ...choice, targetPostId: HostedIdSchema, targetRevisionId: HostedIdSchema, targetSha256: digest }, closed),
   t.Object(
-    {
-      ...choice,
-      targetPostId: HostedIdSchema,
-      targetRevisionId: HostedIdSchema,
-      targetSha256: digest,
-    },
+    { ...choice, targetDocumentId: HostedIdSchema, targetRevisionId: HostedIdSchema, targetSha256: digest },
     closed,
   ),
 ]);

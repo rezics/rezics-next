@@ -6,11 +6,19 @@ import * as v from 'valibot';
 import { hasKernelOrigin, kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { sameExact } from './contract';
-import { hostedId, hostedOutlineWindowPage, hostedRevision, type HostedTarget } from './hosted-contract';
+import {
+  hostedId,
+  hostedOutlineWindowPage,
+  hostedRevision,
+  sameHostedTarget,
+  type HostedTarget,
+} from './hosted-contract';
 import { createHostedBookNative } from './hosted-native';
 
-const languageKey = v.pipe(v.string(), v.check((value) => canonicalLanguageKey(value) === value));
+const languageKey = v.pipe(
+  v.string(),
+  v.check((value) => canonicalLanguageKey(value) === value),
+);
 const handoffRequest = v.pipe(
   v.strictObject({
     accountId: hostedId,
@@ -42,14 +50,12 @@ export type TranslationHandoffPage = Readonly<{
   nextCursor: string | null;
 }>;
 
+type HandoffResult = { kind: 'ready'; page: TranslationHandoffPage } | { kind: 'stale' | 'unavailable' };
 const pageSize = 5;
-const sameTarget = (a: HostedTarget, b: HostedTarget) => a.threadId === b.threadId && sameExact(a, b);
 
 export const readTranslationHandoff = createServerFn({ method: 'GET' })
   .validator((input: unknown) => v.parse(handoffRequest, input))
-  .handler(async ({ data }): Promise<
-    { kind: 'ready'; page: TranslationHandoffPage } | { kind: 'stale' | 'unavailable' }
-  > => {
+  .handler(async ({ data }): Promise<HandoffResult> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
     try {
@@ -85,7 +91,12 @@ export const readTranslationHandoff = createServerFn({ method: 'GET' })
 
       const outline = await book.outline.get({
         fetch,
-        query: { kind: 'structure', revisionId: draftRevisionId, limit: String(pageSize), ...(cursor ? { cursor } : {}) },
+        query: {
+          kind: 'structure',
+          revisionId: draftRevisionId,
+          limit: String(pageSize),
+          ...(cursor ? { cursor } : {}),
+        },
       });
       const parsedOutline = v.safeParse(hostedOutlineWindowPage, outline.data);
       if (
@@ -105,7 +116,8 @@ export const readTranslationHandoff = createServerFn({ method: 'GET' })
         });
         // Missing occurrences and withheld targets can both leave the handoff without evidence.
         if (response.status === 404) return null;
-        if (response.status !== 200 || response.error || !response.data) throw new Error('Unavailable chapter metadata');
+        if (response.status !== 200 || response.error || !response.data)
+          throw new Error('Unavailable chapter metadata');
         const { catalogueId, revisionId: resolvedId, kind, sourceRevisionId, occurrence } = response.data;
         const parsed = v.safeParse(hostedOutlineWindowPage, {
           catalogueId,
@@ -115,8 +127,11 @@ export const readTranslationHandoff = createServerFn({ method: 'GET' })
           items: [occurrence],
           nextCursor: null,
         });
-        if (!parsed.success || !exactDraft(parsed.output, revisionId) ||
-            parsed.output.items[0]?.occurrenceId !== occurrenceId)
+        if (
+          !parsed.success ||
+          !exactDraft(parsed.output, revisionId) ||
+          parsed.output.items[0]?.occurrenceId !== occurrenceId
+        )
           throw new Error('Mismatched chapter metadata');
         const item = parsed.output.items[0];
         return item?.kind === 'chapter' && item.availability === 'available' ? item : null;
@@ -129,7 +144,7 @@ export const readTranslationHandoff = createServerFn({ method: 'GET' })
         const { occurrenceId, title, target: source } = item;
         const prior = await readPin(occurrenceId, handoffRevisionId);
         const previousSource = prior?.selectedLanguage === sourceLanguage ? prior.target : null;
-        if (previousSource && sameTarget(previousSource, source)) continue;
+        if (previousSource && sameHostedTarget(previousSource, source)) continue;
         const current = await readPin(occurrenceId, draftRevisionId, targetLanguage);
         // Language preference can return the canonical body. Only the explicitly selected tag proves a translation.
         const translation = current?.selectedLanguage === targetLanguage ? current.target : null;
@@ -139,7 +154,8 @@ export const readTranslationHandoff = createServerFn({ method: 'GET' })
           if (translation) {
             const priorTranslation = await readPin(occurrenceId, handoffRevisionId, targetLanguage);
             status =
-              priorTranslation?.selectedLanguage === targetLanguage && sameTarget(priorTranslation.target, translation)
+              priorTranslation?.selectedLanguage === targetLanguage &&
+              sameHostedTarget(priorTranslation.target, translation)
                 ? 'older'
                 : 'translation-unconfirmed';
           }

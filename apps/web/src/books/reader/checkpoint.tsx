@@ -1,14 +1,21 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-import { hostedBookHref } from './address';
+import { nativeBodyTarget } from './languages';
+import { bodySearch, hostedBookHref } from './address';
 import { HostedBookCheckpointControls } from './checkpoint-controls';
 import {
   readNativeHostedCheckpoint,
   writeNativeHostedCheckpoint,
   type CheckpointObservation,
 } from './native-checkpoint';
-import type { CheckpointCommand, CheckpointView, CheckpointWrite, DeviceCheckpoint } from './checkpoint-api';
+import {
+  checkpointBody,
+  type CheckpointCommand,
+  type CheckpointView,
+  type CheckpointWrite,
+  type DeviceCheckpoint,
+} from './checkpoint-api';
 import { DeviceCheckpointReview, type DeviceCheckpointChoice } from './device-checkpoint-review';
 import { readDeviceCheckpoint, subscribeOfflineBookChanges, type DeviceCheckpointObservation } from './native-offline';
 import { offlineBookHref } from './offline-source';
@@ -263,9 +270,7 @@ export function HostedBookCheckpoint({
           publicationRevisionId: publication.releaseRevisionId!,
           occurrenceId: selection.occurrenceId,
           ...(selection.bodyLanguage === undefined ? {} : { bodyLanguage: selection.bodyLanguage }),
-          targetPostId: selection.body.postId,
-          targetRevisionId: selection.body.revisionId,
-          targetSha256: selection.body.sha256,
+          ...nativeBodyTarget(selection.body),
           documentPosition,
         },
       },
@@ -290,9 +295,7 @@ export function HostedBookCheckpoint({
             release: value.address.publicationRevisionId,
             occurrence: value.address.occurrenceId,
             ...(value.address.bodyLanguage === undefined ? {} : { bodyLanguage: value.address.bodyLanguage }),
-            bodyPost: value.address.targetPostId,
-            bodyRevision: value.address.targetRevisionId,
-            bodySha256: value.address.targetSha256,
+            ...bodySearch(checkpointBody(value.address)),
             view: 'chapter',
           }),
           title: value.resume.title,

@@ -2,9 +2,11 @@ import { HostedSourceConsentVisit } from './hosted-source-consent';
 import * as v from 'valibot';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { bookTocRows } from './book-toc';
+import { bookTocIndex, bookTocRows } from './book-toc';
 import {
-  sameExact,
+  sameBookDocument,
+  sameBookSource,
+  type BookDocument,
   type BookOrganizerPort,
   type BookPlacement,
   type BookStructure,
@@ -14,6 +16,11 @@ import {
 } from './contract';
 import {
   hostedKey,
+  hostedTarget,
+  hostedChapterFor,
+  sameHostedSource,
+  sameHostedTarget,
+  type HostedOwnerViewer,
   hostedBindLanguage,
   type HostedBindLanguage,
   type HostedBook,
@@ -45,7 +52,7 @@ type Attempt = {
     | { kind: 'create'; body: HostedCreate }
     | { kind: 'bind-language'; catalogueId: string; occurrenceId: string; body: HostedBindLanguage }
     | { kind: 'revise'; catalogueId: string; body: HostedRevise }
-    | { kind: 'publish'; catalogueId: string; body: HostedPublish };
+    | { kind: 'publish'; catalogueId: string; body: HostedPublish; reviewed: readonly HostedPlacement[] };
 };
 const stale = () => hostedFailure('stale', m.studio_reload_structure({}, { locale: getLocale() }));
 const invalid = () => hostedFailure('invalid', m.studio_placement_invalid({}, { locale: getLocale() }));
@@ -62,6 +69,7 @@ export class HostedBookAdapter implements BookOrganizerPort {
     private readonly current: () => boolean,
     private readonly resolveTarget: HostedTargetResolver,
     private readonly consentOptions?: Omit<ConstructorParameters<typeof HostedSourceConsentVisit>[0], 'isCurrent'>,
+    private readonly viewer?: HostedOwnerViewer,
   ) {}
 
   isCurrent = (): boolean => this.current();
@@ -78,10 +86,12 @@ export class HostedBookAdapter implements BookOrganizerPort {
     signal: AbortSignal,
   ): Promise<StudioResult<HostedSourceConsentVisit>> => {
     if (!this.current() || signal.aborted || !this.book || !this.consentOptions) return ended();
+    if ('documentId' in document) return invalid();
     const catalogueId = this.book.revision.catalogueId;
     const target = await this.target(document, signal);
     if (!target.ok) return target;
     if (!this.current() || signal.aborted || this.book?.revision.catalogueId !== catalogueId) return ended();
+    if (!('postId' in target.value)) return invalid();
     const visit = new HostedSourceConsentVisit({ ...this.consentOptions, isCurrent: this.current });
     visit.select({ catalogueId, target: target.value });
     return { ok: true, value: visit };
@@ -119,7 +129,11 @@ export class HostedBookAdapter implements BookOrganizerPort {
         signal,
       );
       if (!result.ok) return result;
-      if (result.value.revision.catalogueId !== catalogueId || result.value.revision.kind !== 'structure')
+      if (
+        result.value.revision.catalogueId !== catalogueId ||
+        result.value.revision.kind !== 'structure' ||
+        (revisionId && result.value.revision.revisionId !== revisionId)
+      )
         return invalid();
       const structure = hostedBookStructure(result.value);
       this.book = structuredClone(result.value);
@@ -143,6 +157,7 @@ export class HostedBookAdapter implements BookOrganizerPort {
           (revisionId && result.value.revision.revisionId !== revisionId))
       )
         return invalid();
+      if (result.ok) hostedBookStructure(result.value);
       return result;
     });
 
@@ -161,6 +176,7 @@ export class HostedBookAdapter implements BookOrganizerPort {
     this.attempt = attempt;
     attempt.unresolved = true;
     const command = attempt.command;
+    const owner = this.viewer ? ([this.viewer] as const) : ([] as const);
     const result =
       command.kind === 'create'
         ? await this.native.create(command.body, attempt.key, signal)
@@ -172,11 +188,12 @@ export class HostedBookAdapter implements BookOrganizerPort {
                 command.body,
                 attempt.key,
                 signal,
+                ...owner,
               )
             : hostedFailure('unavailable', 'Chapter language association is unavailable.')
           : command.kind === 'revise'
-            ? await this.native.revise(command.catalogueId, command.body, attempt.key, signal)
-            : await this.native.publish(command.catalogueId, command.body, attempt.key, signal);
+            ? await this.native.revise(command.catalogueId, command.body, attempt.key, signal, ...owner)
+            : await this.native.publish(command.catalogueId, command.body, attempt.key, signal, ...owner);
     if (!this.current() || signal.aborted) return ended();
     if (!result.ok) {
       attempt.unresolved = result.error.kind === 'uncertain' || result.error.kind === 'unavailable';
@@ -191,6 +208,24 @@ export class HostedBookAdapter implements BookOrganizerPort {
     )
       return hostedFailure('uncertain', m.studio_book_read_failed({}, { locale: getLocale() }));
     hostedBookStructure(result.value);
+    if (command.kind === 'publish' || command.kind === 'revise') {
+      // Freeze the full native addresses for recovery. The view omits a Post's Thread.
+      const expected = command.kind === 'publish' ? command.reviewed : command.body.placements;
+      if (
+        result.value.placements.length !== expected.length ||
+        result.value.placements.some((item, index) => {
+          const prior = expected[index];
+          return (
+            prior?.occurrenceId !== item.occurrenceId ||
+            prior.kind !== item.kind ||
+            prior.parentId !== item.parentId ||
+            prior.title !== item.title ||
+            (item.kind === 'chapter' && (prior.kind !== 'chapter' || !sameHostedTarget(prior.target, item.target)))
+          );
+        })
+      )
+        return hostedFailure('uncertain', m.studio_book_read_failed({}, { locale: getLocale() }));
+    }
     attempt.unresolved = false;
     if (expectedKind === 'structure') this.book = structuredClone(result.value);
     return result;
@@ -214,14 +249,20 @@ export class HostedBookAdapter implements BookOrganizerPort {
       return result.ok ? { ok: true, value: hostedBookStructure(result.value) } : result;
     });
 
-  private async target(document: ExactDocument, signal: AbortSignal): Promise<StudioResult<HostedTarget>> {
+  private async target(document: BookDocument, signal: AbortSignal): Promise<StudioResult<HostedTarget>> {
+    const catalogueId = this.book?.revision.catalogueId;
+    if (!catalogueId || ('documentId' in document && !hostedChapterFor(catalogueId, document))) return invalid();
     const known = this.book?.placements.find(
-      (placement) => placement.kind === 'chapter' && sameExact(placement.target, document),
+      (placement) => placement.kind === 'chapter' && sameBookDocument(placement.target, document),
     );
     if (known?.kind === 'chapter') return { ok: true, value: { ...known.target } };
     const result = await this.resolveTarget(document, signal);
     if (!result.ok) return result;
-    return sameExact(result.value, document) ? result : invalid();
+    return v.is(hostedTarget, result.value) &&
+      sameBookDocument(result.value, document) &&
+      hostedChapterFor(catalogueId, result.value)
+      ? result
+      : invalid();
   }
 
   change = (input: Change, signal: AbortSignal): Promise<StudioResult<BookStructure>> =>
@@ -287,7 +328,7 @@ export class HostedBookAdapter implements BookOrganizerPort {
           } else if (change.kind === 'rename') {
             placements = placements.map((entry) => (entry === selected ? { ...entry, title: change.title } : entry));
           } else if (change.kind === 'pin') {
-            if (selected?.target.kind !== 'chapter' || selected.target.document.postId !== change.document.postId)
+            if (selected?.target.kind !== 'chapter' || !sameBookSource(selected.target.document, change.document))
               return invalid();
             placements = placements.map((entry) =>
               entry === selected ? { ...entry, target: { kind: 'chapter', document: change.document } } : entry,
@@ -319,6 +360,7 @@ export class HostedBookAdapter implements BookOrganizerPort {
             placements.splice(index, 0, entry);
           }
           const next = bookTocRows({ ...structure, placements });
+          const originals = new Map(book.placements.map((item) => [item.occurrenceId, item]));
           const nativePlacements: HostedPlacement[] = [];
           for (const row of next) {
             const entry = row.placement;
@@ -330,8 +372,15 @@ export class HostedBookAdapter implements BookOrganizerPort {
             };
             if (entry.target.kind === 'part') nativePlacements.push({ ...address, kind: 'part' });
             else {
+              const original = originals.get(entry.occurrenceId);
+              if (original?.kind === 'chapter' && sameBookDocument(original.target, entry.target.document)) {
+                nativePlacements.push({ ...address, kind: 'chapter', target: { ...original.target } });
+                continue;
+              }
               const target = await this.target(entry.target.document, signal);
               if (!target.ok) return target;
+              if (original && (original.kind !== 'chapter' || !sameHostedSource(original.target, target.value)))
+                return invalid();
               nativePlacements.push({ ...address, kind: 'chapter', target: target.value });
             }
           }
@@ -370,37 +419,40 @@ export class HostedBookAdapter implements BookOrganizerPort {
           book.revision.revisionId !== target.structureRevision
         )
           return stale();
-        const rows = bookTocRows(hostedBookStructure(book));
+        const { rows, byId } = bookTocIndex(hostedBookStructure(book));
         const ids = new Set<string>();
         const chapters = new Set<string>();
         if (input.withdrawal ? target.chapters.length !== 0 || !input.expectedPublicationId : !target.chapters.length)
           return invalid();
         for (const chapter of target.chapters) {
-          const row = rows.find((entry) => entry.placement.occurrenceId === chapter.occurrenceId);
+          const row = byId.get(chapter.occurrenceId);
           if (
             !row ||
             row.placement.target.kind !== 'chapter' ||
             chapters.has(chapter.occurrenceId) ||
-            !sameExact(row.placement.target.document, chapter.document)
+            !sameBookDocument(row.placement.target.document, chapter.document)
           )
             return invalid();
           chapters.add(chapter.occurrenceId);
           ids.add(chapter.occurrenceId);
           row.ancestors.forEach((id) => ids.add(id));
         }
+        const native = new Map(book.placements.map((item) => [item.occurrenceId, item]));
+        const reviewed = rows
+          .filter((row) => ids.has(row.placement.occurrenceId))
+          .map((row) => native.get(row.placement.occurrenceId)!);
         attempt = {
           signature,
           key: input.idempotencyKey,
           unresolved: false,
           command: {
             kind: 'publish',
+            reviewed,
             catalogueId: target.catalogueId,
             body: {
               expectedRevisionId: target.structureRevision,
               expectedPublicationId: input.expectedPublicationId,
-              occurrenceIds: rows
-                .filter((row) => ids.has(row.placement.occurrenceId))
-                .map((row) => row.placement.occurrenceId),
+              occurrenceIds: reviewed.map((item) => item.occurrenceId),
             },
           },
         };

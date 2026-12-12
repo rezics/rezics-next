@@ -18,6 +18,7 @@ import { NativeBookDownload, offlineChapterHref } from './native-offline';
 import { offlineBookHref } from './offline-source';
 import { HostedBookDiscussion } from './discussion';
 import {
+  bodySearch,
   bookWorkReturn,
   hostedBookAddressHref,
   hostedBookHref,
@@ -25,6 +26,7 @@ import {
   hostedBookSubjectHref,
   type HostedBookSearch,
 } from './address';
+import { checkpointBody } from './checkpoint-api';
 import { HostedBookCheckpoint } from './checkpoint';
 import { AccountPassageBookmarks } from './account-passage-bookmarks';
 import { passageBookmarkChapterOf } from './passage-bookmarks';
@@ -674,9 +676,7 @@ export function HostedBookVisitView({
                                   release: address.publicationRevisionId,
                                   occurrence: address.occurrenceId,
                                   bodyLanguage: address.bodyLanguage,
-                                  bodyPost: address.targetPostId,
-                                  bodyRevision: address.targetRevisionId,
-                                  bodySha256: address.targetSha256,
+                                  ...bodySearch(checkpointBody(address)),
                                   language,
                                   preferred,
                                   workReturn,

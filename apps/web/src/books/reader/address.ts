@@ -6,8 +6,9 @@ import {
 import * as v from 'valibot';
 import { subjectVisitReturn } from '../../features/pages/subject-visit-return';
 import { locales, type Locale } from '../../paraglide/runtime.js';
+import { parseSearch } from '../../router-search';
 import { hostedId } from './native-api';
-import type { BookAddress, BookContentsAddress } from './source';
+import type { BookAddress, BookBodySelection, BookContentsAddress, BookSelection } from './source';
 import { bookLanguagePreferenceWithinBounds, type BookLanguagePreference } from './languages';
 
 const cursor = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
@@ -34,6 +35,7 @@ const searchSchema = v.pipe(
     release: v.optional(hostedId),
     bodyLanguage: v.optional(language),
     bodyPost: v.optional(hostedId),
+    bodyDocument: v.optional(hostedId),
     bodyRevision: v.optional(hostedId),
     bodySha256: v.optional(v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/))),
     language: v.optional(v.union([v.literal('automatic'), language])),
@@ -67,22 +69,22 @@ const searchSchema = v.pipe(
     catalogueCursor: v.optional(cursor),
   }),
   v.check((search) => {
-    const pinned = [search.bodyPost, search.bodyRevision, search.bodySha256].filter(
-      (value) => value !== undefined,
-    ).length;
-    return (
-      (pinned === 0 || (pinned === 3 && !!search.release && !!search.occurrence)) &&
-      (search.preferred === undefined || search.language !== undefined) &&
-      (search.bodyLanguage === undefined || pinned === 3)
-    );
+    const { bodyPost, bodyDocument, bodyRevision, bodySha256, bodyLanguage } = search;
+    const unpinned = !bodyPost && !bodyDocument && !bodyRevision && !bodySha256 && !bodyLanguage;
+    const pinned =
+      !!bodyPost !== !!bodyDocument && !!bodyRevision && !!bodySha256 && !!search.release && !!search.occurrence;
+    return (unpinned || pinned) && (search.preferred === undefined || search.language !== undefined);
   }),
 );
 export type HostedBookSearch = v.InferOutput<typeof searchSchema>;
-export const hostedBookVisitSchema = v.strictObject({
-  catalogueId: hostedId,
-  locale: v.picklist(locales),
-  search: searchSchema,
-});
+export const hostedBookVisitSchema = v.pipe(
+  v.strictObject({
+    catalogueId: hostedId,
+    locale: v.picklist(locales),
+    search: searchSchema,
+  }),
+  v.check(({ catalogueId, search }) => search.bodyDocument !== catalogueId),
+);
 export type HostedBookVisitInput = v.InferOutput<typeof hostedBookVisitSchema>;
 
 /** HTTP selections only. Publication, exact body and viewer are resolved by the native host. */
@@ -99,15 +101,73 @@ export function bookPreferenceFromSearch(search: HostedBookSearch): BookLanguage
       };
 }
 
+export function bodySearch(body: BookBodySelection) {
+  return {
+    ...('documentId' in body ? { bodyDocument: body.documentId } : { bodyPost: body.postId }),
+    bodyRevision: body.revisionId,
+    bodySha256: body.sha256,
+  };
+}
+
+export function pinnedBookSelection(search: HostedBookSearch): BookSelection | undefined {
+  const { occurrence, bodyPost, bodyDocument, bodyRevision, bodySha256, bodyLanguage } = search;
+  if (!search.release || !occurrence || !bodyRevision || !bodySha256) return;
+  const source =
+    bodyDocument && !bodyPost ? { documentId: bodyDocument } : bodyPost && !bodyDocument ? { postId: bodyPost } : null;
+  if (!source) return;
+  return {
+    occurrenceId: occurrence,
+    body: {
+      ...source,
+      revisionId: bodyRevision,
+      sha256: bodySha256,
+    },
+    ...(bodyLanguage ? { bodyLanguage } : {}),
+  };
+}
+
+/** Downloads, desktop admission and print offers share one ordered, chapter-only locator. */
+export function exactChapter(search: HostedBookSearch) {
+  if ((search.view !== undefined && search.view !== 'chapter') || !search.release) return;
+  const selection = pinnedBookSelection(search);
+  if (!selection) return;
+  return {
+    selection,
+    search: {
+      view: 'chapter' as const,
+      release: search.release,
+      occurrence: selection.occurrenceId,
+      ...bodySearch(selection.body),
+      ...(selection.bodyLanguage ? { bodyLanguage: selection.bodyLanguage } : {}),
+    },
+  };
+}
+
+export function parseCanonicalChapterHref(href: string) {
+  if (href.length > 1024) return;
+  const query = href.indexOf('?');
+  if (query < 0) return;
+  const path = /^\/([^/]+)\/books\/([^/]+)\/read$/.exec(href.slice(0, query));
+  if (!path) return;
+  const visit = v.safeParse(hostedBookVisitSchema, {
+    locale: path[1],
+    catalogueId: path[2],
+    search: parseSearch(href.slice(query)),
+  });
+  if (!visit.success) return;
+  const { catalogueId, locale, search } = visit.output;
+  const chapter = exactChapter(search);
+  if (chapter && href === hostedBookHref(catalogueId, locale, chapter.search))
+    return { input: visit.output, release: chapter.search.release, selection: chapter.selection };
+}
+
 export function hostedBookSearch(address: BookAddress, contentsReturn?: BookContentsAddress | null): HostedBookSearch {
   const release = address.publication.releaseRevisionId;
   const occurrence = address.selection?.occurrenceId;
   const exact = address.selection
     ? {
         ...(address.selection.bodyLanguage ? { bodyLanguage: address.selection.bodyLanguage } : {}),
-        bodyPost: address.selection.body.postId,
-        bodyRevision: address.selection.body.revisionId,
-        bodySha256: address.selection.body.sha256,
+        ...bodySearch(address.selection.body),
       }
     : {};
   const languagePreference = address.languagePreference

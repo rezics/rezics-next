@@ -47,11 +47,11 @@ export type HostedChapterRelease = Readonly<{
   title: string;
   chapterRole?: HostedChapterRole;
   language: string | null;
-  targetPostId: string;
   targetRevisionId: string;
   targetSha256: string;
   releasedAt: string;
-}>;
+}> &
+  (Readonly<{ targetPostId: string }> | Readonly<{ targetDocumentId: string }>);
 export type HostedChapterReleasePage = Readonly<{
   items: readonly HostedChapterRelease[];
   nextCursor: string | null;
@@ -146,8 +146,13 @@ async function disclose(
     );
     const { occurrence } = result.value;
     if (
+      result.value.catalogueId !== catalogueId ||
+      result.value.revisionId !== revisionId ||
+      occurrence.occurrenceId !== occurrenceId ||
       occurrence.availability !== 'available' ||
       occurrence.kind !== 'chapter' ||
+      ('documentId' in occurrence.target &&
+        (occurrence.target.catalogueId !== catalogueId || occurrence.target.documentId === catalogueId)) ||
       (language !== null && occurrence.selectedLanguage !== language)
     )
       return null;
@@ -161,7 +166,9 @@ async function disclose(
       title: occurrence.title,
       ...('chapterRole' in result && result.chapterRole !== undefined ? { chapterRole: result.chapterRole } : {}),
       language: occurrence.selectedLanguage ?? null,
-      targetPostId: occurrence.target.postId,
+      ...('documentId' in occurrence.target
+        ? { targetDocumentId: occurrence.target.documentId }
+        : { targetPostId: occurrence.target.postId }),
       targetRevisionId: occurrence.target.revisionId,
       targetSha256: occurrence.target.sha256,
     };
@@ -188,7 +195,7 @@ async function finishStream(deps: HostedDependencies, stream: Stream, context: R
     const result = await stream.finish(async (client) => {
       if ((await hostedCatalogue(client, catalogueId))?.publication_id !== revisionId) throw new ContentNotFoundError();
     });
-    return result.post.visibility === 'published' ? result.anchor : null;
+    return result.opening.visibility === 'published' ? result.anchor : null;
   } catch (error) {
     if (error instanceof ContentNotFoundError) return null;
     throw error;

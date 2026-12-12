@@ -126,9 +126,14 @@ replacing the reader, authorization, locale or route visit cancels the pending h
 
 Available metadata supplies chapter titles. Withheld metadata becomes a neutral unavailable row without a title,
 address or open action. Available links use the hosted reader's public `hostedBookHref` with the exact saved Subject,
-Catalogue, publication revision and occurrence; no latest-publication or latest-chapter fallback is allowed. The
-mounted reader independently rechecks access. External response decoding checks the complete native metadata shape
-and rejects mismatched occurrence or target revision/digest associations before showing titles.
+Catalogue, publication revision, occurrence and saved language. The mounted reader independently rechecks access.
+A saved chapter and a Progress session identify either an original document in that Catalogue (`bodyDocument`)
+or a reused Post (`bodyPost`), together with the exact body revision and digest. The Catalogue opening cannot
+serve as a chapter. Before showing a title, Continue matches the disclosed metadata to the saved source kind,
+document or Post ID, occurrence, revision and digest. For an original it also checks the Catalogue ID.
+A mismatched or incomplete address never falls back to the latest release, another source or another language.
+The checkpoint carries the paragraph position. Progress omits it. Passage notebooks use the same chapter
+address with a required block ID and a zero offset.
 
 The native owner is [hosted-reading](../../../../services/kernel/src/library/contract/hosted-reading.ts).
 Decision: saved Books use the installed generated `client.libraryHostedReading.checkpoints.get(options)` operation

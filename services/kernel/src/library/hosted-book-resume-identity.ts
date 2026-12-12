@@ -1,6 +1,6 @@
 import { routeOf } from '../route/contract.ts';
 
-/** Content's catalogue is a Post, independent of the Library session's Semantic Work. */
+/** Publication identifies the catalogue independently of the Library session's Semantic Work. */
 export type HostedBookResumeAddress = Readonly<{
   kind: 'chapter';
   publication: Readonly<{
@@ -10,7 +10,9 @@ export type HostedBookResumeAddress = Readonly<{
   }>;
   selection: Readonly<{
     occurrenceId: string;
-    body: Readonly<{ postId: string; revisionId: string; sha256: string }>;
+    body:
+      | Readonly<{ postId: string; revisionId: string; sha256: string }>
+      | Readonly<{ documentId: string; revisionId: string; sha256: string }>;
   }>;
 }>;
 
@@ -47,35 +49,48 @@ export function normalizeHostedBookResumeAddress(value: unknown): HostedBookResu
     !selection ||
     !fields(selection, ['occurrenceId', 'body']) ||
     !body ||
-    !fields(body, ['postId', 'revisionId', 'sha256'])
+    !fields(body, ['documentId' in body ? 'documentId' : 'postId', 'revisionId', 'sha256'])
   )
     return null;
   const catalogueId = id(publication.id);
   const structureRevisionId = id(publication.structureRevisionId);
   const releaseRevisionId = id(publication.releaseRevisionId);
   const occurrenceId = id(selection.occurrenceId);
-  const postId = id(body.postId);
+  const document = 'documentId' in body;
+  const sourceId = id(document ? body.documentId : body.postId);
   const revisionId = id(body.revisionId);
   const sha256 = digest(body.sha256);
-  if (!catalogueId || !structureRevisionId || !releaseRevisionId || !occurrenceId || !postId || !revisionId || !sha256)
+  if (
+    !catalogueId ||
+    !structureRevisionId ||
+    !releaseRevisionId ||
+    !occurrenceId ||
+    !sourceId ||
+    !revisionId ||
+    !sha256
+  )
     return null;
   const route = routeOf(catalogueId);
   if (
     routeOf(structureRevisionId) !== route ||
     routeOf(releaseRevisionId) !== route ||
     routeOf(occurrenceId) !== route ||
-    routeOf(postId) !== routeOf(revisionId) ||
+    routeOf(sourceId) !== routeOf(revisionId) ||
+    (document && (sourceId === catalogueId || routeOf(sourceId) !== route)) ||
     structureRevisionId === releaseRevisionId
   )
     return null;
   return {
     kind: 'chapter',
     publication: { id: catalogueId, structureRevisionId, releaseRevisionId },
-    selection: { occurrenceId, body: { postId, revisionId, sha256 } },
+    selection: {
+      occurrenceId,
+      body: document ? { documentId: sourceId, revisionId, sha256 } : { postId: sourceId, revisionId, sha256 },
+    },
   };
 }
 
-/** Stable placement identity survives moves; two placements of the same Post remain distinct. */
+/** Stable placement identity survives moves; two placements of the same chapter remain distinct. */
 export function sameHostedBookResumeOccurrence(a: HostedBookResumeAddress, b: HostedBookResumeAddress): boolean {
   return a.publication.id === b.publication.id && a.selection.occurrenceId === b.selection.occurrenceId;
 }
@@ -85,7 +100,9 @@ export function sameHostedBookResumeAddress(a: HostedBookResumeAddress, b: Hoste
     sameHostedBookResumeOccurrence(a, b) &&
     a.publication.structureRevisionId === b.publication.structureRevisionId &&
     a.publication.releaseRevisionId === b.publication.releaseRevisionId &&
-    a.selection.body.postId === b.selection.body.postId &&
+    ('documentId' in a.selection.body
+      ? 'documentId' in b.selection.body && a.selection.body.documentId === b.selection.body.documentId
+      : 'postId' in b.selection.body && a.selection.body.postId === b.selection.body.postId) &&
     a.selection.body.revisionId === b.selection.body.revisionId &&
     a.selection.body.sha256 === b.selection.body.sha256
   );
@@ -140,19 +157,30 @@ export function resolveHostedBookResumeIdentity(
   const target = object(occurrence.target);
   const document = object(view.document);
   if (!target || !document) return { state: 'unavailable' };
-  const threadId = id(target.threadId);
+  const manuscript = 'documentId' in target;
+  if (manuscript) {
+    if ('threadId' in target || 'postId' in target || id(target.catalogueId) !== expected.publication.id)
+      return { state: 'changed' };
+  } else {
+    const threadId = id(target.threadId);
+    const postId = id(target.postId);
+    if ('catalogueId' in target || !threadId || !postId || routeOf(threadId) !== routeOf(postId))
+      return { state: 'changed' };
+  }
   const address = normalizeHostedBookResumeAddress({
     kind: 'chapter',
     publication: expected.publication,
     selection: {
       occurrenceId: occurrence.occurrenceId,
-      body: { postId: target.postId, revisionId: target.revisionId, sha256: target.sha256 },
+      body: {
+        ...(manuscript ? { documentId: target.documentId } : { postId: target.postId }),
+        revisionId: target.revisionId,
+        sha256: target.sha256,
+      },
     },
   });
   if (
     !address ||
-    !threadId ||
-    routeOf(threadId) !== routeOf(address.selection.body.postId) ||
     document.encoding !== 'base64' ||
     digest(document.sha256) !== address.selection.body.sha256 ||
     !sameHostedBookResumeAddress(expected, address)

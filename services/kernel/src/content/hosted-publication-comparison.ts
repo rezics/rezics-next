@@ -256,6 +256,7 @@ export async function readHostedPublicationComparison(
               sourceRevisionId: before.target.revisionId,
             },
             context,
+            language,
           )
         : null;
     const disclosedAfter =

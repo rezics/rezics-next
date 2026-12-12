@@ -68,9 +68,12 @@ The same model works across fields. Two recordings of one composition can credit
 
 ## Reading and publishing
 
-An author prepares a novel in Studio, revises a chapter, and publishes a release. Readers can discover
-the book and start reading without joining a group or editing a page. The author can keep working on
-the next draft while readers use the published text.
+An author starts *Night Train* in Studio, saves a private chapter and chooses which revision goes in
+the outline. They can publish the book without opening a discussion. When they correct a paragraph,
+readers keep seeing the published text until the author selects and releases the correction.
+
+The author can also include a Post from the workshop. Its author keeps control over that text. Withdrawing
+permission for a private Post hides it even in an older release. The original chapters remain readable.
 
 A reader chooses a translation, adds it to their **Library**, and stops midway through a chapter.
 Continue brings them back to the saved paragraph in that edition. A different translation or a film

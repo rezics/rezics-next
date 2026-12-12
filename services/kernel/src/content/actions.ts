@@ -1,6 +1,16 @@
-import type { ActionCatalogue } from '../request/access.ts';
+import type { ActionCatalogue, ActionMetadata } from '../request/access.ts';
 
-export const NATIVE_CONTENT_ACTIONS: ActionCatalogue = new Map([
+// Shared by the HTTP catalogue and standalone Content workers. Public reading
+// happens through the hosted Book. Only a verified opening supplies its floor.
+export const MANUSCRIPT_ACTIONS: ActionCatalogue = new Map<string, ActionMetadata>([
+  ['manuscript:create', { anonymous: false, authority: 'own-account', 'x-resource-types': ['content.manuscript'] }],
+  ['manuscript:read', { anonymous: true, 'x-resource-types': ['content.manuscript'] }],
+  ['manuscript:revise', { anonymous: false, 'x-resource-types': ['content.manuscript', 'content.media'] }],
+  ['manuscript:erase', { anonymous: false, 'x-resource-types': ['content.manuscript'] }],
+]);
+
+export const NATIVE_CONTENT_ACTIONS: ActionCatalogue = new Map<string, ActionMetadata>([
+  ...MANUSCRIPT_ACTIONS,
   ['content_favorite:list', { anonymous: false, authority: 'own-account' }],
   ['content_favorite:manage', { anonymous: false, authority: 'own-account' }],
   // Commerce's native Post-sale preparation has no mounted client action.

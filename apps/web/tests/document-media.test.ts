@@ -8,8 +8,11 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import {
   loadDocumentMedia,
   loadKnowledgeDocumentMedia,
+  loadManuscriptDocumentMedia,
+  NativeDocumentImage,
   type DocumentImagePresentation,
 } from '../src/threads/document-media';
+import { selectDocumentImageInspectionVariant } from '../src/threads/document-image-inspection';
 import { documentImageForPost, receiveThreadDocumentMedia } from '../src/threads/document-media-read';
 import { loadThreadPage, type ThreadPost } from '../src/threads/thread-page';
 import type { ThreadReadingPage } from '../src/threads/thread-reading';
@@ -340,4 +343,45 @@ test('Knowledge presentation loading shares native metadata transport and binds 
   if (result.kind === 'ready') expect(result.images.get(image.id)?.variants).toEqual(image.variants);
   const unrelated = client(() => Response.json({ images: [image] }));
   expect((await loadKnowledgeDocumentMedia(unrelated, [image.id], selection)).kind).toBe('unavailable');
+});
+
+test('manuscript images keep the exact release in the presentation, picture and inspection requests', async () => {
+  const manuscript = {
+    catalogueId: id(2),
+    documentId: id(3),
+    revisionId: id(4),
+    sha256: 'b'.repeat(64),
+    publicationId: id(5),
+    occurrenceId: id(6),
+    language: 'fr',
+  };
+  const received: Request[] = [];
+  const kernel = client((request) => {
+    received.push(request);
+    return Response.json({ images: [{ ...image, containerId: id(2) }] });
+  });
+  const privateView = { ...manuscript, title: 'Private working title' };
+  const result = await loadManuscriptDocumentMedia(kernel, [image.id], privateView);
+  expect(await received[0]!.json()).toEqual({ ids: [image.id], manuscript });
+  if (result.kind !== 'ready') throw new Error('Missing image');
+  const selected = result.images.get(image.id)!;
+  expect(selected.manuscript).toEqual(manuscript);
+  const src = selectDocumentImageInspectionVariant(selected)!.src;
+  const address = new URL(src, 'https://site.test');
+  expect(Object.fromEntries(address.searchParams)).toEqual({
+    manuscriptCatalogueId: id(2),
+    manuscriptDocumentId: id(3),
+    manuscriptRevisionId: id(4),
+    manuscriptSha256: manuscript.sha256,
+    manuscriptPublicationId: id(5),
+    manuscriptOccurrenceId: id(6),
+    manuscriptLanguage: 'fr',
+  });
+  const html = renderToStaticMarkup(createElement(NativeDocumentImage, { image: selected, alt: 'Map', locale: 'en' }));
+  expect(html).toContain(`/media/${image.id}/webp-113?${address.searchParams.toString().replaceAll('&', '&amp;')}`);
+  expect(html).toContain(src.replaceAll('&', '&amp;'));
+  expect(html).not.toContain(privateView.title);
+  expect(await loadManuscriptDocumentMedia(kernel, [image.id], { ...manuscript, catalogueId: id(7) })).toEqual({
+    kind: 'unavailable',
+  });
 });

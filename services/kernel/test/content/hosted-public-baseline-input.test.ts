@@ -126,7 +126,7 @@ test('pages exact preorder rows and advances raw coverage across unavailable tar
         body: fromPlainText('Private target body'),
         licence: 'MIT',
         subjectIds: [],
-        boardId: fixture.native.board.id,
+        placeId: fixture.native.realm.realmId,
         visibility: 'protected',
       },
       { other: true },

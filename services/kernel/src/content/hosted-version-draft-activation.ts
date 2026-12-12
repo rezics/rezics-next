@@ -12,7 +12,8 @@ import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { ContentNotFoundError, hostedPostAuthorization, RevisionPreconditionError } from './commands.ts';
 import type { HostedCommandDependencies } from './hosted-chapters-commands.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
-import type { HostedChapterTarget, HostedCommandContext } from './hosted-chapters-model.ts';
+import { hostedBuilderTarget, type HostedBuilderTargetColumns } from './hosted-version-target.ts';
+import type { HostedCommandContext } from './hosted-chapters-model.ts';
 import { snapshot } from './reads.ts';
 import {
   HostedVersionRevisionPointerChangedError,
@@ -136,18 +137,15 @@ type SourceFenceRow = Readonly<{
   expected_placement_count: string;
 }>;
 
-type OccurrenceFactRow = Readonly<{
-  source_ordinal: string;
-  occurrence_id: string;
-  parent_id: string | null;
-  position: string;
-  kind: 'part' | 'chapter';
-  title: string | null;
-  target_thread_id: string | null;
-  target_post_id: string | null;
-  target_revision_id: string | null;
-  target_sha256: string | null;
-}>;
+type OccurrenceFactRow = HostedBuilderTargetColumns &
+  Readonly<{
+    source_ordinal: string;
+    occurrence_id: string;
+    parent_id: string | null;
+    position: string;
+    kind: 'part' | 'chapter';
+    title: string | null;
+  }>;
 
 type SequenceNodeRow = Readonly<{
   sequence_kind: 'siblings' | 'preorder' | 'chapters';
@@ -319,24 +317,6 @@ async function readActivation(
   return row;
 }
 
-function chapterTarget(row: OccurrenceFactRow): HostedChapterTarget | null {
-  if (
-    row.kind !== 'chapter' ||
-    row.target_thread_id === null ||
-    row.target_post_id === null ||
-    row.target_revision_id === null ||
-    row.target_sha256 === null
-  ) {
-    return null;
-  }
-  return {
-    threadId: row.target_thread_id,
-    postId: row.target_post_id,
-    revisionId: row.target_revision_id,
-    sha256: row.target_sha256,
-  };
-}
-
 async function readSourceFence(
   tx: CommandTransaction,
   work: SqlWork,
@@ -354,7 +334,7 @@ async function readSourceFence(
        FROM content.hosted_catalogue c
        JOIN content.hosted_migration_input i
          ON i.route=c.route AND i.catalogue_id=c.catalogue_id
-       WHERE c.route=$1 AND c.catalogue_id=$2 AND i.input_id=$3
+       WHERE c.route=$1 AND c.catalogue_id=$2 AND i.input_id=$3 AND c.thread_id IS NOT NULL
        FOR SHARE OF c,i`,
       [route, catalogueId, inputId],
     )
@@ -445,22 +425,15 @@ async function admittedCatalogue(
   actor: Actor,
   catalogueId: string,
   context: HostedCommandContext,
-  receipt: Readonly<{ kind: string; key: string; digest: Uint8Array }>,
 ) {
   requireAccount(actor);
   const observed = await snapshot(dependencies, catalogueId, context, (client) => hostedCatalogue(client, catalogueId));
-  if (!observed.value || routeOf(observed.value.thread_id) !== routeOf(catalogueId)) throw new ContentNotFoundError();
+  if (!observed.value?.thread_id || routeOf(observed.value.thread_id) !== routeOf(catalogueId))
+    throw new ContentNotFoundError();
   return {
     route: routeFor(catalogueId),
     threadId: observed.value.thread_id,
-    authorization: hostedPostAuthorization(
-      dependencies,
-      actor,
-      observed.value.thread_id,
-      catalogueId,
-      context,
-      receipt,
-    ),
+    authorization: hostedPostAuthorization(dependencies, actor, observed.value.thread_id, catalogueId, context),
   };
 }
 
@@ -653,7 +626,11 @@ async function addParentSubtree(
   ]);
 }
 
-function occurrenceValue(row: OccurrenceFactRow, subtree: SubtreeRow | null): HostedVersionDraftActivationValue {
+function occurrenceValue(
+  catalogueId: string,
+  row: OccurrenceFactRow,
+  subtree: SubtreeRow | null,
+): HostedVersionDraftActivationValue {
   const childChapters = subtree === null ? 0n : BigInt(subtree.chapter_count);
   const childHeight = subtree === null ? -1 : subtree.subtree_height;
   const selfChapters = row.kind === 'chapter' ? 1n : 0n;
@@ -663,7 +640,7 @@ function occurrenceValue(row: OccurrenceFactRow, subtree: SubtreeRow | null): Ho
     title: row.title,
     subtreeHeight: height,
     chapterCount: selfChapters + childChapters,
-    target: chapterTarget(row),
+    target: hostedBuilderTarget(catalogueId, row),
   });
 }
 
@@ -693,7 +670,7 @@ async function stageOccurrencePage(
   for (const fact of facts) {
     const subtree = await readSubtree(tx, work, row, fact.occurrence_id);
     const childSize = subtree === null ? 0n : BigInt(subtree.subtree_size);
-    const value = occurrenceValue(fact, subtree);
+    const value = occurrenceValue(row.catalogue_id, fact, subtree);
     const subtreeSize = 1n + childSize;
     if (value.title !== null && fact.title !== value.title) {
       throw new HostedVersionDraftActivationError('invalid-tree', 'Hosted version activation changed a source title');
@@ -1244,7 +1221,7 @@ export async function beginHostedVersionDraftActivationCommand(
     key: context.idempotencyKey,
     digest: requestDigest(BEGIN_KIND, actor, input),
   };
-  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context);
   return runCommand<HostedVersionDraftActivationState>(
     dependencies.pool,
     {
@@ -1280,7 +1257,7 @@ export async function pageHostedVersionDraftActivationCommand(
     key: context.idempotencyKey,
     digest: requestDigest(PAGE_KIND, actor, input),
   };
-  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context);
   return runCommand<HostedVersionDraftActivationPageResult>(
     dependencies.pool,
     {
@@ -1318,7 +1295,7 @@ export async function commitHostedVersionDraftActivationCommand(
     key: context.idempotencyKey,
     digest: requestDigest(COMMIT_KIND, actor, input),
   };
-  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context);
   return runCommand<HostedVersionDraftActivationCommitResult>(
     dependencies.pool,
     {

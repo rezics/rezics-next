@@ -90,6 +90,8 @@ export async function readResourceGrants(
     // Global predates ordinary resource initialization; its native owner still
     // verifies actual Context existence/currentness before any disclosure.
     const type = global ? 'semantic.context' : initialized.rows[0]?.resource_type;
+    // The original author role cannot be delegated through the generic grant API.
+    if (type === 'content.manuscript') throw new ProblemError('not_found');
     const catalogue = resourceRoleCatalogue(deps.access);
     const template = type ? catalogue?.types.get(type) : undefined;
     const source = type ? deps.resources.get(type) : undefined;

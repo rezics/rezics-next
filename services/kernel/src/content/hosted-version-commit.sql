@@ -12,6 +12,28 @@ WITH write_input AS (
     $10::uuid AS chapter_root_id,
     $11::bigint AS placement_count,
     $12::bigint AS chapter_count
+), conflict AS (
+  -- Never advance the head if any changed payload would repurpose a permanent occurrence.
+  SELECT 1
+  FROM write_input input
+  CROSS JOIN LATERAL jsonb_to_recordset($13::jsonb) AS binding(
+    occurrence_id uuid,kind text,thread_id uuid,post_id uuid,document_id uuid,revision_id uuid,sha256 text
+  )
+  LEFT JOIN content.hosted_occurrence identity
+    ON identity.route=input.route AND identity.catalogue_id=input.catalogue_id
+      AND identity.occurrence_id=binding.occurrence_id
+  WHERE binding.kind IS DISTINCT FROM identity.kind
+    OR ((binding.kind='part' OR binding.post_id IS NOT NULL OR binding.document_id IS NOT NULL)
+      AND ROW(binding.thread_id,binding.post_id,binding.document_id)
+        IS DISTINCT FROM ROW(identity.thread_id,identity.post_id,identity.document_id))
+    -- Only originals share this transaction home. Reused Posts keep their own attachment proof.
+    OR (binding.document_id IS NOT NULL AND NOT EXISTS (
+      SELECT FROM content.manuscript_revision revision
+      WHERE revision.route=input.route AND revision.catalogue_id=input.catalogue_id
+        AND revision.document_id=binding.document_id AND revision.revision_id=binding.revision_id
+        AND revision.body_sha256=decode(binding.sha256,'hex')
+    ))
+  LIMIT 1
 ), advanced AS (
   UPDATE content.hosted_tree_generation generation
   SET head_sequence=write_input.next_sequence
@@ -21,6 +43,7 @@ WITH write_input AS (
     AND generation.generation_id=write_input.generation_id
     AND generation.head_sequence=write_input.expected_sequence
     AND write_input.next_sequence=write_input.expected_sequence+1
+    AND NOT EXISTS (SELECT FROM conflict)
   RETURNING generation.route,generation.catalogue_id,generation.generation_id,generation.head_sequence
 ), node_rows AS (
   INSERT INTO content.hosted_order_node_version
@@ -71,3 +94,4 @@ WITH write_input AS (
   RETURNING sequence
 )
 SELECT head.head_sequence::text AS sequence FROM advanced head
+UNION ALL SELECT NULL::text FROM conflict

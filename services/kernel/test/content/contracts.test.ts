@@ -622,7 +622,15 @@ function publishedModels(): void {
     Equal<
       media.MediaReservationInput,
       Readonly<{
-        purpose: 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner';
+        purpose:
+          | 'post-image'
+          | 'knowledge-image'
+          | 'manuscript-image'
+          | 'avatar'
+          | 'realm-icon'
+          | 'realm-banner'
+          | 'zone-avatar'
+          | 'zone-header-artwork';
         mediaType: string;
         byteCount: number;
         sha256?: string;
@@ -631,7 +639,7 @@ function publishedModels(): void {
           | Readonly<{ containerId: string; newThread?: never }>
           | Readonly<{
               purpose: 'post-image';
-              newThread: Readonly<{ boardId: string; idempotencyKey: string }>;
+              newThread: Readonly<{ placeId: string; subjectId?: string; idempotencyKey: string }>;
               containerId?: never;
             }>
         )
@@ -646,13 +654,13 @@ function publishedModels(): void {
       GenericReservation['body'],
       | {
           containerId: string;
-          purpose: 'post-image' | 'knowledge-image' | 'avatar';
+          purpose: 'post-image' | 'knowledge-image' | 'manuscript-image' | 'avatar';
           mediaType: ImageMediaType;
           byteCount: number;
           sha256?: string;
         }
       | {
-          newThread: { boardId: string; idempotencyKey: string };
+          newThread: { placeId: string; subjectId?: string; idempotencyKey: string };
           purpose: 'post-image';
           mediaType: ImageMediaType;
           byteCount: number;
@@ -746,7 +754,15 @@ function publishedModels(): void {
       media.MediaMetadata,
       | (MediaMetadataBase &
           Readonly<{
-            purpose: 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner';
+            purpose:
+              | 'post-image'
+              | 'knowledge-image'
+              | 'manuscript-image'
+              | 'avatar'
+              | 'realm-icon'
+              | 'realm-banner'
+              | 'zone-avatar'
+              | 'zone-header-artwork';
             mediaType: string;
             byteCount: number;
           }>)
@@ -883,6 +899,14 @@ test('committed response failures preserve disclosure and dependency problems wh
 test('Realm media reservation keeps its own strict purpose and route-owned parent input', () => {
   const fields = { mediaType: 'image/png', byteCount: 10 };
   const containerId = '019a1b2c-3d4e-7f00-8a00-5b0000000061';
+  expect(Value.Check(MediaReservationInputSchema, { purpose: 'manuscript-image', containerId, ...fields })).toBe(true);
+  expect(
+    Value.Check(MediaReservationInputSchema, {
+      purpose: 'manuscript-image',
+      newThread: { placeId: containerId, idempotencyKey: 'thread' },
+      ...fields,
+    }),
+  ).toBe(false);
   for (const purpose of ['realm-icon', 'realm-banner']) {
     const input = { purpose, ...fields };
     expect(Value.Check(RealmMediaReservationInputSchema, input)).toBe(true);
@@ -898,7 +922,7 @@ test('Realm media reservation keeps its own strict purpose and route-owned paren
     expect(Value.Check(RealmMediaReservationInputSchema, { purpose, byteCount: 10 })).toBe(false);
     expect(Value.Check(RealmMediaReservationInputSchema, { purpose, mediaType: 'image/png' })).toBe(false);
   }
-  for (const purpose of ['post-image', 'avatar', 'cover', 'bad-purpose']) {
+  for (const purpose of ['post-image', 'knowledge-image', 'manuscript-image', 'avatar', 'cover', 'bad-purpose']) {
     expect(Value.Check(RealmMediaReservationInputSchema, { purpose, ...fields })).toBe(false);
   }
 });

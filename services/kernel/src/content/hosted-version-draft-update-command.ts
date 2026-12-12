@@ -8,7 +8,9 @@ import {
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
-import { ContentNotFoundError, hostedPostAuthorization, type ContentCommandDependencies } from './commands.ts';
+import { ContentNotFoundError, type ContentCommandDependencies } from './commands.ts';
+import { hostedCatalogueAuthorization } from './hosted-catalogue-authorization.ts';
+import { validateHostedTarget } from './hosted-target.ts';
 import { validateHostedChapterAttachments } from './hosted-chapters-attachments.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import {
@@ -39,7 +41,7 @@ function attachment(input: HostedDraftPointUpdateInput): OrderedHostedPlacement[
   ];
 }
 
-/** Rename one existing occurrence or pin a chapter to another exact revision of its bound Post. */
+/** Rename a placement or pin another exact revision of its original source. */
 export async function updateHostedDraftPoint(
   deps: HostedVersionDraftUpdateCommandDependencies,
   actor: Actor,
@@ -53,6 +55,7 @@ export async function updateHostedDraftPoint(
   if (routeOf(input.expectedRevisionId) !== route)
     throw new InvalidHostedStructureError('Invalid expected structure revision');
   if (routeOf(input.occurrenceId) !== route) throw new InvalidHostedStructureError('Invalid hosted draft point anchor');
+  if (input.target) validateHostedTarget(input.target, catalogueId);
 
   const initial = (await snapshot(deps, catalogueId, context, (client) => hostedCatalogue(client, catalogueId))).value;
   if (!initial) throw new ContentNotFoundError();
@@ -63,11 +66,16 @@ export async function updateHostedDraftPoint(
     key: context.idempotencyKey,
     digest: requestDigest(kind, actor, { catalogueId, input }),
   };
-  const base = hostedPostAuthorization(deps, actor, initial.thread_id, catalogueId, context, receipt);
+  const base = hostedCatalogueAuthorization(deps, actor, initial.thread_id, catalogueId, context);
   const authorization: CommandAuthorization = {
     ...base,
     async prepare(attempt) {
-      await validateHostedChapterAttachments(deps, attachment(input), { actor, deadline: context.deadline });
+      await validateHostedChapterAttachments(
+        deps,
+        attachment(input),
+        { actor, deadline: context.deadline },
+        catalogueId,
+      );
       // Attachment reads may outlast the short Access evidence lifetime.
       return base.prepare!(attempt);
     },
