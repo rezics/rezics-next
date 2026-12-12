@@ -158,9 +158,10 @@ const { readRealmJoinAdvice: readInstalledRealmJoinAdvice } = await import('../s
 const { loadRealmPageWithOrigin } = await import('../src/community/realm-page-model');
 const { RealmPage, useCommunityApplication } = await import('../src/session/community-application');
 const { RealmManagement } = await import('../src/community/realm-management/workspace');
-function ModerationWorkspace({ page, section }: { page: RealmPageData; section: 'bans' | 'moderation' }) {
+type ManagementVisit = { section: 'bans' | 'moderation'; from?: string };
+function ModerationWorkspace({ page, search }: { page: RealmPageData; search: ManagementVisit }) {
   const application = useCommunityApplication();
-  return <RealmManagement application={application} page={page} search={{ section }} />;
+  return <RealmManagement application={application} page={page} search={search} />;
 }
 const { bindRealmPageResult, captureRealmPageAdmission, RealmPageLifetimeHost, releaseRealmPageSessionSource } =
   await import('../src/community/realm-page-lifetime');
@@ -449,6 +450,9 @@ test('Realm join advice needs both the exact action and mounted operation', asyn
 });
 const Frame = createContext<ReactNode>(null);
 const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+// This visit mounts without the shell query observer. Keep its session alive until explicit replacement or teardown.
+const sessionKey = sessionModule.sessionQuery.queryKey;
+client.setQueryDefaults(sessionKey, { gcTime: Infinity });
 const host = document.createElement('main');
 document.body.append(host);
 let root = createRoot(host);
@@ -473,27 +477,21 @@ const target = { kind: 'address' as const, address: 'realm' };
 function capture() {
   return captureRealmPageAdmission(client, { target, locale: 'en', credentialMode: 'session' });
 }
-function keepSessionInCache() {
-  const queryKey = sessionModule.sessionQuery.queryKey;
-  client.removeQueries({ queryKey });
-  client.getQueryCache().build(client, { queryKey, gcTime: Infinity });
-  client.setQueryData(queryKey, session);
-  return queryKey;
-}
 async function paint(
   page: RealmPageData,
   source = operations,
   admission?: RealmPageAdmission,
   realmTabs = false,
-  section?: 'bans' | 'moderation',
+  management?: ManagementVisit,
 ) {
-  const content = section ? (
-    <ModerationWorkspace page={page} section={section} />
+  const content = management ? (
+    <ModerationWorkspace page={page} search={management} />
   ) : (
     <RealmPage page={page} nativeOperations={source} realmTabs={realmTabs} />
   );
   await settle(() => {
-    if (!admission) client.setQueryData(sessionModule.sessionQuery.queryKey, session);
+    // Even an equal session write retires the previous visit.
+    if (!admission && client.getQueryData(sessionKey) !== session) client.setQueryData(sessionKey, session);
     root.render(
       <Frame.Provider
         value={
@@ -522,6 +520,7 @@ async function paint(
 }
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  native = fixture();
   followTargets.length = 0;
   visitLocale = 'en';
   joinAdviceReads.length = 0;
@@ -543,8 +542,6 @@ afterEach(async () => {
   releaseRealmPageSessionSource(client);
   releaseRealmMembershipLifetime(client);
   releasePublicationSessionSource(client);
-  session = { state: 'signed-in', subject: 'reader', csrfToken: 'one' };
-  client.setQueryData(sessionModule.sessionQuery.queryKey, session);
   router.history.destroy();
   router = makeRouter();
   await router.load();
@@ -622,7 +619,6 @@ test('discussion moderation and Insights require the exact publication-place rep
 });
 
 test('Realm Home offers only the report scope admitted for its promoted signed-in reader', async () => {
-  const sessionKey = keepSessionInCache();
   const readerOrigin = { subject: session.subject, csrfFingerprint: await privateReaderFingerprint(session.csrfToken) };
   const advice = mock(async ({ data }: Parameters<typeof originalQueueTargets>[0]) => ({
     readerOrigin,
@@ -647,7 +643,7 @@ test('Realm Home offers only the report scope admitted for its promoted signed-i
     const moderation = [...host.querySelectorAll('a')].find((link) => link.textContent === m.rw_realm_moderation());
     expect(new URL(moderation!.href).searchParams.get('section')).toBe('moderation');
     expect(controls()).not.toContain(m.rw_realm_manage());
-    await paint(signedInPage, operations, signedIn, false, 'moderation');
+    await paint(signedInPage, operations, signedIn, false, { section: 'moderation' });
     const reports = [...host.querySelectorAll('a')].find(
       (link) => link.textContent === m.moderation_scope_realm_reports(),
     );
@@ -664,7 +660,6 @@ test('Realm Home offers only the report scope admitted for its promoted signed-i
 });
 
 test('a Realm moderator without manage or report advice can open current ban review and reopen it after closing', async () => {
-  const sessionKey = keepSessionInCache();
   native = fixture(0, 'none');
   const page = await readNativeRealmHome(operations, input);
   expect(page.realm?.nativeObservation?.actions.manage).toBe('denied');
@@ -721,8 +716,12 @@ test('a Realm moderator without manage or report advice can open current ban rev
     expect(adviceRequests[0]!.headers.get('authorization')).toBe(authorization);
     expect(banRequests).toHaveLength(0);
     expect(open()).toBeDefined();
-    await paint(page, operations, admission, false, 'bans');
+    const from = new URL(open()!.href).searchParams.get('from')!;
+    expect(from).toBe('/en/realms/by-address/realm');
+    await paint(page, operations, admission, false, { section: 'bans', from });
     await settle(() => {});
+    const returnLink = [...host.querySelectorAll('a')].find((link) => link.textContent === m.rw_realm_view());
+    expect(returnLink?.getAttribute('href')).toBe(from);
     expect(host.textContent).toContain(ban.reason);
     expect(controls()).toContain(m.realm_bans_unban());
     expect(controls()).not.toContain(m.moderation_scope_realm_reports());
@@ -732,7 +731,7 @@ test('a Realm moderator without manage or report advice can open current ban rev
     await paint(page, operations, admission);
     expect(host.textContent).not.toContain(ban.reason);
     expect(new URL(open()!.href).searchParams.get('section')).toBe('bans');
-    await paint(page, operations, admission, false, 'bans');
+    await paint(page, operations, admission, false, { section: 'bans' });
     await settle(() => {});
     expect(adviceRequests).toHaveLength(4);
     expect(banRequests.map((request) => [request.method, request.url, request.headers.get('authorization')])).toEqual(
@@ -753,7 +752,6 @@ test('a Realm moderator without manage or report advice can open current ban rev
 });
 
 test('Realm ban advice for a different reader cannot reveal a management entry', async () => {
-  keepSessionInCache();
   native = fixture(0, 'none');
   const page = await readNativeRealmHome(operations, input);
   const advice = mock(async () => ({
@@ -877,7 +875,7 @@ test('a social Realm keeps the feed and management without mounting catalogue or
 test('Characters continue through a sparse category page and open Discussion with the supplying window as the return', async () => {
   const page = await readNativeRealmHome(operations, input);
   const unrelatedWork = page.realm.published[0]!;
-  const character = fixture(1).publications.items[0]!;
+  const character = fixture(2).publications.items[1]!;
   character.summary = {
     ...character.summary,
     type: 'wd:Q95074',
@@ -987,8 +985,11 @@ test('anonymous advice stays localized and a mismatched Realm never becomes Home
     expect(join?.className).toContain('min-h-11');
   }
   native = fixture();
+  await expect(readNativeRealmHome(operations, { ...input, realmId: id(2) })).rejects.toThrow(
+    'Realm home source changed',
+  );
   native.realm.realmId = id(2);
-  await expect(readNativeRealmHome(operations, input)).rejects.toThrow('Realm home source changed');
+  await expect(readNativeRealmHome(operations, input)).rejects.toThrow('Realm home action source changed');
   await expect(
     readNativeRealmHome({ ...operations, home: async () => ({ status: 404 }) }, input),
   ).rejects.toBeDefined();
@@ -1022,7 +1023,6 @@ test('member actions use current native advice while denied participation and or
 test.each([true, false])(
   'Realm Home offers contextual Check-in inside More actions (reports configured: %s)',
   async (reports) => {
-    keepSessionInCache();
     async function paintHome(viewer: FixtureViewer) {
       native = fixture(0, viewer);
       const page = await readNativeRealmHome(operations, input);
@@ -1215,7 +1215,6 @@ test('acknowledged membership keeps the selected publication window current thro
     shelfCursorReads.push(cursor ?? '');
     return { status: 200, data: { items: [item], next: null } };
   };
-  keepSessionInCache();
   const initialRead = capture();
   const initialPage = await readNativeRealmHome(operations, input);
   const initialAdmission = bindRealmPageResult(initialPage, initialRead, {
@@ -1337,8 +1336,8 @@ test('a mismatched native discussion cannot leak into the public preview or masq
 
 test('anonymous Home retains its public discussion when the initial browser session arrives', async () => {
   session = { state: 'unknown', subject: '', csrfToken: '' };
-  client.removeQueries({ queryKey: sessionModule.sessionQuery.queryKey });
-  client.getQueryCache().build(client, { queryKey: sessionModule.sessionQuery.queryKey, gcTime: Infinity });
+  client.removeQueries({ queryKey: sessionKey });
+  client.getQueryCache().build(client, { queryKey: sessionKey });
   native = fixture(0, 'anonymous');
   const recent = discussions();
   native.discussions = recent;
