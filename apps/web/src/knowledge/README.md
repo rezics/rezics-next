@@ -92,6 +92,14 @@ inspection keeps the raw authoring digest. Public portable selections and public
 and their publication identity; authoring provenance retains its independent canonical digest without invented
 public metadata. Missing or malformed public source identity is not inferred from visible bytes.
 
+An exact public reader can explicitly compare with the current publication before citing. One live public read
+and, for a different selection, one recheck of the pinned public revision supply the pair. Loss of admission or
+a changed pinned projection retires the displayed source. No history enumeration or private read is involved.
+The comparison uses the history block identity and order algorithm on visible text runs only, excluding spoilers,
+footnotes, media and formatting. One difference is shown at a time, starting at the cited top-level block if
+changed. Both links pin their own publication and source digest. The original citation remains selected.
+Closing the comparison or leaving the reading discards the pair.
+
 Exact reuse keeps public reading independent of its private destination. Copy refusal can mean destination
 permission or absence, so it retires the transfer controls without claiming the public source disappeared. A
 source-only export refusal may retire that source reading. Session/current-reader fences still close all old

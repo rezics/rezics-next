@@ -1,3 +1,4 @@
+import { PublicComparison } from './public-comparison';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { blockCitationOptions } from './block-citation-options';
@@ -28,6 +29,7 @@ export type KnowledgeDocumentPageProps = {
   retrying?: boolean;
   clipboard?: KnowledgeCitationClipboard | null;
   origin?: string;
+  readComparison?: (request: KnowledgeReadRequest) => Promise<KnowledgeReadState>;
   transfer?: (document: KnowledgePublicDocument, onSourceLost: () => void) => ReactNode;
 };
 
@@ -214,6 +216,7 @@ export function KnowledgeDocumentPage({
   clipboard,
   origin,
   transfer,
+  readComparison,
 }: KnowledgeDocumentPageProps) {
   const locale = getLocale();
   const exact = request.revisionId !== null;
@@ -357,6 +360,25 @@ export function KnowledgeDocumentPage({
               </dl>
             ) : null}
           </KnowledgeDetails>
+          {exact && readComparison && (
+            <PublicComparison
+              key={JSON.stringify([exactHref, document.sha256])}
+              selected={document}
+              locale={locale}
+              blockId={blockId}
+              read={(pinned) =>
+                readComparison({
+                  locale,
+                  documentId: document.documentId,
+                  revisionId: pinned ? document.revisionId : null,
+                  ...(pinned
+                    ? { citation: { sha256: document.sourceSha256, publicationId: document.publicationId } }
+                    : {}),
+                })
+              }
+              onSourceLost={() => setLostPage(page)}
+            />
+          )}
           <div className="min-w-0 border-t border-border pt-6">
             <KnowledgeCitation href={exactHref} origin={origin} clipboard={clipboard} />
             <BlockCitation
