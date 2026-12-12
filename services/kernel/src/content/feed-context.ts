@@ -1,7 +1,7 @@
 import type { FeedPostPhoto } from './contract/feed.ts';
 import { readFeedPostPhotos, type FeedPhotoRead } from './feed-post-photos.ts';
 import type { FeedAuthor } from './feed-contract.ts';
-import { feedAuthor, feedExcerpt } from './feed-summary.ts';
+import { feedAuthor, feedParentPresentation } from './feed-summary.ts';
 import { ContentNotFoundError, discloseThreads, readCitationDisclosure, readPost } from './reads.ts';
 import type { ContentReadDependencies, PostEntry, ThreadView } from './reads.ts';
 import type { AnchoredPosition, FeedParentAuthor, FeedParentContext, FeedReviewContext, ReadContext } from './model.ts';
@@ -72,27 +72,7 @@ function postMatches(post: PostEntry, threadId: string, postId: string): boolean
   return post.id === postId && post.threadId === threadId && post.route === routeOf(threadId);
 }
 
-type DocumentNode = Readonly<{
-  attrs?: Readonly<Record<string, unknown>>;
-  marks?: readonly Readonly<{ type?: string }>[];
-  content?: readonly DocumentNode[];
-}>;
-
-function documentPresentation(body: unknown): Readonly<{ language: string | null; spoiler: boolean }> {
-  const stack: DocumentNode[] = [body as DocumentNode];
-  let language: string | null = null;
-  let spoiler = false;
-  while (stack.length) {
-    const node = stack.pop()!;
-    if (!language && typeof node.attrs?.lang === 'string') language = node.attrs.lang;
-    if (node.marks?.some((mark) => mark.type === 'spoiler')) spoiler = true;
-    for (const child of node.content ?? []) stack.push(child);
-  }
-  return { language, spoiler };
-}
-
-function boundedExcerpt(entry: PostEntry): string | null {
-  const source = feedExcerpt(entry);
+function boundedExcerpt(source: string | null): string | null {
   if (!source) return null;
   let bytes = 0;
   let excerpt = '';
@@ -419,7 +399,7 @@ function parentContext(
     return { kind: 'reply', parent: { state: 'withheld' } };
   if (parent.availability === 'erased') return { kind: 'reply', parent: { state: 'removed', id: parent.id } };
   if (parent.availability !== 'available') return { kind: 'reply', parent: { state: 'withheld' } };
-  const presentation = documentPresentation(parent.body);
+  const presentation = feedParentPresentation(parent.body);
   return {
     kind: 'reply',
     parent: {
@@ -428,7 +408,7 @@ function parentContext(
       revisionId: parent.revisionId,
       createdAt: parent.createdAt,
       author: parentAuthor('authorId' in parent ? parent.authorId : null, owners.accounts),
-      excerpt: boundedExcerpt(parent),
+      excerpt: boundedExcerpt(presentation.excerpt),
       language: presentation.language,
       spoiler: presentation.spoiler,
     },
