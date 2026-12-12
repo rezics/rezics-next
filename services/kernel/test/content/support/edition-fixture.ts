@@ -1,3 +1,4 @@
+import { createEditionSource } from './edition-source.ts';
 import { expect } from 'bun:test';
 import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -6,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
 import type { ContentEditionConsentReader } from '../../../src/content/edition-sale.ts';
 import { createKernel, type Kernel } from '../../../src/http/kernel.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import { routeOf } from '../../../src/route/route.ts';
 import { testReceiptKeys } from '../../support/receipt-keys.ts';
 import { seedGovernanceAuthority } from './disclosure-fixtures.ts';
@@ -81,32 +82,9 @@ export function editionFixtures() {
     const author = native.actors.author;
     const buyer = native.actors.other;
     const token = author.bearer;
-    const scheme = await value<{ subject: { id: string } }>(
-      wire(token, '/v1/subjects', 'POST', {
-        type: 'skos:ConceptScheme',
-        labels: { en: 'Edition topics' },
-      }),
-      201,
-    );
-    const concept = await value<{ subject: { id: string } }>(
-      wire(token, '/v1/subjects', 'POST', {
-        type: 'skos:Concept',
-        labels: { en: 'Edition source' },
-        statements: {
-          'skos:inScheme': [
-            { property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.subject.id } },
-          ],
-        },
-      }),
-      201,
-    );
-    const realm = await value<{ realm: { realmId: string; headRevisionId: string } }>(
-      wire(token, '/v1/realms', 'POST', {
-        title: 'Edition realm',
-        visibility: 'public',
-        contextId: GLOBAL_CONTEXT,
-      }),
-      201,
+    const { scheme, subjectId, placeId } = await createEditionSource(
+      (path, body) => value(wire(token, path, 'POST', body), 201),
+      'Edition source',
     );
     const body = fromPlainText('Exact authored edition snapshot');
     const created = await value<{
@@ -116,8 +94,8 @@ export function editionFixtures() {
         title: 'Protected source',
         body,
         licence: 'CC0-1.0',
-        subjectIds: [concept.subject.id],
-        placeId: realm.realm.realmId,
+        subjectIds: [subjectId],
+        placeId,
         visibility: 'protected',
       }),
       201,
@@ -131,7 +109,7 @@ export function editionFixtures() {
       wire(token, '/v1/contentEditions', 'POST', {
         postId: post.id,
         revisionId: post.revisionId,
-        targetSubjectId: concept.subject.id,
+        targetSubjectId: subjectId,
       }),
       201,
     );
@@ -148,8 +126,8 @@ export function editionFixtures() {
       route,
       draft,
       body,
-      targetSubjectId: concept.subject.id,
-      unassociatedSubjectId: scheme.subject.id,
+      targetSubjectId: subjectId,
+      unassociatedSubjectId: scheme,
     };
   }
 
