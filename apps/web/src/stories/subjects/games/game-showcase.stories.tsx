@@ -194,6 +194,10 @@ export const Main: Story = {
     const collapse = await content.findByRole('button', { name: m.disclosure_show_less() });
     await expect(collapse).toBeVisible();
     await expect(content.queryByText(m.disclosure_show_less())).toBeNull();
+    await userEvent.hover(collapse);
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(await page.findByText(m.disclosure_show_less(), { selector: '[data-slot="tooltip-content"]' })).toBeVisible();
+    await userEvent.unhover(collapse);
     await expect(preview).not.toBeVisible();
     await expect(ending()).toBeVisible();
     await userEvent.click(collapse);
