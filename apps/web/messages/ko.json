@@ -308,6 +308,7 @@
   "arc_language_preferred": "{language} 우선",
   "arc_point_find_chapter": "이 초안에서 마지막으로 편집한 장 찾기",
   "arc_point_publish_manuscript": "확인하면 이 장의 해당 버전과 연결된 모든 언어판이 공개됩니다.",
+  "arc_point_remove_unavailable": "초안 목차에서 이용할 수 없는 이 장만 삭제합니다. 이미 공개된 판은 변경되지 않습니다.",
   "arc_point_renew_consent": "이 버전을 이 책에 사용할 권한 갱신",
   "arc_point_replace_help": "교체해도 공개된 장의 제목, 상위 항목, 순서는 유지됩니다. 초안에 고정한 본문, 기본 언어, 연결된 모든 언어판이 적용됩니다.",
   "arc_protect_opening_actions": "이 책의 도입부 관련 추가 작업",

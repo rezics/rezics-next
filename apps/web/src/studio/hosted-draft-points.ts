@@ -29,13 +29,21 @@ export type EditableHostedChapter = Readonly<{
   item: Extract<AvailableOccurrence, { kind: 'chapter' }>;
 }>;
 export type DraftPointAnchor = Readonly<{ revisionId: string; confirmed: boolean; item: AvailableOccurrence }>;
+type WithheldChapter = Extract<HostedOutlineWindowPage['items'][number], { availability: 'unavailable' }> & {
+  kind: 'chapter';
+};
+export type DraftRemovalAnchor = Readonly<{
+  revisionId: string;
+  confirmed: boolean;
+  item: AvailableOccurrence | WithheldChapter;
+}>;
 export type DraftPointChoices = Readonly<{
   kind: 'part' | 'chapter' | 'remove' | 'update' | 'move';
   move: DraftPointAnchor | null;
   update: DraftPointAnchor | null;
   parent: DraftPointAnchor | null;
   before: DraftPointAnchor | null;
-  removal: DraftPointAnchor | null;
+  removal: DraftRemovalAnchor | null;
   versionHead: string | null;
   manuscript: PointManuscript | null;
 }>;
@@ -59,7 +67,7 @@ type Options = Omit<
 
 export function draftPointReady(state: Extract<HostedDraftPointState, { kind: 'active' }>): boolean {
   const { choice, head } = state;
-  const current = (anchor: DraftPointAnchor | null) => anchor?.confirmed && anchor.revisionId === head;
+  const current = (anchor: DraftRemovalAnchor | null) => anchor?.confirmed && anchor.revisionId === head;
   if (choice.kind === 'remove') return Boolean(current(choice.removal));
   if (choice.kind === 'move')
     return Boolean(
@@ -233,9 +241,32 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
   observe = (occurrenceId: string, role: 'parent' | 'before' | 'removal' | 'update' | 'move') => {
     if (this.state.kind !== 'active') return;
     const page = this.state.outline.snapshot();
-    if (page.kind !== 'ready') return;
+    if (
+      page.kind !== 'ready' ||
+      page.page.kind !== 'structure' ||
+      page.page.sourceRevisionId !== null ||
+      page.page.catalogueId !== this.state.outlineAddress.catalogueId ||
+      page.page.revisionId !== this.state.head
+    )
+      return;
     const item = page.page.items.find((row) => row.occurrenceId === occurrenceId);
-    if (!item || item.availability !== 'available') return;
+    if (!item) return;
+    if (item.availability === 'unavailable') {
+      if (role !== 'removal' || item.kind !== 'chapter') return;
+      const removal: DraftRemovalAnchor = {
+        revisionId: page.page.revisionId,
+        confirmed: true,
+        item: {
+          availability: 'unavailable',
+          kind: 'chapter',
+          occurrenceId,
+          parentId: item.parentId,
+          position: item.position,
+        },
+      };
+      this.choose((choice) => ({ ...choice, kind: 'remove', removal }));
+      return;
+    }
     const anchor: DraftPointAnchor = { revisionId: this.state.head, confirmed: true, item: { ...item } };
     this.choose((choice) => {
       if (role === 'move') return { ...choice, move: anchor, kind: 'move' };
