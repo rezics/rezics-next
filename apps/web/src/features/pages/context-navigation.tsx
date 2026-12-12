@@ -1,8 +1,12 @@
 import type { SelectedContext } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 
-const recoveryLinkClass = `${buttonVariants({ variant: 'outline' })} h-auto min-h-7 max-w-full whitespace-normal text-left [overflow-wrap:anywhere]`;
+const recoveryLinkClass = cn(
+  buttonVariants({ variant: 'outline' }),
+  'hitbox-y-[5px] h-auto min-h-9 min-w-0 max-w-full whitespace-normal text-start wrap-anywhere',
+);
 
 /** Keep subject navigation in its population and reset continuation when changing selection. */
 export function contextHref(href: string, realm?: string, options: { resetSelection?: boolean } = {}): string {
@@ -41,7 +45,7 @@ export function ContextNavigation({
         {selected ? m.subject_context_selected({ title: selected.title }, o) : m.subject_context_global({}, o)}
       </p>
       {!selected && <p className="text-muted-foreground">{m.subject_context_fallback({}, o)}</p>}
-      <div className="grid gap-3 sm:flex sm:flex-wrap">
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:flex sm:flex-wrap">
         {selected && (
           <a className={recoveryLinkClass} href={`/${locale}/realms/${selected.id}`}>
             {m.subject_context_return({ title: selected.title }, o)}

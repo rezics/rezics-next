@@ -181,7 +181,10 @@ test('manual reference validation, loading disablement and exact resolution reta
     resolution.resolve(chosen);
   });
   expect(host.textContent).toContain(chosen.label);
-  expect(host.querySelector('details')!.open).toBe(false);
+  // A resolved choice preserves the author's disclosure and editable reference.
+  expect(host.querySelector('details')!.open).toBe(true);
+  expect(referenceInput().value).toBe(chosen.id);
+  expect(referenceInput().disabled).toBe(false);
 });
 
 test('directory display labels do not resolve rows; choosing resolves only the exact requested ID', async () => {
@@ -262,7 +265,7 @@ for (const scenario of ['denied', 'unavailable', 'denied continuation', 'unavail
     }
     await click(button(restart ? m.setup_context_restart() : m.realm_setup_retry()));
     expect(requests.at(-1)).toBe(continuation && !restart ? '' : undefined);
-    if (restart) expect(window.document.activeElement).toBe(host.querySelector('input[type="search"]'));
+    if (restart) expect(window.document.activeElement).toBe(host.querySelector('[role="region"][aria-live="polite"]'));
     expect(host.querySelector('[role="status"]')!.textContent).toBe(m.setup_context_searching());
     expect(host.textContent).not.toContain(m.setup_context_empty());
     expect(referenceInput().value).toBe(chosen.id);
@@ -270,6 +273,7 @@ for (const scenario of ['denied', 'unavailable', 'denied continuation', 'unavail
       page.resolve({ contexts: [], next: null });
     });
     expect(host.textContent).toContain(m.setup_context_empty());
+    if (restart) expect(window.document.activeElement).toBe(host.querySelector('[role="region"][aria-live="polite"]'));
     await click(button(m.realm_setup_resolve()));
     expect(host.textContent).toContain(chosen.label);
   });
@@ -363,6 +367,9 @@ test('disabled controls retain supplied selection and reference while manual gui
     await picker.current(saved.id);
     await picker.choose(chosen.id);
   });
+  expect(host.querySelector('details')!.open).toBe(true);
+  await click(host.querySelector('summary')!);
+  expect(host.querySelector('details')!.open).toBe(false);
   await click(host.querySelector('summary')!);
   expect(host.querySelector('details')!.open).toBe(true);
   expect(host.textContent).toContain(m.realm_setup_reference_hint());
