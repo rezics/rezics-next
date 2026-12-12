@@ -80,6 +80,8 @@ function purposeText(purpose: OwnMediaInventoryEntry['purpose']): string | undef
   switch (purpose) {
     case 'post-image':
       return m.own_media_kind_post_image();
+    case 'manuscript-image':
+      return m.editor_image();
     case 'knowledge-image':
       return m.rw_copies_knowledge_image();
     case 'avatar':
