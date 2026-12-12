@@ -176,7 +176,7 @@ async function copiesPageBody(input: unknown, current: boolean): Promise<CopiesC
         (await readCopySubjectSummary(page.subjectId, origin?.authorization ?? null)))
       : null;
     if (pageSubject) await nameSubjectTypes([pageSubject]);
-    if (page.platformId)
+    if (page.platformId && !page.inventoryState)
       page.platformLabel =
         page.copies[0]?.platformLabel ?? (await platformLabel(page.platformId, origin?.authorization));
     for (const copy of page.copies) {

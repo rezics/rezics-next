@@ -1109,8 +1109,9 @@ One capability suite varies definitions and fixtures across curated, Everything,
 mounted Zone surfaces. It covers membership, filtering, bulk, export, follow, mount, lifecycle and actual cost.
 Examples are harem-tagged light novels, books strictly over 1,000,000 words (equality and absent counts excluded),
 both together, sparse matches, and withheld harem under positive and NOT predicates. Catalogue owns concepts,
-properties/mappings and fixture configuration; holding-derived game-platform filters and user-saved queries remain
-deferred. Manual platform filtering uses the admitted catalogue contract.
+properties, mappings and fixture configuration. [Platform holdings](#platform-holdings) filter a person's own copies
+across media. Catalogue `schema:gamePlatform` describes where a game runs. A matching runtime never establishes
+that a person holds that game on a service. User-saved queries remain deferred.
 
 Required membership/filter measurements cover actual first/deep pages under
 [the shared three-scale checks](filtered-lists.md#three-scale-checks), with duplicate

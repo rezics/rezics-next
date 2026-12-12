@@ -744,7 +744,7 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND COALESCE(library_profile_
               `UPDATE library.fact_source_head SET profile_migration_phase='ready' WHERE route=:route AND account_id=:account_id`,
             ),
           );
-    const copyIndexes = 19; // PK plus the 18 live, retained, export and owner-scope indexes in schema.sql.
+    const copyIndexes = 20; // PK plus the 19 live, retained, export and owner-scope indexes in schema.sql.
     const copyRow = declareBound({
       candidateKeys: copyIndexes + 1,
       nativeRows: copyIndexes + 1,

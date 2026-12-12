@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
@@ -8,7 +9,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { copyFieldInputIsTooLong } from './copy-field-input';
 import { CopyPlatformPicker } from './copy-edition-picker';
-import { validCopiesLocation, type CopiesLocationFilter } from './copies-query';
+import { copiesQuery, validCopiesLocation, type CopiesLocationFilter } from './copies-query';
 
 const exactMatch = {
   en: 'Exact match',
@@ -145,6 +146,7 @@ export function CopyInventoryFilters({
   filterOptions: CopyInventoryOptions | undefined;
   current: () => boolean;
 }) {
+  const router = useRouter({ warn: false });
   const [platformId, setPlatformId] = useState(shelf?.platformId ?? '');
   const modeId = useId();
   const locationId = useId();
@@ -163,6 +165,13 @@ export function CopyInventoryFilters({
       onSubmit={(event) => {
         if (!current() || (shelf && mode === 'exact' && !validLocation)) {
           event.preventDefault();
+          return;
+        }
+        if (router && shelf) {
+          event.preventDefault();
+          const search = copiesQuery(Object.fromEntries(new FormData(event.currentTarget)));
+          if (mode === 'exact') search.location = location;
+          void router.navigate({ to: '/library/copies', search });
           return;
         }
         if (shelf && mode === 'exact') {
