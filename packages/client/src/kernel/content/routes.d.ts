@@ -15119,6 +15119,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                     position: string;
                                 } | null;
                                 hasPoll?: true;
+                                answerSelectionEnabled?: true;
                                 reviewContext?: {
                                     source: {
                                         threadId: string;
@@ -18633,6 +18634,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canChange?: true;
                                 canClear?: true;
                             };
                             400: Response | {

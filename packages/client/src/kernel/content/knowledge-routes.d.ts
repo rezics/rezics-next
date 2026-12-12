@@ -15296,6 +15296,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                     position: string;
                                 } | null;
                                 hasPoll?: true;
+                                answerSelectionEnabled?: true;
                                 reviewContext?: {
                                     source: {
                                         threadId: string;
@@ -18810,6 +18811,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canChange?: true;
                                 canClear?: true;
                             };
                             400: Response | {

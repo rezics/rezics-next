@@ -15109,6 +15109,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     position: string;
                                 } | null;
                                 hasPoll?: true;
+                                answerSelectionEnabled?: true;
                                 reviewContext?: {
                                     source: {
                                         threadId: string;
@@ -18623,6 +18624,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canChange?: true;
                                 canClear?: true;
                             };
                             400: Response | {

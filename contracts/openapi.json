@@ -738618,6 +738618,10 @@
                         "null"
                       ]
                     },
+                    "canChange": {
+                      "const": true,
+                      "type": "boolean"
+                    },
                     "canClear": {
                       "const": true,
                       "type": "boolean"
@@ -751035,6 +751039,10 @@
                         "reply"
                       ],
                       "type": "object"
+                    },
+                    "answerSelectionEnabled": {
+                      "const": true,
+                      "type": "boolean"
                     },
                     "authorErasure": {
                       "additionalProperties": false,
