@@ -223,6 +223,33 @@ This covers neither erasure at the largest population nor the full site workflow
 Reproduce with `python3 notebook_growth.py ARTIFACTS/j8-growth.json OUT`.
 Require the native receipt, teardown and deadlines in addition to capture coverage.
 
+### Rejecting a forced join order for every notebook
+
+B `mxkxsx44-b1d9d960` forced a document lookup and then the exact current
+revision lookup for each placement. The [same 602 originals](models/private/mxkxsx44/notebook_groups.csv)
+passed within 250 ms, including all 68 concealments. p50 / p95 / p99 were
+15.63 / 39.39 / 64.88 ms compared with 14.44 / 33.94 / 77.66. The 144
+citation pairs still added 32 calls. All [49 writes](models/private/mxkxsx44/notebook_writes.csv)
+completed but foreground attribution changed from 3,212 to 3,042 application
+and 74 to 69 Auth calls. Give the read change no credit for that movement.
+The [whole observation](models/private/mxkxsx44/notebook_totals.csv) charged
+26,712 application, 3,600 Auth, 1,660 worker and 557 diagnostic submissions,
+including 126 added probes. The wrapper used 150.27 CPU s over 470.72 s
+and peaked at 6,236 MiB.
+
+Compare the [two plans](models/private/mxkxsx44/notebook_comparisons.csv)
+in both orders on the same snapshot per cell. At 128 siblings and 4,096
+revisions, lookup work fell from about 8,703 to 387 rows examined.
+The [paired saving](models/private/mxkxsx44/notebook_deltas.csv) was 8,506 blocks
+and 3.44 / 3.33 ms of execution. Yet the mounted median only changed from
+9.25 to 9.14 ms across the two runs. At the earlier 128/128 cell, the new
+[document scan](models/private/mxkxsx44/notebook_scans.csv) discarded 8,643 rows
+across 129 loops. Overall work grew from 523 to 9,030 rows and 22 to 611 blocks.
+Keep the original implementation. A smaller dense prefix with one lookahead
+and the existing sparse resume rule remains unmeasured. No production query or
+write was changed. To reproduce, run the growth reducer above first, followed
+by `python3 notebook_prices.py ARTIFACTS/j8-growth.json OUT --baseline-slots private/mxkwesn2/notebook_slots.csv`.
+
 ## Equal-rate interference around a shared Subject
 
 The [mounted schedule](../../../services/kernel/test/performance/shared-subject-http.test.ts)
