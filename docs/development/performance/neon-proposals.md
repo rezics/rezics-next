@@ -150,7 +150,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 | Preserve exact decimal range semantics, Q30 | Adopted | `0851294abe714` carries canonical decimal text through explicit ranges, native point proof and hit amounts. C at `c198c27d4aae0` proved candidate recall and all four final outcomes on each HTTP representation after native preparation. Generic narrowing needs a complete physical generation. Engine-only Library publication requires native membership proof before admitting exact ranges. [Exact range decision](neon-qualification.md#q30-exact-quantity-range-acceptance) |
 | Use three-valued text and prefix assertions, Q31 | Adopted | `66a9584af4271` passes mounted current-text coverage under index lag and negation. |
 | Bound relationship, reverse-credit, sitemap and importer cost findings | Open | Follow each owner in the cost audit. Coverage for some producers leaves that cross-domain audit open. |
-| Close the separately tracked cost-audit omissions | Open | The independent baseline inventory identifies 37 partial or stale checks and 46 without a qualifying growth check. Its broader 259 gaps include Cost table coverage. Close documented receipts by operation family and owner. [Cost audit](../../research/performance-cost-audit.md) |
+| Close the separately tracked cost-audit omissions | Open | The [historical inventory](../../research/performance-cost-audit.md) identified 37 partial or stale checks and 46 without qualifying growth evidence. Its 259 broader gaps include Cost table coverage. [Current launch paths](launch-costs.md) reconcile the 39 selected Content and Commerce rows and distinguish missing receipts from missing cases. |
 
 ## Previously excluded experiments
 
