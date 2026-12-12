@@ -20,6 +20,16 @@ supply authority. Confirmation shows the actual action, exact private reason and
 help and request details retain protocol, floor/fence, original-key and receipt information without leading the
 decision or recovery text. Closing or reloading the page loses its in-memory copy; no persistence is added.
 
+Review replaces the editable fields and focuses the captured request heading. Before dispatch, Escape in
+the review and Back to editing restore the draft and focus its reason, falling back to the status when
+editing is unavailable. After dispatch the original request has no local cancellation control. A recorded
+receipt can coexist with explicitly pending effects. Loss of access withdraws the old identity and request.
+
+Current account status uses only the admitted selection's state. Its shortcut focuses the existing observation
+without reading or replaying anything. Check availability refreshes that observation independently of the
+original result. An active state does not establish session validity, and a deleted state does not prove
+erasure completion. The separate erasure reader requires its own authority.
+
 ## Departure
 
 The shared Web departure owner protects a changed action, any nonempty exact reason, reviewed confirmation and
@@ -53,10 +63,10 @@ operands remain pending/unknown; Auth session cleanup has no installed terminal 
 suspension. Access session-step authorization is reported separately and never substitutes for Auth completion.
 Semantic account-agent synchronization also remains explicitly unknown for both operations. The port supports an
 explicit bounded native operator page-key read; the adapter does not traverse it.
-The existing page receives native facts and recorded outcomes through its unchanged data consumer. Its captured
-identity, consequence/recovery wording, details, immutable intent, synchronous exclusion and conservative new-effect
-lock stay intact, including its existing unavailable-state prose. The page groups target identity and available
-actions before the frozen consequence review, then presents the recorded result and current-read recovery.
+The page receives native facts and recorded outcomes through its unchanged data consumer. Keep the captured
+identity, consequences, immutable intent, synchronous exclusion and conservative new-effect lock. Group target
+identity, observed status and availability before the frozen review. From the result, a keyboard jump reaches
+that status and the next Tab reaches Check availability. Missing state stays explicitly unavailable.
 Technical details remain optional; current consequences and unresolved recovery remain visible.
 A later BFF response loss remains uncertain until a supported explicit original replay/read can return a result;
 a current selection read alone carries no original key and cannot resolve that result. Refresh loses the in-memory
