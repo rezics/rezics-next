@@ -309,7 +309,7 @@ test('Realm questions keep their exact scale and retirement permits withdrawal w
   const path = `/v1/subjects/${target}/ratings/${question.id}/vote`;
   await body(await call('PUT', path, { units: 0 }));
   await body(
-    await call('POST', `/v1/rating-questions/${question.id}/$retire`, {
+    await call('POST', `/v1/rating-questions/${question.id}:retire`, {
       expectedLifecycleRevision: 1,
     }),
   );
