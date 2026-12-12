@@ -312,6 +312,7 @@
   "arc_entry_books_scope_changed": "你可以访问的书籍范围已更改。请重新打开书籍列表以继续。",
   "arc_entry_chapters_expired": "章节草稿列表的这一页已过期。请重新加载第一页以继续。",
   "arc_entry_chapters_missing": "这一页没有你刚才打开的章节。",
+  "arc_entry_realm_catalogue_hint": "在社区设置中按名称搜索并选择 Context，即可启用百科。",
   "arc_erase_accepted": "删除请求已受理，内容已无法访问。系统会在后台继续清理。",
   "arc_erase_acknowledge": "我了解删除后无法恢复。",
   "arc_erase_book_confirm": "永久删除这本书",

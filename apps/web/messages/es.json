@@ -312,6 +312,7 @@
   "arc_entry_books_scope_changed": "Han cambiado los libros a los que tienes acceso. Vuelve a abrir tus libros para continuar.",
   "arc_entry_chapters_expired": "Esta página de borradores de capítulos ha caducado. Recarga la primera página para continuar.",
   "arc_entry_chapters_missing": "El capítulo que abriste no está en esta página.",
+  "arc_entry_realm_catalogue_hint": "Para habilitar la enciclopedia, elige un Context por nombre en la configuración de la comunidad.",
   "arc_erase_accepted": "Se aceptó la solicitud. El acceso ha terminado y la limpieza continúa en segundo plano.",
   "arc_erase_acknowledge": "Entiendo que esta acción es irreversible.",
   "arc_erase_book_confirm": "Eliminar este libro definitivamente",
