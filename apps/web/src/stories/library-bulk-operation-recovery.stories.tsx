@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn, expect, within } from 'storybook/test';
+import { fn, expect, userEvent, within } from 'storybook/test';
+import { useState } from 'react';
 import { PatternStory } from './page';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -197,6 +198,92 @@ export const PagedResults = fixture({
     next: 'native-cursor-fixture',
   },
 });
+
+const mixedPage = Array.from({ length: 20 }, (_, index): LibraryBulkOutcome => {
+  const subject = `0192f3a0-6c1e-7b2a-9d4e-${String(index + 1).padStart(12, '0')}`;
+  if (index === 12) return { ...outcome('conflict', '12', subject), reason: 'missing_target' };
+  if (index === 15) return outcome('denied', '15', subject);
+  if (index === 18) return outcome('failed', '18', subject);
+  return outcome('applied', String(index), subject);
+});
+
+function MixedPageJourney() {
+  const [page, setPage] = useState<'start' | 'sparse' | 'last'>('start');
+  const [failed, setFailed] = useState(false);
+  const report = operation('completed_with_errors', { ...pagedCounts, applied: 18, denied: 1, conflict: 1, failed: 1 });
+  const outcomes =
+    page === 'start'
+      ? mixedPage
+      : page === 'last'
+        ? [outcome('applied', '20', '0192f3a0-6c1e-7b2a-9d4e-000000000021')]
+        : [];
+  const next = page === 'start' ? 'sparse' : page === 'sparse' ? 'last' : null;
+  return (
+    <PatternStory path={`/library/operations/${operationId}`} visitor="Signed In">
+      <LibraryBulkOperationRecoveryView
+        addressOperationId={operationId}
+        authorized
+        read={{ state: 'available', operation: report, outcomes, next }}
+        readAgain={() => setFailed(false)}
+        readMore={(id, cursor) => {
+          if (id !== operationId || cursor !== next) throw new Error('Unexpected report page');
+          if (cursor === 'sparse' && !failed) setFailed(true);
+          else {
+            setFailed(false);
+            setPage(cursor === 'sparse' ? 'sparse' : 'last');
+          }
+        }}
+        readFailed={failed}
+        readRetry={() => {
+          if (!failed) throw new Error('Unexpected read retry');
+          setFailed(false);
+          setPage('sparse');
+        }}
+        previous={page === 'start' ? undefined : () => setPage(page === 'last' ? 'sparse' : 'start')}
+        first={page === 'start' ? undefined : () => setPage('start')}
+      />
+    </PatternStory>
+  );
+}
+
+export const MixedPageReview: Story = {
+  render: () => <MixedPageJourney />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const click = async (name: string) => userEvent.click(await canvas.findByRole('button', { name }));
+    const filter = async (status: string) => {
+      await userEvent.click(canvas.getByRole('combobox', { name: m.rwmultiresult_filter() }));
+      const name = m.library_bulk_status_result_count({ status, count: 1 });
+      await userEvent.click(await page.findByRole('option', { name }));
+    };
+    await click(m.rwmultiresult_first_issue());
+    await expect(canvas.getByText('missing_target').closest('li')).toHaveFocus();
+    await click(m.rwmultiresult_window());
+    await expect(canvas.getByRole('heading', { name: m.bulk_operation_results() })).toHaveFocus();
+    await filter(m.library_bulk_status_denied());
+    await expect(canvas.getByText(m.rwmultiresult_shown({ shown: 1, total: 20 }))).toBeVisible();
+    await expect(canvas.getByText('denied', { selector: 'code' })).toBeVisible();
+    await expect(canvas.getByText(m.rwmultiresult_no_reason())).toBeVisible();
+    await click(m.rwmultiresult_reset());
+    await expect(canvas.getByRole('combobox', { name: m.rwmultiresult_filter() })).toHaveFocus();
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(20);
+    await filter(m.library_bulk_status_conflict());
+    await click(m.library_bulk_recovery_read_more());
+    await expect(canvas.getByText(m.rwshelfoperation_read_retry())).toBeVisible();
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(1);
+    await expect(canvas.getByText('missing_target')).toBeVisible();
+    await click(m.library_bulk_recovery_read_again());
+    await expect(canvas.getByText(m.public_read_sparse())).toBeVisible();
+    await expect(canvas.queryByRole('combobox', { name: m.rwmultiresult_filter() })).toBeNull();
+    await click(m.library_bulk_recovery_read_more());
+    await expect(canvas.getByText('0192f3a0-6c1e-7b2a-9d4e-000000000021')).toBeVisible();
+    await click(m.library_window_first());
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(20);
+    await click(m.rwmultiresult_controls());
+    await expect(canvas.getByRole('heading', { name: m.library_bulk_recovery_heading() })).toHaveFocus();
+  },
+};
 
 export const UncertainCancellation = fixture({
   label: 'uncertain original cancellation',
