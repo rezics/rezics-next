@@ -1,0 +1,2 @@
+arm,planned_native,planned_browser_completed,browser_completed,browser_timed,lost_fetch,cost_recorded,cost_shape,requests,probes,commands,appends,publications,http_0xx,http_1xx,http_2xx,http_3xx,http_4xx,http_5xx,clocks_complete,host_pass,host_fail,host_skip,malformed,duplicate_receipts,unique_host_pass
+1,8,7,7,7,1,1,1,114,17,6,1,1,0,0,113,0,1,0,1,1,0,0,0,0,1

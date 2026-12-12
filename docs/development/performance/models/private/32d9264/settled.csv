@@ -1,0 +1,7 @@
+arm,journey,planned,observed,calls,open,failed,lateResponses,lateFailures,refusedPages
+control,W1,73,73,950,0,12,12,0,0
+control,F2,96,96,518,0,0,17,0,0
+control,W1-context,20,20,293,0,17,24,3,0
+control,F1,28,28,75,0,4,3,0,0
+control,R,2,2,19,0,0,0,0,0
+control,outside,,,90,0,7,,,

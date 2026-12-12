@@ -1,0 +1,4 @@
+arm,journey,planned,correct,failed,invalid,unissued,unknown,host_pass,host_fail,host_skip,malformed,duplicate_receipts,unique_host_pass
+1,J5,10,10,0,0,0,0,1,0,0,0,0,1
+1,J6,10,10,0,0,0,0,1,0,0,0,0,1
+1,J7,4,0,0,0,4,0,0,1,0,0,0,0

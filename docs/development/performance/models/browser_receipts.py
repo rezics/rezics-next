@@ -43,6 +43,52 @@ def movement(rows):
                    **{key: sum(numbers(actions, key)) for key in ('requests', 'readingPages', 'locations', 'threadReads')})
 
 
+def waits(rows):
+    """Price the readiness fence on return, without subtracting it from the visit."""
+    for member in (False, True):
+        windows = [r for key, r in rows if key[:2] == ('F2', 'next-window') and key[3] == member]
+        known = [r for r in windows if r and r['ok'] and 0 <= r.get('memberWaitBeforeNext', -1) <= r['ms']]
+        back = [r for key, r in rows if key[:2] == ('F2', 'return-to-reply') and key[3] == member]
+        for name, values in (
+            ('before-next', numbers(known, 'memberWaitBeforeNext')),
+            ('from-ready', [r['ms'] - r['memberWaitBeforeNext'] for r in known]),
+            ('return', numbers([r for r in back if r and r['ok']], 'ms')),
+        ):
+            yield dict(member=member, action=name, planned=len(windows), **timings(values, len(windows)))
+
+
+def settled(path):
+    """Rejoin response outcomes to their original windows, retaining work between visits."""
+    counts = ('calls', 'open', 'failed', 'lateResponses', 'lateFailures', 'refusedPages')
+    groups, seen, outside = defaultdict(list), {}, None
+    for line in path.read_text(errors='replace').splitlines():
+        if line.startswith('linked-reading-settled '):
+            block = json.loads(line.partition(' ')[2])
+            for slot, window in enumerate(block['windows'], block['start']):
+                if slot in seen or any(type(window.get(k)) is not int or window[k] < 0 for k in counts):
+                    raise ValueError('Duplicated or incomplete response accounting')
+                seen[slot] = window
+        if line.startswith('linked-reading-outside '):
+            if outside is not None:
+                raise ValueError('More than one visit matrix')
+            outside = json.loads(line.partition(' ')[2])
+    if not outside or outside['covered'] != sum(w['calls'] for w in seen.values()):
+        raise ValueError('Cannot reconcile captured request total')
+    for key, row in recorded(path):
+        if key[0] in (*LINKS, 'W1-context', 'R'):
+            window = seen.pop(row['interval']) if row else None
+            if window and window['calls'] != row['requests']:
+                raise ValueError('Request count changed after capture')
+            groups[key[0]].append(window)
+    if seen:
+        raise ValueError('Extra response window')
+    for journey, windows in groups.items():
+        observed = [w for w in windows if w]
+        yield dict(journey=journey, planned=len(windows), observed=len(observed),
+                   **{k: sum(w[k] for w in observed) for k in counts})
+    yield dict(journey='outside', calls=outside['outside'], failed=outside['failed'], open=outside['open'])
+
+
 def outcomes(rows):
     cohorts = defaultdict(list)
     for key, row in rows:
@@ -193,7 +239,9 @@ def graph(path):
 
 
 if __name__ == '__main__':
-    tables = dict(actions=outcomes, discussion=movement, graph=graph, discovery=discovery)
+    tables = dict(actions=outcomes, discussion=movement, graph=graph, discovery=discovery,
+                  linked=lambda rows: (r for r in outcomes(rows) if r['journey'] in (*LINKS, 'W1-context', 'R', 'R1')),
+                  settled=settled, waits=waits)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('control', type=Path)
     parser.add_argument('candidate', type=Path, nargs='?')
@@ -204,7 +252,7 @@ if __name__ == '__main__':
     results = list(pair(args.control, args.candidate)) if pair else []
     for name, path in [('control', args.control), ('candidate', args.candidate)]:
         if path and not pair:
-            data = path if args.table in ('graph', 'discovery') else list(recorded(path))
+            data = path if args.table in ('graph', 'discovery', 'settled') else list(recorded(path))
             results.extend(dict(arm=name, **record) for record in tables[args.table](data))
     writer = csv.DictWriter(sys.stdout, fieldnames=results[0], lineterminator='\n')
     writer.writeheader()

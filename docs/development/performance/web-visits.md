@@ -273,7 +273,31 @@ Returning the scoped `.v1` proxy from an async credential helper invoked its gen
 resolved immediately. The setup also discarded its paragraphs before the first text comparison.
 Keep the record, retain the paragraphs and emit elapsed phase times without addresses or
 content. The setup timeout measures neither chapter access nor the time to readable text.
-Require a completed control before pricing a shorter loading indicator.
+The [repaired phone control](../../../apps/web/tests/native/hosted-book-sustained-next.host.test.ts)
+at `32d9264e1e410` completed [50/50 moves](models/private/32d9264/reading_turns.csv).
+The exact old link became unavailable after withdrawal. The pin retained the selected block,
+language, release and revision without a readable body. All 49 allowed moves showed the first
+paragraph. No sampled frame was blank. The first save took 830 ms and the exact private read
+another 106 ms. No ordinary progress session started.
+
+| Move | Offers | First useful p50 / p95 / p99 ms | Stable text p50 / p95 / p99 ms | First within 500 ms |
+| --- | ---: | --- | --- | ---: |
+| Next | 20 | 927 / 1,036 / 1,075 | 992 / 1,074 / 1,107 | 0 |
+| Previous | 20 | 960 / 1,033 / 1,049 | 994 / 1,059 / 1,075 | 0 |
+
+The [session](models/private/32d9264/reading_session.csv) included 585 non-fixture Kernel calls,
+ten probes and two document openings. Of 175 server function requests, 173 finished and two
+failed outside the timed moves. Do not assume cancellation. [Memory](models/private/32d9264/reading_memory.csv)
+varied between 16.2 and 30.2 MB of used heap with one mounted chapter, 28 blocks and 554
+visible document nodes at each sample. Keep longer sessions and a fresh profile separate.
+
+Each Next showed the loading state. From the end of admission to body submission the median
+gap was 290 ms. The [route](../../../apps/web/src/routes/books_.$id.read.tsx) now allows
+the loading state to leave as soon as the loader permits. It still appears immediately.
+Removing even the entire gap would leave significant body and render cost. Price the change
+separately from closing the catalogue description. Run
+`python3 sustained_reading.py CHECK_LOG --out DIRECTORY` from [models](models/sustained_reading.py)
+for each arm. Retain invalid, absent and late offers.
 
 #### Before the chapter heading
 
@@ -316,6 +340,34 @@ credential responses. Revision `9515a8b5e65bf` scopes the selected comparison an
 fixture credentials. Neither repair has a new measurement. These observations predate the
 current Manuscript contract. Require a current owner read, anonymous proof and explicit
 withdrawal on the current contract before claiming release readiness.
+
+### Manuscript and Inbox on A
+
+At `32d9264e1e410` one [production author](../../../apps/web/tests/native/manuscript-publication-timing.host.test.ts)
+completed [10/10 private and 10/10 public steps](models/private/32d9264/private_steps.csv).
+The private Book and chapter took 992 and 995 ms. Owner readback took 28 ms. Preparing,
+reviewing and activating the chosen revision took 112, 223 and 352 ms. Exact anonymous
+bytes followed the published status by 75 ms. This proves one selected publication on
+the direct route. Neither index has a freshness receipt from this visit.
+
+One completed save response was discarded. The UI reported uncertainty at 444 ms. The owner
+read the change in 48 ms. Explicit retry confirmed the same result in 251 ms, with the next
+owner read taking 44 ms. The [three guest navigations](models/private/32d9264/private_clocks.csv)
+took 804 ms after publication, 957 after the private change and 629 after withdrawal. The
+first two showed only the selected bytes. Withdrawing took 351 ms and both old endpoints
+were closed in the subsequent 27 ms. The [request ledger](models/private/32d9264/private_writes.csv)
+has 114 real requests including one 4xx, 17 probes, seven observed write completions and
+the discarded fetch. No Post or reaction call was needed. One sequence gives no tail estimate.
+
+The separate [Inbox walk](../../../apps/web/tests/native/inbox-return-timing.host.test.ts)
+failed at setup. Its obsolete Space creation returned 404. All four foreground visits,
+12 scheduled Search arrivals and two independent controls were unissued. Keep the
+[original offers](models/private/32d9264/private_offers.csv). The fixture now creates
+a standalone Realm, publishes to that place and uses its owner's read grants for the
+protected revocation checks. No Inbox latency was observed in this arm.
+Run `python3 private_returns.py CHECK_LOG --out DIRECTORY` from [models](models/private_returns.py)
+to reproduce both schedules. Count callback, first window, Next, exact reply and Back,
+with and without concurrent discovery.
 
 ## W1 · One Character across communities
 
@@ -437,6 +489,38 @@ All six keyed acknowledgements and independent personal answers matched in each 
 The largest private delay was the phone's first set. The six samples do not establish a vote
 service regression or a public count deadline. Keep [independent traffic and relay
 evidence](posts-and-reactions.md#r1-independent-votes) apart from these click intervals.
+
+### Following the same links after the member target change
+
+The follow-up at `32d9264e1e410` used the same signed and guest phone and desktop offers as
+`923d2ba421eb7`. [All 73 Character actions](models/private/32d9264/linked.csv)
+completed, including all eight Work activations and returns. Both communities adopted the
+original. After one withdrew, 20/20 Context checks held. The successful Work navigations
+left the old document. The destination cannot identify a replaced anchor on that document.
+On the [69 common successes](models/private/32d9264/matched.csv), the median paired
+change was −147 ms and requests rose from 827 to 857. Keep the earlier failed press and
+three absent steps in the original count.
+
+Both versions finished 96/96 discussion steps. In the follow-up all eight signed and eight
+guest [Next and Back pairs](models/private/32d9264/discussion.csv) completed. Guest p50/p95
+fell from 1,378/1,610 to 1,227/1,592 ms. Member p50/p95 fell from 7,245/9,048 to
+6,222/7,706 ms. Each p99 equals its p95 in these samples. Signed requests rose from
+181 to 184 with the same 24 reading pages and 16 locations. The
+[member wait](models/private/32d9264/waits.csv) after returning to the reply took
+1,954 ms at p50 before the Next click. Remaining Next took 1,648 ms and Back 2,421 ms.
+Medians need not sum. The evidence does not isolate which change caused the difference.
+
+Of [1,855 calls inside steps](models/private/32d9264/settled.csv), 56 settled after
+sampling. All 17 late discussion calls succeeded. Three late Context failures raised the
+Context total from 14 to 17. Twelve calls failed on the primary Character path and four
+in Following, despite 28/28 completed Following steps. Another 90 calls fell outside
+the steps, with seven failures. Nothing remained open at reconciliation. All six exact
+votes returned with p50/p95 of 15/24 ms to painted feedback, 89/141 to acknowledgement
+and 290/432 to independent readback. No public-count conclusion follows.
+
+Run [browser_receipts.py](models/browser_receipts.py) with the earlier and later logs in order
+and `--table linked`, `discussion` or `matched`. For `settled` and `waits` supply the later
+log alone. Only it carries final response windows and the pre-click interval.
 
 ## Cost model and next decisions
 
