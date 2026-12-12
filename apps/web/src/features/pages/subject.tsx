@@ -99,7 +99,6 @@ import {
   dataComponents,
   PageData,
   PublicationOverlayView,
-  StatementReadingBinding,
   SubjectSources,
   SubjectSourcesLink,
   type PageMessages,
@@ -109,7 +108,7 @@ import { CompositionRender, type PageDocument } from './render';
 import { linkClass, linkColor, pageText, PlainLink, spoilerLevel, type PageLink } from './shared';
 import { ViewTabs, viewNavigationHref, type ViewTabLabels } from './view-tabs';
 import { ReadingCommunity } from './reading-community';
-import { SubjectPurchaseSlot } from './subject-slots';
+import { SubjectConceptTags, SubjectPurchaseSlot } from './subject-slots';
 import { SubjectGeographyEntry } from '../geography/subject-entry';
 import { BookContentsFormats } from './book-contents-formats';
 import { bookContentsChaptersFragment } from './subject-visit-return';
@@ -151,7 +150,6 @@ import {
   readingOverviewParts,
 } from './reading-overview';
 import { showcaseWorkKind } from './showcase-work/model';
-import { WorkConceptTagsRoute } from './showcase-work/tags-view';
 import {
   AlbumCurrentVisitReturn,
   CharacterAssociationBridge,
@@ -1440,17 +1438,15 @@ export function SubjectPage({
   const overviewTags = (
     <>
       {read && !page.account && (showcaseWork || page.catalogue?.state === 'released') && (
-        <StatementReadingBinding>
-          <WorkConceptTagsRoute
-            subject={read.subject}
-            related={read.related}
-            definitions={subjectCatalogueTagDefinitions(read.subject, page.catalogue)}
-            locale={locale}
-            {...(realm !== undefined ? { realm } : {})}
-            {...(currentHref !== undefined ? { currentHref } : {})}
-            spoilerThreshold={(reader ?? defaultReader).spoilerLevel}
-          />
-        </StatementReadingBinding>
+        <SubjectConceptTags
+          subject={read.subject}
+          related={read.related}
+          definitions={subjectCatalogueTagDefinitions(read.subject, page.catalogue)}
+          locale={locale}
+          {...(realm !== undefined ? { realm } : {})}
+          {...(currentHref !== undefined ? { currentHref } : {})}
+          spoilerThreshold={(reader ?? defaultReader).spoilerLevel}
+        />
       )}
     </>
   );

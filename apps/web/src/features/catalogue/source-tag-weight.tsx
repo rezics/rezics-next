@@ -1,3 +1,4 @@
+import { CircleHelp } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import type { Stmt } from '../pages/shared';
 
@@ -23,7 +24,7 @@ function reading(statement: Stmt): Reading {
   const weights = statement.qualifiers.filter((item) => item.property.id === WEIGHT);
   const metrics = statement.qualifiers.filter((item) => item.property.id === METRIC);
   if (!weights.length && !metrics.length) return { state: 'absent' };
-  if (metrics.length !== 1) return metrics.length > 1 ? { state: 'unavailable' } : { state: 'unavailable' };
+  if (metrics.length !== 1) return { state: 'unavailable' };
   const metric = metrics[0]!.value;
   if (metric.type !== 'value' || typeof metric.content !== 'string') return { state: 'unavailable' };
   if (metric.content !== 'vndbTagsRating') return { state: 'unsupported' };
@@ -87,23 +88,10 @@ function reading(statement: Stmt): Reading {
 }
 
 /** A source metric adapter. Its evidence stays on this exact association, outside viewer actions. */
-export function SourceTagWeight({
-  statement,
-  locale,
-  showAbsent = false,
-}: {
-  statement: Stmt;
-  locale: string;
-  showAbsent?: boolean;
-}) {
+export function SourceTagWeight({ statement, locale }: { statement: Stmt; locale: string }) {
   const result = reading(statement);
   const options = { locale: locale as never };
-  if (result.state === 'absent')
-    return showAbsent ? (
-      <span data-slot="source-tag-weight" data-state="absent" className="text-xs text-muted-foreground">
-        {m.subject_source_tag_weight_absent({}, options)}
-      </span>
-    ) : null;
+  if (result.state === 'absent') return null;
   if (result.state === 'unsupported')
     return (
       <span data-slot="source-tag-weight" data-state="unsupported" className="text-xs text-muted-foreground">
@@ -128,19 +116,24 @@ export function SourceTagWeight({
       data-state="available"
       className="inline-flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"
     >
-      <span title={m.subject_source_tag_weight_explanation({}, options)}>
-        {m.subject_source_tag_weight_value({ value: result.amount }, options)}
-      </span>
-      <a className="underline underline-offset-4" href={VNDB_DOCS} data-source-citation={VNDB_DOCS} rel="noreferrer">
-        {m.subject_source_tag_weight_source({}, options)}
-      </a>
       <a
-        className="underline underline-offset-4"
+        className="min-w-0 underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-ring"
+        title={m.subject_source_tag_weight_record({}, options)}
         href={result.recordUrl}
         data-source-citation={result.recordUrl}
-        rel="noreferrer"
+        rel="noopener noreferrer nofollow"
       >
-        {m.subject_source_tag_weight_record({}, options)}
+        {m.subject_source_tag_weight_value({ value: result.amount }, options)}
+      </a>
+      <a
+        className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-sm hover:text-foreground focus-visible:outline-ring"
+        href={VNDB_DOCS}
+        data-source-citation={VNDB_DOCS}
+        aria-label={m.subject_source_tag_weight_source({}, options)}
+        title={m.subject_source_tag_weight_source({}, options)}
+        rel="noopener noreferrer nofollow"
+      >
+        <CircleHelp aria-hidden="true" className="size-4" />
       </a>
     </span>
   );

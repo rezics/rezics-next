@@ -80,7 +80,6 @@ test('projection retains distinct assertions and counts only labelled tags admit
   expect(model?.rows.some((row) => row.spoilerLevel > 0)).toBe(false);
   expect(model?.disclosedCount).toBe(27);
   expect(model?.rows[27]?.targetId).toBe(targets[29]);
-  expect(model?.sourceKey).toContain('release-a');
 });
 
 test('empty, unsupported and unavailable facet readings stay distinct', () => {
@@ -141,7 +140,6 @@ test.each(['wd:Q689445', 'schema:Movie', 'schema:TVSeries'])(
       state: 'available',
       rows: [{ property, targetId }],
       disclosedCount: 1,
-      hasUnavailable: false,
     });
   },
 );
@@ -160,7 +158,6 @@ test('hidden membership cannot change rows, empty state or pagination; a prefere
   const withHidden = project([...hidden, visible]);
   expect(withHidden.rows).toEqual(project([visible]).rows);
   expect(withHidden.disclosedCount).toBe(1);
-  expect(withHidden.hasUnavailable).toBe(false);
   expect(project(hidden).state).toBe('empty');
   const revealed = project([...hidden, visible], 2);
   expect(revealed.rows.map((row) => row.statement)).toEqual([...hidden, visible]);

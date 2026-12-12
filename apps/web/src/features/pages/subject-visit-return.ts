@@ -132,7 +132,6 @@ export type WorkTagReturn = {
   statement: string;
   property: string;
   spoiler: 0 | 1 | 2;
-  focus: 'browse' | 'evidence';
 };
 
 export type OrganizationHistoryVisitReturn = {
@@ -226,26 +225,24 @@ export function workTagReturn(hash: string): WorkTagReturn | undefined {
   const params = new URLSearchParams(hash.slice('#work-tags?'.length));
   const keys = [...params.keys()];
   if (
-    keys.length !== 4 ||
+    keys.length !== 3 ||
     new Set(keys).size !== keys.length ||
-    keys.some((key) => !['statement', 'property', 'spoiler', 'focus'].includes(key))
+    keys.some((key) => !['statement', 'property', 'spoiler'].includes(key))
   )
     return;
   const statement = params.get('statement');
   const property = params.get('property');
   const spoiler = params.get('spoiler');
-  const focus = params.get('focus');
   if (
     !statement ||
     !new RegExp(`^${uuid}$`, 'i').test(statement) ||
     !property ||
     property.length > 128 ||
     /[\s\u0000-\u001f\u007f]/u.test(property) ||
-    (spoiler !== '0' && spoiler !== '1' && spoiler !== '2') ||
-    (focus !== 'browse' && focus !== 'evidence')
+    (spoiler !== '0' && spoiler !== '1' && spoiler !== '2')
   )
     return;
-  return { statement, property, spoiler: Number(spoiler) as 0 | 1 | 2, focus };
+  return { statement, property, spoiler: Number(spoiler) as 0 | 1 | 2 };
 }
 
 export function workTagReturnFragment(value: WorkTagReturn): string {
