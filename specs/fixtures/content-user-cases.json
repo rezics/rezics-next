@@ -3,9 +3,9 @@
   "version": 1,
   "titles": "All titles are controlled test data.",
   "personas": {
-    "reader": "review author and protected Realm member",
+    "reader": "review author who joins the protected Realm for its private review",
     "outsider": "unrelated active account without private read grants",
-    "moderator": "board moderation, grant revocation and private Realm management",
+    "moderator": "post moderation, Realm removal, grant revocation and private Realm management",
     "voters": ["reader", "voter-two", "voter-three", "voter-four", "voter-five"],
     "priorVoters": ["prior-one", "prior-two", "prior-three", "prior-four", "prior-five"],
     "privateVoters": [
@@ -55,8 +55,8 @@
     "unpublished": "Pending effect delivery and an ineligible suspended voter; never seed aggregate rows."
   },
   "content": {
-    "publicReviewsBoard": "Global reviews board on a partition different from the authors",
-    "protectedReviewsBoard": "Global protected reviews board with native reader read/create grants and no anonymous read grant",
+    "globalReviews": "Subject on a separate partition from Global and each review author",
+    "privateReviews": "A protected Global review and a published review in a protected Realm",
     "reviews": [
       "review-one",
       "review-two",
@@ -65,15 +65,16 @@
       "review-five",
       "draft-review",
       "protected-review",
+      "protected-realm-review",
       "taken-down-review",
       "other-subject-review"
     ],
     "licences": ["MIT", "CC-BY-4.0"],
     "pageLimit": 2,
-    "boardSorts": ["hot", "active", "newest"],
-    "pageData": "Five HTTP-created discussion threads with five HTTP-created replies each; first and continuation pages",
-    "barrier": "After board authorization, before final result, timing only",
-    "revocations": ["moderator takes board down", "moderator revokes protected board read grant"],
+    "discussionSorts": ["hot", "active", "newest"],
+    "pageData": "First and continuation pages of five discussions with five replies each",
+    "barrier": "After initial disclosure and before the final response",
+    "revocations": ["moderator removes the public Realm", "moderator revokes the reader's only protected Realm read grant"],
     "positiveControl": "Release the same held request without any access change"
   }
 }

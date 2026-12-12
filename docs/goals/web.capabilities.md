@@ -349,7 +349,7 @@ paths were unreached because Kernel never became ready. No reached product failu
   configured TypeList — out of scope as a posting renderer; configured discussion/figure slots bind content/search contracts, pending.
 - **Scenarios**: Publication suite's `public-discovery-and-cache` cases cover public inventory and cache only;
   its private hydration case includes the protected ban-over-independent-grant control. Content owns
-  `specs/community-outcomes.test.ts` (`anonymous reads public Realm boards and every thread sort but cannot create join react or post`,
+  `specs/community-outcomes.test.ts` (`anonymous reads a public Realm and every discussion sort but cannot create join react or post`,
   `protected Realm non-member sees unknown-equivalent 404 and owner addition enables reading and posting`),
   `specs/content-thread-outcomes.test.ts` (`anonymous reads published thread post and reply but cannot create or revise`),
   `specs/content-notification-outcomes.test.ts` and native rating/moderation cases. Their full web bindings remain pending.
