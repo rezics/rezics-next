@@ -148,7 +148,12 @@ export function createReporterHistoryJourney(
       // The route loader is the sole publisher. Retire before handing off, even for same-address reloads.
       intentional = true;
       owner.retire();
-      await navigation.request(pending);
+      try {
+        await navigation.request(pending);
+      } catch {
+        intentional = false;
+        coordinates.retire(coordinateOwner);
+      }
       return;
     }
     try {
@@ -172,9 +177,27 @@ export function createReporterHistoryJourney(
   return {
     snapshot,
     openStatus: async (reportId: string, cursor?: string) => {
-      if (!current() || !owner.available()) return;
+      const selected = snapshot();
+      if (
+        busy ||
+        !current() ||
+        !navigation?.openStatus ||
+        selected.state !== 'loaded' ||
+        selected.page.selectedReportId !== reportId ||
+        query.cursor !== cursor
+      )
+        return;
+      busy = true;
       intentional = true;
-      await navigation?.openStatus?.(reportId, cursor);
+      try {
+        await navigation.openStatus(reportId, cursor);
+      } catch {
+        intentional = false;
+        if (!current()) coordinates.retire(coordinateOwner);
+      } finally {
+        busy = false;
+        if (current()) intentional = false;
+      }
     },
     // Admission remains mandatory on the browser, even after a server rendering.
     serverSnapshot: () => serverResult,
@@ -225,12 +248,16 @@ export function createReporterHistoryJourney(
       snapshot().state === 'loaded'
         ? request(query.reportId === undefined ? {} : { reportId: query.reportId }, 'first')
         : Promise.resolve(),
-    select: (reportId: string) =>
-      snapshot().state === 'loaded'
-        ? reportId === query.reportId
-          ? Promise.resolve()
-          : request({ reportId }, 'selection')
-        : Promise.resolve(),
+    select: (reportId: string) => {
+      const selected = snapshot();
+      if (
+        selected.state !== 'loaded' ||
+        reportId === query.reportId ||
+        !selected.page.entries.some((row) => row.id === reportId)
+      )
+        return Promise.resolve();
+      return request({ reportId }, 'selection');
+    },
     // Restart is explicit and also drops the selected ID bound into the expired cursor.
     restart: () => (snapshot().state === 'expired' ? request({}, 'restart') : Promise.resolve()),
   };

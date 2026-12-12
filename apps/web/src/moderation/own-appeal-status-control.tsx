@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import type { AppealReceiptSelection, OwnAppealStatus } from './own-appeal-status-read';
 import { moderationControl } from './presentation';
@@ -11,12 +12,14 @@ export function OwnAppealStatusControl({
   isCurrent,
   knownOutcome,
   onResolved,
+  onDenied,
 }: {
   selection: AppealReceiptSelection;
   readerOrigin: PrivateReaderOrigin;
   isCurrent: () => boolean;
   knownOutcome: Exclude<OwnAppealStatus, 'pending'> | null;
   onResolved: (outcome: Exclude<OwnAppealStatus, 'pending'>) => void;
+  onDenied: () => void;
 }) {
   const [result, setResult] = useState<OwnAppealStatus | 'idle' | 'loading' | 'unavailable'>('idle');
   const pending = useRef(false);
@@ -35,16 +38,20 @@ export function OwnAppealStatusControl({
     pending.current = true;
     setResult('loading');
     try {
-      const { readOwnAppealReceipt } = await import('./own-appeal-status-read');
-      if (!current()) return;
-      const receipt = await readOwnAppealReceipt({ data: selection });
-      if (!current()) return;
+      const receipt = await readWithin(
+        async (signal) => {
+          const { readOwnAppealReceipt } = await import('./own-appeal-status-read');
+          signal.throwIfAborted();
+          if (!current()) return;
+          return readOwnAppealReceipt({ data: selection, signal });
+        },
+        undefined,
+        10_000,
+      );
+      if (!current() || !receipt) return;
+      if (!samePrivateReader(readerOrigin, receipt.readerOrigin)) return onDenied();
       const { status } = receipt;
-      if (
-        !samePrivateReader(readerOrigin, receipt.readerOrigin) ||
-        !status ||
-        (knownOutcome && status !== knownOutcome)
-      ) {
+      if (!status || (knownOutcome && status !== knownOutcome)) {
         setResult('unavailable');
         return;
       }
