@@ -1,5 +1,5 @@
 import { useLayoutEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -41,7 +41,7 @@ import {
 } from './server';
 
 type Intent = { command: GeoSubscriptionCommand; key: string };
-type Notice = 'saved' | 'conflict' | 'invalid' | 'uncertain' | 'detail' | 'gone' | 'area_unavailable' | null;
+type Notice = 'saved' | 'conflict' | 'invalid' | 'uncertain' | 'gone' | 'area_unavailable' | { detail: string } | null;
 
 function conditionLabel(condition: GeoSubscriptionCondition) {
   if (condition.kind === 'area') return m.geo_subscription_fixed_area();
@@ -51,6 +51,15 @@ function conditionLabel(condition: GeoSubscriptionCondition) {
     latitude: format.format(condition.center[1]),
     longitude: format.format(condition.center[0]),
   });
+}
+
+function ConditionSummary({ condition }: { condition: GeoSubscriptionCondition }) {
+  return (
+    <span className="block font-medium text-foreground">
+      {conditionLabel(condition)}
+      {condition.kind === 'area' && <code className="block break-all">{condition.areaSubjectId}</code>}
+    </span>
+  );
 }
 
 type Draft = { kind: 'create'; area?: string } | { kind: 'edit'; record: GeoSubscription };
@@ -84,11 +93,13 @@ function MapOrigin({ area, disabled }: { area: string; disabled: boolean }) {
 function ConditionEditor({
   draft,
   disabled,
+  stale,
   onSave,
   onCancel,
 }: {
   draft: Draft;
   disabled: boolean;
+  stale: boolean;
   onSave: (condition: GeoSubscriptionCondition) => void;
   onCancel: () => void;
 }) {
@@ -102,6 +113,7 @@ function ConditionEditor({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (disabled || stale) return;
     const values = new FormData(event.currentTarget);
     const condition =
       kind === 'area'
@@ -191,7 +203,9 @@ function ConditionEditor({
         </fieldset>
         {invalid ? <p role="alert">{m.geo_subscription_invalid()}</p> : null}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit">{m.settings_notification_save()}</Button>
+          <Button type="submit" disabled={stale}>
+            {m.settings_notification_save()}
+          </Button>
           <Button type="button" variant="outline" onClick={onCancel}>
             {m.action_cancel()}
           </Button>
@@ -221,6 +235,7 @@ type PageProps = { initial: GeoSubscriptionRead; area?: string | undefined };
 
 export function GeoSubscriptionsPage(props: PageProps) {
   const session = useSession();
+  const router = useRouter();
   const { initial } = props;
   if (
     session.state !== 'signed-in' ||
@@ -228,7 +243,19 @@ export function GeoSubscriptionsPage(props: PageProps) {
     !session.csrfToken ||
     (initial.kind === 'ready' && (session.subject !== initial.accountId || session.csrfToken !== initial.csrfToken))
   ) {
-    return <p role="status">{session.state === 'unknown' ? m.access_loading() : m.geo_subscription_unavailable()}</p>;
+    const checking = session.state === 'unknown';
+    return (
+      <section className="mx-auto w-full min-w-0 max-w-4xl space-y-3">
+        <GeographyLink />
+        <PageHeading>{m.geo_subscription_heading()}</PageHeading>
+        <p role="status">{checking ? m.access_loading() : m.geo_subscription_unavailable()}</p>
+        {!checking && (
+          <Button type="button" variant="outline" onClick={() => void router.invalidate()}>
+            {m.geography_check_access()}
+          </Button>
+        )}
+      </section>
+    );
   }
   return (
     <SubscriptionInventory
@@ -268,6 +295,14 @@ export function SubscriptionInventory({
   const full = page.kind === 'ready' && page.subscriptions.length >= GEO_SUBSCRIPTION_LIMIT;
   const editing = draft !== null && (draft.kind === 'edit' || !full);
   const disabled = busy || pending !== null;
+  const stale = notice === 'conflict' || notice === 'gone';
+  const failedDetail = notice && typeof notice === 'object' ? notice.detail : undefined;
+  const hideActions = editing || stale || pending !== null;
+  const pendingCommand = pending?.command;
+  const pendingRow =
+    page.kind === 'ready' && (pendingCommand?.kind === 'delete' || pendingCommand?.kind === 'state')
+      ? page.subscriptions.find((row) => row.id === pendingCommand.id)
+      : undefined;
   const origin = page.kind === 'ready' ? area : undefined;
   useLoadingFeedback(busy);
 
@@ -283,7 +318,7 @@ export function SubscriptionInventory({
 
   function closeEditor() {
     setDraft(null);
-    setNotice(null);
+    if (!stale) setNotice(null);
   }
 
   async function run(action: () => Promise<void>) {
@@ -306,7 +341,8 @@ export function SubscriptionInventory({
       } catch {
         setPage({ kind: 'unavailable' });
       }
-      closeEditor();
+      if (page.kind === 'ready' && editing) setDraft(null);
+      setNotice(null);
     });
   }
 
@@ -321,6 +357,10 @@ export function SubscriptionInventory({
           setNotice(null);
           return;
         }
+        if (result.kind === 'gone') {
+          setNotice('gone');
+          return;
+        }
         if (result.kind === 'denied') {
           setPage({ kind: 'denied' });
           setDraft(null);
@@ -330,7 +370,7 @@ export function SubscriptionInventory({
       } catch {
         // Keep the current list and let the reader reopen or refresh it.
       }
-      setNotice('detail');
+      setNotice({ detail: id });
     });
   }
 
@@ -369,17 +409,16 @@ export function SubscriptionInventory({
   }
 
   const noticeText =
-    notice === null
-      ? null
-      : {
+    typeof notice === 'string'
+      ? {
           saved: m.settings_saved,
           conflict: m.geo_subscription_conflict,
           invalid: m.geo_subscription_invalid,
           uncertain: m.geo_subscription_uncertain,
-          detail: m.geo_subscription_unavailable,
-          gone: m.geo_subscription_unavailable,
+          gone: m.geo_subscription_conflict,
           area_unavailable: m.geo_subscription_area_unavailable,
-        }[notice]();
+        }[notice]()
+      : null;
 
   return (
     <section
@@ -390,17 +429,35 @@ export function SubscriptionInventory({
       <header className="space-y-2">
         {!origin && !disabled && <GeographyLink />}
         <PageHeading id="subscription-title">{m.geo_subscription_heading()}</PageHeading>
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.geo_subscription_description()}</p>
+        {page.kind === 'ready' && (page.subscriptions.length === 0 || (editing && !edit)) && (
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+            {m.geo_subscription_description()}
+          </p>
+        )}
       </header>
       {noticeText && page.kind !== 'denied' && (
         <div ref={message} tabIndex={-1} className="flex scroll-mt-24 flex-wrap items-center gap-3 text-sm">
-          <p role={notice === 'saved' ? 'status' : 'alert'}>{noticeText}</p>
+          <div role={notice === 'saved' ? 'status' : 'alert'}>
+            {pendingRow && (
+              <>
+                <strong>
+                  {pendingCommand?.kind === 'delete'
+                    ? m.library_collection_delete()
+                    : pendingCommand?.kind === 'state' && pendingCommand.state === 'paused'
+                      ? m.geo_subscription_pause()
+                      : m.geo_subscription_resume()}
+                </strong>
+                <ConditionSummary condition={pendingRow.condition} />
+              </>
+            )}
+            <span>{noticeText}</span>
+          </div>
           {pending && notice === 'uncertain' && (
             <Button type="button" disabled={busy} onClick={() => submit(pending)}>
               {m.guide_retry()}
             </Button>
           )}
-          {editing && (notice === 'conflict' || notice === 'gone') && (
+          {stale && (
             <Button type="button" variant="outline" disabled={disabled} onClick={reload}>
               {m.settings_reload()}
             </Button>
@@ -425,6 +482,7 @@ export function SubscriptionInventory({
               <ConditionEditor
                 key={edit?.id ?? 'create'}
                 draft={draft}
+                stale={stale}
                 disabled={disabled}
                 onSave={(condition) =>
                   write(
@@ -440,19 +498,19 @@ export function SubscriptionInventory({
               />
             </section>
           )}
-          <section aria-labelledby="geo-current-heading">
+          <section aria-labelledby="geo-current-heading" hidden={editing && page.subscriptions.length === 0}>
             <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
               <h2 id="geo-current-heading" tabIndex={-1} ref={saved} className="scroll-mt-24 text-lg font-semibold">
                 {m.geo_subscription_saved_heading()}
               </h2>
-              <div className={editing ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
+              <div className={hideActions ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-lg"
                   title={m.settings_reload()}
                   aria-label={m.settings_reload()}
-                  disabled={disabled || editing}
+                  disabled={busy || hideActions}
                   onClick={reload}
                 >
                   <RefreshCwIcon aria-hidden="true" />
@@ -462,7 +520,7 @@ export function SubscriptionInventory({
                     ref={newButton}
                     type="button"
                     className="h-auto min-h-10 max-w-full whitespace-normal"
-                    disabled={disabled || editing}
+                    disabled={busy || hideActions}
                     onClick={(e) => {
                       opener.current = e.currentTarget;
                       setDraft({ kind: 'create' });
@@ -514,27 +572,34 @@ export function SubscriptionInventory({
                           ))}
                       </>
                     }
+                    state={
+                      failedDetail === row.id ? (
+                        <div ref={message} role="alert" tabIndex={-1} className="scroll-mt-24 text-sm">
+                          {m.geography_details_failed()}
+                        </div>
+                      ) : null
+                    }
                     actions={
-                      <div className="flex flex-wrap gap-1">
+                      <div className={hideActions ? 'hidden' : 'flex flex-wrap gap-1'}>
                         <Button
                           size="sm"
                           type="button"
                           variant="outline"
                           className="min-h-10"
-                          disabled={disabled || editing}
+                          disabled={busy || hideActions}
                           onClick={(e) => {
                             opener.current = e.currentTarget;
                             open(row.id);
                           }}
                         >
-                          {m.library_collection_edit()}
+                          {failedDetail === row.id ? m.geography_retry() : m.library_collection_edit()}
                         </Button>
                         <Button
                           size="sm"
                           type="button"
                           variant="outline"
                           className="min-h-10"
-                          disabled={disabled || editing}
+                          disabled={busy || hideActions}
                           onClick={() =>
                             write({
                               kind: 'state',
@@ -551,7 +616,7 @@ export function SubscriptionInventory({
                           type="button"
                           variant="ghost"
                           className="min-h-10"
-                          disabled={disabled || editing}
+                          disabled={busy || hideActions}
                           onClick={() => setDeleteTarget(row)}
                         >
                           {m.library_collection_delete()}
@@ -568,14 +633,7 @@ export function SubscriptionInventory({
               <AlertDialogHeader>
                 <AlertDialogTitle>{m.geo_subscription_delete_heading()}</AlertDialogTitle>
                 <AlertDialogDescription className="wrap-anywhere">
-                  {deleteTarget && (
-                    <span className="mb-2 block font-medium text-foreground">
-                      {conditionLabel(deleteTarget.condition)}
-                      {deleteTarget.condition.kind === 'area' && (
-                        <code className="block break-all">{deleteTarget.condition.areaSubjectId}</code>
-                      )}
-                    </span>
-                  )}
+                  {deleteTarget && <ConditionSummary condition={deleteTarget.condition} />}
                   {m.geo_subscription_delete_description()}
                 </AlertDialogDescription>
               </AlertDialogHeader>
