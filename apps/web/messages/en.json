@@ -12150,6 +12150,7 @@
   "rwprofileedits_read_discussion": "Read discussion",
   "rwprofileedits_read_reply": "Read reply",
   "rwprofileedits_read_review": "Read review",
+  "rwprofileview_open": "View public profile",
   "rwproposalback_denied": "This account can’t compare proposals for this subject.",
   "rwproposalback_id": "Proposal ID",
   "rwproposalback_retry": "Couldn’t check review access. Use Check availability to try again.",
