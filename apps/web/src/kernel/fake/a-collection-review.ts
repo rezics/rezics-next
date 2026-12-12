@@ -262,7 +262,13 @@ export function collectionReviewCard(
     sourceGeneration: '1',
     presentationKind: item.presentationKind,
     presentationKindSource: item.presentationKindSource,
-    cover: item.cover,
+    cover: item.cover && {
+      ...item.cover,
+      credit: item.cover.credit && {
+        ...item.cover.credit,
+        obligations: [...(item.cover.credit.obligations ?? [])],
+      },
+    },
     coverSource: item.coverSource,
     curator: {
       state: 'available' as const,

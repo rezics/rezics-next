@@ -134,7 +134,7 @@ export const routes: FakeRoute[] = [
       const match = Object.values(labels).some((label) => label.toLocaleLowerCase().includes(text));
       return {
         status: 200,
-        subjects: match ? [{ id, type, labels, summary: summary(languageList(body.languages)) }] : [],
+        subjects: match ? [{ id, type, labels, summary: littlePrinceSummary(languageList(body.languages)) }] : [],
         next: null,
         as_of: littlePrinceRealm.createdAt,
       };
