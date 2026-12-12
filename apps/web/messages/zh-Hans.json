@@ -12135,6 +12135,8 @@
   "rwprofileedits_read_discussion": "查看讨论",
   "rwprofileedits_read_reply": "查看回复",
   "rwprofileedits_read_review": "查看评论",
+  "rwproposallife_deadline": "要查看恢复期限，请在设置中选择“{action}”，然后查找陈述 ID 相同的提案。",
+  "rwproposallife_settings": "打开账户设置",
   "rwrealmrevision_address": "修订版本地址",
   "rwrealmrevision_return": "使用浏览器的“后退”按钮，返回已保存的 Realm 外观与规则。",
   "rwreviewanchor_sign_in": "登录后审核提议",

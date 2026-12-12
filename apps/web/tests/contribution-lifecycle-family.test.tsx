@@ -224,6 +224,45 @@ test('own-contribution family preserves independent panels, exact recovery and r
     );
     expect(host.textContent).not.toContain(m.contribution_withdraw());
     expect(host.textContent).not.toContain(m.ctxw_actions_unavailable());
+    // A tombstone alone cannot establish recovery. Settings already owns the list and deadline.
+    for (const mode of ['unavailable', 'no-restore', 'eligible', 'settings'] as const) {
+      const before = initialReads;
+      await render(
+        <ContributionLifecycle
+          key={mode}
+          address={first.address}
+          locale="de"
+          restoreOnly={mode === 'settings'}
+          transport={initial}
+          onClear={() => {}}
+        />,
+      );
+      await until(() => initialReads === before + 1);
+      await act(async () =>
+        releaseInitial({
+          subject: 'available',
+          candidate: 'deleted',
+          selected: false,
+          actions:
+            mode === 'unavailable'
+              ? { state: 'unavailable' }
+              : { state: 'available', operations: mode === 'no-restore' ? ['delete'] : ['restore'] },
+        }),
+      );
+      const de = { locale: 'de' } as const;
+      expect(host.textContent).toContain(m.contribution_tombstone({}, de));
+      const link = host.querySelector('a');
+      if (mode === 'eligible') {
+        expect(link?.getAttribute('href')).toBe('/de/settings#account');
+        expect(link?.textContent).toBe(m.rwproposallife_settings({}, de));
+        expect(host.textContent).toContain(m.proposal_recovery_find({}, de));
+        expect(host.querySelector('details code')?.textContent).toBe(first.address.candidate);
+      } else {
+        expect(link).toBeNull();
+        expect(host.textContent).not.toContain(first.address.candidate);
+      }
+      if (mode === 'settings') expect(button(host, m.contribution_restore({}, de)).disabled).toBe(false);
+    }
     expect(initialEffects).toBe(0);
     await render(pair());
     for (const name of ['first', 'second']) {
@@ -308,6 +347,8 @@ test('own-contribution family preserves independent panels, exact recovery and r
     expect(cleared.get('first')).toBe(1);
     await confirm(panel('first'), m.contribution_restore());
     await until(() => panel('first').textContent!.includes(m.contribution_restored()));
+    expect(panel('first').querySelector('a')).toBeNull();
+    expect(panel('first').textContent).not.toContain(first.address.candidate);
     expect(commands[2]).toMatchObject({ ...first.address, operation: 'restore', session: 'contribution-session' });
     expect(commands[2]!.key).not.toBe(frozen.key);
     expect(first.calls.map((call) => call.method)).toEqual(['DELETE', 'DELETE', 'GET', 'POST', 'GET']);
@@ -456,6 +497,8 @@ test('own-contribution family preserves independent panels, exact recovery and r
         candidate === 'available' ? m.contribution_withdraw() : m.contribution_restore(),
       );
       expect(panel('recovery').textContent).not.toContain(m.contribution_refresh());
+      expect(panel('recovery').querySelector('a')).toBeNull();
+      expect(panel('recovery').textContent).not.toContain(first.address.candidate);
       await act(async () => oldRefresh());
       expect(rereads).toBe(5);
       const oldRetry = queued(button(panel('recovery'), m.contribution_retry()));

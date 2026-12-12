@@ -12135,6 +12135,8 @@
   "rwprofileedits_read_discussion": "Diskussion lesen",
   "rwprofileedits_read_reply": "Antwort lesen",
   "rwprofileedits_read_review": "Rezension lesen",
+  "rwproposallife_deadline": "Wähle in den Einstellungen „{action}“ und gleiche die Aussage-ID ab, um die Frist für die Wiederherstellung zu sehen.",
+  "rwproposallife_settings": "Kontoeinstellungen öffnen",
   "rwrealmrevision_address": "Adresse der Revision",
   "rwrealmrevision_return": "Mit „Zurück“ im Browser gelangst du wieder zum gespeicherten Aussehen und den Regeln des Realms.",
   "rwreviewanchor_sign_in": "Anmelden und Vorschläge prüfen",
