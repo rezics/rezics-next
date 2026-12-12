@@ -3,6 +3,9 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { usePrivateReportOrigin, usePrivateReportPayload } from './private-report-current-origin';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { ArrowRightIcon, RefreshCwIcon } from 'lucide-react';
+import { LibraryDisclosureSummary } from './disclosure-summary';
+import { personalToolLink, PersonalToolReturn } from './personal-tool-return';
 import { PageHeading } from '../shell/page-heading';
 import { privateFollowCountsHref } from './private-follow-counts-link';
 import { FollowCountContextRecovery } from './follow-count-context-recovery';
@@ -15,7 +18,7 @@ import {
   type FollowCountState,
 } from './private-follow-counts';
 
-const countLinkClass = 'max-w-full text-primary underline underline-offset-4 whitespace-normal';
+const countLinkClass = `${personalToolLink} text-primary underline`;
 
 function CountOutcome({
   value,
@@ -28,7 +31,10 @@ function CountOutcome({
 }) {
   if (value.state === 'ready')
     return (
-      <p data-follow-count={value.count} className="text-4xl font-semibold tabular-nums">
+      <p
+        data-follow-count={value.count}
+        className="text-3xl leading-tight font-semibold tracking-tight tabular-nums sm:text-4xl"
+      >
         {new Intl.NumberFormat(getLocale()).format(value.count)}
       </p>
     );
@@ -89,63 +95,75 @@ export function PrivateFollowCountsPageView({
 }) {
   const context = page.context;
   return (
-    <article className="container mx-auto min-w-0 max-w-4xl space-y-8 px-4 py-8 text-foreground [overflow-wrap:anywhere]">
-      <header className="space-y-3">
-        <a href={`/${getLocale()}/library`} className={`${countLinkClass} text-sm`}>
-          {m.nav_library()}
-        </a>
-        <PageHeading>{m.library_follow_counts_heading()}</PageHeading>
-        <p className="max-w-prose text-muted-foreground">{m.library_follow_counts_description()}</p>
+    <article className="mx-auto min-w-0 max-w-4xl space-y-5 text-foreground wrap-anywhere">
+      <header className="space-y-2">
+        <PersonalToolReturn />
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <PageHeading>{m.library_follow_counts_heading()}</PageHeading>
+          {onReload ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-11 max-w-full text-left whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              disabled={busy}
+              onClick={onReload}
+            >
+              <RefreshCwIcon aria-hidden="true" />
+              {m.library_follow_counts_reload()}
+            </Button>
+          ) : null}
+        </div>
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+          {m.library_follow_counts_description()}
+        </p>
       </header>
-      <section className="space-y-3" aria-labelledby="outgoing-count-heading" aria-busy={busy}>
-        <h2 id="outgoing-count-heading" className="text-xl font-semibold">
-          {m.library_follow_counts_outgoing()}
-        </h2>
-        <CountOutcome value={page.outgoing} context={context} headingId="outgoing-count-heading" />
-        <a href={`/${getLocale()}/library/following`} className={countLinkClass}>
-          {m.library_nav_following()}
-        </a>
-      </section>
-      <section
-        className="space-y-3 border-t border-border pt-6"
-        aria-labelledby="target-count-heading"
-        aria-busy={busy}
-      >
-        <h2 id="target-count-heading" className="text-xl font-semibold">
-          {m.library_follow_counts_target()}
-        </h2>
-        {context.invalidContext ? (
-          <FollowCountContextRecovery />
-        ) : context.targetType && context.targetId ? (
-          <>
-            <p className="text-sm text-muted-foreground">
-              {context.targetType === 'collection'
-                ? m.library_following_kind_collection()
-                : context.targetType === 'realm'
-                  ? m.library_following_kind_realm()
-                  : m.library_following_subjects()}
+      <div className="grid min-w-0 divide-y border-t md:grid-cols-2 md:divide-x md:divide-y-0">
+        <section className="min-w-0 space-y-2 py-5 md:pe-6" aria-labelledby="outgoing-count-heading" aria-busy={busy}>
+          <h2 id="outgoing-count-heading" className="font-medium">
+            {m.library_follow_counts_outgoing()}
+          </h2>
+          <CountOutcome value={page.outgoing} context={context} headingId="outgoing-count-heading" />
+          <a href={`/${getLocale()}/library/following`} className={countLinkClass}>
+            {m.library_nav_following()}
+            <ArrowRightIcon aria-hidden="true" className="size-4 shrink-0" />
+          </a>
+        </section>
+        <section className="min-w-0 space-y-2 py-5 md:ps-6" aria-labelledby="target-count-heading" aria-busy={busy}>
+          <h2 id="target-count-heading" className="font-medium">
+            {m.library_follow_counts_target()}
+          </h2>
+          {context.invalidContext ? (
+            <FollowCountContextRecovery />
+          ) : context.targetType && context.targetId ? (
+            <>
+              <CountOutcome
+                value={page.target ?? (busy ? { state: 'loading' } : { state: 'unavailable' })}
+                context={context}
+                headingId="target-count-heading"
+              />
+              {page.target?.state === 'ready' ? (
+                <details className="text-sm text-muted-foreground">
+                  <LibraryDisclosureSummary className="min-h-11 cursor-pointer">
+                    {context.targetType === 'collection'
+                      ? m.library_follow_count_context_collection()
+                      : context.targetType === 'realm'
+                        ? m.library_following_kind_realm()
+                        : m.library_follow_count_context_subject()}
+                  </LibraryDisclosureSummary>
+                  <dl>
+                    <dt>{m.library_follow_count_context_id_label()}</dt>
+                    <dd className="select-text font-mono text-xs leading-relaxed">{context.targetId}</dd>
+                  </dl>
+                </details>
+              ) : null}
+            </>
+          ) : (
+            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+              {m.library_follow_counts_context_help()}
             </p>
-            <CountOutcome
-              value={page.target ?? (busy ? { state: 'loading' } : { state: 'unavailable' })}
-              context={context}
-              headingId="target-count-heading"
-            />
-          </>
-        ) : (
-          <p className="max-w-prose text-muted-foreground">{m.library_follow_counts_context_help()}</p>
-        )}
-      </section>
-      {onReload ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal text-left"
-          disabled={busy}
-          onClick={onReload}
-        >
-          {m.library_follow_counts_reload()}
-        </Button>
-      ) : null}
+          )}
+        </section>
+      </div>
     </article>
   );
 }

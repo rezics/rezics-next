@@ -27,7 +27,10 @@ export function CollectionFilterAddressState({
       `${range.from ?? ''},${range.to ?? ''}`,
     ]),
   ];
-  if (!issues.length && !accepted.length && !savedReview) return null;
+  if (!issues.length && !accepted.length) {
+    if (!savedReview) return null;
+    if (!type) return <SavedFilterReviewEntry />;
+  }
   const context = new URLSearchParams(search);
   const original = `/${getLocale()}/collections/${encodeURIComponent(id)}${search}`;
   return (

@@ -1,3 +1,4 @@
+import { websiteSignInHref } from '../../session/return-target';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { SubjectTermsNavigationGuard } from './subject-terms-navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -28,7 +29,9 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
-import { PageHeading } from '../../shell/page-heading';
+import { SubjectEditHeading } from './subject-edit-layout';
+import { FormActions, FormFields } from '@rezics/ui/form-layout';
+import { languageName } from '../../subject/language';
 import { termsFieldGuidance } from './subject-terms-guidance';
 import {
   hasTermsPatch,
@@ -61,7 +64,8 @@ import {
 import { TermsConflictResolution } from './subject-terms-resolution-view';
 
 // Translated actions may wrap; official control height stays in the variant.
-const actionClassName = 'h-auto min-h-7 max-w-full whitespace-normal break-words text-center';
+const actionClassName =
+  'h-auto min-h-7 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full whitespace-normal break-words text-center';
 
 let nextTermsTransportKey = 0;
 const termsTransportKeys = new WeakMap<TermsTransport, number>();
@@ -75,10 +79,11 @@ function termsTransportKey(transport: TermsTransport): number {
 }
 // Leave room for the shared frame's focus/hover surface within the phone column.
 const frameClassName = 'm-1 flex min-w-0 flex-col gap-4 p-3 sm:p-4';
-const selectClassName = 'w-full min-w-0 max-w-full';
+const selectClassName = 'max-md:min-h-11 pointer-coarse:min-h-11 w-full min-w-0 max-w-full';
 const linkClassName = buttonVariants({
   variant: 'link',
-  className: 'h-auto min-h-7 max-w-full justify-start whitespace-normal [overflow-wrap:anywhere]',
+  className:
+    'h-auto min-h-7 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full justify-start whitespace-normal [overflow-wrap:anywhere]',
 });
 
 export const SubjectTermsPage = catalogueEditor(SubjectTermsPageLive);
@@ -128,12 +133,14 @@ function SubjectTermsPageLive({
   session,
   transport,
   typeLabels,
+  signInSearch,
 }: {
   id: string;
   locale: string;
   session: 'unknown' | 'signed-in' | 'signed-out' | 'unavailable';
   transport: TermsTransport;
   typeLabels?: Record<string, string>;
+  signInSearch?: string | undefined;
 }) {
   const formId = useId();
   const domId = (part: string) => `${formId}-${part}`;
@@ -976,6 +983,7 @@ function SubjectTermsPageLive({
   const dirty = !!base && !saved && hasEffectiveTermsPatch(base.subject, drafts);
   const storedLanguage = !!base && termFields.some((field) => Object.hasOwn(base.subject[field], language));
   const canRemoveLanguage = !storedLanguage && addedLanguages.includes(language);
+  const identity = base && !saved ? pickText(base.subject.labels, locale) : undefined;
   const typeLabel = base ? typeLabels?.[base.subject.type] : undefined;
   const errors = failure?.errors ?? [];
   function correctionTarget(pointer: string) {
@@ -1022,7 +1030,7 @@ function SubjectTermsPageLive({
   }
 
   return (
-    <article className="mx-auto flex min-w-0 w-full max-w-3xl flex-col gap-6 text-foreground [overflow-wrap:anywhere]">
+    <article className="mx-auto flex min-w-0 w-full max-w-4xl flex-col gap-6 p-4 text-foreground sm:p-6 [overflow-wrap:anywhere]">
       <SubjectTermsNavigationGuard
         active={lifetime.active() && session === 'signed-in'}
         dirty={dirty}
@@ -1062,23 +1070,21 @@ function SubjectTermsPageLive({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <header className="flex min-w-0 flex-col gap-3">
-        <PageHeading id={domId('title')} tabIndex={-1}>
-          {m.catalogue_terms_title({}, options)}
-        </PageHeading>
-        {base && (
-          <ContentItemHeading className="min-w-0 text-lg font-semibold [overflow-wrap:anywhere]">
-            {pickText(base.subject.labels, locale).text || m.subject_value_unlabelled({}, options)}
-            {typeLabel && <span className="ml-3 text-sm text-muted-foreground">{typeLabel}</span>}
-          </ContentItemHeading>
-        )}
-        <p className="text-muted-foreground">{m.catalogue_terms_intro({}, options)}</p>
+      <SubjectEditHeading
+        headingId={domId('title')}
+        title={m.catalogue_terms_title({}, options)}
+        identity={
+          base && identity
+            ? { href: base.href, label: identity.text || m.subject_value_unlabelled({}, options), type: typeLabel }
+            : undefined
+        }
+      >
         {base && !saved && (
-          <a className={linkClassName} href={base.href}>
-            {m.catalogue_create_open({}, options)}
-          </a>
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+            {m.catalogue_terms_intro({}, options)}
+          </p>
         )}
-      </header>
+      </SubjectEditHeading>
       {(query.isPending || initialRetry === 'pending') && (
         <p role="status" tabIndex={-1}>
           {m.candidate_loading({}, options)}
@@ -1117,7 +1123,7 @@ function SubjectTermsPageLive({
                   {' '}
                   <a
                     className={linkClassName}
-                    href={`/auth/sign-in?return_to=${encodeURIComponent(`${base.href}/terms`)}`}
+                    href={websiteSignInHref(`${base.href}/terms${signInSearch ? `?${signInSearch}` : ''}`)}
                   >
                     {m.account_sign_in({}, options)}
                   </a>
@@ -1128,7 +1134,10 @@ function SubjectTermsPageLive({
           {!saved && session === 'signed-in' && authority.viewer === 'signed-out' && !base.profileHref && (
             <p role="status">
               {m.catalogue_terms_sign_in({}, options)}{' '}
-              <a className={linkClassName} href={`/auth/sign-in?return_to=${encodeURIComponent(`${base.href}/terms`)}`}>
+              <a
+                className={linkClassName}
+                href={websiteSignInHref(`${base.href}/terms${signInSearch ? `?${signInSearch}` : ''}`)}
+              >
                 {m.account_sign_in({}, options)}
               </a>
             </p>
@@ -1220,7 +1229,7 @@ function SubjectTermsPageLive({
               aria-busy={busy || !!activeDecision}
               onSubmit={(event) => void submit(event, comparison?.state === 'ready' ? comparison.snapshot : undefined)}
             >
-              <FieldGroup>
+              <FormFields className="border-b border-border pb-5 sm:grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:gap-8">
                 <Field data-disabled={busy || undefined}>
                   <FieldLabel htmlFor={domId('language')}>{m.catalogue_create_language({}, options)}</FieldLabel>
                   <Select
@@ -1259,6 +1268,7 @@ function SubjectTermsPageLive({
                       {m.catalogue_terms_new_language({}, options)}
                     </FieldLabel>
                     <Input
+                      className="max-md:min-h-11 pointer-coarse:min-h-11"
                       id={domId('new-language')}
                       value={newLanguage}
                       disabled={locked}
@@ -1287,44 +1297,18 @@ function SubjectTermsPageLive({
                     {m.catalogue_create_add_language({}, options)}
                   </Button>
                 </div>
-              </FieldGroup>
+              </FormFields>
               {!storedLanguage && <p role="status">{m.catalogue_terms_empty({}, options)}</p>}
               <ContentItemHeading
                 id={domId('draft')}
                 tabIndex={-1}
-                className="font-semibold focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+                className="scroll-mt-24 text-xl font-semibold focus:outline-2 focus:outline-offset-2 focus:outline-ring"
               >
-                {m.creator_editions_draft({}, options)} · {language}
+                {m.creator_editions_draft({}, options)} · {languageName(language, locale) ?? language}
+                {languageName(language, locale) && (
+                  <span className="ms-2 text-sm font-normal text-muted-foreground">{language}</span>
+                )}
               </ContentItemHeading>
-              <div className="flex min-w-0 flex-col gap-3">
-                <div className="flex flex-wrap gap-3">
-                  <Button
-                    className={actionClassName}
-                    type="button"
-                    variant="outline"
-                    disabled={locked || !canDiscard}
-                    aria-describedby={domId('discard-help')}
-                    onClick={(event) => requestLocalAction(false, event.currentTarget)}
-                  >
-                    {m.catalogue_terms_discard_language({ language }, options)}
-                  </Button>
-                  {canRemoveLanguage && (
-                    <Button
-                      className={actionClassName}
-                      type="button"
-                      variant="outline"
-                      disabled={locked}
-                      aria-describedby={domId('discard-help')}
-                      onClick={(event) => requestLocalAction(true, event.currentTarget)}
-                    >
-                      {m.catalogue_create_remove_language({}, options)}
-                    </Button>
-                  )}
-                </div>
-                <p id={domId('discard-help')} className="text-sm text-muted-foreground">
-                  {m.catalogue_terms_discard_help({}, options)}
-                </p>
-              </div>
               <FieldGroup>
                 {termFields.map((field) => {
                   const messages = guidance(field);
@@ -1332,8 +1316,8 @@ function SubjectTermsPageLive({
                   const errorId = invalid ? domId(`${field}-error`) : undefined;
                   return (
                     <FieldSet key={field} disabled={locked} className="min-w-0 gap-0">
-                      <FieldLegend className="px-1">{fieldLabel(field)}</FieldLegend>
-                      <ContentItemFrame as="div" className={frameClassName}>
+                      <FieldLegend className="font-semibold">{fieldLabel(field)}</FieldLegend>
+                      <FormFields className="pt-2 sm:gap-8">
                         <dl className="min-w-0 text-sm">
                           <dt className="text-muted-foreground">{m.catalogue_terms_original({}, options)}</dt>
                           <dd lang={language} className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
@@ -1350,10 +1334,11 @@ function SubjectTermsPageLive({
                               {m.catalogue_terms_action({}, options)}
                             </FieldLabel>
                             <Select
+                              disabled={locked}
                               value={row[field].mode}
-                              onValueChange={(nextSelectValue) =>
-                                update(field, { mode: (nextSelectValue ?? '') as LanguageDraft[TermField]['mode'] })
-                              }
+                              onValueChange={(mode) => {
+                                if (mode === 'keep' || mode === 'set' || mode === 'remove') update(field, { mode });
+                              }}
                             >
                               <SelectTrigger
                                 className={selectClassName}
@@ -1394,7 +1379,7 @@ function SubjectTermsPageLive({
                                 />
                               ) : (
                                 <Input
-                                  className="min-w-0"
+                                  className="min-w-0 max-md:min-h-11 pointer-coarse:min-h-11"
                                   ref={(element) => {
                                     controls.current[field] = element;
                                   }}
@@ -1416,23 +1401,52 @@ function SubjectTermsPageLive({
                           )}
                           {invalid && <FieldError id={errorId} errors={messages.map((message) => ({ message }))} />}
                         </FieldGroup>
-                      </ContentItemFrame>
+                      </FormFields>
                     </FieldSet>
                   );
                 })}
               </FieldGroup>
+              <div className="flex min-w-0 flex-col gap-2 border-t border-border pt-3">
+                <div className="flex flex-wrap gap-3">
+                  <Button
+                    className={actionClassName}
+                    type="button"
+                    variant="ghost"
+                    disabled={locked || !canDiscard}
+                    aria-describedby={domId('discard-help')}
+                    onClick={(event) => requestLocalAction(false, event.currentTarget)}
+                  >
+                    {m.catalogue_terms_discard_language({ language }, options)}
+                  </Button>
+                  {canRemoveLanguage && (
+                    <Button
+                      className={actionClassName}
+                      type="button"
+                      variant="ghost"
+                      disabled={locked}
+                      aria-describedby={domId('discard-help')}
+                      onClick={(event) => requestLocalAction(true, event.currentTarget)}
+                    >
+                      {m.catalogue_create_remove_language({}, options)}
+                    </Button>
+                  )}
+                </div>
+                <p id={domId('discard-help')} className="text-sm text-muted-foreground">
+                  {m.catalogue_terms_discard_help({}, options)}
+                </p>
+              </div>
               <section aria-labelledby={domId('unsaved')} className="flex min-w-0 flex-col gap-3">
                 <ContentItemHeading id={domId('unsaved')} className="font-semibold">
                   {m.catalogue_terms_unsaved_languages({}, options)}
                 </ContentItemHeading>
                 {editedLanguages.length ? (
-                  <ul className="flex min-w-0 flex-col gap-2">
+                  <ul className="flex min-w-0 flex-wrap gap-2">
                     {editedLanguages.map(({ tag, fields }) => (
                       <li key={tag}>
                         <Button
                           className={actionClassName}
                           type="button"
-                          variant="outline"
+                          variant={language === tag ? 'secondary' : 'outline'}
                           disabled={busy}
                           aria-pressed={language === tag}
                           onClick={(event) => reachLanguage(event, tag)}
@@ -1568,25 +1582,28 @@ function SubjectTermsPageLive({
                   }}
                 />
               )}
-              <Button
-                className={actionClassName}
-                type="submit"
-                disabled={
-                  busy ||
-                  !!activeDecision ||
-                  session !== 'signed-in' ||
-                  !correctionAllowed ||
-                  (stale && (comparison?.state !== 'ready' || !reviewCurrent || !hasTermsPatch(resolved?.patch ?? {})))
-                }
-              >
-                {busy
-                  ? m.correction_saving({}, options)
-                  : uncertain
-                    ? m.catalogue_create_retry({}, options)
-                    : comparison?.state === 'ready'
-                      ? m.catalogue_terms_confirm({}, options)
-                      : m.catalogue_terms_save({}, options)}
-              </Button>
+              <FormActions>
+                <Button
+                  className={actionClassName}
+                  type="submit"
+                  disabled={
+                    busy ||
+                    !!activeDecision ||
+                    session !== 'signed-in' ||
+                    !correctionAllowed ||
+                    (stale &&
+                      (comparison?.state !== 'ready' || !reviewCurrent || !hasTermsPatch(resolved?.patch ?? {})))
+                  }
+                >
+                  {busy
+                    ? m.correction_saving({}, options)
+                    : uncertain
+                      ? m.catalogue_create_retry({}, options)
+                      : comparison?.state === 'ready'
+                        ? m.catalogue_terms_confirm({}, options)
+                        : m.catalogue_terms_save({}, options)}
+                </Button>
+              </FormActions>
             </form>
           )}
         </>

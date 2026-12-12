@@ -2,16 +2,13 @@ import type { MouseEvent as ReactMouseEvent, ReactNode, Ref } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Link } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
+import { RefreshCwIcon } from 'lucide-react';
+import { PersonalToolReturn, personalToolLink } from '../personal-tool-return';
 import { PageHeading } from '../../shell/page-heading';
 import type { FollowingKind } from '../following-kind-navigation/address';
 import type { FollowingMovement, FollowingWindow } from '../following-kind-navigation/window-history';
 
-type FollowingWorkspaceSelection = {
-  title: string;
-  titleLang?: string | undefined;
-  close: () => void;
-  inspection: ReactNode;
-};
+const filterClass = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
 
 /** Presentation frame for the admitted directory and its one current selection. */
 export function FollowingWorkspace({
@@ -25,7 +22,9 @@ export function FollowingWorkspace({
   windowStatus,
   directory,
   windowNavigation,
-  selection,
+  inspection,
+  locale,
+  showCounts,
 }: {
   articleRef: Ref<HTMLElement>;
   headingRef: Ref<HTMLHeadingElement>;
@@ -37,25 +36,32 @@ export function FollowingWorkspace({
   windowStatus: ReactNode;
   directory: ReactNode;
   windowNavigation: ReactNode;
-  selection?: FollowingWorkspaceSelection | undefined;
+  inspection: ReactNode;
+  locale: string;
+  showCounts: boolean;
 }) {
   return (
-    <article ref={articleRef} className="max-w-6xl space-y-6 text-foreground sm:space-y-8">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 space-y-2">
-          <PageHeading ref={headingRef} tabIndex={-1}>
-            {m.library_following_heading()}
-          </PageHeading>
-          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">{m.following_reading_intro()}</p>
-        </div>
+    <article ref={articleRef} className="mx-auto min-w-0 max-w-5xl text-foreground wrap-anywhere">
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <PersonalToolReturn locale={locale} />
+        {showCounts ? (
+          <a className={personalToolLink} href={`/${locale}/library/follow-counts`}>
+            {m.library_follow_counts_heading()}
+          </a>
+        ) : null}
+      </div>
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-2 pt-1 pb-4">
+        <PageHeading ref={headingRef} tabIndex={-1}>
+          {m.library_following_heading()}
+        </PageHeading>
         {onRefresh ? (
-          <Button variant="outline" disabled={refreshDisabled} onClick={onRefresh}>
+          <Button className={filterClass} variant="ghost" disabled={refreshDisabled} onClick={onRefresh}>
+            <RefreshCwIcon aria-hidden="true" />
             {m.following_reading_refresh()}
           </Button>
         ) : null}
       </header>
-
-      <nav aria-label={m.following_kind_label()} className="flex flex-wrap gap-2">
+      <nav aria-label={m.following_kind_label()} className="flex min-w-0 flex-wrap gap-1 border-b pb-3">
         {(['all', 'subject', 'collection', 'realm', 'zone', 'realm_category'] as const).map((value) => {
           const label =
             value === 'all'
@@ -69,12 +75,12 @@ export function FollowingWorkspace({
                     : value === 'zone'
                       ? m.following_kind_zone()
                       : m.subject_characters();
-          const variant = kind === value ? 'default' : 'outline';
+          const variant = kind === value ? 'secondary' : 'ghost';
           return kindChangeDisabled ? (
             <Button
               key={value}
               variant={variant}
-
+              className={filterClass}
               disabled
               aria-current={kind === value ? 'page' : undefined}
             >
@@ -86,7 +92,7 @@ export function FollowingWorkspace({
               to="/library/following"
               search={value === 'all' ? {} : { kind: value }}
               aria-current={kind === value ? 'page' : undefined}
-              className={buttonVariants({ variant })}
+              className={buttonVariants({ variant, className: filterClass })}
               onClick={(event) => onMove?.(event, { cursor: null, kind: value }, 'kind')}
             >
               {label}
@@ -95,32 +101,17 @@ export function FollowingWorkspace({
         })}
       </nav>
 
-      {windowStatus}
-
-      {selection ? (
-        <div className="flex min-w-0 items-center justify-between gap-3 xl:hidden">
-          <p className="min-w-0 text-sm leading-snug wrap-anywhere">
-            <span className="mr-2 font-medium text-muted-foreground">{m.following_reading_inspection()}</span>
-            <span className="font-semibold" {...(selection.titleLang ? { lang: selection.titleLang } : {})}>
-              {selection.title}
-            </span>
-          </p>
-          <Button className="shrink-0" variant="ghost" onClick={selection.close}>
-            {m.following_reading_close()}
-          </Button>
-        </div>
-      ) : null}
-
-      <div
-        className={
-          selection ? 'grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem] xl:gap-8' : 'max-w-4xl'
-        }
-      >
-        <div className="min-w-0 space-y-6">
+      <div className="space-y-2 py-3 text-sm empty:hidden">{windowStatus}</div>
+      <div className={inspection ? 'grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_21rem] xl:gap-8' : ''}>
+        {inspection ? (
+          <aside className="min-w-0 border-b py-4 xl:sticky xl:top-[calc(var(--shell-header-height,4rem)+1rem)] xl:col-start-2 xl:row-start-1 xl:border-b-0 xl:border-s xl:ps-6">
+            {inspection}
+          </aside>
+        ) : null}
+        <div className="min-w-0 space-y-4 xl:col-start-1 xl:row-start-1">
           {directory}
           {windowNavigation}
         </div>
-        {selection ? <aside className="min-w-0 xl:sticky xl:top-4">{selection.inspection}</aside> : null}
       </div>
     </article>
   );

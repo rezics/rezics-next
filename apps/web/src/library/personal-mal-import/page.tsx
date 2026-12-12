@@ -1,3 +1,4 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportPageCoordinates, ImportPageReadRecovery } from '../personal-list-import/page-navigation';
 import { ImportDetails, ImportJourney, ImportReturn } from '../personal-list-import/presentation';
 import { useEffect, useRef, useState } from 'react';
@@ -143,6 +144,7 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
   });
   const stageFocus = useRef<StageFocusTracker>(createStageFocusTracker());
   const uploadFocus = useRef<HTMLDivElement>(null);
+  useLoadingFeedback(busy);
   const reviewFocus = useRef<HTMLDivElement>(null);
   const confirmFocus = useRef<HTMLDivElement>(null);
   const resultsFocus = useRef<HTMLDivElement>(null);
@@ -754,7 +756,7 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
       onClickCapture={(event) => captureStageAction(event.target)}
     >
       <PageHeading>{m.library_mal_title()}</PageHeading>
-      <ImportJourney stage={stage} />
+      <ImportJourney stage={stage} allowSourceChange={!locked && !uploadId.current} />
       {noticeText(notice) ? <p role="status">{noticeText(notice)}</p> : null}
       {unknownCommand ? (
         <div className="space-y-2 rounded-md border p-3" role="group" aria-label={m.library_mal_uncertain()}>

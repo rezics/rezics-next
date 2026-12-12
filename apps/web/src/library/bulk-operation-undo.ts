@@ -123,7 +123,8 @@ export class BulkOperationUndo {
     this.evidenceCurrent = current;
     this.target = target;
     this.reading = true;
-    this.state = { ...this.state, read: 'loading', readRetry: false, page: undefined };
+    // Keep only the current admitted window visible. New preparation still requires a settled read.
+    this.state = { ...this.state, read: 'loading', readRetry: false, failure: undefined };
     this.publish();
     let result: BulkUndoRead;
     try {
@@ -151,14 +152,27 @@ export class BulkOperationUndo {
         previous: this.predecessors.length > 0,
         readRetry: false,
       };
+    } else if (result.state === 'unavailable') {
+      this.state = { ...this.state, read: result.state, readRetry: true };
     } else {
-      this.state = { ...this.state, read: result.state, page: undefined, readRetry: true };
+      if (result.state === 'forbidden' || result.state === 'expired') {
+        this.predecessors = [];
+        this.target = undefined;
+        this.state = { read: result.state };
+      } else {
+        this.state = {
+          read: result.state,
+          cursor: this.state.cursor,
+          previous: this.predecessors.length > 0,
+          readRetry: true,
+        };
+      }
     }
     this.publish();
   }
   async restore(ordinal: string, retry = false) {
     this.retireEvidence();
-    if (!this.current() || this.sending || !this.access.restore()) return;
+    if (!this.current() || this.sending || this.reading || !this.access.restore()) return;
     let attempt = this.attempts.get(ordinal);
     if (retry ? attempt?.status !== 'uncertain' : !!attempt) return;
     const current = this.access.captureRestore();

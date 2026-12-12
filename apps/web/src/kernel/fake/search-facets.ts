@@ -1,10 +1,11 @@
 import type { KernelClient } from '@rezics/client';
 import type { Fixtures, KernelRecording } from '../fake.ts';
 import type { FakeRoute } from '../fake-modules.ts';
+import generalSearch from '../recorded/search.json';
 import emptySearch from '../recorded/search-empty.json';
 import typedSearch from '../recorded/search-typed.json';
 import { chosenLabels, isRecord, languageList } from './languages.ts';
-import { discoveryExample, typedSearchDiscoveryExample } from './search-discovery.ts';
+import { discoveryExample, bookSearchDiscoveryExample } from './search-discovery.ts';
 
 export const searchFacetStoryPaths = {
   results: '/search?q=Prince&type=schema%3ABook',
@@ -23,16 +24,52 @@ const storyValues: Record<string, { value: string; labels: Record<string, string
       labels: { en: 'Antoine de Saint-Exupéry', 'zh-Hans': '安托万·德·圣埃克苏佩里' },
     },
   ],
-  'schema:genre': [{ value: '01a17dfd-5da5-76da-bc50-a1fb5dbc87d2', labels: { en: 'Fable', 'zh-Hans': '寓言' } }],
+  'schema:genre': [
+    {
+      value: '01a17dfd-5da5-76da-bc50-a1fb5dbc87d2',
+      labels: typedSearch.subjects[0]!.facts['schema:genre'][0]!.labels,
+    },
+  ],
   'schema:datePublished': [],
 };
 
-async function storySearch(request: Request): Promise<KernelRecording | undefined> {
+async function storySearch(
+  request: Request,
+  recordings: Record<string, KernelRecording>,
+): Promise<KernelRecording | undefined> {
   const body = await requestBody(request);
   if (!body) return;
+  const general = recordings.search;
+  if (
+    general?.query === generalSearch.query &&
+    body.text === generalSearch.query &&
+    body.representation === 'discovery-v1'
+  ) {
+    // Only the recorded public query and its exact Book shortcut have this result set.
+    if (
+      (typeof body.limit === 'number' && body.limit < generalSearch.subjects.length) ||
+      body.cursor !== undefined ||
+      body.scope !== undefined ||
+      (isRecord(body.kindPage) && (body.kindPage.cursor !== undefined || body.kindPage.metadataOnly)) ||
+      body.sort !== undefined ||
+      body.geo !== undefined ||
+      (body.filter !== undefined &&
+        JSON.stringify(body.filter) !== JSON.stringify({ and: [{ kind: { in: ['schema:Book'] } }] }))
+    )
+      return;
+    const languages = languageList(body.languages);
+    const recording =
+      languages.map((tag) => recordings[`search-${tag}`]).find((page) => page?.query === body.text) ?? general;
+    if (recording.status !== 200) return recording;
+    return { status: 200, ...bookSearchDiscoveryExample(recording, languages) };
+  }
   if (body.text === typedSearch.query) {
     return body.representation === 'discovery-v1'
-      ? { ...typedSearchDiscoveryExample(languageList(body.languages)), status: 200 }
+      ? {
+          ...bookSearchDiscoveryExample(typedSearch, languageList(body.languages)),
+          applicability: { type: 'all', statement: 'all' },
+          status: 200,
+        }
       : ({ ...typedSearch, status: 200 } as KernelRecording);
   }
   if (body.text === emptySearch.query) {
@@ -205,7 +242,7 @@ async function requestBody(request: Request): Promise<Record<string, unknown> | 
 }
 
 export const routes: FakeRoute[] = [
-  { method: 'POST', path: '/v1/subjects:search', story: ({ request }) => storySearch(request) },
+  { method: 'POST', path: '/v1/subjects:search', story: ({ request, recordings }) => storySearch(request, recordings) },
   {
     method: 'POST',
     path: '/v1/subjects:facets',

@@ -310,7 +310,8 @@ test('Moderation cases prioritize human outcomes while exact support references 
       expect(host.textContent).toContain(m.reporter_status_post());
       expect(host.textContent).toContain(m.moderation_dismissed());
       expect(host.textContent).toContain(longAppealReason);
-      expect(host.textContent).toContain(m.decision_target_concealed());
+      expect(host.textContent).toContain(m.moderation_target_unavailable());
+      expect(host.textContent).not.toContain(m.decision_target_concealed());
       expect(host.textContent).not.toContain(reporterId);
       expect(host.textContent).not.toContain('PRIVATE target body');
       expect(host.querySelectorAll('a')).toHaveLength(1);

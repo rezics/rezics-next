@@ -1,3 +1,4 @@
+import { monthName } from '../reported-months';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -28,34 +29,25 @@ function SummaryReading({
   const presentation = reportPresentation(summary, counts, getLocale());
 
   return (
-    <details className="min-w-0 border-t pt-2">
-      <LibraryDisclosureSummary className="h-auto rounded px-1 py-2 text-sm">
-        <span className="min-w-0">
-          <span className="h-auto mr-2 inline-block max-w-full [overflow-wrap:anywhere]">
-            {presentation.counts.completed.label}: {presentation.counts.completed.value}
-          </span>
-          <span className="h-auto mr-2 inline-block max-w-full [overflow-wrap:anywhere]">
-            {presentation.counts.distinct.label}: {presentation.counts.distinct.value}
-          </span>
-          <span className="h-auto inline-block max-w-full [overflow-wrap:anywhere]">
-            {presentation.counts.repeats.label}: {presentation.counts.repeats.value}
-          </span>
-          <span className="h-auto mt-1 block text-xs text-muted-foreground [overflow-wrap:anywhere]">
-            {presentation.snapshot.label}:{' '}
-            <bdi dir="ltr" className="h-auto [overflow-wrap:anywhere]">
-              {presentation.snapshot.revision}
-            </bdi>
-          </span>
-        </span>
-      </LibraryDisclosureSummary>
-      <div className="min-w-0 space-y-2 pb-2 pt-1">{children(presentation)}</div>
-    </details>
-  );
-}
-
-function monthName(month: number) {
-  return new Intl.DateTimeFormat(getLocale(), { month: 'long', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(2000, month - 1, 1)),
+    <div className="min-w-0 space-y-2">
+      <dl className="grid grid-cols-3 items-end gap-x-3 text-sm">
+        {Object.values(presentation.counts).map(({ label, value }) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <details className="border-y text-sm">
+        <LibraryDisclosureSummary className="font-medium">{m.rw_progress_about_counts()}</LibraryDisclosureSummary>
+        <div className="min-w-0 space-y-2 pb-3">
+          {children(presentation)}
+          <p className="text-xs text-muted-foreground">
+            {presentation.snapshot.label} · <bdi dir="ltr">{presentation.snapshot.revision}</bdi>
+          </p>
+        </div>
+      </details>
+    </div>
   );
 }
 
@@ -140,20 +132,18 @@ export function ReadingPeriod({
 
   return (
     <section aria-labelledby="library-diary-active-period" className="min-w-0 space-y-4">
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
         <div className="min-w-0">
           <h2 id="library-diary-active-period" className="h-auto text-lg font-semibold [overflow-wrap:anywhere]">
             {title}
           </h2>
-          <p className="h-auto mt-1 min-w-0 text-sm [overflow-wrap:anywhere]">{m.library_diary_period_membership()}</p>
-          <p className="h-auto mt-1 min-w-0 text-sm [overflow-wrap:anywhere]">{m.library_diary_period_order()}</p>
         </div>
-        <nav aria-label={m.library_diary_period_navigation()} className="flex min-w-0 flex-wrap gap-2">
+        <nav aria-label={m.library_diary_period_navigation()} className="flex min-w-0 flex-wrap gap-x-4">
           {!allTimeSelected && month !== undefined ? (
             <Link
               className={buttonVariants({
-                variant: 'outline',
-                className: 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]',
+                variant: 'link',
+                className: 'h-auto min-h-11 max-w-full px-0 whitespace-normal text-start [overflow-wrap:anywhere]',
               })}
               to="/library/history"
               search={{ year: address.year, returnTo }}
@@ -164,8 +154,8 @@ export function ReadingPeriod({
           {!allTimeSelected ? (
             <Link
               className={buttonVariants({
-                variant: 'outline',
-                className: 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]',
+                variant: 'link',
+                className: 'h-auto min-h-11 max-w-full px-0 whitespace-normal text-start [overflow-wrap:anywhere]',
               })}
               to="/library/history"
               search={{ returnTo }}
@@ -176,6 +166,7 @@ export function ReadingPeriod({
         </nav>
       </div>
 
+      {!allTimeSelected ? <p className="text-sm text-muted-foreground">{m.library_diary_period_membership()}</p> : null}
       {allTimeSelected ? (
         allTime.kind === 'ready' ? (
           <SummaryReading summary={allTime.value} counts={allTime.value}>

@@ -82,6 +82,7 @@ test('served discovery selects a direct Board or independent Global queue, inspe
     resolvedAt: null,
   };
   const calls: string[] = [];
+  const historyQueries: Record<string, string>[] = [];
   let directoryAvailable = true;
   const native = createKernelClient('https://kernel.invalid', {
     fetch: (async (input, init) => {
@@ -118,7 +119,7 @@ test('served discovery selects a direct Board or independent Global queue, inspe
       expect(url.searchParams.get('limit')).toBe('20');
       if (url.pathname === '/v1/publication-places/direct-board/moderation-history') {
         calls.push('history:direct-board');
-        expect(Object.fromEntries(url.searchParams)).toEqual({ limit: '20', targetKind: 'all' });
+        historyQueries.push(Object.fromEntries(url.searchParams));
         return response({ entries: [decision], nextCursor: null, viewer: { kind: 'board-moderator' } });
       }
       if (url.pathname === '/v1/me/moderation-directory') {
@@ -254,11 +255,14 @@ test('served discovery selects a direct Board or independent Global queue, inspe
     const queueLocation = canonical(router.state.location.href);
     await act(() => task(m.moderation_workbench_history()).click());
     expect(calls.at(-1)).toBe('history:direct-board');
+    const historyQuery = { limit: '20', targetKind: 'all', kind: 'discussion' };
+    expect(historyQueries).toEqual([historyQuery]);
     await act(() => button(m.moderation_history_open_receipt()).click());
     expect(calls.at(-1)).toBe('decision:decision-receipt');
     expect(host.textContent).toContain('Retained native decision');
     expect(host.textContent).toContain(m.moderation_target_withheld());
     await act(() => button(m.moderation_history_close_receipt()).click());
+    expect(historyQueries).toEqual([historyQuery, historyQuery, historyQuery]);
     await act(() => button(m.moderation_workbench_history_return()).click());
     const returnedQueue = new URL(router.state.location.href, 'https://site.test');
     expect(returnedQueue.searchParams.get('historyReturn')).toBe('true');

@@ -1,3 +1,5 @@
+import { expect, userEvent, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ScreenEpisodeList } from '../../../features/catalogue/screen-episode-reader/view';
 import { ScreenReadingBoundary } from '../../../features/pages/data';
@@ -137,4 +139,31 @@ export const WithheldAndContinued: Story = {
 
 export const UnsupportedMembershipStream: Story = {
   args: { read: { ok: false, reason: 'unsupported' } },
+};
+
+export const ReturnedSpecial: Story = {
+  globals: { locale: 'en' },
+  args: {
+    origin: { ...origin, searchStr: `${origin.searchStr}&screenSelection=${orderedEntries[1]!.membershipId}` },
+    read: {
+      ...orderedSeriesPage,
+      entries: [
+        orderedEntries[1]!,
+        { ...orderedEntries[2]!, label: 'The unnumbered epilogue — ' + 'Observatory'.repeat(18) },
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const selected = canvas.getByRole('button', { name: m.screen_episode_reader_hide_evidence() });
+    selected.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(selected).toHaveFocus();
+    await expect(selected).toHaveAttribute('aria-expanded', 'false');
+    const other = canvas.getAllByRole('button', { name: m.screen_episode_reader_inspect() })[1]!;
+    await userEvent.click(other);
+    await expect(other).toHaveAttribute('aria-expanded', 'true');
+    await expect(canvas.getByText('SP 1')).toBeVisible();
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+  },
 };

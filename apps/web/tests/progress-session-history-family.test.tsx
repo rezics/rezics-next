@@ -233,15 +233,17 @@ test('one historical measure is reviewed with its exact operand and the current 
   ).toEqual({ clear: true });
   const h = await mount(original);
   try {
-    await act(async () =>
-      h.user.click(within(h.history()).getByRole('button', { name: m.library_progress_review(), exact: true })),
-    );
+    const opener = within(h.history()).getByRole('button', { name: m.library_progress_review(), exact: true });
+    await act(async () => h.user.click(opener));
     const dialog = h.body.getByRole('dialog');
     expect(dialog.textContent).toContain('volume');
     expect(dialog.textContent).toContain('0.000');
     expect(
       within(dialog).getByRole('button', { name: m.library_progress_confirm_correction(), exact: true }),
     ).toBeDefined();
+    await act(async () => h.user.click(within(dialog).getByRole('button', { name: m.library_progress_cancel() })));
+    expect(h.body.queryByRole('dialog')).toBeNull();
+    expect(window.document.activeElement).toBe(opener);
     expect(unexpectedRequest).not.toHaveBeenCalled();
     const href = new URL(
       independentSessionHref(original.session.id, { changes: 'changes/+?=', units: 'units/+?=', logs: 'log' }),

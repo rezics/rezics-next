@@ -102,7 +102,7 @@ export const SelectedCollectionSelector: Story = {
     </PatternStory>
   ),
   play: async ({ canvasElement }) => {
-    const selector = within(canvasElement).getByRole('button', {
+    const selector = await within(canvasElement).findByRole('button', {
       name: `${selectedCollection.title} ${m.library_nav_selector()}`,
     });
     await expect(selector).toBeVisible();
@@ -112,7 +112,7 @@ export const SelectedCollectionSelector: Story = {
     const surface = await within(document.body).findByRole('dialog', { name: m.library_nav_selector() });
     const destination = within(surface).getByRole('link', { name: selectedCollection.title });
     destination.scrollIntoView({ block: 'nearest' });
-    await expect(destination).toBeVisible();
+    await waitFor(() => expect(destination).toBeVisible());
     await expect(destination).toHaveAttribute(
       'href',
       `/${getLocale()}/collections/${encodeURIComponent(selectedCollection.id)}`,
@@ -134,15 +134,16 @@ export const UnavailableCurrentDestination: Story = {
     </PatternStory>
   ),
   play: async ({ canvasElement }) => {
-    const selector = within(canvasElement).getByRole('button', {
+    const selector = await within(canvasElement).findByRole('button', {
       name: `${m.library_pin_unavailable()} ${m.library_nav_selector()}`,
     });
     await userEvent.click(selector);
     const surface = await within(document.body).findByRole('dialog', { name: m.library_nav_selector() });
-    const row = surface.querySelector('[data-library-destination="story-pinned-6"]')!;
+    await waitFor(() => expect(surface).toBeVisible());
+    const row = surface.querySelector<HTMLElement>('[data-library-destination="story-pinned-6"]')!;
     row.scrollIntoView({ block: 'nearest' });
-    await expect(within(row as HTMLElement).getByText(m.library_pin_unavailable(), { exact: true })).toBeVisible();
-    await expect(within(row as HTMLElement).getByText('story-pinned-6', { exact: true })).toBeVisible();
+    await expect(within(row).getByText(m.library_pin_unavailable(), { exact: true })).toBeVisible();
+    await expect(within(row).getByText('story-pinned-6', { exact: true })).toBeVisible();
     await expect(row).toHaveAttribute('aria-current', 'page');
     await expect(row.querySelector('svg')).toBeVisible();
     await expect(row.querySelector('a, button, [tabindex]')).toBeNull();
@@ -182,7 +183,7 @@ export const DestinationReadStates: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(within(canvas.getByRole('region', { name: 'Empty pins' })).queryByRole('status')).toBeNull();
+    await expect(within(await canvas.findByRole('region', { name: 'Empty pins' })).queryByRole('status')).toBeNull();
     await expect(
       within(canvas.getByRole('region', { name: 'Preparing destinations' })).getByRole('status'),
     ).toHaveTextContent(m.library_navigation_loading());

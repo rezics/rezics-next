@@ -1,3 +1,5 @@
+import { LockKeyholeIcon } from 'lucide-react';
+import { PersonalToolReturn, personalToolLink } from './personal-tool-return';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { collectionTextIssue } from './collection-text-input';
 import { CollectionTextInputHelp, collectionTextInputAttributes } from './collection-text-input-field';
@@ -584,7 +586,15 @@ function RuleForm({
     if (!isCurrent() || !csrf || conflict || (!filter && !geo) || savedId) return;
     if (!captured.current && base.state === 'new') {
       setTextSubmitted(true);
-      if (collectionTextIssue('title', title) || collectionTextIssue('description', description)) return;
+      const invalid = collectionTextIssue('title', title)
+        ? 'title'
+        : collectionTextIssue('description', description)
+          ? 'description'
+          : null;
+      if (invalid) {
+        document.getElementById(`${metadataId}-${invalid}`)?.focus();
+        return;
+      }
     }
     const operation = start(isOwnerCurrent ?? isCurrent);
     if (!operation) return;
@@ -804,39 +814,59 @@ function RuleForm({
       </LibraryPageStatus>
     );
   return (
-    <article className="flex min-w-0 max-w-4xl flex-col gap-4 text-foreground">
+    <article
+      className={
+        base.state === 'new'
+          ? 'mx-auto flex min-w-0 max-w-5xl flex-col gap-3 text-foreground wrap-anywhere'
+          : 'mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-3 text-foreground wrap-anywhere sm:gap-4'
+      }
+    >
       {navigation.boundary}
+      {base.state === 'new' ? (
+        <div>
+          <PersonalToolReturn locale={locale} />
+        </div>
+      ) : null}
       <PageHeading>{base.state === 'new' ? m.library_rule_new() : m.library_rule_edit()}</PageHeading>
       <form noValidate onSubmit={(event) => void submit(event)} className="min-w-0">
         <CollectionRuleWorkspace
           context={
-            <header className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0 space-y-1">
-                <h2 className="break-words text-lg font-semibold">
-                  {base.state === 'ready' ? base.title : m.library_rule_new()}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  {base.state === 'new' ? m.library_rule_private() : m.library_rule_privacy_help()}
+            base.state === 'new' ? (
+              <header className="space-y-1 border-b pb-2">
+                <p className="flex gap-2 text-sm leading-relaxed text-muted-foreground">
+                  <LockKeyholeIcon aria-hidden="true" className="mt-1 size-4 shrink-0" />
+                  {m.library_rule_private()}
                 </p>
-              </div>
-              <div className="min-w-0 space-y-1 sm:max-w-prose sm:text-right">
-                <p className="text-sm text-muted-foreground">
-                  {base.state === 'new' ? m.library_rule_new_help() : m.library_rule_edit_help()}
-                </p>
-                {base.state === 'ready' && (
-                  <p className="text-sm text-muted-foreground">{m.library_rule_edit_release_help()}</p>
-                )}
-              </div>
-            </header>
+                <div className="flex flex-wrap gap-x-5">
+                  <a href="#rule-conditions" className={personalToolLink}>
+                    {m.library_rule_conditions()}
+                  </a>
+                  <a href="#rule-draft-review" className={personalToolLink}>
+                    {m.library_rule_review_heading()}
+                  </a>
+                </div>
+              </header>
+            ) : (
+              <header className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 space-y-1">
+                  <h2 className="break-words text-lg font-semibold">{base.title}</h2>
+                  <p className="text-sm text-muted-foreground">{m.library_rule_privacy_help()}</p>
+                </div>
+                <details className="min-w-0 max-w-prose space-y-2 text-sm sm:max-w-md">
+                  <LibraryDisclosureSummary className="min-h-9 content-center sm:text-end">
+                    {m.library_rule_details()}
+                  </LibraryDisclosureSummary>
+                  <p className="text-muted-foreground">{m.library_rule_edit_help()}</p>
+                  <p className="text-muted-foreground">{m.library_rule_edit_release_help()}</p>
+                </details>
+              </header>
+            )
           }
           editing={
             <fieldset disabled={pending || !!intent || !!savedId} className="min-w-0">
               <div className="min-w-0 space-y-4">
                 {base.state === 'new' && (
-                  <section className="min-w-0 space-y-3" aria-labelledby={`${metadataId}-creation-heading`}>
-                    <h2 id={`${metadataId}-creation-heading`} className="text-lg font-semibold">
-                      {m.library_collection_create()}
-                    </h2>
+                  <section className="min-w-0 border-b pb-5" aria-label={m.library_collection_create()}>
                     <FieldGroup>
                       <Field>
                         <FieldLabel htmlFor={`${metadataId}-title`}>{m.library_collection_title()}</FieldLabel>
@@ -874,7 +904,7 @@ function RuleForm({
                             submitted: textSubmitted,
                           })}
                           value={description}
-                          rows={4}
+                          rows={3}
                           onChange={(event) => {
                             if (isCurrent() && !captured.current) setDescription(event.currentTarget.value);
                           }}
@@ -889,12 +919,22 @@ function RuleForm({
                     </FieldGroup>
                   </section>
                 )}
-                <section className="min-w-0 space-y-4" aria-labelledby={`${metadataId}-conditions-heading`}>
+                <section
+                  {...(base.state === 'new' ? { id: 'rule-conditions', tabIndex: -1 } : {})}
+                  className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-4"
+                  aria-labelledby={`${metadataId}-conditions-heading`}
+                >
                   <div className="space-y-2">
                     <h2 id={`${metadataId}-conditions-heading`} className="text-lg font-semibold">
                       {m.library_rule_conditions()}
                     </h2>
-                    <p className="max-w-prose text-sm text-muted-foreground">{m.library_rule_conditions_help()}</p>
+                    {base.state === 'ready' ? (
+                      <p className="max-w-prose text-sm text-muted-foreground">{m.library_rule_conditions_help()}</p>
+                    ) : !seed && !seedGeo ? (
+                      <p role="status" className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+                        {m.library_saved_query_reloaded()}
+                      </p>
+                    ) : null}
                   </div>
                   <FieldGroup>
                     {choices.release.state !== 'ready' && (
@@ -999,7 +1039,10 @@ function RuleForm({
             </fieldset>
           }
           commandActions={
-            <section className="min-w-0 space-y-3 border-t border-border pt-4" aria-label={m.library_collection_save()}>
+            <section
+              className="min-w-0 space-y-2 border-t border-border bg-background py-3"
+              aria-label={m.library_collection_save()}
+            >
               {feedback && <p role="alert">{feedback}</p>}
               {intent && !pending && <p role="status">{m.library_rule_uncertain()}</p>}
               {savedId && <p role="status">{m.library_rule_saved()}</p>}
@@ -1018,7 +1061,14 @@ function RuleForm({
             </section>
           }
           meaningReview={
-            <div className="min-w-0 space-y-4">
+            <div
+              {...(base.state === 'new' ? { id: 'rule-draft-review', tabIndex: -1 } : {})}
+              className={
+                base.state === 'new'
+                  ? 'min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-4 border-t pt-5 lg:border-t-0 lg:border-s lg:ps-5 lg:pt-0'
+                  : 'min-w-0 space-y-4'
+              }
+            >
               {intent && 'title' in intent && (
                 <section className="min-w-0 space-y-3" aria-label={m.library_rule_submitted_metadata()}>
                   <h2 className="font-semibold">{m.library_rule_submitted_metadata()}</h2>

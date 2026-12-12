@@ -9,6 +9,7 @@ import { aniListWrapperLabel } from './meaning';
 /** Local presentation frame for the mounted, private AniList import journey. */
 export function AniListWorkspace({
   stage,
+  allowSourceChange,
   focusRef,
   completeness,
   primaryAction,
@@ -16,6 +17,7 @@ export function AniListWorkspace({
   children,
 }: {
   stage: AniListStage;
+  allowSourceChange: boolean;
   focusRef: Ref<HTMLDivElement>;
   completeness: AniListCompleteness | null;
   primaryAction?: ReactNode;
@@ -27,7 +29,7 @@ export function AniListWorkspace({
       <header className="min-w-0 space-y-4">
         <PageHeading>{m.library_anilist_title()}</PageHeading>
         <div ref={focusRef} tabIndex={-1} className="space-y-1 focus-visible:outline-2 focus-visible:outline-ring">
-          <ImportJourney stage={stage} />
+          <ImportJourney stage={stage} allowSourceChange={allowSourceChange} />
         </div>
         {completeness ? (
           <div className="min-w-0 space-y-1 border-t pt-4 text-sm" data-anilist-upload-scope>

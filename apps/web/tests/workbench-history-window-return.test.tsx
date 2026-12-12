@@ -157,7 +157,10 @@ test('the production route rereads three native windows, retries Previous, close
         </QueryClientProvider>,
       ),
     );
-    await act(() => router.load());
+    await act(async () => {
+      await router.latestLoadPromise;
+    });
+    expect(queueReads).toBe(1);
     expect(host.textContent).toContain(m.moderation_workbench_empty_next());
     await click(m.threads_next_page());
     expect(router.state.location.search.cursor).toBe(nextQueueCursor);
@@ -173,6 +176,9 @@ test('the production route rereads three native windows, retries Previous, close
     expect(host.textContent).toContain(m.moderation_workbench_history_unavailable());
     await click(m.moderation_queue_retry());
     expect(reads).toEqual([undefined, 'history-2', 'history-3', 'history-2', 'history-2']);
+    expect(window.document.activeElement?.id).toBe('workbench-history-heading');
+    await click(m.moderation_workbench_refresh_window());
+    expect(reads).toEqual([undefined, 'history-2', 'history-3', 'history-2', 'history-2', 'history-2']);
     expect(window.document.activeElement?.id).toBe('workbench-history-heading');
     await click(m.moderation_history_open_receipt());
     expect(host.textContent).toContain(m.moderation_history_receipt_unavailable());

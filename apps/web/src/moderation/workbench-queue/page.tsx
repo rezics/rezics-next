@@ -55,6 +55,7 @@ export function WorkbenchPage({
     isCurrent: () => boolean;
     subscribe: (retire: () => void) => () => void;
     visitId?: string;
+    isReloading?: () => boolean;
   };
   read?: WorkbenchReader;
 }) {
@@ -357,13 +358,17 @@ export function WorkbenchPage({
   }
   useLayoutEffect(() => {
     if (owner && (!owner.available() || getLocale() !== locale.current || navigation?.isCurrent() === false)) {
-      if (navigation?.isCurrent() !== false && !owner.healthy()) {
+      // Invalidation retires the reader before the same visit can admit its replacement.
+      // Keep coordinates and focus pending until admission checks the new reader fence.
+      if (navigation?.isCurrent() !== false && !navigation?.isReloading?.() && !owner.healthy()) {
         historyWindows?.clear();
         windowHistory?.clearForVisit(navigation?.visitId);
         windowHistory?.clearAppealForVisit(navigation?.visitId);
       }
       return;
     }
+    // The first render can be verified before subscription mounts the interactive rows.
+    if (owner && !owner.isCurrent()) return;
     const historyFocus = historyWindows?.admit(
       navigation?.visitId,
       search,

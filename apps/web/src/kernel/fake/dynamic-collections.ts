@@ -53,21 +53,31 @@ export const routes: FakeRoute[] = [
         if ('unavailable' in scenario && scenario.unavailable) return { status: 503, code: 'unavailable' };
         if ('stale' in scenario && scenario.stale && new URL(request.url).searchParams.get('cursor'))
           return { status: 409, code: 'stale_cursor' };
+        const savedWindow = scenarioName === 'saved';
+        const later = savedWindow && new URL(request.url).searchParams.get('cursor') === 'saved/next+1';
+        const subjectId = later ? 'dynamic-later-subject' : 'dynamic-subject';
         const members =
           'empty' in scenario && scenario.empty
             ? []
             : [
                 {
                   kind: 'dynamic',
-                  subjectId: 'dynamic-subject',
+                  subjectId,
                   subject: {
-                    id: 'dynamic-subject',
+                    id: subjectId,
                     type: 'book',
-                    label: { value: 'The Long Way to a Small, Quiet Library', language: 'en' },
+                    label: {
+                      value: later ? 'A Room of One’s Own' : 'The Long Way to a Small, Quiet Library',
+                      language: 'en',
+                    },
                   },
                 },
               ];
-        return { status: 200, members, next: 'next' in scenario ? scenario.next : null };
+        return {
+          status: 200,
+          members,
+          next: savedWindow && !later ? 'saved/next+1' : 'next' in scenario ? scenario.next : null,
+        };
       }
       return {
         status: 200,

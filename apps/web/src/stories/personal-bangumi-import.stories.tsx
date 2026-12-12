@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { expect, userEvent, within } from 'storybook/test';
+import { m } from '../paraglide/messages.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PersonalBangumiImportPage } from '../library/personal-bangumi-import/page';
 import { BangumiImportPortContext } from '../library/personal-bangumi-import/port';
@@ -15,7 +17,7 @@ import { PatternStory } from './page';
 
 type CleanupState = 'unknown' | 'unavailable';
 
-type NavigationState = 'observed' | 'failed-previous' | 'retained-edge';
+type NavigationState = 'expired' | 'observed' | 'failed-previous' | 'retained-edge';
 
 const uploadId = '0192f3a0-6c1e-7b2a-9d4e-00000000aaaa';
 const subjectId = '0192f3a0-6c1e-7b2a-9d4e-00000000bbbb';
@@ -46,9 +48,16 @@ const collections = [
     type: 3,
     rate: 0,
     tags: ['café'],
-    subject: { name: 'Illustrative matched series' },
+    subject: { name: 'March Comes in Like a Lion' },
   },
-  { subject_id: 12346, subject_type: 2, type: 2, rate: 8, tags: [], subject: { name: 'Unmatched source title' } },
+  {
+    subject_id: 12346,
+    subject_type: 2,
+    type: 2,
+    rate: 8,
+    tags: [],
+    subject: { name: 'A Letter to Momo — annotated edition' },
+  },
 ];
 function makePort(navigation?: NavigationState, cleanup?: CleanupState): BangumiImportPort {
   let cleanupAttempts = 0;
@@ -104,6 +113,7 @@ function makePort(navigation?: NavigationState, cleanup?: CleanupState): Bangumi
       return { kind: 'previewed', uploadId, count: rows.length };
     },
     async page(command) {
+      if (navigation === 'expired' && command.after >= 0) return { kind: 'not-found' };
       if (failPrevious && command.after < lastAfter) {
         failPrevious = false;
         return { kind: 'unavailable' };
@@ -278,11 +288,13 @@ function BangumiImportStory({ navigation, cleanup }: { navigation?: NavigationSt
         ) : null}
         {navigation ? (
           <p>
-            {navigation === 'retained-edge'
-              ? 'Upload or reopen, move Next ten times, then Previous eight times. At the retained edge, choose First explicitly.'
-              : navigation === 'failed-previous'
-                ? 'Upload or reopen, choose Next, then Previous. The first return read fails; retry the requested page or deliberately choose First.'
-                : 'Upload or reopen, review an item, then choose Next, Previous and First. Navigation sends page reads and preserves independent confirmation.'}
+            {navigation === 'expired'
+              ? 'The next page read expires the private upload. Start a fresh preview to continue.'
+              : navigation === 'retained-edge'
+                ? 'Upload or reopen, move Next ten times, then Previous eight times. At the retained edge, choose First explicitly.'
+                : navigation === 'failed-previous'
+                  ? 'Upload or reopen, choose Next, then Previous. The first return read fails; retry the requested page or deliberately choose First.'
+                  : 'Upload or reopen, review an item, then choose Next, Previous and First. Navigation sends page reads and preserves independent confirmation.'}
           </p>
         ) : null}
         <p>
@@ -322,3 +334,21 @@ export const RetainedEdgeFirst: Story = { args: { navigation: 'retained-edge' } 
 
 export const ReplacementCleanupUnknown: Story = { args: { cleanup: 'unknown' } };
 export const ReplacementCleanupUnavailable: Story = { args: { cleanup: 'unavailable' } };
+
+export const ExpiredPage: Story = {
+  args: { navigation: 'expired' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const sample = JSON.stringify({ format: BANGUMI_FORMAT, collections });
+    await userEvent.upload(
+      await canvas.findByLabelText(m.library_bangumi_file_label()),
+      new File([sample], 'collections.json', { type: 'application/json' }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.library_bangumi_upload() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_bangumi_next_page() }));
+    await expect(await canvas.findByText(m.library_bangumi_missing_upload())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.library_bangumi_continue_confirm() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_import_page_retry() })).toBeNull();
+    await expect(canvas.getByLabelText(m.library_bangumi_file_label())).toBeEnabled();
+  },
+};
