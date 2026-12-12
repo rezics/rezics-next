@@ -118,6 +118,41 @@ def discovery(path):
                    **distribution('native_ms', numbers(measures, 'ms')))
 
 
+def startup(control, candidate):
+    """Keep the original tap and submission clocks and match a single result to each input."""
+    plans = [list(recorded(p)) for p in (control, candidate) if p]
+    for pair in zip(*plans, strict=True):
+        (journey, path, device, member, visit, action, encoding), _ = pair[0]
+        if journey != 'J1' or action == 'none':
+            continue
+        first = {}
+        for arm, (_, row) in zip(('control', 'candidate'), pair):
+            sample = row or {}
+            successful = sample.get('ok', False)
+            legs = dict(tap=sample.get('tap'), compose=sample.get('tapToSubmissionMs'),
+                        submit=sample.get('submissionMs'), tap_result=sample.get('tapToResultMs'),
+                        intent_frame=sample.get('submitIntentToResultFrameMs'), back=sample.get('backMs'))
+            if successful:
+                if abs(legs['compose'] + legs['submit'] - legs['tap_result']) > 0.01:
+                    raise ValueError('Tap and submission intervals do not reconcile')
+                # Duration before the tap comes from the browser, the remaining duration from the driver.
+                legs['navigation_result'] = legs['tap'] + legs['tap_result']
+            else:
+                legs['navigation_result'] = None
+            if arm == 'control' and successful:
+                first = legs
+            record = dict(arm=arm, path=path, device=device, member=member, visit=visit, action=action,
+                          encoding=encoding, observed=row is not None, correct=successful, early=sample.get('early'),
+                          held=sample.get('held'))
+            for name, value in legs.items():
+                record[f'{name}_ms'] = round(value, 3) if value is not None else None
+                record[f'delta_{name}_ms'] = (
+                    round(value - first[name], 3) if arm == 'candidate' and successful and
+                    value is not None and first.get(name) is not None else None
+                )
+            yield record
+
+
 def graph(path):
     seen = set()
     for line in path.read_text(errors='replace').splitlines():
@@ -138,11 +173,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('control', type=Path)
     parser.add_argument('candidate', type=Path, nargs='?')
-    parser.add_argument('--table', choices=tables, default='actions')
+    parser.add_argument('--table', choices=[*tables, 'startup'], default='actions')
     args = parser.parse_args()
-    results = []
+    results = list(startup(args.control, args.candidate)) if args.table == 'startup' else []
     for name, path in [('control', args.control), ('candidate', args.candidate)]:
-        if path:
+        if path and args.table != 'startup':
             data = path if args.table in ('graph', 'discovery') else list(recorded(path))
             results.extend(dict(arm=name, **record) for record in tables[args.table](data))
     writer = csv.DictWriter(sys.stdout, fieldnames=results[0], lineterminator='\n')

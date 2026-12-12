@@ -171,17 +171,35 @@ nativeBeforeAll(lifecycle, 720_000, async () => {
     if (i === 0) subjectId = result.subject.id;
   }
   const pending = new Set(Object.keys(titles) as (keyof typeof titles)[]);
-  const deadline = performance.now() + 180_000;
+  const started = performance.now();
+  const deadline = started + 180_000;
+  type Probe = { round: number; locale: string; elapsedMs: number; status: number | null; ready: boolean };
+  const probes: Probe[] = [];
   let attempts = 0;
-  while (pending.size && performance.now() < deadline) {
-    attempts++;
-    for (const locale of pending) {
-      if ((await discoverySample(locale, attempts % 20 === 1 ? 'preparation' : undefined)).ready)
-        pending.delete(locale);
+  try {
+    while (pending.size && performance.now() < deadline) {
+      attempts++;
+      for (const locale of pending) {
+        const start = performance.now();
+        const probe: Probe = { round: attempts, locale, elapsedMs: 0, status: null, ready: false };
+        probes.push(probe);
+        try {
+          const result = await discoverySample(locale, attempts % 20 === 1 ? 'preparation' : undefined);
+          probe.status = result.status;
+          probe.ready = result.ready;
+          if (probe.ready) pending.delete(locale);
+        } finally {
+          probe.elapsedMs = performance.now() - start;
+        }
+      }
+      if (pending.size) await Bun.sleep(500);
     }
-    if (pending.size) await Bun.sleep(500);
+  } finally {
+    const elapsedMs = performance.now() - started;
+    for (let start = 0; start < probes.length; start += 32)
+      console.info('search-startup-probes', JSON.stringify({ start, probes: probes.slice(start, start + 32) }));
+    console.info('search-startup-ready', JSON.stringify({ attempts, pending: [...pending], elapsedMs, probes: probes.length }));
   }
-  console.info('search-startup-ready', JSON.stringify({ attempts, pending: [...pending] }));
   expect([...pending]).toEqual([]);
   // The public feed and Discovery projections advance independently. A missing feed is recorded as a failed
   // Home sample without suppressing the independent Books or signed-in Search actions.

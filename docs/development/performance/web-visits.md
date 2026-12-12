@@ -104,6 +104,50 @@ probes available. The second caused real 503s. The replay's first stable exact r
 at 30.5 s on a ten-second probe schedule. Treat this as a sampled recovery bound for that revision.
 Keep [Discovery readiness](../../../services/kernel/src/search/default-discovery.ts) in force.
 
+### Same actions on A
+
+The two [production clients](#what-the-initial-reader-downloads) each completed 12/12 load
+observations and [48/48 actions](models/web_startup.csv) on Chromium with 40 ms latency,
+10/2 Mbit/s down/up and no CPU throttling. The public link, one submission, exact match and
+Back were required. All 32 held Traditional Chinese compositions per arm survived, of which
+28 and 32 respectively began with a tap before the hydration marker. The first 16 held
+compositions belong to the main matrix. Eight warm replays and eight compressed actions are
+additional observations. The ready and English keyboard rows had eight actions each.
+
+| Original offers | Tap to observed result, p50 / p95 / p99 | Intent to browser result frame, p50 / p95 / p99 |
+| --- | --- | --- |
+| Early Chinese, 16 | 1,609 / 4,565 / 4,565 → 1,562 / 3,915 / 3,915 | 772 / 1,661 / 1,661 → 735 / 1,486 / 1,486 |
+| Ready, 8 | 1,155 / 2,071 / 2,071 → 1,117 / 1,579 / 1,579 | 798 / 1,468 / 1,468 → 786 / 1,348 / 1,348 |
+| English Enter, 8 | 1,678 / 4,667 / 4,667 → 1,780 / 4,061 / 4,061 | 1,528 / 4,349 / 4,349 → 1,585 / 3,608 / 3,608 |
+| Home replay, 8 | 1,398 / 1,463 / 1,463 → 1,405 / 1,551 / 1,551 | 737 / 791 / 791 → 711 / 775 / 775 |
+| Compressed, 8 | 1,658 / 3,058 / 3,058 → 1,639 / 2,947 / 2,947 | 758 / 1,331 / 1,331 → 757 / 1,271 / 1,271 |
+| All 48 | 1,523 / 4,555 / 4,667 → 1,551 / 3,929 / 4,061 | 772 / 3,900 / 4,349 → 767 / 3,479 / 3,608 |
+
+Of the 48 pairs, 33 improved after tap and 38 improved from submission intent to result frame.
+The median paired change after tap was −47 ms. The two marginal medians rose by 28 ms.
+At these sample sizes many tails are single observations. The largest submit regression was
+827 ms on a repeat phone Books visit with English Enter. It started typing and submitting
+earlier. Record early submission separately from a delayed result.
+
+For cold early Chinese on Home, four pairs improved from a median 4,469 to 3,828 ms from tap.
+Books went from 3,825 to 3,312 with three of four faster. On repeat Home, two of four got
+slower and the median rose from 1,316 to 1,498. The two desktop taps began 446 and 206 ms
+earlier. From tap to submit, including waiting for the composition to survive hydration,
+they took 222 and 99 ms longer. From submit to observed result they cost +13 and −2 ms.
+Adding the browser's time to tap to the driver's tap-to-result duration estimates the whole
+navigation. All four repeat Home estimates fell, by 96–251 ms. Keep both clocks. The visitor
+can see an input earlier and still wait longer after touching it.
+
+The [native ledger](models/web_discovery.csv) uses `browser_receipts.py --table discovery`.
+The control saw 55 starts, 51 successes and four unresolved by Back. Final status is unknown.
+In the candidate, all 56 starts ended at 200, including two still open at Back. All 40 guest
+actions had one start. Each of the eight signed-in actions had one anonymous result read and
+one distinct account read. Seven account requests started before driver confirmation and one
+after. No continuation, identical second request or extra request outside the recorded
+intervals was observed. Keep the [account check](../../../apps/web/src/search/discovery-personal-server.ts)
+and its current credential. A user submission and a native read have different denominators.
+Rebuild the paired clocks using the same reducer with `--table startup`.
+
 ## J2 · Finding an edition after a new registration
 
 A new account changes what can be discovered. An existing account signing in does not establish
@@ -120,6 +164,16 @@ B `mxjnur0f-2401d628` also observed a race with more than 20 s of repair. The ta
 `mxjpb31h-35be619b` shows a single 503 at 14.68 s on probe 30 among probes 17 through 84.
 The first 16 samples lack evidence and teardown lost its connection. Keep that run incomplete.
 A single 200 cannot establish steady recovery. The production replay in J1 has its own clock.
+
+Each A client logged twelve early preparation failures (503) before readiness. The drivers
+made 116 and 103 rounds, probing each outstanding language once per round. Both languages were
+still pending after round 101, so there were 218–232 and 205–206 requests respectively.
+The historical logs only sampled every twentieth round from the first. Future runs retain each
+probe, including incomplete responses. Count these outside the 48 actions.
+After opening, new registration took 2,009 and 2,262 ms. Three guest/member pairs started ten
+seconds apart in each arm. The first eligible pair finished in 451 and 406 ms after registration.
+All six pairs passed, with the third pair ending at 20,470 and 20,483 ms. Most of this confirmation
+interval is scheduled waiting. These two successful starts leave the earlier outage unresolved.
 
 ## J2–J4 · Edition, paragraph and return
 

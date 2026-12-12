@@ -138,7 +138,7 @@ def refused(rows):
     return {k: paths[k] for k in ('refusals', 'offers', 'rating', 'entry', 'following', 'other')}
 
 
-def report(arms, detail=False, by_visit=False):
+def report(arms, detail=False, by_visit=False, by_action=False):
     groups = defaultdict(list)
     offered = [list(recorded(path)) for path in arms]
     for pair in zip(*offered, strict=True):
@@ -146,7 +146,13 @@ def report(arms, detail=False, by_visit=False):
         if journey == 'J1':
             visit = 'replay' if visit > 2 else 'repeat' if visit == 2 else 'cold'
         key = (journey, action, variant, encoding, visit, device, member)
-        if not detail:
+        if by_action:
+            # Preserve the number of prior visits. Group devices, readers and history widths
+            # for this presentation only, after matching the original positions above.
+            if journey == 'F2':
+                variant = None
+            key = (journey, action, variant, encoding, visit, None, None)
+        elif not detail:
             key = (*key[:5], None, None) if journey == 'J1' or by_visit else (*key[:3], None, None, None, None)
         groups[key].append(tuple(r for _, r in pair))
     for key, pairs in groups.items():
@@ -156,6 +162,8 @@ def report(arms, detail=False, by_visit=False):
             times = numbers(ok, 'ms')
             diffs = [pair[idx]['ms'] - pair[0]['ms'] for pair in pairs
                      if idx and all(r and r['ok'] and r.get('ms') is not None for r in pair)]
+            tap_diffs = [pair[idx]['tapToResultMs'] - pair[0]['tapToResultMs'] for pair in pairs
+                         if idx and all(r and r['ok'] and r.get('tapToResultMs') is not None for r in pair)]
             docs = [r.get('document') or {} for r in ok]
             yield dict(zip(('journey', 'action', 'variant', 'encoding', 'visit', 'device', 'member'), key, strict=True),
                        arm=arm, planned=len(pairs), observed=len(issued), missing=len(pairs)-len(issued),
@@ -175,6 +183,9 @@ def report(arms, detail=False, by_visit=False):
                        **distribution('private', numbers(ok, 'privateMs')),
                        **distribution('tap_submit', numbers(ok, 'tapToSubmissionMs')),
                        **distribution('tap_result', numbers(ok, 'tapToResultMs')),
+                       tap_pairs=len(tap_diffs), tap_faster=sum(t < 0 for t in tap_diffs),
+                       **distribution('tap_difference', tap_diffs),
+                       **distribution('intent_frame', numbers(ok, 'submitIntentToResultFrameMs')),
                        **distribution('back', numbers(ok, 'backMs')),
                        **distribution('offset_px', numbers(ok, 'offset')))
 
@@ -183,10 +194,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('control', type=Path)
     parser.add_argument('candidate', type=Path, nargs='?')
-    parser.add_argument('--detail', action='store_true')
-    parser.add_argument('--by-visit', action='store_true')
+    view = parser.add_mutually_exclusive_group()
+    view.add_argument('--detail', action='store_true')
+    view.add_argument('--by-visit', action='store_true')
+    view.add_argument('--by-action', action='store_true')
     args = parser.parse_args()
-    result = list(report([p for p in (args.control, args.candidate) if p], args.detail, args.by_visit))
+    result = list(report([p for p in (args.control, args.candidate) if p], args.detail, args.by_visit, args.by_action))
     output = csv.DictWriter(sys.stdout, fieldnames=result[0], lineterminator='\n')
     output.writeheader()
     output.writerows(result)
