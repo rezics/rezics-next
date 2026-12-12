@@ -1,8 +1,9 @@
-import { expect, setDefaultTimeout, test } from 'bun:test';
+import { expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import type { Pool } from 'pg';
 import { createNativeHostedReadingPort } from '../../src/content/adapters/hosted-reading.ts';
 import { createHostedCatalogueSubjectEffect } from '../../src/content/hosted-catalogue-subject-index.ts';
+import openingSql from '../../src/content/hosted-catalogue-subject-opening.sql';
 import { hasHostedReadingSubjectAssociation } from '../../src/content/hosted-reading-association.ts';
 import { BATCH_ENVELOPES, readCommittedProjectionEnvelope, type CloudEvent } from '../../src/events/log.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
@@ -96,6 +97,20 @@ test('original Subject discovery and Library resume recheck the released Book ac
     );
     expect(await page()).toEqual([]);
     const published = await visibility('published', opening.revisionId);
+    const malformed = spyOn(openingSql, 'run').mockResolvedValueOnce({ subject_ids: [subjectId, null] });
+    try {
+      await expect(project.run(published.event)).rejects.toThrow('Missing manuscript Subject');
+    } finally {
+      malformed.mockRestore();
+    }
+    expect(
+      (
+        await native.pool.query(
+          'SELECT 1 FROM content.hosted_catalogue_subject WHERE route=$1 AND subject_id=$2 AND catalogue_id=$3',
+          [routeOf(subjectId), subjectId, catalogueId],
+        )
+      ).rows,
+    ).toEqual([]);
     await project.run(published.event);
     await project.run(published.event);
     expect(await page()).toEqual([]);

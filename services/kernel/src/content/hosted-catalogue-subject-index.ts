@@ -65,6 +65,7 @@ export function createHostedCatalogueSubjectEffect(pool: Pool): Effect {
       const change = openingChange(event);
       const groups = new Map<number, Map<number, string[]>>();
       for (const subjectId of [...new Set(await openingSubjects(pool, change))].sort()) {
+        if (subjectId === null) throw new TypeError('Missing manuscript Subject');
         const route = routeOf(subjectId);
         if (route === null) throw new TypeError('Invalid manuscript Subject');
         const partition = partitionOf(route);
