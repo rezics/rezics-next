@@ -138,7 +138,7 @@ test(
   async () => {
     await startSite();
     for (const [locale, rule] of Object.entries(rules)) {
-      const messages = await Bun.file(join(app, `messages/${locale}.json`)).json();
+      const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
       for (const path of paths) {
         const signup = path === '/signup';
         const error = signup ? '#signup-handle-error' : '#organization-handle-error';
