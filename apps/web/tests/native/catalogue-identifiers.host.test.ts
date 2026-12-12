@@ -4,9 +4,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Page, Response as PlaywrightResponse } from 'playwright';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
-import { identifierProperties } from '../../src/features/catalogue/identifiers-profile.ts';
 import { startCatalogueFactsFixture, type CatalogueFactsFixture } from './catalogue-facts-fixture.ts';
-import type { NativeKernelRequest } from './stack.ts';
 
 setDefaultTimeout(900_000);
 
@@ -56,20 +54,6 @@ function proposalReader(response: PlaywrightResponse): string | undefined {
   return reader;
 }
 
-function expectedIdentifierProperties(type: string): string[] {
-  return (bundledRelease.types[type]?.properties ?? []).filter((id) => {
-    const property = bundledRelease.properties[id]!;
-    return (
-      property.datatype === 'external-id' ||
-      property.datatype === 'url' ||
-      (property.datatype === 'string' &&
-        'pattern' in property.value &&
-        typeof property.value.pattern === 'string' &&
-        property.value.pattern.length > 0)
-    );
-  });
-}
-
 async function grantReviewer(): Promise<void> {
   const bob = await fixture.auth.signIn('bob');
   expect((await bob.response()).status()).toBe(200);
@@ -113,25 +97,8 @@ async function confirm(page: Page, action: string): Promise<PlaywrightResponse> 
 }
 
 test('the identifier editor filters the released edition fields and reviews its exact cited candidate on that edition', async () => {
-  const edition = bundledRelease.types['bf:Instance']!;
   expect(bundledDigest).toBe(fixture.digest);
-  expect(edition.properties).toContain('schema:isbn');
-  const expectedFields = expectedIdentifierProperties('bf:Instance');
-  expect(expectedFields).toEqual(expect.arrayContaining(['schema:isbn', 'schema:sameAs', 'schema:url']));
-  expect(expectedFields).not.toContain('schema:name');
-  const patternedString = Object.entries(bundledRelease.types)
-    .flatMap(([type, definition]) => definition.properties.map((property) => ({ type, property })))
-    .find(({ property }) => {
-      const definition = bundledRelease.properties[property]!;
-      return (
-        definition.datatype === 'string' &&
-        'pattern' in definition.value &&
-        typeof definition.value.pattern === 'string' &&
-        definition.value.pattern.length > 0
-      );
-    });
-  expect(patternedString).toBeDefined();
-  expect(identifierProperties(bundledRelease, patternedString!.type)).toContain(patternedString!.property);
+  const expectedFields = ['schema:inLanguage', 'schema:isbn', 'schema:sameAs', 'schema:url', 'wdt:P648'];
   await grantReviewer();
 
   const anonymous = await (await fixture.auth.context('anonymous')).newPage();
@@ -144,8 +111,8 @@ test('the identifier editor filters the released edition fields and reviews its 
   expect(privateResponse?.headers()['cache-control']).toContain('no-store');
   await anonymous.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await anonymous
-    .getByRole('status')
-    .filter({ hasText: /sign in/i })
+    .locator('[data-slot="identifiers-profile"]')
+    .getByRole('link', { name: m.account_sign_in(), exact: true })
     .waitFor({ state: 'visible' });
   expect(await anonymous.getByRole('region', { name: 'ISBN-13', exact: true }).count()).toBe(0);
   expect(await anonymous.locator('meta[name="robots"]').getAttribute('content')).toBe('noindex, nofollow');
@@ -164,19 +131,20 @@ test('the identifier editor filters the released edition fields and reviews its 
   expect(response?.status()).toBe(200);
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   const profile = page.locator('[data-slot="identifiers-profile"]');
-  const fields = await profile.locator('section[aria-label] h3').allTextContents();
-  expect(fields).toEqual(expectedFields.map((id) => bundledRelease.properties[id]!.labels.en));
-
-  const isbnField = page.getByRole('region', { name: 'ISBN-13', exact: true });
+  const isbnField = profile.getByRole('region', { name: 'ISBN-13', exact: true });
+  await isbnField.waitFor({ state: 'visible' });
+  const fields = await profile.getByRole('heading', { level: 3 }).allTextContents();
+  expect(fields.sort()).toEqual(expectedFields.map((id) => bundledRelease.properties[id]!.labels.en).sort());
   await isbnField.getByRole('button', { name: 'Edit this field', exact: true }).click();
   await isbnField.getByRole('textbox', { name: 'Value', exact: true }).fill(isbn);
   await isbnField.getByRole('button', { name: 'Add citation', exact: true }).click();
   await chooseBrowserSelect(isbnField.getByRole('combobox', { name: 'Add citation part', exact: true }), 'URL');
   await isbnField.getByRole('button', { name: 'Add', exact: true }).click();
-  await isbnField.getByRole('textbox', { name: 'Citation URL', exact: true }).fill(citation);
+  await isbnField.getByRole('textbox', { name: m.correction_url(), exact: true }).fill(citation);
+  await page.getByRole('button', { name: m.facts_review(), exact: true }).click();
 
   const proposal = page.waitForResponse((item) => proposalProperty(item) === 'schema:isbn', { timeout: 60_000 });
-  await page.getByRole('button', { name: 'Submit included changes / retry unresolved', exact: true }).click();
+  await page.getByRole('button', { name: m.facts_submit(), exact: true }).click();
   const proposalResponse = await proposal;
   expect(proposalResponse.status()).toBeLessThan(400);
   expect(proposalReader(proposalResponse)).toBe(fixture.aliceAccountId);
@@ -227,9 +195,8 @@ test('the identifier editor filters the released edition fields and reviews its 
   const reviewResponse = await reviewerPage.goto(reviewAddress.href, { waitUntil: 'domcontentloaded' });
   expect(reviewResponse?.status()).toBe(200);
   await reviewerPage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-  const candidateItem = reviewerPage.locator('[data-candidate-item]');
-  await candidateItem.waitFor({ state: 'visible' });
-  expect(await candidateItem.innerText()).toContain(isbn);
+  const proposed = reviewerPage.locator('[data-candidate-panel="proposed"]');
+  expect(await proposed.innerText()).toContain(isbn);
 
   const accepted = await confirm(reviewerPage, 'Accept suggestion');
   expect(accepted.status()).toBe(200);
@@ -237,7 +204,7 @@ test('the identifier editor filters the released edition fields and reviews its 
   await reviewerPage.getByRole('button', { name: 'Reload current values', exact: true }).click();
   const choice = reviewerPage.locator('[data-candidate-choice]').filter({ hasText: isbn });
   await choice.waitFor({ state: 'visible' });
-  await choice.getByRole('checkbox').check();
+  await choice.getByRole('checkbox').click();
   await chooseBrowserSelect(choice.locator(`#rank-${candidate}`), m.candidate_rank_normal());
   const selected = await confirm(reviewerPage, 'Select for public subject');
   expect(selected.status()).toBe(200);

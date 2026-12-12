@@ -1,3 +1,5 @@
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
@@ -25,8 +27,8 @@ async function openEditor(page: Page): Promise<void> {
   const navigation = await page.goto(`${fixture.stack.web}${fixture.editorPath}`, { waitUntil: 'domcontentloaded' });
   expect(navigation?.status()).toBe(200);
   await hydrate(page);
-  await page.getByRole('button', { name: 'Open relation editor', exact: true }).click();
-  await playExpect(page.getByLabel('Relation', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: m.relation_open(), exact: true }).click();
+  await playExpect(page.getByLabel(m.relation_property(), { exact: true })).toBeVisible();
 }
 
 async function pickSubject(page: Page, label: string, title: string): Promise<void> {
@@ -37,24 +39,22 @@ async function pickSubject(page: Page, label: string, title: string): Promise<vo
 }
 
 async function draftCredit(page: Page, roleLabel: string): Promise<void> {
-  await page.getByLabel('Relation', { exact: true }).click();
-  await page.getByRole('option', { name: 'voice actor', exact: true }).click();
-  await pickSubject(page, 'Target subject', fixture.person.label);
-  await page.getByLabel('Qualifier', { exact: true }).click();
-  await page.getByRole('option', { name: 'character role', exact: true }).click();
-  await page.getByRole('button', { name: 'Add a qualifier', exact: true }).click();
+  await chooseBrowserSelect(page.getByLabel(m.relation_property(), { exact: true }), 'voice actor');
+  await pickSubject(page, m.relation_target(), fixture.person.label);
+  await chooseBrowserSelect(page.getByLabel(m.relation_qualifier(), { exact: true }), 'character role');
+  await page.getByRole('button', { name: m.relation_add_qualifier(), exact: true }).click();
   await pickSubject(page, 'character role', roleLabel);
-  await page.getByLabel('Citation URL', { exact: true }).fill(citation);
-  await page.getByRole('button', { name: 'Add citation', exact: true }).click();
+  await page.getByLabel(m.relation_citation(), { exact: true }).fill(citation);
+  await page.getByRole('button', { name: m.relation_add_citation(), exact: true }).click();
 }
 
-async function confirmPropose(page: Page): Promise<void> {
-  const group = page.getByRole('group', { name: 'Confirm: Propose relation' });
+async function confirmAction(page: Page, action: string): Promise<void> {
+  const group = page.getByRole('group', { name: m.candidate_confirm_title({ action }), exact: true });
   if (!(await group.isVisible())) {
-    await page.getByRole('button', { name: 'Propose relation', exact: true }).click();
+    await page.getByRole('button', { name: action, exact: true }).click();
     await playExpect(group).toBeVisible();
   }
-  await group.getByRole('button', { name: 'Propose relation', exact: true }).click();
+  await group.getByRole('button', { name: action, exact: true }).click();
 }
 
 function candidatePosts() {
@@ -82,11 +82,11 @@ describe('native catalogue relation contribution', () => {
         code: 'forbidden',
       }),
     });
-    await confirmPropose(page);
+    await confirmAction(page, m.relation_propose());
     await fixture.stack.syncKernelRequests();
-    await playExpect(page.getByRole('alert')).toContainText('You do not have permission for this operation.');
-    await playExpect(page.getByLabel('Relation', { exact: true })).toHaveValue(voiceCredit);
-    await playExpect(page.getByRole('combobox', { name: 'Target subject', exact: true })).toHaveValue(
+    await playExpect(page.getByRole('alert')).toContainText(m.candidate_denied());
+    await playExpect(page.getByLabel(m.relation_property(), { exact: true })).toHaveText('voice actor');
+    await playExpect(page.getByRole('combobox', { name: m.relation_target(), exact: true })).toHaveValue(
       fixture.person.label,
     );
     await playExpect(page.getByRole('combobox', { name: 'character role', exact: true })).toHaveValue(
@@ -105,16 +105,16 @@ describe('native catalogue relation contribution', () => {
         code: 'overloaded',
       }),
     });
-    await confirmPropose(page);
+    await confirmAction(page, m.relation_propose());
     await fixture.stack.syncKernelRequests();
-    await playExpect(page.getByRole('alert')).toContainText('The result could not be confirmed.');
+    await playExpect(page.getByRole('alert')).toContainText(m.candidate_unavailable());
     const beforeRetry = candidatePosts();
     const uncertain = beforeRetry.at(-1);
     expect(uncertain?.failure?.status).toBe(503);
     expect(uncertain?.idempotencyKey).toBeTruthy();
 
-    await confirmPropose(page);
-    await playExpect(page.getByRole('status').filter({ hasText: 'Relation proposed.' })).toBeVisible();
+    await confirmAction(page, m.relation_propose());
+    await playExpect(page.getByRole('status').filter({ hasText: m.relation_proposed() })).toBeVisible();
     await fixture.stack.syncKernelRequests();
     const retried = candidatePosts().at(-1);
     expect(retried?.idempotencyKey).toBe(uncertain?.idempotencyKey);
@@ -137,8 +137,7 @@ describe('native catalogue relation contribution', () => {
         value: { type: 'value', content: citation },
       }),
     );
-    await playExpect(page.getByRole('button', { name: 'Accept suggestion', exact: true })).toBeDisabled();
-    // The installed native projection, rather than the public target or session, owns each offered operation.
+    await playExpect(page.getByRole('button', { name: m.candidate_accept(), exact: true })).toBeDisabled();
     const authority = await fixture.stack.kernel(
       '/v1/viewerActions',
       {
@@ -155,13 +154,13 @@ describe('native catalogue relation contribution', () => {
     expect(operations).not.toContain('subject.accept_candidate');
     expect(operations).not.toContain('subject.adopt');
 
-    await playExpect(page.getByRole('heading', { name: 'Review this slot', exact: true })).toBeVisible();
+    await playExpect(page.getByRole('heading', { name: m.relation_review_slot(), exact: true })).toBeVisible();
     await playExpect(page.getByText(fixture.firstRole.label, { exact: true }).first()).toBeVisible();
     expect(await readPublicStatements(fixture.stack, fixture.movie.id, voiceCredit)).toEqual([]);
 
     await pickSubject(page, 'character role', fixture.secondRole.label);
-    await confirmPropose(page);
-    await playExpect(page.getByRole('status').filter({ hasText: 'Relation proposed.' })).toBeVisible();
+    await confirmAction(page, m.relation_propose());
+    await playExpect(page.getByRole('status').filter({ hasText: m.relation_proposed() })).toBeVisible();
     const second = await readSlotCandidates(fixture.stack, fixture.movie.id, {
       property: voiceCredit,
       target: fixture.person.id,
@@ -192,28 +191,23 @@ describe('native catalogue relation contribution', () => {
       );
       expect(result.status).toBe(201);
     };
-    const confirmAction = async (action: string) => {
-      await page.getByRole('button', { name: action, exact: true }).click();
-      await page
-        .getByRole('group', { name: `Confirm: ${action}` })
-        .getByRole('button', { name: action, exact: true })
-        .click();
-    };
     // Each entry uses its own current native permission, confirmation and exact readback.
     await grant('context:accept');
-    await page.getByRole('button', { name: 'Reload current values', exact: true }).click();
-    await page.getByRole('button', { name: 'Review suggestion', exact: true }).click();
-    await confirmAction('Accept suggestion');
+    await page.getByRole('button', { name: m.candidate_reload(), exact: true }).click();
+    await page.getByRole('button', { name: m.candidate_review(), exact: true }).click();
+    await confirmAction(page, m.candidate_accept());
+    await playExpect(page.getByRole('status').filter({ hasText: m.candidate_accepted() })).toBeVisible();
     const secondSlot = { property: voiceCredit, target: fixture.person.id, key: fixture.secondRole.id };
     const decided = await readSlotCandidates(fixture.stack, fixture.movie.id, secondSlot);
     expect(decided[0]?.id).toBe(second[0]?.id);
     expect(decided[0]?.decision).toBe('accepted');
     expect(await readPublicStatements(fixture.stack, fixture.movie.id, voiceCredit)).toEqual([]);
-    await playExpect(page.getByRole('button', { name: 'Select for public subject', exact: true })).toBeDisabled();
+    await playExpect(page.getByRole('button', { name: m.candidate_adopt(), exact: true })).toBeDisabled();
     await grant('context:adopt');
-    await page.getByRole('button', { name: 'Reload current values', exact: true }).click();
-    await page.getByRole('button', { name: 'Review suggestion', exact: true }).click();
-    await confirmAction('Select for public subject');
+    await page.getByRole('button', { name: m.candidate_reload(), exact: true }).click();
+    await page.getByRole('button', { name: m.candidate_review(), exact: true }).click();
+    await confirmAction(page, m.candidate_adopt());
+    await playExpect(page.getByRole('status').filter({ hasText: m.candidate_selected() })).toBeVisible();
     const selected = await readPublicStatements(fixture.stack, fixture.movie.id, voiceCredit);
     expect(selected.map((item) => item.id)).toEqual([second[0]!.id]);
 

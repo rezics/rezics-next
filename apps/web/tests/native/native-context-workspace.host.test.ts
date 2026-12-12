@@ -1,3 +1,6 @@
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
+import { expect as ui } from 'playwright/test';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { BrowserContext, Page } from 'playwright';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -165,8 +168,8 @@ test('signed-in Alice discovers a named Context, creates one, then deletes and r
 
   const directoryStart = stack.kernelRequests().length;
   const directory = await visit(`/en/my/contexts?query=${encodeURIComponent(discovered)}`);
-  await expect(directory.getByRole('heading', { name: 'Editorial Contexts' })).toBeVisible();
-  await expect(directory.getByRole('link', { name: discovered })).toBeVisible();
+  await ui(directory.getByRole('heading', { name: 'Editorial Contexts' })).toBeVisible();
+  await ui(directory.getByRole('link', { name: discovered })).toBeVisible();
   await waitForBff(directory);
   const directoryReads = bffRequests(directoryStart).filter(
     (request) => request.method === 'GET' && new URL(request.url, stack.kernelOrigin).pathname === '/v1/contexts',
@@ -180,11 +183,11 @@ test('signed-in Alice discovers a named Context, creates one, then deletes and r
   await directory.getByRole('searchbox', { name: 'Search Contexts' }).fill('no-such-native-context');
   await directory.getByRole('button', { name: 'Search' }).click();
   await directory.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-  await expect(directory.getByText('No matching Contexts')).toBeVisible();
+  await ui(directory.getByText('No matching Contexts')).toBeVisible();
 
   await directory.getByRole('link', { name: 'Create a Context' }).click();
   await directory.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-  await directory.getByLabel('Name language').selectOption('ja');
+  await chooseBrowserSelect(directory.getByRole('combobox', { name: m.ctxw_language() }), 'Japanese');
   const createdLabel = `読者の編集 ${crypto.randomUUID().slice(0, 8)}`;
   await directory.getByLabel('Context name').fill(createdLabel);
   const createStart = stack.kernelRequests().length;
@@ -193,14 +196,15 @@ test('signed-in Alice discovers a named Context, creates one, then deletes and r
   );
   await directory.getByRole('button', { name: 'Create a Context' }).click();
   expect((await createBff).status()).toBe(200);
-  await expect(directory.getByText('The request was confirmed')).toBeVisible();
+  await ui(directory.getByText(m.ctxw_confirmed())).toBeVisible();
   await waitForBff(directory);
   const createWrites = bffRequests(createStart).filter(
     (request) => request.method === 'POST' && new URL(request.url, stack.kernelOrigin).pathname === '/v1/contexts',
   );
   expect(createWrites).toHaveLength(1);
+  expect(JSON.parse(createWrites[0]!.body!).labels).toEqual({ ja: createdLabel });
   const open = directory.getByRole('link', { name: 'Open Context' });
-  await expect(open).toBeVisible();
+  await ui(open).toBeVisible();
   const workspaceHref = await open.getAttribute('href');
   expect(workspaceHref).toMatch(/\/en\/my\/contexts\/[0-9a-f-]{36}$/i);
   const createdId = workspaceHref!.split('/').at(-1)!;
@@ -208,21 +212,21 @@ test('signed-in Alice discovers a named Context, creates one, then deletes and r
 
   await open.click();
   await directory.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-  await expect(directory.getByRole('heading', { name: createdLabel })).toBeVisible();
-  await expect(directory.getByText('Community Context')).toBeVisible();
-  await expect(directory.getByRole('button', { name: 'Delete Context' })).toBeEnabled();
+  await ui(directory.getByRole('heading', { name: createdLabel })).toBeVisible();
+  await ui(directory.getByText('Community Context')).toBeVisible();
+  await ui(directory.getByRole('button', { name: 'Delete Context' })).toBeEnabled();
 
   const deleteStart = stack.kernelRequests().length;
   await directory.getByRole('button', { name: 'Delete Context' }).click();
   const deleteBff = directory.waitForResponse(
     (response) => response.request().method() === 'POST' && isServerFn(response.url()),
   );
-  await directory.getByRole('dialog').getByRole('button', { name: 'Delete Context' }).click();
+  await directory.getByRole('alertdialog').getByRole('button', { name: 'Delete Context' }).click();
   expect((await deleteBff).status()).toBe(200);
-  await expect(directory.getByText('The request was confirmed')).toBeVisible();
-  await expect(directory.getByText('This deleted Context is unavailable as an editorial source')).toBeVisible();
-  await expect(directory.getByText('Purge scheduled after')).toBeVisible();
-  await expect(directory.getByRole('button', { name: 'Restore Context' })).toBeEnabled();
+  await ui(directory.getByText(m.ctxw_confirmed())).toBeVisible();
+  await ui(directory.getByText('This deleted Context is unavailable as an editorial source')).toBeVisible();
+  await ui(directory.getByText(m.ctxw_purge_after())).toBeVisible();
+  await ui(directory.getByRole('button', { name: 'Restore Context' })).toBeEnabled();
   await waitForBff(directory);
   const deletedWrites = bffRequests(deleteStart).filter(
     (request) =>
@@ -246,10 +250,10 @@ test('signed-in Alice discovers a named Context, creates one, then deletes and r
   expect(await contextOperations(createdId)).toContain('context.restore');
   expect(await contextOperations(createdId)).not.toContain('context.delete');
   const deletedPage = await visit(`/en/my/contexts?query=${encodeURIComponent(createdLabel)}&deleted=true`);
-  await expect(deletedPage.getByRole('link', { name: createdLabel })).toBeVisible();
+  await ui(deletedPage.getByRole('link', { name: createdLabel })).toBeVisible();
   await deletedPage.close();
   const activePage = await visit(`/en/my/contexts?query=${encodeURIComponent(createdLabel)}`);
-  await expect(activePage.getByText('No matching Contexts')).toBeVisible();
+  await ui(activePage.getByText('No matching Contexts')).toBeVisible();
   await activePage.close();
 
   await stack.injectKernelFailureOnce({
@@ -267,19 +271,19 @@ test('signed-in Alice discovers a named Context, creates one, then deletes and r
     }),
   });
   await directory.getByRole('button', { name: 'Read current state' }).click();
-  await expect(directory.getByText('Current action permissions are unavailable. Changes are disabled.')).toBeVisible();
-  await expect(directory.getByRole('button', { name: 'Restore Context' })).toBeDisabled();
+  await ui(directory.getByText(m.ctxw_actions_unavailable())).toBeVisible();
+  await ui(directory.getByRole('button', { name: 'Restore Context' })).toBeDisabled();
   await directory.getByRole('button', { name: 'Read current state' }).click();
-  await expect(directory.getByRole('button', { name: 'Restore Context' })).toBeEnabled();
+  await ui(directory.getByRole('button', { name: 'Restore Context' })).toBeEnabled();
 
   const restoreStart = stack.kernelRequests().length;
   const restoreBff = directory.waitForResponse(
     (response) => response.request().method() === 'POST' && isServerFn(response.url()),
   );
   await directory.getByRole('button', { name: 'Restore Context' }).click();
-  await directory.getByRole('dialog').getByRole('button', { name: 'Restore Context' }).click();
+  await directory.getByRole('alertdialog').getByRole('button', { name: 'Restore Context' }).click();
   expect((await restoreBff).status()).toBe(200);
-  await expect(directory.getByRole('button', { name: 'Delete Context' })).toBeEnabled();
+  await ui(directory.getByRole('button', { name: 'Delete Context' })).toBeEnabled();
   await waitForBff(directory);
   expect(
     bffRequests(restoreStart).some(
@@ -291,9 +295,9 @@ test('signed-in Alice discovers a named Context, creates one, then deletes and r
   expect(await contextOperations(createdId)).toContain('context.delete');
 
   const global = await visit(`/en/my/contexts/${PAGE_GLOBAL_CONTEXT}`);
-  await expect(global.getByText('Global is shared editorial authority')).toBeVisible();
-  await expect(global.getByRole('button', { name: 'Delete Context' })).toHaveCount(0);
-  await expect(global.getByRole('button', { name: 'Restore Context' })).toHaveCount(0);
+  await ui(global.getByText('Global is shared editorial authority')).toBeVisible();
+  await ui(global.getByRole('button', { name: 'Delete Context' })).toHaveCount(0);
+  await ui(global.getByRole('button', { name: 'Restore Context' })).toHaveCount(0);
   await global.close();
 
   await stack.injectKernelFailureOnce({
@@ -314,13 +318,13 @@ test('signed-in Alice discovers a named Context, creates one, then deletes and r
   const failedReadBff = directory.waitForResponse(
     (response) => response.request().method() === 'POST' && isServerFn(response.url()),
   );
-  await directory.getByRole('dialog').getByRole('button', { name: 'Delete Context' }).click();
+  await directory.getByRole('alertdialog').getByRole('button', { name: 'Delete Context' }).click();
   expect((await failedReadBff).status()).toBe(200);
-  await expect(directory.getByText('The request was confirmed')).toBeVisible();
-  await expect(directory.getByText('Current Context information is unavailable')).toBeVisible();
+  await ui(directory.getByText(m.ctxw_confirmed())).toBeVisible();
+  await ui(directory.getByRole('status').filter({ hasText: m.ctxw_confirmed() })).toContainText(m.ctxw_unavailable());
 
   const discoveredPage = await visit(`/en/my/contexts/${discoveredId}`);
-  await expect(discoveredPage.getByRole('heading', { name: discovered })).toBeVisible();
+  await ui(discoveredPage.getByRole('heading', { name: discovered })).toBeVisible();
   await discoveredPage.close();
 
   const revokedDelete = await kernelJson<{ context: { id: string } }>('/v1/contexts', {
@@ -328,12 +332,12 @@ test('signed-in Alice discovers a named Context, creates one, then deletes and r
     body: JSON.stringify({ labels: { en: `Revoked delete ${crypto.randomUUID()}` } }),
   });
   const revokedDeletePage = await visit(`/en/my/contexts/${revokedDelete.body.context.id}`);
-  await expect(revokedDeletePage.getByRole('button', { name: 'Delete Context' })).toBeEnabled();
+  await ui(revokedDeletePage.getByRole('button', { name: 'Delete Context' })).toBeEnabled();
   await revokeContextOwner(revokedDelete.body.context.id);
   expect(await contextOperations(revokedDelete.body.context.id)).not.toContain('context.delete');
   await revokedDeletePage.getByRole('button', { name: 'Delete Context' }).click();
-  await revokedDeletePage.getByRole('dialog').getByRole('button', { name: 'Delete Context' }).click();
-  await expect(revokedDeletePage.getByText('Your current permissions do not allow this request.')).toBeVisible();
+  await revokedDeletePage.getByRole('alertdialog').getByRole('button', { name: 'Delete Context' }).click();
+  await ui(revokedDeletePage.getByText(m.ctxw_denied())).toBeVisible();
   await revokedDeletePage.close();
 
   const revokedRestore = await kernelJson<{ context: { id: string; labels: Record<string, string> } }>('/v1/contexts', {
@@ -341,15 +345,15 @@ test('signed-in Alice discovers a named Context, creates one, then deletes and r
     body: JSON.stringify({ labels: { en: `Revoked restore ${crypto.randomUUID()}` } }),
   });
   const revokedRestorePage = await visit(`/en/my/contexts/${revokedRestore.body.context.id}`);
-  await expect(revokedRestorePage.getByRole('button', { name: 'Delete Context' })).toBeEnabled();
+  await ui(revokedRestorePage.getByRole('button', { name: 'Delete Context' })).toBeEnabled();
   await revokedRestorePage.getByRole('button', { name: 'Delete Context' }).click();
-  await revokedRestorePage.getByRole('dialog').getByRole('button', { name: 'Delete Context' }).click();
-  await expect(revokedRestorePage.getByRole('button', { name: 'Restore Context' })).toBeEnabled();
+  await revokedRestorePage.getByRole('alertdialog').getByRole('button', { name: 'Delete Context' }).click();
+  await ui(revokedRestorePage.getByRole('button', { name: 'Restore Context' })).toBeEnabled();
   await revokeContextOwner(revokedRestore.body.context.id);
   expect(await contextOperations(revokedRestore.body.context.id)).not.toContain('context.restore');
   await revokedRestorePage.getByRole('button', { name: 'Restore Context' }).click();
-  await revokedRestorePage.getByRole('dialog').getByRole('button', { name: 'Restore Context' }).click();
-  await expect(revokedRestorePage.getByText('Your current permissions do not allow this request.')).toBeVisible();
+  await revokedRestorePage.getByRole('alertdialog').getByRole('button', { name: 'Restore Context' }).click();
+  await ui(revokedRestorePage.getByText(m.ctxw_denied())).toBeVisible();
   await revokedRestorePage.close();
   await directory.close();
 });

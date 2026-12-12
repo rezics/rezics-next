@@ -1,5 +1,7 @@
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import type { Locator, Page } from 'playwright';
+import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { startAuthStack } from './auth-stack.ts';
@@ -19,17 +21,16 @@ afterAll(async () => {
   await stack?.stop();
 }, 180_000);
 
-async function addPart(group: Locator, property: string, label: RegExp, value: string) {
-  await group.getByLabel('Add citation part', { exact: true }).selectOption(property);
-  await group.getByRole('button', { name: 'Add', exact: true }).click();
-  const part = group.locator('div[data-statement-addition]').filter({ hasText: label }).last();
-  await part.getByRole('textbox').fill(value);
+async function nameRecord(page: Page, type: string, label: string) {
+  await chooseBrowserSelect(page.getByLabel(m.catalogue_create_type(), { exact: true }), type);
+  await page.locator('#create-language-0').fill('en');
+  await page.locator('#create-label-0').fill(label);
 }
 
-async function confirmCreate(page: Page) {
+async function confirmCreate(page: Page, grain: string) {
   const submit = page.getByRole('button', { name: 'Create subject', exact: true });
   await submit.click();
-  await page.locator('[data-catalogue-file-create-review]').waitFor({ state: 'visible' });
+  await playExpect(page.locator('[data-catalogue-file-create-review]').getByText(grain)).toBeVisible();
   await submit.click();
 }
 
@@ -45,72 +46,77 @@ test('File creation reviews grouped evidence, copies a reference, and retries un
   expect(journey.url).toBe(`${stack.web}/en/catalogue/file`);
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);
-  await page.locator('form').waitFor({ state: 'visible' });
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
-  const type = page.getByLabel('Type', { exact: true });
-  const options = await type
-    .locator('option')
-    .evaluateAll((nodes) => nodes.map((node) => (node as HTMLOptionElement).value).filter((value) => value.length > 0));
-  expect(options.length).toBeGreaterThan(0);
-  await type.selectOption(options[0]!);
+  await page.locator('#create-type').waitFor({ state: 'visible' });
+  await page.getByText(m.identity_intake_authority_allowed()).waitFor({ state: 'visible' });
   const token = crypto.randomUUID().slice(0, 8);
   const label = `Native evidenced catalogue file ${token}`;
-  await page.locator('#create-label-0').fill(label);
-  const addFact = page.getByLabel('Add an initial fact', { exact: true });
-  if (await addFact.count()) {
-    const properties = await addFact
-      .locator('option')
-      .evaluateAll((nodes) =>
-        nodes.map((node) => (node as HTMLOptionElement).value).filter((value) => value.length > 0),
-      );
-    if (properties.includes('schema:sameAs')) {
-      await addFact.selectOption('schema:sameAs');
-      await page.getByRole('button', { name: 'Add an initial fact', exact: true }).click();
-      const row = page.locator('[data-slot="catalogue-file-initial-fact"]').first();
-      await row.getByRole('textbox').first().fill(`https://example.org/file/${token}`);
-      const refs = row.getByRole('group', { name: /Citations 1/ });
-      await refs.getByRole('textbox').first().fill(`https://example.org/file-source/${token}`);
-      await addPart(refs, 'schema:inLanguage', /language/i, 'en');
-      if (properties.includes('schema:sha256')) {
-        await addFact.selectOption('schema:sha256');
-        await page.getByRole('button', { name: 'Add an initial fact', exact: true }).click();
-        await page.getByText('Catalogue statement, not a verified local match.').waitFor({ state: 'visible' });
-        await refs.getByRole('button', { name: /Reuse this reference/ }).click();
-        const panel = page.locator('[data-fact-reuse]');
-        await panel.waitFor({ state: 'visible' });
-        await panel.getByRole('checkbox').first().click();
-        await panel.getByRole('button', { name: 'Copy onto selected drafts', exact: true }).click();
-        await playExpect(panel.getByText('Copied onto 1 drafts.')).toBeVisible();
-      }
-    }
-  }
+  await nameRecord(page, 'media object', label);
+  const addFact = page.getByLabel(m.catalogue_file_create_add_fact(), { exact: true });
+  const add = page.getByRole('button', { name: m.correction_add(), exact: true, disabled: false });
+  const rows = page.locator('[data-slot="catalogue-file-initial-fact"]');
+  const url = `https://example.org/file/${token}`;
+  const citation = `https://example.org/file-source/${token}`;
+  const checksum = 'abc123def456';
+  await chooseBrowserSelect(addFact, 'exact match');
+  await add.click();
+  const match = rows.filter({ has: page.getByRole('heading', { name: 'exact match', exact: true }) });
+  await match.locator('section[id$="-fact"]').getByRole('textbox').fill(url);
+  const refs = match.getByRole('group', { name: 'Citations 1', exact: true });
+  await refs.getByRole('textbox').fill(citation);
+  await chooseBrowserSelect(refs.getByLabel(m.correction_add_part()), 'language');
+  await refs.getByRole('button', { name: m.correction_add(), exact: true }).click();
+  await refs.getByRole('textbox', { name: m.correction_value(), exact: true }).fill('en');
 
-  let droppedResponse: { status: number; body: string } | undefined;
+  await chooseBrowserSelect(addFact, 'checksum');
+  await add.click();
+  const hash = rows.filter({ has: page.getByRole('heading', { name: 'checksum', exact: true }) });
+  await playExpect(hash.getByText(m.catalogue_file_hash_statement())).toBeVisible();
+  await hash.locator('section[id$="-fact"]').getByRole('textbox').fill(checksum);
+  await refs.getByRole('button', { name: /Reuse this reference/ }).click();
+  const panel = page.locator('[data-fact-reuse]');
+  await panel.getByRole('checkbox', { name: /checksum/ }).click();
+  await panel.getByRole('button', { name: m.facts_reuse_apply(), exact: true }).click();
+  await playExpect(panel.getByText(m.facts_reuse_applied({ count: 1 }))).toBeVisible();
+
+  let droppedStatus: number | undefined;
   const dropFirstCreateResponse = async (route: import('playwright').Route) => {
-    if (!droppedResponse && route.request().method() === 'POST') {
+    if (!droppedStatus && route.request().method() === 'POST' && route.request().postData()?.includes(token)) {
       const response = await route.fetch();
-      droppedResponse = { status: response.status(), body: await response.text() };
+      droppedStatus = response.status();
       await route.abort('failed');
       return;
     }
     await route.continue();
   };
   await page.route('**/_serverFn/**', dropFirstCreateResponse);
-  await confirmCreate(page);
+  await confirmCreate(page, m.catalogue_file_create_file_grain());
   await page.getByRole('alert').waitFor({ state: 'visible' });
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes('/subjects/') && url.pathname.endsWith('/file'));
   await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
 
-  expect(droppedResponse?.status).toBe(200);
+  expect(droppedStatus).toBe(200);
   await stack.syncKernelRequests();
   const created = posts(label);
-  expect(created.length).toBeGreaterThanOrEqual(2);
+  expect(created).toHaveLength(2);
   expect(created[0]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
   expect(created[1]?.idempotencyKey).toBe(created[0]?.idempotencyKey);
   expect(created[1]?.body).toBe(created[0]?.body);
-  const body = JSON.parse(created[0]!.body!) as { type: string; statements?: Record<string, { rank?: string }[]> };
-  expect(options).toContain(body.type);
+  const body = JSON.parse(created[0]!.body!);
+  expect(body.type).toBe('schema:MediaObject');
+  const references = [
+    {
+      parts: [
+        { property: { id: 'schema:url' }, value: { type: 'value', content: citation } },
+        { property: { id: 'schema:inLanguage' }, value: { type: 'value', content: 'en' } },
+      ],
+    },
+  ];
+  for (const [property, content] of [['schema:sameAs', url], ['wdt:P4092', checksum]] as const) {
+    expect(body.statements[property]).toHaveLength(1);
+    expect(body.statements[property][0]).toMatchObject({ rank: 'normal', value: { type: 'value', content } });
+    expect(body.statements[property][0].references).toEqual(references);
+  }
   const createdId = new URL(page.url()).pathname.match(/^\/en\/subjects\/([^/]+)/)?.[1];
   expect(createdId).toBeTruthy();
   const native = await json<{ subject: { id: string; type: string } }>(
@@ -131,14 +137,12 @@ test('FileGroup creation reviews the group grain and is independently readable',
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/file' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);
-  await page.locator('form').waitFor({ state: 'visible' });
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
-  const type = page.getByLabel('Type', { exact: true });
-  await type.selectOption('rezics:ReleaseGroup');
+  await page.locator('#create-type').waitFor({ state: 'visible' });
+  await page.getByText(m.identity_intake_authority_allowed()).waitFor({ state: 'visible' });
   const token = crypto.randomUUID().slice(0, 8);
   const label = `Native catalogue release group ${token}`;
-  await page.locator('#create-label-0').fill(label);
-  await confirmCreate(page);
+  await nameRecord(page, 'release group', label);
+  await confirmCreate(page, m.catalogue_file_create_group_grain());
   await page.waitForURL((url) => url.pathname.includes('/subjects/') && url.pathname.endsWith('/file'));
   const createdId = new URL(page.url()).pathname.match(/^\/en\/subjects\/([^/]+)/)?.[1];
   expect(createdId).toBeTruthy();
@@ -158,7 +162,7 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
   const guest = await (await auth.context('anonymous')).newPage();
   guest.setDefaultTimeout(30_000);
   await guest.goto(`${stack.web}/en/catalogue/file`, { waitUntil: 'domcontentloaded' });
-  await guest.getByText(/sign in to create a catalogue identity/i).waitFor({ state: 'visible' });
+  await guest.getByText(m.identity_intake_authority_guest()).waitFor({ state: 'visible' });
   expect(await guest.getByLabel('Type', { exact: true }).count()).toBeGreaterThan(0);
   expect(await guest.locator('#create-subject-submit').isDisabled()).toBe(true);
   await guest.close();
@@ -173,11 +177,11 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
     body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
   });
   await page.goto(`${stack.web}/en/catalogue/file`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/required service is unavailable/i).waitFor({ state: 'visible' });
+  await page.getByText(m.identity_intake_authority_dependency()).waitFor({ state: 'visible' });
   expect(await page.getByLabel('Type', { exact: true }).count()).toBeGreaterThan(0);
   expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
-  await page.getByRole('button', { name: /retry creation eligibility/i }).click();
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: m.identity_intake_authority_retry() }).click();
+  await page.getByText(m.identity_intake_authority_allowed()).waitFor({ state: 'visible' });
 
   const alice = await stack.authPersona('alice');
   const revoked = await stack.kernel(
@@ -196,10 +200,9 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
   );
   expect([200, 201, 204, 409]).toContain(revoked.status);
   await page.goto(`${stack.web}/en/catalogue/file`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/does not allow creating a catalogue identity/i).waitFor({ state: 'visible' });
-  await page.getByLabel('Type', { exact: true }).selectOption({ index: 1 });
+  await page.getByText(m.identity_intake_authority_refused_permission()).waitFor({ state: 'visible' });
   const refusedLabel = `Refused catalogue file ${crypto.randomUUID().slice(0, 8)}`;
-  await page.locator('#create-label-0').fill(refusedLabel);
+  await nameRecord(page, 'media object', refusedLabel);
   expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
   expect(posts(refusedLabel)).toHaveLength(0);
 
@@ -222,23 +225,19 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
   );
 
   await page.goto(`${stack.web}/en/catalogue/file`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
-  await page.getByLabel('Type', { exact: true }).selectOption({ index: 1 });
+  await page.getByText(m.identity_intake_authority_allowed()).waitFor({ state: 'visible' });
   const staleLabel = `Stale catalogue file ${crypto.randomUUID().slice(0, 8)}`;
-  await page.locator('#create-label-0').fill(staleLabel);
+  await nameRecord(page, 'media object', staleLabel);
   await page.getByRole('button', { name: 'Create subject', exact: true }).click();
   await page.locator('[data-catalogue-file-create-review]').waitFor({ state: 'visible' });
-  let dropped = false;
-  await page.route('**/_serverFn/**', async (route) => {
-    if (!dropped && route.request().method() === 'POST') {
-      dropped = true;
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
+  await stack.injectKernelFailureOnce({
+    method: 'POST',
+    path: '/v1/subjects',
+    status: 503,
+    body: JSON.stringify({ title: 'Overloaded', status: 503, code: 'overloaded', effect_status: 'not_applied' }),
   });
   await page.getByRole('button', { name: 'Create subject', exact: true }).click();
-  await page.getByRole('alert').waitFor({ state: 'visible' });
+  await page.getByRole('alert').filter({ hasText: m.catalogue_create_uncertain() }).waitFor();
   const sealed = await stack.kernel(
     '/v1/grants:revoke',
     {
@@ -255,12 +254,15 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
   );
   expect([200, 201, 204, 409]).toContain(sealed.status);
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
-  await page.getByRole('alert').waitFor({ state: 'visible' });
+  await page.getByRole('alert').filter({ hasText: m.catalogue_create_denied() }).waitFor();
   await stack.syncKernelRequests();
   const stale = posts(staleLabel);
-  expect(stale.length).toBeGreaterThanOrEqual(1);
-  expect(stale.every((request) => request.idempotencyKey === stale[0]?.idempotencyKey)).toBe(true);
-  expect(stale.every((request) => request.body === stale[0]?.body)).toBe(true);
+  expect(stale).toHaveLength(2);
+  expect(stale[0]!.failure?.status).toBe(503);
+  expect(stale[1]!.responseStatus).toBe(403);
+  expect(stale[0]!.idempotencyKey).toBeTruthy();
+  expect(stale[1]!.idempotencyKey).toBe(stale[0]!.idempotencyKey);
+  expect(stale[1]!.body).toBe(stale[0]!.body);
 
   await json(
     await stack.kernel(
