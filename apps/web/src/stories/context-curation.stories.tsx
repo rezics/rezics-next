@@ -291,7 +291,7 @@ export const LocalAcceptanceRemainsSeparate: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: m.candidate_review() }));
     await userEvent.click(canvas.getByRole('button', { name: m.candidate_accept() }));
     const heading = canvas.getByRole('heading', { name: m.candidate_confirm_title({ action: m.candidate_accept() }) });
-    await expect(canvas.getByText(m.context_confirm_accept())).toBeVisible();
+    await expect(canvas.getByText(m.rwreviewoutcome_accept())).toBeVisible();
     await userEvent.click(within(heading.parentElement!).getByRole('button', { name: m.candidate_accept() }));
     await canvas.findByText(m.context_accepted());
     await expect(canvasElement.querySelector('[data-context-comparison] [role="status"]')).toHaveTextContent(

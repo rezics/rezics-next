@@ -840,7 +840,7 @@ test('Editorial Context family retains supplied comparison, independent controls
     await until(() => buttons(host, m.candidate_review({}, o)).length > 0);
     await click(m.candidate_review({}, o));
     await click(m.candidate_accept({}, o));
-    expect(host.textContent).toContain(m.context_confirm_accept({}, o));
+    expect(host.textContent).toContain(m.rwreviewoutcome_accept({}, o));
     expect(local.calls.filter((call) => call.method === 'POST')).toHaveLength(0);
     await click(m.candidate_accept({}, o));
     await until(() => host.textContent!.includes(m.context_accepted({}, o)));
