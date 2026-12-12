@@ -6,6 +6,7 @@ import { cleanupAll, ownNodeProcess, type ProcessCustody } from '../../web/tests
 
 const app = join(import.meta.dir, '..');
 type Listener = { stop(force: boolean): unknown };
+export type AuthIssuer = Listener & { url: URL };
 
 export function loopbackPort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -24,7 +25,7 @@ export function loopbackPort(): Promise<number> {
 
 /** One Auth app per issuer. The privacy tests restart Vite with new bindings while retaining the same issuer. */
 export function authDevSite(
-  issuer: Listener & { url: URL },
+  issuer: AuthIssuer,
   {
     readyPath = '/login',
     env = {},
