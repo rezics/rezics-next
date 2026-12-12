@@ -33,7 +33,11 @@ export function PublicAccountState({
   return (
     <Empty role={state === 'unavailable' ? 'alert' : 'status'} className="p-6 sm:p-10">
       <EmptyHeader>
-        <EmptyTitle>{page ? <h1>{m.public_account_heading()}</h1> : m.public_account_heading()}</EmptyTitle>
+        {page ? (
+          <EmptyTitle>
+            <h1>{m.public_account_heading()}</h1>
+          </EmptyTitle>
+        ) : null}
         <EmptyDescription>{text}</EmptyDescription>
       </EmptyHeader>
       {state === 'unavailable' && retry && (
@@ -176,27 +180,29 @@ export function PublicRealmsPage({
               {result.next ? m.public_account_realms_more() : m.public_account_realms_empty()}
             </p>
           )}
-          <nav aria-label={m.public_account_realms()} className="flex flex-wrap gap-x-6 gap-y-2">
-            {navigation?.hasPrevious && (
-              <a
-                className={actionClass}
-                href={continuationHref(navigation.previous)}
-                onClick={navigate('previous', navigation.previous)}
-              >
-                {m.music_context_previous_page()}
-              </a>
-            )}
-            {navigation?.later && (
-              <a className={actionClass} href={continuationHref()} onClick={navigate('first')}>
-                {m.public_account_start_again()}
-              </a>
-            )}
-            {result.next && (
-              <a className={actionClass} href={continuationHref(result.next)} onClick={navigate('next', result.next)}>
-                {m.public_account_next()}
-              </a>
-            )}
-          </nav>
+          {navigation?.hasPrevious || navigation?.later || result.next ? (
+            <nav aria-label={m.public_account_realms()} className="flex flex-wrap gap-x-6 gap-y-2">
+              {navigation?.hasPrevious && (
+                <a
+                  className={actionClass}
+                  href={continuationHref(navigation.previous)}
+                  onClick={navigate('previous', navigation.previous)}
+                >
+                  {m.music_context_previous_page()}
+                </a>
+              )}
+              {navigation?.later && (
+                <a className={actionClass} href={continuationHref()} onClick={navigate('first')}>
+                  {m.public_account_start_again()}
+                </a>
+              )}
+              {result.next && (
+                <a className={actionClass} href={continuationHref(result.next)} onClick={navigate('next', result.next)}>
+                  {m.public_account_next()}
+                </a>
+              )}
+            </nav>
+          ) : null}
         </>
       )}
     </article>

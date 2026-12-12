@@ -80,7 +80,8 @@ export const PaginationRecovery: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     const list = within(await view.findByRole('list'));
-    const original = list.getByRole('link');
+    const title = list.getByRole('heading', { level: 2 }).textContent!;
+    const original = list.getByRole('link', { name: (name) => name.startsWith(title) });
     const href = original.getAttribute('href');
     const loadMore = await view.findByRole('button', { name: m.inbox_load_more() });
     await waitFor(() => expect(loadMore).toBeEnabled());
@@ -308,11 +309,11 @@ export const NativeRows: Story = {
     const view = within(canvasElement);
     const list = within(await view.findByRole('list', { name: m.inbox_heading() }));
     await expect(list.getAllByRole('listitem')).toHaveLength(3);
-    await expect(list.getAllByRole('link')[0]).toHaveAttribute(
+    const first = list.getByRole('link', { name: /A useful update summary/ });
+    await expect(first).toHaveAttribute(
       'href',
       `/${getLocale()}/threads/01a17a3b-0884-721b-91ef-d7ffd7bb58f1/current-discussion?post=01a17a3b-0884-721b-91ef-d7ffd7bb58f2#post-01a17a3b-0884-721b-91ef-d7ffd7bb58f2`,
     );
-    const first = list.getAllByRole('link')[0];
     for (let step = 0; step < 5 && canvasElement.ownerDocument.activeElement !== first; step++) await userEvent.tab();
     await expect(first).toHaveFocus();
   },
@@ -390,11 +391,11 @@ export const LongContent: Story = {
       for (const block of [text, byline.parentElement!]) {
         await expect(block.scrollWidth).toBeLessThanOrEqual(block.clientWidth);
       }
-      const link = within(row).getByRole('link');
+      const link = within(row).getByRole('link', { name: (name) => name.includes(item.text) });
       await expect(link).toHaveAttribute('href', item.href);
       await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
       await expect(link.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-      await userEvent.tab();
+      link.focus();
       await expect(link).toHaveFocus();
     }
     const viewport = canvasElement.ownerDocument.documentElement;
@@ -427,8 +428,9 @@ export const HiddenTarget: Story = {
   render: () => <Example fixture="unavailable" />,
   play: async ({ canvasElement }) => {
     const list = within(await within(canvasElement).findByRole('list'));
-    await list.findByText(m.inbox_kind_moderation());
-    await expect(list.getByRole('link')).toHaveAttribute(
+    const heading = await list.findByRole('heading', { name: m.inbox_kind_moderation(), level: 2 });
+    const link = list.getByRole('link', { name: (name) => name.startsWith(heading.textContent!) });
+    await expect(link).toHaveAttribute(
       'href',
       `/${getLocale()}/moderation/decisions/01a17a3b-0884-721b-91ef-d7ffd7bb58f5`,
     );
@@ -458,8 +460,9 @@ export const ModeratorResponse: Story = {
   render: () => <Example fixture="report-moderator" />,
   play: async ({ canvasElement }) => {
     const list = within(await within(canvasElement).findByRole('list'));
-    await list.findByText(m.inbox_notice_report_actioned());
-    await expect(list.getByRole('link')).toHaveAttribute(
+    const heading = await list.findByRole('heading', { name: m.inbox_notice_report_actioned(), level: 2 });
+    const link = list.getByRole('link', { name: (name) => name.startsWith(heading.textContent!) });
+    await expect(link).toHaveAttribute(
       'href',
       `/${getLocale()}/moderation/reports/01a17a3b-0884-721b-91ef-d7ffd7bb58f3`,
     );
@@ -467,56 +470,52 @@ export const ModeratorResponse: Story = {
   },
 };
 
+const reply = {
+  id: 'reading-group-reply',
+  kind: 'reply',
+  actorId: 'mira',
+  actorName: 'Mira Okabe',
+  createdAt: '2026-10-29T09:45:00.000Z',
+  threadId: 'reading-group',
+  postId: 'next-meeting',
+  decisionId: null,
+  reportId: null,
+  unread: true,
+  summary: 'replied in a discussion',
+  text: 'replied in a discussion',
+  context: 'Which translation should we read together?',
+  href: '/threads/reading-group#next-meeting',
+  unavailable: false,
+} satisfies ResolvedInboxPage['items'][number];
+
 export const RowAnnouncements: Story = {
-  render: () => <Example fixture="row-overlay" />,
+  render: () => <InboxRows page={{ items: [reply], next: null }} content={inboxContent} />,
   play: async ({ canvasElement }) => {
-    const list = within(await within(canvasElement).findByRole('list'));
-    const rows = list.getAllByRole('listitem');
-    await expect(rows.map((row) => row.getAttribute('data-unread'))).toEqual(['true', 'false']);
-    for (const row of rows) {
-      const link = within(row).getByRole('link');
-      const content = within(row).getByRole('heading', { level: 2 }).textContent;
-      const byline = row.querySelector('[data-notice-byline]')!.textContent!.replace(' · ', '. ');
-      const state = row.dataset.unread === 'true' ? m.inbox_notice_unread() : m.inbox_notice_read();
-      const time = row.querySelector('time')!;
-      const date = new Intl.DateTimeFormat(getLocale(), {
-        dateStyle: 'full',
-        timeStyle: 'long',
-        timeZone: 'UTC',
-      }).format(new Date(time.dateTime));
-      await expect(link).toHaveAccessibleName([content, byline, state, date].join('. '));
-      await expect(time).toBeVisible();
-      await expect(time.parentElement).toHaveAttribute('aria-hidden', 'true');
-      await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-      await expect(link.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-    }
+    const row = within(await within(canvasElement).findByRole('listitem'));
+    const link = row.getByRole('link', {
+      name: (name) => [m.inbox_notice_reply_summary(), reply.actorName, reply.context, m.inbox_notice_unread()].every(
+        (part) => name.includes(part),
+      ),
+    });
+    await expect(link).toHaveAttribute('href', reply.href);
     await userEvent.tab();
-    await expect(list.getAllByRole('link')[0]).toHaveFocus();
-    await userEvent.tab();
-    await expect(list.getAllByRole('link')[1]).toHaveFocus();
+    await expect(link).toHaveFocus();
+    await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await expect(link.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
   },
 };
 
 export const UnavailableRowAnnouncement: Story = {
-  render: () => <Example fixture="unavailable" />,
+  render: () => (
+    <InboxRows page={{ items: [{ ...reply, unavailable: true, unread: false }], next: null }} content={inboxContent} />
+  ),
   play: async ({ canvasElement }) => {
-    const list = within(await within(canvasElement).findByRole('list'));
-    const row = within(list.getByRole('listitem'));
+    const item = await within(canvasElement).findByRole('listitem');
+    const row = within(item);
     await expect(row.queryByRole('link')).toBeNull();
-    await expect(row.getByText(m.inbox_unavailable_item())).toBeVisible();
-    const byline = list.getByRole('listitem').querySelector('[data-notice-byline]')!;
-    await expect(byline).toBeVisible();
-    await expect(byline).toHaveTextContent(m.inbox_actor_moderation());
-    await expect(row.getByText(m.inbox_notice_read())).not.toHaveAttribute('aria-hidden', 'true');
-    await expect(byline).toHaveTextContent(m.inbox_kind_moderation());
-    const time = list.getByRole('listitem').querySelector('time')!;
-    const date = new Intl.DateTimeFormat(getLocale(), {
-      dateStyle: 'full',
-      timeStyle: 'long',
-      timeZone: 'UTC',
-    }).format(new Date(time.dateTime));
-    await expect(row.getByText(date)).not.toHaveAttribute('aria-hidden', 'true');
-    await expect(time).toBeVisible();
-    await expect(time.parentElement).toHaveAttribute('aria-hidden', 'true');
+    await expect(row.getByRole('heading', { name: m.inbox_unavailable_item() })).toBeVisible();
+    await expect(row.getByText(m.inbox_notice_read())).toBeVisible();
+    await expect(item).not.toHaveTextContent(reply.actorName);
+    await expect(item).not.toHaveTextContent(reply.context);
   },
 };

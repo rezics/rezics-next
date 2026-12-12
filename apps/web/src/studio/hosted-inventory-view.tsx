@@ -100,22 +100,23 @@ function BookRow({
         {label}
       </a>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        <span>{m.rw_studio_catalogue({ visibility }, options)}</span>
-        <span>
-          {book.publicationId === null ? m.rw_studio_no_release({}, options) : m.rw_studio_release_record({}, options)}
-        </span>
-        <span>
-          {m.rw_studio_created({}, options)}{' '}
-          <time dateTime={book.createdAt}>{new Date(book.createdAt).toLocaleDateString(locale)}</time>
-        </span>
+        {section === 'history' ? (
+          <>
+            <span>{m.rw_studio_catalogue({ visibility }, options)}</span>
+            <span>
+              {book.publicationId === null ? m.rw_studio_no_release({}, options) : m.rw_studio_release_record({}, options)}
+            </span>
+            <span>
+              {m.rw_studio_created({}, options)}{' '}
+              <time dateTime={book.createdAt}>{new Date(book.createdAt).toLocaleDateString(locale)}</time>
+            </span>
+          </>
+        ) : (
+          <span>{visibility}</span>
+        )}
       </div>
       {section === 'works' ? (
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-primary">
-          {book.threadId === null ? (
-            <a className={bookActionClass} href={editorHref} onClick={preserveReturn}>
-              {manuscriptCopy[locale].openBook}
-            </a>
-          ) : null}
           {book.threadId === null && opening === 'published' ? (
             <a
               className={bookActionClass}
@@ -267,13 +268,13 @@ export function HostedBookInventory(props: InventoryProps) {
       ) : null}
       {page ? (
         <>
-          <p className="studio-help" role="status">
-            {page.scope.crossHome === 'complete'
-              ? m.studio_books_complete({}, options)
-              : page.scope.crossHome === 'partial'
+          {page.scope.crossHome !== 'complete' ? (
+            <p className="studio-help" role="status">
+              {page.scope.crossHome === 'partial'
                 ? m.studio_books_partial({}, options)
                 : m.studio_books_same_home({}, options)}
-          </p>
+            </p>
+          ) : null}
           {page.items.length ? (
             <>
               {section === 'history' ? <p className="studio-help">{m.rw_studio_record_help({}, options)}</p> : null}
