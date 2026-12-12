@@ -10359,6 +10359,7 @@
   "post_references_return": "참고 링크 위치로 돌아가기",
   "post_references_return_previous": "이전 읽기 위치로 돌아가기",
   "post_references_return_unavailable": "이 참고 링크를 더 이상 사용할 수 없습니다. 현재 게시물에서 계속 읽으세요.",
+  "post_references_revision_link": "이 버전의 링크",
   "post_references_select": "주소 선택",
   "post_references_title": "참고 링크",
   "post_references_unlabeled": "이름 없는 링크",

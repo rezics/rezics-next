@@ -10359,6 +10359,7 @@
   "post_references_return": "参考先に戻る",
   "post_references_return_previous": "前の読書位置に戻る",
   "post_references_return_unavailable": "この参考先は利用できなくなりました。現在の投稿を読み続けてください。",
+  "post_references_revision_link": "この版へのリンク",
   "post_references_select": "アドレスを選択",
   "post_references_title": "参考先",
   "post_references_unlabeled": "ラベルのないリンク",

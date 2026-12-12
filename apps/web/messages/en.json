@@ -10359,6 +10359,7 @@
   "post_references_return": "Return to reference",
   "post_references_return_previous": "Return to previous reading position",
   "post_references_return_unavailable": "This reference is no longer available. Continue reading the current post.",
+  "post_references_revision_link": "Revision link",
   "post_references_select": "Select address",
   "post_references_title": "References",
   "post_references_unlabeled": "Unlabeled link",
