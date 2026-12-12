@@ -100,7 +100,7 @@ export const Unavailable: Story = {
   render: () => <PageStory visitor="Signed In" path="/settings?profile=unavailable#public-activity" />,
 };
 
-const rawDiagnostic = 'raw-profile-diagnostic bearer=secret-token subject:write settings_profile_network_error';
+const rawDiagnostic = 'raw-profile-diagnostic bearer=secret-token subject:write';
 type RecoveryRead = ReturnType<typeof Promise.withResolvers<boolean>>;
 const recoveryTraffic: {
   writes: { path: string; body: unknown; key: string | null }[];
