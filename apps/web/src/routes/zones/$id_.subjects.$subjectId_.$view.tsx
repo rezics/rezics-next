@@ -1,7 +1,7 @@
 import { isView } from '@rezics/composition';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { getLocale } from '../../paraglide/runtime.js';
-import { ZoneSubjectMissing } from '../../zones/selection-recovery';
+import { InitialZoneSubjectMissing } from '../../zones/selection-recovery';
 import { ZoneSubjectRoute } from '../../zones/zone-shell';
 import { readZoneSubjectRoute, zoneSubjectHead } from '../../zones/zone-subject-route-data';
 
@@ -31,7 +31,7 @@ export const Route = createFileRoute('/zones/$id_/subjects/$subjectId_/$view')({
 
 function MissingZoneSubject({ data }: { data?: unknown }) {
   const { id } = Route.useParams();
-  return <ZoneSubjectMissing id={id} data={data} />;
+  return <InitialZoneSubjectMissing id={id} data={data} />;
 }
 
 function ZoneSubjectViewRoute() {
