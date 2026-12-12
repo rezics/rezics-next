@@ -1093,7 +1093,7 @@ function subjectDiscussionReturn(value: unknown, locale?: string): string | unde
     url.origin !== 'https://rezics.invalid' ||
     (match?.[2] !== 'discussion' && match?.[2] !== 'questions') ||
     (locale !== undefined && locale !== match[1]) ||
-    (url.hash !== '#subject-community-feed' && !(match[2] === 'questions' && questionFragment.test(url.hash)))
+    (url.hash !== '#subject-community-feed' && !questionFragment.test(url.hash))
   )
     return;
   const keys = [...url.searchParams.keys()];

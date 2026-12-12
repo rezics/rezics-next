@@ -39,29 +39,30 @@ export async function readThreadReadingPosition(
 ) {
   if (routeOf(threadId) === null) throw new ProblemError('not_found');
   const owner = await requireWatchOwner(deps, actor, deadline);
-  const postId = await withBoundedReadConnection(
-    deps.pool,
-    deadline,
-    async (client) => {
-      const result = await client.query<{ post_id: string }>(
-        'SELECT post_id::text FROM content.thread_reading_position WHERE route=$1 AND account_id=$2 AND thread_id=$3',
-        [owner.route, owner.id, threadId],
-      );
-      return result.rows[0]?.post_id;
-    },
-    watchReadOptions,
-  );
+  const readPostId = () =>
+    withBoundedReadConnection(
+      deps.pool,
+      deadline,
+      async (client) => {
+        const result = await client.query<{ post_id: string }>(
+          'SELECT post_id::text FROM content.thread_reading_position WHERE route=$1 AND account_id=$2 AND thread_id=$3',
+          [owner.route, owner.id, threadId],
+        );
+        return result.rows[0]?.post_id;
+      },
+      watchReadOptions,
+    );
+  const postId = await readPostId();
   // Metadata uses native thread, board and ancestor disclosure without fetching the post body.
-  if (postId) {
-    const post = await readPostMetadata(deps, threadId, postId, { actor, deadline });
-    if (post.value) {
-      const value: ThreadReadingPosition = { state: 'saved', postId };
-      return { value, anchor: post.anchor };
-    }
-  }
-  const thread = await readableThread(deps, actor, threadId, deadline);
-  const value: ThreadReadingPosition = { state: postId ? 'restart' : 'none' };
-  return { value, anchor: thread.anchor };
+  const post = postId ? await readPostMetadata(deps, threadId, postId, { actor, deadline }) : null;
+  const admitted = post?.value ? post : await readableThread(deps, actor, threadId, deadline);
+  // A save in a different tab may have replaced the target while we checked access.
+  if ((await readPostId()) !== postId) throw new ProblemError('dependency_unavailable');
+  await requireWatchOwner(deps, actor, deadline, owner.id);
+  await requireCurrentWatchSession(deps, actor, owner.route, owner.id, deadline);
+  const value: ThreadReadingPosition =
+    postId && post?.value ? { state: 'saved', postId } : { state: postId ? 'restart' : 'none' };
+  return { value, anchor: admitted.anchor };
 }
 
 export const THREAD_POSITION_PAGE_SIZE = 8;

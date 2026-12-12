@@ -195,9 +195,13 @@ export function SaveDiscussionPosition({ postId }: { postId: string }) {
 export function DiscussionPositionEntry({
   thread,
   placeReturn,
+  pollReturn,
+  subjectReturn,
 }: {
   thread: { id: string; title: string | null };
   placeReturn: string | undefined;
+  pollReturn?: string | undefined;
+  subjectReturn?: string | undefined;
 }) {
   const position = useContext(PositionContext);
   if (!position || position.state.kind === 'denied') return null;
@@ -210,6 +214,8 @@ export function DiscussionPositionEntry({
     saved?.state === 'saved' ? saved.postId : undefined,
     undefined,
     placeReturn,
+    pollReturn,
+    subjectReturn,
   );
   const notice = state.kind === 'ready' ? state.notice : undefined;
   const checking = notice === 'checking';

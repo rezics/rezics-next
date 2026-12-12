@@ -71,6 +71,8 @@ import type { ThreadPageObservation } from './thread-page';
 import { ClosedErrorPage } from '../shell/closed';
 import { isThreadPageCursorError } from './thread-page-errors';
 import { ThreadPageError } from './thread-page-error';
+import { admittedPollDirectoryReturn } from '../community/realm-community/polls-address';
+import { ThreadMuteEntry } from './thread-mute-entry';
 import { ThreadWatch } from './thread-watch';
 import { PageHeading } from '../shell/page-heading';
 import { AuthoringDepartureProvider } from './authoring-departure';
@@ -115,6 +117,7 @@ export function ThreadReadingHeader({
   title,
   watch,
   placeReturn,
+  pollReturn,
   publicationReturn,
   publicationReturnCurrent = true,
   isCurrent,
@@ -123,6 +126,7 @@ export function ThreadReadingHeader({
   title: string | null;
   watch?: ReactNode;
   placeReturn?: string | undefined;
+  pollReturn?: string | undefined;
   publicationReturn?: string | undefined;
   publicationReturnCurrent?: boolean;
   isCurrent?: () => boolean;
@@ -131,6 +135,10 @@ export function ThreadReadingHeader({
   const origin =
     publicationReturnCurrent && publication
       ? publicationReturnForPlace(placeReturn, publication.id, getLocale())
+      : undefined;
+  const directoryReturn =
+    publicationReturnCurrent && page.hasPoll
+      ? admittedPollDirectoryReturn(pollReturn, { locale: getLocale(), realmId: page.realm?.id ?? null })
       : undefined;
   const subjectReturn = publicationReturnCurrent
     ? subjectPublicationReturn(publicationReturn, page.thread.subjectIds, getLocale(), page.thread.id)
@@ -196,7 +204,12 @@ export function ThreadReadingHeader({
           {page.thread.availability === 'available' && page.thread.firstPost.availability === 'available' ? (
             <FavoriteButton />
           ) : null}
-          <DiscussionPositionEntry thread={{ id: page.thread.id, title }} placeReturn={origin} />
+          <DiscussionPositionEntry
+            thread={{ id: page.thread.id, title }}
+            placeReturn={origin}
+            pollReturn={directoryReturn}
+            subjectReturn={subjectReturn}
+          />
           {publicationReturnCurrent ? (
             <SavedDiscussions returnFor={(id) => (id === page.thread.id ? origin : undefined)} />
           ) : null}
@@ -695,39 +708,58 @@ export function ThreadPage() {
                 page={visiblePage}
                 title={title}
                 placeReturn={placeReturn}
+                pollReturn={pollReturn}
                 publicationReturn={search.subjectReturn}
                 isCurrent={isCallbackCurrent}
                 publicationReturnCurrent={!currentPageUnavailable}
                 watch={
-                  <ThreadWatch
-                    key={JSON.stringify([visiblePage.thread.id, subject ?? null, callbackRevision])}
-                    threadId={visiblePage.thread.id}
-                    session={session}
-                    sessionKnown={session !== 'unknown'}
-                    viewerId={subject ?? undefined}
-                    sessionStamp={callbackRevision}
-                    readAuthority={readScope}
-                    admitted={
-                      binding.current &&
-                      !currentPageUnavailable &&
-                      (session !== 'signed-in' ||
-                        (!!caller && caller.personalSessionReady() && caller.isConnectedCurrent()))
-                    }
-                    {...(visiblePage.composed && threadPageViewerMatches(visiblePage.composed, subject)
-                      ? {
-                          observation: visiblePage.composed,
-                          ...(visiblePage.composed.currentness.watch === 'current' &&
-                          visiblePage.composed.watch.state === 'current'
-                            ? { initialWatching: visiblePage.composed.watch.watching }
-                            : {}),
-                        }
-                      : {})}
-                    returnTo={returnTo}
-                    isCurrent={isCallbackCurrent}
-                    refreshAdvice={async () => {
-                      await refreshThreadPage();
-                    }}
-                  />
+                  <>
+                    <ThreadWatch
+                      key={JSON.stringify([visiblePage.thread.id, subject ?? null, callbackRevision])}
+                      threadId={visiblePage.thread.id}
+                      session={session}
+                      sessionKnown={session !== 'unknown'}
+                      viewerId={subject ?? undefined}
+                      sessionStamp={callbackRevision}
+                      readAuthority={readScope}
+                      admitted={
+                        binding.current &&
+                        !currentPageUnavailable &&
+                        (session !== 'signed-in' ||
+                          (!!caller && caller.personalSessionReady() && caller.isConnectedCurrent()))
+                      }
+                      {...(visiblePage.composed && threadPageViewerMatches(visiblePage.composed, subject)
+                        ? {
+                            observation: visiblePage.composed,
+                            ...(visiblePage.composed.currentness.watch === 'current' &&
+                            visiblePage.composed.watch.state === 'current'
+                              ? { initialWatching: visiblePage.composed.watch.watching }
+                              : {}),
+                          }
+                        : {})}
+                      returnTo={returnTo}
+                      isCurrent={isCallbackCurrent}
+                      refreshAdvice={async () => {
+                        await refreshThreadPage();
+                      }}
+                    />
+                    {session === 'signed-in' &&
+                    subject &&
+                    binding.current &&
+                    !currentPageUnavailable &&
+                    caller?.personalSessionReady() &&
+                    caller.isConnectedCurrent() &&
+                    visiblePage.thread.firstPost.availability === 'available' &&
+                    visiblePage.composed &&
+                    threadPageViewerMatches(visiblePage.composed, subject) ? (
+                      <ThreadMuteEntry
+                        key={JSON.stringify(['mute', visiblePage.thread.id, subject, callbackRevision])}
+                        threadId={visiblePage.thread.id}
+                        viewerId={subject}
+                        isCurrent={isCallbackCurrent}
+                      />
+                    ) : null}
+                  </>
                 }
               />
             )}
