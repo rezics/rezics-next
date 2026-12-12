@@ -46,6 +46,8 @@ export type PageSemanticPort = Readonly<{
   withReadTransaction<T>(pool: Pool, read: (client: PoolClient) => Promise<T>, deadline?: number): Promise<T>;
 }>;
 
+// Pass the original evidence to the closing reader. Only context enters
+// the composition plan, including when a readable Realm selected Global.
 export type PageSelectedPort = Readonly<{
   selectPage(execution: PageExecution, realmId: string, subject: string): Promise<SelectedPageSnapshot>;
   guardSelectedPage(execution: PageExecution, selected: SelectedPageSnapshot): Promise<void>;

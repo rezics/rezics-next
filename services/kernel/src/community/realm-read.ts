@@ -1,4 +1,3 @@
-import canonicalize from 'canonicalize';
 import { createResourcePublicEligibility, deadlineClient, accessCheck } from './domain-ports.ts';
 import type { ResourceEligibility } from '../access/index.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
@@ -42,17 +41,47 @@ export async function readRealm(
   realmId: string,
   context: { deadline: number },
 ): Promise<RealmView | null> {
+  return readVisibleRealm(deps, actor, realmId, context, ({ row }) => record(row));
+}
+
+type ObservedRealm = { row: RealmRow; version: string };
+
+/** The selected reader needs only the authorized identity and its lifecycle.
+ * The publication owner supplies the final authorized title after its own fence. */
+export function readRealmAnchor(
+  deps: Pick<RealmDependencies, 'pool' | 'access'> & Partial<CommunityAmbient>,
+  actor: Actor,
+  realmId: string,
+  context: { deadline: number },
+) {
+  return readVisibleRealm(deps, actor, realmId, context, ({ row, version }) =>
+    Object.freeze({
+      realmId: row.realm_id,
+      contextId: row.context_id,
+      headRevisionId: row.head_revision_id,
+      realmVersion: version,
+    }),
+  );
+}
+
+async function readVisibleRealm<T>(
+  deps: Pick<RealmDependencies, 'pool' | 'access'> & Partial<CommunityAmbient>,
+  actor: Actor,
+  realmId: string,
+  context: { deadline: number },
+  project: (point: ObservedRealm) => T,
+): Promise<T | null> {
   const route = routeOf(realmId);
   const now = deps.deadlineNow ?? systemCommunityAmbient.deadlineNow;
   if (route === null || !Number.isFinite(context.deadline) || now() >= context.deadline) return null;
   try {
-    const readHead = await prepareRealmHeadRead(deps, actor, { route, id: realmId }, context.deadline);
+    const readHead = await prepareObservedRealm(deps, actor, { route, id: realmId }, context.deadline);
     return await withBoundedReadConnection(
       deps.pool,
       context.deadline,
       async (client) => {
         const current = await readHead(client);
-        return current ? record(current) : null;
+        return current ? project(current) : null;
       },
       { isUncertainSettledQueryError: () => true },
     );
@@ -92,16 +121,8 @@ export async function allowRealmRead(
 }
 
 type BindingRow = Awaited<ReturnType<typeof bindingRead.run>>;
-/** Identity and lifecycle only. Heads change on metadata revisions; visibility is rechecked from the current row. */
-function containerChain(binding: NonNullable<BindingRow>) {
-  return {
-    realm_id: binding.realm_id,
-    context_id: binding.context_id,
-    realm_version: binding.realm_version,
-  };
-}
 
-function readEligibility(identity: Resource, observe?: (row: RealmRow) => void): ResourceEligibility {
+function readEligibility(identity: Resource, observe?: (point: ObservedRealm) => void): ResourceEligibility {
   const resource = Object.freeze({ route: identity.route, id: identity.id });
   const native = realmEligibilityAccessWork<{ binding: BindingRow }>(resource);
   return createResourcePublicEligibility({
@@ -132,7 +153,10 @@ function readEligibility(identity: Resource, observe?: (row: RealmRow) => void):
           !row ||
           !current ||
           !evidence.binding ||
-          canonicalize(containerChain(current)) !== canonicalize(containerChain(evidence.binding))
+          // Compare the same three native scalars. A metadata revision is not a lifecycle transition.
+          current.realm_id !== evidence.binding.realm_id ||
+          current.context_id !== evidence.binding.context_id ||
+          current.realm_version !== evidence.binding.realm_version
         )
           throw realmReadDeniedError();
         if (row.visibility === 'protected' && actor.kind === 'account') {
@@ -144,7 +168,7 @@ function readEligibility(identity: Resource, observe?: (row: RealmRow) => void):
             // A false floor alone would leave independent grants available.
             throw realmReadDeniedError();
         }
-        observe?.(row);
+        observe?.({ row, version: current.realm_version });
         return row.visibility === 'public';
       });
     },
@@ -164,9 +188,20 @@ export async function prepareRealmHeadRead(
   resource: { route: number; id: string },
   deadline: number,
 ) {
-  let current: RealmRow | null = null;
-  const eligibility = readEligibility(resource, (row) => {
-    current = row;
+  const readPoint = await prepareObservedRealm(deps, actor, resource, deadline);
+  return async (client: AccessClient, at?: AuthoritativeTime): Promise<RealmRow | null> =>
+    (await readPoint(client, at))?.row ?? null;
+}
+
+async function prepareObservedRealm(
+  deps: Pick<RealmDependencies, 'pool' | 'access'>,
+  actor: Actor,
+  resource: { route: number; id: string },
+  deadline: number,
+) {
+  let current: ObservedRealm | null = null;
+  const eligibility = readEligibility(resource, (point) => {
+    current = point;
   });
   const check = await accessCheck(
     deps.access,
@@ -178,7 +213,7 @@ export async function prepareRealmHeadRead(
       deadline,
     },
   );
-  return async (client: AccessClient, at?: AuthoritativeTime): Promise<RealmRow | null> => {
+  return async (client: AccessClient, at?: AuthoritativeTime): Promise<ObservedRealm | null> => {
     current = null;
     return (await allowRealmRead(check, client, at)) ? current : null;
   };

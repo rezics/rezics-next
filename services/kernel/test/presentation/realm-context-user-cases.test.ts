@@ -35,7 +35,7 @@ type Capture = {
   requests: Observation[];
   decisions: { action: string; id: string; actor: Actor }[];
   deadlines: number[];
-  pause?: { realm: string; observed: () => void; release: Promise<void>; used: boolean };
+  pause?: { realm: string; afterLinks?: boolean; observed: () => void; release: Promise<void>; used: boolean };
   selectedPause?: { subject: string; context: string; observed: () => void; release: Promise<void>; used: boolean };
 };
 const capture = new AsyncLocalStorage<Capture>();
@@ -278,7 +278,13 @@ beforeAll(async () => {
             const seen = capture.getStore();
             seen?.decisions.push({ action, id: resource.id, actor });
             const pause = seen?.pause;
-            if (pause && !pause.used && action === 'realm:read' && resource.id === pause.realm) {
+            if (
+              pause &&
+              !pause.used &&
+              action === 'realm:read' &&
+              resource.id === pause.realm &&
+              (!pause.afterLinks || seen?.requests.some(({ path }) => path.startsWith(`/v1/subjects/${book}/links?`)))
+            ) {
               pause.used = true;
               pause.observed();
               await pause.release;
@@ -435,6 +441,9 @@ test('Realm subject page selects only the current authorized published Context w
   status(response, 200);
   expect(response.body.subject).toBe(book);
   expect(response.body.profile).toBe(digest);
+  expect(response.body).not.toHaveProperty('evidence');
+  expect(response.body.context).not.toHaveProperty('evidence');
+  expect(JSON.stringify(response.body)).not.toContain('"realmVersion"');
   metadata(response, contextA, { kind: 'realm', id: realm.realmId, title: realm.title });
   const result = embedded(response);
   expect(result.subject.subject).toEqual(native.body.subject);
@@ -960,5 +969,79 @@ test.each(['withdraw', 'reject'] as const)(
 test(
   'protected ban after selected subject and links conceals despite an unchanged Realm head and independent grant',
   () => lateAuthority('ban'),
+  180_000,
+);
+
+
+test.each(['rename', 'restore', 'ban-empty'] as const)(
+  'the closing Realm read discards a concurrent %s even when the publication pointer is unchanged',
+  async (change) => {
+    const target = await makeRealm();
+    const publication = change === 'ban-empty' ? null : await publish(target);
+    const seen = observed();
+    const observedPoint = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const pause = { observed: () => observedPoint.resolve(), release: resume.promise, used: false };
+    if (change === 'restore') seen.selectedPause = { ...pause, subject: book, context: contextA };
+    else seen.pause = { ...pause, realm: target.realmId, afterLinks: true };
+    const pending = capture.run(seen, () => page(reader, { subject: book, realm: target.realmId }));
+    try {
+      // A rename or ban lands after the first grant in the closing guard.
+      // A lifecycle transition lands between the original selection and that guard.
+      expect(
+        await Promise.race([observedPoint.promise.then(() => 'paused'), pending.then(() => 'finished')]),
+      ).toBe('paused');
+      const path = `/v1/realms/${target.realmId}`;
+      if (change === 'rename') {
+        const moved = await patchRealm(target, { title: 'New title under the same adoption' });
+        expect(moved.headRevisionId).not.toBe(target.headRevisionId);
+        expect(moved.contextId).toBe(target.contextId);
+      } else if (change === 'restore') {
+        for (const verb of ['removal', 'restoration'] as const) {
+          const lifecycle = await send(publisher, 'GET', path + '/lifecycle');
+          status(lifecycle, 200);
+          const current = record(lifecycle.body.container);
+          expect(current.headRevisionId).toBe(target.headRevisionId);
+          status(
+            await write(
+              path + '/' + verb,
+              { expectedVersion: current.version, ...(verb === 'removal' ? { reason: 'Temporary removal' } : {}) },
+              { 'if-match': JSON.stringify(current.headRevisionId) },
+            ),
+            200,
+          );
+        }
+      } else {
+        status(
+          await send(publisher, 'PUT', path + '/bans/' + reader.accountId, { reason: 'Closing ban' }, key()),
+          200,
+        );
+      }
+      resume.resolve();
+      const result = await pending;
+      if (change === 'ban-empty') {
+        const concealed = await send(reader, 'GET', path);
+        status(concealed, 404);
+        status(result, 404);
+        expect(stable(result.body)).toEqual(stable(concealed.body));
+        for (const field of ['context', 'reads', 'evidence']) expect(result.body).not.toHaveProperty(field);
+      } else {
+        changedSelection(result, target);
+        const stillAdopted = await send(reader, 'GET', path + '/publications/' + book);
+        status(stillAdopted, 200);
+        expect(record(stillAdopted.body.publication).publicationId).toBe(publication);
+        const fresh = await page(reader, { subject: book, realm: target.realmId });
+        status(fresh, 200);
+        metadata(fresh, target.contextId, {
+          kind: 'realm',
+          id: target.realmId,
+          title: change === 'rename' ? 'New title under the same adoption' : target.title,
+        });
+      }
+    } finally {
+      resume.resolve();
+      await pending.catch(() => {});
+    }
+  },
   180_000,
 );
