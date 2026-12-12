@@ -1,5 +1,5 @@
 import { fromPlainText } from '@rezics/document';
-import { compileViewerActionBindings } from '../../../src/access/viewer-actions.ts';
+import { mountedViewerActionBindings } from '../../../src/access/viewer-actions.ts';
 import { contentViewerActionResources } from '../../../src/content/viewer-actions.ts';
 import type { ReadingPageDependencies } from '../../../src/content/reading-page.ts';
 import { openApiDocument } from '../../../src/http/openapi.ts';
@@ -48,7 +48,7 @@ export async function createThreadReadingPageFixture() {
     viewerActionRuntime: () => ({
       access: system.access,
       resources: contentViewerActionResources,
-      bindings: compileViewerActionBindings(system.kernel.routes),
+      bindings: mountedViewerActionBindings(system.kernel),
       guestSecurity,
       clock: () => new Date(commandTime),
     }),

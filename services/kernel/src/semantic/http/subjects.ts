@@ -116,7 +116,7 @@ import { PublicDocumentViewSchema } from '../../content/document-public.ts';
 import { withReadTransaction } from '../read.ts';
 import { readPartition } from '../../partition/partition.ts';
 import { readContributionLifecycle } from '../contribution-lifecycle-read.ts';
-import { compileViewerActionBindings } from '../../access/viewer-actions.ts';
+import { mountedViewerActionBindings } from '../../access/viewer-actions.ts';
 import readContributionLifecycleLocator from '../contribution-lifecycle-read-locator.sql';
 import {
   contributionAuthorResource,
@@ -1846,7 +1846,7 @@ function subjectRoutes(
                 {
                   pool,
                   access: access(),
-                  bindings: viewerActionBindings?.() ?? compileViewerActionBindings(app.routes),
+                  bindings: viewerActionBindings?.() ?? mountedViewerActionBindings(app),
                   clock,
                   routeKey,
                 },

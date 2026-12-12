@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { approveRealmClaim } from '../../src/access/index.ts';
 import * as community from '../../src/community/index.ts';
-import { compileViewerActionBindings } from '../../src/access/viewer-actions.ts';
+import { mountedViewerActionBindings } from '../../src/access/viewer-actions.ts';
 import { newId } from '../../src/route/route.ts';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { GrantDeniedError } from '../../src/access/grant-commands.ts';
@@ -302,7 +302,7 @@ test('failed Content owned-state application rolls back the owner role, decision
 });
 
 test('installed approval advertises only fixed Global authority and maps missing source refusal before HTTP disclosure', async () => {
-  const bindings = compileViewerActionBindings(system.kernel.routes);
+  const bindings = mountedViewerActionBindings(system.kernel);
   expect(bindings.get('semantic.context')?.find((entry) => entry.operationId === 'realm.approve_claim')).toMatchObject({
     action: 'realm:approve_claim',
     authority: 'resource',

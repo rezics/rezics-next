@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { compileViewerActionBindings } from '../../src/access/viewer-actions.ts';
+import { mountedViewerActionBindings } from '../../src/access/viewer-actions.ts';
 import type { LibraryProfilePin } from '../../src/library/profile.ts';
 import { readViewerPersonalActionsPage } from '../../src/library/viewer-personal-actions.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
@@ -59,7 +59,7 @@ test('the native Collection viewer producer recognizes only the accepted Book pr
     const runtime = {
       access: fixture.access,
       resources: subjectViewerActionResources(),
-      bindings: compileViewerActionBindings(fixture.app.routes),
+      bindings: mountedViewerActionBindings(fixture.app),
       clock: () => new Date(),
     };
     const facts = await readViewerPersonalActionsPage(

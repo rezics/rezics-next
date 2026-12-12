@@ -5,7 +5,7 @@ import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { fixedGlobalViewerResource } from '../../src/access/fixed-global-viewer-resource.ts';
 import { mintReadTime, releaseOperationalTime } from '../../src/command/command.ts';
 import type { AccessClient } from '../../src/request/access.ts';
-import { compileViewerActionBindings } from '../../src/access/viewer-actions.ts';
+import { compileViewerActionBindings, mountedViewerActionBindings } from '../../src/access/viewer-actions.ts';
 import { createPool } from '../../src/database/pool.ts';
 import type { MountedRoute } from '../../src/http/request.ts';
 import type { ActionCatalogue } from '../../src/request/access.ts';
@@ -136,7 +136,7 @@ test('Existing exact exposure actions are advertised only for actual fixed Globa
       result.resources
         .find((item) => item.id === id)
         ?.viewerActions?.filter((entry) => entry.action.startsWith('exposure:'));
-    const mounted = compileViewerActionBindings(kernel.routes).get(reference.type)!;
+    const mounted = mountedViewerActionBindings(kernel).get(reference.type)!;
     for (const operation of ['open', 'close'])
       expect(mounted.find((binding) => binding.operationId === `exposure.${operation}`)).toMatchObject({
         action: `exposure:${operation}`,

@@ -12,7 +12,7 @@ import { fixedGlobalResourceId, parseExposure, type Exposure } from './gates/dec
 import openGroups from './gates/open-groups.sql';
 import { authoritativeTimeValue, releaseOperationalTime, type AuthoritativeTime } from '../command/command.ts';
 import type { createApp } from '../http/app.ts';
-import { actionLabelOfMountedRoute, type MountedRoute } from '../http/request.ts';
+import { actionCatalogue, actionLabelOfMountedRoute, type MountedRoute } from '../http/request.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import {
   prepareReadDecisions,
@@ -65,6 +65,11 @@ export type ViewerActionBindings = ReadonlyMap<string, readonly ViewerActionBind
 /** Include conditional native anchors in the same per-type/action limit. */
 export function viewerActionBindingActions(binding: ViewerActionBinding): readonly string[] {
   return binding.accountAuthority ? ['account:read', 'account:update', 'account:manage'] : [binding.action];
+}
+
+/** Keep native-only source actions when rebuilding advice from a sealed Kernel. */
+export function mountedViewerActionBindings(app: { routes: readonly MountedRoute[] }): ViewerActionBindings {
+  return compileViewerActionBindings(app.routes, actionCatalogue(app));
 }
 
 /** No module-maintained operation list: only mounted direct declarations and
