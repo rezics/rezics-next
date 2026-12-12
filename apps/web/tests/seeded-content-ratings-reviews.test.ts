@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import type { Locator, Page } from 'playwright';
+import en from '../messages/en.json';
 import { walkWebsiteIdentity } from '../scripts/walk-website';
 import { fromPlainText } from '@rezics/document';
 import { installedRatingsPage, walkWorkingDirectory } from '../scripts/seeded-content-ratings-reviews-walk.ts';
@@ -19,8 +21,8 @@ test('the walk uses the installed standard question and Global population from W
 /**
  * Seeded ratings and reviews walk. It runs only inside `dev-stack.ts walk` with native and browser acceptance (see
  * `scripts/seeded-content-ratings-reviews-walk.ts`). Native checks use real HTTP commands with Bearer personas and
- * independent readback; browser checks drive the served Subject and My ratings pages. Evidence and screenshots are
- * written under `.temp/ratings-walk/`.
+ * independent readback; browser checks follow the served Subject, My ratings, review and recorded revision.
+ * Evidence and screenshots are written under `.temp/ratings-walk/`.
  */
 const root = resolve(import.meta.dir, '../../..');
 const evidenceDir = join(root, '.temp/ratings-walk');
@@ -39,6 +41,7 @@ const walk = walkRequested ? test : test.skip;
 type Json = Record<string, any>;
 type Stack = { web: string; issuer: string; kernel: string };
 type Persona = { label: string; bearer: string; accountId: string };
+type BrowserExpect = typeof import('playwright/test').expect;
 type Credentials = { email: string; password: string };
 type Scale = { min: number; max: number; displayStep: number };
 type Citation = { questionId: string; units: number; revision: number };
@@ -99,7 +102,7 @@ function requireStatus(result: { status: number; value: Json }, label: string, e
 
 async function authenticate(stack: Stack, label: string, accountId: string, credentials: Credentials): Promise<Persona> {
   const identity = await walkWebsiteIdentity(stack, credentials);
-  expect(identity.accountId, label).toBe(accountId);
+  expect(identity.accountId).toBe(accountId);
   const { bearer } = identity;
   const own = requireStatus(await kernel(stack, 'GET', '/v1/me/rating-votes', { bearer }), `${label} own-votes page`);
   expect(own.viewer?.accountId).toBe(accountId);
@@ -108,7 +111,7 @@ async function authenticate(stack: Stack, label: string, accountId: string, cred
 
 /** Ordinary voters use the registration route with the local verification stub, then the same sign-in as the developer. */
 async function registerVoter(stack: Stack, label: string): Promise<Persona> {
-  const handle = `${label}_${crypto.randomUUID().replaceAll('-', '').slice(0, 10)}`;
+  const handle = `${label}${crypto.randomUUID().replaceAll('-', '').slice(0, 10)}`;
   const email = `${handle}@example.test`;
   const password = `ratings walk password ${label} 2026`;
   const response = await fetch(`${stack.issuer}/signup`, {
@@ -215,10 +218,21 @@ async function pollUntil<T>(label: string, read: () => Promise<T>, done: (value:
   return last;
 }
 
-function figureOf(value: Json): Json {
-  const figure = value.figure;
-  if (!figure || typeof figure !== 'object') throw new Error('Subject figure response has no figure');
+async function publicFigure(stack: Stack, subjectId: string): Promise<Json> {
+  const { figure } = requireStatus(await kernel(stack, 'GET', `/v1/subjects/${subjectId}/figure`), 'public figure');
+  expect(figure).toMatchObject({ questionId: standardQuestion, populationId: globalPopulation });
   return figure;
+}
+
+function publishedFigure(stack: Stack, subjectId: string, votes: number[]) {
+  // The installed question stores half points. Wait for the exact update, even when the vote count is unchanged.
+  const mean = Number((votes.reduce((sum, units) => sum + units, 0) / (2 * votes.length)).toFixed(4));
+  return pollUntil(
+    `public figure for ${votes.length} votes with mean ${mean}`,
+    () => publicFigure(stack, subjectId),
+    (figure) => figure.state === 'ready' && figure.count === votes.length && figure.mean === mean,
+    180_000,
+  );
 }
 
 function loopbackOnly(route: import('playwright').Route) {
@@ -226,44 +240,107 @@ function loopbackOnly(route: import('playwright').Route) {
   return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
 }
 
-/** Moves the rating slider to `units` with the keyboard, the way a reader does, then waits for the thumb to agree. */
-async function setSlider(
-  page: import('playwright').Page,
-  units: number,
-  displayStep: number,
-  expect: typeof import('playwright/test').expect,
+const workRatings = '#work-ratings';
+const personalRating = `${workRatings} details[data-slot="book-rating-personal"]`;
+const publicRating = `${workRatings} [data-slot="public-rating-figure"]`;
+
+async function openRating(page: Page) {
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  const personal = page.locator(personalRating);
+  await personal.waitFor();
+  if ((await personal.getAttribute('open')) === null) await personal.locator('summary').click();
+  return personal;
+}
+
+async function signInFromSubject(
+  page: Page,
+  stack: Stack,
+  credentials: Credentials,
+  accountId: string,
+  subjectPath: string,
 ) {
-  const thumb = page.locator('[data-slot="slider-thumb"]').first();
-  await thumb.waitFor({ state: 'visible', timeout: 60_000 });
-  const current = Number(await thumb.getAttribute('aria-valuenow'));
-  const presses = (units - current) / displayStep;
-  if (!Number.isFinite(current) || !Number.isInteger(presses))
-    throw new Error(`slider cannot reach ${units} from ${current}`);
-  await thumb.focus();
-  for (let index = 0; index < Math.abs(presses); index++)
-    await page.keyboard.press(presses > 0 ? 'ArrowRight' : 'ArrowLeft');
-  await expect(thumb).toHaveAttribute('aria-valuenow', String(units), { timeout: 15_000 });
+  await page.goto(`${stack.web}/en/${subjectPath}`, { waitUntil: 'domcontentloaded' });
+  const rating = await openRating(page);
+  const target = new URL(page.url()).pathname;
+  const link = rating.getByRole('link', { name: en.account_sign_in, exact: true });
+  expect(await link.getAttribute('href')).toBe(`/auth/sign-in?return_to=${encodeURIComponent(target)}`);
+  try {
+    await link.click();
+    await page.waitForURL((url) => url.origin === stack.issuer && url.pathname === '/login');
+    await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+    await page.getByRole('textbox', { name: 'Email', exact: true }).fill(credentials.email);
+    await page.locator('input[name="password"]').fill(credentials.password);
+    const [signedIn, callback] = await Promise.all([
+      page
+        .waitForResponse((r) => r.url() === `${stack.issuer}/signin` && r.request().method() === 'POST')
+        .then(async (response) => response.status() === 200 && (await response.json()).account_id === accountId),
+      page.waitForResponse((r) => {
+        const url = new URL(r.url());
+        return url.origin === stack.web && url.pathname === '/auth/callback';
+      }),
+      page.getByRole('button', { name: 'Sign in', exact: true }).click(),
+    ]);
+    if (!signedIn || callback.status() !== 303) throw new Error();
+    await page.waitForURL((url) => url.origin === stack.web && url.pathname === target);
+    const cookies = await page.context().cookies();
+    const session = cookies.find((cookie) => cookie.name === '__Host-rezics_session');
+    if (!session?.httpOnly || !session.secure || session.domain !== new URL(stack.web).hostname) throw new Error();
+  } catch {
+    throw new Error('Served sign-in did not establish the developer session and return to the rated Subject');
+  }
+}
+
+// The midpoint is also the unrated thumb position. Move from an endpoint so choosing it creates a draft.
+async function setSlider(thumb: Locator, units: number, scale: Scale, expect: BrowserExpect) {
+  const presses = (units - scale.min) / scale.displayStep;
+  if (!Number.isInteger(presses) || presses < 0 || units > scale.max) throw new Error('Rating is outside the grid');
+  await thumb.press('Home');
+  for (let index = 0; index < presses; index++) await thumb.press('ArrowRight');
+  await expect(thumb).toHaveAttribute('aria-valuenow', String(units));
 }
 
 /** Screenshots are the reviewable evidence for the served path; the readiness selector must be on the page. */
 async function capturePage(
-  page: import('playwright').Page,
+  page: Page,
   stack: Stack,
   path: string,
   locale: string,
   width: number,
   theme: (typeof themes)[number],
-  name: string,
-  ready: string,
   evidence: Json,
+  view:
+    | { name: 'anonymous-subject'; mean: number }
+    | { name: 'developer-subject'; mean: number; own: number }
+    | { name: 'developer-my-ratings'; row: string; own: number },
 ) {
+  const { name } = view;
+  const ready = view.name === 'developer-my-ratings' ? view.row : publicRating;
   await page.context().addCookies([{ name: 'rezics_theme', value: theme, url: stack.web }]);
   await page.setViewportSize({ width, height: 1000 });
   await page.emulateMedia({ colorScheme: theme });
   const response = await page.goto(`${stack.web}/${locale}/${path}`, { waitUntil: 'domcontentloaded' });
   if (response?.status() !== 200)
     throw new Error(`${name} ${locale} ${width}px ${theme} returned HTTP ${response?.status()}`);
-  await page.locator(ready).first().waitFor({ state: 'visible', timeout: 90_000 });
+  const content = page.locator(ready);
+  await content.waitFor({ state: 'visible', timeout: 90_000 });
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  const root = page.locator('html');
+  expect(await root.getAttribute('lang')).toBe(locale);
+  expect(await root.evaluate((node, theme) => node.classList.contains(theme), theme)).toBe(true);
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  if (view.name === 'developer-my-ratings') {
+    expect(await content.innerText()).toContain(`${number.format(view.own)} / ${number.format(20)}`);
+  } else {
+    await content.getByText(number.format(view.mean), { exact: true }).waitFor();
+    if (view.name === 'developer-subject') {
+      const personal = await openRating(page);
+      const thumb = personal.getByRole('slider');
+      await thumb.waitFor();
+      expect(await thumb.getAttribute('aria-valuenow')).toBe(String(view.own));
+      expect(await thumb.getAttribute('aria-valuetext')).toBe(`${number.format(view.own / 2)} / ${number.format(10)}`);
+    }
+  }
+  await content.scrollIntoViewIfNeeded();
   const file = `screenshots/${name}-${locale}-${width}-${theme}.png`;
   await page.screenshot({ path: join(evidenceDir, file) });
   (evidence.screenshots as string[]).push(file);
@@ -286,6 +363,99 @@ async function createRealm(stack: Stack, owner: Persona, visibility: 'public' | 
   expect(realm.realmId).toMatch(uuidPattern);
   expect(realm.visibility).toBe(visibility);
   return realm.realmId;
+}
+
+async function reviewAndInspectCitation(
+  stack: Stack,
+  developer: Persona,
+  subjectId: string,
+  cited: Json,
+  changedUnits: number,
+  page: Page,
+  evidence: Json,
+  step: (name: string) => void,
+) {
+  const placeId = await createRealm(stack, developer, 'public');
+  step('public-review-realm-created');
+  const citation: Citation = { questionId: standardQuestion, units: cited.units, revision: cited.revision };
+  const body = 'This original review cites the current vote of its author.';
+  const created = requireStatus(
+    await kernel(stack, 'POST', '/v1/threads', {
+      bearer: developer.bearer,
+      body: {
+        placeId,
+        kind: 'review',
+        title: 'Ratings walk review citing a vote',
+        body: fromPlainText(body),
+        licence: 'CC-BY-4.0',
+        subjectId,
+        visibility: 'published',
+        voteCitation: citation,
+      },
+    }),
+    'vote-citing review create',
+    201,
+  );
+  const { id: threadId, firstPost } = created.thread;
+  expect(threadId).toMatch(uuidPattern);
+  expect(firstPost.id).toMatch(uuidPattern);
+  expect(firstPost.revisionId).toMatch(uuidPattern);
+  const review = {
+    id: threadId,
+    placeId,
+    kind: 'review',
+    authorId: developer.accountId,
+    visibility: 'published',
+    subjectIds: [subjectId],
+    firstPost: { id: firstPost.id, revisionId: firstPost.revisionId, voteCitation: citation },
+  };
+  expect(created.thread).toMatchObject(review);
+  evidence.native.review = { threadId, placeId, postId: firstPost.id, revisionId: firstPost.revisionId, citation };
+  step('review-published-citing-vote');
+  expect(cited.units).not.toBe(changedUnits);
+  await putVote(stack, developer, subjectId, changedUnits);
+  const changed = await readVote(stack, developer, subjectId);
+  if (changed?.units !== changedUnits) throw new Error('Changed vote readback does not match its command');
+  step('vote-changed-after-review');
+  const threadRead = requireStatus(
+    await kernel(stack, 'GET', `/v1/threads/${threadId}`, { bearer: developer.bearer }),
+    'review readback',
+  );
+  expect(changed.revision).toBeGreaterThan(citation.revision);
+  expect(threadRead.thread).toMatchObject(review);
+  const publicReview = requireStatus(await kernel(stack, 'GET', `/v1/threads/${threadId}`), 'anonymous review');
+  expect(publicReview.thread).toMatchObject(review);
+  evidence.native.reviewAfterVoteChange = {
+    recordedCitation: publicReview.thread.firstPost.voteCitation,
+    currentVote: { units: changed.units, revision: changed.revision },
+  };
+  step('review-citation-preserved');
+
+  await page.goto(`${stack.web}/en/threads/${threadId}`, { waitUntil: 'domcontentloaded' });
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  const context = page.getByRole('region', { name: en.thread_review_details_heading, exact: true });
+  const source = context.locator(
+    `[data-review-citation-post="${firstPost.id}"][data-review-citation-revision="${firstPost.revisionId}"]`,
+  );
+  const value = en.home_feed_review_cited_units.replace('{units}', String(citation.units));
+  await source.getByText(value, { exact: true }).waitFor();
+  await source.getByText(en.conversation_inspect_citation, { exact: true }).click();
+  const revision = en.thread_review_vote_revision.replace('{revision}', String(citation.revision));
+  await source.getByText(revision, { exact: true }).waitFor();
+  await source.getByText(standardQuestion, { exact: true }).waitFor();
+  const recorded = source.getByRole('link', { name: en.exact_revision_heading, exact: true });
+  const path = `/en/posts/${firstPost.id}/revisions/${firstPost.revisionId}`;
+  expect(await recorded.getAttribute('href')).toBe(path);
+  await recorded.click();
+  await page.waitForURL(stack.web + path);
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  const exact = page.getByRole('region', { name: en.exact_revision_heading, exact: true });
+  await exact.getByText(body, { exact: true }).waitFor();
+  await exact.getByRole('button', { name: en.thread_provenance_heading, exact: true }).click();
+  await exact.getByText(firstPost.revisionId, { exact: true }).waitFor();
+  const units = en.discussion_provenance_details_rating_units.replace('{units}', String(citation.units));
+  await exact.getByText(units, { exact: true }).waitFor();
+  step('anonymous-review-and-recorded-revision');
 }
 
 walk(
@@ -318,9 +488,13 @@ walk(
 
     try {
       expect(process.cwd()).toBe(walkWorkingDirectory());
-      const keys = JSON.parse(await readFile(join(root, '.temp/local-stack/keys.json'), 'utf8')) as {
-        password: string;
-      };
+      let password: string;
+      try {
+        password = JSON.parse(await readFile(join(root, '.temp/local-stack/keys.json'), 'utf8')).password;
+        if (typeof password !== 'string' || !password) throw new Error();
+      } catch {
+        throw new Error('Missing or invalid walk developer credentials');
+      }
       const seed = JSON.parse(await readFile(seedPath, 'utf8')) as Json;
       const subjectId = workIdentity(seed, 'vndb', 'v2002');
       const bangumiId = workIdentity(seed, 'bangumi', '10380');
@@ -330,7 +504,7 @@ walk(
 
       const accountId = process.env.REZICS_DEV_PERSONA_ACCOUNT;
       if (!accountId || !uuidPattern.test(accountId)) throw new Error('Missing provisioned developer identity');
-      const credentials = { email: 'developer@rezics.test', password: keys.password };
+      const credentials = { email: 'developer@rezics.test', password };
       const developer = await authenticate(stack, 'developer', accountId, credentials);
       step('developer-bearer');
 
@@ -339,17 +513,12 @@ walk(
         'standard rating question',
       );
       expect(question.id).toBe(standardQuestion);
-      const scale = question.scale as Scale | undefined;
-      if (!scale || !Number.isSafeInteger(scale.min) || !Number.isSafeInteger(scale.displayStep))
-        throw new Error('Standard rating question has no integer scale');
+      const scale = question.scale as Scale;
+      expect(scale).toEqual({ min: 0, max: 20, displayStep: 1 });
       evidence.native.scale = scale;
-      const grid = (index: number) =>
-        scale.min + scale.displayStep * ((index * 3) % Math.floor((scale.max - scale.min) / scale.displayStep));
-
       expect(await readVote(stack, developer, subjectId)).toBeNull();
-      const before = figureOf(
-        requireStatus(await kernel(stack, 'GET', `/v1/subjects/${subjectId}/figure`), 'anonymous figure before votes'),
-      );
+      const before = await publicFigure(stack, subjectId);
+      expect(before).toMatchObject({ count: 0, state: 'insufficient_data', mean: null, score: null });
       evidence.native.figureBefore = { count: before.count, state: before.state };
       step('anonymous-figure-before');
 
@@ -360,7 +529,7 @@ walk(
       step('independent-voters-registered');
       const voteUnits: Record<string, number> = {};
       for (const [index, voter] of voters.entries()) {
-        const units = grid(index + 1);
+        const units = (index + 1) * 3;
         await putVote(stack, voter, subjectId, units);
         voteUnits[voter.label] = units;
       }
@@ -374,12 +543,7 @@ walk(
       evidence.native.voterUnits = voteUnits;
       step('independent-voters-counted');
 
-      const counted = await pollUntil(
-        'Subject figure after independent voters',
-        async () => figureOf(requireStatus(await kernel(stack, 'GET', `/v1/subjects/${subjectId}/figure`), 'figure')),
-        (figure) => figure.state === 'ready' && figure.count === before.count + voters.length,
-        180_000,
-      );
+      const counted = await publishedFigure(stack, subjectId, Object.values(voteUnits));
       evidence.native.figureAfterVoters = { count: counted.count, state: counted.state, mean: counted.mean };
       step('figure-ready-after-threshold');
 
@@ -416,7 +580,9 @@ walk(
         (result) => result.status === 200 && result.value.state === 'member',
         180_000,
       );
-      await putVote(stack, realmMember, subjectId, grid(6));
+      const memberUnits = 18;
+      await putVote(stack, realmMember, subjectId, memberUnits);
+      const globalVotes = [...Object.values(voteUnits), memberUnits];
       const globalAfterRealm = await pollUntil(
         'Global population includes the new member',
         () => aggregateFigure(stack, subjectId, globalPopulation),
@@ -489,11 +655,10 @@ walk(
       const { expect: pwExpect } = loadRequire('playwright/test') as typeof import('playwright/test');
       await mkdir('/tmp/rw', { recursive: true, mode: 0o700 });
       const subjectPath = `subjects/${subjectId}`;
-      const subjectReady = '[data-slot="rating-summary"]';
-      const steps = Math.floor((scale.max - scale.min) / scale.displayStep);
-      const top = scale.min + scale.displayStep * steps;
-      const low = scale.min;
-      const middle = scale.min + scale.displayStep * Math.floor(steps / 2);
+      const ownRow = `[data-own-vote-target="${subjectId}"][data-own-vote-question="${standardQuestion}"]`;
+      const { min: low, max: top } = scale;
+      const middle = (low + top) / 2;
+      const published = await publishedFigure(stack, subjectId, globalVotes);
       const browser = await chromium.launch({ headless: true, env: { ...process.env, TMPDIR: '/tmp/rw' } });
       try {
         const anonymous = await browser.newContext({ locale: 'en-US' });
@@ -503,18 +668,13 @@ walk(
         for (const locale of launchLocales)
           for (const width of widths)
             for (const theme of themes)
-              await capturePage(
-                anonymousPage,
-                stack,
-                subjectPath,
-                locale,
-                width,
-                theme,
-                'anonymous-subject',
-                subjectReady,
-                evidence,
-              );
-        await anonymous.close();
+              await capturePage(anonymousPage, stack, subjectPath, locale, width, theme, evidence, {
+                name: 'anonymous-subject',
+                mean: published.mean,
+              });
+        const guestRating = await openRating(anonymousPage);
+        await guestRating.locator('a[href^="/auth/sign-in?"]').waitFor();
+        expect(await anonymousPage.locator(workRatings).getByRole('slider').count()).toBe(0);
         step('anonymous-subject-served');
 
         // Browser: the developer signs in through the served Auth pages and uses the shared rating control.
@@ -522,155 +682,81 @@ walk(
         const page = await member.newPage();
         page.setDefaultTimeout(60_000);
         await page.route('**/*', loopbackOnly);
-        await page.goto(`${stack.web}/en/${subjectPath}`, { waitUntil: 'domcontentloaded' });
-        const signIn = page.locator('a[href^="/auth/sign-in"]').first();
-        if (await signIn.count()) {
-          await signIn.click();
-          await page.waitForURL('**/login?**');
-          await page.locator('input[name="email"]').fill(credentials.email);
-          await page.locator('input[name="password"]').fill(credentials.password);
-          await page.locator('button[type="submit"]').click();
-          const approve = page.getByRole('button', { name: 'Approve' });
-          if (await approve.isVisible({ timeout: 8_000 }).catch(() => false)) await approve.click();
-          await page.waitForURL(`${stack.web}/**`);
-          step('developer-sign-in-served');
-        }
-        await page.goto(`${stack.web}/en/${subjectPath}`, { waitUntil: 'domcontentloaded' });
-        await pwExpect(page.locator('[data-slot="slider-thumb"]').first()).toBeVisible({ timeout: 60_000 });
+        await signInFromSubject(page, stack, credentials, developer.accountId, subjectPath);
+        step('developer-sign-in-served');
+        const personal = await openRating(page);
+        const thumb = personal.getByRole('slider', { name: question.label, exact: true });
+        const save = personal.getByRole('button', { name: en.subject_rating_control_save, exact: true });
+        const clear = personal.getByRole('button', { name: en.subject_rating_control_clear, exact: true });
+        await pwExpect(thumb).toHaveAttribute('aria-valuetext', en.subject_rating_control_unrated, { timeout: 60_000 });
         const rate = async (units: number) => {
-          await setSlider(page, units, scale.displayStep, pwExpect);
-          await page.getByRole('button', { name: 'Save rating' }).click();
-          return pollUntil(
+          await setSlider(thumb, units, scale, pwExpect);
+          await save.click();
+          const saved = await pollUntil(
             `developer readback ${units}`,
             () => readVote(stack, developer, subjectId),
             (value) => value?.units === units,
             60_000,
           );
+          await pwExpect(clear).toBeEnabled({ timeout: 60_000 });
+          await pwExpect(save).toBeDisabled();
+          if (!saved) throw new Error('Developer vote missing after save');
+          return saved;
         };
         await rate(top);
         step('developer-rated-through-control');
         await page.reload({ waitUntil: 'domcontentloaded' });
-        await pwExpect(page.locator('[data-slot="slider-thumb"]').first()).toHaveAttribute(
-          'aria-valuenow',
-          String(top),
-          { timeout: 60_000 },
-        );
+        await openRating(page);
+        await pwExpect(thumb).toHaveAttribute('aria-valuenow', String(top), { timeout: 60_000 });
         step('developer-reload-keeps-own-vote');
         await page.goto(`${stack.web}/en/library/ratings`, { waitUntil: 'domcontentloaded' });
-        await pwExpect(
-          page.locator(`[data-own-vote-target="${subjectId}"][data-own-vote-question="${standardQuestion}"]`).first(),
-        ).toBeVisible({ timeout: 60_000 });
+        const row = page.locator(ownRow);
+        const details = row.getByRole('button', { name: en.library_my_ratings_inspect, exact: true });
+        await pwExpect(details).toHaveAccessibleDescription(new RegExp(`\\b${top} / ${scale.max}$`), {
+          timeout: 60_000,
+        });
         step('developer-my-ratings-lists-vote');
-        await page.goto(`${stack.web}/en/${subjectPath}`, { waitUntil: 'domcontentloaded' });
-        await pwExpect(page.locator('[data-slot="slider-thumb"]').first()).toBeVisible({ timeout: 60_000 });
+        await row.getByRole('heading').getByRole('link').click();
+        await page.waitForURL((url) => url.origin === stack.web && url.pathname.startsWith(`/en/${subjectPath}/`));
+        await openRating(page);
+        await pwExpect(thumb).toHaveAttribute('aria-valuenow', String(top), { timeout: 60_000 });
         await rate(low);
         step('developer-changed-vote');
-        await page.getByRole('button', { name: 'Clear your rating' }).click();
+        await clear.click();
         await pollUntil(
           'developer readback after clear',
           () => readVote(stack, developer, subjectId),
           (value) => value === null,
           60_000,
         );
+        await pwExpect(thumb).toHaveAttribute('aria-valuetext', en.subject_rating_control_unrated, { timeout: 60_000 });
+        await pwExpect(clear).toBeDisabled();
         step('developer-cleared-vote');
-        await rate(middle);
+        const saved = await rate(middle);
+        const afterSave = await publishedFigure(stack, subjectId, [...globalVotes, middle]);
         step('developer-reapplied-vote');
         for (const locale of launchLocales)
           for (const width of widths)
             for (const theme of themes) {
-              await capturePage(
-                page,
-                stack,
-                subjectPath,
-                locale,
-                width,
-                theme,
-                'developer-subject',
-                subjectReady,
-                evidence,
-              );
-              await capturePage(
-                page,
-                stack,
-                'library/ratings',
-                locale,
-                width,
-                theme,
-                'developer-my-ratings',
-                '[data-own-vote-pair]',
-                evidence,
-              );
+              await capturePage(page, stack, subjectPath, locale, width, theme, evidence, {
+                name: 'developer-subject',
+                mean: afterSave.mean,
+                own: middle,
+              });
+              await capturePage(page, stack, 'library/ratings', locale, width, theme, evidence, {
+                name: 'developer-my-ratings',
+                row: ownRow,
+                own: middle,
+              });
             }
         step('developer-served-captured');
+        await reviewAndInspectCitation(stack, developer, subjectId, saved, top, anonymousPage, evidence, step);
       } finally {
         await browser.close();
       }
 
-      // Native: a review cites the author's current vote; a later vote change keeps the original citation.
-      const placeId = await createRealm(stack, developer, 'public');
-      step('public-review-realm-created');
-      const cited = await readVote(stack, developer, subjectId);
-      if (!cited) throw new Error('Developer has no current vote to cite');
-      const citation: Citation = { questionId: standardQuestion, units: cited.units, revision: cited.revision };
-      const created = requireStatus(
-        await kernel(stack, 'POST', '/v1/threads', {
-          bearer: developer.bearer,
-          body: {
-            placeId,
-            kind: 'review',
-            title: 'Ratings walk review citing a vote',
-            body: fromPlainText('This original review cites the current vote of its author.'),
-            licence: 'CC-BY-4.0',
-            subjectId,
-            visibility: 'published',
-            voteCitation: citation,
-          },
-        }),
-        'vote-citing review create',
-        201,
-      );
-      const { id: threadId, firstPost } = created.thread;
-      expect(threadId).toMatch(uuidPattern);
-      expect(firstPost.id).toMatch(uuidPattern);
-      expect(firstPost.revisionId).toMatch(uuidPattern);
-      const review = {
-        id: threadId,
-        placeId,
-        kind: 'review',
-        authorId: developer.accountId,
-        visibility: 'published',
-        subjectIds: [subjectId],
-        firstPost: { id: firstPost.id, revisionId: firstPost.revisionId, voteCitation: citation },
-      };
-      expect(created.thread).toMatchObject(review);
-      evidence.native.review = { threadId, placeId, postId: firstPost.id, revisionId: firstPost.revisionId, citation };
-      step('review-published-citing-vote');
-      const changedUnits = top === cited.units ? low : top;
-      await putVote(stack, developer, subjectId, changedUnits);
-      const changed = await readVote(stack, developer, subjectId);
-      if (changed?.units !== changedUnits) throw new Error('Changed vote readback does not match its command');
-      step('vote-changed-after-review');
-      const threadRead = requireStatus(
-        await kernel(stack, 'GET', `/v1/threads/${threadId}`, { bearer: developer.bearer }),
-        'review readback',
-      );
-      expect(changed.revision).toBeGreaterThan(citation.revision);
-      expect(threadRead.thread).toMatchObject(review);
-      const publicReview = requireStatus(await kernel(stack, 'GET', `/v1/threads/${threadId}`), 'anonymous review');
-      expect(publicReview.thread).toMatchObject(review);
-      evidence.native.reviewAfterVoteChange = {
-        recordedCitation: publicReview.thread.firstPost.voteCitation,
-        currentVote: { units: changed.units, revision: changed.revision },
-      };
-      step('review-citation-preserved');
-
       // Counted results: the Subject figure and the Search card must agree on the same independent readback.
-      const figure = await pollUntil(
-        'Subject figure after the reviewed vote',
-        async () => figureOf(requireStatus(await kernel(stack, 'GET', `/v1/subjects/${subjectId}/figure`), 'figure')),
-        (value) => value.state === 'ready' && value.count === globalAfterRealm.count + 1,
-        180_000,
-      );
+      const figure = await publishedFigure(stack, subjectId, [...globalVotes, top]);
       evidence.native.figureFinal = { count: figure.count, state: figure.state, mean: figure.mean };
       step('subject-figure-counted');
       const searched = await pollUntil(
@@ -708,12 +794,8 @@ walk(
         (result) => result.status === 401 && result.value.code === 'invalid_credentials',
         180_000,
       );
-      const afterSuspend = await pollUntil(
-        'Subject figure after suspension',
-        async () => figureOf(requireStatus(await kernel(stack, 'GET', `/v1/subjects/${subjectId}/figure`), 'figure')),
-        (figure) => figure.state === 'ready' && figure.count === searched.count - 1,
-        180_000,
-      );
+      const remaining = voters.filter((person) => person !== suspended).map((person) => voteUnits[person.label]!);
+      const afterSuspend = await publishedFigure(stack, subjectId, [...remaining, memberUnits, top]);
       evidence.native.figureAfterSuspend = { count: afterSuspend.count, state: afterSuspend.state };
       step('suspended-voter-removed-from-figure');
     } catch (error) {
