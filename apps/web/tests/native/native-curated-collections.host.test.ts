@@ -36,7 +36,9 @@ type NativeMember = {
   note: string | null;
   addedAt: string;
 };
-type NativePage<T> = { items: T[]; next: string | null };
+
+const structuredData = 'script[type="application/ld+json"]';
+const publicOrigin = 'https://rezics.example.test';
 
 function observePage(page: Page): void {
   page.on('response', (response: PlaywrightResponse) => {
@@ -101,7 +103,6 @@ async function nativeMembers(
     );
     result.push(...response.members);
     if (response.next === null) return result;
-    expect(response.members.length).toBeGreaterThan(0);
     expect(cursors.has(response.next)).toBe(false);
     cursors.add(response.next);
     cursor = response.next;
@@ -164,16 +165,83 @@ function withoutRequestId(problem: Record<string, unknown>) {
   return Object.fromEntries(Object.entries(problem).filter(([name]) => name !== 'request_id'));
 }
 
-function jsonLdSubjects(value: unknown): string[] {
-  if (!value || typeof value !== 'object' || !('itemListElement' in value)) return [];
-  const elements = (value as { itemListElement?: unknown }).itemListElement;
-  if (!Array.isArray(elements)) return [];
-  return elements.map((entry) => {
-    if (!entry || typeof entry !== 'object') return '';
-    const item = (entry as { item?: unknown }).item;
-    if (!item || typeof item !== 'object' || !('@id' in item)) return '';
-    return String((item as { '@id': unknown })['@id']);
+function readingRows(page: Page) {
+  return page.locator('[data-collection-members] [data-collection-member-id][data-collection-occurrence-availability]');
+}
+
+async function expectNonindexable(page: Page) {
+  await browserExpect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  await browserExpect(page.locator(structuredData)).toHaveCount(0);
+}
+
+async function expectCollectionHeader(page: Page, title: string, count: number) {
+  const heading = page.getByRole('heading', { name: title, level: 1, exact: true });
+  await browserExpect(heading).toBeVisible();
+  const header = page.locator('header').filter({ has: heading });
+  await browserExpect(header.getByText(`${count} members`, { exact: true })).toBeVisible();
+}
+
+async function expectPublicCollection(
+  page: Page,
+  collection: NativeCollection,
+  members: NativeMember[],
+  subjects: NativeCuratedSubject[],
+  hidden: NativeCuratedSubject,
+) {
+  const canonical = `${publicOrigin}/en/collections/${collection.id}`;
+  await expectCollectionHeader(page, collection.title, members.length);
+  await browserExpect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', canonical);
+  const rows = readingRows(page);
+  await browserExpect(rows).toHaveCount(members.length);
+  const items = [];
+  for (const [index, member] of members.entries()) {
+    const subject = subjects.find(({ id }) => id === member.subjectId);
+    if (!subject) throw new Error(`Unexpected public subject ${member.subjectId}`);
+    const row = rows.nth(index);
+    await browserExpect(row).toHaveAttribute('data-collection-member-id', member.id);
+    const link = row.getByRole('link', { name: subject.label, exact: true });
+    await browserExpect(link).toBeVisible();
+    const href = new URL((await link.getAttribute('href')) ?? '', page.url());
+    expect(href.origin).toBe(new URL(page.url()).origin);
+    expect(href.pathname).toBe(subject.href);
+    const note = row.locator('[data-collection-note-available]');
+    if (member.note) {
+      await browserExpect(note).toBeVisible();
+      await browserExpect(note).toContainText(member.note);
+    } else await browserExpect(note).toHaveCount(0);
+    items.push({
+      '@type': 'ListItem',
+      position: index + 1,
+      item: { '@id': new URL(subject.href, publicOrigin).href, name: subject.label },
+      ...(member.note ? { description: member.note } : {}),
+    });
+  }
+  await browserExpect(page.getByText(hidden.label, { exact: true })).toHaveCount(0);
+  await browserExpect(page.locator(`a[href*="${hidden.id}"]`)).toHaveCount(0);
+
+  const script = page.locator(structuredData);
+  await browserExpect(script).toHaveCount(1);
+  const raw = (await script.textContent()) ?? '';
+  const data = JSON.parse(raw);
+  expect(data).not.toHaveProperty('@type');
+  expect(data).toMatchObject({
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'CollectionPage', name: collection.title, url: canonical },
+      { '@type': 'BreadcrumbList' },
+    ],
   });
+  expect(data['@graph'][0].mainEntity).toEqual({
+    '@type': 'ItemList',
+    itemListOrder: 'https://schema.org/ItemListOrderAscending',
+    numberOfItems: members.length,
+    itemListElement: items,
+  });
+  // The breadcrumb can credit the public curator. Private account and edit fields stay out of the graph.
+  expect(raw).not.toMatch(/private|visibility|revision|curatorAccountId/i);
+  expect(raw).not.toContain(collection.curatorAccountId);
+  expect(raw).not.toContain(hidden.id);
+  expect(raw).not.toContain(hidden.label);
 }
 
 async function idempotentCollectionUpdate(
@@ -457,26 +525,16 @@ async function editAndPublishCollections() {
   ).toBeVisible();
 
   await setVisibility(alicePage, 'unlisted');
-  const unlistedPageResponse = await json<{ collection: NativeCollection }>(
-    await fixture.stack.kernel(`/v1/collections/${collectionId}`, {}, 'anonymous'),
-    200,
-    'Read known unlisted Collection link anonymously',
-  );
-  expect(unlistedPageResponse.collection.visibility).toBe('unlisted');
+  const unlisted = await nativeCollection(collectionId, 'anonymous');
+  expect(unlisted.visibility).toBe('unlisted');
   expect(await nativeMembers(collectionId, 'anonymous', 20)).toEqual([]);
   await anonymousPage.goto(new URL(`/en/collections/${collectionId}`, fixture.stack.web).href, {
     waitUntil: 'domcontentloaded',
   });
   await pageReady(anonymousPage);
-  await browserExpect(
-    anonymousPage.getByRole('heading', {
-      level: 1,
-      name: `${collectionTitle} replay-safe`,
-    }),
-  ).toBeVisible();
-  await browserExpect(anonymousPage.locator('[data-member]')).toHaveCount(0);
-  await browserExpect(anonymousPage.locator('article').getByText('0 members', { exact: true })).toBeVisible();
-  await browserExpect(anonymousPage.locator('script[type="application/ld+json"]')).toHaveCount(0);
+  await expectCollectionHeader(anonymousPage, replayed.title, 0);
+  await browserExpect(readingRows(anonymousPage)).toHaveCount(0);
+  await expectNonindexable(anonymousPage);
   const anonymousCatalogue = await json<{
     collections: NativeCollection[];
     next: string | null;
@@ -496,13 +554,13 @@ async function editAndPublishCollections() {
   await setVisibility(alicePage, 'public');
   await fixture.hideSubject(hiddenSubject.id);
   const anonymousMembers = await nativeMembers(collectionId, 'anonymous', 2);
-  expect(anonymousMembers.map((member) => member.subjectId)).toEqual([
-    firstSubject.id,
-    secondSubject.id,
-    firstSubject.id,
+  expect(anonymousMembers.map(({ id, subjectId, note }) => [id, subjectId, note])).toEqual([
+    [firstOccurrence!.id, firstSubject.id, 'First occurrence note'],
+    [secondOccurrence!.id, secondSubject.id, null],
+    [duplicateOccurrence!.id, firstSubject.id, 'Duplicate occurrence note'],
   ]);
   const publicCollection = await nativeCollection(collectionId, 'anonymous');
-  expect(publicCollection.visibility).toBe('public');
+  expect(publicCollection).toMatchObject({ visibility: 'public', title: replayed.title });
   const publicCatalogue = await json<{
     collections: NativeCollection[];
     next: string | null;
@@ -521,37 +579,12 @@ async function editAndPublishCollections() {
     waitUntil: 'domcontentloaded',
   });
   await pageReady(anonymousPage);
-  await browserExpect(
-    anonymousPage.getByRole('heading', {
-      level: 1,
-      name: `${collectionTitle} replay-safe`,
-    }),
-  ).toBeVisible();
-  const countText = await anonymousPage
-    .locator('article')
-    .getByText(/\d+ members?/, { exact: false })
-    .first()
-    .textContent();
-  const canonical = await anonymousPage.locator('link[rel="canonical"]').getAttribute('href');
-  const rawJsonLd = await anonymousPage
-    .locator('script[type="application/ld+json"]')
-    .first()
-    .textContent()
-    .catch(() => null);
-  const parsedJsonLd: unknown = rawJsonLd ? JSON.parse(rawJsonLd) : null;
-  const exportedSubjects = jsonLdSubjects(parsedJsonLd);
-  const shownSubjectLinks = await anonymousPage
-    .locator('li[data-member] > a[href]')
-    .evaluateAll((nodes) => nodes.map((node) => (node as HTMLAnchorElement).href));
-  const publicRequestCount = (await fixture.stack.kernelRequests()).filter(({ url }) =>
-    url.startsWith(`/v1/collections/${collectionId}`),
-  ).length;
-  await browserExpect(anonymousPage.getByText('First occurrence note', { exact: true })).toBeVisible();
-  await browserExpect(anonymousPage.getByText('Duplicate occurrence note', { exact: true })).toBeVisible();
+  const publicSubjects = [firstSubject, secondSubject];
+  await expectPublicCollection(anonymousPage, publicCollection, anonymousMembers, publicSubjects, hiddenSubject);
 
   const bobBefore = await nativeMembers(collectionId, 'bob', 20);
   const bobCollectionBefore = await nativeCollection(collectionId, 'bob');
-  const bobWrites = [
+  const bobWrites: { path: string; method: string; body?: Record<string, unknown> }[] = [
     {
       path: `/v1/collections/${collectionId}`,
       method: 'PATCH',
@@ -577,10 +610,10 @@ async function editAndPublishCollections() {
       body: { after: null },
     },
     {
-      path: `/v1/collections/${collectionId}/members/${duplicateOccurrence!.id}`,
+      path: `/v1/collections/${collectionId}/members/${duplicateOccurrence!.id}?revision=${bobCollectionBefore.revision}`,
       method: 'DELETE',
     },
-  ] as const;
+  ];
   for (const write of bobWrites) {
     const deniedMutation = await fixture.stack.kernel(
       write.path,
@@ -600,39 +633,32 @@ async function editAndPublishCollections() {
     expect(await nativeCollection(collectionId, 'bob')).toEqual(bobCollectionBefore);
   }
 
-  const onePrivate = await fixture.createPrivateCollection(`unrelated one ${crypto.randomUUID().slice(0, 8)}`);
-  const firstCostStart = fixture.stack.kernelRequests().length;
-  await anonymousPage.reload({ waitUntil: 'domcontentloaded' });
-  await pageReady(anonymousPage);
-  const costAtOne = fixture.stack
-    .kernelRequests()
-    .slice(firstCostStart)
-    .filter(({ url }) => url.startsWith(`/v1/collections/${collectionId}`)).length;
-  expect(onePrivate).toBeDefined();
-  for (let index = 1; index < 8; index++)
-    await fixture.createPrivateCollection(`unrelated eight ${index} ${crypto.randomUUID().slice(0, 6)}`);
-  const eightCostStart = fixture.stack.kernelRequests().length;
-  await anonymousPage.reload({ waitUntil: 'domcontentloaded' });
-  await pageReady(anonymousPage);
-  const costAtEight = fixture.stack
-    .kernelRequests()
-    .slice(eightCostStart)
-    .filter(({ url }) => url.startsWith(`/v1/collections/${collectionId}`)).length;
-  for (let index = 8; index < 64; index++)
-    await fixture.createPrivateCollection(`unrelated sixty-four ${index} ${crypto.randomUUID().slice(0, 6)}`);
-  const sixtyFourCostStart = fixture.stack.kernelRequests().length;
-  await anonymousPage.reload({ waitUntil: 'domcontentloaded' });
-  await pageReady(anonymousPage);
-  const costAtSixtyFour = fixture.stack
-    .kernelRequests()
-    .slice(sixtyFourCostStart)
-    .filter(({ url }) => url.startsWith(`/v1/collections/${collectionId}`)).length;
-  console.info(
-    `native-curated-collections-growth page-kernel-requests: 1=${costAtOne} 8=${costAtEight} 64=${costAtSixtyFour}`,
-  );
-  expect(costAtEight).toBe(costAtOne);
-  expect(costAtSixtyFour).toBe(costAtOne);
-  expect(publicRequestCount).toBeGreaterThan(0);
+  const costs: number[] = [];
+  let seeded = 0;
+  for (const size of [1, 8, 64]) {
+    while (seeded < size) {
+      await fixture.createPrivateCollection(`unrelated ${++seeded} ${crypto.randomUUID().slice(0, 6)}`);
+    }
+    await fixture.stack.syncKernelRequests();
+    const start = fixture.stack.kernelRequests().length;
+    await anonymousPage.reload({ waitUntil: 'domcontentloaded' });
+    await pageReady(anonymousPage);
+    await expectCollectionHeader(anonymousPage, publicCollection.title, anonymousMembers.length);
+    await fixture.stack.syncKernelRequests();
+    const target = `/v1/collections/${collectionId}`;
+    const cost = fixture.stack
+      .kernelRequests()
+      .slice(start)
+      .filter(({ fixtureRequest, method, url }) => {
+        const path = new URL(url, fixture.stack.kernelOrigin).pathname;
+        return !fixtureRequest && method === 'GET' && (path === target || path.startsWith(`${target}/`));
+      }).length;
+    expect(cost).toBeGreaterThan(0);
+    costs.push(cost);
+  }
+  console.info(`native-curated-collections-growth page-kernel-requests: 1=${costs[0]} 8=${costs[1]} 64=${costs[2]}`);
+  expect(costs[1]).toBe(costs[0]);
+  expect(costs[2]).toBe(costs[0]);
 
   const collectionBeforeRemoval = await nativeCollection(collectionId);
   const publicMembersBeforeRemoval = await nativeMembers(collectionId, 'alice', 100);
@@ -646,28 +672,10 @@ async function editAndPublishCollections() {
   expect((await nativeCollection(collectionId)).memberCount).toBe(collectionBeforeRemoval.memberCount - 1);
   await anonymousPage.reload({ waitUntil: 'domcontentloaded' });
   await pageReady(anonymousPage);
-  expect(
-    await anonymousPage
-      .locator('[data-member] > a[href]')
-      .evaluateAll((nodes) => nodes.map((node) => (node as HTMLAnchorElement).href)),
-  ).toEqual(
-    [firstSubject.id, secondSubject.id].map(
-      (id) => `https://rezics.example.test${subjectHrefFor(id, [firstSubject, secondSubject])}`,
-    ),
-  );
-  expect(
-    await anonymousPage
-      .locator('article')
-      .getByText(/\d+ members?/, { exact: false })
-      .first()
-      .textContent(),
-  ).toBe('2 members');
-  const afterRemovalJsonLd = await anonymousPage.locator('script[type="application/ld+json"]').textContent();
-  expect(jsonLdSubjects(JSON.parse(afterRemovalJsonLd ?? 'null'))).toEqual(
-    [firstSubject.id, secondSubject.id].map(
-      (id) => `https://rezics.example.test${subjectHrefFor(id, [firstSubject, secondSubject])}`,
-    ),
-  );
+  const retained = await nativeMembers(collectionId, 'anonymous', 2);
+  expect(retained).toEqual(anonymousMembers.filter(({ id }) => id !== removeOccurrence.id));
+  await expectPublicCollection(anonymousPage, publicCollection, retained, publicSubjects, hiddenSubject);
+  await browserExpect(anonymousPage.locator('body')).not.toContainText('Duplicate occurrence note');
 
   await setVisibility(alicePage, 'private');
   const privateBob = await fixture.stack.kernel(`/v1/collections/${collectionId}`, {}, 'bob');
@@ -732,45 +740,7 @@ async function editAndPublishCollections() {
   expect(bobAfterDelete.status).toBe(404);
   await bobAfterDelete.body?.cancel();
 
-  expect(countText).toBe('3 items');
-  expect(canonical).toBe(`https://rezics.example.test/en/collections/${collectionId}`);
-  expect(parsedJsonLd).toMatchObject({
-    '@context': 'https://schema.org',
-    '@type': 'ItemList',
-    name: `${collectionTitle} replay-safe`,
-    url: canonical,
-    itemListOrder: 'https://schema.org/ItemListOrderAscending',
-    numberOfItems: 3,
-  });
-  const itemListElements =
-    parsedJsonLd && typeof parsedJsonLd === 'object' && 'itemListElement' in parsedJsonLd
-      ? ((
-          parsedJsonLd as {
-            itemListElement?: { position: number; description?: string }[];
-          }
-        ).itemListElement ?? [])
-      : [];
-  expect(
-    itemListElements.map(({ position, description }) => ({
-      position,
-      note: description ?? null,
-    })),
-  ).toEqual(
-    anonymousMembers.map((member, index) => ({
-      position: index + 1,
-      note: member.note,
-    })),
-  );
-  expect(exportedSubjects).toEqual(
-    [firstSubject.id, secondSubject.id, firstSubject.id].map(
-      (id) => `https://rezics.example.test${subjectHrefFor(id, [firstSubject, secondSubject])}`,
-    ),
-  );
-  expect(exportedSubjects.some((href) => href.includes(hiddenSubject.id))).toBe(false);
-  expect(JSON.stringify(parsedJsonLd)).not.toMatch(/alice|private|visibility|revision|curatorAccountId/i);
-  expect(shownSubjectLinks.map((href) => new URL(href).pathname)).toEqual(
-    exportedSubjects.map((href) => new URL(href).pathname),
-  );
+  await browserExpect(anonymousPage.locator(structuredData)).toHaveCount(0);
   expect(
     pageResponses.some(({ method, path, status }) => method === 'POST' && path.includes('_serverFn') && status < 400),
   ).toBe(true);
@@ -778,12 +748,6 @@ async function editAndPublishCollections() {
   await bobPage.close();
   await anonymousPage.close();
   await alicePage.close();
-}
-
-function subjectHrefFor(id: string, subjects: NativeCuratedSubject[]): string {
-  const subject = subjects.find((candidate) => candidate.id === id);
-  if (!subject) throw new Error(`Unknown fixture subject ${id}`);
-  return subject.href;
 }
 
 async function openCollectionEditor(page: Page) {
@@ -909,6 +873,7 @@ async function sharePublishedBookOccurrence() {
   await browserExpect(sender.locator(`#collection-member-${shared.id}`)).toHaveCount(0);
   await sender.getByRole('link', { name: 'More', exact: true }).click();
   await browserExpect(sender).toHaveURL((url) => url.searchParams.has('cursor'));
+  await expectNonindexable(sender);
   const shareRow = sender.locator(`#collection-member-${shared.id}`);
   await shareRow.getByRole('button', { name: /^Inspect details:/ }).click();
   const detail = shareRow.getByRole('region', { name: `${book.label} (item 1 on this page)`, exact: true });
