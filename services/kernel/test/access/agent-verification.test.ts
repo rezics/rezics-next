@@ -23,10 +23,10 @@ import {
 } from '../../src/access/agent-verification.ts';
 import { newId } from '../../src/route/route.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
+import { actionCatalogue } from '../../src/http/request.ts';
 import { EVENT_TYPES } from '../../src/events/log.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
-import { accountToken, admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
+import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { loadAccountIdentitySource } from '../../src/access/agent-verification-identity.ts';
@@ -34,6 +34,7 @@ import { ORIGINAL_IDENTITY_SOURCE_REQUIRED } from '../../src/access/agent-verifi
 import { nativeMinimization, nativeStoreBlocker } from '../../src/access/erasure-native-stores.ts';
 import { AccessUnavailableError } from '../../src/access/index.ts';
 import type { AccessClient } from '../../src/request/access.ts';
+import { grantManager, verificationFixture, type Seeded } from './support/agent-verification-fixture.ts';
 
 const sourceUrl = process.env.DATABASE_URL;
 if (!sourceUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -41,7 +42,6 @@ const accountRoute = 0x5234;
 const routeKey = new Uint8Array(32).fill(31);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(32)]]) };
 const clock = () => new Date();
-const links = [{ label: 'Website', url: 'https://example.test/profile' }];
 const eventNames = [
   'com.rezics.access.agent-verification.requested.v1',
   'com.rezics.access.agent-verification.withdrawn.v1',
@@ -51,7 +51,6 @@ const eventNames = [
   'com.rezics.access.agent-verification.verified.v1',
 ] as const;
 
-type Seeded = { id: string; handle: string; kind: 'actor' | 'organization'; displayName: string };
 let admin: Pool | undefined;
 const databaseName = `agent_verification_${process.pid}_${randomUUID().replaceAll('-', '')}`;
 let pool: ReturnType<typeof createPool>;
@@ -60,6 +59,12 @@ let stoppingSetup = false;
 const setupStopped = new Error('Agent verification fixture teardown started during setup');
 let access: ReturnType<typeof admittedAccess>;
 let kernel: ReturnType<typeof createKernel>;
+const { links, seedAccount, accountState, credentials, bearer, request, get, post, approveVerification } =
+  verificationFixture(
+    () => pool,
+    () => kernel,
+    accountRoute,
+  );
 let staff: Seeded;
 let person: Seeded;
 let manager: Seeded;
@@ -68,10 +73,6 @@ let automated: Seeded;
 let otherAccount: Seeded;
 let personCatalogue: string;
 let organizationCatalogue: string;
-
-function key(): string {
-  return randomUUID();
-}
 
 function transactionCommands(queries: readonly string[]): string[] {
   return queries.flatMap((query) => {
@@ -92,71 +93,6 @@ function expectOpaqueCursor(token: string, after: readonly string[]) {
   expect(decoded).not.toContain(serialized);
 }
 
-async function seedAccount(
-  handle: string,
-  options: { kind?: 'actor' | 'organization'; automatedBy?: string } = {},
-): Promise<Seeded> {
-  const id = newId(accountRoute);
-  const kind = options.kind ?? 'actor';
-  const displayName = handle.replaceAll('_', ' ');
-  await pool.query(
-    `INSERT INTO access.account
-      (route, account_id, kind, handle, display_name, state, operator_account_id, transaction_id)
-     VALUES ($1, $2, $3, $4, $5, 'active', $6, $2)`,
-    [accountRoute, id, kind, handle, displayName, options.automatedBy ?? null],
-  );
-  if (kind === 'actor') {
-    await pool.query(
-      `INSERT INTO access.resource_grant(route, resource_id, subject_id, action, valid, transaction_id)
-       VALUES ($1, $2, $2, 'account:update', '(,)', $2),
-              ($1, $2, $2, 'account:read', '(,)', $2)`,
-      [accountRoute, id],
-    );
-  }
-  return { id, handle, kind, displayName };
-}
-
-async function bearer(
-  account: Seeded,
-  scopes = [...actionCatalogue(kernel).keys(), 'account:manage', 'gate:any'],
-): Promise<string> {
-  return accountToken({ accountId: account.id, clientId: 'agent-verification-test', scopes });
-}
-
-async function request(
-  account: Seeded,
-  subject: string,
-  token: string,
-  body: { statement?: string; links?: typeof links } = {},
-) {
-  return post(`/v1/accounts/${account.id}:requestVerification`, token, {
-    subject,
-    statement: body.statement ?? `I represent ${account.handle}`,
-    links: body.links ?? links,
-  });
-}
-
-async function get(path: string, token?: string) {
-  const response = await kernel.handle(
-    new Request(`https://kernel.test${path}`, {
-      ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
-    }),
-  );
-  return { response, body: (await response.json()) as Record<string, any> };
-}
-
-async function post(path: string, token: string | undefined, body?: unknown, idempotencyKey = key()) {
-  const headers: Record<string, string> = { [IDEMPOTENCY_HEADER]: JSON.stringify(idempotencyKey) };
-  if (token) headers.authorization = `Bearer ${token}`;
-  const init: RequestInit = { method: 'POST', headers };
-  if (body !== undefined) {
-    headers['content-type'] = 'application/json';
-    init.body = JSON.stringify(body);
-  }
-  const response = await kernel.handle(new Request(`https://kernel.test${path}`, init));
-  return { response, body: (await response.json()) as Record<string, any> };
-}
-
 async function catalogueSubject(type: 'schema:Person' | 'schema:Organization', label: string): Promise<string> {
   const { response, body } = await post('/v1/subjects', await bearer(staff, ['subject:create']), {
     type,
@@ -165,16 +101,6 @@ async function catalogueSubject(type: 'schema:Person' | 'schema:Organization', l
   if (response.status !== 201)
     throw new Error(`Fixture subject creation returned HTTP ${response.status}: ${JSON.stringify(body)}`);
   return body.subject.id;
-}
-
-async function accountState(id: string) {
-  const { rows } = await pool.query(
-    `SELECT agent_verified, agent_subject_id::text, agent_verification_receipt_id::text,
-            pending_agent_subject_id::text, pending_agent_receipt_id::text
-     FROM access.account WHERE route=$1 AND account_id=$2`,
-    [accountRoute, id],
-  );
-  return rows[0];
 }
 
 async function fixturePhase<T>(name: string, work: () => T | Promise<T>): Promise<T> {
@@ -214,11 +140,7 @@ async function seedFixtureAccounts() {
   organization = await seedAccount('verification_org', { kind: 'organization' });
   automated = await seedAccount('verification_automated', { automatedBy: staff.id });
   otherAccount = await seedAccount('verification_other');
-  await pool.query(
-    `INSERT INTO access.resource_grant(route, resource_id, subject_id, action, valid, transaction_id)
-     VALUES ($1, $2, $3, 'account:manage', '(,)', $3)`,
-    [accountRoute, organization.id, manager.id],
-  );
+  await grantManager(pool, accountRoute, organization.id, manager.id);
 }
 
 async function setupFixture() {
@@ -311,19 +233,22 @@ afterAll(async () => {
   if (failures.length > 1) throw new AggregateError(failures, 'Agent verification fixture teardown failed');
 }, 30_000);
 
-test('all six verification routes are gated while the public handle identity read remains open', async () => {
-  const routes = new Map<string, string>([
-    ['account.request_verification', 'gate:agent_verification'],
-    ['account.read_verification_request', 'gate:agent_verification'],
-    ['account.withdraw_verification', 'gate:agent_verification'],
-    ['verification_request.list_pending', 'gate:agent_verification'],
-    ['verification_request.approve', 'gate:agent_verification'],
-    ['verification_request.reject', 'gate:agent_verification'],
-  ]);
-  const mounted = kernel.routes.filter((route) => routes.has(String(route.hooks.detail?.operationId)));
-  expect(mounted).toHaveLength(6);
-  for (const route of mounted)
-    expect(route.hooks.detail?.['x-exposure']).toBe(routes.get(String(route.hooks.detail?.operationId)));
+test('verification and reversal gates deny anonymous and ungranted callers while handle reads remain public', async () => {
+  const operations = [
+    'account.request_verification',
+    'account.read_verification_request',
+    'account.withdraw_verification',
+    'verification_request.list_pending',
+    'verification_request.approve',
+    'verification_request.reject',
+    'account.release_verification',
+    'account.revoke_verification',
+  ];
+  for (const operation of operations) {
+    const routes = kernel.routes.filter((route) => route.hooks.detail?.operationId === operation);
+    expect(routes, operation).toHaveLength(1);
+    expect(routes[0]!.hooks.detail?.['x-exposure'], operation).toBe('gate:agent_verification');
+  }
   const identityRoute = kernel.routes.find(
     (route) => route.hooks.detail?.operationId === 'account.read_public_identity',
   );
@@ -335,6 +260,8 @@ test('all six verification routes are gated while the public handle identity rea
     { path: sampleRequest, method: 'POST', body: { subject: personCatalogue, statement: 'I am this person', links } },
     { path: `/v1/accounts/${person.id}/verification`, method: 'GET' },
     { path: `/v1/accounts/${person.id}:withdrawVerification`, method: 'POST', body: {} },
+    { path: `/v1/accounts/${person.id}:releaseVerification`, method: 'POST' },
+    { path: `/v1/accounts/${person.id}:revokeVerification`, method: 'POST', body: {} },
     { path: '/v1/verification-requests?state=pending', method: 'GET' },
     { path: `/v1/verification-requests/${newId(0)}:approve`, method: 'POST', body: {} },
     { path: `/v1/verification-requests/${newId(0)}:reject`, method: 'POST', body: {} },
@@ -343,9 +270,15 @@ test('all six verification routes are gated while the public handle identity rea
     const anonymous = route.method === 'GET' ? await get(route.path) : await post(route.path, undefined, route.body);
     const ungranted =
       route.method === 'GET' ? await get(route.path, personBearer) : await post(route.path, personBearer, route.body);
-    for (const result of [anonymous, ungranted]) {
-      expect(result.response.status).toBe(403);
-      expect(result.body).toMatchObject({ code: 'platform_closed' });
+    for (const [actor, result] of [
+      ['anonymous', anonymous],
+      ['ungranted', ungranted],
+    ] as const) {
+      const context = [actor, route.method, route.path].join(' ');
+      expect(result.response.status, context).toBe(403);
+      expect(result.body, context).toMatchObject({ code: 'platform_closed' });
+      for (const field of ['verificationRequest', 'verificationRequests', 'reversal'])
+        expect(result.body, context).not.toHaveProperty(field);
     }
   }
   const handle = await get(`/v1/accounts?handle=${person.handle}`);
@@ -361,15 +294,7 @@ test('person and organization manager requests, withdrawal, pending page, reject
   const personBearer = await bearer(person);
   const managerBearer = await bearer(manager);
   const staffBearer = await bearer(staff);
-  const managerActor = await authenticateAccount(
-    access,
-    { pool, deadline: Date.now() + 10_000 },
-    {
-      accountId: manager.id,
-      clientId: 'agent-verification-test',
-      scopes: [...actionCatalogue(kernel).keys(), 'account:manage', 'gate:any'],
-    },
-  );
+  const managerActor = await authenticateAccount(access, { pool, deadline: Date.now() + 10_000 }, credentials(manager));
   const managerResource = { route: accountRoute, id: organization.id };
   const managerEvidence = await access.prepare!(managerActor, 'account:manage', managerResource, {
     pool,
@@ -474,7 +399,7 @@ test('person and organization manager requests, withdrawal, pending page, reject
   });
   expect(await accountState(organization.id)).toEqual(organizationBefore);
 
-  const approvalKey = key();
+  const approvalKey = randomUUID();
   const approvePath = `/v1/verification-requests/${resubmitted.body.verificationRequest.id}:approve`;
   const approved = await post(approvePath, staffBearer, {}, approvalKey);
   const approvalReplay = await post(approvePath, staffBearer, {}, approvalKey);
@@ -570,15 +495,7 @@ test('A retained terminal organization verification request with an erased reque
 
   const path = `/v1/accounts/${retainedOrganization.id}/verification`;
   const successorBearer = await bearer(successor);
-  const actor = await authenticateAccount(
-    access,
-    { pool, deadline: Date.now() + 10_000 },
-    {
-      accountId: successor.id,
-      clientId: 'agent-verification-test',
-      scopes: [...actionCatalogue(kernel).keys(), 'account:manage', 'gate:any'],
-    },
-  );
+  const actor = await authenticateAccount(access, { pool, deadline: Date.now() + 10_000 }, credentials(successor));
   const native = await readLatestAgentVerificationRequest(
     pool,
     access,
@@ -680,11 +597,7 @@ test('private verification status projects request and withdraw advice across un
   const statusActor = await authenticateAccount(
     access,
     { pool, deadline: Date.now() + 10_000 },
-    {
-      accountId: applicant.id,
-      clientId: 'agent-verification-test',
-      scopes: [...actionCatalogue(kernel).keys(), 'account:manage', 'gate:any'],
-    },
+    credentials(applicant),
   );
   function readTracedStatus(queries: string[], deadline = Date.now() + 10_000) {
     return withQueryAccounting(
@@ -826,15 +739,7 @@ test('automated accounts cannot request verification and a refused semantic merg
     access,
     {
       pool,
-      actor: await authenticateAccount(
-        access,
-        { pool, deadline: Date.now() + 10_000 },
-        {
-          accountId: otherAccount.id,
-          clientId: 'agent-verification-test',
-          scopes: [...actionCatalogue(kernel).keys(), 'account:manage', 'gate:any'],
-        },
-      ),
+      actor: await authenticateAccount(access, { pool, deadline: Date.now() + 10_000 }, credentials(otherAccount)),
       deadline: Date.now() + 10_000,
     },
     otherAccount.id,
@@ -864,13 +769,8 @@ test('verification workflow event payloads remain registered and every required 
 test('original in-flight verification requires its retained pending receipt and original accepted release without fabricating either', async () => {
   const account = await seedAccount(`original_${randomUUID().slice(0, 8)}`);
   const subject = await catalogueSubject('schema:Person', 'Original verification');
-  const applied = await request(account, subject, await bearer(account));
-  expect(applied.response.status).toBe(201);
-  const requestId = applied.body.verificationRequest.id as string;
-  const approved = await post(`/v1/verification-requests/${requestId}:approve`, await bearer(staff), {});
-  expect(approved.response.status).toBe(200);
-  const decision = (await readAgentVerificationWorkflowRequest(pool, requestId))!;
-  const receipt = { kind: 'account-agent.verify' as const, account: account.id, receipt: decision.decisionReceiptId! };
+  const { id: requestId, receiptId } = await approveVerification(account, subject, await bearer(account), staff);
+  const receipt = { kind: 'account-agent.verify' as const, account: account.id, receipt: receiptId };
   // A mutable pending marker is insufficient: the exact original native command has not committed yet.
   await expect(loadAccountIdentitySource(pool, receipt)).rejects.toThrow('Accounts pending source required');
   // Execute the original pre-intent-table pending body through the real executor, retaining its real receipt.
@@ -954,13 +854,7 @@ test('Original native accepted Source input recovery consumes actual read and sa
   const account = await seedAccount(`accepted_${randomUUID().slice(0, 8)}`);
   const subject = await catalogueSubject('schema:Person', 'Accepted original verification');
   await ensureAccountAgent(pool, { account: account.id, kind: 'person', name: account.displayName });
-  const applied = await request(account, subject, await bearer(account));
-  const requestId = applied.body.verificationRequest.id as string;
-  expect((await post(`/v1/verification-requests/${requestId}:approve`, await bearer(staff), {})).response.status).toBe(
-    200,
-  );
-  const decision = (await readAgentVerificationWorkflowRequest(pool, requestId))!;
-  const workflow = { ...decision, receiptId: decision.decisionReceiptId! };
+  const workflow = await approveVerification(account, subject, await bearer(account), staff);
   const receipt = { kind: 'account-agent.verify' as const, account: account.id, receipt: workflow.receiptId };
   await recordPendingAgentVerification(pool, workflow, clock);
   const before = await loadAccountIdentitySource(pool, receipt);
@@ -1089,14 +983,9 @@ test('accepted original Source cannot recover verification without the independe
   const account = await seedAccount(`no_basis_${randomUUID().slice(0, 8)}`);
   const subject = await catalogueSubject('schema:Person', 'Original decision custody');
   await ensureAccountAgent(pool, { account: account.id, kind: 'person', name: account.displayName });
-  const applied = await request(account, subject, await bearer(account));
-  const requestId = applied.body.verificationRequest.id as string;
-  expect((await post(`/v1/verification-requests/${requestId}:approve`, await bearer(staff), {})).response.status).toBe(
-    200,
-  );
-  const decision = (await readAgentVerificationWorkflowRequest(pool, requestId))!;
-  const receipt = { kind: 'account-agent.verify' as const, account: account.id, receipt: decision.decisionReceiptId! };
-  await recordPendingAgentVerification(pool, { ...decision, receiptId: receipt.receipt }, clock);
+  const workflow = await approveVerification(account, subject, await bearer(account), staff);
+  const receipt = { kind: 'account-agent.verify' as const, account: account.id, receipt: workflow.receiptId };
+  await recordPendingAgentVerification(pool, workflow, clock);
   const source = await loadAccountIdentitySource(pool, receipt);
   const job = await store.prepareAdmission(pool, {}, source.input);
   for (let page = 0; page < 512; page++) {
