@@ -132,8 +132,9 @@ export const Evidence: Story = {
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const row = (await canvas.findAllByRole('heading', { level: 2, name: 'The Little Prince' }))[0]!;
-    const primary = within(row.closest('li')!).getByRole('link', { name: 'The Little Prince' });
+    const label = providerReviewFixture('ready', getLocale()).page.rows[0]!.label;
+    const row = (await canvas.findAllByRole('heading', { level: 3, name: label }))[0]!;
+    const primary = within(row.closest('li')!).getByRole('link', { name: label });
     await expect(row).toBeVisible();
     expect(primary.getAttribute('href')).toContain('/subjects/');
     expect(primary.contains(canvas.getAllByRole('checkbox')[0]!)).toBe(false);
@@ -186,9 +187,48 @@ export const PartialResults: Story = {
       m.provider_stale(),
       m.provider_denied(),
       m.provider_rate_limited(),
-      m.provider_unavailable(),
+      m.prq_uncertain(),
     ])
       expect(await canvas.findByText(text)).toBeVisible();
+    expect(canvas.queryByRole('button', { name: m.provider_finish() })).toBeNull();
+  },
+};
+export const RetryOneDecision: Story = {
+  name: 'Retry One Uncertain Rejection',
+  tags: ['interaction'],
+  args: { scenario: 'partial' },
+  play: async ({ canvasElement }) => {
+    const canvas = await confirm(canvasElement, true);
+    const results = within(await canvas.findByRole('region', { name: m.provider_results() }));
+    const number = m.rwdecisionretry_number({ number: 5 });
+    const jump = await results.findByRole('button', { name: number });
+    expect(results.getByText(m.rwdecisionretry_unknown())).toBeVisible();
+    jump.focus();
+    await userEvent.keyboard('{Enter}');
+    const entry = results.getByRole('listitem', { name: number });
+    expect(entry).toHaveFocus();
+    expect(entry).toHaveTextContent(m.candidate_reject());
+    expect(entry).toHaveTextContent(m.prq_uncertain());
+    const evidence = within(entry).getByText(m.prq_identifiers());
+    await userEvent.click(evidence);
+    expect(evidence.closest('details')).toHaveAttribute('open');
+    const retry = within(entry).getByRole('button', { name: m.rwdecisionretry_retry({ number: 5 }) });
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(entry).toHaveFocus();
+      expect(entry).toHaveTextContent(m.provider_rejected());
+    });
+    expect(evidence.closest('details')).toHaveAttribute('open');
+    expect(results.queryByRole('button', { name: number })).toBeNull();
+    expect(results.getAllByText(m.provider_rejected())).toHaveLength(2);
+    expect(results.getByText(m.provider_stale())).toBeVisible();
+    expect(results.getByText(m.provider_rate_limited())).toBeVisible();
+    expect(results.getByText(m.provider_denied())).toBeVisible();
+    expect(results.getByRole('button', { name: m.provider_finish() })).toBeEnabled();
+    await userEvent.click(within(entry).getByRole('button', { name: m.rwdecisionretry_back() }));
+    expect(results.getByRole('heading', { name: m.provider_results() })).toHaveFocus();
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };
 export const RetryPartialResults: Story = {
@@ -198,9 +238,9 @@ export const RetryPartialResults: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await confirm(canvasElement);
     const retry = await canvas.findByRole('button', { name: m.provider_retry_failed() });
-    await expect(retry).toBeEnabled();
+    await waitFor(() => expect(retry).toBeEnabled());
     await userEvent.click(retry);
-    expect(await canvas.findAllByText(m.provider_accepted())).toHaveLength(3);
+    await waitFor(() => expect(canvas.getAllByText(m.provider_accepted())).toHaveLength(3));
   },
 };
 export const ScopeChange: Story = {

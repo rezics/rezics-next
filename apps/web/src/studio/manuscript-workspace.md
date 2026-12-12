@@ -40,7 +40,9 @@ An existing Book can reserve manuscript images. Saved images use the exact priva
 both the editor and historical review. The shared departure guard covers unsaved changes, pending writes and
 unknown results. On an unknown result, retry in the same visit to send the same payload and key. Once a write
 is acknowledged, retrying the observation only reads the result. A new session, including one for the same
-account, retires pending reads, selections and retries.
+account, retires pending reads, selections and retries. If the workspace ends, choose **Reopen your books**
+to load the current account’s inventory. Open the Book and choose **Chapter drafts** to recover a saved
+chapter that was never placed. Unsaved text does not transfer to another session.
 
 [Private manuscript operations](manuscript-contract.md) · [Command recovery cases](manuscript-editor-visit.test.ts) ·
 [Chapter history and departure](manuscript-workspace.test.tsx)

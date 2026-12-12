@@ -3,6 +3,7 @@ import {
   documentVersion,
   fromMarkdown,
   fromPlainText,
+  hasDocumentContent,
   parseDocument,
   normalizeDocument,
   serializeDocument,
@@ -174,6 +175,7 @@ export type WritingDownload = Readonly<{
   mediaType: string;
   repairs: WritingRepairs;
   kind: WritingExport;
+  byteLength: number;
 }>;
 export function exportWriting(body: DocumentSnapshot, kind: 'json' | 'text'): WritingDownload {
   inspect(body);
@@ -189,8 +191,10 @@ export function exportWriting(body: DocumentSnapshot, kind: 'json' | 'text'): Wr
   } catch {
     return fail('recovery');
   }
-  if (bytes(content) > portableWritingLimits.snapshotBytes) fail('expanded');
+  const byteLength = bytes(content);
+  if (byteLength > portableWritingLimits.snapshotBytes) fail('expanded');
   return {
+    byteLength,
     content,
     filename: kind === 'json' ? 'unsent-writing.rezics.json' : 'unsent-writing.txt',
     mediaType: kind === 'json' ? 'application/json' : 'text/plain;charset=utf-8',
@@ -212,9 +216,11 @@ export function exportRawWriting(raw: DocumentNode): WritingDownload {
     ...(node.content ? { content: node.content.map(visit) } : {}),
     ...(node.marks ? { marks: node.marks.map((mark) => ({ type: mark.type })) } : {}),
   });
-  const content = JSON.stringify({ recovery: 'unnormalized-editor-work', doc: visit(raw) }, null, 2);
-  if (bytes(content) > portableWritingLimits.snapshotBytes) fail('expanded');
+  const content = JSON.stringify({ recovery: 'unnormalized-editor-work', doc: visit(raw) });
+  const byteLength = bytes(content);
+  if (byteLength > portableWritingLimits.snapshotBytes) fail('expanded');
   return {
+    byteLength,
     content,
     filename: 'unsent-writing.raw-recovery.json',
     mediaType: 'application/json',
@@ -223,7 +229,7 @@ export function exportRawWriting(raw: DocumentNode): WritingDownload {
   };
 }
 
-export type WritingPreview = AdmittedWriting & { revision: number };
+export type WritingPreview = AdmittedWriting & { revision: number; hasContent: boolean };
 export type WritingTransferState = Readonly<{
   open: boolean;
   reading: boolean;
@@ -332,10 +338,24 @@ export class PortableWriting {
       this.emit({ download: null, downloaded: false, copied: false });
     }
   };
+  /** Capture the visit and revision before the native chooser yields control. */
+  beginChoice() {
+    const revision = this.source.revision();
+    const generation = this.generation;
+    return (file: LocalWritingFile | null) => {
+      if (!file || !this.current() || !this.state.open) return;
+      if (revision !== this.source.revision()) {
+        this.emit({ error: 'changed' });
+        return;
+      }
+      if (generation === this.generation) return this.select(file);
+    };
+  }
   async select(file: LocalWritingFile | null): Promise<void> {
     if (!this.current()) return;
     // Cancelling the native chooser must not read or discard the existing draft.
     if (!file) return;
+    const revision = this.source.revision();
     const generation = ++this.generation;
     this.revoke();
     this.emit({
@@ -351,7 +371,6 @@ export class PortableWriting {
       this.emit({ error: 'busy' });
       return;
     }
-    const revision = this.source.revision();
     let format: WritingFormat;
     try {
       if (!Number.isFinite(file.size) || file.size < 0 || file.size > portableWritingLimits.fileBytes) fail('size');
@@ -379,15 +398,15 @@ export class PortableWriting {
     }
     try {
       const admitted = admitWriting(text, format);
-      this.emit({ reading: false, preview: { ...admitted, revision } });
+      const hasContent = hasDocumentContent(admitted.body);
+      this.emit({ reading: false, preview: { ...admitted, revision, hasContent } });
     } catch (error) {
       this.emit({ reading: false, error: this.errorCode(error) });
     }
   }
-  confirm = () => {
+  confirm = (preview = this.state.preview) => {
     if (!this.current()) return;
-    const preview = this.state.preview;
-    if (!preview) return;
+    if (!preview?.hasContent || preview !== this.state.preview) return;
     if (preview.revision !== this.source.revision()) {
       this.emit({ preview: null, error: 'changed' });
       return;

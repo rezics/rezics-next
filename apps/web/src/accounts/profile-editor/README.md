@@ -14,6 +14,12 @@ The [Accounts comparison](../../../../../docs/research/accounts-design-agents-pr
 (2026-10-31) distinguishes GitHub's authenticated edits from public reads and Mastodon's public markings
 from authority. Here a draft, a published address and an approved change have three different sources.
 
+The header link and signed-out preview require the address and field advice from the same accepted native
+read. Withdraw both during save, unresolved delivery and readback. After Saved, move the public link to
+the start of the confirmed section so it follows the section's return focus. Use the current handle even
+if another operation changed it. A later draft keeps the published address in the header and drops the
+saved action. No public link is available for a handleless read.
+
 Keep the profile and public activity forms on one mounted editor. A keyboard jump reaches the activity
 choices without losing text or an image selection. Confirm the current target and only the selected changes,
 including cleared fields and lists being hidden. Cancellation resumes the initiating control. An uncertain

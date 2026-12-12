@@ -359,7 +359,7 @@ export class HostedReleaseActivationVisit {
     const request = new AbortController();
     this.request = request;
     this.readerLink.clear();
-    this.update({ ...state, busy: true, readback: 'reading', error: null });
+    this.update({ ...state, busy: true, readback: 'reading', observedPublicationId: undefined, error: null });
     try {
       const result = await this.options.native.readOwn(
         this.options.owner.viewer.accountId,
@@ -373,11 +373,14 @@ export class HostedReleaseActivationVisit {
         this.update({ ...this.state, readback: 'unavailable', busy: false, error: result.error });
         return;
       }
-      if (!sameHostedViewer(result.value.viewer, this.options.owner.viewer)) return this.retire('denied');
       const owner = result.value.item;
+      if (
+        !sameHostedViewer(result.value.viewer, this.options.owner.viewer) ||
+        owner.catalogueId !== state.review.catalogueId
+      )
+        return this.retire('denied');
       const observedPublicationId = owner.publicationId;
       const changed =
-        owner.catalogueId !== state.review.catalogueId ||
         owner.headRevisionId !== state.review.expectedHeadRevisionId ||
         observedPublicationId !== state.review.expectedPublicationId;
       if (changed) {
@@ -390,7 +393,7 @@ export class HostedReleaseActivationVisit {
         this.update({ ...this.state, busy: false, readback: 'observed' });
         return;
       }
-      if (owner.catalogueId !== state.review.catalogueId || observedPublicationId !== receipt.publicationId) {
+      if (observedPublicationId !== receipt.publicationId) {
         this.update({ ...this.state, busy: false, readback: 'different' });
         return;
       }

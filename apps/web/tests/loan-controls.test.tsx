@@ -322,6 +322,61 @@ test('initial Copy read preserves an edited field and deliberate refresh returns
   }
 });
 
+test('identical edition and borrower rows keep the second copy and loan together through return', async () => {
+  const page = source();
+  const first = page.items[0]!;
+  const other = page.items[1]!.loan;
+  const second = {
+    ...first,
+    loan: { ...first.loan, id: other.id, copyId: other.copyId },
+    copy: { ...first.copy, id: other.copyId },
+  };
+  respond = async () => ({
+    ok: true,
+    loan: illustrativeLoan({
+      id: second.loan.id,
+      copyId: second.loan.copyId,
+      revision: second.loan.revision + 1,
+      returnedOn: loanStoryBoundary.today,
+      state: 'returned',
+    }),
+    boundary: loanStoryBoundary,
+  });
+  const identical = { ...page, items: [first, second] };
+  const view = await mount(<LoansPage page={identical} address={address} originating={origin} onRefresh={() => {}} />);
+  try {
+    const review = button(view.host, m.library_loans_inspect(), 1);
+    const identity = document.getElementById(review.getAttribute('aria-describedby')!)!;
+    expect(identity.textContent).toContain(other.copyId);
+    expect(identity.textContent).toContain(other.id);
+    await click(review);
+    const mark = button(view.host, m.library_loans_return());
+    await click(mark);
+    const form = view.host.querySelector(commandForm)!;
+    expect(form.textContent).toContain(other.copyId);
+    expect(form.textContent).toContain(other.id);
+    await click(button(form, m.library_loans_back()));
+    expect(document.activeElement).toBe(mark);
+    expect(calls).toHaveLength(0);
+    await click(mark);
+    await submit(view.host);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.data).toMatchObject({ loanId: other.id, revision: second.loan.revision });
+    const receipt = document.activeElement!;
+    expect(receipt.textContent).toBe(m.library_loans_receipt());
+    const references = document.getElementById(receipt.getAttribute('aria-describedby')!)!;
+    expect(references.textContent).toContain(other.copyId);
+    expect(references.textContent).toContain(other.id);
+    expect(references.textContent).not.toContain(first.loan.copyId);
+    expect(references.textContent).not.toContain(first.loan.id);
+    await click(button(view.host, m.library_loans_close()));
+    expect(document.activeElement).toBe(review);
+    expect(calls).toHaveLength(1);
+  } finally {
+    await view.close();
+  }
+});
+
 test('uncertain return survives close/reopen and replays exact input beside the selected loan', async () => {
   const page = source();
   let attempts = 0;

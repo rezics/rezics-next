@@ -1,9 +1,11 @@
 import type { KernelClient } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { DocumentMentions } from '@rezics/editor/reader';
 import { readPageAuthors, type PageAuthors } from '../identity/read';
 import { readDocumentMentions } from '../kernel/mentions';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { threadTitle } from './thread-href';
+import { isPublicationScopeId } from './publication-scope';
 import {
   loadRevisionDocumentMedia,
   revisionDocumentImageIds,
@@ -22,6 +24,7 @@ export type ExactRevisionState =
       state: 'ready';
       revision: ExactRevision;
       thread: { id: string; title: string | null; boardId?: string; differentHead: boolean };
+      rulesRealm?: { id: string; title: string; adopted: boolean };
       authors: PageAuthors;
       mentions: DocumentMentions;
       documentMedia: RevisionDocumentMedia;
@@ -36,7 +39,40 @@ function failure(status: number, error: unknown): ExactRevisionState {
   return { state: 'problem', status: status >= 400 ? status : 502, code };
 }
 
-/** Fresh exact disclosure, then one current thread point read. Never read a head, history page or parent chain. */
+/** Only a visible Realm's own selection can identify a rules post. A newer thread opening is not adoption. */
+async function readRulesRealm(
+  client: KernelClient,
+  realmId: unknown,
+  revision: ExactRevision,
+  authorization: string | null,
+) {
+  if (
+    realmId === PAGE_GLOBAL_CONTEXT ||
+    !isPublicationScopeId(realmId) ||
+    revision.visibility !== 'published' ||
+    revision.body.profile !== 'text'
+  )
+    return;
+  try {
+    const result = await client.realms({ realmId }).get(authorization ? { headers: { authorization } } : {});
+    const realm = result.error ? undefined : result.data?.realm;
+    const rules = realm?.presentation?.rules;
+    if (
+      realm?.realmId !== realmId ||
+      realm.state !== 'active' ||
+      !realm.title ||
+      rules?.postId !== revision.id ||
+      !isPublicationScopeId(rules.revisionId)
+    )
+      return;
+    return { id: realmId, title: realm.title, adopted: rules.revisionId === revision.revisionId };
+  } catch (error) {
+    if (isPlatformClosedError(error)) throw error;
+    return;
+  }
+}
+
+/** Fresh exact disclosure and current placement. Never read a post head, history page or parent chain. */
 export async function loadExactRevision(
   client: KernelClient,
   identity: ExactRevisionIdentity,
@@ -63,14 +99,16 @@ export async function loadExactRevision(
     const thread = context.data.thread;
     if (thread.id !== revision.threadId) return { state: 'unavailable', status: 404 };
     const opening = thread.firstPost;
-    const [authors, mentions, documentMedia] = await Promise.all([
+    const [authors, mentions, documentMedia, rulesRealm] = await Promise.all([
       readPageAuthors(client, [revision.authorId]),
       readDocumentMentions(client, [revision.body]),
       loadRevisionDocumentMedia(client, revisionDocumentImageIds([revision]), authorization),
+      readRulesRealm(client, thread.placeId, revision, authorization),
     ]);
     return {
       state: 'ready',
       revision,
+      ...(rulesRealm ? { rulesRealm } : {}),
       // Do not serialize today's body, subjects or vote, or a title remembered on another page.
       thread: {
         id: thread.id,

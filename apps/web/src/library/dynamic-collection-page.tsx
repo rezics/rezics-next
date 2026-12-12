@@ -6,7 +6,6 @@ import { cn } from '@rezics/ui/utils';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { displayLibraryTitle } from './title';
 import type { DynamicCollectionPage as DynamicCollectionPageData } from './dynamic-collection';
 import type { DynamicMembersResult } from './collection-load';
 import { CollectionFilterFeedback, CollectionFilters } from './collection-filters';
@@ -16,7 +15,7 @@ import { useCurrentLibraryNavigation } from './pins-current';
 import { FollowTargetControl } from './follow-target-control';
 import { CollectionReadActions, CollectionReadMembers, CollectionReadingTools } from './collection-reading';
 import { CollectionMembersStatus } from './collection-members-status';
-import { collectionComparisonHref } from './collection-comparison/model';
+import { copyCollectionMemberReference } from './collection-member-details';
 import { collectionViewerProjection } from './collection-viewer/model';
 import { CollectionPresentationSummary } from './showcase-collection/presentation';
 import { CollectionHeader } from './collection-header';
@@ -434,14 +433,7 @@ function DynamicCollectionPageLifetime({
             currentHref={resultsHref}
             collection={{ ...(current.builtinKind ? { builtinKind: current.builtinKind } : {}) }}
             viewerProjection={collectionViewerProjection(current.viewerFacts, current.provenance, viewerId, mounted)}
-            onCopy={({ subject }) => {
-              if (!subject) return;
-              const title = displayLibraryTitle(subject.label, locale).text;
-              return navigator.clipboard.writeText(
-                new URL(collectionComparisonHref(subject.id, title, locale, resultsHref, undefined), location.origin)
-                  .href,
-              );
-            }}
+            onCopy={copyCollectionMemberReference}
           />
         ) : null}
         {current.unavailable || (current.preparing && retries >= 3) || explicitRetry ? (

@@ -39,6 +39,7 @@ export function ExactLoanCurrent({
   const origin = useManagementCurrentOrigin(subject, JSON.stringify([id, locale]), 'copy.list', hydrated, operations);
   const heading = useRef<HTMLHeadingElement>(null);
   const allowed = hydrated && value.allowed[0] === true && !!subject && origin.isCurrent();
+  const reviewId = allowed && returnSearch?.filter ? loanId : undefined;
 
   if (hydrated && session.state === 'unavailable')
     return <SessionRecoveryPage pathname={`/${locale}/library/loans/${encodeURIComponent(id)}`} locale={locale} />;
@@ -48,6 +49,8 @@ export function ExactLoanCurrent({
       <Link
         to="/library/loans"
         search={returnSearch ?? {}}
+        state={(previous) => ({ ...previous, loanReviewId: reviewId })}
+        resetScroll={!reviewId}
         preload={false}
         className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4"
       >

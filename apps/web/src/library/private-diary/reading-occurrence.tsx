@@ -1,7 +1,7 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ContentItem } from '@rezics/ui/content-item';
 import { formatJournalAssessment, formatJournalDate } from '@rezics/progress';
 import { m } from '../../paraglide/messages.js';
@@ -9,6 +9,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import type { DiaryOccurrence, DiaryPage } from '@rezics/client';
 import { displayLibraryTitle } from '../title';
 import { diaryReturnContext, type DiaryAddress } from './address';
+import { recordedDayLabel } from './timeline';
 
 type ReportedDate = Extract<DiaryOccurrence['reportedDates'], { availability: 'available' }>['startDate'];
 
@@ -72,22 +73,129 @@ function AssessmentReading({ occurrence }: { occurrence: DiaryOccurrence }) {
   );
 }
 
+function occurrenceTitle({ subject }: DiaryOccurrence) {
+  return subject?.label && subject.language
+    ? displayLibraryTitle({ value: subject.label, language: subject.language }, getLocale())
+    : { text: subject?.label ?? m.library_diary_subject_unavailable(), lang: undefined };
+}
+
+type ReadingWindow = {
+  page: DiaryPage;
+  address: DiaryAddress;
+  returnTo: string;
+  canOpenSession: boolean;
+};
+
+/** The chooser indexes this adjacent group only. A continuation may contain more entries for the same day. */
+export function ReadingDay({
+  group,
+  ...reading
+}: ReadingWindow & { group: { date: string; offset: number; rows: DiaryOccurrence[] } }) {
+  const prefix = useId();
+  const chooser = useRef<HTMLDetailsElement>(null);
+  const locale = getLocale();
+  const date = recordedDayLabel(group.date, locale);
+  const clock =
+    group.rows.length > 1 ? new Intl.DateTimeFormat(locale, { timeZone: 'UTC', timeStyle: 'medium' }) : null;
+  const day = (
+    <time dateTime={group.date}>
+      {date} · UTC
+    </time>
+  );
+  useLayoutEffect(() => {
+    const node = chooser.current;
+    return () => {
+      if (node) node.open = false;
+    };
+  }, [reading.page]);
+  return (
+    <section aria-label={date} className="min-w-0 space-y-3">
+      {clock ? (
+        <details ref={chooser} className="min-w-0 border-b text-sm">
+          <LibraryDisclosureSummary className="font-medium">
+            <span className="flex flex-wrap items-center justify-between gap-x-3 py-2">
+              {day}
+              <span className="text-primary">{m.rwdiaryspot_choose()}</span>
+            </span>
+          </LibraryDisclosureSummary>
+          <div className="divide-y pb-2">
+            {group.rows.map((row, index) => {
+              const title = occurrenceTitle(row);
+              const target = `${prefix}-review-${index}`;
+              return (
+                <Button
+                  key={`${index}:${row.id}`}
+                  id={`${prefix}-choice-${index}`}
+                  aria-controls={target}
+                  type="button"
+                  variant="ghost"
+                  className="h-auto min-h-11 w-full scroll-mt-28 justify-start gap-3 px-1 py-2 text-start whitespace-normal"
+                  onClick={(event) => {
+                    const review = event.currentTarget.ownerDocument.getElementById(target);
+                    const summary = review?.querySelector('summary');
+                    if (!review || !summary || !chooser.current) return;
+                    chooser.current.open = false;
+                    review.setAttribute('open', '');
+                    summary.focus();
+                  }}
+                >
+                  <time
+                    dateTime={row.recordedStartedAt}
+                    className="shrink-0 tabular-nums"
+                    title={row.recordedStartedAt}
+                  >
+                    {clock.format(new Date(row.recordedStartedAt))}
+                  </time>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    <bdi lang={title.lang}>{title.text}</bdi>
+                    {row.versionSubjectId !== null && row.versionSubject?.label ? (
+                      <bdi lang={row.versionSubject.language ?? undefined}> · {row.versionSubject.label}</bdi>
+                    ) : null}
+                    <span className="text-muted-foreground"> · {stateLabel(row.state)}</span>
+                  </span>
+                </Button>
+              );
+            })}
+          </div>
+        </details>
+      ) : (
+        <p className="flex items-center gap-3 text-sm font-medium text-muted-foreground">
+          {day}
+          <span aria-hidden="true" className="h-px min-w-3 flex-1 bg-border" />
+        </p>
+      )}
+      <ol role="list" className="min-w-0 divide-y divide-border">
+        {group.rows.map((occurrence, index) => (
+          <ReadingOccurrence
+            {...reading}
+            key={`${index}:${occurrence.id}`}
+            occurrence={occurrence}
+            position={group.offset + index + 1}
+            day={clock ? { date, prefix, index } : undefined}
+          />
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 /** This compact native projection contains no reflection or amount. Open the occurrence for those owner reads. */
-export function ReadingOccurrence({
+function ReadingOccurrence({
   occurrence,
   page,
   address,
   returnTo,
   position,
-  total,
-}: {
+  canOpenSession,
+  day,
+}: ReadingWindow & {
   occurrence: DiaryOccurrence;
-  page: DiaryPage;
-  address: DiaryAddress;
-  returnTo: string;
   position: number;
-  total: number;
+  day: { date: string; prefix: string; index: number } | undefined;
 }) {
+  const choiceId = day ? `${day.prefix}-choice-${day.index}` : undefined;
+  const occurrenceId = 'diary-occurrence-' + occurrence.id;
+  const returned = canOpenSession && address.focus === occurrence.id;
   const disclosure = useRef<HTMLDetailsElement>(null);
   // A replacement window can repeat this occurrence with different private facts.
   useLayoutEffect(() => {
@@ -98,10 +206,7 @@ export function ReadingOccurrence({
   }, [page]);
   const subjectLabel = occurrence.subject?.label ?? m.library_diary_subject_unavailable();
   const subjectLanguage = occurrence.subject?.language ?? m.library_diary_language_unavailable();
-  const title =
-    occurrence.subject?.label && occurrence.subject.language
-      ? displayLibraryTitle({ value: occurrence.subject.label, language: occurrence.subject.language }, getLocale())
-      : { text: subjectLabel, lang: undefined };
+  const title = occurrenceTitle(occurrence);
   const versionAttached = occurrence.versionSubjectId !== null;
   const versionLabel = !versionAttached
     ? m.library_diary_version_not_attached()
@@ -132,6 +237,24 @@ export function ReadingOccurrence({
     focus: occurrence.id,
     returnTo,
   });
+  const backToDay =
+    day && choiceId ? (
+      <Button
+        type="button"
+        variant="link"
+        className="h-auto min-h-11 max-w-full px-0 whitespace-normal"
+        onClick={(event) => {
+          const choice = event.currentTarget.ownerDocument.getElementById(choiceId);
+          const menu = choice?.closest('details');
+          if (!choice || !menu || !disclosure.current) return;
+          disclosure.current.open = false;
+          menu.open = true;
+          choice.focus();
+        }}
+      >
+        {m.rwdiaryspot_back({ date: day.date })}
+      </Button>
+    ) : null;
   return (
     <ContentItem
       title={title.text}
@@ -166,8 +289,16 @@ export function ReadingOccurrence({
               <dd className="h-auto mt-0.5 min-w-0 [overflow-wrap:anywhere]">{finishDate}</dd>
             </div>
           </dl>
-          <details ref={disclosure} className="min-w-0 border-t">
-            <LibraryDisclosureSummary className="rounded px-1 text-sm text-muted-foreground underline-offset-4 hover:underline">
+          <details
+            ref={disclosure}
+            id={day ? `${day.prefix}-review-${day.index}` : undefined}
+            className="min-w-0 border-t"
+          >
+            <LibraryDisclosureSummary
+              id={canOpenSession ? undefined : occurrenceId}
+              aria-describedby={choiceId}
+              className="scroll-mt-28 rounded px-1 text-sm text-muted-foreground underline-offset-4 hover:underline"
+            >
               {m.library_diary_review_details()}
             </LibraryDisclosureSummary>
             <div className="h-auto min-w-0 space-y-4 pb-4 pt-2 [&_h4]:[overflow-wrap:anywhere] [&_p]:[overflow-wrap:anywhere]">
@@ -175,7 +306,7 @@ export function ReadingOccurrence({
               <p>
                 <span className="font-medium">{m.library_diary_page_order()}:</span>{' '}
                 {new Intl.NumberFormat(getLocale()).format(position)} /{' '}
-                {new Intl.NumberFormat(getLocale()).format(total)}
+                {new Intl.NumberFormat(getLocale()).format(page.occurrences.length)}
               </p>
               <p className="text-sm">{m.library_diary_review_read_only()}</p>
               <dl className="grid min-w-0 gap-x-5 gap-y-3 sm:grid-cols-2">
@@ -213,23 +344,30 @@ export function ReadingOccurrence({
                 </div>
               </dl>
               <AssessmentReading occurrence={occurrence} />
+              {!returned ? backToDay : null}
             </div>
           </details>
         </div>
       }
       actions={
-        <Link
-          className={buttonVariants({
-            variant: 'outline',
-            className: 'h-auto min-h-11 max-w-full whitespace-normal',
-          })}
-          id={'diary-occurrence-' + occurrence.id}
-          to="/library/progress/$id"
-          params={{ id: occurrence.id }}
-          search={{ history: returnContext }}
-        >
-          {m.library_diary_open_occurrence()}
-        </Link>
+        canOpenSession ? (
+          <>
+            <Link
+              className={buttonVariants({
+                variant: 'outline',
+                className: 'h-auto min-h-11 max-w-full scroll-mt-28 whitespace-normal',
+              })}
+              id={occurrenceId}
+              aria-describedby={choiceId}
+              to="/library/progress/$id"
+              params={{ id: occurrence.id }}
+              search={{ history: returnContext }}
+            >
+              {m.library_diary_open_occurrence()}
+            </Link>
+            {returned ? backToDay : null}
+          </>
+        ) : null
       }
     />
   );

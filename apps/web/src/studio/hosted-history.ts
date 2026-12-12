@@ -1,23 +1,30 @@
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { StudioFailure } from './contract';
-import type {
-  HostedBookNative,
-  HostedHistoryEntry,
-  HostedHistoryPage,
-  HostedOutlineWindowNative,
+import {
+  hostedOpeningVisibility,
+  sameHostedViewer,
+  type HostedBookNative,
+  type HostedHistoryEntry,
+  type HostedHistoryPage,
+  type HostedOutlineWindowNative,
+  type HostedOwnerBook,
+  type HostedOwnerViewer,
 } from './hosted-contract';
 import { HostedOutlineWindow, type HostedOutlineWindowState } from './hosted-outline-window';
+import { HostedReleaseReaderLinkProjection } from './hosted-release-reader-link';
 
 /** Only a current owner inventory row or hosted workspace supplies this binding. */
 export type HostedHistoryBinding = Readonly<{
   native: Pick<HostedBookNative, 'listHistory'>;
   catalogueId: string;
   accountId: string;
+  inventory?: Readonly<{ book: HostedOwnerBook; viewer: HostedOwnerViewer }>;
   isCurrent: () => boolean;
 }>;
 export type HostedHistorySelection =
   | Readonly<{ kind: 'none' }>
   | (Exclude<HostedOutlineWindowState, { kind: 'ended' }> & Readonly<{ entry: HostedHistoryEntry }>);
+export type InspectedHistoryPage = Extract<HostedHistorySelection, { kind: 'ready' }>;
 export type HostedHistoryState =
   | Readonly<{ kind: 'loading'; cursor: string | null }>
   | Readonly<{ kind: 'failed'; cursor: string | null; error: StudioFailure }>
@@ -146,6 +153,51 @@ export class HostedHistoryVisit {
     this.clearDetail();
     if (this.state.kind === 'ready') this.update({ ...this.state, selection: { kind: 'none' } });
   };
+
+  canCheckReader(selection: InspectedHistoryPage): boolean {
+    const { inventory, catalogueId, accountId } = this.binding;
+    const { entry, page } = selection;
+    return (
+      !!inventory &&
+      this.isCurrent() &&
+      this.state.kind === 'ready' &&
+      this.state.selection === selection &&
+      inventory.viewer.accountId === accountId &&
+      inventory.book.catalogueId === catalogueId &&
+      hostedOpeningVisibility(inventory.book) === 'published' &&
+      entry.isCurrentRelease &&
+      entry.kind === 'publication' &&
+      entry.catalogueId === catalogueId &&
+      entry.revisionId === inventory.book.publicationId &&
+      entry.sourceRevisionId !== null &&
+      page.kind === 'publication' &&
+      page.catalogueId === catalogueId &&
+      page.revisionId === entry.revisionId &&
+      page.sourceRevisionId === entry.sourceRevisionId &&
+      page.items.some((row) => row.kind === 'chapter' && row.availability === 'available')
+    );
+  }
+
+  /** No reader probes while listing history. The selected window proves that this release is nonempty. */
+  async checkReader(selection: InspectedHistoryPage, signal: AbortSignal) {
+    const { inventory, accountId, catalogueId } = this.binding;
+    const current = () => !signal.aborted && this.canCheckReader(selection);
+    if (!inventory || !current()) return null;
+    const [{ hostedBookNative }, { admitPublicHostedRelease }] = await Promise.all([
+      import('./hosted-actions'),
+      import('./hosted-release-reader-link-public'),
+    ]);
+    if (!current()) return null;
+    const owner = await hostedBookNative.readOwn(accountId, catalogueId, signal, inventory.viewer);
+    if (!current() || !owner.ok || !sameHostedViewer(owner.value.viewer, inventory.viewer)) return null;
+    const link = new HostedReleaseReaderLinkProjection(catalogueId, current, admitPublicHostedRelease);
+    await link.confirmBounded(
+      owner.value.item,
+      { catalogueId, revisionId: selection.entry.revisionId, nonempty: true },
+      signal,
+    );
+    return link.snapshot();
+  }
 
   inspect = async (revisionId: string): Promise<void> => {
     if (!this.isCurrent()) {

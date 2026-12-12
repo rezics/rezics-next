@@ -6,7 +6,7 @@ import {
   abortDiscoveryMutation,
 } from './discovery-mutation.ts';
 import { globalContextAnchor } from '../semantic/context.ts';
-import { restoreManuscript } from './manuscript-protection.ts';
+import { manuscriptReviewerCurrent, restoreManuscript } from './manuscript-protection.ts';
 import manuscriptPage from './manuscript-protection-appeals.sql';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
@@ -558,7 +558,8 @@ export async function listAppeals(
     ...(exact ? [{ appealId: exact.id, source: exact.source }] : []),
   ];
   const final = await appealReviewSnapshot(deps.pool, route, context.deadline, (client) => check(client));
-  if (!final.value) throw missing();
+  if (!final.value || (target.kind === 'manuscript' && !(await manuscriptReviewerCurrent(deps, context))))
+    throw missing();
   const last = selected.at(-1);
   if (last && last.created_at === null) throw new Error('Appeal cursor time is missing');
   return {

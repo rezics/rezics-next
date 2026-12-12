@@ -15,8 +15,10 @@ import {
 } from '../src/library/private-diary/native';
 import type { PrivateDiaryLoad } from '../src/library/private-diary/server';
 
+let sessionRead = true;
 mock.module('../src/library/application', () => ({
-  useOperation: (operation: string) => operation === 'progress_session.list',
+  useOperation: (operation: string) =>
+    operation === 'progress_session.list' || (operation === 'progress_session.read' && sessionRead),
 }));
 let nativeClient: ReturnType<typeof createKernelClient>;
 mock.module('@tanstack/react-start', () => start);
@@ -1050,8 +1052,36 @@ test('history groups supplied occurrences by recorded day and distinguishes spar
     expect(h.host.querySelector<HTMLHeadingElement>('ol > li h3')?.lang).toBe('ja');
     expect([...h.host.querySelectorAll('details')].every((detail) => !detail.open)).toBe(true);
     expect(h.host.querySelector('textarea')).toBeNull();
+    const chooser = h.host.querySelector('time[datetime="2026-11-13"]')!.closest('details')!;
+    chooser.querySelector('summary')!.click();
+    const choices = [...chooser.querySelectorAll('button')];
+    expect(choices.map((choice) => choice.querySelector('time')?.getAttribute('datetime'))).toEqual([
+      row.recordedStartedAt,
+      '2026-11-13T08:00:00Z',
+    ]);
+    expect(choices.map((choice) => choice.querySelector('bdi')?.textContent)).toEqual(['夜の記録', '夜の記録']);
+    choices[1]!.click();
+    const reviews = h.host.querySelectorAll<HTMLDetailsElement>('ol > li details');
+    expect([...reviews].map((review) => review.open)).toEqual([false, true, false]);
+    expect(chooser.open).toBe(false);
+    expect(document.activeElement).toBe(reviews[1]!.querySelector('summary'));
+    expect(reviews[1]!.textContent).toContain('00000000-0000-4000-8000-000000000012');
+    reviews[1]!.querySelector('button')!.click();
+    expect(chooser.open).toBe(true);
+    expect(document.activeElement).toBe(choices[1]!);
+    expect(reviews[1]!.open).toBe(false);
+
+    sessionRead = false;
+    await h.show(value);
+    expect(h.host.querySelector('ol a')).toBeNull();
+    choices[0]!.click();
+    expect(reviews[0]!.open).toBe(true);
+    expect(reviews[0]!.textContent).toContain(row.recordedStartedAt);
+    expect(reviews[0]!.textContent).toContain(m.library_diary_reported_not_reported());
     const page = value.diary.kind === 'ready' ? value.diary.page : null;
     await h.show({ ...value, diary: { kind: 'ready', page: { ...page!, occurrences: [] } } });
+    expect(h.host.textContent).not.toContain(m.rwdiaryspot_choose());
+    expect(h.host.textContent).not.toContain('夜の記録');
     expect(h.host.textContent).not.toContain(m.library_history_first_use());
     expect([...h.host.querySelectorAll('button')].some((button) => button.textContent === m.library_diary_next())).toBe(
       true,
@@ -1062,6 +1092,7 @@ test('history groups supplied occurrences by recorded day and distinguishes spar
       [...h.host.querySelectorAll('a')].some((link) => link.textContent === m.library_history_open_library()),
     ).toBe(true);
   } finally {
+    sessionRead = true;
     await h.close();
   }
 });

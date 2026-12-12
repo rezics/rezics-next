@@ -152,6 +152,8 @@ export async function prepareHostedPublicationPointCommand(
   reads: HostedPointSelectionReads,
   context: HostedCommandContext,
 ) {
+  // Receipt preflight and every authorization attempt must select the same chapter and ancestors.
+  operation = structuredClone(operation);
   const route = routeOf(catalogueId);
   if (route === null || actor.kind !== 'account') throw new ContentNotFoundError();
   const initial = (await snapshot(deps, catalogueId, context, (client) => hostedCatalogue(client, catalogueId))).value;
@@ -246,13 +248,13 @@ export async function publishHostedPublicationPoint(
     async (tx, { transactionId, time }) => {
       const current = await hostedCatalogue(tx, catalogueId);
       if (!current || current.thread_id !== command.threadId) throw new ContentNotFoundError();
+      const prepared = command.prepared(time);
       if (
-        current.head_revision_id !== operation.input.expectedRevisionId ||
-        current.publication_id !== operation.input.expectedPublicationId
+        current.head_revision_id !== prepared.selection.expectedRevisionId ||
+        current.publication_id !== prepared.selection.expectedPublicationId
       )
         throw new RevisionPreconditionError();
 
-      const prepared = command.prepared(time);
       await prepared.final(tx);
       const releases = [
         ...prepared.selection.changedPlacements.flatMap((entry) =>

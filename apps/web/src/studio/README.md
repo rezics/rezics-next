@@ -972,6 +972,13 @@ It performs no detail reads while listing. Native timestamps retain their origin
 and current-release markers are native page observations, not comparisons with the loaded draft. Both revision kinds
 share native ordering. An empty release is shown as a withdrawn release when its exact outline is opened.
 
+In Publication history, the return button focuses the Book title without closing the history or changing pages.
+When a current release matches the listed Book and its inspected window contains an available chapter,
+**Check reader access** can offer a link to that exact public release in a new tab. The action rereads the
+owner and publication pointer, then requests anonymous metadata independently. A withdrawal, changed owner,
+different release or failed admission leaves the link unavailable. Listing and inspecting versions never
+start this check. Leaving the window cancels it.
+
 Each mounted visit owns its opaque cursor and exact inspector. Retry repeats the failed cursor; stale continuation
 requires an explicit restart. Empty first history, empty continuation pages, denied access and unavailable reads have
 distinct presentation. Failed replacement pages remove old rows and outlines. Duplicate/repeated continuations cannot
@@ -1127,11 +1134,15 @@ Storybook, ordinary acceptance, root and growth checks remain deferred.
 
 ## Chapter body-language associations
 
-A chapter's organization menu opens one central language-association form. It consumes the current clean saved
-selection or the existing Versions inspector's admitted historical exact revision; account draft browsing and
-Post editing keep their existing owners. Authors enter the published language/title, inspect exact source details
-and explicitly attach. The canonical default can declare a language only with its unchanged exact target; other
-bodies remain alternatives. No Post ID entry, new picker, body copy or Post write is added.
+Open **Chapter body languages** from a chapter’s outline menu. In an original Book, **Chapter drafts** lists
+saved chapters in this Book, including unplaced drafts. Choose **Use saved version** on a chapter or on an
+earlier version in **Version history**. Studio checks the exact revision and digest with the current author’s
+[private manuscript reader](manuscript-contract.md). The opening and documents from other Books are excluded.
+For a reused Post, the form takes the clean saved Post or the historical version inspected in Versions.
+
+Check the selected version, enter its language code and title, then choose **Attach saved version**. This
+replaces any existing alternative for that language in the private outline. Only the unchanged canonical body
+can declare the default language. Choosing a version leaves the editor, saved documents and releases unchanged.
 
 To remove a language alternative from the draft, enter its canonical language code and review the removal in the
 same form. Confirmation sends the exact draft head and chapter occurrence through the existing language command.
@@ -1178,9 +1189,11 @@ credentials, chapter bodies, outline hydration or per-entry requests. The destin
 reader admission again. Private/protected catalogues, denied/unavailable public reads, draft-only Books and empty
 withdrawal manifests have no action.
 
-When the workbench also has the matching complete release manifest, it offers a named chapter in a new tab.
-It prefers an exact saved document match and otherwise names the first released chapter. The link pins the release,
-occurrence, revision, digest and disclosed body language. It carries either `bodyPost` for a reused Post or
+With a matching complete release manifest, the workbench can offer a named chapter in a new tab.
+The selection must identify a single placement. A missing or repeated match leaves only the Book link.
+After a single chapter release, the receipt and reviewed placement can identify that chapter even beyond the
+first page. A correction keeps the public title and uses the selected draft revision and language.
+The link pins the release, occurrence, revision, digest and disclosed body language. It carries either `bodyPost` for a reused Post or
 `bodyDocument` for a manuscript in the Book identified by the route. Studio withholds chapter links for an empty,
 replaced or mismatched manifest, including any manuscript from another Book or the opening itself.
 Bounded metadata alone supplies no chapter coordinates. Reader admission runs at the destination.

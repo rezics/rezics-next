@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
+import { realmRulesAnchor } from './realm-destination';
 import type { RealmHome } from './realm-page-model';
 import {
   CommunityAvatar,
@@ -92,14 +93,17 @@ export function RealmHomeDetails({
   realm,
   summary = false,
   showBanner = false,
+  rulesTarget = false,
   headingLevel: RulesHeading = 'h3',
 }: {
   realm: RealmHome;
   summary?: boolean;
   showBanner?: boolean;
+  rulesTarget?: boolean;
   headingLevel?: 'h2' | 'h3';
 }) {
-  const rulesHeadingId = useId();
+  const localHeadingId = useId();
+  const rulesHeadingId = rulesTarget ? realmRulesAnchor : localHeadingId;
   const community = realm.presentation?.state === 'available' ? realm.presentation.value : null;
   const avatar = community?.avatar.state === 'available' ? community.avatar.value : null;
   const banner = community?.banner.state === 'available' ? community.banner.value : null;
@@ -133,7 +137,11 @@ export function RealmHomeDetails({
         className="min-w-0 space-y-3 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal"
         aria-labelledby={rulesHeadingId}
       >
-        <RulesHeading id={rulesHeadingId} className="text-base font-semibold">
+        <RulesHeading
+          id={rulesHeadingId}
+          tabIndex={rulesTarget ? -1 : undefined}
+          className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+        >
           {m.board_community_rules()}
         </RulesHeading>
         <CommunityRules rules={community?.rules} />
