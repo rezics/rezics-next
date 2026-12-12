@@ -23,12 +23,7 @@ test('point eligibility uses retained anonymous exact metadata for only public n
     const openingTarget = f.target(catalogue);
     const chapterTarget = f.target(chapter);
     const draftTarget = f.target(draft);
-    const deps = {
-      pool: f.native.pool,
-      access: f.native.system.access,
-      tokens: f.native.system.tokenKeys,
-      clock: () => new Date(),
-    };
+    const deps = f.readDependencies();
     const context = { actor: f.native.author.actor, deadline: Date.now() + 120_000 };
     const callerActors: string[] = [];
     const callerPosts: string[] = [];

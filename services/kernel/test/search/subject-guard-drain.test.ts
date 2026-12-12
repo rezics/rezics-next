@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
@@ -37,25 +36,12 @@ import { bulkLines, type SubjectDocument } from '../../src/search/document.ts';
 import { createRealAccess } from '../semantic/real-access.ts';
 import { readContext } from '../semantic/support/public-filter-source.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
-import { createCoverageFixture, holdBulk } from './coverage-fixture.ts';
+import { createSubjectRelayFixture, holdBulk } from './coverage-fixture.ts';
 import { admitTestRankBuild } from './support/type-collection-rank-build.ts';
 
-let f: Awaited<ReturnType<typeof createCoverageFixture>>;
+let f: Awaited<ReturnType<typeof createSubjectRelayFixture>>;
 beforeAll(async () => {
-  f = await createCoverageFixture(
-    undefined,
-    createWriteRateLimiter({
-      secret: 'subject-relay-fixture-write-rate-key',
-      overrides: JSON.stringify(
-        Object.fromEntries(
-          ['new-account', 'member', 'trusted', 'service'].map((kind) => [
-            kind,
-            { write: { maximum: 100, seconds: 60 } },
-          ]),
-        ),
-      ),
-    }),
-  );
+  f = await createSubjectRelayFixture();
 }, 180_000);
 afterAll(async () => {
   await f?.close();

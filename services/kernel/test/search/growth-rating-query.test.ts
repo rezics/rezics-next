@@ -6,6 +6,7 @@ import { createSubjectIndex, subjectAlias, subjectIndexName } from '../../src/se
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
 import { measurePublicFilterIteratorSteps } from '../../src/search/public-filter-consumer.ts';
 import { installTemplates, SEARCH_TEMPLATE, searchSubjects, type SearchResult } from '../../src/search/query.ts';
+import { searchRatingSubjects, type RatingQueryPlan } from '../../src/search/rating-query.ts';
 import type { IndexedSubject } from '../../src/search/source.ts';
 
 const url = process.env.OPENSEARCH_URL;
@@ -17,15 +18,6 @@ const index = subjectIndexName(prefix, generation);
 const rating = { questionId: STANDARD_QUESTION_ID, populationId: GLOBAL_CONTEXT.id, priorEpoch: 7 };
 type Phase = 'scored' | 'unscored';
 type Tuple = (string | number | null)[];
-// Structural bridge for an additive capability absent on older bases. Discovery happens only after native baseline.
-// Keep the ordinary query inputs identical to SearchPlan; these are trusted internal metadata, not caller DSL.
-type RatingPlan = Omit<Parameters<typeof searchSubjects>[2], 'sort'> & {
-  rating: typeof rating;
-  generation: number;
-  ratingPhase?: Phase;
-};
-type RatingResult = SearchResult & { generation?: number };
-type RatingQuery = (search: OpenSearch, prefix: string, plan: RatingPlan, template: string) => Promise<RatingResult>;
 type RawHit = { _id: string; _index: string; sort: Tuple };
 type Capture = {
   path: string;
@@ -178,19 +170,10 @@ test('native rating candidate delivery remains within shared phase quotas as the
   await installTemplates(native, prefix);
   await grow(0, 64);
   const query = { match: { search_text: { query: 'Growth', operator: 'and' } } };
-  // Legal production mapping/template/ICU baseline must succeed before optional additive helper discovery.
+  // Check the ordinary query against the same indexed population.
   const baseline = await searchSubjects(transport, prefix, { query, sort: 'id', size: 1 });
   expect(baseline.hits.map((hit) => hit.id)).toEqual([id(0)]);
   expect(baseline.total).toEqual({ value: 64, relation: 'exact' });
-  const moduleUrl = new URL('../../src/search/rating-query.ts', import.meta.url);
-  const module = (await Bun.file(moduleUrl).exists())
-    ? ((await import(moduleUrl.href)) as Record<string, unknown>)
-    : {};
-  expect(
-    module.searchRatingSubjects,
-    'Native baseline passed; adopted two-phase searchRatingSubjects capability is required',
-  ).toBeFunction();
-  const searchRatingSubjects = module.searchRatingSubjects as RatingQuery;
 
   let previous = 64;
   for (const population of [64, 512, 4096]) {
@@ -207,10 +190,10 @@ test('native rating candidate delivery remains within shared phase quotas as the
         let delivered = 0;
         let iteratorSteps = 0;
         const records: { requests: Capture[]; discovery: typeof other; quota: number; iteratorSteps: number }[] = [];
-        async function call(size: number, after?: Tuple, ratingPhase?: Phase): Promise<RatingResult> {
+        async function call(size: number, after?: Tuple, ratingPhase?: Phase): Promise<SearchResult> {
           phases.length = 0;
           other.length = 0;
-          const plan: RatingPlan = {
+          const plan: RatingQueryPlan = {
             query,
             ...(filter ? { filter } : {}),
             size,

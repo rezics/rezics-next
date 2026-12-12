@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { hostCli } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
@@ -11,7 +12,6 @@ test.skipIf(process.platform === 'win32')(
     await mkdir(temp, { recursive: true });
     const root = await mkdtemp(join(temp, 'automation-game-'));
     const dataDir = join(root, 'profile');
-    const script = resolve(import.meta.dir, '../../scripts/host.ts');
     const game = join(root, 'game.sh');
     const sidecar = join(root, 'overlay.mjs');
     const sidecarLog = join(root, 'overlay-starts.log');
@@ -19,28 +19,7 @@ test.skipIf(process.platform === 'win32')(
     const launchReports: string[] = [];
     let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
 
-    async function cli(command: string, argument?: string, failure?: RegExp, partial = false) {
-      const child = Bun.spawn(
-        [process.execPath, script, '--data-dir', dataDir, command, ...(argument ? [argument] : [])],
-        {
-          stdout: 'pipe',
-          stderr: 'pipe',
-          signal: AbortSignal.timeout(8_000),
-        },
-      );
-      const [code, stdout, stderr] = await Promise.all([
-        child.exited,
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-      ]);
-      expect(code, stderr).toBe(failure ? 1 : partial ? 2 : 0);
-      if (failure) {
-        expect(stderr).toMatch(failure);
-        expect(stdout).toBe('');
-        return;
-      }
-      return JSON.parse(stdout);
-    }
+    const { cli } = hostCli(dataDir, { timeout: 8_000 });
 
     async function waitFor(ready: () => boolean) {
       for (let attempt = 0; attempt < 150; attempt++) {
@@ -127,7 +106,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       await cli('retry-automatic-backup', instance.id, /Close the game/);
       const archiveRequest = join(root, 'archive.json');
       await writeFile(archiveRequest, JSON.stringify([{ instanceId: instance.id }]));
-      expect(await cli('archive-local-games', archiveRequest, undefined, true)).toMatchObject([
+      expect(await cli('archive-local-games', archiveRequest, 2)).toMatchObject([
         { status: 'error', instanceId: instance.id, message: 'Close the game before changing this instance.' },
       ]);
       await cli('stop-game', 'old-session', /no longer running/);
@@ -160,7 +139,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       expect(report).toMatchObject({ state: 'exited', issue: null });
       expect(launchReports).toEqual([instance.id]);
       const rows = await instanceRows(instance.id, 'missing');
-      const failed = await cli('read-automatic-backups', rows, undefined, true);
+      const failed = await cli('read-automatic-backups', rows, 2);
       expect(failed).toMatchObject([
         { index: 0, instanceId: instance.id, status: 'ready', backup: { state: 'failed' } },
         { index: 1, instanceId: 'missing', status: 'error' },
@@ -175,7 +154,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       expect(await cli('list-backups', instance.id)).toEqual([backup]);
       expect(await readFile(slot, 'utf8')).toBe('previous progress');
       expect(await cli('archive-local-games', archiveRequest)).toMatchObject([{ status: 'archived', instance }]);
-      const unavailable = await cli('read-automatic-backups', rows, undefined, true);
+      const unavailable = await cli('read-automatic-backups', rows, 2);
       expect(unavailable.map(({ status }: { status: string }) => status)).toEqual(['error', 'error']);
       await cli('import-local-game', importRequest, /This installation is archived/);
       expect(await cli('restore-archived-local-games', archiveRequest)).toMatchObject([
@@ -192,7 +171,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       await host.close();
       host = undefined;
       expect(await cli('overlay-preferences')).toEqual({ enabled: true, shortcut: 'ctrl-shift-f9' });
-      expect(await cli('read-automatic-backups', rows, undefined, true)).toMatchObject([
+      expect(await cli('read-automatic-backups', rows, 2)).toMatchObject([
         { status: 'ready', backup: { state: 'idle' } },
         { status: 'error' },
       ]);

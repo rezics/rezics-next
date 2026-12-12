@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import type { Pool, PoolClient } from 'pg';
+import { withReadTransaction } from '../../src/semantic/read.ts';
+import { readIdentityBasis, readIdentityHome } from '../../src/semantic/identity-basis.ts';
 import { createCoverageStore } from '../../src/search/coverage-store.ts';
 import {
   createSubjectProjectionCoordinator,
   initializeSubjectIncarnation,
   readSubjectCoverage,
-  type CoverageHome,
   type IndexIncarnation,
   type ProjectionOptions,
 } from '../../src/search/coverage.ts';
@@ -22,22 +22,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await f?.close();
 }, 180_000);
-
-type BasisRead = { state: 'not_ready' } | { state: 'ready'; basis: { digest: string } };
-async function native() {
-  const path = new URL('../../src/semantic/identity-basis.ts', import.meta.url);
-  expect(
-    await Bun.file(path).exists(),
-    'Real command/source/engine baseline passed; identity-basis.ts is required',
-  ).toBe(true);
-  const ports = await import(path.href);
-  expect(typeof ports.readIdentityBasis).toBe('function');
-  expect(typeof ports.readIdentityHome).toBe('function');
-  return ports as {
-    readIdentityBasis(pool: Pool, options: { deadline: number }): Promise<BasisRead>;
-    readIdentityHome(client: PoolClient, partition: number): Promise<CoverageHome & { pending: bigint }>;
-  };
-}
 
 async function run(config: ProjectionOptions, target: IndexIncarnation, partitions: Iterable<number>) {
   const coordinator = createSubjectProjectionCoordinator(config);
@@ -73,14 +57,13 @@ async function populated() {
 
 async function certified() {
   const p = await populated();
-  const ports = await native();
-  const before = await ports.readIdentityBasis(f.pool, { deadline: Date.now() + 30_000 });
+  const before = await readIdentityBasis(f.pool, { deadline: Date.now() + 30_000 });
   expect(before.state).toBe('ready');
   const certificate = await p.coordinator.certify(p.target, { deadline: Date.now() + 30_000 });
   expect(certificate.state).toBe('ready');
   if (certificate.state !== 'ready' || before.state !== 'ready')
     throw new Error('Actual native certification required');
-  const after = await ports.readIdentityBasis(f.pool, { deadline: Date.now() + 30_000 });
+  const after = await readIdentityBasis(f.pool, { deadline: Date.now() + 30_000 });
   expect(after).toEqual(before);
   expect(certificate.basis).toEqual(before.basis);
   expect(certificate.incarnation).toEqual(p.target);
@@ -90,44 +73,49 @@ async function certified() {
   });
   await installTemplates(f.search, p.config.prefix);
   expect(await readSubjectCoverage(p.config, { deadline: Date.now() + 30_000 })).toEqual(certificate);
-  return { ...p, certificate, ports };
+  return { ...p, certificate };
 }
 
 test('certification independently matches the full native basis, all current homes and actual core fences', async () => {
   const p = await certified();
   const store = createCoverageStore(f.pool);
-  for (let partition = 0; partition < 4096; partition++) {
-    const client = await f.pool.connect();
-    try {
-      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-      const home = await p.ports.readIdentityHome(client, partition);
-      const core = (
-        await client.query<{ epoch: number; node: string; position: string }>(
-          'SELECT epoch, node, position::text FROM core.partition WHERE partition_no=$1',
-          [partition],
-        )
-      ).rows[0]!;
-      expect(home.pending).toBe(0n);
-      expect(home.epoch).toBe(core.epoch);
-      expect(home.home).toBe(core.node);
-      const row = (await store.readHome(p.target, partition))!;
-      expect(row).not.toBeNull();
-      expect(row.verified).toEqual({ partition, epoch: home.epoch, home: home.home, generation: home.generation });
-      expect(row.fence!.epoch).toBe(home.epoch);
-      expect(row.fence!.generation).toBe(home.generation);
-      expect(row.coveredThrough!.epoch).toBe(home.epoch);
-      expect(row.coveredThrough!.position).toBeGreaterThanOrEqual(row.fence!.position);
-      expect(row.coveredThrough!.position).toBeLessThanOrEqual(BigInt(core.position));
-      if (row.attempt !== null) expect(row.attempt.outcome).toBe('completed');
-      await client.query('COMMIT');
-    } finally {
-      await client.query('ROLLBACK');
-      client.release();
-    }
+  // Observe every native home and core fence in the same snapshot. Release it before reading Search.
+  const homes = await withReadTransaction(
+    f.pool,
+    async (client) => {
+      const { rows } = await client.query<{ partition_no: number; epoch: number; node: string; position: string }>(
+        'SELECT partition_no, epoch, node, position::text FROM core.partition ORDER BY partition_no',
+      );
+      expect(rows).toHaveLength(4096);
+      const observed = [];
+      for (const [partition, core] of rows.entries()) {
+        expect(core.partition_no).toBe(partition);
+        const home = await readIdentityHome(client, partition);
+        expect(home.partition).toBe(partition);
+        expect(home.pending).toBe(0n);
+        expect(home.epoch).toBe(core.epoch);
+        expect(home.home).toBe(core.node);
+        observed.push({ home, position: BigInt(core.position) });
+      }
+      return observed;
+    },
+    Date.now() + 120_000,
+  );
+  for (const { home, position } of homes) {
+    const { partition } = home;
+    const row = (await store.readHome(p.target, partition))!;
+    expect(row).not.toBeNull();
+    expect(row.verified).toEqual({ partition, epoch: home.epoch, home: home.home, generation: home.generation });
+    expect(row.fence!.epoch).toBe(home.epoch);
+    expect(row.fence!.generation).toBe(home.generation);
+    expect(row.coveredThrough!.epoch).toBe(home.epoch);
+    expect(row.coveredThrough!.position).toBeGreaterThanOrEqual(row.fence!.position);
+    expect(row.coveredThrough!.position).toBeLessThanOrEqual(position);
+    if (row.attempt !== null) expect(row.attempt.outcome).toBe('completed');
   }
-  const before = await p.ports.readIdentityBasis(f.pool, { deadline: Date.now() + 30_000 });
+  const before = await readIdentityBasis(f.pool, { deadline: Date.now() + 30_000 });
   expect(await readSubjectCoverage(p.config, { deadline: Date.now() + 30_000 })).toEqual(p.certificate);
-  expect(await p.ports.readIdentityBasis(f.pool, { deadline: Date.now() + 30_000 })).toEqual(before);
+  expect(await readIdentityBasis(f.pool, { deadline: Date.now() + 30_000 })).toEqual(before);
 }, 180_000);
 
 test('ordinary source lag retains the actual certificate and readonly raw hidden hit metadata', async () => {
@@ -164,7 +152,7 @@ test('structural consumer lag remains unavailable despite native ready until act
   const p = await certified();
   await f.merge(ids[0]!, ids[2]!);
   await f.settleIdentity();
-  const basis = await p.ports.readIdentityBasis(f.pool, { deadline: Date.now() + 30_000 });
+  const basis = await readIdentityBasis(f.pool, { deadline: Date.now() + 30_000 });
   expect(basis.state).toBe('ready');
   expect(basis).not.toEqual({ state: 'ready', basis: p.certificate.basis });
   expect((await readSubjectCoverage(p.config, { deadline: Date.now() + 30_000 })).state).toBe('not_ready');
@@ -219,7 +207,7 @@ test('a real unresolved older-basis attempt blocks newer certification and a sec
     expect(row.attempt).toMatchObject({ outcome: 'enrolled', checkpoint: 'pending' });
     await f.merge(ids[0]!, ids[2]!);
     await f.settleIdentity();
-    expect((await p.ports.readIdentityBasis(f.pool, { deadline: Date.now() + 30_000 })).state).toBe('ready');
+    expect((await readIdentityBasis(f.pool, { deadline: Date.now() + 30_000 })).state).toBe('ready');
     expect((await p.coordinator.run(p.target, subjectPartition(ids[0]))).status).toBe('busy');
     expect((await p.coordinator.certify(p.target, { deadline: Date.now() + 1_000 })).state).toBe('not_ready');
     expect((await readSubjectCoverage(p.config, { deadline: Date.now() + 30_000 })).state).toBe('not_ready');

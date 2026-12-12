@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from 'bun:test';
-import type { PoolClient } from 'pg';
-import type { HostedDependencies } from '../../src/content/hosted-chapters-model.ts';
 import {
   advanceHostedPublicationStaging,
   appendHostedPublicationSelectionBatch,
@@ -26,30 +24,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await f?.close();
 });
-
-async function transaction<T>(action: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await f.native.pool.connect();
-  try {
-    await client.query('BEGIN');
-    const result = await action(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined);
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-function dependencies(): HostedDependencies {
-  return {
-    pool: f.native.pool,
-    access: f.native.system.access,
-    tokens: f.native.system.tokenKeys,
-    clock: () => new Date(),
-  };
-}
 
 async function createPublishedDraft() {
   const source = await f.native.thread();
@@ -84,7 +58,7 @@ async function begin(
   expiresAt = new Date(Date.now() + 60 * 60_000),
 ): Promise<HostedPublicationStagingLocator> {
   const locator = { catalogueId: f.catalogueId, stageId: f.newOccurrenceId() };
-  await transaction((client) =>
+  await f.transaction((client) =>
     beginHostedPublicationStaging(client, f.native.author.actor, {
       ...locator,
       expectedHeadRevisionId: sourceRevisionId,
@@ -99,8 +73,8 @@ async function begin(
 async function advance(locator: HostedPublicationStagingLocator, stepId = f.newOccurrenceId()) {
   const deadline = Date.now() + 120_000;
   const actor = await f.native.authenticate('author', deadline);
-  return transaction((client) =>
-    advanceHostedPublicationStaging(dependencies(), client, actor, locator, stepId, deadline),
+  return f.transaction((client) =>
+    advanceHostedPublicationStaging(f.readDependencies(), client, actor, locator, stepId, deadline),
   );
 }
 
@@ -144,7 +118,7 @@ async function counts(locator: HostedPublicationStagingLocator) {
 }
 
 async function cleanup(locator: HostedPublicationStagingLocator, stepId = f.newOccurrenceId()) {
-  return transaction((client) =>
+  return f.transaction((client) =>
     advanceHostedPublicationStagingCleanup(client, f.native.author.actor, locator, stepId),
   );
 }
@@ -158,25 +132,25 @@ test('failed staging with 513 inputs reclaims private rows in bounded steps and 
 
   const unrelated = await begin(created.revisionId, published.revisionId, 'whole');
   await advanceTo(unrelated, 'ready');
-  await transaction((client) => cancelHostedPublicationStaging(client, f.native.author.actor, unrelated));
+  await f.transaction((client) => cancelHostedPublicationStaging(client, f.native.author.actor, unrelated));
 
   const locator = await begin(created.revisionId, published.revisionId, 'selection');
   const batch = [chapterId, ...Array.from({ length: 511 }, () => partId)];
-  await transaction((client) =>
+  await f.transaction((client) =>
     appendHostedPublicationSelectionBatch(client, f.native.author.actor, {
       ...locator,
       batchId: f.newOccurrenceId(),
       occurrenceIds: batch,
     }),
   );
-  await transaction((client) =>
+  await f.transaction((client) =>
     appendHostedPublicationSelectionBatch(client, f.native.author.actor, {
       ...locator,
       batchId: f.newOccurrenceId(),
       occurrenceIds: [partId],
     }),
   );
-  await transaction((client) => freezeHostedPublicationSelection(client, f.native.author.actor, locator));
+  await f.transaction((client) => freezeHostedPublicationSelection(client, f.native.author.actor, locator));
   const { result: failed, stepId: terminalStepId } = await advanceTo(locator, 'failed');
   expect(failed.progress).toMatchObject({ state: 'failed', inputCount: '513', candidateCount: '1' });
   expect(await counts(locator)).toMatchObject({ input_count: '513', candidate_count: '1', target_count: '1' });
@@ -208,7 +182,7 @@ test('failed staging with 513 inputs reclaims private rows in bounded steps and 
   });
   expect(Number(after.step_count)).toBeGreaterThan(0);
   expect(
-    await transaction((client) => readHostedPublicationStagingProgress(client, f.native.author.actor, locator)),
+    await f.transaction((client) => readHostedPublicationStagingProgress(client, f.native.author.actor, locator)),
   ).toMatchObject({
     state: 'failed',
     inputCount: '513',
@@ -258,16 +232,16 @@ test('failed staging with 513 inputs reclaims private rows in bounded steps and 
 test('sealed stages stay retained and concurrent cleanup cannot remove live candidates', async () => {
   const { partId, chapterId, created, published } = await createPublishedDraft();
   const sealed = await begin(created.revisionId, published.revisionId, 'selection');
-  await transaction((client) =>
+  await f.transaction((client) =>
     appendHostedPublicationSelectionBatch(client, f.native.author.actor, {
       ...sealed,
       batchId: f.newOccurrenceId(),
       occurrenceIds: [partId, chapterId],
     }),
   );
-  await transaction((client) => freezeHostedPublicationSelection(client, f.native.author.actor, sealed));
+  await f.transaction((client) => freezeHostedPublicationSelection(client, f.native.author.actor, sealed));
   await advanceTo(sealed, 'ready');
-  await transaction((client) => sealHostedPublicationStaging(client, f.native.author.actor, sealed));
+  await f.transaction((client) => sealHostedPublicationStaging(client, f.native.author.actor, sealed));
   await expect(cleanup(sealed)).rejects.toThrow('Sealed hosted publication staging is retained');
   expect(await counts(sealed)).toMatchObject({ candidate_count: '2', target_count: '1' });
 
@@ -277,7 +251,7 @@ test('sealed stages stay retained and concurrent cleanup cannot remove live cand
   expect(await counts(live)).toMatchObject({ candidate_count: '2', target_count: '1', cleanup_step_count: '0' });
   const liveRoute = routeOf(live.catalogueId)!;
   await expect(
-    transaction((client) =>
+    f.transaction((client) =>
       client.query(
         `DELETE FROM content.hosted_publication_staging_candidate
          WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
@@ -286,7 +260,7 @@ test('sealed stages stay retained and concurrent cleanup cannot remove live cand
     ),
   ).rejects.toThrow('Hosted publication staging facts are immutable');
   expect(await counts(live)).toMatchObject({ candidate_count: '2', target_count: '1' });
-  const state = await transaction((client) =>
+  const state = await f.transaction((client) =>
     readHostedPublicationStagingProgress(client, f.native.author.actor, live),
   );
   expect(state.state).toBe('ready');
@@ -303,7 +277,7 @@ test('expired unsealed staging enters cleanup through its native expiry transiti
   expect(result.progress).toMatchObject({ terminalStatus: 'expired', phase: 'done', completed: true });
   expect(await counts(locator)).toMatchObject({ candidate_count: '0', target_count: '0' });
   expect(
-    await transaction((client) => readHostedPublicationStagingProgress(client, f.native.author.actor, locator)),
+    await f.transaction((client) => readHostedPublicationStagingProgress(client, f.native.author.actor, locator)),
   ).toMatchObject({
     state: 'expired',
     candidateCount: '2',

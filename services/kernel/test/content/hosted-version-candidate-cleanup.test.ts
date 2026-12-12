@@ -1,6 +1,4 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import type { PoolClient } from 'pg';
-import type { HostedDependencies } from '../../src/content/hosted-chapters-model.ts';
 import {
   advanceHostedPublicationStaging,
   appendHostedPublicationSelectionBatch,
@@ -38,30 +36,6 @@ afterAll(async () => {
   await f?.close();
 });
 
-async function transaction<T>(action: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await f.native.pool.connect();
-  try {
-    await client.query('BEGIN');
-    const result = await action(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined);
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-function dependencies(): HostedDependencies {
-  return {
-    pool: f.native.pool,
-    access: f.native.system.access,
-    tokens: f.native.system.tokenKeys,
-    clock: () => new Date(),
-  };
-}
-
 async function createSealedCandidate(mode: 'whole' | 'selection' = 'whole') {
   const { path, target, created, published, placements } = await hostedRootAppendBase(f);
   const appendedOccurrenceId = f.newOccurrenceId();
@@ -76,7 +50,7 @@ async function createSealedCandidate(mode: 'whole' | 'selection' = 'whole') {
     200,
   );
   const locator = { catalogueId: f.catalogueId, stageId: f.newOccurrenceId() };
-  await transaction((client) =>
+  await f.transaction((client) =>
     beginHostedPublicationStaging(client, f.native.author.actor, {
       ...locator,
       expectedHeadRevisionId: sourceHead.revisionId,
@@ -89,7 +63,7 @@ async function createSealedCandidate(mode: 'whole' | 'selection' = 'whole') {
   if (mode === 'selection') {
     const occurrenceIds = [...placements.map((placement) => placement.occurrenceId), appendedOccurrenceId];
     for (let offset = 0; offset < occurrenceIds.length; offset += 512) {
-      await transaction((client) =>
+      await f.transaction((client) =>
         appendHostedPublicationSelectionBatch(client, f.native.author.actor, {
           ...locator,
           batchId: f.newOccurrenceId(),
@@ -97,13 +71,13 @@ async function createSealedCandidate(mode: 'whole' | 'selection' = 'whole') {
         }),
       );
     }
-    await transaction((client) => freezeHostedPublicationSelection(client, f.native.author.actor, locator));
+    await f.transaction((client) => freezeHostedPublicationSelection(client, f.native.author.actor, locator));
   }
 
   let stagingPages = 0;
-  let stage = await transaction((client) =>
+  let stage = await f.transaction((client) =>
     advanceHostedPublicationStaging(
-      dependencies(),
+      f.readDependencies(),
       client,
       f.native.author.actor,
       locator,
@@ -113,9 +87,9 @@ async function createSealedCandidate(mode: 'whole' | 'selection' = 'whole') {
   );
   while (stage.progress.state !== 'ready') {
     stagingPages += 1;
-    stage = await transaction((client) =>
+    stage = await f.transaction((client) =>
       advanceHostedPublicationStaging(
-        dependencies(),
+        f.readDependencies(),
         client,
         f.native.author.actor,
         locator,
@@ -127,15 +101,15 @@ async function createSealedCandidate(mode: 'whole' | 'selection' = 'whole') {
   expect(stage.progress.candidateCount).toBe('513');
 
   const sourceSeal = (
-    await transaction((client) => sealHostedPublicationStaging(client, f.native.author.actor, locator))
+    await f.transaction((client) => sealHostedPublicationStaging(client, f.native.author.actor, locator))
   ).seal;
-  let candidate = await transaction((client) =>
+  let candidate = await f.transaction((client) =>
     beginHostedVersionReleaseCandidate(client, f.native.author.actor, sourceSeal),
   );
   let candidatePages = 0;
   while (!candidate.checkpoint.coverageComplete) {
     candidatePages += 1;
-    candidate = await transaction((client) =>
+    candidate = await f.transaction((client) =>
       applyHostedVersionReleaseCandidatePage(
         client,
         f.native.author.actor,
@@ -144,7 +118,7 @@ async function createSealedCandidate(mode: 'whole' | 'selection' = 'whole') {
       ),
     );
   }
-  const sealedCandidate = await transaction((client) =>
+  const sealedCandidate = await f.transaction((client) =>
     sealHostedVersionReleaseCandidate(client, f.native.author.actor, sourceSeal),
   );
   return {
@@ -297,10 +271,10 @@ test('expired stale whole-Book candidate cleanup is fenced, replayable and bound
 
   const wrongOwner = { ...f.native.author.actor, authnEpoch: f.native.author.actor.authnEpoch + 1 };
   await expect(
-    transaction((client) => advanceHostedVersionCandidateCleanup(client, wrongOwner, locator, f.newOccurrenceId())),
+    f.transaction((client) => advanceHostedVersionCandidateCleanup(client, wrongOwner, locator, f.newOccurrenceId())),
   ).rejects.toBeInstanceOf(HostedVersionCandidateCleanupNotFoundError);
   await expect(
-    transaction((client) =>
+    f.transaction((client) =>
       advanceHostedVersionCandidateCleanup(client, f.native.author.actor, locator, f.newOccurrenceId()),
     ),
   ).rejects.toBeInstanceOf(HostedVersionCandidateCleanupConflictError);
@@ -327,7 +301,7 @@ test('expired stale whole-Book candidate cleanup is fenced, replayable and bound
   });
 
   // The fixture records the terminal expiry transition. The stage binding and exact source seal stay immutable.
-  await transaction((client) =>
+  await f.transaction((client) =>
     client.query(
       `UPDATE content.hosted_publication_staging SET status='expired'
        WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3 AND status='sealed'`,
@@ -356,7 +330,7 @@ test('expired stale whole-Book candidate cleanup is fenced, replayable and bound
   expect(String((descriptorAfterClaim as Error).message)).toContain('being retired');
 
   await expect(
-    transaction(async (client) => {
+    f.transaction(async (client) => {
       const snapshot = await readHostedVersionHead(client, f.catalogueId, generationId);
       if (!snapshot) throw new Error('Claimed candidate head was not retained during its first cleanup page');
       const write = createHostedVersionWrite<Record<string, never>>(client, snapshot);
@@ -364,7 +338,7 @@ test('expired stale whole-Book candidate cleanup is fenced, replayable and bound
     }),
   ).rejects.toThrow('Hosted version head cannot advance after retirement');
 
-  const replay = await transaction((client) =>
+  const replay = await f.transaction((client) =>
     advanceHostedVersionCandidateCleanup(client, f.native.author.actor, locator, firstStepId),
   );
   expect(replay).toMatchObject({
@@ -376,7 +350,7 @@ test('expired stale whole-Book candidate cleanup is fenced, replayable and bound
   let progress = replay.progress;
   const pages = [replay];
   while (!progress.completed) {
-    const page = await transaction((client) =>
+    const page = await f.transaction((client) =>
       advanceHostedVersionCandidateCleanup(client, f.native.author.actor, locator, f.newOccurrenceId()),
     );
     expect(page.deletedRows).toBeLessThanOrEqual(HOSTED_VERSION_CANDIDATE_CLEANUP_STEP_LIMIT);
@@ -459,7 +433,7 @@ test.each(['expired', 'cancelled'] as const)(
       });
 
       await expect(
-        transaction((client) =>
+        f.transaction((client) =>
           advanceHostedVersionCandidateCleanup(client, f.native.author.actor, locator, f.newOccurrenceId()),
         ),
       ).rejects.toBeInstanceOf(HostedVersionCandidateCleanupConflictError);
@@ -467,16 +441,16 @@ test.each(['expired', 'cancelled'] as const)(
       expect(await generationHasRows(generationId)).toEqual(candidateRowsBefore);
 
       if (terminalStatus === 'cancelled') {
-        await transaction((client) => cancelHostedPublicationStaging(client, f.native.author.actor, locator));
+        await f.transaction((client) => cancelHostedPublicationStaging(client, f.native.author.actor, locator));
         await expect(
-          transaction((client) =>
+          f.transaction((client) =>
             advanceHostedVersionCandidateCleanup(client, f.native.author.actor, locator, f.newOccurrenceId()),
           ),
         ).rejects.toBeInstanceOf(HostedVersionCandidateCleanupConflictError);
         expect(await generationState(generationId)).toEqual(candidateBefore);
         expect(await generationHasRows(generationId)).toEqual(candidateRowsBefore);
         // Move the fixture deadline past without relabelling the cancellation or sleeping.
-        await transaction((client) =>
+        await f.transaction((client) =>
           client.query(
             `UPDATE content.hosted_publication_staging SET expires_at=clock_timestamp()-interval '1 microsecond'
              WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3 AND status='cancelled'`,
@@ -484,7 +458,7 @@ test.each(['expired', 'cancelled'] as const)(
           ),
         );
       } else {
-        await transaction((client) =>
+        await f.transaction((client) =>
           client.query(
             `UPDATE content.hosted_publication_staging SET status='expired'
              WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3 AND status='sealed'`,
@@ -493,7 +467,7 @@ test.each(['expired', 'cancelled'] as const)(
         );
       }
 
-      await transaction((client) =>
+      await f.transaction((client) =>
         client.query(
           `UPDATE content.hosted_version_release_candidate SET mode='whole'
            WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
@@ -501,13 +475,13 @@ test.each(['expired', 'cancelled'] as const)(
         ),
       );
       await expect(
-        transaction((client) =>
+        f.transaction((client) =>
           advanceHostedVersionCandidateCleanup(client, f.native.author.actor, locator, f.newOccurrenceId()),
         ),
       ).rejects.toBeInstanceOf(HostedVersionCandidateCleanupConflictError);
       expect(await generationState(generationId)).toEqual(candidateBefore);
       expect(await generationHasRows(generationId)).toEqual(candidateRowsBefore);
-      await transaction((client) =>
+      await f.transaction((client) =>
         client.query(
           `UPDATE content.hosted_version_release_candidate SET mode='selection'
            WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
@@ -515,7 +489,7 @@ test.each(['expired', 'cancelled'] as const)(
         ),
       );
 
-      await transaction((client) =>
+      await f.transaction((client) =>
         client.query(
           `UPDATE content.hosted_publication_staging SET input_frozen_version=input_version-1
            WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
@@ -523,12 +497,12 @@ test.each(['expired', 'cancelled'] as const)(
         ),
       );
       await expect(
-        transaction((client) =>
+        f.transaction((client) =>
           advanceHostedVersionCandidateCleanup(client, f.native.author.actor, locator, f.newOccurrenceId()),
         ),
       ).rejects.toBeInstanceOf(HostedVersionCandidateCleanupConflictError);
       expect(await generationState(generationId)).toEqual(candidateBefore);
-      await transaction((client) =>
+      await f.transaction((client) =>
         client.query(
           `UPDATE content.hosted_publication_staging SET input_frozen_version=input_version
            WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
@@ -573,7 +547,7 @@ test.each(['expired', 'cancelled'] as const)(
       expect(await generationHasRows(generationId)).toEqual(candidateRowsBefore);
 
       const firstStepId = f.newOccurrenceId();
-      const firstPage = await transaction(async (client) => {
+      const firstPage = await f.transaction(async (client) => {
         const result = await advanceHostedVersionCandidateCleanup(client, f.native.author.actor, locator, firstStepId);
         const blockedDescriptor = await attemptDescriptor(generationId, generationSequence, true);
         expect(blockedDescriptor).toMatchObject({ code: '55P03' });
@@ -587,7 +561,7 @@ test.each(['expired', 'cancelled'] as const)(
 
       const descriptorAfterClaim = await attemptDescriptor(generationId, generationSequence, false);
       expect(descriptorAfterClaim).toMatchObject({ code: '23514' });
-      const replay = await transaction((client) =>
+      const replay = await f.transaction((client) =>
         advanceHostedVersionCandidateCleanup(client, f.native.author.actor, locator, firstStepId),
       );
       expect(replay).toMatchObject({
@@ -599,7 +573,7 @@ test.each(['expired', 'cancelled'] as const)(
       let progress = replay.progress;
       const pages = [replay];
       while (!progress.completed) {
-        const page = await transaction((client) =>
+        const page = await f.transaction((client) =>
           advanceHostedVersionCandidateCleanup(client, f.native.author.actor, locator, f.newOccurrenceId()),
         );
         expect(page.deletedRows).toBeLessThanOrEqual(HOSTED_VERSION_CANDIDATE_CLEANUP_STEP_LIMIT);
@@ -609,7 +583,7 @@ test.each(['expired', 'cancelled'] as const)(
       expect(pages.length).toBeGreaterThan(3);
       expect(pages.reduce((total, page) => total + page.deletedRows, 0)).toBe(Number(progress.deletedRowCount));
       expect(progress).toMatchObject({ generationId, terminalStatus, phase: 'done', completed: true });
-      const completedReplay = await transaction((client) =>
+      const completedReplay = await f.transaction((client) =>
         advanceHostedVersionCandidateCleanup(client, f.native.author.actor, locator, firstStepId),
       );
       expect(completedReplay).toEqual({ ...firstPage, replayed: true });

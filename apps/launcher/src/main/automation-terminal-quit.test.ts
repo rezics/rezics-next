@@ -1,5 +1,6 @@
 import type { MinecraftPreparation, Session } from '@rezics/launcher-contract';
 import { expect, spyOn, test } from 'bun:test';
+import { hostCli, hostScript } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
@@ -22,8 +23,7 @@ test.skipIf(process.platform === 'win32')(
     const sidecar = join(root, 'overlay.mjs');
     const overlayLog = join(root, 'overlay.log');
     const releaseOverlay = join(root, 'release-overlay');
-    const script = resolve(import.meta.dir, '../../scripts/host.ts');
-    const command = [process.execPath, script, '--data-dir', dataDir];
+    const command = [process.execPath, hostScript, '--data-dir', dataDir];
     const env = { ...process.env, REZICS_OVERLAY_PATH: sidecar };
     let server: ReturnType<typeof serve> | undefined;
     let session: Session | undefined;
@@ -32,25 +32,7 @@ test.skipIf(process.platform === 'win32')(
       return Bun.spawn([...command, 'serve'], { env, stdout: 'pipe', stderr: 'inherit' });
     }
 
-    async function cli(name: string, argument?: string, failure?: RegExp) {
-      const child = Bun.spawn([...command, name, ...(argument ? [argument] : [])], {
-        env,
-        stdout: 'pipe',
-        stderr: 'pipe',
-        signal: AbortSignal.timeout(8_000),
-      });
-      const [code, stdout, stderr] = await Promise.all([
-        child.exited,
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-      ]);
-      expect(code, stderr).toBe(failure ? 1 : 0);
-      if (failure) {
-        expect(stderr).toMatch(failure);
-        return;
-      }
-      return JSON.parse(stdout);
-    }
+    const { cli } = hostCli(dataDir, { timeout: 8_000, env });
 
     async function waitFor<T>(observe: () => Promise<T | false>): Promise<T> {
       const deadline = performance.now() + 5_000;

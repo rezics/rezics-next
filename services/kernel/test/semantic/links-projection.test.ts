@@ -1,7 +1,6 @@
-import { afterAll, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
-import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
+import { withQueryAccounting } from '../../src/database/pool.ts';
 import { LINKS_PROJECTED } from '../../src/semantic/events.ts';
 import { LINKS_CONSUMER, linkProjection } from '../../src/semantic/links.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
@@ -12,16 +11,10 @@ import listOutboundKeyReemit from '../../src/semantic/list-outbound-key-reemit.s
 import listOutboundPage from '../../src/semantic/list-outbound-links-by-property.sql';
 import listInboundPage from '../../src/semantic/list-inbound-links-by-property.sql';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
+const { pool, admin } = openSemanticTestDatabase();
 configureTestReceiptKeys(pool);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
 
 const projection = linkProjection(pool);
 let nextPartition = 1024 + Math.floor(Math.random() * 2048);

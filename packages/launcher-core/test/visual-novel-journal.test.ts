@@ -1,15 +1,15 @@
 import type { VisualNovelJournalDraft } from '@rezics/launcher-contract';
 import { afterEach, expect, test } from 'bun:test';
+import { fixtureDirectories } from './fixtures/directories.ts';
 import { randomUUID } from 'node:crypto';
-import { link, mkdir, mkdtemp, readFile, readdir, realpath, rm, unlink, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, readdir, realpath, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { revisionOf } from '../src/extensions/registry.ts';
 import { createLauncher } from '../src/index.ts';
 import { createGameFootprints } from '../src/plugins/game-footprints.ts';
 
-const scratch = fileURLToPath(new URL('../../../.temp/', import.meta.url));
-const roots: string[] = [];
+const directories = fixtureDirectories('vn-journal-');
+afterEach(directories.cleanup);
 const subjectId = '018943aa-abcd-4abc-9abc-0123456789ab';
 const draft: VisualNovelJournalDraft = {
   status: 'paused',
@@ -22,9 +22,7 @@ const draft: VisualNovelJournalDraft = {
 };
 
 async function fixture() {
-  await mkdir(scratch, { recursive: true });
-  const root = await realpath(await mkdtemp(join(scratch, 'vn-journal-')));
-  roots.push(root);
+  const root = await realpath(await directories.create());
   const game = join(root, 'Visual Novel');
   const dataDir = join(root, 'profile');
   const executable = join(game, 'Game.exe');
@@ -57,10 +55,6 @@ async function fixture() {
   const record = (revision: string | null) => join(folder, `journal-${revision}.json`);
   return { root, dataDir, game, id, add, folder, index, record, launcher, start, store: launcher.visualNovelJournal };
 }
-
-afterEach(async () => {
-  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
-});
 
 test('two installations of one Subject keep separate journals and never modify the game or metadata', async () => {
   const { id, add, folder, game, index, store, start } = await fixture();

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { expectLinearGrowth } from './growth.ts';
 import type { ConversionInput } from '../src/index.ts';
 import { convertBangumi, converter_revision as bangumiRevision } from '../src/bangumi.ts';
 import { convertVndb, converter_revision as vndbRevision, vndbLimits } from '../src/vndb.ts';
@@ -123,13 +124,12 @@ const sources = [
   },
 ];
 
-function trackSourceGraph(value: unknown, tracked: WeakSet<object>, visited = new WeakSet<object>()): void {
-  if (value === null || typeof value !== 'object' || visited.has(value)) return;
-  visited.add(value);
+function trackSourceGraph(value: unknown, tracked: WeakSet<object>): void {
+  if (value === null || typeof value !== 'object' || tracked.has(value)) return;
   tracked.add(value);
   for (const key of Reflect.ownKeys(value)) {
     const descriptor = Reflect.getOwnPropertyDescriptor(value, key);
-    if (descriptor && 'value' in descriptor) trackSourceGraph(descriptor.value, tracked, visited);
+    if (descriptor && 'value' in descriptor) trackSourceGraph(descriptor.value, tracked);
   }
 }
 
@@ -168,24 +168,6 @@ function sourceFieldVisits(inputs: ConversionInput[], convert: (input: Conversio
 }
 
 for (const source of sources) {
-  test(`${source.name}: actual unrelated conversions leave anchor return bytes identical`, () => {
-    const options = { converterRevision: source.revision };
-    const anchor = source.seed(source.sizes[0]!, 1);
-    const before = Buffer.from(JSON.stringify(source.convert(anchor, context, options)), 'utf8');
-    const n = 8;
-    let nextKey = 2;
-    for (const scale of [1, 8, 64]) {
-      for (let i = 0; i < scale * n; i++) {
-        // Stream distinct valid keys through the same actual exported function.
-        const unrelated = source.convert(source.seed(1, nextKey++), context, options);
-        expect(unrelated.external_id).not.toBe(anchor.external_id);
-        expect(unrelated.proposals.length).toBeGreaterThan(0);
-      }
-      const after = Buffer.from(JSON.stringify(source.convert(anchor, context, options)), 'utf8');
-      expect(after).toEqual(before);
-    }
-  });
-
   test(`${source.name}: whole-return logical bytes have at most linear incremental slopes`, () => {
     const samples = source.sizes.map((size) => {
       const input = source.seed(size, 1);
@@ -198,27 +180,14 @@ for (const source of sources) {
         returnBytes: Buffer.byteLength(JSON.stringify(output), 'utf8'),
       };
     });
-    expect(samples).toHaveLength(3);
-    const slopes: number[] = [];
-    for (let i = 0; i < samples.length; i++) {
-      const sample = samples[i]!;
-      expect(sample.inputBytes).toBeLessThanOrEqual(source.cap);
-      expect(sample.returnBytes).toBeGreaterThan(0);
-      if (i === 0) continue;
-      const previous = samples[i - 1]!;
-      expect(sample.inputBytes).toBeGreaterThan(previous.inputBytes);
-      expect(sample.returnBytes).toBeGreaterThan(previous.returnBytes);
-      slopes.push((sample.returnBytes - previous.returnBytes) / (sample.inputBytes - previous.inputBytes));
-    }
-    expect(samples[2]!.inputBytes).toBeGreaterThan(source.cap * 0.9);
-    expect(slopes[0]!).toBeLessThanOrEqual(8);
-    // Allow 1% for numeric serialization boundaries in the entire return.
-    // A larger input interval must not produce an increasing marginal byte slope.
-    expect(slopes[1]!).toBeLessThanOrEqual(slopes[0]! * 1.01);
+    expectLinearGrowth(samples, source.cap);
   });
 
-  test(`${source.name}: measured source-field visits scale with fixed record neighborhoods`, () => {
+  test(`${source.name}: unrelated conversions scale linearly and preserve the full anchor return`, () => {
     const options = { converterRevision: source.revision };
+    const anchor = source.seed(source.sizes[0]!, 1);
+    const anchorBytes = () => Buffer.from(JSON.stringify(source.convert(anchor, context, options)), 'utf8');
+    const before = anchorBytes();
     let nextKey = 1000;
     const visits: number[] = [];
     for (const scale of [1, 8, 64]) {
@@ -226,9 +195,13 @@ for (const source of sources) {
       visits.push(
         sourceFieldVisits(inputs, (input) => {
           const output = source.convert(input, context, options);
+          if (output.external_id !== input.external_id || output.external_id === anchor.external_id) {
+            throw new Error(`${source.name} did not convert the unrelated record`);
+          }
           if (output.proposals.length === 0) throw new Error(`${source.name} produced no proposals`);
         }),
       );
+      expect(anchorBytes()).toEqual(before);
     }
     expect(visits[0]).toBeGreaterThan(0);
     expect(visits[1]).toBe(visits[0]! * 8);

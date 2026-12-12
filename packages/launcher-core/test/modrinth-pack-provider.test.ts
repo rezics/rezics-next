@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from 'bun:test';
+import { fixtureDirectories } from './fixtures/directories.ts';
 import { Buffer } from 'node:buffer';
 import { createHash, randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { fileURLToPath } from 'node:url';
 import { ZipFile } from 'yazl';
 import { ModrinthRequests } from '../src/modrinth-requests.ts';
 import { maxPackArchive, packIndexName } from '../src/plugins/modrinth-pack-format.ts';
@@ -13,8 +13,8 @@ import { ModrinthPackProvider } from '../src/plugins/modrinth-pack-provider.ts';
 import { ModrinthPacks } from '../src/plugins/modrinth-pack.ts';
 import { fileInfo } from '../src/storage.ts';
 
-const base = fileURLToPath(new URL('../.temp/', import.meta.url));
-const directories: string[] = [];
+const directories = fixtureDirectories('modrinth-pack-provider-');
+afterEach(directories.cleanup);
 const projectId = 'A1B2C3D4';
 const versionId = 'E5F6G7H8';
 const archive = new URL(`https://cdn.modrinth.com/data/${projectId}/versions/${versionId}/pack.mrpack`);
@@ -26,9 +26,7 @@ function digest(content: Uint8Array, algorithm: 'sha1' | 'sha256' | 'sha512') {
 }
 
 async function setup(now?: () => number) {
-  await mkdir(base, { recursive: true });
-  const directory = await mkdtemp(join(base, 'modrinth-pack-provider-'));
-  directories.push(directory);
+  const directory = await directories.create();
   const path = join(directory, 'sample.mrpack');
   const downloadRoot = join(directory, 'modrinth-pack-downloads');
   const writer = new ZipFile();
@@ -115,10 +113,6 @@ async function setup(now?: () => number) {
     },
   };
 }
-
-afterEach(async () => {
-  await Promise.all(directories.splice(0).map((path) => rm(path, { recursive: true, force: true })));
-});
 
 test('searches modpack projects and paginates public exact releases without downloading them', async () => {
   let time = 0;

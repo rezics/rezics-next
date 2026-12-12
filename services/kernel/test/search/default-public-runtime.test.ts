@@ -11,6 +11,14 @@ import { createRatedSubjectSource } from '../../src/search/rated-source.ts';
 import type { SearchNativePorts } from '../../src/search/composition.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 
+function expectPreparation(response: HttpResponse, code = /^(index_not_ready|semantic_not_ready)$/) {
+  expect(response.status).toBe(503);
+  expect(response.body.code).toMatch(code);
+  expect(response.headers.get('retry-after')).toBeTruthy();
+  expect(response.body).not.toHaveProperty('next');
+  expect(response.body).not.toHaveProperty('subjects');
+}
+
 async function currentPage(
   driver: SearchDriver,
   body: Record<string, unknown>,
@@ -20,9 +28,7 @@ async function currentPage(
   do {
     const response = await driver.request('anonymous', 'POST', '/v1/subjects:search', body);
     if (response.status === 200) return response;
-    expect(response.status).toBe(503);
-    expect(response.body.code).toMatch(/^(index_not_ready|semantic_not_ready)$/);
-    expect(response.headers.get('retry-after')).toBeTruthy();
+    expectPreparation(response);
     await Bun.sleep(retryMs);
   } while (Date.now() < deadline);
   throw new Error(
@@ -33,6 +39,7 @@ function subjects(
   response: HttpResponse,
 ): (Record<string, unknown> & { id: string; summary: unknown; base: unknown })[] {
   expect(response.status).toBe(200);
+  expect(response.body).not.toHaveProperty('count');
   expect(response.body).not.toHaveProperty('total');
   expect(response.body).not.toHaveProperty('observation');
   expect(response.body).not.toHaveProperty('execution');
@@ -84,9 +91,7 @@ async function currentSuggestions(driver: SearchDriver, query: string): Promise<
   do {
     const response = await driver.request('anonymous', 'GET', `/v1/subjects:suggest?q=${encodeURIComponent(query)}`);
     if (response.status === 200) return response;
-    expect(response.status).toBe(503);
-    expect(response.body.code).toMatch(/^(index_not_ready|semantic_not_ready)$/);
-    expect(response.headers.get('retry-after')).toBeTruthy();
+    expectPreparation(response);
     await Bun.sleep(100);
   } while (Date.now() < deadline);
   throw new Error('The default public suggestion journey did not finish finite preparation within 60 seconds');
@@ -165,65 +170,78 @@ test('the default real Search journey provides useful current-authorized filled 
   const client = createDriverClient(undefined, { advancedSearch: true });
   const driver = await client.init();
   const marker = `publicjourney${randomUUID().replaceAll('-', '').replace(/[0-9]/g, 'a')}`;
+  const request = { text: marker, sort: 'name' };
   const removed: string[] = [];
   const kept: string[] = [];
   try {
-    for (let n = 0; n < 23; n++) {
+    for (let n = 0; n < 27; n++) {
       const response = await driver.request(
         'editor',
         'POST',
         '/v1/subjects',
         {
           type: 'schema:Book',
-          labels: { en: `${marker} ${n < 20 ? 'a' : 'z'}${String(n).padStart(2, '0')}` },
+          labels: { en: `${marker} ${n < 24 ? 'a' : 'z'}${String(n).padStart(2, '0')}` },
         },
         { 'Idempotency-Key': `"${randomUUID()}"` },
       );
       expect(response.status).toBe(201);
       const subject = response.body.subject as { id: string };
-      (n < 20 ? removed : kept).push(subject.id);
+      expect(subject.id).toBeString();
+      (n < 24 ? removed : kept).push(subject.id);
     }
-    const initial = subjects(await currentPage(driver, { text: marker, sort: 'name', limit: 100 }));
-    expect(new Set(initial.map((hit) => hit.id))).toEqual(new Set([...removed, ...kept]));
+    const initial = subjects(await currentPage(driver, { ...request, limit: 100 }));
+    expect(initial.map((hit) => hit.id)).toEqual([...removed, ...kept]);
     await driver.indexing('paused');
     for (const id of removed) await driver.remove(id, 'hidden');
-    const lagged = await driver.request('anonymous', 'POST', '/v1/subjects:search', {
-      text: marker,
-      sort: 'name',
-      limit: 2,
-    });
-    if (lagged.status === 200) {
-      const hits = subjects(lagged);
-      expect(hits.every((hit) => kept.includes(hit.id))).toBe(true);
-      expect(hits.length === 2 || lagged.body.next === null).toBe(true);
-    } else {
-      expect(lagged.status).toBe(503);
-      expect(lagged.body.code).toBe('index_not_ready');
-    }
+    const lagged = await driver.request('anonymous', 'POST', '/v1/subjects:search', { ...request, limit: 2 });
+    if (lagged.status === 200) expect(subjects(lagged).map((hit) => hit.id)).toEqual(kept.slice(0, 2));
+    else expectPreparation(lagged, /^index_not_ready$/);
     await driver.indexing('running');
-    const first = await currentPage(driver, { text: marker, sort: 'name', limit: 2 });
+    const first = await currentPage(driver, { ...request, limit: 2 });
     const firstHits = subjects(first);
-    expect(firstHits).toHaveLength(2);
+    expect(firstHits.map((hit) => hit.id)).toEqual(kept.slice(0, 2));
     for (const hit of firstHits) {
-      expect(kept).toContain(hit.id);
       expect(hit.summary).not.toBeNull();
       expect(hit.base).toBeDefined();
     }
-    expect(typeof first.body.next).toBe('string');
-    const last = await currentPage(driver, { text: marker, sort: 'name', limit: 2, cursor: first.body.next });
-    expect(subjects(last)).toHaveLength(1);
+    expect(first.body.next).toBeString();
+    const last = await currentPage(driver, { ...request, limit: 2, cursor: first.body.next });
+    expect(subjects(last).map((hit) => hit.id)).toEqual(kept.slice(2));
     expect(last.body.next).toBeNull();
-    expect(new Set([...firstHits, ...subjects(last)].map((hit) => hit.id))).toEqual(new Set(kept));
+
+    // A temporary outage cannot leak a partial page or consume a valid continuation.
+    const single = await currentPage(driver, { ...request, limit: 1 });
+    expect(subjects(single).map((hit) => hit.id)).toEqual([kept[0]]);
+    expect(single.body.next).toBeString();
+    const continuation = { ...request, limit: 1, cursor: single.body.next };
+    await driver.searchNode('down');
+    try {
+      const interrupted = await driver.request('anonymous', 'POST', '/v1/subjects:search', continuation);
+      if (interrupted.status === 200) expect(subjects(interrupted).map((hit) => hit.id)).toEqual([kept[1]]);
+      else expectPreparation(interrupted, /^index_not_ready$/);
+    } finally {
+      await driver.searchNode('up');
+    }
+    const resumed = await currentPage(driver, continuation);
+    expect(subjects(resumed).map((hit) => hit.id)).toEqual([kept[1]]);
+    expect(resumed.body.next).toBeString();
+
+    const all = await currentPage(driver, { ...request, limit: 10 });
+    expect(subjects(all).map((hit) => hit.id)).toEqual(kept);
+    expect(all.body.next).toBeNull();
+    const empty = await currentPage(driver, { ...request, text: marker + 'nomatches', limit: 1 });
+    expect(subjects(empty)).toEqual([]);
+    expect(empty.body.next).toBeNull();
+
+    // A new generation must invalidate that same continuation.
     await driver.rebuild();
-    const stale = await driver.request('anonymous', 'POST', '/v1/subjects:search', {
-      text: marker,
-      sort: 'name',
-      limit: 2,
-      cursor: first.body.next,
-    });
+    const stale = await driver.request('anonymous', 'POST', '/v1/subjects:search', continuation);
     expect(stale.status).toBe(409);
     expect(stale.body.code).toBe('search_restart_required');
-    expect(subjects(await currentPage(driver, { text: marker, sort: 'name', limit: 2 }))).toHaveLength(2);
+    const fresh = await currentPage(driver, { ...request, limit: 2 });
+    expect(subjects(fresh).map((hit) => hit.id)).toEqual(kept.slice(0, 2));
+    expect(fresh.body.next).toBeString();
   } catch (error) {
     let output: string;
     try {
@@ -254,18 +272,7 @@ test('the default prefix journey hydrates current suggestions and recovers after
     );
     expect(created.status).toBe(201);
     const id = (created.body.subject as { id: string }).id;
-    async function suggestions(): Promise<HttpResponse> {
-      const deadline = Date.now() + 60_000;
-      do {
-        const page = await driver.request('anonymous', 'GET', `/v1/subjects:suggest?q=${marker}%20encyclop`);
-        if (page.status === 200) return page;
-        expect(page.status).toBe(503);
-        expect(page.body.code).toMatch(/^(index_not_ready|semantic_not_ready)$/);
-        expect(page.headers.get('retry-after')).toBeTruthy();
-        await Bun.sleep(100);
-      } while (Date.now() < deadline);
-      throw new Error('Default native prefix preparation did not finish');
-    }
+    const suggestions = () => currentSuggestions(driver, marker + ' encyclop');
     const first = await suggestions();
     const hits = subjects(first);
     expect(hits.map((hit) => hit.id)).toContain(id);
@@ -274,10 +281,7 @@ test('the default prefix journey hydrates current suggestions and recovers after
     await driver.remove(id, 'hidden');
     const delayed = await driver.request('anonymous', 'GET', `/v1/subjects:suggest?q=${marker}%20encyclop`);
     if (delayed.status === 200) expect(subjects(delayed).map((hit) => hit.id)).not.toContain(id);
-    else {
-      expect(delayed.status).toBe(503);
-      expect(delayed.body.code).toBe('index_not_ready');
-    }
+    else expectPreparation(delayed, /^index_not_ready$/);
     await driver.indexing('running');
     expect(subjects(await suggestions()).map((hit) => hit.id)).not.toContain(id);
   } finally {

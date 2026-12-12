@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import {
   collectionTransferDestinationRead,
   collectionTransferMatchedSource,
-  collectionTransferReadback,
   collectionTransferReceipt,
   collectionTransferReceiptUpdate,
   type CollectionTransferReview,
@@ -66,11 +65,7 @@ test('review keeps duplicate occurrence identities and the captured destination 
   }
 });
 
-test('source and destination readbacks settle independently without inventing a successful order', () => {
-  expect(collectionTransferReadback('source', 'dest', { id: 'source' }, { id: 'dest' }, true)).toBe('ready');
-  expect(collectionTransferReadback('source', 'dest', { id: 'source' }, { id: 'dest' })).toBe('unavailable');
-  expect(collectionTransferReadback('source', 'dest', { id: 'source' }, undefined, true)).toBe('unavailable');
-  expect(collectionTransferReadback('source', 'dest', undefined, { id: 'dest' }, true)).toBe('unavailable');
+test('a failed reconciliation shows both unavailable sides and offers a reread', () => {
   const receipt = collectionTransferReceipt(review, 8, 5, 'unavailable');
   const previous = getLocale();
   try {
@@ -98,7 +93,10 @@ test('source and destination readbacks settle independently without inventing a 
 
 test('receipt reread keeps a successful side and does not invent ready from one miss', () => {
   const receipt = collectionTransferReceipt(review, 8, 5, 'unavailable');
-  expect(collectionTransferReceiptUpdate(receipt, { id: 'source', revision: 9 }, undefined, true)).toEqual({
+  const source = { id: 'source', revision: 9 };
+  const destination = { id: 'dest', revision: 6 };
+  const missingDestination = collectionTransferReceiptUpdate(receipt, source, undefined, true);
+  expect(missingDestination).toEqual({
     ...receipt,
     sourceRevision: 9,
     sourceAdmitted: true,
@@ -106,7 +104,10 @@ test('receipt reread keeps a successful side and does not invent ready from one 
     membersAdmitted: false,
     state: 'unavailable',
   });
-  expect(collectionTransferReceiptUpdate(receipt, undefined, { id: 'dest', revision: 6 }, true)).toEqual({
+  expect(collectionTransferReceiptUpdate(receipt, source, { id: 'other', revision: 6 }, true)).toEqual(
+    missingDestination,
+  );
+  expect(collectionTransferReceiptUpdate(receipt, undefined, destination, true)).toEqual({
     ...receipt,
     destinationRevision: 6,
     sourceAdmitted: false,
@@ -114,9 +115,7 @@ test('receipt reread keeps a successful side and does not invent ready from one 
     membersAdmitted: true,
     state: 'unavailable',
   });
-  expect(
-    collectionTransferReceiptUpdate(receipt, { id: 'source', revision: 9 }, { id: 'dest', revision: 6 }, false),
-  ).toEqual({
+  expect(collectionTransferReceiptUpdate(receipt, source, destination)).toEqual({
     ...receipt,
     sourceRevision: 9,
     destinationRevision: 6,
@@ -125,9 +124,7 @@ test('receipt reread keeps a successful side and does not invent ready from one 
     membersAdmitted: false,
     state: 'unavailable',
   });
-  expect(
-    collectionTransferReceiptUpdate(receipt, { id: 'source', revision: 9 }, { id: 'dest', revision: 6 }, true),
-  ).toEqual({
+  expect(collectionTransferReceiptUpdate(receipt, source, destination, true)).toEqual({
     ...receipt,
     sourceRevision: 9,
     destinationRevision: 6,

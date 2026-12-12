@@ -1,6 +1,4 @@
 import { afterAll, expect, test } from 'bun:test';
-import pg from 'pg';
-import { createPool } from '../../src/database/pool.ts';
 import { RebuildError, rebuildSubjects } from '../../src/search/generations.ts';
 import {
   createSubjectIndex,
@@ -12,87 +10,21 @@ import {
   subjectGenerations,
   subjectIndexName,
 } from '../../src/search/indices.ts';
-import { createOpenSearch, SearchUnavailableError, type OpenSearch } from '../../src/search/opensearch.ts';
+import { SearchUnavailableError, type OpenSearch } from '../../src/search/opensearch.ts';
 import { startSearchIndexing } from '../../src/search/runner.ts';
 import { readSearchWriterPhysicalTarget } from '../../src/search/identity-epoch-participant-physical.ts';
-import { subjectPartition, type IndexedSubject, type SubjectSource } from '../../src/search/source.ts';
+import type { IndexedSubject, SubjectSource } from '../../src/search/source.ts';
 import { createFakeSource } from './support/fake-source.ts';
 import { captureMetadata, mappingControls, resolveControls } from './support/native-metadata.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-const searchUrl = process.env.OPENSEARCH_URL;
-if (!databaseUrl || !searchUrl)
-  throw new Error('DATABASE_URL and OPENSEARCH_URL must name the check database and node');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
-const search = createOpenSearch(searchUrl);
-const emptyListing = {
-  async read() {
-    return new Map<string, number>();
-  },
-};
-const prefixes: string[] = [];
-afterAll(async () => {
-  for (const prefix of prefixes) {
-    const { generations } = await subjectGenerations(search, prefix);
-    for (const generation of generations) await search.request('DELETE', `/${subjectIndexName(prefix, generation)}`);
-  }
-  await pool.end();
-  await admin.end();
-});
+import { book, createIndexingFixture, emptyListing, eventually } from './support/indexing.ts';
 
-// Every test uses its own partitions. Its envelopes reach the other tests' consumers, whose sources do not know them.
-const book = (partition: number, n: number): IndexedSubject => ({
-  id: `018f0000-0000-7000-8000-${(partition * 16).toString(16).padStart(4, '0')}${String(n).padStart(8, '0')}`,
-  type: 'schema:Book',
-  visibility: 'visible',
-  redirect: null,
-  securityRevision: 1,
-  labels: [{ language: 'en', value: `Book ${n}` }],
-  aliases: [],
-  descriptions: [],
-  statements: [],
-});
-
-/** Appends one envelope naming `subject` in its partition, as the fence does. */
-async function append(subject: string): Promise<void> {
-  const client = await admin.connect();
-  try {
-    await client.query('BEGIN');
-    const { rows } = await client.query<{ epoch: number; position: string }>(
-      'UPDATE core.partition SET position = position + 1 WHERE partition_no = $1 RETURNING epoch, position::text',
-      [subjectPartition(subject)],
-    );
-    await client.query(
-      `INSERT INTO core.outbox (partition_no, position, event_seq, event_count, epoch, id, type, subject, data)
-       VALUES ($1, $2, 0, 1, $3, $4, 'com.rezics.subject.created.v1', $5, jsonb_build_object('id', $5::text))`,
-      [subjectPartition(subject), rows[0]!.position, rows[0]!.epoch, crypto.randomUUID(), subject],
-    );
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-async function count(index: string): Promise<number> {
-  return (await search.request<{ count: number }>('GET', `/${index}/_count`)).body.count;
-}
-
-async function eventually(check: () => Promise<boolean>, timeoutMs = 10_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!(await check())) {
-    if (Date.now() > deadline) throw new Error('condition not reached in time');
-    await Bun.sleep(50);
-  }
-}
+const { pool, admin, search, freshPrefix, append, count, close } = createIndexingFixture();
+afterAll(close);
 
 /** A deployment with its own prefix and runner, whose `subjects` were written and indexed in generation 1. */
 async function deployment(subjects: readonly IndexedSubject[]) {
-  const prefix = `test-${crypto.randomUUID().slice(0, 8)}-`;
-  prefixes.push(prefix);
+  const prefix = freshPrefix();
   const fake = createFakeSource();
   // This controlled Source stores bodies in memory; its observation versions belong
   // to the native log, including partitions introduced by other tests in this file.
@@ -265,8 +197,7 @@ test('each reconciliation round reads every non-empty partition count once and m
 });
 
 test('native metadata admits absent, initial, rebuilding, switched and retired sets with one bounded observation as unrelated indices grow', async () => {
-  const prefix = `metadata-${crypto.randomUUID().slice(0, 8)}-`;
-  prefixes.push(prefix);
+  const prefix = freshPrefix('metadata');
   const unrelated: string[] = [];
   const receipts: unknown[] = [];
   async function observe(generations: number[], active: number | null) {
@@ -328,8 +259,7 @@ test('native metadata admits absent, initial, rebuilding, switched and retired s
 }, 120_000);
 
 test('malformed native resolve receipts reject reads and rebuild admission without writes or Source work', async () => {
-  const prefix = `metadata-${crypto.randomUUID().slice(0, 8)}-`;
-  prefixes.push(prefix);
+  const prefix = freshPrefix('metadata');
   await createSubjectIndex(search, prefix, 1);
   await createSubjectIndex(search, prefix, 2);
   await search.request('POST', '/_aliases', {
@@ -396,8 +326,7 @@ test('malformed native resolve receipts reject reads and rebuild admission witho
 }, 120_000);
 
 test('native mapping receipts bind exactly one generation and malformed receipts cannot resume a rebuild', async () => {
-  const prefix = `metadata-${crypto.randomUUID().slice(0, 8)}-`;
-  prefixes.push(prefix);
+  const prefix = freshPrefix('metadata');
   await createSubjectIndex(search, prefix, 1);
   await createSubjectIndex(search, prefix, 2);
   await search.request('POST', '/_aliases', {

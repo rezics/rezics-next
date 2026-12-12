@@ -50,12 +50,8 @@ function input(novel = false) {
       slots,
     }),
   };
-  const presentation = {
-    en: JSON.stringify({
-      ...labels,
-      ...(novel ? { types: { ...labels.types, 'ex:Novel': 'novel' } } : {}),
-    }),
-  };
+  const presentation: Record<string, string> = { 'core/en': JSON.stringify(labels) };
+  if (novel) presentation['novel/en'] = JSON.stringify({ types: { 'ex:Novel': 'novel' } });
   if (novel)
     schemas['novel.yaml'] = JSON.stringify({
       id: 'https://example.org/catalogue/novel',
@@ -68,18 +64,30 @@ function input(novel = false) {
   return { root: 'fixture.yaml', schemas, presentation };
 }
 
-test("an item property's targets are its declared range classes", async () => {
-  const release = await compileCatalogue(input());
-  expect(release.properties['ex:focus']!.targets).toEqual(['ex:Thing']);
-  expect(release.properties['ex:member']!.targets).toEqual(['ex:Group', 'ex:Person']);
-  expect(release.properties['ex:about']!.targets).toEqual(['ex:Work']);
-  expect(release.properties['ex:credit']!.targets).toEqual(['ex:Book', 'ex:Person']);
+test('a new vertical inherits a declared range without widening existing targets', async () => {
+  const first = await compileCatalogue(input());
+  expect(first.properties['ex:focus']!.targets).toEqual(['ex:Thing']);
+  expect(first.properties['ex:member']!.targets).toEqual(['ex:Group', 'ex:Person']);
+  expect(first.properties['ex:about']!.targets).toEqual(['ex:Work']);
+  expect(first.properties['ex:credit']!.targets).toEqual(['ex:Book', 'ex:Person']);
+
+  const second = await compileCatalogue(input(true));
+  expect(second.types['ex:Book']!.labels.en).toBe('book');
+  expect(second.types['ex:Novel']!.labels.en).toBe('novel');
+  for (const [key, property] of Object.entries(first.properties))
+    expect(second.properties[key]!.targets, key).toEqual(property.targets);
 });
 
-test("adding a vertical subtype leaves every other property's targets unchanged", async () => {
-  const first = await compileCatalogue(input());
-  const second = await compileCatalogue(input(true));
-  expect(second.types['ex:Novel']).toBeDefined();
-  for (const [key, property] of Object.entries(first.properties))
-    expect(second.properties[key]!.targets).toEqual(property.targets);
+test('one locale may span verticals without defining a term twice', async () => {
+  const duplicate = input(true);
+  duplicate.presentation['novel/en'] = JSON.stringify({ types: { 'ex:Novel': 'novel', 'ex:Book': 'duplicate' } });
+  await expect(compileCatalogue(duplicate)).rejects.toMatchObject({
+    violations: expect.arrayContaining([
+      expect.objectContaining({
+        file: 'presentation/novel/en',
+        pointer: '/types/ex:Book',
+        code: 'duplicate',
+      }),
+    ]),
+  });
 });

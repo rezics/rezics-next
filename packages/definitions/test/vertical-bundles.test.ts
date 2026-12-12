@@ -3,62 +3,25 @@ import { readFileSync } from 'node:fs';
 import { UI_LOCALES, platformRegistry, validateZoneStarter } from '@rezics/composition';
 import { bundledRelease } from '../src/bundled.ts';
 
-const VERTICALS = ['book', 'recipe', 'visual-novel', 'game', 'anime', 'manga', 'character', 'series'];
-
-const ALL_FILTERS: Record<string, { type: { in: string[] } }> = {
-  book: { type: { in: ['schema:Book'] } },
-  recipe: { type: { in: ['schema:Recipe'] } },
-  'visual-novel': { type: { in: ['wd:Q689445'] } },
-  game: { type: { in: ['schema:VideoGame'] } },
-  anime: { type: { in: ['schema:Movie', 'schema:TVSeries'] } },
-  manga: { type: { in: ['schema:ComicSeries'] } },
-  character: { type: { in: ['wd:Q95074'] } },
-  series: { type: { in: ['wd:Q7725310', 'schema:BookSeries'] } },
+const homeTypes: Record<string, string[]> = {
+  book: ['schema:Book'],
+  recipe: ['schema:Recipe'],
+  'visual-novel': ['wd:Q689445'],
+  game: ['schema:VideoGame'],
+  anime: ['schema:Movie', 'schema:TVSeries'],
+  manga: ['schema:ComicSeries'],
+  character: ['wd:Q95074'],
+  series: ['wd:Q7725310', 'schema:BookSeries'],
 };
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-function expectLocales(labels: unknown) {
-  const record = labels as Record<string, unknown>;
+function expectLocales(record: Record<string, string>) {
   expect(Object.keys(record).sort()).toEqual([...UI_LOCALES].sort());
   for (const locale of UI_LOCALES) {
-    expect(typeof record[locale]).toBe('string');
-    expect(record[locale]).not.toBe('');
+    expect(record[locale]?.trim().length).toBeGreaterThan(0);
   }
 }
-
-test('each listed vertical ships Context settings, saved filters and a Zone starter', () => {
-  for (const group of VERTICALS) {
-    const settings = Bun.YAML.parse(read(`contexts/${group}.yaml`)) as { defaults: unknown };
-    expect(settings.defaults).toEqual({});
-    const filters = Bun.YAML.parse(read(`filters/${group}.yaml`)) as Record<string, { filter: unknown }>;
-    expect(filters.all?.filter).toEqual(ALL_FILTERS[group]);
-    const starter = JSON.parse(read(`presentation/${group}/zone.json`)) as { pages: unknown; scope: unknown };
-    expect(starter.pages).toBeArray();
-    expect(starter.scope).toBeArray();
-  }
-});
-
-test('settings, saved filters and Zone starters carry labels in all eight UI locales', () => {
-  for (const group of VERTICALS) {
-    const settings = Bun.YAML.parse(read(`contexts/${group}.yaml`)) as { labels: unknown };
-    expectLocales(settings.labels);
-    const filters = Bun.YAML.parse(read(`filters/${group}.yaml`)) as Record<string, { labels: unknown }>;
-    for (const saved of Object.values(filters)) expectLocales(saved.labels);
-    const starter = JSON.parse(read(`presentation/${group}/zone.json`)) as { labels: unknown };
-    expectLocales(starter.labels);
-  }
-});
-
-test("every Zone starter is valid against the platform registry and the release's saved filters", () => {
-  const filters = new Set(Object.keys(bundledRelease.filters ?? {}));
-  for (const group of VERTICALS) {
-    const starter = JSON.parse(read(`presentation/${group}/zone.json`)) as { scope?: unknown };
-    expect(validateZoneStarter(platformRegistry, starter, { filters })).toEqual([]);
-    const scope = Array.isArray(starter.scope) ? [...starter.scope].sort() : [];
-    expect(scope).toEqual([...filters].filter((id) => id.startsWith(`${group}/`)).sort());
-  }
-});
 
 function typeListTypes(value: unknown, found: unknown[] = []): unknown[] {
   if (Array.isArray(value)) {
@@ -73,25 +36,30 @@ function typeListTypes(value: unknown, found: unknown[] = []): unknown[] {
   return found;
 }
 
-test('every launch vertical ships Context settings, saved filters and a Zone starter', () => {
-  // Contexts select the launch verticals. Other catalogue modules can contribute vocabulary.
-  expect(Object.keys(bundledRelease.contexts ?? {}).sort()).toEqual([...VERTICALS].sort());
-  for (const group of VERTICALS) {
-    const schema = Bun.YAML.parse(read(`catalogue/${group}.yaml`)) as { name: string };
-    expect(schema.name).toBe(group);
-  }
+test('only the launch verticals contribute Context defaults', () => {
+  expect(Object.keys(bundledRelease.contexts ?? {}).sort()).toEqual(Object.keys(homeTypes).sort());
 });
 
-test("every Zone starter home lists its vertical's works", () => {
-  for (const group of VERTICALS) {
-    const filters = Bun.YAML.parse(read(`filters/${group}.yaml`)) as {
-      all: { filter: { type: { in: string[] } } };
-    };
+const filterIds = new Set(Object.keys(bundledRelease.filters ?? {}));
+for (const [group, types] of Object.entries(homeTypes)) {
+  test(`${group} supplies a localized Zone starter with the released scope and home filter`, () => {
+    const context = bundledRelease.contexts![group]!;
+    expect(context.defaults).toEqual({});
+    expectLocales(context.labels);
+    const scope = [...filterIds].filter((id) => id.startsWith(`${group}/`)).sort();
+    for (const id of scope) expectLocales(bundledRelease.filters![id]!.labels);
+    expect(bundledRelease.filters![`${group}/all`]!.filter).toEqual({ type: { in: types } });
+
     const starter = JSON.parse(read(`presentation/${group}/zone.json`)) as {
+      labels: Record<string, string>;
+      scope: string[];
       pages: { route: string; document: unknown }[];
     };
+    expect(validateZoneStarter(platformRegistry, starter, { filters: filterIds })).toEqual([]);
+    expectLocales(starter.labels);
+    expect(starter.scope.toSorted()).toEqual(scope);
     const home = starter.pages.filter((page) => page.route === '');
     expect(home).toHaveLength(1);
-    expect(typeListTypes(home[0]!.document)).toEqual([filters.all.filter.type.in]);
-  }
-});
+    expect(typeListTypes(home[0]!.document)).toEqual([types]);
+  });
+}

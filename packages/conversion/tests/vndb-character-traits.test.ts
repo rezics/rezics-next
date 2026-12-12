@@ -1,37 +1,15 @@
 import { expect, test } from 'bun:test';
+import { native, scheme, concept } from './vocabulary-fixture.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { checkBatchWrite } from '@rezics/definitions/bulk';
 import { converter_revision } from '../src/cross-media-entities.ts';
 import { mapVndbVocabulary } from '../src/vndb-vocabulary.ts';
 import { createSourceRegistration } from '../../../services/importer/src/providers/source-registry.ts';
-import type {
-  NativeIdentity,
-  ResolvedConcept,
-  ResolvedScheme,
-  SourceVocabularyInput,
-} from '../src/source-vocabulary.ts';
+import type { SourceVocabularyInput } from '../src/source-vocabulary.ts';
 import {
   appearanceRoleSchemeUri,
   characterTraitSchemeUri,
 } from '../../../services/importer/src/dev-fixtures/showcase/vndb/vndb-character-traits.ts';
-
-const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const native = (n: number, type: string): NativeIdentity => ({ id: id(n), type, releaseDigest: bundledDigest });
-const scheme = (taxonomy: string, uri: string, n: number): ResolvedScheme => ({
-  taxonomy,
-  uri,
-  id: id(n),
-  type: 'skos:ConceptScheme',
-  releaseDigest: bundledDigest,
-});
-const concept = (taxonomy: string, code: string, schemeId: string, n: number): ResolvedConcept => ({
-  taxonomy,
-  code,
-  id: id(n),
-  type: 'skos:Concept',
-  schemeId,
-  releaseDigest: bundledDigest,
-});
 
 const traitScheme = scheme('vndb.character-trait', characterTraitSchemeUri, 90);
 const roleScheme = scheme('vndb.char_role', appearanceRoleSchemeUri, 92);

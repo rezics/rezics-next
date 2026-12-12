@@ -1,6 +1,5 @@
 import { expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import type { HostedCommandDependencies } from '../../src/content/hosted-chapters-commands.ts';
 import type { HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
 import {
   captureHostedPublicBaselineInput,
@@ -13,43 +12,9 @@ import {
 } from '../../src/content/hosted-public-baseline-build.ts';
 import { HostedVersionBuilderError } from '../../src/content/hosted-version-builder-model.ts';
 import { routeOf } from '../../src/route/route.ts';
-import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
+import { hostedChaptersFixture, hostedCommandContext as context } from './support/hosted-chapters-fixture.ts';
 
 setDefaultTimeout(360_000);
-
-const context = () => ({
-  deadline: Date.now() + 120_000,
-  idempotencyKey: crypto.randomUUID(),
-  requestId: crypto.randomUUID(),
-});
-
-function dependencies(fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>): HostedCommandDependencies {
-  return {
-    pool: fixture.native.pool,
-    access: fixture.native.system.access,
-    tokens: fixture.native.system.tokenKeys,
-    routeKey: fixture.native.system.routeKey,
-    clock: () => new Date(),
-  };
-}
-
-async function transaction<T>(
-  fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>,
-  work: (tx: any) => Promise<T>,
-): Promise<T> {
-  const tx = await fixture.native.pool.connect();
-  await tx.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
-  try {
-    const result = await work(tx);
-    await tx.query('COMMIT');
-    return result;
-  } catch (error) {
-    await tx.query('ROLLBACK');
-    throw error;
-  } finally {
-    tx.release();
-  }
-}
 
 async function publish(
   fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>,
@@ -124,7 +89,7 @@ test('resumes exact public ordinal pages and seals the old manifest beside a new
     ]);
     expect(revised.revisionId).not.toBe(original.headId);
 
-    const deps = dependencies(fixture);
+    const deps = fixture.commandDependencies();
     const actor = fixture.native.author.actor;
     const captured = await captureHostedPublicBaselineInput(
       deps,
@@ -132,7 +97,7 @@ test('resumes exact public ordinal pages and seals the old manifest beside a new
       { catalogueId: fixture.catalogueId, expectedPublicationId: original.publicationId },
       context(),
     );
-    let state = await transaction(fixture, (tx) => beginHostedPublicBaselineBuild(tx, captured.value));
+    let state = await fixture.serializable((tx) => beginHostedPublicBaselineBuild(tx, captured.value));
     expect(state.source).toEqual(captured.value.source);
     expect(state.frontier).toEqual({ afterOrdinal: -1 });
 
@@ -157,19 +122,19 @@ test('resumes exact public ordinal pages and seals the old manifest beside a new
       },
     };
     // A changed pin must not advance the retained frontier, even on the first attempt.
-    await expect(transaction(fixture, (tx) => applyHostedPublicBaselineBuildPage(tx, changed))).rejects.toMatchObject({
+    await expect(fixture.serializable((tx) => applyHostedPublicBaselineBuildPage(tx, changed))).rejects.toMatchObject({
       code: 'source-mismatch',
     });
-    const appliedFirst = await transaction(fixture, (tx) => applyHostedPublicBaselineBuildPage(tx, firstBuildPage));
+    const appliedFirst = await fixture.serializable((tx) => applyHostedPublicBaselineBuildPage(tx, firstBuildPage));
     expect(appliedFirst.replayed).toBe(false);
     expect(appliedFirst.application?.logicalWork.pointFactsWritten).toBe(2);
 
-    state = await transaction(fixture, (tx) => beginHostedPublicBaselineBuild(tx, captured.value));
+    state = await fixture.serializable((tx) => beginHostedPublicBaselineBuild(tx, captured.value));
     expect(state.buildId).toBe(firstBuildPage.buildId);
     expect(state.frontier).toEqual({ afterOrdinal: 1 });
-    const replay = await transaction(fixture, (tx) => applyHostedPublicBaselineBuildPage(tx, firstBuildPage));
+    const replay = await fixture.serializable((tx) => applyHostedPublicBaselineBuildPage(tx, firstBuildPage));
     expect(replay.replayed).toBe(true);
-    await expect(transaction(fixture, (tx) => applyHostedPublicBaselineBuildPage(tx, changed))).rejects.toMatchObject({
+    await expect(fixture.serializable((tx) => applyHostedPublicBaselineBuildPage(tx, changed))).rejects.toMatchObject({
       code: 'stale-frontier',
     });
     expect(replay.state.frontier).toEqual({ afterOrdinal: 1 });
@@ -185,10 +150,10 @@ test('resumes exact public ordinal pages and seals the old manifest beside a new
     expect(finalPage.coverage).toEqual({ visited: 4, expected: 4, complete: true });
     expect(finalPage.items[1]).toMatchObject({ availability: 'unavailable', kind: 'chapter', ordinal: 3 });
     const finalBuildPage = { buildId: state.buildId, fromFrontier: state.frontier, result: finalPage };
-    const appliedFinal = await transaction(fixture, (tx) => applyHostedPublicBaselineBuildPage(tx, finalBuildPage));
+    const appliedFinal = await fixture.serializable((tx) => applyHostedPublicBaselineBuildPage(tx, finalBuildPage));
     expect(appliedFinal.application?.logicalWork.pointFactsWritten).toBe(2);
 
-    const sealed = await transaction(fixture, (tx) => sealHostedPublicBaselineBuild(tx, finalBuildPage));
+    const sealed = await fixture.serializable((tx) => sealHostedPublicBaselineBuild(tx, finalBuildPage));
     expect(sealed).toMatchObject({
       buildId: state.buildId,
       candidateId: state.buildId,
@@ -255,7 +220,7 @@ test('a publication changed after complete observation cannot seal the old priva
     const original = await publish(fixture, [
       { occurrenceId: oldId, parentId: null, position: 0, title: 'Original', kind: 'chapter', target },
     ]);
-    const deps = dependencies(fixture);
+    const deps = fixture.commandDependencies();
     const actor = fixture.native.author.actor;
     const captured = await captureHostedPublicBaselineInput(
       deps,
@@ -263,7 +228,7 @@ test('a publication changed after complete observation cannot seal the old priva
       { catalogueId: fixture.catalogueId, expectedPublicationId: original.publicationId },
       context(),
     );
-    const state = await transaction(fixture, (tx) => beginHostedPublicBaselineBuild(tx, captured.value));
+    const state = await fixture.serializable((tx) => beginHostedPublicBaselineBuild(tx, captured.value));
     const page = await readHostedPublicBaselineInputPage(
       deps,
       actor,
@@ -273,7 +238,7 @@ test('a publication changed after complete observation cannot seal the old priva
     );
     expect(page.coverage.complete).toBe(true);
     const buildPage = { buildId: state.buildId, fromFrontier: state.frontier, result: page };
-    await transaction(fixture, (tx) => applyHostedPublicBaselineBuildPage(tx, buildPage));
+    await fixture.serializable((tx) => applyHostedPublicBaselineBuildPage(tx, buildPage));
 
     const nextId = fixture.newOccurrenceId();
     const revised = await fixture.retained.structure([
@@ -282,7 +247,7 @@ test('a publication changed after complete observation cannot seal the old priva
     const released = await fixture.retained.publication(revised.revisionId, [nextId]);
     expect(released.revisionId).not.toBe(original.publicationId);
 
-    await expect(transaction(fixture, (tx) => sealHostedPublicBaselineBuild(tx, buildPage))).rejects.toMatchObject({
+    await expect(fixture.serializable((tx) => sealHostedPublicBaselineBuild(tx, buildPage))).rejects.toMatchObject({
       code: 'stale-source',
     } satisfies Partial<HostedVersionBuilderError>);
     const build = await fixture.native.pool.query<{ status: string }>(

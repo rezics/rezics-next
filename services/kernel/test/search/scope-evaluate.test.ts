@@ -6,11 +6,7 @@ import type { Pool } from 'pg';
 import { classifyUnavailability } from '../../src/access/unavailable.ts';
 import { createKernel, createKernelAccessResolver } from '../../src/http/kernel.ts';
 import type { Access } from '../../src/request/access.ts';
-import {
-  createSearchScopeSource,
-  type ScopeNativeBudget,
-  type ScopeEvaluationReservation,
-} from '../../src/search/scope-source.ts';
+import type { ScopeNativeBudget, ScopeEvaluationReservation } from '../../src/search/scope-source.ts';
 import { ProblemError } from '../../src/http/problem.ts';
 import { bulkLines, documentActions } from '../../src/search/document.ts';
 import { checkHits } from '../../src/search/disclosure/check.ts';
@@ -34,7 +30,6 @@ import { capture, costOf, openGrowthDatabase, type GrowthDatabase } from '../sup
 
 type NativeBudget = ScopeNativeBudget;
 type Runtime = Parameters<typeof createSearchService>[0];
-type ScopeFactory = typeof createSearchScopeSource;
 const ample: ScopeEvaluationReservation = {
   rawKeys: 256,
   native: { points: 256, witnesses: 8192, rows: 65536, bytes: 4 * 1024 * 1024, emptySeeks: 256 },
@@ -88,21 +83,8 @@ async function create(type = 'schema:Book', statements: Record<string, unknown[]
   const result = await write('/v1/subjects', { type, labels: { en: `Scope evaluation ${randomUUID()}` }, statements });
   return (result.subject as { id: string }).id;
 }
-async function factory(): Promise<ScopeFactory> {
-  // Resolving is deliberately later than actual Auth setup, active release, writes and real index creation.
-  const path = new URL('../../src/search/scope-source.ts', import.meta.url);
-  expect(await Bun.file(path).exists(), 'missing createSearchScopeSource native point evaluation capability').toBe(
-    true,
-  );
-  const module = await import(path.href);
-  expect(
-    typeof module.createSearchScopeSource,
-    'missing createSearchScopeSource native point evaluation capability',
-  ).toBe('function');
-  return module.createSearchScopeSource as ScopeFactory;
-}
 async function scope(pool: Pool = db.pool) {
-  const createScope = await factory();
+  const { createSearchScopeSource } = await import('../../src/search/scope-source.ts');
   // Underfilled snapshots are not negative evidence. Finish actual owner fixture work first;
   // this flag is never passed to the runtime as an identity readiness claim.
   if (!baseFacetsBuilt) {
@@ -113,7 +95,7 @@ async function scope(pool: Pool = db.pool) {
   const deadline = Date.now() + 60_000;
   const account = await driver.fixtures.person('editor');
   const actor = await access.authenticate(account.bearer, { pool, deadline });
-  return createScope({ ...runtime, pool, source: native, evidence: { access, actor, routeKey, deadline } });
+  return createSearchScopeSource({ ...runtime, pool, source: native, evidence: { access, actor, routeKey, deadline } });
 }
 async function evaluate(filter: FilterDocument, ids: string[], budget: ScopeEvaluationReservation = ample) {
   const owner = await scope();
@@ -340,11 +322,10 @@ async function overflowFixture() {
 }
 
 test('overflow absence stays unknown through NOT while decisive true OR and false AND settle', async () => {
-  await scope(); // Capability assertion follows valid setup and precedes further native prerequisites.
+  await scope(); // Settle the baseline facets before adding the overflow population.
   const { id, omitted } = await overflowFixture();
   const absent = await create('schema:Person');
   const unknown = relation([absent]);
-  expect(typeof source.matchRelationFacets, 'missing native relation point prerequisite').toBe('function');
   expect(
     await source.matchRelationFacets!(subjectPartition(id), [
       { subject: id, property: 'schema:author', value: absent },

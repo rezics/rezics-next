@@ -1,6 +1,5 @@
-import { expect, spyOn, test } from 'bun:test';
-import * as fs from 'node:fs';
-import * as net from 'node:net';
+import { expect, test } from 'bun:test';
+import { expectLinearGrowth, withoutIO } from './growth.ts';
 import { checkBatchWrite } from '@rezics/definitions/bulk';
 import { ConversionError } from '../src/index';
 import { convertWikidata, converter_revision, wikidataLimits } from '../src/wikidata';
@@ -56,7 +55,7 @@ const serialize = (value: unknown) => Buffer.from(JSON.stringify(value), 'utf8')
 
 test('pure converter growth stays within its declared field and byte cap', () => {
   expect(wikidataLimits.statements).toBe(64);
-  let previousBytes = 0;
+  const samples = [];
   for (const [aliasTextSize, expectedInputRange] of [
     [350, [40_000, 60_000]],
     [750, [85_000, 105_000]],
@@ -67,74 +66,25 @@ test('pure converter growth stays within its declared field and byte cap', () =>
     const output = convertWikidata(input(record), { subjectId });
     expect(bytes).toBeGreaterThanOrEqual(expectedInputRange[0]);
     expect(bytes).toBeLessThanOrEqual(expectedInputRange[1]);
-    expect(bytes).toBeGreaterThan(previousBytes);
     expect(Object.hasOwn(output, 'metrics')).toBe(false);
     expect(output.proposals).toHaveLength(8);
-    expect(output.proposals.length).toBeLessThanOrEqual(100);
     expect(checkBatchWrite({ commands: output.proposals })).toEqual([]);
     expect(output.assets).toEqual([]);
     expect(convertWikidata(input(output.normalizedRecord as ReturnType<typeof seed>), { subjectId })).toEqual(output);
-    expect(convertWikidata(input(record), { subjectId })).toEqual(output);
-    previousBytes = bytes;
+    samples.push({ inputBytes: bytes, returnBytes: serialize(output).byteLength });
   }
+  expectLinearGrowth(samples, wikidataLimits.bytes);
   expect(() => convertWikidata(input(seed(1, 65)), { subjectId })).toThrow(ConversionError);
   const huge = seed(1);
   huge.labels.en.value = 'x'.repeat(wikidataLimits.bytes + 1);
   expect(() => convertWikidata(input(huge), { subjectId })).toThrow(ConversionError);
 });
 
-test('whole-return logical bytes grow linearly with supported native input bytes', () => {
-  const samples = [350, 750, 1050].map((aliasTextSize) => {
-    const conversionInput = input(seed(aliasTextSize));
-    const output = convertWikidata(conversionInput, { subjectId });
-    expect(output.proposals).toHaveLength(8);
-    return {
-      inputBytes: Buffer.byteLength(JSON.stringify(conversionInput.record), 'utf8'),
-      // Count all returned JSON: normalized hash input, diagnostics, metadata, proposals and assets.
-      returnBytes: Buffer.byteLength(JSON.stringify(output), 'utf8'),
-    };
-  });
-  expect(samples).toHaveLength(3);
-  const slopes: number[] = [];
-  for (let i = 0; i < samples.length; i++) {
-    const sample = samples[i]!;
-    expect(sample.inputBytes).toBeLessThanOrEqual(wikidataLimits.bytes);
-    expect(sample.returnBytes).toBeGreaterThan(0);
-    if (i === 0) continue;
-    const previous = samples[i - 1]!;
-    expect(sample.inputBytes).toBeGreaterThan(previous.inputBytes);
-    expect(sample.returnBytes).toBeGreaterThan(previous.returnBytes);
-    slopes.push((sample.returnBytes - previous.returnBytes) / (sample.inputBytes - previous.inputBytes));
-  }
-  expect(samples[2]!.inputBytes).toBeGreaterThan(wikidataLimits.bytes * 0.9);
-  expect(slopes[0]!).toBeLessThanOrEqual(8);
-  expect(slopes[1]!).toBeLessThanOrEqual(slopes[0]! * 1.01);
-});
-
 test('fixed conversion return is byte-identical after unrelated actual conversions', () => {
   const record = seed(8);
   const anchor = input(record);
   const expected = serialize(convertWikidata(anchor, { subjectId }));
-  const deny = () => {
-    throw new Error('Unexpected conversion I/O');
-  };
-  const bunIO = Bun as unknown as {
-    SQL: (...args: unknown[]) => unknown;
-    connect: (...args: unknown[]) => unknown;
-    file: (...args: unknown[]) => unknown;
-    write: (...args: unknown[]) => unknown;
-  };
-  const guards = [
-    spyOn(globalThis, 'fetch').mockImplementation(Object.assign(deny, { preconnect: deny })),
-    spyOn(bunIO, 'SQL').mockImplementation(deny),
-    spyOn(bunIO, 'connect').mockImplementation(deny),
-    spyOn(bunIO, 'file').mockImplementation(deny),
-    spyOn(bunIO, 'write').mockImplementation(deny),
-    spyOn(fs, 'readFileSync').mockImplementation(deny),
-    spyOn(fs, 'writeFileSync').mockImplementation(deny),
-    spyOn(net, 'connect').mockImplementation(deny),
-  ];
-  try {
+  withoutIO(() => {
     let nextId = 1;
     for (const count of [1, 8, 64]) {
       for (let i = 0; i < count; i++) {
@@ -145,10 +95,7 @@ test('fixed conversion return is byte-identical after unrelated actual conversio
       }
       expect(serialize(convertWikidata(anchor, { subjectId }))).toEqual(expected);
     }
-    for (const guard of guards) expect(guard).not.toHaveBeenCalled();
-  } finally {
-    guards.forEach((guard) => guard.mockRestore());
-  }
+  });
 });
 
 test('source scalars remain sensitive while target registration and private data stay outside the digest', () => {

@@ -1,25 +1,16 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import pg from 'pg';
 import { releaseDigest, type Release } from '@rezics/definitions';
-import { createAccess, type AccessConfig } from '../../src/access/index.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { routeOf } from '../../src/route/route.ts';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { contextTarget } from '../../src/semantic/context.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
+import { createRealAccess } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
+import { key, semanticRequests } from './support/http.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
+const { pool, admin } = openSemanticTestDatabase();
 
 const tokens: KeyRing = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(3)]]) };
 const routeKey = new Uint8Array(32).fill(4);
@@ -37,17 +28,11 @@ const actions = [
   'definitions:read',
 ];
 const accountId = Bun.randomUUIDv7();
-let bearerToken: string;
-let jwk: Record<string, unknown>;
-const auth = {
-  issuer: 'https://auth.example.test',
-  audience: 'https://api.rezics.test',
-  jwksUrl: 'https://auth.example.test/jwks',
-  fetch: async () => Response.json({ keys: [jwk] }),
-};
+const accounts = { owner: accountId };
+const realAccess = await createRealAccess(admin, accounts, actions);
 const kernel = createKernel({
   pool,
-  access: (config: AccessConfig) => createAccess({ ...config, auth }),
+  access: realAccess.access,
   tokens,
   routeKey,
   writeRate: {
@@ -59,27 +44,6 @@ const kernel = createKernel({
 
 beforeAll(async () => {
   await bootstrapRelease(pool, bundledRelease);
-  const signing = await generateKeyPair('ES256', { extractable: true });
-  jwk = { ...(await exportJWK(signing.publicKey)), kid: 'context-settings', alg: 'ES256' };
-  bearerToken = await new SignJWT({
-    client_id: 'web',
-    scope: actions.join(' '),
-    authn_epoch: 1,
-    auth_time: Math.floor(Date.now() / 1000),
-    amr: ['pwd'],
-  })
-    .setProtectedHeader({ alg: 'ES256', kid: 'context-settings', typ: 'at+jwt' })
-    .setIssuer(auth.issuer)
-    .setAudience(auth.audience)
-    .setSubject(accountId)
-    .setIssuedAt()
-    .setExpirationTime('5m')
-    .sign(signing.privateKey);
-
-  await admin.query(
-    "INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES ($1,$2,'actor','active',$2)",
-    [routeOf(accountId), accountId],
-  );
   for (const action of [
     'context:create',
     'subject:create',
@@ -89,42 +53,19 @@ beforeAll(async () => {
     'definitions:read',
     'gate:definition_publication',
   ])
-    await admin.query(
-      `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-       VALUES (0,$1,$2,$3,'(,)',$2)`,
-      [GLOBAL_CONTEXT, accountId, action],
-    );
+    await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'owner', action);
 });
 
-async function call(
-  method: string,
-  path: string,
-  options: { authenticated?: boolean; key?: string; body?: unknown } = {},
-) {
-  const headers: Record<string, string> = {};
-  if (options.authenticated) headers.authorization = `Bearer ${bearerToken}`;
-  if (options.key !== undefined) headers['idempotency-key'] = options.key;
-  if (options.body !== undefined) headers['content-type'] = 'application/json';
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    }),
-  );
-  return { response, body: (await response.json()) as Record<string, any> };
-}
-
-const key = () => `"${randomUUID()}"`;
+const call = semanticRequests(kernel, accounts, realAccess);
 const statement = (property: string, content: unknown) => ({
   property: { id: property },
   value: { type: 'value', content },
 });
 
 async function activateSettings(settingsId: string, mode: 'inherit' | 'suppress') {
-  const active = await call('GET', '/v1/definitions/active', { authenticated: true });
+  const active = await call('GET', '/v1/definitions/active', { token: 'owner' });
   expect(active.response.status).toBe(200);
-  const loaded = await call('GET', `/v1/definitions/releases/${active.body.digest}`, { authenticated: true });
+  const loaded = await call('GET', `/v1/definitions/releases/${active.body.digest}`, { token: 'owner' });
   expect(loaded.response.status).toBe(200);
   const release = structuredClone(loaded.body.release) as Release;
   release.contexts = {
@@ -135,14 +76,14 @@ async function activateSettings(settingsId: string, mode: 'inherit' | 'suppress'
   };
   const digest = releaseDigest(release);
   const published = await call('POST', '/v1/definitions/releases', {
-    authenticated: true,
+    token: 'owner',
     key: key(),
     body: { release },
   });
   expect([200, 201]).toContain(published.response.status);
   expect(published.body.digest).toBe(digest);
   const activated = await call('POST', `/v1/definitions/releases/${digest}:activate`, {
-    authenticated: true,
+    token: 'owner',
     key: key(),
     body: { expected_head: active.body.head },
   });
@@ -152,7 +93,7 @@ async function activateSettings(settingsId: string, mode: 'inherit' | 'suppress'
 
 async function createContext(settings?: string, idempotency = key()) {
   const answer = await call('POST', '/v1/contexts', {
-    authenticated: true,
+    token: 'owner',
     key: idempotency,
     body: { labels: { en: 'Readers' }, ...(settings === undefined ? {} : { settings }) },
   });
@@ -161,7 +102,7 @@ async function createContext(settings?: string, idempotency = key()) {
 
 async function createSubject(name: string) {
   const answer = await call('POST', '/v1/subjects', {
-    authenticated: true,
+    token: 'owner',
     key: key(),
     body: {
       type: 'schema:Book',
@@ -177,7 +118,7 @@ async function view(subjectId: string, contextId?: string, authenticated = false
   const answer = await call(
     'GET',
     `/v1/subjects/${subjectId}${contextId ? `?context=${encodeURIComponent(contextId)}` : ''}`,
-    { authenticated },
+    authenticated ? { token: 'owner' } : {},
   );
   expect(answer.response.status).toBe(200);
   return answer.body.subject;
@@ -240,7 +181,7 @@ test('a Context created from settings suppresses its default properties until it
   expect((await listed(subject.id, 'schema:url', contextId)).candidates[0].rank).toBeNull();
 
   const inherited = await call('POST', `/v1/subjects/${subject.id}:adopt`, {
-    authenticated: true,
+    token: 'owner',
     key: key(),
     body: { context: contextId, property: 'schema:url', mode: 'inherit', selection: [], expected_head: null },
   });
@@ -250,7 +191,7 @@ test('a Context created from settings suppresses its default properties until it
   expect((await listed(subject.id, 'schema:url', contextId)).candidates[0].rank).toBe('normal');
 
   const proposed = await call('POST', `/v1/subjects/${subject.id}/candidates`, {
-    authenticated: true,
+    token: 'owner',
     key: key(),
     body: {
       statement: {
@@ -261,13 +202,13 @@ test('a Context created from settings suppresses its default properties until it
   });
   expect(proposed.response.status).toBe(201);
   const accepted = await call('POST', `/v1/subjects/${subject.id}/candidates/${proposed.body.candidate}:accept`, {
-    authenticated: true,
+    token: 'owner',
     key: key(),
     body: { context: contextId, expected_head: null },
   });
   expect(accepted.response.status).toBe(200);
   const replaced = await call('POST', `/v1/subjects/${subject.id}:adopt`, {
-    authenticated: true,
+    token: 'owner',
     key: key(),
     body: {
       context: contextId,

@@ -1,5 +1,6 @@
 import type { Instance, VisualNovelSettings, VisualNovelSettingsPatch } from '@rezics/launcher-contract';
 import { expect, test } from 'bun:test';
+import { hostCli, hostScript, startCommand } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createLauncherHost } from './host';
@@ -10,26 +11,20 @@ test('an agent can revise 100 imported visual novels and repair a moved game wit
   const root = await mkdtemp(join(temporary, 'automation-vn-settings-'));
   const dataDir = join(root, 'profile');
   const request = join(root, 'Visual novel request.json');
-  const script = resolve(import.meta.dir, '../../scripts/host.ts');
   const changes: string[] = [];
   let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
 
-  async function cli(command: string, input?: object | string, partial = false, pipe = false) {
-    const argument = pipe ? '-' : typeof input === 'string' ? input : request;
-    if (!pipe && typeof input === 'object') await writeFile(request, JSON.stringify(input));
-    const child = Bun.spawn([process.execPath, script, '--data-dir', dataDir, command, ...(input ? [argument] : [])], {
-      cwd: root,
-      stdin: pipe ? Buffer.from('\ufeff' + JSON.stringify(input)) : 'ignore',
-      stdout: 'pipe',
-      stderr: 'pipe',
-      signal: AbortSignal.timeout(10_000),
-    });
-    const [code, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    expect(code, stderr).toBe(partial ? 2 : 0);
+  const { cli } = hostCli(dataDir, { request, cwd: root });
+
+  async function pipeJson(command: string, input: object) {
+    const { code, stdout, stderr } = await startCommand(
+      [process.execPath, hostScript, '--data-dir', dataDir, command, '-'],
+      {
+        cwd: root,
+        stdin: Buffer.from('\ufeff' + JSON.stringify(input)),
+      },
+    ).done;
+    expect(code, stderr).toBe(0);
     return JSON.parse(stdout);
   }
 
@@ -54,28 +49,28 @@ test('an agent can revise 100 imported visual novels and repair a moved game wit
     await mkdir(join(old, 'saves'));
     await writeFile(join(old, 'saves', 'slot.save'), 'original progress');
     const first = { ...imports[0]!, saveDirectory: 'Games/Game 0/saves' };
-    const inspected = await cli('inspect-vn', imports, false, true);
+    const inspected = await pipeJson('inspect-vn', imports);
     expect(inspected).toHaveLength(100);
     expect(inspected[0]).toMatchObject({ metadata: { engine: 'renpy', title: 'Original 0' } });
     expect(inspected.at(-1)).toMatchObject({ metadata: { engine: 'renpy', title: 'Original 99' } });
     const imported: { status: string; instance: Instance }[] = await cli('import-vn', [first, ...imports.slice(1)]);
     expect(imported.filter(({ status }) => status === 'imported')).toHaveLength(100);
     const instances = imported.map(({ instance }) => ({ instanceId: instance.id }));
-    const backups = await cli('read-automatic-backups', [...instances, { instanceId: 'missing' }], true);
+    const backups = await cli('read-automatic-backups', [...instances, { instanceId: 'missing' }], 2);
     expect(backups.slice(0, 100)).toEqual(
       instances.map((instance, index) => ({ index, ...instance, status: 'ready', backup: { state: 'idle' } })),
     );
     expect(backups.at(-1)).toMatchObject({ index: 100, instanceId: 'missing', status: 'error' });
     const original = instances[0]!;
     const subjectId = '018943aa-abcd-4abc-9abc-0123456789ab';
-    expect(await cli('link-vn', [{ ...original, expectedSubjectId: null, subjectId }], false, true)).toMatchObject([
+    expect(await pipeJson('link-vn', [{ ...original, expectedSubjectId: null, subjectId }])).toMatchObject([
       { status: 'changed' },
     ]);
     const snapshot = await cli('create-backup', { ...original, label: 'Before the move' });
     const read: { status: string; settings: VisualNovelSettings }[] = await cli(
       'read-vn-settings',
       [...instances, { instanceId: 'missing' }],
-      true,
+      2,
     );
     expect(read.filter(({ status }) => status === 'ready')).toHaveLength(100);
     expect(read.at(-1)).toMatchObject({ status: 'error', instanceId: 'missing' });
@@ -100,7 +95,7 @@ test('an agent can revise 100 imported visual novels and repair a moved game wit
       },
     };
     const invalid = { ...edits[2]!, patch: { subjectId: null } };
-    const changed = await cli('edit-vn', [edits[0], edits[1], invalid, ...edits.slice(3)], true);
+    const changed = await cli('edit-vn', [edits[0], edits[1], invalid, ...edits.slice(3)], 2);
     expect(changed.filter(({ status }: { status: string }) => status === 'changed')).toHaveLength(98);
     expect(changed[1]).toMatchObject({ status: 'conflict', instance: { name: 'Changed on desktop' } });
     expect(changed[2]).toMatchObject({ status: 'error', message: 'Use link-vn to change REZICS associations.' });
@@ -137,7 +132,7 @@ test('an agent can revise 100 imported visual novels and repair a moved game wit
     const backupHistory = await cli('list-backups', original.instanceId);
 
     const requestRows = [...instances, { instanceId: 'missing' }];
-    const archived = await cli('archive-local-games', requestRows, true);
+    const archived = await cli('archive-local-games', requestRows, 2);
     expect(archived.filter(({ status }: { status: string }) => status === 'archived')).toHaveLength(100);
     expect(archived.at(-1)).toMatchObject({ status: 'error', instanceId: 'missing' });
     expect(await cli('archive-local-games', [original])).toMatchObject([{ status: 'unchanged' }]);
@@ -163,7 +158,7 @@ test('an agent can revise 100 imported visual novels and repair a moved game wit
     ).rejects.toThrow('This installation is archived.');
     expect(await readFile(slot, 'utf8')).toBe('original progress');
     expect(await readFile(join(moved, 'story.exe'), 'utf8')).toBe('fixture');
-    const restored = await cli('restore-archived-local-games', requestRows, true);
+    const restored = await cli('restore-archived-local-games', requestRows, 2);
     expect(restored.filter(({ status }: { status: string }) => status === 'restored')).toHaveLength(100);
     expect(await cli('restore-archived-local-games', [original])).toMatchObject([{ status: 'unchanged' }]);
     expect(await cli('list-archived-local-games')).toEqual([]);

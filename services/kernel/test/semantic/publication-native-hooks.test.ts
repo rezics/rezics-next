@@ -1,8 +1,6 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from '../../src/semantic/account-agents.ts';
@@ -20,11 +18,9 @@ import { contextTarget, createContext, globalContextAnchor } from '../../src/sem
 import readCreatedContext from '../../src/semantic/http/contexts-read-creation.sql';
 import { capture, costOf, openGrowthDatabase, seed } from '../support/growth.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const url = process.env.DATABASE_URL;
-if (!url) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(url);
-const admin = new pg.Pool({ connectionString: url, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 let time = new Date();
 const clock = () => time;
 const tick = () => (time = new Date(time.getTime() + 1000)).toISOString();
@@ -72,10 +68,6 @@ beforeAll(async () => {
     'moderation:takedown',
   ])
     await real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', action);
-});
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
 });
 async function post(path: string, body: unknown, status = 200, key = randomUUID()) {
   const send = () =>

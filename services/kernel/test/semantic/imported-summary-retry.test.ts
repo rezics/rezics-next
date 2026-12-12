@@ -1,78 +1,23 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { BatchCommand, Rights, Source } from '@rezics/definitions/bulk';
 import { fromPlainText, serializeDocument } from '@rezics/document';
-import type { Pool, PoolClient } from 'pg';
-import pg from 'pg';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { createRealAccess } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
+import { failOneSerializableCommit } from './support/serializable-commit.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const routeKey = new Uint8Array(32).fill(4);
 const tokens: KeyRing = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(3)]]) };
 const ACTIONS = ['subject:create', 'subject:read', 'subject:batch_write', 'statement:propose'];
 const accounts = { importer: newId(0x5100) };
 const realAccess = await createRealAccess(admin, accounts, ACTIONS);
-
-function failOneSerializableCommit(target: Pool) {
-  let armed = false;
-  let failures = 0;
-  const wrapped = new Proxy(target, {
-    get(poolTarget, property) {
-      if (property === 'connect')
-        return async () => {
-          const client = await poolTarget.connect();
-          let serializable = false;
-          return new Proxy(client, {
-            get(clientTarget, clientProperty) {
-              if (clientProperty === 'query') {
-                const query = clientTarget.query.bind(clientTarget);
-                return (...args: unknown[]) => {
-                  const statement =
-                    typeof args[0] === 'string'
-                      ? args[0]
-                      : typeof args[0] === 'object' && args[0] !== null && 'text' in args[0]
-                        ? String(args[0].text)
-                        : '';
-                  if (/^BEGIN ISOLATION LEVEL SERIALIZABLE$/i.test(statement.trim())) serializable = true;
-                  if (armed && serializable && statement.trim().toUpperCase() === 'COMMIT') {
-                    armed = false;
-                    failures++;
-                    return query('ROLLBACK').then(() => {
-                      throw Object.assign(new Error('Injected serialization failure'), { code: '40001' });
-                    });
-                  }
-                  return query(...(args as Parameters<PoolClient['query']>));
-                };
-              }
-              const value = Reflect.get(clientTarget, clientProperty, clientTarget);
-              return typeof value === 'function' ? value.bind(clientTarget) : value;
-            },
-          });
-        };
-      const value = Reflect.get(poolTarget, property, poolTarget);
-      return typeof value === 'function' ? value.bind(poolTarget) : value;
-    },
-  }) as Pool;
-  return {
-    pool: wrapped,
-    arm() {
-      armed = true;
-    },
-    failures() {
-      return failures;
-    },
-  };
-}
 
 const commitFailure = failOneSerializableCommit(pool);
 const kernel = createKernel({
@@ -86,11 +31,6 @@ const kernel = createKernel({
 beforeAll(async () => {
   expect(await bootstrapRelease(pool, bundledRelease)).toBe(bundledDigest);
   for (const action of ACTIONS) await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'importer', action);
-});
-
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
 });
 
 async function batch(commands: unknown[]) {

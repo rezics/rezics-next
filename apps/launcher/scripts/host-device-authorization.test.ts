@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { hostScript, startCommand } from './host-fixture';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
@@ -6,7 +7,6 @@ test('reads the Library through the headless Launcher and revokes on explicit re
   const scratch = resolve(import.meta.dir, '../.temp');
   await mkdir(scratch, { recursive: true });
   const directory = await mkdtemp(join(scratch, 'device-authorization-'));
-  const script = resolve(import.meta.dir, 'host.ts');
   const query = join(directory, 'query.json');
   const privateCode = 'launcher_private_device_code_example';
   const token = 'signed.fixture.bearer';
@@ -47,25 +47,25 @@ test('reads the Library through the headless Launcher and revokes on explicit re
   });
   try {
     await writeFile(query, JSON.stringify({ kind: 'video-games' }));
-    const child = Bun.spawn(
-      [process.execPath, script, '--data-dir', join(directory, 'profile'), 'read-library-device', query, '--revoke'],
+    const { code, stdout, stderr } = await startCommand(
+      [
+        process.execPath,
+        hostScript,
+        '--data-dir',
+        join(directory, 'profile'),
+        'read-library-device',
+        query,
+        '--revoke',
+      ],
       {
         env: {
           ...process.env,
           REZICS_AUTH_URL: fixture.url.origin,
           REZICS_CATALOG_URL: fixture.url.origin,
         },
-        stdin: 'ignore',
-        stdout: 'pipe',
-        stderr: 'pipe',
-        signal: AbortSignal.timeout(8_000),
+        timeout: 8_000,
       },
-    );
-    const [code, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
+    ).done;
     expect(code, stderr).toBe(0);
     expect(JSON.parse(stdout)).toEqual({ status: 'ready', entries: [], next: null });
     expect(stderr).toContain(`${fixture.url.origin}/device`);

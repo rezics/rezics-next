@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { checkBatchWrite } from '@rezics/definitions/bulk';
-import { ConversionError } from '../src/index.ts';
+import { expectErrorAt } from './conversion-error.ts';
 import { converter_revision, convertCrossMediaEntity, vndbReleaseNameLimits } from '../src/cross-media-entities.ts';
 
 const subjectId = '00000000-0000-4000-8000-000000000004';
@@ -21,16 +21,6 @@ function record(titles: Record<string, unknown>[], extra: Record<string, unknown
     record_revision: null,
     record: { id: 'r1', minage: 0, ...extra, releases_titles: titles },
   };
-}
-
-function expectInvalid(input: ReturnType<typeof record>, pointer: string) {
-  try {
-    convertCrossMediaEntity(input);
-    throw new Error('Expected conversion to reject the input');
-  } catch (error) {
-    expect(error).toBeInstanceOf(ConversionError);
-    expect((error as ConversionError).pointer).toBe(pointer);
-  }
 }
 
 function names(output: ReturnType<typeof convertCrossMediaEntity>, property: string) {
@@ -126,13 +116,25 @@ test('invalid language, malformed rows and bound edges stay at addressable paths
   expect(skipped.diagnostics).toEqual([{ pointer: '/releases_titles/0/lang', code: 'unadmitted_language' }]);
   if (skipped.proposals[0]?.op !== 'create') throw new Error('Expected bootstrap');
   expect(skipped.proposals[0].subject.labels).toEqual({ en: 'Harbor' });
-  expectInvalid(record([title('en', 'Harbor', null, false, 'r9')]), '/releases_titles/0/id');
-  expectInvalid(record([title('en', 'Harbor'), title('en', 'Harbor')]), '/releases_titles/1');
-  expectInvalid(
-    record(Array.from({ length: vndbReleaseNameLimits.maxTitles + 1 }, (_, i) => title('en', `T${i}`))),
+  expectErrorAt(
+    () => convertCrossMediaEntity(record([title('en', 'Harbor', null, false, 'r9')])),
+    '/releases_titles/0/id',
+  );
+  expectErrorAt(
+    () => convertCrossMediaEntity(record([title('en', 'Harbor'), title('en', 'Harbor')])),
+    '/releases_titles/1',
+  );
+  expectErrorAt(
+    () =>
+      convertCrossMediaEntity(
+        record(Array.from({ length: vndbReleaseNameLimits.maxTitles + 1 }, (_, i) => title('en', `T${i}`))),
+      ),
     '/releases_titles',
   );
-  expectInvalid(record([{ id: 'r1', lang: 'en', mtl: 'yes', title: 'Harbor', latin: null }]), '/releases_titles/0/mtl');
-  expectInvalid(record([title('en', '')]), '/releases_titles/0/title');
+  expectErrorAt(
+    () => convertCrossMediaEntity(record([{ id: 'r1', lang: 'en', mtl: 'yes', title: 'Harbor', latin: null }])),
+    '/releases_titles/0/mtl',
+  );
+  expectErrorAt(() => convertCrossMediaEntity(record([title('en', '')])), '/releases_titles/0/title');
   expect(vndbReleaseNameLimits.maxCommands).toBe(164);
 });

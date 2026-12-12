@@ -1,8 +1,6 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { authoritativeTimeValue } from '../../src/command/command.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
@@ -14,6 +12,7 @@ import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
 import { checkGrowth, openGrowthDatabase, seed, type Population, type Row } from '../support/growth.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
 // Shared interface declarations only: importing these types never registers this test elsewhere.
 export type SubjectKey = { route: number; id: string };
@@ -40,10 +39,7 @@ export type PublicationRunner = {
   step(options: { limit: number }): Promise<{ processed: number; next: string | null; done: boolean }>;
 };
 
-const url = process.env.DATABASE_URL;
-if (!url) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(url);
-const admin = new pg.Pool({ connectionString: url, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const origin = Date.now();
 let now = new Date(origin);
 let liveTime = '';
@@ -94,10 +90,6 @@ beforeAll(async () => {
   ]);
   for (const action of actions) await real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', action);
 }, 60_000);
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
 
 async function post(path: string, body: unknown, status = 200, key = randomUUID()) {
   const send = () =>

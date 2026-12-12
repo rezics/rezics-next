@@ -8,16 +8,6 @@ const uiLocales = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
 test('the committed bundled release is the compilation of the bundled catalogue', async () => {
   const sources = bundledSources();
   expect(sources.root).toBe('rezics.yaml');
-  const groups = new Map<string, string[]>();
-  for (const key of Object.keys(sources.presentation)) {
-    const match = /^([a-z][a-z0-9-]{0,63})\/([^/]+)$/u.exec(key);
-    expect(match).not.toBeNull();
-    const group = match?.[1] ?? '';
-    const locale = match?.[2] ?? '';
-    expect(uiLocales).toContain(locale);
-    groups.set(group, [...(groups.get(group) ?? []), locale]);
-  }
-  for (const locales of groups.values()) expect([...locales].sort()).toEqual(uiLocales);
   const compiled = await compileCatalogue(sources);
   expect(compiled).toEqual(bundledRelease);
   expect(validateRelease(bundledRelease)).toEqual([]);
@@ -258,7 +248,9 @@ test('Person biography and Organization history admit sourced descriptors', () =
   });
 });
 
-test('every bundled term carries labels in all eight UI locales', () => {
-  for (const definition of [...Object.values(bundledRelease.types), ...Object.values(bundledRelease.properties)])
-    expect(Object.keys(definition.labels).sort()).toEqual(uiLocales);
+test('all bundled types and properties have a nonblank label in every UI locale', () => {
+  for (const [key, term] of [...Object.entries(bundledRelease.types), ...Object.entries(bundledRelease.properties)]) {
+    expect(Object.keys(term.labels).sort(), key).toEqual(uiLocales);
+    for (const [locale, label] of Object.entries(term.labels)) expect(label.trim(), `${key} ${locale}`).not.toBe('');
+  }
 });

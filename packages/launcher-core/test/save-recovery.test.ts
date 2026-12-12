@@ -1,22 +1,17 @@
 import { afterEach, expect, spyOn, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { fixtureDirectories } from './fixtures/directories.ts';
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { Saves } from '../src/saves.ts';
 import * as storage from '../src/storage.ts';
 import { restoreDirectory, restoreStage, type SaveRestoreJournal } from '../src/save-restore-journal.ts';
 
-const scratch = fileURLToPath(new URL('../../../.temp/', import.meta.url));
-const folders: string[] = [];
-afterEach(async () => {
-  for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true });
-});
+const directories = fixtureDirectories('save-recovery-');
+afterEach(directories.cleanup);
 
 async function fixture(missing = false) {
-  await mkdir(scratch, { recursive: true });
-  const folder = await mkdtemp(join(scratch, 'save-recovery-'));
-  folders.push(folder);
+  const folder = await directories.create();
   const instance = join(folder, 'instance');
   const roots = ['game', 'renpy'].map((id) => ({ id, path: join(folder, id) }));
   const saves = new Saves(instance, async () => roots, 'visual-novel');

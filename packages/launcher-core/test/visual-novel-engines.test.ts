@@ -1,21 +1,19 @@
 import { afterEach, expect, test } from 'bun:test';
+import { fixtureDirectories } from './fixtures/directories.ts';
 import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { ZipFile } from 'yazl';
-import { link, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, readdir, rename, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { Instances } from '../src/instances.ts';
 import { metadataByteLimit } from '../src/visual-novel-metadata.ts';
 
-const fixtures: string[] = [];
+const directories = fixtureDirectories('engine-');
+afterEach(directories.cleanup);
 const onWindows = process.platform === 'win32';
 
 async function fixture(runtime = 'Story.exe') {
-  const scratch = fileURLToPath(new URL('../../../.temp/', import.meta.url));
-  await mkdir(scratch, { recursive: true });
-  const root = await mkdtemp(join(scratch, 'engine-'));
-  fixtures.push(root);
+  const root = await directories.create();
   const game = join(root, 'story');
   await mkdir(game);
   const executable = join(game, runtime);
@@ -25,10 +23,6 @@ async function fixture(runtime = 'Story.exe') {
   const discover = () => instances.discoverVisualNovels(game);
   return { root, game, executable, instances, inspect, discover };
 }
-
-afterEach(async () => {
-  await Promise.all(fixtures.splice(0).map((path) => rm(path, { force: true, recursive: true })));
-});
 
 const config = [
   ';global.config_version = "6.00";',
