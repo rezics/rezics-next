@@ -108,6 +108,17 @@ def envelope(args, marks, malformed):
     receipts = [obj(e.get('receipt')) for e in entries if 'receipt' in e]
     rec = receipts[0] if receipts else {}
     res = obj(rec.get('resources'))
+    # Preserve the original receipt. If its sample field was null, accept only
+    # the separately recovered and operator-validated receipt for this physical job.
+    recovered = None
+    if args.resources_sha256:
+        path = root / 'recovered-resources.json'
+        recovered = digest(path)
+        if rec.get('resources', False) is not None or recovered != args.resources_sha256:
+            raise ValueError('Recovery requires a pinned resource file and an empty original field')
+        res = obj(json.loads(path.read_bytes()))
+        if res.get('schema') != 1 or not res.get('supervisor') or not res.get('boot'):
+            raise ValueError('Missing physical resource identity')
     valid = bool(not bad and len(receipts) == 1 and
                  (not args.receipt_sha256 or args.receipt_sha256 == receipt_hash) and
                  all(r.get('nonce') == 'unified-' + root.name for r in entries) and
@@ -127,6 +138,7 @@ def envelope(args, marks, malformed):
                all(map(number, stamps)) and stamps == sorted(stamps))
     return dict(pinned=int(pinned), receipt_bound=int(valid), ordered=int(ordered),
                 source_sha256=source_hash, receipt_sha256=receipt_hash, exit_code=n(rec.get('exitCode')),
+                **({'resource_sha256': recovered} if recovered else {}),
                 wall_ms=wall, samples=len(requests), missing_usage=len(requests)-len(sampled),
                 sampled_ms=times[-1]-times[0] if deltas else None,
                 sampled_cpu_us=uses[-1]-uses[0] if deltas else None, peak_bytes=peak,
@@ -271,6 +283,7 @@ def main():
     parser.add_argument('--out',type=Path,required=True)
     parser.add_argument('--receipt-sha256')
     parser.add_argument('--change-sha256')
+    parser.add_argument('--resources-sha256', help='Optional verified recovery for the original host and run')
     args = parser.parse_args()
     args.out.mkdir(parents=True,exist_ok=False)
     artifacts = args.root / 'artifacts'

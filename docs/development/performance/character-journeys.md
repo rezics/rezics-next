@@ -563,6 +563,39 @@ with `--out` and a new directory. The reader checks the source, selection, four
 ordered seals, worker closure, predeclared offers, subrequests and wire observations.
 It writes the visit and child ledgers as well as the smaller comparison tables.
 
+### Independent two-order confirmation on A
+
+A `mxkx5tvs-4a5f9e05` used the same parent with four isolated [Character
+clones](models/private/mxkx5tvs/w1/runs.csv) before the separate forum,
+release and retirement work. All 720 originals completed correctly including
+48 after withdrawal with projection stopped. The 168 grouped ordinary Overviews
+all used the intended proof. No advisory or supplied position changed.
+The [comparison by order](models/private/mxkx5tvs/w1/pairs.csv) keeps each
+guest, member and outsider with the original language.
+
+| Ordinary visits | Calls saved, predicted / observed | Timely at 100 ms | p50 / p95 / p99 ms |
+| --- | ---: | ---: | --- |
+| Control first, 84 Overviews | 4,029 / 4,023 | 8 → 13 | 142 / 341 / 421 → 127 / 253 / 340 |
+| Grouped first, 84 Overviews | 4,029 / 4,037 | 14 → 14 | 135 / 302 / 427 → 126 / 248 / 394 |
+| Both orders, 168 Overviews | 8,058 / 8,060 | 22 → 27 | 140 / 311 / 421 → 126 / 251 / 340 |
+| Direct comparison, 168 | 0 / 0 | 147 → 145 | 36 / 132 / 209 → 36 / 130 / 177 |
+
+The model with fixed previous inputs predicted 7,962. Repricing with only
+the new control's peer work gives 8,058. The actual saving was 18.02% of
+44,733. This supports keeping the exact empty-group proof. Both A tails
+improved, though only 16.1% met the target. C's original rates cannot stand
+in for A. Separate current page setup from first-level children next.
+
+The [full command](models/private/mxkx5tvs/w1/command.csv) took 1,191.49 s,
+1,967.11 sampled CPU s and 6.09 GiB peak across all twelve native files.
+These are shared costs. The wider run including preparation took 1,644.04 s
+and 2,019.06 CPU s. Its successful return left the original sample field
+empty. The same physical run on the same boot supplied the durable resource
+file. The native receipt parser accepted its identity and 332 samples, of
+which 239 belong to the command. Preserve both hashes. The optional
+`--resources-sha256` input to the reducer binds the recovered resource file
+without changing the original receipt.
+
 ## What does an approved correction cost?
 
 The [editor race](../../../services/kernel/test/community/character-edit-race-http.test.ts) offers
