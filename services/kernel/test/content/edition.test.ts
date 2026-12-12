@@ -34,10 +34,10 @@ test('native immutable authored edition binds exact source revision creator sale
   expect((await wire(f.token, `${base}/revision`)).status).toBe(404);
   expect(
     await readContentEditionSaleAuthority(
-      { clock: () => new Date(), pool: f.native.database.pool, access: f.native.access },
+      { clock: () => new Date(), pool: f.native.database.pool, access: f.native.access, readConsent: f.readConsent },
       id,
       {
-        actor: f.buyer.actor,
+        actor: await f.currentActor(f.buyer),
         deadline: Date.now() + 10000,
       },
     ),
@@ -56,10 +56,10 @@ test('native immutable authored edition binds exact source revision creator sale
   expect(await value(wire(f.token, `${base}:publish`, 'POST', {}, '1', key), 200)).toEqual(published);
   await seedGovernanceAuthority(f.native.database.pool, f.route, id, f.buyer.actor.accountId, ['edition:read']);
   const sale = await readContentEditionSaleAuthority(
-    { clock: () => new Date(), pool: f.native.database.pool, access: f.native.access },
+    { clock: () => new Date(), pool: f.native.database.pool, access: f.native.access, readConsent: f.readConsent },
     id,
     {
-      actor: f.buyer.actor,
+      actor: await f.currentActor(f.buyer),
       deadline: Date.now() + 10000,
     },
   );
@@ -108,7 +108,7 @@ test('native immutable authored edition binds exact source revision creator sale
       { body: fromPlainText('New head does not retarget an edition') },
       f.post.revisionId,
     ),
-    201,
+    200,
   );
   expect(await value(wire(f.buyer.bearer, `${base}/revision`), 200)).toEqual(delivered);
   await seedResourceDenial(f.native.database.pool, f.route, f.thread.id, f.buyer.actor.accountId, ['thread:read']);
@@ -126,7 +126,7 @@ test('a buyer benefit cannot disclose a hard restricted exact Post revision thro
   const restrictedBody = fromPlainText('Exact bytes that the buyer later cannot read');
   const revised = await value<{ post: { revisionId: string } }>(
     wire(f.token, `/v1/posts/${f.post.id}/revisions`, 'POST', { body: restrictedBody }, f.post.revisionId),
-    201,
+    200,
   );
   const edition = await value<{ editionId: string }>(
     wire(f.token, '/v1/contentEditions', 'POST', {
@@ -236,7 +236,7 @@ test('edition target requires an existing readable association in the selected o
       },
       f.post.revisionId,
     ),
-    201,
+    200,
   );
   expect(
     (await wire(f.token, '/v1/contentEditions', 'POST', { ...input, targetSubjectId: f.unassociatedSubjectId })).status,
@@ -262,9 +262,9 @@ test('edition target requires an existing readable association in the selected o
   ).toBe(404);
   expect(
     await readContentEditionSaleAuthority(
-      { clock: () => new Date(), pool: f.native.database.pool, access: f.native.access },
+      { clock: () => new Date(), pool: f.native.database.pool, access: f.native.access, readConsent: f.readConsent },
       f.draft.editionId,
-      { actor: f.author.actor, deadline: Date.now() + 10000 },
+      { actor: await f.currentActor(f.author), deadline: Date.now() + 10000 },
     ),
   ).toBeNull();
 });
@@ -337,7 +337,7 @@ test('default exact identity pins the old immutable revision, digest and associa
       },
       f.post.revisionId,
     ),
-    201,
+    200,
   );
   const pinned = await value<ExactIdentityResponse>(wire(f.token, path), 200);
   expect(pinned.editionIdentity).toEqual(original.editionIdentity);
@@ -467,7 +467,7 @@ test('default exact identity distinguishes an unlabelled subject and a deleted s
       { body: f.body, subjectIds: [subject] },
       f.post.revisionId,
     ),
-    201,
+    200,
   );
   const path = `/v1/posts/${f.post.id}/revisions/${revised.post.revisionId}?editionIdentity=true`;
   expect((await value<ExactIdentityResponse>(wire(f.token, path), 200)).editionIdentity.subjects).toEqual([

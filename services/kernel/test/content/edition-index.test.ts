@@ -134,7 +134,7 @@ test('Native creator edition inventory for returning to genuine draft and publis
   };
   const raced = await readCreatorEditions(
     { clock: () => new Date(), pool: f.native.database.pool, access },
-    f.author.actor,
+    await f.currentActor(f.author),
     { accountId },
     { deadline: Date.now() + 10000 },
   );
@@ -156,7 +156,7 @@ test('creator inventory preserves current source denial and retryable partition 
   await expect(
     readCreatorEditions(
       { clock: () => new Date(), pool: f.native.database.pool, access: f.native.access },
-      f.author.actor,
+      await f.currentActor(f.author),
       { accountId },
       { deadline: Date.now() + 10000 },
     ),

@@ -29,7 +29,6 @@ test('mounted public author pages retain exact review citations and anonymous im
         body: fromPlainText('Attempted target replacement'),
         licence: 'CC0-1.0',
         subjectIds: [replacementTarget],
-        boardId: f.boardId,
         voteCitation: review.citation,
       },
     });
@@ -143,7 +142,12 @@ test('a source replacement during the final Accounts observation is retryable on
     const review = await createContextReview(f, f.subjectId, 'Replacement review');
     gate = observer.hold({ statement: views.sql, occurrence: 2 }, 'after');
     const pending = f.call('GET', path);
-    await gate.entered;
+    await Promise.race([
+      gate.entered,
+      pending.then(({ response }) => {
+        throw new Error(`Author page returned ${response.status} before the final Accounts read`);
+      }),
+    ]);
     await f.admin.query('UPDATE content.thread SET title=$3 WHERE route=$1 AND thread_id=$2', [
       routeOf(review.threadId),
       review.threadId,
@@ -181,7 +185,12 @@ test('a moved source withholds the selected page and permits the same request af
     sourcePartition = partitionOf(routeOf(review.threadId)!);
     gate = observer.hold({ statement: views.sql, occurrence: 2 }, 'after');
     const pending = f.call('GET', path);
-    await gate.entered;
+    await Promise.race([
+      gate.entered,
+      pending.then(({ response }) => {
+        throw new Error(`Author page returned ${response.status} before the final Accounts read`);
+      }),
+    ]);
     previous = (
       await f.admin.query<{ write_state: string; moved_to: string | null }>(
         'SELECT write_state,moved_to FROM core.partition WHERE partition_no=$1',

@@ -3,8 +3,7 @@ import { fromPlainText } from '@rezics/document';
 import type { Pool } from 'pg';
 import { createAuthorItemEffect } from '../../src/content/author-item-index.ts';
 import { repairOwnDraftPage } from '../../src/content/own-drafts-index.ts';
-import { readBatch } from '../../src/events/log.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { deliverAuthorItems } from './support/deliver-author-items.ts';
 import { postPublicationFixture } from './support/post-publication-fixture.ts';
 import { createReviewLifecycleFixture } from './review-native-lifecycle-fixture.ts';
 import * as reads from '../../src/content/reads.ts';
@@ -19,25 +18,8 @@ afterAll(async () => {
   await f?.close();
 });
 
-// The same registered effect consumes real committed envelopes after releasing
-// the source log checkout, as in production. No locator is fixture-seeded.
-async function deliver(id: string, pool: Pool = f.pool) {
-  const events: Parameters<ReturnType<typeof createAuthorItemEffect>['run']>[0][] = [];
-  const effect = createAuthorItemEffect(pool);
-  for (;;) {
-    const page = await readBatch(pool, {
-      partition: partitionOf(routeOf(id)!),
-      consumer: `drafts_${id.replaceAll('-', '')}`,
-      apply: async (envelopes) => {
-        for (const envelope of envelopes)
-          events.push(...envelope.events.filter((event) => effect.types.includes(event.type)));
-      },
-    });
-    if (page.status !== 'read') throw new Error('Native draft source log is unavailable');
-    if (page.envelopes < 64) break;
-  }
-  for (const event of events) await effect.run(event);
-  return events;
+function deliver(id: string, pool: Pool = f.pool) {
+  return deliverAuthorItems(id, pool);
 }
 
 const home = () => `/v1/accounts/${f.author.actor.accountId}/drafts`;
