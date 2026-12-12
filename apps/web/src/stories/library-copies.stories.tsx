@@ -75,7 +75,19 @@ export const ManyCopies: Story = {
     if (!image?.getAttribute('src')?.includes(`/media/${coverMedia}/`)) {
       throw new globalThis.Error('The recorded Kokoro copy cover did not render from its /media/ fixture.');
     }
-    await userEvent.hover(kokoro);
+    const compare = within(kokoro).getByRole('button', { pressed: false });
+    await userEvent.click(compare);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_copy_compare_open() }));
+    const review = canvas.getByRole('region', { name: m.library_copy_compare_heading() });
+    const edition = within(review).getByRole('heading', { level: 3 });
+    await expect(within(edition).getByRole('link')).toHaveAttribute(
+      'href',
+      expect.stringContaining(recordedCopy.subject.id),
+    );
+    await expect(within(review).getByText(recordedCopy.note)).toBeVisible();
+    await userEvent.click(within(review).getByRole('button', { name: m.library_copy_compare_close() }));
+    await expect(compare).toHaveFocus();
+    await userEvent.click(compare);
   },
 };
 export const None: Story = {
@@ -207,7 +219,7 @@ export const UnsupportedProfile: Story = {
   async play(context) {
     await ready(context);
     const canvas = within(context.canvasElement);
-    await canvas.findByRole('status', { name: m.library_copy_unsupported() });
+    await expect(await canvas.findByText(m.library_copy_unsupported())).toHaveAttribute('role', 'status');
     expect(canvas.queryByRole('button', { name: m.library_copy_add() })).not.toBeInTheDocument();
   },
 };

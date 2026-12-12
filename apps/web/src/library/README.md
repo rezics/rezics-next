@@ -288,6 +288,13 @@ unavailable reader and recovery without score preparation or vote reads; chronol
 
 # Copy reading context
 
+## Comparing copies
+
+The edition title links to the Subject. Compare values across the selected holdings in page order. Skip an
+optional field when all selected copies lack it. When only some lack a value, keep the field for each holding
+and mark missing values explicitly. A recorded unknown, a clear and an unavailable condition stay distinct.
+The comparison keeps exact identifiers and revision numbers in a disclosure.
+
 ## Copy editor
 
 The production inventory editor uses the public `ResponsiveDialog` for both the phone drawer and desktop dialog.

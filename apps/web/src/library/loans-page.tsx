@@ -110,6 +110,7 @@ export function LoansPage({
     selected.trigger.focus();
   };
   const lockChanged = useCallback((value: boolean) => setLocked(value), []);
+  const emptyList = !page.items.length && !address.direction && !address.dueThrough && !address.cursor && !page.next;
   const empty =
     page.inventoryState === 'forbidden'
       ? m.library_loans_forbidden()
@@ -178,7 +179,7 @@ export function LoansPage({
             {m.library_loans_filter_history()}
           </Link>
         </nav>
-        {page.inventoryState !== 'forbidden' ? (
+        {page.inventoryState !== 'forbidden' && !emptyList ? (
           <LoanFilterForm
             key={JSON.stringify(firstSearch)}
             address={address}
@@ -193,7 +194,7 @@ export function LoansPage({
       >
         {address.filter === 'history' ? m.library_loans_filter_history() : m.library_loans_open()}
       </h2>
-      {canCreate && !page.items.length ? (
+      {canCreate && emptyList ? (
         <p className="text-sm text-muted-foreground">{m.library_loans_select_copy()}</p>
       ) : null}
       {empty ? (

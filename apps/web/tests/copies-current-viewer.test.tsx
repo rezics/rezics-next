@@ -1332,7 +1332,9 @@ test('The actual Copies route retires retained private rows and editor state on 
     await show({ state: 'signed-out', csrfToken: null });
     absent('B');
     expect(host.querySelector('[data-route-state="unavailable"]')).toBeNull();
-    expect(host.textContent).toContain(m.library_sign_in());
+    expect(host.querySelector('a[href^="/auth/sign-in"]')?.getAttribute('href')).toBe(
+      '/auth/sign-in?return_to=%2Fen%2Flibrary%2Fcopies',
+    );
     await show(viewer('B'), false);
     absent('B');
     await show(viewer('B'));

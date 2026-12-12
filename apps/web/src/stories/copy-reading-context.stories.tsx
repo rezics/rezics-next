@@ -105,8 +105,9 @@ export const NativeContextStates: Story = {
     await within(canvasElement).findByRole('heading', { level: 1, name: m.library_copy_heading() });
     const contexts = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="copy-reading-context"]')];
     expect(contexts).toHaveLength(7);
-    expect(contexts[0]?.textContent).toContain(m.library_copy_reading_context_available());
-    expect(contexts[1]?.textContent).toContain(m.library_copy_reading_context_available());
+    for (const context of contexts.slice(0, 2)) {
+      expect(context.querySelector('a')).toHaveTextContent('A shared creative work');
+    }
     expect(contexts[2]?.textContent).toContain(m.library_copy_reading_context_unsupported());
     expect(contexts[2]?.textContent).toContain('Publication date');
     expect(contexts[2]?.textContent).toContain('April 2022');
