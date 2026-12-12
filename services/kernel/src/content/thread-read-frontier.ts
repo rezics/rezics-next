@@ -5,7 +5,9 @@ import type { Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { lockErasureFence } from './erasure-fence.ts';
 import type { AnchoredPosition, ReadContext, RequestContext } from './model.ts';
-import { pagePostCandidates } from './post-pages.ts';
+import { readContentAnchors } from './partition-anchors.ts';
+import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
+import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import {
   encodeThreadPostsCursor,
   readThread,
@@ -17,6 +19,7 @@ import { requireCurrentWatchSession } from './watch-management.ts';
 import {
   declareWatchHistory,
   watchOwner,
+  watchReadOptions,
   watchAuthorization,
   watchReceipt,
   requireWatchOwner,
@@ -43,58 +46,155 @@ async function requireOpening(deps: WatchDependencies, threadId: string, context
   return thread.anchor;
 }
 
-// Only a disclosed mark or reply may leave the source home. The encrypted continuation
-// is the ordinary reading-page cursor after a sparse window, never a raw predecessor.
-async function locate(
-  deps: WatchDependencies,
-  threadId: string,
-  row: Row,
-  context: ReadContext,
-): Promise<{ value: Frontier; anchor: AnchoredPosition }> {
-  const restart: Frontier = { state: 'restart', version: row.version };
-  const selected = await snapshot(deps, threadId, context, async (client) => {
-    const target = await client.query<{ opening: string; at: string }>(
-      `SELECT t.first_post_id AS opening,
-              to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at
-         FROM content.thread t JOIN content.post p USING (route, thread_id)
-        WHERE t.route=$1 AND t.thread_id=$2 AND p.post_id=$3`,
-      [routeOf(threadId), threadId, row.post_id],
-    );
-    const point = target.rows[0];
-    if (!point) return null;
-    if (row.include_post) return { ids: [] as string[], nextKey: null };
-    const page = await pagePostCandidates(client, {
-      threadId,
-      after: { id: row.post_id, at: point.at },
-      limit: windowSize,
-    });
-    return { ids: page.candidates.map(({ id }) => id).filter((id) => id !== point.opening), nextKey: page.nextKey };
+export const FRONTIER_PAGE_SIZE = 4;
+type ReadingRow = Row & { thread_id: string };
+type Listed = {
+  threadId: string;
+  title: string | null;
+  kind: 'discussion' | 'review';
+  frontier: Exclude<Frontier, { state: 'none' }>;
+};
+
+type Candidate = { thread_id: string; opening: string; id: string; at: string };
+
+// One indexed seek per mark in one source snapshot. Keep PostgreSQL microseconds intact.
+// A mark set "from here" points to that post itself and requires no successor lookup.
+async function selectRanges(deps: WatchDependencies, rows: readonly ReadingRow[], deadline: number) {
+  const marks = rows.map((row) => {
+    const route = routeOf(row.thread_id);
+    if (route === null || routeOf(row.post_id) !== route) throw new ProblemError('dependency_unavailable');
+    return { route, thread_id: row.thread_id, post_id: row.post_id, include_post: row.include_post };
   });
-  if (!selected.value) return { value: restart, anchor: await requireOpening(deps, threadId, context) };
-  const { ids, nextKey } = selected.value;
-  const [current, ...candidates] = await readThreadPositionTargets(
+  return withBoundedReadOnlyTransaction(
+    deps.pool,
+    deadline,
+    async (client) => {
+      const homes = [...new Set(marks.map((row) => partitionOf(row.route)))];
+      const anchors = await readContentAnchors(client, homes);
+      const selected = await client.query<Candidate>(
+        `SELECT m.thread_id, t.first_post_id AS opening, reply.post_id AS id,
+                to_char(reply.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at
+           FROM jsonb_to_recordset($1::jsonb) AS m(route int, thread_id uuid, post_id uuid, include_post boolean)
+           JOIN content.thread t USING (route, thread_id)
+           JOIN content.post p ON (p.route,p.thread_id,p.post_id) = (m.route,m.thread_id,m.post_id)
+           CROSS JOIN LATERAL (
+             SELECT r.post_id, r.created_at FROM content.post r
+              WHERE r.route=m.route AND r.thread_id=m.thread_id AND NOT m.include_post
+                AND (r.created_at, r.post_id) > (p.created_at, p.post_id)
+              ORDER BY r.created_at, r.post_id LIMIT $2
+           ) reply
+          ORDER BY m.thread_id, reply.created_at, reply.post_id`,
+        [JSON.stringify(marks), windowSize + 1],
+      );
+      return rows.map((row, i) => {
+        const threadId = row.thread_id;
+        const partition = anchors.get(partitionOf(marks[i]!.route))!;
+        const keys = selected.rows.filter((item) => item.thread_id === threadId);
+        const nextKey = keys.length > windowSize ? keys[windowSize - 1]! : null;
+        const ids = keys.slice(0, windowSize).filter((item) => item.id !== item.opening).map((item) => item.id);
+        return { threadId, epoch: partition.epoch, ids, nextKey, row };
+      });
+    },
+    watchReadOptions,
+  );
+}
+
+// The account list and single-thread control share the same disclosure. The first reference
+// in each group is the marker. The position reader omits a group if the opening is lost.
+async function locate(deps: WatchDependencies, rows: readonly ReadingRow[], context: ReadContext) {
+  const items: Listed[] = [];
+  const anchors: AnchoredPosition[] = [];
+  if (!rows.length) return { items, anchors };
+  const ranges = await selectRanges(deps, rows, context.deadline);
+  const targets = await readThreadPositionTargets(
     deps,
-    [row.post_id, ...ids].map((postId) => ({ threadId, postId })),
+    ranges.flatMap(({ threadId, ids, row }) => [row.post_id, ...ids].map((postId) => ({ threadId, postId }))),
     context,
   );
-  if (!current) throw new ProblemError('not_found');
-  const { anchor, item } = current;
-  if (anchor.epoch !== selected.anchor.epoch) throw new ProblemError('partition_unavailable');
-  if (item.position.state !== 'saved' || item.position.postId !== row.post_id) return { value: restart, anchor };
-  const mark: Mark = { postId: row.post_id, edge: row.include_post ? 'from' : 'through' };
-  const first = row.include_post
-    ? item.position
-    : candidates.find((candidate) => candidate.item.position.state === 'saved')?.item.position;
-  let next: Next = { state: 'caught_up' };
-  if (first?.state === 'saved') {
-    next = { state: 'unread', postId: first.postId };
-  } else if (nextKey) {
-    next = {
-      state: 'more',
-      cursor: await encodeThreadPostsCursor(deps, threadPostsCursorBinding(threadId, context.actor), anchor.epoch, nextKey),
-    };
+  const groups = Map.groupBy(targets, (target) => target.item.threadId);
+  for (const { threadId, epoch, row, nextKey } of ranges) {
+    const [current, ...candidates] = groups.get(threadId) ?? [];
+    if (!current) continue;
+    const { anchor, item } = current;
+    if (anchor.epoch !== epoch) throw new ProblemError('partition_unavailable');
+    anchors.push(anchor);
+    const { title, kind } = item;
+    if (item.position.state !== 'saved' || item.position.postId !== row.post_id) {
+      items.push({ threadId, title, kind, frontier: { state: 'restart', version: row.version } });
+      continue;
+    }
+    const mark: Mark = { postId: row.post_id, edge: row.include_post ? 'from' : 'through' };
+    const first = row.include_post
+      ? item.position
+      : candidates.find((candidate) => candidate.item.position.state === 'saved')?.item.position;
+    let next: Next = { state: 'caught_up' };
+    if (first?.state === 'saved') {
+      next = { state: 'unread', postId: first.postId };
+    } else if (nextKey) {
+      next = {
+        state: 'more',
+        cursor: await encodeThreadPostsCursor(deps, threadPostsCursorBinding(threadId, context.actor), epoch, {
+          id: nextKey.id,
+          at: nextKey.at,
+        }),
+      };
+    }
+    items.push({ threadId, title, kind, frontier: { state: 'marked', version: row.version, mark, next } });
   }
-  return { value: { state: 'marked', version: row.version, mark, next }, anchor };
+  return { items, anchors };
+}
+
+export async function listThreadFrontiers(
+  deps: WatchDependencies,
+  actor: Actor,
+  cursor: string | undefined,
+  deadline: number,
+) {
+  const owner = await requireWatchOwner(deps, actor, deadline);
+  const binding = {
+    route: 'GET /v1/me/thread-read-frontiers',
+    viewer: owner.id,
+    query: {
+      limit: FRONTIER_PAGE_SIZE,
+      clientId: owner.actor.clientId,
+      requestedBy: owner.actor.requestedBy,
+      authnEpoch: owner.actor.authnEpoch,
+    },
+  };
+  let after = '00000000-0000-0000-0000-000000000000';
+  let epoch: number | undefined;
+  if (cursor !== undefined) {
+    const decoded = await decodeListCursor(deps.tokens, binding, cursor, deps.clock());
+    if (!decoded.ok || decoded.after.length !== 1 || typeof decoded.after[0] !== 'string' || routeOf(decoded.after[0]) === null)
+      throw new ProblemError('invalid_cursor');
+    after = decoded.after[0];
+    epoch = decoded.epoch;
+  }
+  const select = () => snapshot(deps, owner.id, { deadline }, async (client) => {
+    const result = await client.query<ReadingRow>(
+      `SELECT thread_id, post_id, include_post, version FROM content.thread_read_frontier
+        WHERE route=$1 AND account_id=$2 AND thread_id>$3::uuid
+        ORDER BY thread_id LIMIT $4`,
+      [owner.route, owner.id, after, FRONTIER_PAGE_SIZE + 1],
+    );
+    return result.rows;
+  });
+  const initial = await select();
+  if (epoch !== undefined && initial.anchor.epoch !== epoch) throw new ProblemError('invalid_cursor');
+  const page = initial.value.slice(0, FRONTIER_PAGE_SIZE);
+  const { items, anchors } = await locate(deps, page, { actor, deadline });
+  const final = await select();
+  if (initial.anchor.epoch !== final.anchor.epoch) throw new ProblemError('partition_unavailable');
+  if (initial.value.length !== final.value.length || initial.value.some((row, index) => {
+    const now = final.value[index];
+    return row.thread_id !== now?.thread_id || row.version !== now.version;
+  })) throw new ProblemError('dependency_unavailable');
+  const next = final.value.length > FRONTIER_PAGE_SIZE
+    ? await encodeListCursor(deps.tokens, binding, { epoch: final.anchor.epoch, after: [page.at(-1)!.thread_id] }, deps.clock())
+    : null;
+  await requireWatchOwner(deps, actor, deadline, owner.id);
+  await requireCurrentWatchSession(deps, actor, owner.route, owner.id, deadline);
+  return { value: { items, next }, anchors: [final.anchor, ...anchors] };
 }
 
 export async function readThreadFrontier(deps: WatchDependencies, actor: Actor, threadId: string, deadline: number) {
@@ -110,15 +210,17 @@ export async function readThreadFrontier(deps: WatchDependencies, actor: Actor, 
       return result.rows[0];
     });
   const observed = await select();
-  const result = observed.value
-    ? await locate(deps, threadId, observed.value, context)
-    : { value: { state: 'none' as const }, anchor: await requireOpening(deps, threadId, context) };
+  const located = observed.value
+    ? await locate(deps, [{ thread_id: threadId, ...observed.value }], context)
+    : { items: [], anchors: [await requireOpening(deps, threadId, context)] };
+  const value: Frontier | undefined = observed.value ? located.items[0]?.frontier : { state: 'none' };
+  if (!value) throw new ProblemError('not_found');
   const current = await select();
   if (current.anchor.epoch !== observed.anchor.epoch) throw new ProblemError('partition_unavailable');
   if (current.value?.version !== observed.value?.version) throw new ProblemError('dependency_unavailable');
   await requireWatchOwner(deps, actor, deadline, owner.id);
   await requireCurrentWatchSession(deps, actor, owner.route, owner.id, deadline);
-  return { value: result.value, anchors: [current.anchor, result.anchor] };
+  return { value, anchors: [current.anchor, ...located.anchors] };
 }
 
 export async function setThreadFrontier(

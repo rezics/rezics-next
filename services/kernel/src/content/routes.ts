@@ -11,8 +11,8 @@ import {
 } from './moderation-directory-schemas.ts';
 import { locateThreadPost } from './post-location.ts';
 import { locateReplyTail } from './reply-tail.ts';
-import { readThreadFrontier, setThreadFrontier } from './thread-read-frontier.ts';
-import { ThreadReadFrontierCommandSchema, ThreadReadFrontierSchema } from './thread-read-frontier-schemas.ts';
+import { FRONTIER_PAGE_SIZE, listThreadFrontiers, readThreadFrontier, setThreadFrontier } from './thread-read-frontier.ts';
+import { ThreadFrontierItemSchema, ThreadReadFrontierCommandSchema, ThreadReadFrontierSchema } from './thread-read-frontier-schemas.ts';
 import { editionRoutes } from './edition-routes.ts';
 import { listAuthorThreads, listAuthorPosts } from './author-item-reads.ts';
 import { readAuthorContributionActions } from './author-contribution-actions.ts';
@@ -2088,6 +2088,49 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         const page = await contentOperation(() =>
           admission.run('normal', job, () =>
             listThreadReadingPositions(dependencies, actor, query.cursor, job.deadline),
+          ),
+        );
+        for (const anchor of page.anchors) session.record(sessionComponent(anchor));
+        return page.value;
+      },
+    )
+    .get(
+      '/v1/me/thread-read-frontiers',
+      {
+        query: t.Object({ cursor: t.Optional(positionCursor) }, { additionalProperties: false }),
+        transform: ({ request }) => {
+          const cursors = new URL(request.url).searchParams.getAll('cursor');
+          if (cursors.length > 1 || cursors.some((cursor) => !cursor || cursor.length > 4096))
+            throw new ProblemError('invalid_cursor');
+        },
+        response: {
+          ...readFailures(),
+          200: withHeaders(
+            t.Object(
+              {
+                items: t.Array(ThreadFrontierItemSchema, { maxItems: FRONTIER_PAGE_SIZE }),
+                next: t.Union([positionCursor, t.Null()]),
+              },
+              { additionalProperties: false },
+            ),
+            sessionHeader(),
+          ),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+        },
+        detail: {
+          operationId: 'thread.read_frontiers',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'account:read',
+          security: writeSecurity,
+        },
+      },
+      async ({ query, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const page = await contentOperation(() =>
+          admission.run('normal', job, () =>
+            listThreadFrontiers(dependencies, actor, query.cursor, job.deadline),
           ),
         );
         for (const anchor of page.anchors) session.record(sessionComponent(anchor));

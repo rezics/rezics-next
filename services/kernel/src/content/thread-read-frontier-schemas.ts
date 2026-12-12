@@ -13,11 +13,18 @@ const next = t.Union([
   t.Object({ state: t.Literal('more'), cursor: t.String({ minLength: 1, maxLength: 4096 }) }, closed),
 ]);
 
-export const ThreadReadFrontierSchema = t.Union([
-  t.Object({ state: t.Literal('none') }, closed),
-  t.Object({ state: t.Literal('restart'), version }, closed),
-  t.Object({ state: t.Literal('marked'), version, mark, next }, closed),
-]);
+const restart = t.Object({ state: t.Literal('restart'), version }, closed);
+const marked = t.Object({ state: t.Literal('marked'), version, mark, next }, closed);
+export const ThreadReadFrontierSchema = t.Union([t.Object({ state: t.Literal('none') }, closed), restart, marked]);
+export const ThreadFrontierItemSchema = t.Object(
+  {
+    threadId: ContentIdSchema,
+    title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
+    kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
+    frontier: t.Union([restart, marked]),
+  },
+  closed,
+);
 export const ThreadReadFrontierCommandSchema = t.Object(
   { expectedVersion: t.Union([version, t.Null()]), mark: t.Union([mark, t.Null()]) },
   closed,
