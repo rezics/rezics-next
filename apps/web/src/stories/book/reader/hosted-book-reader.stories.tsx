@@ -198,7 +198,6 @@ function IllustrativeProgress({ current }: { current: () => boolean }) {
   );
 }
 
-const dismissDeviceReopen = () => undefined;
 const storyBookmarkOrigin = { subjectId: illustrativeBookIds.post, cursor: null };
 const storyViewer = { kind: 'session', subject: storyReader } as const;
 
@@ -274,6 +273,9 @@ function BookJourney({
           <>
             <AccountPassageBookmarks
               chapter={chapter}
+              reopen={() => {
+                /* This fixture starts within the current exact chapter. */
+              }}
               transport={runtime.bookmarks}
               viewer={storyReader}
               locale={getLocale()}
@@ -287,7 +289,6 @@ function BookJourney({
               locale={getLocale()}
               isCurrent={current}
               position={position}
-              takeReopen={dismissDeviceReopen}
               reopen={() => {
                 /* This fixture starts within the current exact chapter. */
               }}

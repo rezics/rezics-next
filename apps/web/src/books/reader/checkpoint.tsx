@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { nativeBodyTarget } from './languages';
-import { bodySearch, hostedBookHref } from './address';
+import { bodySearch, hostedBookHref, hostedBookLanguageSearch } from './address';
 import { HostedBookCheckpointControls } from './checkpoint-controls';
 import {
   readNativeHostedCheckpoint,
@@ -295,6 +295,7 @@ export function HostedBookCheckpoint({
             occurrence: value.address.occurrenceId,
             ...(value.address.bodyLanguage === undefined ? {} : { bodyLanguage: value.address.bodyLanguage }),
             ...bodySearch(checkpointBody(value.address)),
+            ...hostedBookLanguageSearch(page.address, value.address.catalogueId),
             view: 'chapter',
           }),
           title: value.resume.title,

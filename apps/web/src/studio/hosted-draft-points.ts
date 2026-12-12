@@ -69,10 +69,6 @@ export function draftPointReady(state: Extract<HostedDraftPointState, { kind: 'a
   const { choice, head } = state;
   const current = (anchor: DraftRemovalAnchor | null) => anchor?.confirmed && anchor.revisionId === head;
   if (choice.kind === 'remove') return Boolean(current(choice.removal));
-  if (choice.kind === 'move')
-    return Boolean(
-      current(choice.move) && (!choice.parent || current(choice.parent)) && (!choice.before || current(choice.before)),
-    );
   if (choice.kind === 'update') {
     const item = choice.update?.item;
     if (!item || !current(choice.update) || !state.title.trim() || [...state.title.trim()].length > 256) return false;
@@ -91,9 +87,19 @@ export function draftPointReady(state: Extract<HostedDraftPointState, { kind: 'a
           state.selection.revision.exact.sha256 === item.target.sha256))
     );
   }
-  if (!state.title.trim() || [...state.title.trim()].length > 256) return false;
   if (choice.parent && !current(choice.parent)) return false;
-  if (choice.before && !current(choice.before)) return false;
+  const parentId = choice.parent?.item.occurrenceId ?? null;
+  if (choice.before && (!current(choice.before) || choice.before.item.parentId !== parentId)) return false;
+  if (choice.kind === 'move') {
+    const source = choice.move;
+    return Boolean(
+      source &&
+        current(source) &&
+        source.item.occurrenceId !== parentId &&
+        source.item.occurrenceId !== choice.before?.item.occurrenceId,
+    );
+  }
+  if (!state.title.trim() || [...state.title.trim()].length > 256) return false;
   if (choice.kind === 'chapter') return state.selection !== null && choice.versionHead === head;
   return true;
 }
@@ -234,10 +240,10 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
     });
   }
   setKind = (kind: DraftPointChoices['kind']) => this.choose((choice) => ({ ...choice, kind }));
-  root = () => this.choose((choice) => ({ ...choice, parent: null, before: null }));
+  root = () => this.choose((choice) => ({ ...choice, parent: null, before: choice.parent ? null : choice.before }));
   end = () => this.choose((choice) => ({ ...choice, before: null }));
 
-  /** Only a row in the currently displayed exact page can become a new reviewed anchor. */
+  /** Only the move source can also come from the displayed exact chapter lookup. */
   observe = (occurrenceId: string, role: 'parent' | 'before' | 'removal' | 'update' | 'move') => {
     if (this.state.kind !== 'active') return;
     const page = this.state.outline.snapshot();
@@ -249,7 +255,9 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
       page.page.revisionId !== this.state.head
     )
       return;
-    const item = page.page.items.find((row) => row.occurrenceId === occurrenceId);
+    const item =
+      page.page.items.find((row) => row.occurrenceId === occurrenceId) ??
+      (role === 'move' ? this.chapterForEditor(occurrenceId)?.item : undefined);
     if (!item) return;
     if (item.availability === 'unavailable') {
       if (role !== 'removal' || item.kind !== 'chapter') return;

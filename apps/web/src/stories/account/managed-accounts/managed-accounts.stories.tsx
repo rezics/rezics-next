@@ -104,7 +104,7 @@ function exampleIO(scenario: Scenario): ManagedAccountsIO {
 function Example({ scenario = 'independent' }: { scenario?: Scenario }) {
   const [io] = useState(() => exampleIO(scenario));
   return (
-    <div className="mx-auto max-w-2xl p-4">
+    <div className="mx-auto min-w-0 max-w-6xl p-4">
       <ManagedAccounts
         viewerId={managedViewer}
         settingsHref={`/${getLocale()}/settings?panel=compact#account`}
@@ -115,7 +115,7 @@ function Example({ scenario = 'independent' }: { scenario?: Scenario }) {
   );
 }
 const meta = {
-  title: 'Account/Managed Accounts/Managed Accounts',
+  title: 'Account/Managed Accounts/Inventory Component',
   id: 'patterns-account-managed-accounts',
   component: Example,
   parameters: {
@@ -123,7 +123,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The actual settings inventory with illustrative bounded native-shaped IO. Review at the shared phone390 and desktop1280 globals. Native acceptance and visual review remain deferred.',
+          'The isolated inventory component with supplied responses for long identities, independent list updates and recovery. The live Accounts directory is at /accounts.',
       },
     },
   },
@@ -144,12 +144,19 @@ export const IndependentCursors: Story = {
       'Atlas Indexer',
       m.settings_managed_identity_unavailable(),
     ]);
-    for (const name of ['Avery Reader', 'Atlas Editors', 'Independent Reading Group', 'Atlas Indexer']) {
+    for (const [name, handle] of [
+      ['Avery Reader', '@avery'],
+      ['Atlas Editors', '@atlas-editors'],
+      ['Independent Reading Group', null],
+      ['Atlas Indexer', '@atlas-indexer'],
+    ] as const) {
       const heading = canvas.getByRole('heading', { name, level: 4 });
       await expect(heading).toBeVisible();
       const row = within(heading.closest('li')!);
       await expect(row.getAllByRole('heading')).toHaveLength(1);
-      await expect(row.getByRole('link', { name })).toBeVisible();
+      const action = handle ? m.acctdirectory_details({ handle }) : m.rw_account_details();
+      await expect(row.getByRole('link', { name: `${name} · ${action}` })).toBeVisible();
+      await expect(row.getByText(action)).toBeVisible();
     }
     await userEvent.click(organizations.getByRole('button', { name: m.managed_next() }));
     await organizations.findByRole('alert');
@@ -373,6 +380,8 @@ export const DeniedFirstPageClearsInventory: Story = {
 };
 
 const longIdentity = 'InternationaleLesegemeinschaftFürUnabhängigeVeröffentlichungen'.repeat(3);
+const longIdentityLink = () =>
+  `${longIdentity} · ${m.acctdirectory_details({ handle: `@${longIdentity.toLowerCase()}` })}`;
 
 /** Supplied bounded data only; these examples add no identity lookup or native evidence. UNRUN. */
 function LongInventoryExample({ preparing = false, empty = false, waiting = false, rtl = false, busy = false }) {
@@ -418,7 +427,7 @@ function LongInventoryExample({ preparing = false, empty = false, waiting = fals
     };
   });
   return (
-    <div dir={rtl ? 'rtl' : 'ltr'} className="mx-auto min-w-0 max-w-2xl p-4">
+    <div dir={rtl ? 'rtl' : 'ltr'} className="mx-auto min-w-0 max-w-6xl p-4">
       <ManagedAccounts
         viewerId={managedViewer}
         settingsHref={`/${getLocale()}/settings?panel=compact#account`}
@@ -444,7 +453,7 @@ async function assertInventoryGeometry(canvasElement: HTMLElement) {
 
 const longRecoveryPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  await canvas.findByRole('link', { name: longIdentity });
+  await canvas.findByRole('link', { name: longIdentityLink() });
   const organizations = within(canvas.getByRole('list', { name: m.managed_organizations_title() }).parentElement!);
   const responsibilities = within(canvas.getByRole('list', { name: m.managed_operated_title() }).parentElement!);
   const missing = canvas
@@ -528,7 +537,7 @@ export const LongLocaleInventoryWait: Story = {
     await waitFor(() => expect(retry).toBeEnabled(), { timeout: 3000 });
     await expect(canvas.queryByRole('list')).toBeNull();
     await userEvent.click(retry);
-    await canvas.findByRole('link', { name: longIdentity });
+    await canvas.findByRole('link', { name: longIdentityLink() });
   },
 };
 

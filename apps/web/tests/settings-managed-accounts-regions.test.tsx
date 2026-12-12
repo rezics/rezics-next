@@ -207,17 +207,32 @@ test('two mounted inventories name their independent feeds and retain exact spar
     const resp = region(a, m.managed_operated_title());
     const otherOrg = region(b, m.managed_organizations_title());
     const identity = within(org).getByRole('heading', { name: longName, level: 4 });
+    const title = within(a).getByRole('heading', { name: m.managed_title(), level: 2 });
+    const refresh = button(a, m.managed_refresh());
+    expect(title.closest('header')?.contains(refresh)).toBe(true);
+    expect(refresh.getAttribute('aria-describedby')).toBe(title.id);
     expect(within(a).getAllByRole('link')).toHaveLength(4);
-    expect(within(org).getByRole('link', { name: longName }).getAttribute('href')).toContain('managedAccount=');
+    const action = m.acctdirectory_details({ handle: '@atlas-editors' });
+    const link = within(org).getByRole('link', { name: `${longName} · ${action}` });
+    expect(link.getAttribute('href')).toContain('managedAccount=');
+    expect(identity.closest('li')?.textContent).toContain(action);
     const unavailable = within(resp)
       .getByRole('heading', { level: 4, name: m.settings_managed_identity_unavailable() })
       .closest('li')!;
     expect(unavailable.querySelector('a')).toBeNull();
     expect(unavailable.textContent).toContain(m.managed_reconciling());
+    expect(unavailable.textContent).toContain(m.rw_account_pending());
+    expect(unavailable.textContent).not.toContain(m.rw_account_hold());
+    const current = within(resp).getByRole('heading', { name: 'Atlas Indexer' }).closest('li')!;
+    expect(current.textContent).toContain(m.rw_account_hold());
+    expect(current.textContent).not.toContain(m.rw_account_pending());
     expect(a.innerHTML).not.toContain(initial.responsibilities.items[1]!.accountId);
     expect(otherOrg.textContent).toContain(m.managed_no_current_page());
     expect(otherOrg.textContent).not.toContain(m.managed_no_organizations());
     await view.click(button(org, m.managed_next()));
+    expect(link.isConnected).toBe(false);
+    expect(identity.closest('li')?.textContent).not.toContain(action);
+    expect(identity.closest('li')?.textContent).toContain(m.rwidentitypattern_unavailable());
     await view.click(button(resp, m.managed_next()));
     expect(org.getAttribute('aria-busy')).toBe('true');
     expect(resp.getAttribute('aria-busy')).toBe('true');
@@ -236,6 +251,9 @@ test('two mounted inventories name their independent feeds and retain exact spar
     expect(document.activeElement).not.toBe(within(org).getByRole('heading', { level: 3 }));
     expect(org.textContent).toContain(m.managed_no_current_page());
     expect(resp.textContent).toContain(m.settings_managed_responsibilities_retry_wait());
+    expect(refresh.disabled).toBe(true);
+    const waitId = refresh.getAttribute('aria-describedby')!.split(' ')[1]!;
+    expect(document.getElementById(waitId)?.textContent).toBe(m.settings_managed_inventory_retry_wait());
     expect(org.textContent).not.toContain(m.settings_managed_responsibilities_retry_wait());
     associations(a);
     for (const name of [m.settings_retry(), m.settings_managed_restart_list()]) {
@@ -622,7 +640,9 @@ test('admitted row selection retains the directory and keyboard return focuses i
     await feed.answer(ready(initial));
     const inventory = view.inventory();
     const org = region(inventory, m.managed_organizations_title());
-    const link = within(org).getByRole('link', { name: 'Atlas Editors' }) as HTMLAnchorElement;
+    const link = within(org).getByRole('link', {
+      name: `Atlas Editors · ${m.acctdirectory_details({ handle: '@atlas-editors' })}`,
+    }) as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe(
       `/en/settings?panel=compact&managedAccount=${initial.organizations.items[0]!.account.id}#account`,
     );

@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { PersonalVndbImportPage } from '../library/personal-list-import/page';
 import { VndbImportPortContext } from '../library/personal-list-import/port';
 import {
+  VNDB_LIFECYCLE_REVIEW,
   VNDB_LIFECYCLE_TARGET,
   VNDB_LIFECYCLE_UPLOAD,
   VNDB_LIFECYCLE_XML,
@@ -74,6 +75,7 @@ function illustrativeLibraryPage(): ImportLibraryPage {
 type Scenario =
   | 'upload'
   | 'review'
+  | 'jump'
   | 'score'
   | 'changed'
   | 'results'
@@ -94,14 +96,24 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
     const matched =
       scenario === 'changed'
         ? vndbLifecycleChangedRow()
-        : scenario === 'score' || scenario === 'results'
+        : scenario === 'score' || scenario === 'results' || scenario === 'jump'
           ? vndbLifecycleReviewedRow()
           : vndbLifecyclePreviewRow();
-    const page = vndbLifecyclePage([
-      matched,
-      vndbLifecycleZeroClearRow(),
-      { ...vndbLifecycleUnmatchedRow(), ordinal: 2 },
-    ]);
+    const zero = vndbLifecycleZeroClearRow();
+    if (scenario === 'jump') {
+      matched.decision = null;
+      zero.decision = {
+        reviewId: VNDB_LIFECYCLE_REVIEW,
+        status: 'skipped',
+        targetId: null,
+        state: null,
+        baseline: null,
+        replace: false,
+        action: 'skip',
+        progress: null,
+      };
+    }
+    const page = vndbLifecyclePage([matched, zero, { ...vndbLifecycleUnmatchedRow(), ordinal: 2 }]);
     let firstApply = true;
     let firstCleanup = true;
     const base = vndbLifecyclePort(page);
@@ -188,6 +200,28 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Upload: Story = { args: { scenario: 'upload' } };
 export const Review: Story = { args: { scenario: 'review' } };
+export const JumpToUnrecordedChoice: Story = {
+  args: { scenario: 'jump' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const search = await canvas.findByRole('searchbox', { name: m.rwimportjump_find() });
+    const title = canvas.getByRole('heading', { level: 3, name: 'Unmatched private title' });
+    const row = within(title.closest('li')!);
+    const skip = row.getByRole('button', { name: m.library_vndb_action_skip() });
+    await userEvent.click(skip);
+    await expect(skip).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.type(search, 'Unmatched');
+    await expect(search).toHaveValue('Unmatched');
+    await userEvent.clear(search);
+    const next = canvas.getByRole('button', { name: m.rwimportjump_next() });
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    // A recorded score and a recorded skip count. The unsaved skip on this row does not.
+    await expect(title).toHaveFocus();
+    await expect(skip).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvasElement.querySelectorAll('[data-vndb-row]')).toHaveLength(3);
+  },
+};
 export const ScoreReview: Story = { args: { scenario: 'score' } };
 export const UnchangedReopen: Story = { args: { scenario: 'review' } };
 export const ChangedReimport: Story = { args: { scenario: 'changed' } };

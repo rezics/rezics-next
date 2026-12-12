@@ -3,25 +3,31 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
-import { acceptLanguage, configuredKernelOrigin } from '../../kernel/client';
+import { acceptLanguage, configuredKernelOrigin, kernelClient } from '../../kernel/client';
 import { locales } from '../../paraglide/runtime.js';
 import { recordPageReadCacheControl } from '../../security/page-cache';
 import type { SessionEnv } from '../../session/client';
-import { prepareExpectedReader } from '../../session/expected-reader';
+import { matchesExpectedReader, prepareExpectedReader } from '../../session/expected-reader';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../../session/request';
-import { hostedId } from './native-api';
+import { checkpointBody } from './checkpoint-api';
+import { nativeBookSelection } from './languages';
+import { createHostedCatalogueApi, hostedId } from './native-api';
+import { bookPublicationFromNative, bookSelectionFromNative } from './native-mapper';
+import { sameSelection } from './source';
 import {
   passageBookmarkChapter,
   passageBookmarkName,
   passageBookmarkPosition,
-  readChapterPassageBookmarks,
-  type PassageBookmark,
+  passageBookmarkList,
+  readEditionPassageBookmarks,
+  type PassageBookmarkAddress,
+  type PassageBookmarkChapter,
 } from './passage-bookmarks';
 
-// Library's installed bookmark routes are ahead of the generated client.
 const resource = '/v1/libraryPassageBookmarks';
 const context = { viewer: hostedId, locale: v.picklist(locales), chapter: passageBookmarkChapter };
 const readInput = v.strictObject(context);
+const resolveInput = v.strictObject({ ...context, id: hostedId });
 const command = v.variant('kind', [
   v.strictObject({ kind: v.literal('save'), name: passageBookmarkName, position: passageBookmarkPosition }),
   v.strictObject({ kind: v.literal('remove'), id: hostedId }),
@@ -31,7 +37,8 @@ const acknowledgement = v.strictObject({ state: v.picklist(['ready', 'limit']) }
 
 export type PassageBookmarkCommand = v.InferOutput<typeof command>;
 type Context = v.InferOutput<typeof readInput>;
-type Observation = { state: 'ready'; rows: PassageBookmark[]; csrfToken: string };
+type Observation = { state: 'ready'; csrfToken: string } & ReturnType<typeof passageBookmarkList>;
+type Resolution = { state: 'ready'; address: PassageBookmarkAddress } | { state: 'unavailable' };
 export type PassageBookmarkRead = Observation | { state: 'unavailable' };
 type Write = { state: 'ready' | 'limit'; observation: Observation } | { state: 'rejected' | 'uncertain' };
 
@@ -51,23 +58,74 @@ function kernelFetch(authorization: string, locale: Context['locale'], signal: A
   } as const;
 }
 
-async function list(
+async function editionBookmarks(
   origin: string,
-  input: Context,
+  chapter: PassageBookmarkChapter,
   options: ReturnType<typeof kernelFetch>,
-  csrfToken: string,
   kernelSession?: string | null,
-): Promise<PassageBookmarkRead> {
-  const { catalogueId, publicationRevisionId } = input.chapter;
+) {
+  const { catalogueId, publicationRevisionId } = chapter;
   const url = new URL(resource, origin);
   url.search = new URLSearchParams({ catalogueId, publicationRevisionId }).toString();
   const response = await fetch(url, {
     ...options,
     headers: { ...options.headers, ...(kernelSession ? { [SESSION_HEADER]: kernelSession } : {}) },
   });
-  if (response.status !== 200) return { state: 'unavailable' };
-  const rows = readChapterPassageBookmarks(await response.json(), input.chapter);
-  return rows === null ? { state: 'unavailable' } : { state: 'ready', rows, csrfToken };
+  if (response.status !== 200) return null;
+  return readEditionPassageBookmarks(await response.json(), chapter);
+}
+
+/** Content receives only the frozen chapter selection. Names and block positions stay private to Library. */
+async function readableChapter(
+  chapter: PassageBookmarkChapter,
+  locale: Context['locale'],
+  options: ReturnType<typeof kernelFetch>,
+) {
+  const { authorization } = options.headers;
+  const api = createHostedCatalogueApi(kernelClient(locale, authorization), authorization, options.signal);
+  const { catalogueId, publicationRevisionId, occurrenceId, bodyLanguage } = chapter;
+  const selection = {
+    occurrenceId,
+    body: checkpointBody(chapter),
+    ...(bodyLanguage === undefined ? {} : { bodyLanguage }),
+  };
+  const result = await api.metadata(catalogueId, occurrenceId, {
+    kind: 'publication',
+    revisionId: publicationRevisionId,
+    ...nativeBookSelection(selection),
+  });
+  if (result.state !== 'ready') return false;
+  const publication = bookPublicationFromNative(result.value);
+  return (
+    publication?.id === catalogueId &&
+    publication.releaseRevisionId === publicationRevisionId &&
+    sameSelection(selection, bookSelectionFromNative(result.value.occurrence, catalogueId))
+  );
+}
+
+function currentReader(request: Request, input: Context, csrfToken: string, authorization: string) {
+  return (
+    !request.signal.aborted &&
+    matchesExpectedReader(request, { expectedReader: input.viewer, expectedCredential: csrfToken }) &&
+    viewerCredential(request) === authorization
+  );
+}
+
+async function list(
+  request: Request,
+  origin: string,
+  input: Context,
+  options: ReturnType<typeof kernelFetch>,
+  csrfToken: string,
+  kernelSession?: string | null,
+): Promise<PassageBookmarkRead> {
+  const bookmarks = await editionBookmarks(origin, input.chapter, options, kernelSession);
+  if (!bookmarks) return { state: 'unavailable' };
+  const { rows, elsewhere } = passageBookmarkList(bookmarks, input.chapter);
+  // The browser supplies the active chapter. Check it once before returning any of its positions.
+  if (rows.length && !(await readableChapter(input.chapter, input.locale, options))) return { state: 'unavailable' };
+  if (!currentReader(request, input, csrfToken, options.headers.authorization)) return { state: 'unavailable' };
+  return { state: 'ready', rows, elsewhere, csrfToken };
 }
 
 export const readAccountPassageBookmarks = createServerFn({ method: 'GET' })
@@ -81,7 +139,36 @@ export const readAccountPassageBookmarks = createServerFn({ method: 'GET' })
       const csrfToken = requestCsrfToken(request);
       if (!origin || !authorization || !csrfToken || sessionSubject(request) !== data.viewer)
         return { state: 'unavailable' };
-      return await list(origin, data, kernelFetch(authorization, data.locale, request.signal), csrfToken);
+      return await list(request, origin, data, kernelFetch(authorization, data.locale, request.signal), csrfToken);
+    } catch {
+      return { state: 'unavailable' };
+    }
+  });
+
+export const resolveAccountPassageBookmark = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => v.parse(resolveInput, input))
+  .handler(async ({ data }): Promise<Resolution> => {
+    const request = privateRequest();
+    const csrfToken = request.headers.get('X-CSRF-Token');
+    if (!csrfToken) return { state: 'unavailable' };
+    try {
+      const authorization = await prepareExpectedReader(request, env as Partial<SessionEnv>, {
+        expectedReader: data.viewer,
+        expectedCredential: csrfToken,
+      });
+      const origin = configuredKernelOrigin();
+      if (!authorization || !origin) return { state: 'unavailable' };
+      const options = kernelFetch(authorization, data.locale, request.signal);
+      const bookmarks = await editionBookmarks(origin, data.chapter, options);
+      const selected = bookmarks?.find(({ id }) => id === data.id);
+      if (
+        !selected ||
+        !currentReader(request, data, csrfToken, authorization) ||
+        !(await readableChapter(selected.address, data.locale, options)) ||
+        !currentReader(request, data, csrfToken, authorization)
+      )
+        return { state: 'unavailable' };
+      return { state: 'ready', address: selected.address };
     } catch {
       return { state: 'unavailable' };
     }
@@ -119,7 +206,7 @@ export const writeAccountPassageBookmark = createServerFn({ method: 'POST' })
       const result = v.safeParse(acknowledgement, await response.json());
       if (!result.success || (command.kind === 'remove' && result.output.state !== 'ready'))
         return { state: 'uncertain' };
-      const observation = await list(origin, data, options, csrfToken, response.headers.get(SESSION_HEADER));
+      const observation = await list(request, origin, data, options, csrfToken, response.headers.get(SESSION_HEADER));
       return observation.state === 'ready' ? { state: result.output.state, observation } : { state: 'uncertain' };
     } catch {
       return { state: 'uncertain' };

@@ -31,6 +31,10 @@ async function waiting({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
   await expect(canvas.getByText(m.settings_account_rename_failed())).toBeVisible();
   await expect(canvas.getByText(m.settings_retry_wait())).toBeVisible();
+  await expect(canvas.queryByText(m.rwsafetymenu_confirm())).toBeNull();
+  await expect(canvas.queryByText(m.rwsafetymenu_forward())).toBeNull();
+  await expect(canvas.getByRole('link', { name: m.account_security_settings() })).toBeVisible();
+  await expect(canvas.getByRole('button', { name: m.account_sign_out() })).toBeEnabled();
   await expect(
     canvas.getByRole('button', {
       name: `${m.settings_reload()}: ${m.settings_account_rename_heading()}`,
@@ -86,6 +90,14 @@ export const DeploymentUnavailable: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.settings_account_rename_unavailable())).toBeVisible();
+    await expect(canvas.getByText('@alice')).toBeVisible();
+    await expect(canvas.queryByText(m.rwsafetymenu_forward())).toBeNull();
+    await expect(canvas.queryByText(m.rwsafetymenu_confirm())).toBeNull();
+    const reload = canvas.getByRole('button', {
+      name: `${m.settings_reload()}: ${m.settings_account_rename_heading()}`,
+    });
+    await expect(reload).toBeEnabled();
+    await expect(reload).toHaveAccessibleDescription(m.settings_account_rename_unavailable());
     await expect(canvas.queryByRole('link', { name: m.settings_account_rename_continue() })).toBeNull();
     await expect(canvas.getByRole('link', { name: m.account_security_settings() })).toBeVisible();
   },

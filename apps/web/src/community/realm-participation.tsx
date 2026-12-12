@@ -1,4 +1,4 @@
-import { useId, useState, type Ref } from 'react';
+import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { ListRowControl } from '@rezics/ui/list-row';
 import { Menu } from '@rezics/ui/menu';
@@ -17,19 +17,44 @@ const membershipActionClass =
 
 export function RealmAdmissionAccount({
   accountId,
+  isCurrent,
   onCheck,
 }: {
   accountId: string;
-  onCheck?: (() => Promise<void>) | undefined;
+  isCurrent: () => boolean;
+  onCheck?: (() => Promise<unknown>) | undefined;
 }) {
   const [check, setCheck] = useState<'idle' | 'checking' | 'unavailable'>('idle');
   const [open, setOpen] = useState(false);
+  const [copy, setCopy] = useState<'copied' | 'failed' | null>(null);
+  const copyAttempt = useRef(0);
   const hintId = useId();
   // Match the exact Account ID accepted by Members' inspection form.
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(accountId)) return null;
+
+  function toggleDisclosure(expanded: boolean) {
+    copyAttempt.current++;
+    setCopy(null);
+    setOpen(expanded && isCurrent());
+  }
+
+  async function copyAccountId(button: HTMLElement) {
+    const attempt = ++copyAttempt.current;
+    const current = () =>
+      attempt === copyAttempt.current && button.isConnected && button.closest('details')?.open && isCurrent();
+    setCopy(null);
+    if (!current()) return;
+    try {
+      await navigator.clipboard.writeText(accountId);
+      if (current()) setCopy('copied');
+    } catch {
+      if (current()) setCopy('failed');
+    }
+  }
+
   async function checkMembership() {
-    if (!onCheck || check === 'checking') return;
-    setOpen(false);
+    if (!onCheck || check === 'checking' || !isCurrent()) return;
+    toggleDisclosure(false);
     setCheck('checking');
     try {
       await onCheck();
@@ -43,13 +68,27 @@ export function RealmAdmissionAccount({
     <NativeDisclosure
       label={m.rm_admit_my_account_id()}
       className="max-w-prose"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      onToggle={(event) => toggleDisclosure(event.currentTarget.open)}
     >
       {open ? (
         <>
           <p id={hintId} className="mb-2 text-muted-foreground">
             {m.rm_admit_private_share()}
           </p>
+          <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className={membershipActionClass}
+              aria-describedby={hintId}
+              onClick={(event) => void copyAccountId(event.currentTarget)}
+            >
+              {m.rm_share_copy()}
+            </Button>
+            <span role="status" className="min-w-0 text-muted-foreground">
+              {copy === 'copied' ? m.rm_share_copied() : copy === 'failed' ? m.rm_share_copy_failed() : null}
+            </span>
+          </div>
           <Textarea
             aria-label={m.rm_admit_my_account_id()}
             aria-describedby={hintId}
@@ -118,7 +157,7 @@ export function RealmParticipationView({
   onRetry,
   memberLabel,
   admittedAction,
-  admissionAccountId,
+  admissionAccount,
   leaveRecovery = false,
   summaryRef,
   compact = false,
@@ -133,7 +172,7 @@ export function RealmParticipationView({
   onRetry: () => void;
   memberLabel?: string | undefined;
   admittedAction?: 'join' | 'leave' | 'sign-in' | null | undefined;
-  admissionAccountId?: string | null;
+  admissionAccount?: ReactNode;
   leaveRecovery?: boolean;
   summaryRef?: Ref<HTMLElement>;
   compact?: boolean;
@@ -273,15 +312,9 @@ export function RealmParticipationView({
             {state === 'member' && !problem ? m.realm_protected_note() : m.realm_protected_admission()}
           </p>
         ) : null}
-        {admissionAccountId &&
-        visibility === 'protected' &&
-        state === 'none' &&
-        !problem &&
-        !leaveRecovery &&
-        !refresh &&
-        !busy ? (
-          <RealmAdmissionAccount key={admissionAccountId} accountId={admissionAccountId} />
-        ) : null}
+        {visibility === 'protected' && state === 'none' && !problem && !leaveRecovery && !refresh && !busy
+          ? admissionAccount
+          : null}
       </ContentItemFrame>
     </section>
   );

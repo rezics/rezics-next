@@ -10,6 +10,8 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocation, useRouter } from '@tanstack/react-router';
+import { Bot, Building2, ChevronRight, RefreshCw } from 'lucide-react';
+import { cn } from '@rezics/ui/utils';
 import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -42,15 +44,19 @@ import {
 const nativeIO: ManagedAccountsIO = (data, signal) =>
   readManagedAccountsInventory({ data, ...(signal ? { signal } : {}) });
 // Grow with translated labels while retaining native button and focus behavior.
-const recoveryButtonClassName = 'h-auto max-w-full shrink whitespace-normal wrap-anywhere text-center min-h-7';
+const recoveryButtonClassName = 'h-auto min-h-11 min-w-11 max-w-full shrink whitespace-normal wrap-anywhere text-center';
 const stateClassName = 'h-auto min-h-5 max-w-full shrink whitespace-normal wrap-anywhere';
-const identityRowClassName = 'max-w-full wrap-anywhere [&_[data-content-item-slot=title]]:line-clamp-none';
+const identityRowClassName =
+  'min-h-14 max-w-full wrap-anywhere [&_[data-content-item-slot=title]]:line-clamp-none [&_[data-content-item-slot=state]]:pointer-events-none';
+const headingClassName =
+  'flex min-h-11 items-center gap-2 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 type RowFeed = 'self' | ManagedFeed;
 function IdentityRow({
   account,
   children,
   href,
+  notice,
   feed,
   rowKey,
   initials,
@@ -58,37 +64,56 @@ function IdentityRow({
   account: ManagedIdentity;
   children?: ReactNode;
   href?: string | undefined;
+  notice?: string;
   feed: RowFeed;
   rowKey: string;
   initials: (name: string, fallback?: string) => string;
 }) {
   const name = account.displayName || (account.handle ? `@${account.handle}` : m.managed_unnamed());
+  const handle = account.displayName && account.handle ? `@${account.handle}` : null;
+  const action = href && (handle ? m.acctdirectory_details({ handle }) : m.rw_account_details());
+  const personal = feed === 'self';
+  const organization = account.kind === 'organization';
   return (
     <ContentItem
       className={identityRowClassName}
-      {...(href ? { href } : {})}
+      {...(href && action ? { href, primaryLinkLabel: `${name} · ${action}`, primaryLinkDataSlot: 'management' } : {})}
       data-managed-feed={feed}
       data-managed-key={rowKey}
       title={name}
       headingLevel={4}
       visual={
-        <Avatar aria-hidden="true">
-          <AvatarFallback>{initials(account.displayName || account.handle || '')}</AvatarFallback>
+        <Avatar
+          aria-hidden="true"
+          size="lg"
+          className={cn(personal && 'data-[size=lg]:size-14', organization && 'rounded-lg after:rounded-lg')}
+        >
+          <AvatarFallback
+            className={cn(
+              'font-semibold',
+              personal && 'bg-primary text-lg text-primary-foreground',
+              organization && 'rounded-lg',
+            )}
+          >
+            {initials(account.displayName || account.handle || '')}
+          </AvatarFallback>
         </Avatar>
       }
       metadata={
-        account.handle && account.displayName ? (
-          <p className="min-w-0 max-w-full wrap-anywhere text-sm text-muted-foreground">@{account.handle}</p>
-        ) : null
+        action ? (
+          <span className="inline-flex max-w-full items-center gap-1 text-sm font-medium text-primary wrap-anywhere">
+            {action}
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+          </span>
+        ) : (
+          <>
+            {handle && <span>{handle}</span>}
+            <span>{m.rwidentitypattern_unavailable()}</span>
+          </>
+        )
       }
-      state={
-        <>
-          {children}
-          {href === undefined ? (
-            <p className="text-sm text-muted-foreground">{m.settings_managed_navigation_unavailable()}</p>
-          ) : null}
-        </>
-      }
+      preview={notice && <p className="max-w-prose text-muted-foreground">{notice}</p>}
+      state={children}
     />
   );
 }
@@ -310,6 +335,7 @@ export function ManagedAccountsView({
 }) {
   const id = useId();
   const viewerHeadingId = `${id}-viewer`;
+  const inventoryHeadingId = `${id}-inventory`;
   const organizationsHeadingId = `${id}-organizations`;
   const responsibilitiesHeadingId = `${id}-responsibilities`;
   const { account, organizations, responsibilities } = snapshot;
@@ -400,29 +426,17 @@ export function ManagedAccountsView({
     const heading = pending.feed === 'organizations' ? organizationsHeadingId : responsibilitiesHeadingId;
     document.getElementById(heading)?.focus();
   }, [snapshot, current, organizationsHeadingId, responsibilitiesHeadingId]);
-  return (
-    <div
-      className="min-w-0 max-w-full space-y-5 wrap-anywhere"
-      ref={container}
-      data-slot="managed-accounts"
-      onClickCapture={(event) => {
-        handoff.current = null;
-        visit(event);
-      }}
-      onBlurCapture={(event) => {
-        if ((event.target as EventTarget) === handoff.current?.activator) handoff.current = null;
-      }}
-      onAuxClickCapture={visit}
-    >
+  const sections = (
+    <>
       <ContentSection
-        className="min-w-0 max-w-full border-l-4 border-l-primary"
+        className="min-w-0 max-w-full space-y-1 border-t-0 pt-0"
         role="region"
         aria-labelledby={viewerHeadingId}
         aria-busy={snapshot.loading}
       >
         <ContentSectionHeader className="min-w-0">
           <ContentSectionTitle className="min-w-0 wrap-anywhere">
-            <ContentItemHeading level={3} id={viewerHeadingId} tabIndex={-1}>
+            <ContentItemHeading level={3} id={viewerHeadingId} tabIndex={-1} className={headingClassName}>
               {m.managed_your_account()}
             </ContentItemHeading>
           </ContentSectionTitle>
@@ -454,42 +468,24 @@ export function ManagedAccountsView({
               />
             </ul>
           ) : null}
-          {account && !snapshot.failure ? (
-            <div className="flex min-w-0 max-w-full flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-              {waiting ? (
-                <p id={inventoryWaitId} role="status" aria-labelledby={viewerHeadingId}>
-                  {m.settings_managed_inventory_retry_wait()}
-                </p>
-              ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                className={`${recoveryButtonClassName} sm:ml-auto`}
-                aria-describedby={`${viewerHeadingId}${waiting ? ` ${inventoryWaitId}` : ''}`}
-                disabled={snapshot.loading || waiting}
-                onClick={retry}
-              >
-                {m.managed_refresh()}
-              </Button>
-            </div>
-          ) : null}
         </ContentSectionBody>
       </ContentSection>
       {account ? (
-        <div className="grid min-w-0 max-w-full grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
+        <div className="min-w-0 space-y-6 @4xl:border-s @4xl:border-border @4xl:ps-9">
           <ContentSection
-            className="flex min-w-0 max-w-full flex-col border-t-2 border-t-primary/60"
+            className="space-y-2 @4xl:border-t-0 @4xl:pt-0"
             role="region"
             aria-labelledby={organizationsHeadingId}
             aria-busy={organizations.busy || snapshot.loading}
           >
             <ContentSectionHeader className="min-w-0">
               <ContentSectionTitle className="min-w-0 wrap-anywhere">
-                <ContentItemHeading level={3} id={organizationsHeadingId} tabIndex={-1}>
+                <ContentItemHeading level={3} id={organizationsHeadingId} tabIndex={-1} className={headingClassName}>
+                  <Building2 aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
                   {m.managed_organizations_title()}
                 </ContentItemHeading>
               </ContentSectionTitle>
-              <ContentSectionDescription className="min-w-0 wrap-anywhere">
+              <ContentSectionDescription className="max-w-prose wrap-anywhere">
                 {m.managed_membership_text()}
               </ContentSectionDescription>
             </ContentSectionHeader>
@@ -499,7 +495,7 @@ export function ManagedAccountsView({
                   {m.managed_preparing_text()}
                 </p>
               ) : organizations.items.length ? (
-                <ul className="min-w-0 max-w-full" aria-label={m.managed_organizations_title()}>
+                <ul className="min-w-0 space-y-2 px-1" aria-label={m.managed_organizations_title()}>
                   {organizations.items.map(({ account, role }) => (
                     <IdentityRow
                       key={account.id}
@@ -533,24 +529,22 @@ export function ManagedAccountsView({
             </ContentSectionBody>
           </ContentSection>
           <ContentSection
-            className="flex min-w-0 max-w-full flex-col border-t-2 border-t-muted-foreground/40"
+            className="space-y-2"
             role="region"
             aria-labelledby={responsibilitiesHeadingId}
             aria-busy={responsibilities.busy || snapshot.loading}
           >
             <ContentSectionHeader className="min-w-0">
               <ContentSectionTitle className="min-w-0 wrap-anywhere">
-                <ContentItemHeading level={3} id={responsibilitiesHeadingId} tabIndex={-1}>
+                <ContentItemHeading level={3} id={responsibilitiesHeadingId} tabIndex={-1} className={headingClassName}>
+                  <Bot aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
                   {m.managed_operated_title()}
                 </ContentItemHeading>
               </ContentSectionTitle>
-              <ContentSectionDescription className="min-w-0 wrap-anywhere">
-                {m.managed_responsibility_text()} {m.settings_managed_authority_text()}
-              </ContentSectionDescription>
             </ContentSectionHeader>
             <ContentSectionBody className="min-w-0 space-y-4">
               {responsibilities.items.length ? (
-                <ul className="min-w-0 max-w-full" aria-label={m.managed_operated_title()}>
+                <ul className="min-w-0 space-y-2 px-1" aria-label={m.managed_operated_title()}>
                   {responsibilities.items.map((item) =>
                     item.account ? (
                       <IdentityRow
@@ -558,6 +552,7 @@ export function ManagedAccountsView({
                         account={item.account}
                         feed="responsibilities"
                         rowKey={item.reservationId}
+                        notice={item.state === 'current' ? m.rw_account_hold() : m.rw_account_pending()}
                         href={destination('responsibilities', item.reservationId, item.account)}
                         initials={initials}
                       >
@@ -571,6 +566,11 @@ export function ManagedAccountsView({
                         className={identityRowClassName}
                         title={m.settings_managed_identity_unavailable()}
                         headingLevel={4}
+                        preview={
+                          <p className="max-w-prose text-muted-foreground">
+                            {item.state === 'current' ? m.rw_account_hold() : m.rw_account_pending()}
+                          </p>
+                        }
                         state={
                           <Badge variant="secondary" className={stateClassName}>
                             {item.state === 'current' ? m.managed_current() : m.managed_reconciling()}
@@ -600,6 +600,54 @@ export function ManagedAccountsView({
           </ContentSection>
         </div>
       ) : null}
+    </>
+  );
+  return (
+    <div
+      className="@container min-w-0 max-w-full space-y-4 wrap-anywhere"
+      ref={container}
+      data-slot="managed-accounts"
+      onClickCapture={(event) => {
+        handoff.current = null;
+        visit(event);
+      }}
+      onBlurCapture={(event) => {
+        if ((event.target as EventTarget) === handoff.current?.activator) handoff.current = null;
+      }}
+      onAuxClickCapture={visit}
+    >
+      <ContentSectionHeader className="flex flex-wrap items-center justify-between gap-2">
+        <ContentItemHeading level={2} id={inventoryHeadingId} className="min-w-0 text-2xl font-semibold">
+          {m.managed_title()}
+        </ContentItemHeading>
+        {account && !snapshot.failure ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className={recoveryButtonClassName}
+            aria-describedby={`${inventoryHeadingId}${waiting ? ` ${inventoryWaitId}` : ''}`}
+            disabled={snapshot.loading || waiting}
+            onClick={retry}
+          >
+            <RefreshCw aria-hidden="true" />
+            {m.managed_refresh()}
+          </Button>
+        ) : null}
+      </ContentSectionHeader>
+      {account && !snapshot.failure && waiting ? (
+        <p id={inventoryWaitId} role="status" aria-labelledby={inventoryHeadingId} className="text-sm">
+          {m.settings_managed_inventory_retry_wait()}
+        </p>
+      ) : null}
+      <div
+        className={cn(
+          'grid min-w-0 items-start gap-5 border-t border-border pt-4',
+          'max-md:[&_:is(a,button,h3)]:scroll-mb-[calc(5rem+env(safe-area-inset-bottom))]',
+          account && '@4xl:grid-cols-[16rem_minmax(0,1fr)] @4xl:gap-9',
+        )}
+      >
+        {sections}
+      </div>
     </div>
   );
 }

@@ -20,7 +20,7 @@ function deferred<T>() {
   });
   return { promise, resolve, reject };
 }
-type Mode = 'directory' | 'create' | 'detail' | 'mutation' | 'search';
+type Mode = 'directory' | 'create' | 'detail' | 'mutation' | 'search' | 'choice';
 type Delivery = 'success' | 'failure' | 'throw';
 type Gate = {
   mode: Mode;
@@ -40,6 +40,29 @@ let currentRequest: Request;
 let preparing: ReturnType<typeof deferred<void>> | undefined;
 const envelopes: { mode: Mode; method: string; data: unknown; headers: Headers }[] = [];
 const searchNativeCalls: { headers: Record<string, string>; query: { q: string } }[] = [];
+const choiceCalls: { id: string; context: string; headers: Headers; fetch: RequestInit }[] = [];
+const choiceId = '018f1234-5678-7000-8000-000000000022';
+let choiceResponse: 'ready' | 'denied' | 'redirect' | 'subject' | 'context' | 'unlabelled' = 'ready';
+function choiceSubject({ id }: { id: string }) {
+  return {
+    async get({ query, headers, fetch }: { query: { context: string }; headers: HeadersInit; fetch: RequestInit }) {
+      choiceCalls.push({ id, context: query.context, headers: new Headers(headers), fetch });
+      return {
+        status: choiceResponse === 'denied' ? 403 : choiceResponse === 'redirect' ? 308 : 200,
+        data: {
+          subject: {
+            id: choiceResponse === 'subject' ? readerB : id,
+            context: choiceResponse === 'context' ? readerB : query.context,
+            type: 'test:work',
+            labels: choiceResponse === 'unlabelled' ? {} : { en: 'Current title', ja: 'こころ' },
+            statements: {},
+          },
+          related: { private: 'Do not return this field' },
+        },
+      };
+    },
+  };
+}
 const { contextFixture, fixtureId } = await import('../src/features/contexts/fixtures');
 let fixture = contextFixture();
 mock.module('cloudflare:workers', () => ({
@@ -79,11 +102,13 @@ mock.module('@tanstack/react-start', () => ({
             ? 'mutation'
             : input.data?.text
               ? 'search'
-              : input.data?.id
-                ? 'detail'
-                : input.data
-                  ? 'directory'
-                  : 'create';
+              : input.data?.context
+                ? 'choice'
+                : input.data?.id
+                  ? 'detail'
+                  : input.data
+                    ? 'directory'
+                    : 'create';
           const headers = new Headers(input.headers);
           envelopes.push({ mode, method: options.method, data: structuredClone(input.data), headers });
           headers.set('cookie', `__Host-rezics_session=${'a'.repeat(43)}`);
@@ -113,7 +138,7 @@ mock.module('../src/kernel/client', () => ({
     new Proxy(fixture.client, {
       get(target, key, receiver) {
         if (key === 'subjects')
-          return {
+          return Object.assign(choiceSubject, {
             $suggest: {
               get: async (options: (typeof searchNativeCalls)[number]) => {
                 searchNativeCalls.push(options);
@@ -135,7 +160,7 @@ mock.module('../src/kernel/client', () => ({
                 };
               },
             },
-          };
+          });
         return Reflect.get(target, key, receiver);
       },
     }),
@@ -206,7 +231,7 @@ function pickerProps(host: HTMLElement): EntityPickerProps {
   if (!fiber?.memoizedProps?.search) throw new Error('Missing production Context target callback');
   return fiber.memoizedProps as EntityPickerProps;
 }
-async function mount(mode: Exclude<Mode, 'mutation' | 'search'>, strict = false) {
+async function mount(mode: Exclude<Mode, 'mutation' | 'search' | 'choice'>, strict = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, signedIn());
   const host = window.document.createElement('div');
@@ -259,7 +284,7 @@ afterAll(async () => {
 });
 
 test('original prepared Context reader must match before any native directory, creation, detail, target search or mutation I/O', async () => {
-  for (const mode of ['directory', 'create', 'detail', 'mutation', 'search'] as const) {
+  for (const mode of ['directory', 'create', 'detail', 'mutation', 'search', 'choice'] as const) {
     fixture = contextFixture();
     serverReader = readerA;
     const waiting = deferred<void>();
@@ -279,12 +304,15 @@ test('original prepared Context reader must match before any native directory, c
             ? actions.readContextWorkspace({ data: { id: fixtureId }, headers })
             : mode === 'search'
               ? actions.readContextTargets({ data: { text: 'Private', locale: 'en' }, headers })
-              : actions.changeContextWorkspace({ data: command, headers });
+              : mode === 'choice'
+                ? actions.readContextSubjectChoice({ data: { id: choiceId, context: fixtureId, locale: 'en' }, headers })
+                : actions.changeContextWorkspace({ data: command, headers });
     serverReader = readerB;
     waiting.resolve();
     const result = await running;
     expect(fixture.calls).toHaveLength(0);
     expect(searchNativeCalls).toHaveLength(0);
+    expect(choiceCalls).toHaveLength(0);
     expect(JSON.stringify(result)).not.toContain('Readers');
     expect(
       mode === 'directory' ? (result as { page: { kind: string } }).page.kind : (result as { kind: string }).kind,
@@ -292,6 +320,36 @@ test('original prepared Context reader must match before any native directory, c
   }
   serverReader = readerA;
   envelopes.length = 0;
+});
+
+test('the return read uses one exact authenticated Context, refusing other identities and withheld labels', async () => {
+  const data = { id: choiceId, context: fixtureId, locale: 'ja', session: 'private-continuation' };
+  const headers = { 'X-Context-Reader': readerA, 'X-CSRF-Token': csrf };
+  try {
+    for (const response of ['ready', 'denied', 'redirect', 'subject', 'context', 'unlabelled'] as const) {
+      choiceResponse = response;
+      choiceCalls.length = 0;
+      const result = await actions.readContextSubjectChoice({ data, headers });
+      expect(envelopes.at(-1)?.method).toBe('POST');
+      expect(choiceCalls).toHaveLength(1);
+      const call = choiceCalls[0]!;
+      expect(call.id).toBe(choiceId);
+      expect(call.context).toBe(fixtureId);
+      expect(call.headers.get('authorization')).toBe('Bearer context-fixture');
+      expect(call.headers.get('rezics-session-token')).toBe(data.session);
+      expect(call.fetch).toMatchObject({ redirect: 'manual', cache: 'no-store' });
+      expect(searchNativeCalls).toHaveLength(0);
+      expect(result).toEqual(
+        response === 'ready'
+          ? { kind: 'ready', value: { id: choiceId, context: fixtureId, title: 'こころ', lang: 'ja', type: 'test:work' } }
+          : { kind: 'unavailable' },
+      );
+    }
+  } finally {
+    choiceResponse = 'ready';
+    choiceCalls.length = 0;
+    envelopes.length = 0;
+  }
 });
 
 test('each original directory, creation and detail read retires permanently on same-subject success and batched A-B-A, including late failure and throw', async () => {
@@ -582,20 +640,24 @@ test('the chooser return requires the exact review entry and the original sessio
   const { ContextAdmissions } = await import('../src/features/contexts/lifetime');
   const { directoryScopeFor } = await import('../src/features/contexts/directory-return');
   const { ContextSubjectReturn, openSubjectReview } = await import('../src/features/contexts/subject-return');
+  fixture = contextFixture('read-only');
   const client = new QueryClient();
   client.setQueryData(sessionQuery.queryKey, signedIn());
   const admissions = new ContextAdmissions(client);
-  const detail = `/en/my/contexts/${fixtureId}`;
-  const subject = '018f1234-5678-7000-8000-000000000022';
-  const review = `/en/subjects/${subject}/kokoro/context-review?context=${fixtureId}`;
+  const locale = getLocale();
+  const detail = `/${locale}/my/contexts/${fixtureId}`;
+  const subject = choiceId;
+  const review = `/${locale}/subjects/${subject}/kokoro/context-review?context=${fixtureId}`;
+  let eligible = true;
   function Review() {
     const admission = useSyncExternalStore(admissions.subscribe, admissions.snapshot);
     const location = useLocation();
-    if (!admission || location.publicHref !== review) return null;
+    if (location.publicHref === detail) return <ContextSession mode="detail" id={fixtureId} />;
+    if (!eligible || !admission || location.publicHref !== review) return null;
     return (
       <ContextSubjectReturn
         scope={directoryScopeFor(admission)}
-        locale="en"
+        locale={locale}
         context={fixtureId}
         subject={subject}
         live={() => admissions.current(admission)}
@@ -613,18 +675,24 @@ test('the chooser return requires the exact review entry and the original sessio
   const root = createRoot(host);
   try {
     await act(async () => router.load());
-    await act(async () => root.render(<RouterProvider router={router} />));
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>,
+      ),
+    );
     expect(host.querySelector('a')).toBeNull();
     for (const replacement of ['same', 'aba', 'entry'] as const) {
       await act(async () => router.navigate({ href: detail }));
       const scope = directoryScopeFor(admissions.snapshot()!);
       await act(async () => openSubjectReview(router, scope, detail, subject, review, true));
-      await until(() => !!host.querySelector('a'));
-      const link = host.querySelector('a')!;
+      await until(() => !!host.querySelector(`a[href="${detail}"]`));
+      const link = host.querySelector(`a[href="${detail}"]`)!;
       expect(link.getAttribute('href')).toBe(detail);
       const back = retained(link, 'onClick');
       if (replacement === 'entry') {
-        await act(async () => router.navigate({ href: '/en/my/contexts' }));
+        await act(async () => router.navigate({ href: `/${locale}/my/contexts` }));
         await act(async () => router.navigate({ href: review }));
       } else await act(async () => replace(client, replacement));
       expect(host.querySelector('a')).toBeNull();
@@ -633,7 +701,53 @@ test('the chooser return requires the exact review entry and the original sessio
       expect(prevented).toBe(true);
       expect(router.history.location.href).toBe(review);
     }
+    expect(choiceCalls).toHaveLength(0);
+    await act(async () => router.navigate({ href: detail }));
+    const hasPicker = () => !!host.querySelector('[data-slot="entity-picker"]');
+    await until(hasPicker);
+    for (const outcome of ['unconfirmed', 'ready', 'input', 'choice', 'aba', 'failure', 'throw'] as const) {
+      eligible = outcome !== 'unconfirmed';
+      const scope = directoryScopeFor(admissions.snapshot()!);
+      await act(async () => openSubjectReview(router, scope, detail, subject, review, true));
+      expect(!!host.querySelector(`a[href="${detail}"]`)).toBe(eligible);
+      const gate = eligible ? hold('choice') : undefined;
+      await act(async () => router.history.back());
+      await until(hasPicker);
+      if (!gate) {
+        expect(choiceCalls).toHaveLength(0);
+        expect(pickerProps(host).value).toEqual([]);
+        continue;
+      }
+      await until(() => choiceCalls.length === 1);
+      expect(choiceCalls[0]?.headers.get('rezics-session-token')).toBe('current-context-session');
+      expect(choiceCalls[0]?.context).toBe(fixtureId);
+      expect(choiceCalls[0]?.id).toBe(subject);
+      expect(pickerProps(host).value).toEqual([]);
+      expect(host.querySelector('a[href*="/context-review?"]')).toBeNull();
+      if (outcome === 'input') {
+        const picker = host.querySelector('[data-slot="entity-picker"]')!;
+        await act(async () => retained(picker.closest('section')!, 'onInputCapture')({}));
+      } else if (outcome === 'choice') {
+        await act(async () =>
+          pickerProps(host).onValueChange?.([
+            { id: readerB, title: 'Another subject', types: [], typeLabel: '', cover: null },
+          ]),
+        );
+      } else if (outcome === 'aba') await act(async () => replace(client, 'aba'));
+      await act(async () => gate.delivery.resolve(outcome === 'failure' || outcome === 'throw' ? outcome : 'success'));
+      await until(hasPicker);
+      await flush();
+      expect(pickerProps(host).value?.map((item) => item.id)).toEqual(
+        outcome === 'ready' ? [subject] : outcome === 'choice' ? [readerB] : [],
+      );
+      expect(choiceCalls).toHaveLength(1);
+      expect(searchNativeCalls).toHaveLength(0);
+      choiceCalls.length = 0;
+    }
   } finally {
+    nextGate = undefined;
+    choiceCalls.length = 0;
+    envelopes.length = 0;
     await act(async () => root.unmount());
     client.clear();
     host.remove();
