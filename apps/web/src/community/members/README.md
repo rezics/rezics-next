@@ -52,6 +52,16 @@ under its original authority, preserving predecessor history. If the selection f
 roster offers Retry at that coordinate directly. Neither path reopens the account or repeats a command.
 Returning restores keyboard focus to the still-current account button, otherwise the heading.
 
+Refresh account rechecks the ready selection's membership and action advice at the same roster coordinate.
+It uses the original selection address without a command intent. An entered absence can become a current
+membership, including after a temporary failure and an explicit retry of that read.
+A row selection stays bound to its original interval. Refresh and Retry focus the inspection
+heading. If readback removes the inspection, focus returns to the roster heading unless the reader moved away.
+
+Disable Refresh account while an addition, removal or ban has a draft, open review, pending read or command,
+uncertain outcome or outstanding receipt. Check status and its Retry keep the accepted addition intent.
+A ban receipt stays with its panel until deliberate departure or loss of access.
+
 Realm, caller, session/CSRF epoch, locale, exposure or source replacement retires the old visit and all deferred
 read/focus effects. The browser observes successful normalized session observations, including error/invalidation and
 same-credential replacement, and both legacy and incarnation-keyed viewer exposure queries. Every away/back transition
@@ -101,9 +111,10 @@ the result. An admitted confirmation refreshes the roster again. Denial or sessi
 ## Cost
 
 - Touches: one page request per explicit page operation, at most one selected request per deliberate selection,
-  explicit retry or status check; no identity hydration, global scans, hidden refill, client sorting, accumulation or
-  polling. Each roster move and page Retry issues one native GET; selection, exact lookup, selected retry or status
-  readback issues one exact-account GET. Back after concealment or change issues one roster GET.
+  account refresh, retry or status check. There is no identity hydration, global scan, hidden refill, client sorting,
+  accumulation or polling. Each roster move and page Retry issues one native GET. Selection, exact lookup, account
+  refresh, selected retry or status readback issues one exact-account GET.
+  Back after concealment or change issues one roster GET.
   Other returns reuse the admitted roster. Accepted removal and confirmed removal readback each refresh the cursor-free
   roster with one GET. The unavailable fixture makes zero native requests. The installed route requires the admitted
   browser session and viewer binding.

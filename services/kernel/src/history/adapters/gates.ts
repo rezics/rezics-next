@@ -2,15 +2,12 @@ import type { CommandTransaction } from '../../command/command.ts';
 import seal from './seal.sql';
 import { type AccountReference, HistorySealedError, validateScope } from '../contract/index.ts';
 
-const holdSealSql = `SELECT phase FROM core.history_seal
-  WHERE partition_no=$1 AND account_route=$2 AND account_id=$3 FOR SHARE`;
-
-const openSealSql = `WITH held AS MATERIALIZED (${holdSealSql}), inserted AS (
-  INSERT INTO core.history_seal(partition_no,account_route,account_id)
-  SELECT $1,$2,$3 WHERE NOT EXISTS (SELECT FROM held)
-  ON CONFLICT DO NOTHING RETURNING phase
-)
-SELECT phase FROM held UNION ALL SELECT phase FROM inserted`;
+// Use the same exact arbiter as the locator trigger. A concurrent first
+// insert either supplies the row under SHARE or aborts this serializable attempt.
+const openSealSql = `INSERT INTO core.history_seal AS guard (partition_no, account_route, account_id)
+  VALUES ($1, $2, $3)
+  ON CONFLICT (partition_no, account_route, account_id) DO SELECT FOR SHARE
+  RETURNING guard.phase`;
 
 /** Hold an existing seal or its new row through commit, in stable account order. */
 export async function guardHistoryAccounts(
@@ -24,11 +21,8 @@ export async function guardHistoryAccounts(
   )) {
     const args = [partition, account.accountRoute, account.accountId];
     const {
-      rows: [opened],
+      rows: [held],
     } = await tx.query(openSealSql, args);
-    // A concurrent insert can win the unique key without being visible to the
-    // opening statement. Take SHARE on its row using the next statement's snapshot.
-    const held = opened ?? (await tx.query(holdSealSql, args)).rows[0];
     if (held?.phase !== 'open') throw new HistorySealedError();
   }
 }

@@ -13,7 +13,7 @@ import { RealmMembersVisit } from './visit';
 import { boundedRealmMemberPage, type MemberIdentity, type RealmMembersSource } from './source';
 import { MemberAddition } from './addition';
 import { MemberRemoval } from './removal';
-import { SelectedRealmMemberContext } from './selected-account';
+import { MemberRefreshBlocks, SelectedRealmMemberContext } from './selected-account';
 import { RealmBansPanel } from '../realm-bans-panel';
 import {
   ManagementField,
@@ -70,6 +70,8 @@ export function RealmMembersPage({
   const rowButtons = useRef(new Map<string, HTMLButtonElement>());
   const returnFocus = useRef<{ visit: RealmMembersVisit; accountId: string; from: Element | null } | null>(null);
   const movementFocus = useRef<{ visit: RealmMembersVisit; address: MemberAddress; from: Element | null } | null>(null);
+  const [refreshBlocks, setRefreshBlocks] = useState(0);
+  const readbackFocus = useRef<RealmMembersVisit | null>(null);
   const selectedAddress = snapshot.selection?.address;
   const lastFocused = useRef<typeof selectedAddress>(undefined);
   useLayoutEffect(() => {
@@ -77,6 +79,14 @@ export function RealmMembersPage({
     lastFocused.current = selectedAddress;
     inspection.current?.focus();
   }, [selectedAddress, visit]);
+  useLayoutEffect(() => {
+    const owner = readbackFocus.current;
+    if (!owner || (owner === visit && snapshot.selection?.read.kind === 'loading')) return;
+    readbackFocus.current = null;
+    if (owner === visit && !snapshot.selection && visit.isCurrent() && document.activeElement === document.body) {
+      heading.current?.focus();
+    }
+  }, [snapshot, visit]);
   useLayoutEffect(() => {
     const request = returnFocus.current;
     if (!request || snapshot.selection) return;
@@ -113,6 +123,7 @@ export function RealmMembersPage({
   }, [snapshot, visit]);
 
   function close() {
+    readbackFocus.current = null;
     const address = snapshot.selection?.address;
     if (address) returnFocus.current = { visit, accountId: address.accountId, from: document.activeElement };
     visit.closeSelection();
@@ -132,6 +143,19 @@ export function RealmMembersPage({
     if (removalResult && document.activeElement === document.body && visit.isCurrent()) removalNotice.current?.focus();
   }, [removalResult, visit]);
   const selected = selection?.read;
+  const refreshBlocked =
+    refreshBlocks > 0 || snapshot.removing || (removal?.kind === 'accepted' && removal.status !== 'ended');
+
+  function readAccountAgain() {
+    if (!selection || !visit.isCurrent() || visit.snapshot().selection !== selection) return;
+    if (selected?.kind === 'ready' && refreshBlocked) return;
+    // The activating button disappears during the read. Keep Back and Retry in reach.
+    readbackFocus.current = visit;
+    inspection.current?.focus();
+    if (selected?.kind === 'ready') void visit.refreshSelected();
+    else void visit.retrySelected();
+  }
+
   const actionableSelected = selected?.kind === 'ready' ? selected : selection?.previous;
   const selectedMember = useMemo(() => {
     if (read.kind !== 'ready' || !selection || selected?.kind !== 'ready') return null;
@@ -316,8 +340,13 @@ export function RealmMembersPage({
               ) : null}
             </div>
             <div className="flex min-w-0 max-w-full flex-wrap gap-2">
-              {selected.kind === 'failed' || selected.kind === 'unavailable' ? (
-                <Button variant="outline" className="text-start" onClick={() => void visit.retrySelected()}>
+              {selected.kind === 'ready' ? (
+                <Button variant="outline" className="text-start" disabled={refreshBlocked} onClick={readAccountAgain}>
+                  <RefreshCw aria-hidden="true" className="size-4" />
+                  {m.rm_review_refresh_account()}
+                </Button>
+              ) : selected.kind === 'failed' || selected.kind === 'unavailable' ? (
+                <Button variant="outline" className="text-start" onClick={readAccountAgain}>
                   {m.realm_members_retry_selected()}
                 </Button>
               ) : null}
@@ -352,7 +381,7 @@ export function RealmMembersPage({
               </ManagementNotice>
             )}
             {selected.kind === 'ready' || selection.statusIntent ? (
-              <div className="min-w-0 space-y-4">
+              <MemberRefreshBlocks.Provider value={setRefreshBlocks}>
                 {actionableSelected && read.kind === 'ready' ? (
                   <MemberAddition
                     key={`${selection.address.accountId}:${selection.address.authority}:${selection.address.membershipInterval ?? 'entered'}:${actionableSelected.membershipEpisode}`}
@@ -399,7 +428,7 @@ export function RealmMembersPage({
                     </div>
                   </SelectedRealmMemberContext.Provider>
                 ) : null}
-              </div>
+              </MemberRefreshBlocks.Provider>
             ) : null}
           </div>
         </section>

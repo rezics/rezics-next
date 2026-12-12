@@ -8,6 +8,7 @@ import {
 } from '../community/community-driver.ts';
 import { aliasProperty, correctCharacter, readCharacter } from '../community/character-journey.ts';
 import { replayJourneys, scoreJourneys, type Journey, type Observation } from './support/scheduled-journeys.ts';
+import { expectedChoices, scheduledVote, type Choice } from './support/scheduled-votes.ts';
 import { settleJourneyEffects } from './support/settle-journey-effects.ts';
 import { sharedSubjectClient } from './support/shared-subject.ts';
 
@@ -56,10 +57,11 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
       expect(subject.statements[aliasProperty]![0]!.references[0]!.parts[0]!.value.content).toMatch(/^https:\/\//);
     };
     const voters = [member, outsider];
+    const choices = new Map<string, (Choice | undefined)[]>();
     const vote = async (target: typeof article, index: number) => {
       const actor = voters[index % voters.length]!;
       const path = `/v1/posts/${target.firstPost.id}/reaction`;
-      const kind = ['upvote', 'downvote', null][Math.floor(index / voters.length) % 3] ?? null;
+      const kind = scheduledVote(index, voters.length);
       const response = await driver.request({
         actor,
         path,
@@ -91,6 +93,7 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
                (SELECT count(*)::text FROM dbos.workflow_status) AS operations`);
       return result.rows[0]!;
     };
+    const convergenceFailures: string[] = [];
     const phase = async (
       name: string,
       lanes: Lane[],
@@ -227,12 +230,60 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
         }),
       );
       if (lanes.includes('vote')) {
-        const visitor = await get<Page>(pages(target.id));
-        const post = visitor.posts[0]!;
-        expect(post.id).toBe(target.firstPost.id);
-        expect(post).not.toHaveProperty('viewerReaction');
-        expect(post.reactions.upvote ?? 0).toBe(0);
-        expect(post.reactions.downvote ?? 0).toBe(0);
+        // Check the settled total against the real voters. A skipped clear leaves a choice.
+        // Charge these extra observations outside both the arrival window and the worker drain.
+        const checkStart = performance.now();
+        const statements = observer.records.length;
+        const expected = expectedChoices(rows, choices.get(target.id) ?? voters.map(() => null));
+        choices.set(target.id, expected);
+        const read = async (actor?: (typeof voters)[number]) => {
+          const visitor = await get<Page>(pages(target.id), actor);
+          const post = visitor.posts[0]!;
+          expect(post.id).toBe(target.firstPost.id);
+          return post;
+        };
+        const checks = await Promise.allSettled([...voters.map((actor) => read(actor)), read()]);
+        let failure: string | null = 'private readback';
+        try {
+          const confirmed: Choice[] = [];
+          for (const [index, choice] of expected.entries()) {
+            failure = 'private readback';
+            const result = checks[index]!;
+            if (result.status !== 'fulfilled') throw result.reason;
+            const actual = result.value.viewerReaction;
+            if (actual !== null && actual !== 'upvote' && actual !== 'downvote')
+              throw new Error('Missing or unsupported personal vote');
+            failure = 'private disagreement';
+            if (choice !== undefined) expect(actual).toBe(choice);
+            confirmed.push(actual);
+          }
+          choices.set(target.id, confirmed);
+          failure = 'public readback';
+          const visitor = checks[voters.length]!;
+          if (visitor.status !== 'fulfilled') throw visitor.reason;
+          failure = 'private choice in public response';
+          expect(visitor.value).not.toHaveProperty('viewerReaction');
+          failure = 'public disagreement';
+          for (const kind of ['upvote', 'downvote'] as const)
+            expect(visitor.value.reactions[kind] ?? 0).toBe(confirmed.filter((vote) => vote === kind).length);
+          failure = null;
+        } catch {
+          // The original score still includes every failed or unissued action. Keep the next phase observable.
+          convergenceFailures.push(`${name} (${failure})`);
+        }
+        console.info(
+          'shared-vote-convergence',
+          JSON.stringify({
+            name,
+            current: failure === null,
+            failure,
+            unknown: expected.filter((choice) => choice === undefined).length,
+            checks: checks.length,
+            rejected: checks.filter((check) => check.status === 'rejected').length,
+            elapsedMs: performance.now() - checkStart,
+            statements: observer.records.length - statements,
+          }),
+        );
       }
     };
     for (const lane of all) await phase(lane, [lane]);
@@ -244,6 +295,7 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
     await phase('independent release', all, { release: true, split: true });
     await first.withdraw();
     await separateReading.resume();
+    expect(convergenceFailures).toEqual([]);
     for (const { phase, rows } of history) {
       expect(
         rows.filter((row) => row.error !== undefined || row.completedMs === null),

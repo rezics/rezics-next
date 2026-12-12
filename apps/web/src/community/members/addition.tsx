@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { useMemberRefreshBlock } from './selected-account';
 import { m } from '../../paraglide/messages.js';
 import { ManagementField, ManagementReference, ManagementReview } from './management-ui';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
@@ -39,6 +40,7 @@ export function MemberAddition({
 }) {
   const id = useId();
   const [state, setState] = useState<State>({ kind: 'idle' });
+  useMemberRefreshBlock('intent' in state);
   const stateNow = useRef<State>(state);
   stateNow.current = state;
   const intentNow = useRef<MemberAdditionIntent | null>(null);

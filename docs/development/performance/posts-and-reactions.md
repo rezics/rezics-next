@@ -256,6 +256,35 @@ The largest reader median shift here was +1.10 ms on Following. B `mxjms7ex-c537
 returned 144/144 expected outcomes, with Following medians of 61.44, 71.21 and 70.77 ms.
 Equal counts in a closed loop cannot establish isolation under equal sustained arrival rates.
 
+### R1 · Cost of confirming a choice
+
+In the [M1 pair](shared-subject-journeys.md#equal-rate-interference-around-a-shared-subject)
+at `54f427599a6ee`, 52 of 168 vote journeys missed 250 ms. Average personal readback was
+166.02 ms out of 246.88 ms total. The post page is also a regular visit. A saved choice
+does not make that page eligible to skip the latest discussion, access or withdrawal checks.
+
+The [Content reader](../../../services/kernel/src/content/reads.ts) can reuse the opening
+of a published discussion when an authenticated first page selects exactly that one Post
+and reaches the end. It independently prepares the ordinary root and the selected buyer
+checks before and after personal state and counts. The retained source, original deadline
+and final page barrier still apply. A missing root conceals the whole page. A buyer
+decision cannot replace ordinary access. Charged, withheld, paged, draft, author-admission
+and multi-entry paths retain their existing proof.
+
+For an eligible Realm opening this reduces the combined chain reads from six to four,
+body selections from four to three, and matching Realm observations from six to four.
+Keep both buyer checks. Excluding both shared-release phases gives a conservative
+144 eligible readbacks, including 40 late votes, with 23,071.34 ms of observed readback.
+Subtracting 25% of just those readbacks from each original and holding the rest fixed
+leaves 32 late votes and p95 of 418.5 ms. The longest tail is unchanged. This sensitivity
+does not predict a 25% saving or account for changed queue interactions.
+
+[Regression cases](../../../services/kernel/test/content/post-page-batch.test.ts) cover a
+private choice, a different account, guest isolation, both buyer failures, a changed or
+cleared vote and withdrawal while reading totals. The revision is unmeasured. Reject a
+mismatch at either observation, missed withdrawal, changed cursor, extra work on an
+ordinary reply page or no saving on matched whole visits.
+
 ## J7 participation and return
 
 The [17 first-public cases](../../../apps/web/scripts/first-public-journeys-paths.ts) still require
