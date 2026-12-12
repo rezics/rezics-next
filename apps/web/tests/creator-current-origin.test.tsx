@@ -1,3 +1,4 @@
+import { chooseSelect } from './support/select';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
@@ -341,7 +342,9 @@ async function mount() {
     await tick();
   };
   const props = (element: Element) => {
-    const key = Object.getOwnPropertyNames(element).find((name) => name.startsWith('__reactProps$'))!;
+    // Only the retained handlers outlive the visit. Happy DOM proxies form keys.
+    const control = element.matches('form') ? element.querySelector('button')! : element;
+    const key = Object.getOwnPropertyNames(control).find((name) => name.startsWith('__reactProps$'))!;
     return (
       element as unknown as Record<
         string,
@@ -352,7 +355,7 @@ async function mount() {
   const submitCallback = () => props(host.querySelector('form')!).onSubmit!;
   const submit = () =>
     act(async () => {
-      submitCallback()({ preventDefault() {} });
+      host.querySelector('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     });
   const button = (label: string) => [...host.querySelectorAll('button')].find((node) => node.textContent === label)!;
   const click = (label: string) =>
@@ -367,11 +370,7 @@ async function mount() {
     });
   const createDraft = async () => {
     await fill('title', 'Captured title');
-    await act(async () => {
-      const select = host.querySelector('select')!;
-      select.value = 'usd';
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    await chooseSelect(host.querySelector('[role="combobox"]'), 'USD');
     await fill('price', '12.99');
     await fill('taxCode', 'txcd_10000000');
   };

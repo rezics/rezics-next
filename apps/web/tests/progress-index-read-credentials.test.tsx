@@ -204,9 +204,6 @@ const tick = (run: () => unknown = () => {}) =>
     await run();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-function propsOf<T>(element: Element): T {
-  return Object.entries(element).find(([key]) => key.startsWith('__reactProps$'))![1] as T;
-}
 async function mount(initial = envelope(), token: string | null = null) {
   setLocale(initial.locale as Parameters<typeof setLocale>[0], { reload: false });
   writes.length = reads.length = 0;
@@ -267,19 +264,24 @@ async function mount(initial = envelope(), token: string | null = null) {
     tick(async () => {
       await user.click(element);
     });
-  const callback = (kind: Kind) => {
+  const confirmButton = (kind: 'complete' | 'abandon') =>
+    view.getByRole('button', {
+      name: kind === 'complete' ? m.library_progress_confirm_complete() : m.library_progress_confirm_abandon(),
+      exact: true,
+    });
+  const activation = (kind: Kind) => {
     if (kind === 'start') {
-      const props = propsOf<{ onSubmit: (event: { preventDefault(): void }) => unknown }>(host.querySelector('form')!);
+      const form = host.querySelector('[data-progress-start] form')!;
       return () => {
-        void props.onSubmit({ preventDefault() {} });
+        expect(form.isConnected).toBe(true);
+        form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
       };
     }
-    return propsOf<{ onClick: () => unknown }>(
-      view.getByRole('button', {
-        name: kind === 'complete' ? m.library_progress_confirm_complete() : m.library_progress_confirm_abandon(),
-        exact: true,
-      }),
-    ).onClick;
+    const button = confirmButton(kind);
+    return () => {
+      expect(button.isConnected).toBe(true);
+      button.click();
+    };
   };
   return {
     host,
@@ -289,7 +291,7 @@ async function mount(initial = envelope(), token: string | null = null) {
     client,
     redirects,
     click,
-    callback,
+    activation,
     admit,
     indexQuery: () =>
       client
@@ -317,7 +319,7 @@ async function mount(initial = envelope(), token: string | null = null) {
             exact: true,
           }),
         );
-      return callback(kind);
+      return activation(kind);
     },
     close: async () => {
       await tick(() => root.unmount());
@@ -343,7 +345,7 @@ test('Null-CSRF readers load, retry and navigate captured sessions while new com
     expect(h.view.getByRole('button', { name: m.library_progress_start(), exact: true }).hasAttribute('disabled')).toBe(
       true,
     );
-    await tick(h.callback('start'));
+    await tick(h.activation('start'));
     for (const kind of ['complete', 'abandon'] as const) {
       await h.click(
         h.view.getByRole('button', {
@@ -390,12 +392,12 @@ test('Token loss keeps uncertain start, complete and abandon custody; arrival re
       await tick(() => h.rotate('A', null));
       expect(h.host.textContent).toContain('Private A');
       await tick(() => first.work.reject(new Error('Unknown commit result')));
-      await tick(h.callback(kind));
+      await tick(h.activation(kind));
       expect(writes).toHaveLength(1);
       await tick(() => h.rotate('A', 'A-renewed'));
       expect(writes).toHaveLength(1);
       replacement = spyOn(serverFunctions, sender).mockRejectedValue(new Error('Wrong sender'));
-      await tick(h.callback(kind));
+      await tick(h.activation(kind));
       expect(replacement).not.toHaveBeenCalled();
       expect(writes).toHaveLength(2);
       expect(writes[1]!.data).toBe(first.data);
@@ -416,7 +418,7 @@ test('Null-CSRF readers reject stale responses and callbacks across session, sub
     const h = await mount(initial);
     try {
       const oldQuery = h.indexQuery();
-      const submit = h.callback('start');
+      const submit = h.activation('start');
       const more = h.view.getByRole('link', { name: m.library_progress_more(), exact: true });
       await tick(() => {
         void h.client.invalidateQueries({ queryKey: oldQuery.queryKey });
@@ -456,8 +458,17 @@ test('Definitive finish refusals require a current-row read and a separate new c
     for (const reason of ['conflict', 'forbidden', 'closed', 'invalid'] as const) {
       const h = await mount(envelope({ sessions: [session()] }), 'A-original');
       try {
-        const stale = await h.prepare(action);
-        await tick(stale);
+        const submit = await h.prepare(action);
+        // Review replaces the button. Replay its original command even after DOM delegation has ended.
+        const button = h.view.getByRole('button', {
+          name: action === 'complete' ? m.library_progress_confirm_complete() : m.library_progress_confirm_abandon(),
+          exact: true,
+        });
+        const props = Object.entries(button).find(([key]) => key.startsWith('__reactProps$'))![1] as {
+          onClick(): void;
+        };
+        const stale = props.onClick;
+        await tick(submit);
         const first = writes[0]!;
         await tick(() => first.work.resolve({ ok: false, reason }));
         expect(h.host.querySelector('[role="alert"]')?.textContent).toContain(
@@ -516,7 +527,7 @@ test('Uncertain finish outcomes retain the exact sender, credential, key and ope
       expect(h.view.queryByRole('button', { name: reviewFinish, exact: true })).toBeNull();
       await tick(() => h.rotate('A', 'A-current'));
       replacement = spyOn(serverFunctions, 'finishProgressSession').mockRejectedValue(new Error('Wrong sender'));
-      await tick(h.callback('abandon'));
+      await tick(h.activation('abandon'));
       expect(replacement).not.toHaveBeenCalled();
       expect(writes[1]!.data).toBe(first.data);
       expect(writes[1]!.headers).toBe(first.headers);

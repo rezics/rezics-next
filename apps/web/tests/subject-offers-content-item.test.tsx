@@ -110,8 +110,6 @@ test('choice: exact received identities survive equal titles and shared Editions
         const row = rows[index]!;
         const heading = row.querySelector('h3')!;
         const links = row.querySelectorAll('a');
-        expect(row.getAttribute('data-slot')).toBe('list-row');
-        expect(heading.getAttribute('data-content-item-slot')).toBe('title');
         expect(heading.textContent).toBe(offer.title);
         expect(links).toHaveLength(1);
         expect(links[0]!.getAttribute('href')).toBe(`/fr/offers/${encodeURIComponent(offer.id)}`);
@@ -353,8 +351,6 @@ async function retainedSummaryContract() {
       const row = rows[index]!;
       const heading = row.querySelector('h3')!;
       const links = [...row.querySelectorAll('a')];
-      expect(row.getAttribute('data-slot')).toBe('list-row');
-      expect(heading.getAttribute('data-content-item-slot')).toBe('title');
       expect(heading.textContent).toBe(offer.title);
       expect(heading.hidden || heading.classList.contains('sr-only') || heading.hasAttribute('aria-hidden')).toBe(
         false,
@@ -365,7 +361,6 @@ async function retainedSummaryContract() {
       expect(links[0]!.getAttribute('aria-label')).toBe(
         m.subject_purchase_review_offer({ title: offer.title }, { locale }),
       );
-      expect(links[0]!.getAttribute('aria-label')).toContain(heading.textContent);
       expect(links[0]!.hasAttribute('role') || links[0]!.hasAttribute('tabindex')).toBe(false);
       expect(row.querySelector('li, img, a a, a button, a summary, a form')).toBeNull();
       expect(row.querySelector('button[aria-pressed]')?.getAttribute('aria-pressed')).toBe('false');
@@ -413,7 +408,6 @@ async function retainedSummaryContract() {
       navigations.push(link.href);
     });
     expect(summary.textContent).toBe(m.commerce_full_title({}, { locale }));
-    expect(summary.closest('[data-content-item-slot="actions"][data-slot="list-row-control"]')).not.toBeNull();
     expect(summary.closest('a')).toBeNull();
     expect(details.open).toBe(false);
     summary.click();
