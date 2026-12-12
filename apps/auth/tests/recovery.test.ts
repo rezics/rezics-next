@@ -8,6 +8,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
+import en from '../messages/en.json';
 
 const app = join(import.meta.dir, '..');
 const timeout = 300_000;
@@ -251,14 +252,14 @@ async function startForm(page: Page) {
   const address = page.getByLabel(/email/i);
   await address.waitFor({ state: 'visible' });
   expect(await address.count(), 'recovery start has a labelled email field').toBe(1);
-  return { address, submit: page.getByRole('button', { name: 'Send recovery link', exact: true }) };
+  return { address, submit: page.getByRole('button', { name: en.auth_recovery_start_submit, exact: true }) };
 }
 
 async function completeForm(page: Page) {
-  const password = page.getByLabel(/new password/i);
+  const password = inputByLabel(page, en.auth_recovery_password);
   await password.waitFor({ state: 'visible' });
   expect(await password.count(), 'recovery completion has a labelled new password field').toBe(1);
-  return { password, submit: page.getByRole('button', { name: 'Update password', exact: true }) };
+  return { password, submit: page.getByRole('button', { name: en.auth_recovery_complete_submit, exact: true }) };
 }
 
 async function sendStart(page: Page, address: string) {
@@ -301,24 +302,10 @@ test(
       try {
         expect(page.url()).toBe(`${origin}/recovery`);
         const alert = page.getByRole('alert');
-        await alert.waitFor({ state: 'visible' });
-        expect(await alert.innerText()).toMatch(/invalid|expired/i);
-        const focused = await page.evaluate(() => {
-          const active = document.activeElement;
-          return active instanceof HTMLElement
-            ? {
-                tag: active.tagName,
-                id: active.id,
-                role: active.getAttribute('role'),
-                text: active.textContent?.trim(),
-              }
-            : null;
-        });
-        expect(await alert.evaluate((element) => element === document.activeElement), JSON.stringify(focused)).toBe(
-          true,
-        );
-        expect(await page.getByLabel(/new password/i).count()).toBe(0);
-        expect(await page.getByRole('button', { name: 'Update password', exact: true }).count()).toBe(0);
+        await alert.and(page.locator(':focus')).waitFor();
+        expect(await alert.innerText()).toContain(en.auth_recovery_link_invalid);
+        expect(await inputByLabel(page, en.auth_recovery_password).count()).toBe(0);
+        expect(await page.getByRole('button', { name: en.auth_recovery_complete_submit, exact: true }).count()).toBe(0);
         expect(recoveryCalls('start')).toHaveLength(0);
         expect(recoveryCalls('complete')).toHaveLength(0);
         const recoveryDocument = await page.locator('html').evaluate((element) => element.outerHTML);
@@ -330,7 +317,7 @@ test(
         }
         expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain(token);
 
-        const newLink = page.getByRole('link', { name: /new recovery link/i });
+        const newLink = page.getByRole('link', { name: en.auth_recovery_new_link, exact: true });
         expect(await newLink.getAttribute('href')).toBe('/recovery');
         await newLink.click();
         await page.getByLabel(/email/i).waitFor({ state: 'visible' });
@@ -388,7 +375,7 @@ test(
       const confirmations: string[] = [];
       for (const address of [email, 'nobody@example.test']) {
         const { address: input } = await sendStart(page, address);
-        const notice = page.getByRole('status');
+        const notice = page.getByRole('status').filter({ hasText: en.auth_recovery_start_success });
         await notice.waitFor({ state: 'visible' });
         confirmations.push((await notice.innerText()).trim());
         expect(await input.inputValue()).toBe(address);
@@ -399,7 +386,7 @@ test(
         expect(recoveryCalls('start').at(-1)?.headers.origin).toBe(origin);
         expect(JSON.parse(recoveryCalls('start').at(-1)!.body)).toEqual({ email: address });
       }
-      expect(confirmations[0]).toMatch(/recovery request was accepted/i);
+      expect(confirmations[0]).toBe(en.auth_recovery_start_success);
       expect(confirmations[1]).toBe(confirmations[0]);
       expect(recoveryCalls('start')).toHaveLength(2);
     } finally {
@@ -432,14 +419,13 @@ test(
         form.submit.click(),
       ]);
       await page.waitForURL(`${origin}/login`);
-      const passwordChanged = page.getByRole('status').filter({ hasText: /password (?:has been )?changed|reset/i });
+      const passwordChanged = page.getByRole('status').filter({ hasText: en.auth_login_recovery_success });
       await passwordChanged.waitFor({ state: 'visible' });
 
       expect(
         await page.evaluate(() => (window as unknown as { recoveryHashAtRequest?: string }).recoveryHashAtRequest),
       ).toBe('');
       expect(page.url()).toBe(`${origin}/login`);
-      expect(await passwordChanged.innerText()).toMatch(/password (?:has been )?changed|reset/i);
       expect(recoveryCalls('complete')).toHaveLength(1);
       const completion = recoveryCalls('complete')[0]!;
       expect(completion.method).toBe('POST');
@@ -476,11 +462,11 @@ test(
       `/recovery#account_id=${encodeURIComponent(accountId)}&token=${encodeURIComponent(token)}`,
     );
     const expected = { account_id: accountId, token, new_password: newPassword };
-    const retry = page.getByRole('button', { name: 'Retry original submission', exact: true });
+    const retry = page.getByRole('button', { name: en.auth_recovery_retry_exact, exact: true });
     try {
       await sendComplete(page);
       expect(page.url()).toBe(`${origin}/recovery`);
-      expect(await page.getByRole('alert').innerText()).toMatch(/unknown|may have changed/i);
+      expect(await page.getByRole('alert').innerText()).toContain(en.auth_recovery_unknown);
       expect(await page.evaluate(() => sessionStorage.getItem('auth.recovery.complete'))).toBeNull();
       expect(recoveryCalls('complete')).toHaveLength(1);
 
@@ -490,7 +476,7 @@ test(
         page.waitForResponse((response) => new URL(response.url()).pathname === '/recovery/complete'),
         retry.click(),
       ]);
-      expect(await page.getByRole('alert').innerText()).toMatch(/unknown|may have changed/i);
+      expect(await page.getByRole('alert').innerText()).toContain(en.auth_recovery_unknown);
       expect(recoveryCalls('complete')).toHaveLength(2);
 
       completeStatus = 200;
@@ -525,18 +511,18 @@ test(
         await controls.submit.click();
         const alert = page.getByRole('alert');
         await alert.waitFor({ state: 'visible' });
-        expect(await alert.innerText()).toMatch(/8|128/);
+        expect(await alert.innerText()).toContain(en.auth_recovery_password_invalid);
         expect(recoveryCalls('complete')).toHaveLength(0);
       }
 
       await sendComplete(page, newPassword);
-      expect(await page.getByRole('alert').innerText()).toMatch(/8.{0,20}128|between 8 and 128/i);
+      expect(await page.getByRole('alert').innerText()).toContain(en.auth_recovery_password_invalid);
       expect(recoveryCalls('complete')).toHaveLength(1);
 
       completeStatus = 401;
       await sendComplete(page, newPassword);
-      expect(await page.getByRole('alert').innerText()).toMatch(/invalid|expired/i);
-      expect(await page.getByRole('link', { name: /new recovery link/i }).count()).toBe(1);
+      expect(await page.getByRole('alert').innerText()).toContain(en.auth_recovery_link_invalid);
+      expect(await page.getByRole('link', { name: en.auth_recovery_new_link, exact: true }).count()).toBe(1);
       expect(recoveryCalls('complete')).toHaveLength(2);
     } finally {
       await page.context().close();
@@ -546,41 +532,46 @@ test(
 );
 
 test(
-  'rate limits and outages say when to try again',
+  'recovery displays the retry delay and treats a lost acknowledgement as an unresolved request',
   async () => {
     calls.length = 0;
-    const startPage = await open();
+    const delay = en.auth_failure_retry_after.replace('{seconds}', String(retryAfter));
+    const start = await open();
     try {
-      for (const status of [429, 503] as const) {
-        startStatus = status;
-        await sendStart(startPage.page, email);
-        const message = (await startPage.page.getByRole('alert').innerText()).trim();
-        expect(message).toMatch(/try again|later|wait/i);
-        if (status === 429) {
-          expect(message).toContain(String(retryAfter));
-          expect(message).toMatch(/seconds?/i);
-        }
-      }
+      const { page } = start;
+      startStatus = 429;
+      await sendStart(page, email);
+      await page.getByRole('alert').filter({ hasText: delay }).waitFor();
+
+      startStatus = 503;
+      await sendStart(page, email);
+      await page.getByRole('alert').filter({ hasText: en.auth_recovery_start_unknown }).waitFor();
+      await page.getByRole('button', { name: en.auth_recovery_new_link, exact: true }).click();
+      await page.getByText(en.auth_recovery_resend_confirmation, { exact: true }).waitFor();
+      await page.getByRole('button', { name: en.auth_recovery_resend_submit, exact: true }).waitFor();
+      expect(recoveryCalls('start')).toHaveLength(2);
     } finally {
-      await startPage.page.context().close();
+      await start.page.context().close();
     }
 
-    const completePage = await open(
+    const complete = await open(
       `/recovery#account_id=${encodeURIComponent(accountId)}&token=${encodeURIComponent(token)}`,
     );
     try {
-      for (const status of [429, 503] as const) {
-        completeStatus = status;
-        await sendComplete(completePage.page);
-        const message = (await completePage.page.getByRole('alert').innerText()).trim();
-        expect(message).toMatch(/try again|later|wait/i);
-        if (status === 429) {
-          expect(message).toContain(String(retryAfter));
-          expect(message).toMatch(/seconds?/i);
-        }
-      }
+      const { page } = complete;
+      completeStatus = 429;
+      await sendComplete(page);
+      await page.getByRole('alert').filter({ hasText: delay }).waitFor();
+
+      completeStatus = 503;
+      const { password } = await sendComplete(page);
+      await page.getByRole('alert').filter({ hasText: en.auth_recovery_unknown }).waitFor();
+      expect(await password.isEditable()).toBe(false);
+      expect(await password.inputValue()).toBe(newPassword);
+      await page.getByRole('button', { name: en.auth_recovery_retry_exact, exact: true }).waitFor();
+      expect(recoveryCalls('complete')).toHaveLength(2);
     } finally {
-      await completePage.page.context().close();
+      await complete.page.context().close();
     }
   },
   timeout,
