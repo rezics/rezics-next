@@ -47,6 +47,56 @@ export function tagSuggestionQueries() {
   return lookups?.slice();
 }
 
+// Only the paging visit splits the directory and the selected discussions into three short windows.
+const notes = concepts[1]!;
+export const pagingNotes = {
+  ...notes,
+  discussions: [notes.discussions[0]!, translationTag.discussions[1]!, notes.discussions[1]!],
+};
+const pagingConcepts = concepts.map((concept) => (concept.id === pagingNotes.id ? pagingNotes : concept));
+const tagWindows = [
+  { cursor: null, rows: pagingConcepts.slice(0, 3) },
+  { cursor: 'more_tags', rows: pagingConcepts.slice(3, 5) },
+  { cursor: 'last_tags', rows: pagingConcepts.slice(5) },
+];
+const threadCursors = [null, 'more_topics', 'last_topics'];
+let pagingVisit: symbol | undefined;
+
+export function prepareTagPaging() {
+  const visit = Symbol();
+  pagingVisit = visit;
+  return () => {
+    if (pagingVisit === visit) pagingVisit = undefined;
+  };
+}
+
+function pagedTags(params: URLSearchParams) {
+  const directory = tagWindows.findIndex(({ cursor }) => cursor === params.get('tagCursor'));
+  const selected = pagingConcepts.find(({ id }) => id === params.get('tag'));
+  const result = threadCursors.indexOf(params.get('threadCursor'));
+  if (directory < 0 || result < 0 || (result > 0 && selected !== pagingNotes)) return expired;
+  const page = {
+    realmId: interfaceRealmId,
+    tags: tagWindows[directory]!.rows.map(({ id, name, discussions }) => ({
+      id,
+      name,
+      minimumTopicCount: discussions.length,
+    })),
+    nextTagCursor: tagWindows[directory + 1]?.cursor ?? null,
+    selection:
+      selected === pagingNotes
+        ? {
+            ...pagingNotes,
+            discussions: pagingNotes.discussions.slice(result, result + 1),
+            nextThreadCursor: threadCursors[result + 1] ?? null,
+          }
+        : selected
+          ? { ...selected, nextThreadCursor: null }
+          : null,
+  } satisfies RealmThreadTagPage;
+  return { status: 200, ...page };
+}
+
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
@@ -105,6 +155,7 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm_thread_tags')) return { status: 403 };
       const params = new URL(request.url).searchParams;
+      if (pagingVisit) return pagedTags(params);
       const tagCursor = params.get('tagCursor');
       if ((tagCursor && tagCursor !== 'more_tags') || params.has('threadCursor')) return expired;
       const selected = concepts.find(({ id }) => id === params.get('tag'));
