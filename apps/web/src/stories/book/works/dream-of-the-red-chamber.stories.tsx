@@ -96,11 +96,12 @@ export const ReviewActions: Story = {
       await userEvent.click(menu);
       await userEvent.click(await portal.findByText(label, { exact: true }));
     };
-    const close = async (dialog: ReturnType<typeof within>) => {
+    const close = async (dialog: ReturnType<typeof within>, trigger = menu) => {
       await userEvent.click(dialog.getByRole('button', { name: m.report_copy_recovery_close() }));
-      await waitFor(() => expect(menu).toHaveFocus());
+      await waitFor(() => expect(trigger).toHaveFocus());
     };
-    await select(m.favorites_heading());
+    const save = within(review).getByRole('button', { name: m.favorites_save() });
+    await userEvent.click(save);
     const favorite = within(await portal.findByRole('dialog', { name: m.favorites_heading() }));
     await userEvent.click(
       await favorite.findByRole('button', {
@@ -112,7 +113,7 @@ export const ReviewActions: Story = {
         name: m.favorites_remove_target({ subject: m.favorites_discussion() }),
       }),
     ).toBeVisible();
-    await close(favorite);
+    await close(favorite, save);
     await select(m.thread_watch_watch());
     const watch = within(await portal.findByRole('dialog', { name: m.thread_watch_watch() }));
     await userEvent.click(await watch.findByRole('button', { name: m.thread_watch_watch() }));

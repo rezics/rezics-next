@@ -317,13 +317,13 @@ export declare function ReactionResponseSchema(): import("typebox").TObject<{
     kind: import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">;
 }>;
 export declare const SubjectReactionInputSchema: import("typebox").TObject<{
-    kind: import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">;
+    kind: import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">;
 }>;
 export declare const SubjectReactionResponseSchema: import("typebox").TObject<{
-    kind: import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">;
+    kind: import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">;
 }>;
 export declare const SubjectOwnReactionResponseSchema: import("typebox").TObject<{
-    kind: import("typebox").TUnion<[import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">, import("typebox").TNull]>;
+    kind: import("typebox").TUnion<[import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">, import("typebox").TNull]>;
 }>;
 export declare const SubjectReactionRedirectResponseSchema: import("typebox").TObject<{
     redirect: import("typebox").TObject<{

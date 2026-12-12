@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { bindCommandHistoryEvidence } from '../../src/history/application/index.ts';
+import { ACCOUNT_ROLE_BITS } from '../../src/history/contract/index.ts';
 import { createLifecycleCommands } from '../../src/access/lifecycle.ts';
 import { mergeSubjects } from '../../src/semantic/merges.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -25,14 +27,24 @@ afterAll(async () => {
 
 async function subject(label: string): Promise<string> {
   const id = newId(f.targetRoute);
+  const actor = await f.verified(f.managerId);
   await createSubject(f.db.pool, {
-    actor: await f.verified(f.managerId),
+    actor,
     target: { route: f.targetRoute, id },
     idempotencyKey: crypto.randomUUID(),
     digest: createHash('sha256').update(id).digest(),
     item: { type: 'schema:Book', labels: { en: label } },
     release: { digest: bundledDigest, release: bundledRelease },
-    authorize: async () => true,
+    async authorize(tx) {
+      bindCommandHistoryEvidence(tx, [
+        {
+          accountId: actor.accountId,
+          accountRoute: routeOf(actor.accountId)!,
+          roles: ACCOUNT_ROLE_BITS.actor | ACCOUNT_ROLE_BITS.principal | ACCOUNT_ROLE_BITS['acting-human'],
+        },
+      ]);
+      return true;
+    },
   });
   await f.grant(id, ['reaction:set']);
   return id;
@@ -90,26 +102,19 @@ test('a person sets, changes and clears one reaction on a subject, and counts an
   expect((await counts(targetId)).counts).toEqual([]);
 });
 
-test('subject reactions accept the five emoji kinds and reject score reactions with the invalid-kind error', async () => {
+test('subject reactions store votes and retained emoji kinds in the same slot', async () => {
   const targetId = await subject('Reaction kinds');
   const actor = await f.verified();
-  for (const kind of ['like', 'love', 'laugh', 'insightful', 'sad'] as const) {
+  for (const kind of ['like', 'love', 'laugh', 'insightful', 'sad', 'upvote', 'downvote'] as const) {
     await commands.setReaction(
       { clock: () => new Date(), pool: f.db.pool, access: f.access },
       actor,
       { targetKind: 'subject', targetId, kind },
       request(),
     );
-  }
-  for (const kind of ['upvote', 'downvote'] as const) {
-    await expect(
-      commands.setReaction(
-        { clock: () => new Date(), pool: f.db.pool, access: f.access },
-        actor,
-        { targetKind: 'subject', targetId, kind },
-        request(),
-      ),
-    ).rejects.toThrow('Invalid reaction kind');
+    await relay();
+    expect(await reactor(targetId)).toBe(kind);
+    expect((await counts(targetId)).counts).toEqual([{ kind, count: 1 }]);
   }
 });
 

@@ -1,3 +1,8 @@
+import { createHash } from 'node:crypto';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { setupContent } from '../../src/content/setup.ts';
+import { mergeSubjects } from '../../src/semantic/merges.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import { expect, test } from 'bun:test';
 import { AuthenticationError } from '../../src/request/authentication-error.ts';
@@ -15,10 +20,11 @@ import { observeSql } from './support/sql-observer.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 
-test('selected native Subject projections distinguish coverage, five kinds, clear and private viewer slots', async () => {
+test('selected native Subject projections distinguish coverage, votes, historical kinds, clear and private viewer slots', async () => {
   const world = await createReactionRelayBase();
   let effects: Awaited<ReturnType<typeof world.startEffects>> | undefined;
   try {
+    await setupContent(world.system.database.pool);
     const dependencies = {
       clock: () => new Date(),
       pool: world.system.database.pool,
@@ -53,7 +59,7 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
         target: { targetKind: 'subject', targetId: id },
         counts: { state: 'unavailable' },
         viewer: { state: 'available', kind: null },
-        action: 'denied',
+        action: 'allowed',
       },
     });
     effects = await world.startEffects();
@@ -68,13 +74,13 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
       const delivery = await capture.read();
       await effects!.waitForEffect(delivery.envelope, delivery.eventSeq);
     };
-    for (const kind of ['like', 'love', 'laugh', 'insightful', 'sad']) {
+    for (const kind of ['like', 'love', 'laugh', 'insightful', 'sad', 'upvote', 'downvote']) {
       await write(kind);
       expect(await read()).toMatchObject({
         subjectReactions: {
           counts: { state: 'available', values: { [kind]: 1 } },
           viewer: { state: 'available', kind },
-          action: 'denied',
+          action: 'allowed',
         },
       });
     }
@@ -97,7 +103,7 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
       subjectReactions: {
         counts: { state: 'available', values: {}, asOf: { epoch: expect.any(Number), position: expect.any(String) } },
         viewer: { state: 'available', kind: null },
-        action: 'denied',
+        action: 'allowed',
       },
     });
 
@@ -108,7 +114,7 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
       expect(projected).toHaveLength(2);
       for (const item of projected) {
         const projection = 'subjectReactions' in item.summary ? item.summary.subjectReactions : undefined;
-        expect(projection?.action).toBe('denied');
+        expect(projection?.action).toBe('sign_in');
         expect(projection).not.toHaveProperty('viewer');
         expect(projection?.counts).toEqual({ state: 'available', values: {}, asOf: expect.any(Object) });
       }
@@ -288,12 +294,23 @@ test('final native identity and account checks retire merged cards and suspended
       'Surviving Home subject',
     ]);
     const pending = await prepareFeedSubjectReactions(dependencies, actor, rows, Date.now() + 30_000);
-    const merged = await world.command<{ redirected: string; survivor: string }>(
-      'POST',
-      '/v1/subjects:merge',
-      { subjects: ids },
-      { bearer: world.governance.bearer, expectedStatus: 200 },
-    );
+    // Publish the redirect synchronously between the two feed observations.
+    const merged = await mergeSubjects(dependencies.pool, {
+      subjects: [...ids],
+      actor: world.system.actors.author.actor,
+      idempotencyKey: crypto.randomUUID(),
+      digest: createHash('sha256').update(ids.join(':')).digest(),
+      release: { digest: bundledDigest, release: bundledRelease },
+      deadline: Date.now() + 30_000,
+      authorization: {
+        action: 'subject:merge',
+        resource: { route: 0, id: GLOBAL_CONTEXT },
+        denied: () => new Error('Denied'),
+        async authorize() {
+          return 'execute';
+        },
+      },
+    });
     const current = await pending.finish();
     expect(current.some((item) => item.key.id === merged.redirected)).toBe(false);
     for (const item of current) expect(item.key.id).toBe(item.destination.id);

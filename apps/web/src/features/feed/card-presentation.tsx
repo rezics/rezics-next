@@ -90,10 +90,13 @@ export function FeedCardContext({ item, kind, locale }: { item: FeedItem; kind: 
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-feed-card-kind={kind}>
       <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground">
         <Icon aria-hidden="true" className="size-4 shrink-0" />
-        {feedCardKindLabel(kind, locale)}
+        {kind === 'work' && 'type' in item.summary && item.summary.type === 'schema:Book'
+          ? m.library_bangumi_medium_book({}, options)
+          : feedCardKindLabel(kind, locale)}
       </span>
-      <span aria-hidden="true">·</span>
-      <span data-feed-card-source={item.source}>{source}</span>
+      <span className="sr-only" data-feed-card-source={item.source}>
+        {source}
+      </span>
     </div>
   );
 }
@@ -239,8 +242,8 @@ export function FeedCardSubjectContext({ item, locale }: { item: FeedItem; local
           />
         ) : null}
         {citation.state === 'available' ? (
-          <span
-            className="min-w-0 [overflow-wrap:anywhere]"
+          <details
+            className="relative z-10 min-w-0 [overflow-wrap:anywhere]"
             data-feed-review-citation
             data-question-id={citation.question.id}
             data-question-revision={citation.question.revision}
@@ -251,8 +254,11 @@ export function FeedCardSubjectContext({ item, locale }: { item: FeedItem; local
             data-question-scale-max={citation.question.scale.max}
             data-question-display-step={citation.question.scale.displayStep}
           >
-            <bdi>{citation.question.label}</bdi>
-            <span> · </span>
+            <summary className="cursor-pointer">
+              <bdi>{citation.question.label}</bdi>
+              <span> · </span>
+              {m.home_feed_review_cited_units({ units: number.format(citation.units) }, options)}
+            </summary>
             {m.thread_provenance_vote(
               {
                 units: number.format(citation.units),
@@ -272,10 +278,8 @@ export function FeedCardSubjectContext({ item, locale }: { item: FeedItem; local
               },
               options,
             )}
-          </span>
-        ) : citation.state === 'absent' ? (
-          <span data-feed-review-citation="absent">{m.thread_review_citation_absent({}, options)}</span>
-        ) : (
+          </details>
+        ) : citation.state === 'absent' ? null : (
           <span data-feed-review-citation="withheld">{m.post_history_score_concealed({}, options)}</span>
         )}
       </div>
