@@ -2,7 +2,12 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { m } from '../../src/paraglide/messages.js';
 import type { Page } from 'playwright';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
-import { creationPosts, expectExactCreationRetry, loseCreationResponse } from './catalogue-command-response.ts';
+import {
+  creationPosts,
+  expectExactCreationRetry,
+  failNextCreationCheck,
+  loseCreationResponse,
+} from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { createSubject, hydrate } from './catalogue-relations-fixture.ts';
 import { startNativeWebStack } from './stack.ts';
@@ -62,12 +67,8 @@ test('guest, missing grant, unavailable observation, and missing work stay disti
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/character' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);
-  await stack.injectKernelFailureOnce({
-    method: 'POST',
-    path: '/v1/viewerActions',
-    status: 503,
-    body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
-  });
+  await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();
+  await failNextCreationCheck(stack);
   await page.goto(`${stack.web}/en/catalogue/character`, { waitUntil: 'domcontentloaded' });
   const unavailableForm = await characterForm(page);
   await page.getByRole('alert').filter({ hasText: m.identity_intake_authority_dependency() }).waitFor();

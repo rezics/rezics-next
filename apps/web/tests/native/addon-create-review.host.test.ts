@@ -8,6 +8,7 @@ import {
   addCitationPart,
   creationPosts,
   expectExactCreationRetry,
+  failNextCreationCheck,
   loseCreationResponse,
 } from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
@@ -41,7 +42,7 @@ test('Add-on creation reviews evidenced facts, copies a reference, and retries u
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);
   await page.locator('form').waitFor({ state: 'visible' });
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
+  await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();
   const token = crypto.randomUUID().slice(0, 8);
   const source = `https://example.org/addon-source/${token}`;
   const label = `Native evidenced add-on ${token}`;
@@ -110,18 +111,14 @@ test('guest, unavailable observation, and revoked grant keep add-on descriptors 
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/addon' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);
-  await stack.injectKernelFailureOnce({
-    method: 'POST',
-    path: '/v1/viewerActions',
-    status: 503,
-    body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
-  });
+  await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();
+  await failNextCreationCheck(stack);
   await page.goto(`${stack.web}/en/catalogue/addon`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(m.identity_intake_authority_unknown()).waitFor({ state: 'visible' });
+  await page.getByRole('alert').filter({ hasText: m.identity_intake_authority_dependency() }).waitFor();
   expect(await page.locator('#create-label-0').count()).toBeGreaterThan(0);
   expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
   await page.getByRole('button', { name: m.identity_intake_authority_retry() }).click();
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
+  await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();
 
   const alice = await stack.authPersona('alice');
   const revoked = await stack.kernel(

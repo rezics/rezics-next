@@ -5,7 +5,11 @@ import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definit
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-select.ts';
-import { expectExactCreationRetry, loseCreationResponse } from './catalogue-command-response.ts';
+import {
+  expectExactCreationRetry,
+  failNextCreationCheck,
+  loseCreationResponse,
+} from './catalogue-command-response.ts';
 import { hydrate, readPublicStatements, readSlotCandidates, waitForSuggestion } from './catalogue-relations-fixture.ts';
 import { startCatalogueStoryArcFixture, type NativeStoryArcFixture } from './catalogue-story-arc-fixture.ts';
 import type { NativeKernelRequest } from './stack.ts';
@@ -286,12 +290,7 @@ test('guest, unsigned grant, and unavailable observation keep work readable and 
 
   const page = await fixture.alice.context.newPage();
   page.setDefaultTimeout(60_000);
-  await fixture.stack.injectKernelFailureOnce({
-    method: 'POST',
-    path: '/v1/viewerActions',
-    status: 503,
-    body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
-  });
+  await failNextCreationCheck(fixture.stack);
   await page.goto(`${fixture.stack.web}${createPath}`, { waitUntil: 'domcontentloaded' });
   await hydrate(page);
   await playExpect(page.getByRole('heading', { name: fixture.parent.label })).toBeVisible();

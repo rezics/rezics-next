@@ -2,7 +2,12 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { m } from '../../src/paraglide/messages.js';
 import type { Page } from 'playwright';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
-import { chooseFood, creationPosts } from './catalogue-command-response.ts';
+import {
+  chooseFood,
+  creationPosts,
+  failNextCreationCheck,
+  failNextIdentitySearch,
+} from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -118,12 +123,8 @@ test('temporarily unknown eligibility and a failed suggestion keep creation sepa
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/new' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(30_000);
-  await stack.injectKernelFailureOnce({
-    method: 'POST',
-    path: '/v1/viewerActions',
-    status: 503,
-    body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
-  });
+  await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();
+  await failNextCreationCheck(stack);
   await page.goto(`${stack.web}/en/catalogue/new`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('alert').filter({ hasText: m.identity_intake_authority_dependency() }).waitFor();
   await page.getByRole('button', { name: m.identity_intake_authority_retry(), exact: true }).click();
@@ -133,12 +134,7 @@ test('temporarily unknown eligibility and a failed suggestion keep creation sepa
   await page.locator('#create-language-0').fill('en');
   const label = `Allowed despite search ${crypto.randomUUID()}`;
   await page.locator('#create-label-0').fill(label);
-  await stack.injectKernelFailureOnce({
-    method: 'GET',
-    path: '/v1/subjects:suggest',
-    status: 503,
-    body: '{"title":"Search unavailable","status":503,"code":"dependency_unavailable"}',
-  });
+  await failNextIdentitySearch(stack);
   await page.getByRole('button', { name: m.identity_intake_search(), exact: true }).click();
   await page
     .getByRole('alert')

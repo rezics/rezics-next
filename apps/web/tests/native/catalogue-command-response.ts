@@ -1,5 +1,6 @@
 import { expect } from 'bun:test';
 import type { Locator, Page, Route } from 'playwright';
+import { CATALOGUE_CREATE_PARENT_TYPE } from '../../src/features/catalogue/identity-intake.ts';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import type { NativeKernelRequest, NativeWebStack } from './stack.ts';
 
@@ -13,14 +14,14 @@ export async function withCommandRoute(
   exercise: () => Promise<void>,
 ) {
   if (!marker) throw new Error('Expected a unique command value');
-  let claimed = false;
+  let delivery: Promise<void> | undefined;
   const failed = Promise.withResolvers<never>();
   const handle = async (route: Route) => {
     const request = route.request();
-    if (claimed || request.method() !== 'POST' || !request.postData()?.includes(marker)) return route.fallback();
-    claimed = true;
+    if (delivery || request.method() !== 'POST' || !request.postData()?.includes(marker)) return route.fallback();
     try {
-      await intercept(route);
+      delivery = intercept(route);
+      await delivery;
     } catch (error) {
       failed.reject(error);
       await route.abort('failed').catch(() => {});
@@ -29,9 +30,10 @@ export async function withCommandRoute(
   await page.route(serverFunctions, handle);
   try {
     await Promise.race([exercise(), failed.promise]);
-    if (!claimed) throw new Error('The submitted command did not reach the browser route');
+    if (!delivery) throw new Error('The submitted command did not reach the browser route');
   } finally {
     await page.unroute(serverFunctions, handle);
+    await delivery;
   }
 }
 
@@ -105,4 +107,23 @@ export async function chooseFood(page: Page) {
   await query.fill('wd:Q2095');
   await query.press('Enter');
   await page.getByRole('button', { name: m.catalogue_create_type_select() }).click();
+}
+
+export async function failNextCreationCheck(stack: NativeWebStack) {
+  await stack.injectKernelFailureOnce({
+    method: 'POST',
+    path: '/v1/viewerActions',
+    bodyIncludes: CATALOGUE_CREATE_PARENT_TYPE,
+    status: 503,
+    body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
+  });
+}
+
+export async function failNextIdentitySearch(stack: NativeWebStack) {
+  await stack.injectKernelFailureOnce({
+    method: 'GET',
+    path: '/v1/subjects:suggest',
+    status: 503,
+    body: '{"title":"Search unavailable","status":503,"code":"dependency_unavailable"}',
+  });
 }

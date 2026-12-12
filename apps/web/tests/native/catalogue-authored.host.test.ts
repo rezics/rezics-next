@@ -14,7 +14,7 @@ const property = 'schema:abstract';
 const globalContext = '00000000-0000-8000-8000-000000000000';
 const title = 'Native original catalogue text';
 const currentText = 'The existing public abstract remains selected.';
-const replacementText = 'An original account of the book, written for this catalogue.';
+const replacementText = `An original account of the book, written for this catalogue. ${crypto.randomUUID()}`;
 const citation = 'https://example.org/native-original-text';
 const lifecycle = new NativeTestLifecycle('native catalogue authored suite');
 let stack: NativeWebStack;

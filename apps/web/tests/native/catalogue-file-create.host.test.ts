@@ -4,7 +4,12 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
-import { creationPosts, expectExactCreationRetry, loseCreationResponse } from './catalogue-command-response.ts';
+import {
+  creationPosts,
+  expectExactCreationRetry,
+  failNextCreationCheck,
+  loseCreationResponse,
+} from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -145,12 +150,8 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/file' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);
-  await stack.injectKernelFailureOnce({
-    method: 'POST',
-    path: '/v1/viewerActions',
-    status: 503,
-    body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
-  });
+  await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();
+  await failNextCreationCheck(stack);
   await page.goto(`${stack.web}/en/catalogue/file`, { waitUntil: 'domcontentloaded' });
   await page.getByText(m.identity_intake_authority_dependency()).waitFor({ state: 'visible' });
   expect(await page.getByLabel('Type', { exact: true }).count()).toBeGreaterThan(0);

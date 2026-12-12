@@ -4,7 +4,7 @@ import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definit
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-select.ts';
-import { loseCommandResponse } from './catalogue-command-response.ts';
+import { failNextCreationCheck, loseCommandResponse } from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -334,12 +334,8 @@ test('unavailable Recipe create observation keeps the draft; revoked authority d
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/recipe' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(30_000);
-  await stack.injectKernelFailureOnce({
-    method: 'POST',
-    path: '/v1/viewerActions',
-    status: 503,
-    body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
-  });
+  await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();
+  await failNextCreationCheck(stack);
   await page.goto(`${stack.web}/en/catalogue/recipe`, { waitUntil: 'domcontentloaded' });
   await page
     .getByRole('alert')

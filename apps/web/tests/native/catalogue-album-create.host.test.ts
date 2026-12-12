@@ -3,7 +3,11 @@ import type { Page } from 'playwright';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
-import { expectExactCreationRetry, loseCreationResponse } from './catalogue-command-response.ts';
+import {
+  expectExactCreationRetry,
+  failNextCreationCheck,
+  loseCreationResponse,
+} from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -176,12 +180,8 @@ test('temporarily unknown album eligibility keeps the draft and stays separate f
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/album' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(30_000);
-  await stack.injectKernelFailureOnce({
-    method: 'POST',
-    path: '/v1/viewerActions',
-    status: 503,
-    body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
-  });
+  await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();
+  await failNextCreationCheck(stack);
   await page.goto(`${stack.web}/en/catalogue/album`, { waitUntil: 'domcontentloaded' });
   await page
     .getByRole('alert')
