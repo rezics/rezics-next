@@ -1,5 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { EllipsisIcon } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { ContentActionTrigger } from '@rezics/ui/content-actions';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
@@ -72,18 +72,24 @@ function trackCopyInteraction() {
   };
 }
 
-type CopyLinkProps = { href: string; copyOnly?: boolean; extraEntries?: readonly MenuEntry[] };
+type CopyLinkProps = {
+  href: string;
+  copyOnly?: boolean;
+  extraEntries?: readonly MenuEntry[];
+  triggerRef?: RefObject<HTMLButtonElement | null>;
+};
 
 /** A changed admitted destination retires the previous row's copy interaction. */
 export function CopyDiscussionLink(props: CopyLinkProps) {
   return <CopyLink key={props.href} {...props} />;
 }
 
-function CopyLink({ href, copyOnly = false, extraEntries = [] }: CopyLinkProps) {
+function CopyLink({ href, copyOnly = false, extraEntries = [], triggerRef }: CopyLinkProps) {
   const fieldId = useId();
   const linkLabelId = useId();
   const statusId = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
+  const localTrigger = useRef<HTMLButtonElement>(null);
+  const trigger = triggerRef ?? localTrigger;
   const field = useRef<HTMLInputElement>(null);
   const attempt = useRef(0);
   const focusIntent = useRef<CopyFocusIntent | null>(null);
@@ -187,16 +193,12 @@ function CopyLink({ href, copyOnly = false, extraEntries = [] }: CopyLinkProps) 
         title={title}
         closeOnNavigation
         trigger={
-          <Button
-            className="ui-touch-target"
+          <ContentActionTrigger
             ref={trigger}
-            variant="ghost"
             size="icon"
             aria-label={m.thread_content_more_actions()}
             aria-describedby={revisionMenu ? linkLabelId : undefined}
-          >
-            <EllipsisIcon />
-          </Button>
+          />
         }
         entries={[
           ...(!copyOnly ? [{ type: 'link' as const, label: m.board_feed_open_thread(), href }] : []),

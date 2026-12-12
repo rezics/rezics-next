@@ -3,6 +3,7 @@ import { createKernelClient } from '@rezics/client';
 import { expect, userEvent, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { PageStory } from '../../page';
+import { openRevisionDetails } from '../post-details-interaction';
 import recordedRevisions from '../../../kernel/recorded/thread-history-revisions.json';
 import { ExactRevisionExample } from './exact-revision/example';
 import { current, exactRevisionViewports, id, identity, ready, selected } from './exact-revision/fixture';
@@ -26,12 +27,7 @@ export const SelectedRevision: Story = {
   ...pattern.SelectedRevision,
   play: async (context) => {
     await pattern.SelectedRevision.play?.(context);
-    const canvas = within(context.canvasElement);
-    const details = canvas.getByRole('button', { name: m.thread_provenance_heading() });
-    await expect(details).toHaveAttribute('aria-expanded', 'false');
-    details.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(details).toHaveAttribute('aria-expanded', 'true');
+    const canvas = await openRevisionDetails(context.canvasElement);
     await expect(canvas.getByText(selected.revisionId, { exact: true })).toBeVisible();
     await expect(canvas.getByText(m.discussion_provenance_details_subject_unavailable())).toBeVisible();
     await userEvent.click(canvas.getByText(m.discussion_provenance_details_heading()));
@@ -86,13 +82,11 @@ export const LongSourceReferences: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('heading', { level: 1, name: m.exact_revision_heading() })).toBeVisible();
-    const details = canvas.getByRole('button', { name: m.thread_provenance_heading() });
-    await expect(details).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(details);
-    await expect(canvas.getByText(m.discussion_provenance_details_subject_unavailable())).toBeVisible();
-    await userEvent.click(canvas.getByText(m.discussion_provenance_details_heading()));
-    await expect(canvas.getByText(m.thread_provenance_subject_reference({ id: longSubjectId }))).toBeVisible();
-    await expect(canvas.getByText((text) => text.includes(longQuestionId))).toBeVisible();
+    const details = await openRevisionDetails(canvasElement);
+    await expect(details.getByText(m.discussion_provenance_details_subject_unavailable())).toBeVisible();
+    await userEvent.click(details.getByText(m.discussion_provenance_details_heading()));
+    await expect(details.getByText(m.thread_provenance_subject_reference({ id: longSubjectId }))).toBeVisible();
+    await expect(details.getByText((text) => text.includes(longQuestionId))).toBeVisible();
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };
@@ -195,11 +189,8 @@ export const RecordedPost: Story = {
     await expect(thread).toHaveAttribute('href', expect.stringContaining(`#post-${recorded.id}`));
     await expect(view.queryByRole('link', { name: m.revision_return_to_history() })).toBeNull();
     await expect(view.queryByText(m.revision_return_unavailable())).toBeNull();
-    const details = view.getByRole('button', { name: m.thread_provenance_heading() });
-    details.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(details).toHaveAttribute('aria-expanded', 'true');
-    await expect(view.getByText(recorded.revisionId, { exact: true })).toBeVisible();
+    const details = await openRevisionDetails(view.getByRole('region', { name: m.exact_revision_heading() }));
+    await expect(details.getByText(recorded.revisionId, { exact: true })).toBeVisible();
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };

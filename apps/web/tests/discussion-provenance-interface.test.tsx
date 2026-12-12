@@ -148,18 +148,15 @@ test('discussion readers keep human context primary and exact source data reacha
   );
 
   expect(exactHtml.match(/<h1\b[^>]*>(.*?)<\/h1>/s)?.[1]).toBe(m.exact_revision_heading());
-  expect(exactHtml).toContain(m.discussion_provenance_details_subject_unavailable());
-  expect(exactHtml).toContain('<details');
-  expect(exactHtml).toContain('<summary');
-  expect(exactHtml).toContain(m.discussion_provenance_details_heading());
-  expect(exactHtml).toContain(questionId);
-  expect(exactHtml).toContain(m.thread_provenance_subject_reference({ id: sourceId }));
-  expect(exactHtml.slice(0, exactHtml.indexOf('<details'))).not.toContain(sourceId);
-  expect(exactHtml.slice(0, exactHtml.indexOf('<details'))).not.toContain(questionId);
+  expect(exactHtml).toContain(m.thread_content_more_actions());
+  expect(exactHtml).not.toContain(m.thread_provenance_heading());
+  expect(exactHtml).not.toContain(m.discussion_provenance_details_heading());
+  expect(exactHtml).not.toContain(questionId);
+  expect(exactHtml).not.toContain(sourceId);
   expect(exactHtml.split(selected.licence).length - 1).toBe(1);
   expect(exactHtml).toContain(completeDocumentText);
   expect(exactHtml).toContain(`href="${threadLocation('en', exactPage.thread, undefined, identity.postId)}"`);
-  expect(exactHtml).toContain(`<bdi dir="ltr">${identity.revisionId}</bdi>`);
+  expect(exactHtml).not.toContain(`<bdi dir="ltr">${identity.revisionId}</bdi>`);
 
   expect(historyHtml).toContain(`<a href="${exactRevisionHref(identity, 'en')}"`);
   expect(historyHtml).toContain(

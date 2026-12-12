@@ -1,3 +1,4 @@
+import { openPostPanel } from './support/post-inspection';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, describe, expect, mock, test } from 'bun:test';
 import { act, StrictMode, type ReactNode } from 'react';
@@ -206,52 +207,47 @@ describe('Complete accessible immutable historical reading controls', () => {
     try {
       await view.render(tree());
       const readers = [...view.host.querySelectorAll<HTMLElement>('article')];
-      const controls = readers.map((reader) => button(reader, m.thread_provenance_heading()));
-      const ids = controls.map((control) => control.getAttribute('aria-controls')!);
-      expect(new Set(ids).size).toBe(2);
-      for (const [index, reader] of readers.entries()) {
-        const panel = reader.querySelector('[data-slot="collapsible-content"]')!;
-        expect(panel.id).toBe(ids[index]!);
-        expect(controls[index]!.getAttribute('aria-expanded')).toBe('false');
-        expect(panel.textContent).toContain(identity.postId);
-        expect(panel.textContent).toContain(identity.revisionId);
-        expect([...panel.querySelectorAll('bdi')].map((reference) => [reference.dir, reference.textContent])).toEqual([
-          ['ltr', identity.postId],
-          ['ltr', identity.revisionId],
-        ]);
+      const { waitFor, within } = await import('@testing-library/dom');
+      const open = (reader: HTMLElement) => openPostPanel(reader, m.thread_provenance_heading());
+      const close = async (panel: HTMLElement) => {
+        await click(within(panel).getByRole('button', { name: m.post_sections_close() }) as HTMLButtonElement);
+        await waitFor(() => expect(panel.isConnected).toBe(false));
+      };
+      for (const reader of readers) {
         expect(reader.querySelector('a')?.getAttribute('href')).toBe(
           threadLocation('en', ready.thread, undefined, selected.id),
         );
         expect(reader.querySelector('h1')?.textContent).toBe(m.exact_revision_heading());
-        const licence = [...reader.querySelectorAll('p')].find((line) => line.textContent?.includes(selected.licence))!;
-        expect(licence.textContent).toContain(selected.licence);
-        expect(licence.closest('[data-slot="collapsible-content"], details')).toBeNull();
+        expect(reader.textContent).toContain(selected.licence);
+        expect(reader.textContent).not.toContain(identity.revisionId);
       }
-      controls[0]!.focus();
-      expect(document.activeElement).toBe(controls[0]!);
-      await click(controls[0]!);
-      expect(controls.map((control) => control.getAttribute('aria-expanded'))).toEqual(['true', 'false']);
-      const details = readers[0]!.querySelector('details')!;
+      const first = await open(readers[0]!);
+      expect([...first.querySelectorAll('dl bdi')].map((reference) => [reference.dir, reference.textContent])).toEqual([
+        ['ltr', identity.postId],
+        ['ltr', identity.revisionId],
+      ]);
+      expect(first.textContent).toContain(m.discussion_provenance_details_subject_unavailable());
+      const details = first.querySelector('details')!;
       await act(async () => {
         details.querySelector('summary')!.click();
         await flush();
       });
       expect(details.open).toBe(true);
-      await click(controls[1]!);
-      await click(controls[0]!);
-      expect(controls.map((control) => control.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
-      await click(controls[0]!);
+      await close(first);
+      const second = await open(readers[1]!);
+      expect(second.querySelector('details')!.open).toBe(false);
+      await close(second);
+      const reopened = await open(readers[0]!);
+      expect(reopened.querySelector('details')).toBe(details);
       expect(details.open).toBe(true);
       expect(details.textContent).toContain(longReference);
-      // A mounted state replacement exercises unconditional hooks and cannot expose prior body/attributes.
+      // A replacement removes any portalled disclosure as well as the document.
       await view.render(tree({ state: 'loading' }));
       noDocument(view.host.querySelector('article')!);
+      expect(reopened.isConnected).toBe(false);
       await view.render(tree());
-      const restored = button(view.host.querySelector('article')!, m.thread_provenance_heading());
-      expect(restored.getAttribute('aria-controls')).toBe(ids[0]!);
-      expect(
-        button(view.host.querySelectorAll('article')[1]!, m.thread_provenance_heading()).getAttribute('aria-expanded'),
-      ).toBe('true');
+      const restored = await open(view.host.querySelector('article')!);
+      expect(restored.querySelector('details')!.open).toBe(false);
     } finally {
       await view.dispose();
     }

@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fromPlainText } from '@rezics/document';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { PageAuthor } from '../../../identity/read';
 import { m } from '../../../paraglide/messages.js';
+import { openRevisionDetails } from '../post-details-interaction';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { ExactRevisionView } from '../../../threads/exact-revision-view';
 import { RevisionEntry } from '../../../threads/post-history';
@@ -134,14 +135,11 @@ export const SameImmutableRevision: Story = {
       canvas.getByRole('region', { name: 'Exact reader 2' }),
     ];
     const triggers = readers.map((reader) =>
-      within(reader).getByRole('button', { name: m.thread_provenance_heading() }),
+      within(reader).getByRole('button', { name: m.thread_content_more_actions() }),
     );
-    const ids = triggers.map((trigger) => trigger.getAttribute('aria-controls'));
-    await expect(ids[0]).not.toBe(ids[1]);
-    for (const [index, reader] of readers.entries()) {
-      await usableControl(triggers[index]!);
+    for (const reader of readers) {
       await readable(reader);
-      await expect(reader.querySelector('[data-slot="collapsible-content"]')).toHaveAttribute('id', ids[index]!);
+      await expect(within(reader).queryByText(identity.revisionId, { exact: true })).toBeNull();
       await expect(within(reader).getByText(selected.licence, { exact: false })).toBeVisible();
       await expect(within(reader).getByRole('link', { name: m.exact_revision_back() })).toHaveAttribute(
         'href',
@@ -153,27 +151,22 @@ export const SameImmutableRevision: Story = {
     await expect(triggers[0]).toHaveFocus();
     await expect(triggers[0]!.matches(':focus-visible')).toBe(true);
     await expect(parseFloat(getComputedStyle(triggers[0]!).outlineWidth)).toBeGreaterThanOrEqual(2);
-    await userEvent.keyboard('{Enter}');
-    await expect(triggers[0]).toHaveAttribute('aria-expanded', 'true');
-    await expect(triggers[1]).toHaveAttribute('aria-expanded', 'false');
-    await expect(within(readers[0]!).getByText(identity.postId, { exact: true })).toBeVisible();
-    await expect(within(readers[0]!).getByText(identity.revisionId, { exact: true })).toBeVisible();
-    await userEvent.click(triggers[1]!);
-    await userEvent.keyboard(' ');
-    await expect(triggers[1]).toHaveAttribute('aria-expanded', 'false');
-    await expect(triggers[0]).toHaveAttribute('aria-expanded', 'true');
-    await userEvent.click(within(readers[0]!).getByText(m.discussion_provenance_details_heading()));
-    await expect(
-      within(readers[0]!).getByText(m.thread_provenance_subject_reference({ id: subjectReference })),
-    ).toBeVisible();
-    await expect(within(readers[0]!).getByText((text) => text.includes(questionReference))).toBeVisible();
-    await readable(readers[0]!.querySelector<HTMLElement>('[data-slot="collapsible-content"]')!);
-    await userEvent.click(triggers[0]!);
-    await expect(triggers[0]).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(triggers[0]!);
-    await expect(
-      within(readers[0]!).getByText(m.thread_provenance_subject_reference({ id: subjectReference })),
-    ).toBeVisible();
+    const details = await openRevisionDetails(readers[0]!);
+    await expect(details.getByText(identity.postId, { exact: true })).toBeVisible();
+    await expect(details.getByText(identity.revisionId, { exact: true })).toBeVisible();
+    await userEvent.click(details.getByText(m.discussion_provenance_details_heading()));
+    const reference = m.thread_provenance_subject_reference({ id: subjectReference });
+    await expect(details.getByText(reference)).toBeVisible();
+    await expect(details.getByText((text) => text.includes(questionReference))).toBeVisible();
+    await readable(details.getByText(reference).closest<HTMLElement>('[role="dialog"]')!);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(triggers[0]).toHaveFocus());
+    const second = await openRevisionDetails(readers[1]!);
+    await expect(second.getByText(reference)).not.toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(triggers[1]).toHaveFocus());
+    const reopened = await openRevisionDetails(readers[0]!);
+    await expect(reopened.getByText(reference)).toBeVisible();
   },
 };
 

@@ -70,8 +70,9 @@ test('two exact revisions retain their original document/block identity, licence
     expect(html.indexOf(revision.licence)).toBeLessThan(html.indexOf('data-slot="document-body"'));
     expect(html.includes(m.exact_revision_different_head())).toBe(page.thread.differentHead);
     expect(html.split(`href="${threadLocation('en', page.thread, undefined, revision.id)}"`)).toHaveLength(2);
-    expect(html).toContain(revision.subjectIds[0]!);
-    expect(html).toContain(
+    expect(html).toContain(m.thread_content_more_actions());
+    expect(html).not.toContain(revision.subjectIds[0]!);
+    expect(html).not.toContain(
       m.thread_provenance_vote({
         units: String(revision.voteCitation!.units),
         questionId: revision.voteCitation!.questionId,

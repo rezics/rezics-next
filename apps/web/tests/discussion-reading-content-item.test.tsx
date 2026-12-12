@@ -209,8 +209,8 @@ test('exact and historical revisions retain their immutable media, citation, sub
   expect(exact).toContain('data-slot="content-item-frame"');
   expect(exact).toContain('A still lake in the original edition');
   expect(exact).toContain(revision.licence);
-  expect(exact).toContain(revision.subjectIds[0]!);
-  expect(exact).toContain(m.thread_provenance_vote({ units: '14', questionId: id(40), revision: '2' }));
+  expect(exact).not.toContain(revision.subjectIds[0]!);
+  expect(exact).not.toContain(m.thread_provenance_vote({ units: '14', questionId: id(40), revision: '2' }));
   expect(exact).not.toContain(m.thread_provenance_current_vote());
   expect(exact).toContain(`#post-${revision.id}`);
 

@@ -2,12 +2,20 @@ import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../paraglide/messages.js';
 
 export async function openPostDetails(canvasElement: HTMLElement) {
+  return openPanel(canvasElement, m.report_more(), m.conversation_post_details());
+}
+
+export async function openRevisionDetails(canvasElement: HTMLElement) {
+  return openPanel(canvasElement, m.thread_content_more_actions(), m.thread_provenance_heading());
+}
+
+async function openPanel(canvasElement: HTMLElement, action: string, title: string) {
   const page = within(canvasElement.ownerDocument.body);
-  const [more] = await within(canvasElement).findAllByRole('button', { name: m.report_more() });
-  await expect(page.queryByRole('dialog', { name: m.conversation_post_details() })).toBeNull();
+  const [more] = await within(canvasElement).findAllByRole('button', { name: action });
+  await expect(page.queryByRole('dialog', { name: title })).toBeNull();
   more!.focus();
   await userEvent.keyboard('{Enter}');
-  const entry = await page.findByText(m.conversation_post_details(), { selector: '[data-slot="menu-entry-label"]' });
+  const entry = await page.findByText(title, { selector: '[data-slot="menu-entry-label"]' });
   await userEvent.click(entry);
-  return within(await page.findByRole('dialog', { name: m.conversation_post_details() }));
+  return within(await page.findByRole('dialog', { name: title }));
 }

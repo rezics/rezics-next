@@ -4,7 +4,7 @@ A valid history return leads the reader back to their place. A lost selection sh
 have no selection to restore and skip that notice. The ready result alone supplies the current thread
 link and its available title, the recorded byline and licence, and the immutable body. Only the available opening post can
 confirm a different revision in the thread read. A reply may differ, and the reader makes no claim about which
-revision is newer. That comparison uses the thread read. Support references remain selectable in a disclosure.
+revision is newer. That comparison uses the thread read. More opens Revision details in a dialog with selectable post and revision IDs and recorded sources.
 
 After the body, readers can copy the localized exact revision address without a history receipt or open the
 post in the live thread. The thread link targets the post by ID and leaves current disclosure to the thread

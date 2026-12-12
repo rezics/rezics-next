@@ -5,8 +5,8 @@ import { PostImageSources } from './document-image-credit';
 import { PostReadingBody } from './post-reading-body';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
-import { ArrowLeft, ChevronDown, History } from 'lucide-react';
+import { PostInspection } from './post-inspection';
+import { ArrowLeft, History } from 'lucide-react';
 import { useId } from 'react';
 import { realmHomePath, realmRulesAnchor } from '../community/realm-destination';
 import { m } from '../paraglide/messages.js';
@@ -44,7 +44,7 @@ export function ExactRevisionView({
   isReadingCurrent?: () => boolean;
 }) {
   const locale = getLocale();
-  const detailsId = `revision-details-${useId().replaceAll(':', '')}`;
+  const threadTitleId = `revision-thread-${useId().replaceAll(':', '')}`;
   if (
     page.state === 'ready' &&
     (page.revision.id !== identity.postId || page.revision.revisionId !== identity.revisionId)
@@ -61,13 +61,13 @@ export function ExactRevisionView({
         <a
           className={returnLink}
           href={returnHref}
-          aria-describedby={page.thread.title ? `${detailsId}-thread` : undefined}
+          aria-describedby={page.thread.title ? threadTitleId : undefined}
         >
           <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
           {m.exact_revision_back()}
         </a>
         {page.thread.title ? (
-          <span id={`${detailsId}-thread`} className="min-w-0 text-muted-foreground wrap-anywhere">
+          <span id={threadTitleId} className="min-w-0 text-muted-foreground wrap-anywhere">
             {page.thread.title}
           </span>
         ) : null}
@@ -169,48 +169,45 @@ export function ExactRevisionView({
               </PostImageSources>
             </PreviewImages.Provider>
           </PreviewScope>
-          <Collapsible className="min-w-0 border-t pt-3">
-            <CollapsibleTrigger
-              aria-controls={detailsId}
-              render={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="ui-control-sm group w-full justify-between text-start"
-                />
-              }
-            >
-              {m.thread_provenance_heading()}
-              <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-aria-expanded:rotate-180" />
-            </CollapsibleTrigger>
-            <CollapsibleContent id={detailsId} keepMounted className="min-w-0 space-y-4 pt-3">
-              <dl className="grid min-w-0 gap-4 text-sm [overflow-wrap:anywhere] sm:grid-cols-2">
-                <div>
-                  <dt className="font-medium">{m.exact_revision_post()}</dt>
-                  <dd className="mt-1 font-mono text-xs leading-5 select-text">
-                    <bdi dir="ltr">{identity.postId}</bdi>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-medium">{m.exact_revision_id()}</dt>
-                  <dd className="mt-1 font-mono text-xs leading-5 select-text">
-                    <bdi dir="ltr">{identity.revisionId}</bdi>
-                  </dd>
-                </div>
-              </dl>
-              <RevisionProvenance revision={page.revision} subjects={[]} showLicence={false} />
-            </CollapsibleContent>
-          </Collapsible>
+          <footer className="space-y-1 border-t pt-3 text-sm">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <p className="min-w-0 grow basis-56 text-muted-foreground">{m.exact_revision_permalink_hint()}</p>
+              <PostInspection
+                key={exactRevisionHref(identity, locale)}
+                detailsLabel={m.thread_provenance_heading()}
+                details={
+                  <>
+                    <dl className="grid min-w-0 gap-4 text-sm [overflow-wrap:anywhere] sm:grid-cols-2">
+                      <div>
+                        <dt className="font-medium">{m.exact_revision_post()}</dt>
+                        <dd className="mt-1 font-mono text-xs leading-5 select-text">
+                          <bdi dir="ltr">{identity.postId}</bdi>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="font-medium">{m.exact_revision_id()}</dt>
+                        <dd className="mt-1 font-mono text-xs leading-5 select-text">
+                          <bdi dir="ltr">{identity.revisionId}</bdi>
+                        </dd>
+                      </div>
+                    </dl>
+                    <RevisionProvenance revision={page.revision} subjects={[]} showLicence={false} />
+                  </>
+                }
+              >
+                {(entries, triggerRef) => (
+                  <CopyDiscussionLink
+                    href={exactRevisionHref(identity, locale)}
+                    copyOnly
+                    extraEntries={entries}
+                    triggerRef={triggerRef}
+                  />
+                )}
+              </PostInspection>
+            </div>
+            {historyReturn ? threadReturn : null}
+          </footer>
         </section>
-      ) : null}
-      {returnHref ? (
-        <footer className="space-y-1 border-t pt-3 text-sm">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <p className="min-w-0 grow basis-56 text-muted-foreground">{m.exact_revision_permalink_hint()}</p>
-            <CopyDiscussionLink href={exactRevisionHref(identity, locale)} copyOnly />
-          </div>
-          {historyReturn ? threadReturn : null}
-        </footer>
       ) : null}
       {historyReturn === null && (
         <p role="status" className="border-t pt-3 text-sm text-muted-foreground">
