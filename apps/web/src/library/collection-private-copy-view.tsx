@@ -266,6 +266,7 @@ function PrivateCopyVisit({
           <>
             <p role="alert">{labels.unknown}</p>
             <Button
+              className="ui-control"
               type="button"
               disabled={!allowed || owner.csrfToken !== episode.command.headers['X-CSRF-Token']}
               onClick={() => void dispatch(episode.command, true)}
@@ -284,7 +285,7 @@ function PrivateCopyVisit({
                   <Button
                     type="button"
                     variant="link"
-                    className="h-auto min-h-7 px-0"
+                    className="ui-control px-0"
                     onClick={() => {
                       setIssue(undefined);
                       onRefresh();
@@ -324,10 +325,11 @@ function PrivateCopyVisit({
                   <CollectionTextInputHelp {...titleField} />
                 </Field>
                 <div className="flex flex-wrap gap-2">
-                  <Button type="submit" disabled={!title.trim()}>
+                  <Button className="ui-control" type="submit" disabled={!title.trim()}>
                     {labels.confirm}
                   </Button>
                   <Button
+                    className="ui-control"
                     type="button"
                     variant="outline"
                     onClick={() => {
@@ -374,6 +376,7 @@ function PrivateCopyVisit({
                   {previewing ? m.library_filtered_add_working() : m.library_collection_selection_count({ count })}
                 </p>
                 <Button
+                  className="ui-control"
                   type="button"
                   disabled={count === 0 || previewing}
                   onClick={(event) => void preview(event.currentTarget)}

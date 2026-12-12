@@ -25,7 +25,7 @@ import type { ReferenceInspection, ReferenceInspector } from './reference-read';
 import { inspectKnowledgePublicReferenceRequest } from './reference-server';
 import { PrivateSourceComparison } from './public-comparison';
 
-export const referenceControl = 'h-auto min-h-7 max-w-full whitespace-normal break-words text-start leading-snug';
+export const referenceControl = 'ui-control text-start leading-snug';
 export const referenceInput = 'min-w-0 w-full max-w-full text-foreground';
 const publicInspector: ReferenceInspector = (input) => inspectKnowledgePublicReferenceRequest({ data: input });
 type InspectionContext = {

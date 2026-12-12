@@ -300,7 +300,7 @@ export function PrivateDiaryPage({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-11 max-w-full whitespace-normal"
+              className="ui-control"
               disabled={closing}
               onClick={() => void closeDiary()}
             >
@@ -317,7 +317,7 @@ export function PrivateDiaryPage({
           <p role="status">{m.library_diary_cancel_unavailable()}</p>
         ) : null}
         {activeReplacementRetry ? (
-          <Button type="button" variant="outline" onClick={() => void retryReplacementCancellation()}>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => void retryReplacementCancellation()}>
             {m.library_bulk_recovery_cancel_retry()}
           </Button>
         ) : null}
@@ -349,7 +349,7 @@ export function PrivateDiaryPage({
             <span className="mb-1 block text-sm font-medium">{m.library_diary_year_select()}</span>
             <Input
               key={address.year ?? 'all'}
-              className="min-h-11 w-28 max-w-full"
+              className="w-28 max-w-full"
               name="year"
               inputMode="numeric"
               pattern="(?!0+$)[0-9]{1,4}"
@@ -358,7 +358,7 @@ export function PrivateDiaryPage({
               defaultValue={address.year ?? ''}
             />
           </label>
-          <Button type="submit" className="h-auto min-h-11 max-w-full whitespace-normal">
+          <Button type="submit" className="ui-control">
             {m.library_diary_year_show()}
           </Button>
         </form>
@@ -404,7 +404,7 @@ export function PrivateDiaryPage({
                           to="/library"
                           className={buttonVariants({
                             variant: 'outline',
-                            className: 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]',
+                            className: 'ui-control',
                           })}
                         >
                           {m.library_history_open_library()}
@@ -437,7 +437,7 @@ export function PrivateDiaryPage({
                 <Link
                   className={buttonVariants({
                     variant: 'outline',
-                    className: 'mt-2 h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]',
+                    className: 'ui-control mt-2',
                   })}
                   to="/library/history"
                   search={{
@@ -459,7 +459,7 @@ export function PrivateDiaryPage({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-7 mt-2 max-w-full [overflow-wrap:anywhere]"
+                  className="ui-control mt-2"
                   onClick={() => void router.invalidate()}
                 >
                   {m.library_window_retry()}
@@ -477,7 +477,7 @@ export function PrivateDiaryPage({
                         <Button
                           type="button"
                           variant="outline"
-                          className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                          className="ui-control"
                           onClick={(event) => moveWindow('previous', previousAddress, event.detail === 0)}
                         >
                           {m.library_continue_previous_window()}
@@ -487,7 +487,7 @@ export function PrivateDiaryPage({
                         <Button
                           type="button"
                           variant="outline"
-                          className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                          className="ui-control"
                           onClick={(event) =>
                             moveWindow(
                               'first',
@@ -507,7 +507,7 @@ export function PrivateDiaryPage({
                         <Button
                           type="button"
                           variant="outline"
-                          className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                          className="ui-control"
                           onClick={(event) =>
                             moveWindow(
                               'next',

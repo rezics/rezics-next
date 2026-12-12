@@ -130,7 +130,7 @@ export function LauncherImport({
   }
   return (
     <details className="space-y-3 border-t border-border pt-3">
-      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium">
+      <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium">
         {m.footprint_import_launcher()}
       </NativeDisclosureSummary>
       <ImportFileField
@@ -159,7 +159,7 @@ export function LauncherImport({
         />
       </div>
       {file && !complete && (
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void importFile()}>
+        <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={() => void importFile()}>
           {failure ? m.footprint_retry() : m.footprint_import_launcher()}
         </Button>
       )}

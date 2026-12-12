@@ -240,7 +240,7 @@ export function ArchiveRecoveryResults({
         <RecoveryPresentationOutcome presentation={status.presentation} />
         {collectionId ? (
           <a
-            className={buttonVariants({ variant: 'link', className: 'w-fit' })}
+            className={buttonVariants({ variant: 'link', className: 'ui-control w-fit' })}
             href={localizeHref(`/collections/${collectionId}`)}
           >
             {m.library_archive_recovery_open_collection()}

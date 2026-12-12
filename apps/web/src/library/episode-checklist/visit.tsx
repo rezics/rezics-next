@@ -411,7 +411,7 @@ export function EpisodeChecklistVisit({
         </p>
       ) : null}
       {visit.kind === 'accepted' && visit.pending && load ? (
-        <Button type="button" variant="outline" disabled={activity !== null} onClick={() => void refresh()}>
+        <Button className="ui-control" type="button" variant="outline" disabled={activity !== null} onClick={() => void refresh()}>
           {m.library_progress_retry()}
         </Button>
       ) : null}

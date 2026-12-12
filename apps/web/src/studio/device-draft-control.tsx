@@ -187,7 +187,7 @@ function DeviceDraftSelection({
     <section data-slot="studio-device-draft" className="studio-stack" aria-labelledby={id}>
       <h3 id={id}>{copy.heading}</h3>
       {!visit && !shown ? (
-        <Button className="w-fit" variant="outline" onClick={() => setShown(true)}>
+        <Button className="ui-control w-fit" variant="outline" onClick={() => setShown(true)}>
           {copy.unlock}
         </Button>
       ) : null}
@@ -205,14 +205,14 @@ function DeviceDraftSelection({
             disabled={status === 'opening'}
           />
           <p className="studio-help">{copy.passphraseHelp}</p>
-          <Button type="submit" className="w-fit" variant="outline" disabled={status === 'opening'}>
+          <Button type="submit" className="ui-control w-fit" variant="outline" disabled={status === 'opening'}>
             {copy.unlock}
           </Button>
         </form>
       ) : null}
       {displayedStatus ? <p role="status">{copy[displayedStatus]}</p> : null}
       {visit && (status === 'unavailable' || status === 'offline') ? (
-        <Button className="w-fit" variant="outline" onClick={visit.retry}>
+        <Button className="ui-control w-fit" variant="outline" onClick={visit.retry}>
           {copy.retry}
         </Button>
       ) : null}
@@ -226,7 +226,7 @@ function DeviceDraftSelection({
           ) : null}
           {offlinePreparation === 'failed' ? (
             <Button
-              className="w-fit"
+              className="ui-control w-fit"
               variant="outline"
               onClick={() => {
                 setOfflinePreparation('preparing');

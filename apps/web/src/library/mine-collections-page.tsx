@@ -380,7 +380,7 @@ export function MineCollectionsPageView({
       <Exposure operation="collection.create">
         <a
           href={`/${getLocale()}/collections/new`}
-          className={buttonVariants({ className: 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere' })}
+          className={buttonVariants({ className: 'ui-control' })}
         >
           <PlusIcon aria-hidden="true" />
           {m.library_collection_new()}
@@ -451,7 +451,7 @@ export function MineCollectionsPageView({
                   {exploreLabel}
                 </a>
               ) : onRetry ? (
-                <Button type="button" variant="outline" onClick={(event) => onRetry(event.currentTarget)}>
+                <Button className="ui-control" type="button" variant="outline" onClick={(event) => onRetry(event.currentTarget)}>
                   {m.library_collections_retry()}
                 </Button>
               ) : (

@@ -476,7 +476,7 @@ export function PinControlView({ control }: { control: ReturnType<typeof usePinC
         <Menu
           title={m.library_pin_actions()}
           trigger={
-            <Button aria-label={m.library_pin_actions()} disabled={control.pending} size="icon-sm" variant="ghost">
+            <Button className="ui-touch-target" aria-label={m.library_pin_actions()} disabled={control.pending} size="icon-sm" variant="ghost">
               <EllipsisIcon aria-hidden="true" />
             </Button>
           }

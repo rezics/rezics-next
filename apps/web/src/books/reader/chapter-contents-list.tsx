@@ -40,10 +40,11 @@ export function ChapterContentsRow({
       {branch ? (
         <>
           <Button
+            size="sm"
             ref={branch.triggerRef}
             type="button"
             variant="ghost"
-            className="h-auto min-h-11 w-full min-w-0 justify-start gap-2 px-2 text-start font-normal whitespace-normal sm:min-h-8"
+            className="ui-control-sm w-full min-w-0 justify-start gap-2 px-2 text-start font-normal"
             aria-expanded={branch.expanded}
             aria-controls={branchId}
             disabled={branch.disabled}

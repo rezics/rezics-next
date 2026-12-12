@@ -229,7 +229,7 @@ export function KnowledgeNotebookCollaborationPanel({
       {listing && !roster && (
         <div className="space-y-2" role="alert">
           <p>{m.knowledge_collaboration_unavailable({}, options)}</p>
-          <Button type="button" variant="outline" onClick={() => void run('read', (owns) => read(cursor, owns))}>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => void run('read', (owns) => read(cursor, owns))}>
             {m.knowledge_navigation_retry({}, options)}
           </Button>
         </div>
@@ -295,7 +295,7 @@ export function KnowledgeNotebookCollaborationPanel({
                     <NativeSelectOption value="editor">{roleLabel('editor')}</NativeSelectOption>
                   </NativeSelect>
                 </Field>
-                <Button type="button" disabled={locked} onClick={() => startReview(lookup.identity, role)}>
+                <Button className="ui-control" type="button" disabled={locked} onClick={() => startReview(lookup.identity, role)}>
                   {m.knowledge_collaboration_review_invite({}, options)}
                 </Button>
               </div>
@@ -312,7 +312,7 @@ export function KnowledgeNotebookCollaborationPanel({
               </p>
               {result === 'uncertain' && <p role="alert">{m.knowledge_private_uncertain({}, options)}</p>}
               <div className="flex flex-wrap gap-2">
-                <Button type="button" disabled={!!busy} onClick={submit}>
+                <Button className="ui-control" type="button" disabled={!!busy} onClick={submit}>
                   {busy === 'change'
                     ? m.knowledge_collaboration_saving({}, options)
                     : retry
@@ -322,7 +322,7 @@ export function KnowledgeNotebookCollaborationPanel({
                         : m.knowledge_collaboration_confirm_revoke({}, options)}
                 </Button>
                 {!retry && (
-                  <Button type="button" variant="outline" onClick={() => setReview(null)}>
+                  <Button className="ui-control" type="button" variant="outline" onClick={() => setReview(null)}>
                     {m.action_cancel({}, options)}
                   </Button>
                 )}
@@ -337,6 +337,8 @@ export function KnowledgeNotebookCollaborationPanel({
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button
+                    className="ui-control-sm"
+                    size="sm"
                     type="button"
                     variant="outline"
                     disabled={locked}
@@ -344,7 +346,7 @@ export function KnowledgeNotebookCollaborationPanel({
                   >
                     {m.knowledge_collaboration_change_role({}, options)}
                   </Button>
-                  <Button type="button" variant="outline" disabled={locked} onClick={() => startReview(row, null)}>
+                  <Button className="ui-control-sm" size="sm" type="button" variant="outline" disabled={locked} onClick={() => startReview(row, null)}>
                     {m.knowledge_collaboration_revoke({}, options)}
                   </Button>
                 </div>
@@ -355,6 +357,7 @@ export function KnowledgeNotebookCollaborationPanel({
           <div className="flex flex-wrap gap-2">
             {cursor !== null && (
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={locked}
@@ -365,6 +368,7 @@ export function KnowledgeNotebookCollaborationPanel({
             )}
             {roster.page.next && (
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={locked}

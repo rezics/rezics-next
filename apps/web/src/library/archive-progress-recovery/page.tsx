@@ -23,7 +23,7 @@ import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 
 export { Pager };
-export const action = 'h-auto min-h-10 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]';
+export const action = 'ui-control shrink';
 type Journey = ProgressRecoveryJourney<ProgressChoices>;
 type View = Snapshot<ProgressChoices>;
 
@@ -62,6 +62,7 @@ export function ArchiveProgressRecoveryPage() {
         <PageHeading>{m.library_archive_progress_title()}</PageHeading>
         <p role="status">{m.library_archive_unavailable()}</p>
         <Button
+          className="ui-control"
           variant="outline"
           onClick={() => {
             setFailed(null);

@@ -27,7 +27,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 
-const button = 'h-auto min-h-7 max-w-full whitespace-normal';
+const button = 'ui-control';
 export function useSelectedEntryCorrectionAccess() {
   const createAllowed = useOperation('library_entry_annotation_correction.create');
   const confirmAllowed = useOperation('library_entry_annotation_correction.confirm_item');

@@ -105,13 +105,6 @@
 .studio-action-row > * {
   min-inline-size: 0;
 }
-.studio-workspace button,
-.studio-context-navigation button {
-  max-inline-size: 100%;
-  white-space: normal;
-  height: auto;
-  min-height: 1.75rem;
-}
 .studio-workspace summary,
 .studio-context-navigation summary {
   cursor: pointer;
@@ -540,12 +533,6 @@
   }
   .studio-toolbar-actions > button {
     inline-size: 100%;
-  }
-}
-
-@media (max-width: 30rem), (pointer: coarse) {
-  .studio-history-recovery button {
-    min-height: 2.5rem;
   }
 }
 

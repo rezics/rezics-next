@@ -155,7 +155,7 @@ function CollectionExportActions({
     }
   }
 
-  const buttonClass = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+  const buttonClass = 'ui-control';
   return (
     <div role="group" aria-label={m.library_collection_export_label({}, messageOptions)} className="max-w-sm space-y-2">
       <p className="text-sm text-muted-foreground">

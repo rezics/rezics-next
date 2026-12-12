@@ -119,7 +119,7 @@ import type { KnowledgeHistoryOperations, KnowledgeHistoryRevision } from './his
 import { knowledgeGlossaryCopy } from './glossary-copy';
 
 const controlClass = knowledgeControl;
-const inputClass = 'min-h-11 min-w-0 max-w-full whitespace-normal text-foreground';
+const inputClass = 'min-w-0 max-w-full whitespace-normal text-foreground';
 const linkClass = knowledgeLink;
 const defaultLicence = 'LicenseRef-rezics-terms';
 const operationSources = new WeakMap<object, number>();

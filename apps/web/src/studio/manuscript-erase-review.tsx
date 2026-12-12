@@ -191,6 +191,7 @@ function ReviewDocument({
           <p>{review.message}</p>
           {review.retryRead ? (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               onClick={() => {
@@ -222,7 +223,7 @@ function ReviewDocument({
       {review.kind === 'uncertain' ? (
         <div className="studio-stack">
           <p role="alert">{m.studio_result_unknown({}, options)}</p>
-          <Button type="button" variant="destructive" onClick={() => void send()}>
+          <Button className="ui-control" type="button" variant="destructive" onClick={() => void send()}>
             {m.author_erasure_retry({}, options)}
           </Button>
         </div>
@@ -237,7 +238,7 @@ function ReviewDocument({
               <Button
                 type="button"
                 variant="destructive"
-                className="h-auto min-h-11 whitespace-normal"
+                className="ui-control"
                 disabled={!understood}
                 onClick={() => void send()}
               >

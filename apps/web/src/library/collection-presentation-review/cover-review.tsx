@@ -83,7 +83,7 @@ export function CoverComparison({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+          className="ui-control text-start"
           disabled={disabled}
           onClick={onCorrect}
           data-correct-presentation="cover"

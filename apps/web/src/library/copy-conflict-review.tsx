@@ -55,7 +55,7 @@ export function CopyConflictReview({
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+        className="ui-control"
         disabled={disabled || review.state === 'loading'}
         onClick={onReview}
       >
@@ -96,7 +96,7 @@ export function CopyConflictReview({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+            className="ui-control"
             disabled={disabled}
             onClick={onAccept}
           >

@@ -16,7 +16,7 @@ import { revisionConflictCopy } from './revision-conflict-copy';
 import { RevisionHunks } from './revision-hunks';
 import { RevisionSummary } from './revision-summary';
 
-const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
+const control = 'ui-control text-start';
 
 function textBlocks(document: DocumentSnapshot) {
   const blocks = new Map<string, DocumentNode>();

@@ -178,7 +178,7 @@ export function BulkOperationUndoView({
     return (
       <section
         key={ordinal}
-        className="min-w-0 max-w-full space-y-2 [overflow-wrap:anywhere] [&_form_button]:min-h-11"
+        className="min-w-0 max-w-full space-y-2 [overflow-wrap:anywhere]"
         aria-labelledby={headingId}
       >
         <h3
@@ -287,7 +287,7 @@ export function BulkOperationUndoView({
       {readable ? (
         <nav className="flex min-w-0 flex-wrap gap-2" aria-label={m.bulk_operation_results()}>
           <Button
-            className={operationAction}
+            className="ui-control-sm shrink"
             type="button"
             variant="outline"
             size="sm"
@@ -297,7 +297,7 @@ export function BulkOperationUndoView({
             {m.managed_refresh()}
           </Button>
           <Button
-            className={operationAction}
+            className="ui-control-sm shrink"
             type="button"
             variant="outline"
             size="sm"
@@ -307,7 +307,7 @@ export function BulkOperationUndoView({
             {m.library_window_previous()}
           </Button>
           <Button
-            className={operationAction}
+            className="ui-control-sm shrink"
             type="button"
             variant="outline"
             size="sm"
@@ -318,7 +318,7 @@ export function BulkOperationUndoView({
           </Button>
           {state?.read === 'ready' && state.page?.next && (
             <Button
-              className={operationAction}
+              className="ui-control-sm shrink"
               type="button"
               variant="outline"
               size="sm"
@@ -334,7 +334,7 @@ export function BulkOperationUndoView({
         <div className="flex flex-wrap items-center gap-2 border-l-2 pl-3 text-sm">
           {operation && state.page ? <p>{m.rwshelfoperation_read_retry()}</p> : null}
           <Button
-            className={operationAction}
+            className="ui-control-sm shrink"
             type="button"
             variant="outline"
             size="sm"
@@ -423,7 +423,7 @@ export function BulkOperationUndoView({
                             renderAttempt(outcome.ordinal, attempt)
                           ) : !attempt && operand && writeAvailable ? (
                             <Button
-                              className={operationAction}
+                              className="ui-control-sm shrink"
                               type="button"
                               variant="outline"
                               size="sm"

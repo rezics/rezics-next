@@ -15,9 +15,9 @@ import type { NativeYearlyGoal } from './yearly-goal-native';
 
 const control = buttonVariants({
   variant: 'link',
-  className: 'h-auto min-h-11 px-0 max-w-full whitespace-normal text-start wrap-anywhere',
+  className: 'ui-control px-0 text-start',
 });
-const actionClass = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
+const actionClass = 'ui-control';
 const focusIndicator = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const useFocusEffect = typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -398,7 +398,7 @@ function YearlyGoalScreen({
               defaultValue={year}
               aria-invalid={year === undefined || undefined}
               aria-describedby={year === undefined ? 'yearly-goal-year-error' : undefined}
-              className="min-h-11 w-28"
+              className="w-28"
             />
           </div>
           <Button variant="outline" type="submit" className={actionClass}>

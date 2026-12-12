@@ -32,7 +32,7 @@ export function SaveQueryLink({ id, selection }: { id: string; selection: SavedQ
   return (
     <Link
       to="/library/rules/new"
-      className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-7 max-w-full whitespace-normal' })}
+      className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
       onClick={(event) => {
         if (
           event.defaultPrevented ||

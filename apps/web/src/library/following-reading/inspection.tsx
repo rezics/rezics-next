@@ -138,7 +138,7 @@ export function FollowingInspection({
           ? 'following-inspection-title following-inspection-kind'
           : 'following-inspection-title'
       }
-      className="min-w-0 space-y-4 wrap-anywhere [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal sm:[&_button]:min-h-9"
+      className="min-w-0 space-y-4 wrap-anywhere"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.stopPropagation();
@@ -149,7 +149,7 @@ export function FollowingInspection({
       <header className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium text-muted-foreground">{m.following_reading_inspection()}</p>
-          <Button variant="ghost" onClick={close}>
+          <Button className="ui-control" variant="ghost" onClick={close}>
             {m.following_reading_close()}
           </Button>
         </div>
@@ -198,6 +198,7 @@ export function FollowingInspection({
       {isRealm &&
       (realm.result.state === 'unavailable' || realm.result.state === 'denied' || realm.result.state === 'retired') ? (
         <Button
+          className="ui-control"
           variant="outline"
           onClick={() => {
             if (!realm.current()) return;
@@ -213,7 +214,7 @@ export function FollowingInspection({
           <a
             className={buttonVariants({
               variant: 'default',
-              className: 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9',
+              className: 'ui-control',
             })}
             href={destination.href}
             onClick={(event) => {
@@ -251,7 +252,7 @@ export function FollowingInspection({
                 onClick={(event) => {
                   followingDestinationClick(event, () => selection.current(), returnFrontier);
                 }}
-                className="inline-flex min-h-11 min-w-0 items-center rounded-sm py-1 text-sm font-medium wrap-anywhere underline underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring md:pointer-fine:min-h-9"
+                className="ui-control-sm inline-flex min-w-0 items-center rounded-sm py-1 text-sm font-medium underline underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
               >
                 {label}
               </a>
@@ -262,7 +263,7 @@ export function FollowingInspection({
           <a
             className={buttonVariants({
               variant: 'outline',
-              className: 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9',
+              className: 'ui-control',
             })}
             href={actionHref}
             onClick={(event) => {
@@ -308,7 +309,7 @@ export function FollowingInspection({
           </dl>
         </div>
       </details>
-      <Button className="h-auto min-h-7 max-w-full whitespace-normal" variant="outline" onClick={close}>
+      <Button className="ui-control" variant="outline" onClick={close}>
         {m.following_reading_return_controls()}
       </Button>
     </section>

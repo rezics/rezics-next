@@ -162,7 +162,7 @@ export function CurrentChapterAction({
 
   const options = { locale };
   const loading = status === 'opening' || status === 'checking';
-  const control = 'h-auto min-h-11 max-w-full px-0 text-start whitespace-normal underline sm:min-h-9';
+  const control = 'ui-control px-0 text-start underline';
   return (
     <>
       <Button

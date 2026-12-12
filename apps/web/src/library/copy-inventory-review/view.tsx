@@ -14,7 +14,7 @@ import { copyConditionDisplayText } from '../copy-condition';
 import type { CopyConditionDisplay } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 
-const control = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const control = 'ui-control';
 
 /** Differences describe these supplied observations only; they make no claim about other holdings. */
 function Fact({ label, children, different = false }: { label: string; children: ReactNode; different?: boolean }) {
@@ -203,7 +203,7 @@ function ReceivedCopy({
         <Button
           type="button"
           variant="outline"
-          className="w-full"
+          className="ui-control w-full"
           onClick={onEdit}
           disabled={editorOpen}
           aria-label={m.library_copy_compare_edit_named({
@@ -213,7 +213,7 @@ function ReceivedCopy({
         >
           {m.library_copy_compare_edit()}
         </Button>
-        <Button type="button" variant="outline" className="w-full" onClick={onRemove}>
+        <Button type="button" variant="outline" className="ui-control w-full" onClick={onRemove}>
           {m.library_copy_compare_remove()}
         </Button>
       </footer>

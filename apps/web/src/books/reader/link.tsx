@@ -26,7 +26,7 @@ export function HostedBookReaderLink({
       href={hostedBookHref(catalogueId, locale, { release: releaseRevisionId, subject: subjectId })}
       target={target}
       rel={target === '_blank' ? 'noopener' : undefined}
-      className={buttonVariants({ variant: 'outline', className: 'whitespace-normal text-start' })}
+      className={buttonVariants({ variant: 'outline', className: 'ui-control text-start' })}
     >
       {children ?? m.book_reader_contents({}, { locale })}
     </a>
@@ -48,7 +48,7 @@ export function HostedBookSubjectReaderLink({
       href={hostedBookSubjectHref(subjectId, locale as Locale, undefined, bookWorkReturn(workReturn, locale as Locale))}
       className={buttonVariants({
         variant: 'outline',
-        className: 'h-auto min-h-11 max-w-full py-2 whitespace-normal wrap-anywhere',
+        className: 'ui-control py-2',
       })}
     >
       {m.book_reader_open_books({}, { locale: locale as Locale })}

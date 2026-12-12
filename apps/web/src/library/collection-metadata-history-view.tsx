@@ -302,7 +302,7 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-7 whitespace-normal break-words"
+            className="ui-control"
             onClick={() => readPage(null)}
           >
             {m.library_collection_metadata_history_first_page()}
@@ -315,7 +315,7 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 whitespace-normal break-words"
+              className="ui-control"
               onClick={() => readPage(cursor)}
             >
               {m.library_collection_move_retry()}
@@ -370,7 +370,7 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 whitespace-normal break-words"
+                className="ui-control"
                 disabled={selected.length !== 2 || busy}
                 onClick={compareSelected}
               >
@@ -380,14 +380,14 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-7 whitespace-normal break-words"
+                  className="ui-control"
                   onClick={() => readPage(page.value.next)}
                 >
                   {m.library_collection_metadata_history_next_page()}
                 </Button>
               ) : null}
               <a
-                className={cn(buttonVariants({ variant: 'link' }), 'h-auto min-h-7 max-w-full whitespace-normal')}
+                className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
                 href="#collection-edit-form"
                 onClick={(event) => {
                   if (!isCurrent()) {
@@ -420,7 +420,7 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-auto min-h-7 whitespace-normal break-words"
+                    className="ui-control"
                     disabled={busy}
                     onClick={() => void compare(comparison.request)}
                   >

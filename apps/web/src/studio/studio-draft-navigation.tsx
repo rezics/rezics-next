@@ -67,7 +67,8 @@ function DraftEntry({
       <Button
         type="button"
         variant="ghost"
-        className="studio-navigation-row min-w-0 max-w-full"
+        size="lg"
+        className="ui-control-lg studio-navigation-row min-w-0 max-w-full"
         aria-current={active ? 'page' : undefined}
         aria-labelledby={`${id}-title ${id}-status`}
         disabled={disabled || document.openable === false}

@@ -185,6 +185,7 @@ function CurrentLoansRead({
         <p role="status">{query.isError || query.data ? m.error_message() : m.library_sort_preparing()}</p>
         {hydrated && !query.isFetching ? (
           <Button
+            className="ui-control-sm"
             type="button"
             variant="outline"
             size="sm"

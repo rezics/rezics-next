@@ -21,7 +21,7 @@ import { rowRatio } from './subject-row';
 
 const operations = ['copy.get', 'copy.list', 'copy.create', 'copy.update', 'copy.delete'] as const;
 const subscribe = () => () => {};
-const backClass = 'inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4';
+const backClass = 'ui-control inline-flex items-center text-sm text-primary underline underline-offset-4';
 
 export function ExactCopyCurrent({
   id,
@@ -142,7 +142,7 @@ function ExactCopyRead({
   return (
     <div className="space-y-3">
       <p role="alert">{m.library_copy_exact_unavailable()}</p>
-      <Button type="button" variant="outline" onClick={() => origin.isCurrent() && void query.refetch()}>
+      <Button className="ui-control" type="button" variant="outline" onClick={() => origin.isCurrent() && void query.refetch()}>
         {m.subject_view_retry()}
       </Button>
     </div>
@@ -218,7 +218,7 @@ function ExactCopyDetails({
               <Button
                 ref={loanControl}
                 type="button"
-                className="h-auto min-h-9 max-w-full whitespace-normal"
+                className="ui-control"
                 aria-expanded={review === 'open'}
                 aria-controls={panelId}
                 onClick={() => {
@@ -234,7 +234,7 @@ function ExactCopyDetails({
                 ref={editControl}
                 type="button"
                 variant="outline"
-                className="h-auto min-h-9 max-w-full whitespace-normal"
+                className="ui-control"
                 disabled={locked}
                 onClick={() => {
                   if (locked || !guard.isCurrent('copy.get')) return;

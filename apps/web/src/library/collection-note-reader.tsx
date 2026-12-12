@@ -62,7 +62,7 @@ export function CollectionNoteReader({
           aria-expanded={expanded}
           aria-controls={textId}
           aria-label={`${action}: ${occurrence}`}
-          className="h-auto min-h-7 max-w-full justify-start whitespace-normal text-start"
+          className="ui-control justify-start text-start"
           onClick={() => changeExpanded(!expanded)}
           onBlur={() => {
             const text = textRef.current;

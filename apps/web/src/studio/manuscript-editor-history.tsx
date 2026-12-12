@@ -236,6 +236,7 @@ export function ManuscriptList(props: Listing) {
       {props.kind === 'chapters' ? <p className="studio-help">{copy.listHelp}</p> : null}
       {props.kind === 'history' && props.pinned ? (
         <Button
+          className="ui-control"
           type="button"
           variant="outline"
           disabled={loading}
@@ -264,7 +265,7 @@ export function ManuscriptList(props: Listing) {
               : error.message || m.studio_workspace_failure_unavailable({}, options)}
           </p>
           {!expired ? (
-            <Button type="button" variant="outline" onClick={() => load({ ...request })}>
+            <Button className="ui-control" type="button" variant="outline" onClick={() => load({ ...request })}>
               {m.studio_workspace_retry({}, options)}
             </Button>
           ) : null}
@@ -299,6 +300,7 @@ export function ManuscriptList(props: Listing) {
                   <ManuscriptVersions head={props.head} source={exact} locale={locale} />
                   <p className="studio-help">{props.copyBlocked ?? m.arc_author_copy_help({}, options)}</p>
                   <Button
+                    className="ui-control"
                     type="button"
                     disabled={loading || props.copyBlocked !== undefined}
                     onClick={() => props.copyVersion(exact)}
@@ -310,6 +312,7 @@ export function ManuscriptList(props: Listing) {
             </>
           ) : null}
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             onClick={() => {
@@ -346,9 +349,10 @@ export function ManuscriptList(props: Listing) {
                 {documentId ? <span className="sr-only"> · {item.revisionId}</span> : null}
               </div>
               <Button
+                size="sm"
                 type="button"
                 variant="outline"
-                className="h-auto min-h-10 max-w-full whitespace-normal text-start wrap-anywhere"
+                className="ui-control-sm text-start"
                 aria-describedby={`${listId}-${item.revisionId}`}
                 disabled={loading}
                 ref={item.documentId === request.focusChapter ? chapterButton : undefined}
@@ -372,17 +376,17 @@ export function ManuscriptList(props: Listing) {
       ) : null}
       <div className="studio-action-row">
         {cursor || (error && request.target) ? (
-          <Button type="button" variant="outline" disabled={loading} onClick={() => move('first')}>
+          <Button className="ui-control" type="button" variant="outline" disabled={loading} onClick={() => move('first')}>
             {documentId ? m.studio_book_history_newest({}, options) : m.arc_entry_books_restart({}, options)}
           </Button>
         ) : null}
         {page?.navigation.predecessors.length ? (
-          <Button type="button" variant="outline" disabled={loading} onClick={() => move('previous')}>
+          <Button className="ui-control" type="button" variant="outline" disabled={loading} onClick={() => move('previous')}>
             {documentId ? m.studio_revision_previous({}, options) : m.own_drafts_previous({}, options)}
           </Button>
         ) : null}
         {page?.nextCursor ? (
-          <Button type="button" variant="outline" disabled={loading} onClick={() => move('next')}>
+          <Button className="ui-control" type="button" variant="outline" disabled={loading} onClick={() => move('next')}>
             {documentId ? m.studio_book_history_older({}, options) : m.studio_workspace_next({}, options)}
           </Button>
         ) : null}

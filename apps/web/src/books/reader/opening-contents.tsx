@@ -54,7 +54,7 @@ export function OpeningContents({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-11 max-w-full whitespace-normal"
+          className="ui-control"
           disabled={pending}
           onClick={() => {
             if (request.isCurrent()) setAttempt(attempt + 1);
@@ -71,7 +71,7 @@ export function OpeningContents({
         hrefForRelease?.(link.release) ??
         hostedBookHref(catalogueId, locale, { view: 'contents', release: link.release })
       }
-      className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-11 max-w-full whitespace-normal' })}
+      className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
       onClick={(event) => {
         if (!isCurrent()) event.preventDefault();
       }}

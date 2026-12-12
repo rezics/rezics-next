@@ -35,7 +35,7 @@ export function savedQueryRowFragment(id: string) {
 export function SavedQueryReference({ id }: { id: string }) {
   return (
     <details className="min-w-0 max-w-full text-sm">
-      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring sm:min-h-9">
+      <NativeDisclosureSummary className="ui-control cursor-pointer content-center rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
         {m.library_saved_query_management_collection_id()}
       </NativeDisclosureSummary>
       <code className="block max-w-full select-all pb-2 text-xs text-foreground [overflow-wrap:anywhere]">{id}</code>
@@ -79,7 +79,7 @@ export function SavedQueryResultsContext({
     <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-sm [overflow-wrap:anywhere]">
       <a
         href={destination}
-        className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring sm:min-h-9"
+        className="ui-control inline-flex items-center gap-2 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       >
         <ArrowLeftIcon className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
         {m.rwsavedrun_directory()}
@@ -97,7 +97,7 @@ export function SavedQueryResultsContext({
         <a
           className={buttonVariants({
             variant: 'outline',
-            className: 'h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9',
+            className: 'ui-control',
           })}
           href={recovery}
         >
@@ -154,7 +154,7 @@ export function RuleEditLink({
   resultsHref,
   className = buttonVariants({
     variant: 'outline',
-    className: 'h-auto min-h-7 max-w-full whitespace-normal break-words',
+    className: 'ui-control',
   }),
 }: {
   collection: { id: string; curatorAccountId?: string | null; membershipKind?: string; builtinKind?: string };

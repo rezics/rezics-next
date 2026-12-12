@@ -42,7 +42,7 @@ export function HostedHistoryDisclosure({ binding, inventory = false, returnToBo
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-7 min-w-0 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+        className="ui-control min-w-0 text-start"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
@@ -170,12 +170,12 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
             <HistoryFailure kind={state.error.kind} />
           </p>
           {state.error.kind === 'unavailable' ? (
-            <Button type="button" variant="outline" onClick={(event) => move(event, visit.load, 'page')}>
+            <Button className="ui-control" type="button" variant="outline" onClick={(event) => move(event, visit.load, 'page')}>
               {m.studio_books_retry({}, options)}
             </Button>
           ) : null}
           {state.error.kind === 'stale' ? (
-            <Button type="button" variant="outline" onClick={(event) => move(event, visit.restart, 'page')}>
+            <Button className="ui-control" type="button" variant="outline" onClick={(event) => move(event, visit.restart, 'page')}>
               {m.studio_book_history_restart({}, options)}
             </Button>
           ) : null}
@@ -200,9 +200,10 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
                     {fullDateTime(entry.createdAt, locale)}
                   </time>
                   <Button
+                    size="sm"
                     type="button"
                     variant="outline"
-                    className="h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+                    className="ui-control-sm text-start"
                     aria-label={m.studio_book_history_inspect_title({ title: versionTitle(entry) }, options)}
                     aria-pressed={
                       state.selection.kind !== 'none' && state.selection.entry.revisionId === entry.revisionId
@@ -229,7 +230,7 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal"
+                className="ui-control"
                 onClick={(event) => move(event, visit.previous, 'page')}
               >
                 {m.studio_revision_previous({}, options)}
@@ -239,7 +240,7 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal"
+                className="ui-control"
                 onClick={(event) => move(event, visit.next, 'page')}
               >
                 {m.studio_book_history_older({}, options)}
@@ -248,7 +249,7 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
             <Button
               type="button"
               variant="ghost"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="ui-control"
               onClick={(event) => move(event, visit.restart, 'page')}
             >
               {state.cursor === null ? m.studio_revision_refresh({}, options) : m.studio_book_history_newest({}, options)}
@@ -272,7 +273,7 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
                 <Button
                   type="button"
                   variant="ghost"
-                  className="h-auto min-h-7 max-w-full shrink-0 whitespace-normal"
+                  className="ui-control shrink-0"
                   aria-label={m.studio_book_history_close_title(
                     { title: versionTitle(state.selection.entry) },
                     options,
@@ -342,7 +343,7 @@ function HistoryReaderLink({ visit, selection }: { visit: HostedHistoryVisit; se
   }
   return (
     <div className="studio-action-row">
-      <Button type="button" variant="outline" aria-disabled={result === 'checking'} onClick={() => void check()}>
+      <Button className="ui-control" type="button" variant="outline" aria-disabled={result === 'checking'} onClick={() => void check()}>
         {m.arc_history_check_reader({}, options)}
       </Button>
       <span role="status">
@@ -379,7 +380,7 @@ function HistorySelection({
         <p>
           <HistoryFailure kind={selection.error.kind} outline />
         </p>
-        <Button type="button" variant="outline" onClick={onRetry}>
+        <Button className="ui-control" type="button" variant="outline" onClick={onRetry}>
           {m.studio_book_history_outline_retry({}, options)}
         </Button>
       </div>
@@ -406,7 +407,7 @@ function HistorySelection({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal"
+          className="ui-control"
           onClick={onPrevious}
         >
           {m.own_drafts_previous({}, options)}
@@ -416,7 +417,7 @@ function HistorySelection({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal"
+          className="ui-control"
           onClick={onNext}
         >
           {m.studio_book_history_outline_next({}, options)}

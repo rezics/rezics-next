@@ -139,6 +139,7 @@ export function FilteredOccurrenceRemovalReview({
       ) : null}
       {retryPreview ? (
         <Button
+          className="ui-control-sm"
           type="button"
           variant="outline"
           size="sm"
@@ -153,6 +154,7 @@ export function FilteredOccurrenceRemovalReview({
       ) : null}
       {state.phase === 'previewed' && operation && operation.counts.targets > 0 ? (
         <Button
+          className="ui-control-sm"
           type="button"
           variant="destructive"
           size="sm"
@@ -172,6 +174,7 @@ export function FilteredOccurrenceRemovalReview({
         <>
           <p role="status">{m.library_filtered_occurrence_remove_confirmation_uncertain()}</p>
           <Button
+            className="ui-control-sm"
             type="button"
             variant="outline"
             size="sm"
@@ -189,6 +192,7 @@ export function FilteredOccurrenceRemovalReview({
       ) : null}
       {operation ? (
         <Button
+          className="ui-control-sm"
           type="button"
           variant="outline"
           size="sm"
@@ -229,6 +233,7 @@ export function FilteredOccurrenceRemovalReview({
           </ol>
           {result.page.next ? (
             <Button
+              className="ui-control-sm"
               type="button"
               variant="outline"
               size="sm"

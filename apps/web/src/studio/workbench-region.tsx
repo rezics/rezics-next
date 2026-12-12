@@ -25,7 +25,7 @@ export function WorkbenchRegion({
         <Button
           type="button"
           variant="ghost"
-          className="studio-region-trigger"
+          className="ui-control studio-region-trigger"
           aria-expanded={open}
           aria-controls={`${id}-content`}
           onClick={() => setExpanded(!open)}

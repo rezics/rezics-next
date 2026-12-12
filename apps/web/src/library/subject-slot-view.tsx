@@ -94,17 +94,16 @@ type SubjectSlotProps = {
 };
 
 // The state action is the page's one filled primary button; every other control here is a secondary (outline) button.
-const buttonClass = buttonVariants({ variant: 'outline' });
-const primaryClass = buttonVariants({ variant: 'default' });
+const buttonClass = buttonVariants({ variant: 'outline', className: 'ui-control' });
+const primaryClass = buttonVariants({ variant: 'default', className: 'ui-control' });
 const linkClass = 'text-sm text-primary underline-offset-4 hover:underline';
 const personalLinkClass = cn(
   buttonVariants({ variant: 'outline', size: 'sm' }),
-  'h-auto min-h-8 min-w-0 max-w-full py-1 text-center whitespace-normal wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
-  'max-sm:min-h-11 max-sm:flex-1 pointer-coarse:min-h-11',
+  'ui-control-sm min-w-0 py-1 text-center focus-visible:ring-2 focus-visible:ring-ring',
+  'max-sm:flex-1',
 );
-const labelButtonClass = 'h-auto min-h-7 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere]';
-const labelChoiceClass =
-  'h-auto min-h-7 w-full min-w-0 justify-start whitespace-normal text-start [overflow-wrap:anywhere]';
+const labelButtonClass = 'ui-control min-w-0';
+const labelChoiceClass = 'ui-control-sm w-full min-w-0 justify-start text-start';
 const subscribe = () => () => {};
 type SlotAdmission = {
   signature: string;
@@ -1369,7 +1368,7 @@ function SubjectLibrarySlotView({
         type="button"
         variant="outline"
         disabled={!labelReviewCanApply(review)}
-        className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
+        className="ui-control"
         onClick={() => applyLabelReview(review)}
         data-subject-label-review-apply
       >
@@ -1899,7 +1898,7 @@ function SubjectLibrarySlotView({
           {entryListAdmitted && entryLifetime.current('library_entry.list') ? (
             <a
               href={shelfHref(locale, { state: savedState.id })}
-              className={`${linkClass} inline-flex min-h-11 min-w-0 items-center wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring`}
+              className={`${linkClass} ui-control inline-flex min-w-0 items-center focus-visible:outline-2 focus-visible:outline-ring`}
               onClick={(event) => {
                 if (!entryLifetime.current('library_entry.get', 'library_entry.list')) event.preventDefault();
               }}
@@ -1935,6 +1934,7 @@ function SubjectLibrarySlotView({
           {entryDeleteAdmitted ? (
             <Exposure operation="library_entry.delete">
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 data-entry-removal-trigger
@@ -1990,6 +1990,7 @@ function SubjectLibrarySlotView({
       ) &&
       (uncertainEntry.current.input.action === 'clear' ? entryDeleteAdmitted : entryPutAdmitted) ? (
         <Button
+          className="ui-control"
           type="button"
           variant="outline"
           data-entry-state-retry={uncertainEntry.current.input.action === 'save' ? true : undefined}
@@ -2016,6 +2017,7 @@ function SubjectLibrarySlotView({
 
       {hydrated && collectionLifetime.current() && uncertainMember.current ? (
         <Button
+          className="ui-control"
           type="button"
           variant="outline"
           onClick={() => {
@@ -2040,7 +2042,7 @@ function SubjectLibrarySlotView({
                 className={
                   bookLayout
                     ? `${bookActionClassName} border-primary bg-background text-primary hover:bg-primary/5 aria-expanded:bg-primary/5`
-                    : undefined
+                    : 'ui-control'
                 }
               >
                 {bookLayout ? (
@@ -2095,7 +2097,7 @@ function SubjectLibrarySlotView({
       {bookLayout
         ? hasLibraryOptions && (
             <details data-slot="book-library-options" className="group/library relative min-w-0 max-w-full">
-              <NativeDisclosureSummary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted-foreground no-underline hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+              <NativeDisclosureSummary className="ui-control inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted-foreground no-underline hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
                 {m.library_subject_more_options()}
                 <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/library:rotate-180" />
               </NativeDisclosureSummary>
@@ -2148,6 +2150,7 @@ function SubjectLibrarySlotView({
                         <input type="hidden" name="revision" value={label.revision} />
                         <input type="hidden" name="csrf_token" value={data.csrfToken ?? ''} />
                         <Button
+                          className="ui-touch-target"
                           type="submit"
                           variant="ghost"
                           size="icon-sm"
@@ -2217,7 +2220,7 @@ function SubjectLibrarySlotView({
                                 type="button"
                                 variant="outline"
                                 disabled={!data.csrfToken || labelActionBlocked}
-                                className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
+                                className="ui-control"
                                 onClick={(event) => {
                                   if (labelReviewRef.current === currentLabelReview && isCurrentLabelReview(currentLabelReview))
                                     reviewLabelRemoval(reviewedAssignment, event.currentTarget);
@@ -2339,6 +2342,7 @@ function SubjectLibrarySlotView({
                             <li key={choice.id}>
                               <Exposure operation="library_label.assign">
                                 <Button
+                                  size="sm"
                                   type="button"
                                   variant="ghost"
                                   disabled={!data.csrfToken || (hydrated && labelActionBlocked)}
@@ -2374,6 +2378,7 @@ function SubjectLibrarySlotView({
                             <li>
                               <Exposure operation="library_label.create">
                                 <Button
+                                  size="sm"
                                   type="button"
                                   variant="ghost"
                                   ref={labelCreateElement}
@@ -2481,7 +2486,7 @@ function SubjectLibrarySlotView({
                   variant="link"
                   disabled={!data.csrfToken || labelActionBlocked}
                   aria-describedby={labelUndoStatusId}
-                  className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
+                  className="ui-control"
                 >
                   {m.library_subject_label_undo()}
                 </Button>

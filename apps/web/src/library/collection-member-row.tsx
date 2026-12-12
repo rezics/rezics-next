@@ -21,7 +21,7 @@ import {
 
 const wrappingLink = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere]',
+  'ui-control min-w-0',
 );
 
 export function CollectionMemberNoteSaved({ memberId }: { memberId: string }) {

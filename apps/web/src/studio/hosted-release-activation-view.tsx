@@ -11,7 +11,7 @@ import { HostedReleaseReaderLink } from './hosted-release-reader-link-action';
 import { HostedReleaseComparisonView } from './hosted-release-comparison-view';
 import type { HostedReleaseActivationVisit } from './hosted-release-activation';
 
-const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start';
+const control = 'ui-control text-start';
 const valueStyle = 'min-w-0 break-all text-sm';
 
 /** Composes inside preparation's existing workspace; no nested page, modal or additional private locator. */
@@ -145,7 +145,7 @@ export function HostedReleaseActivationView({
         <div className="flex flex-wrap items-start gap-3">
           {openingBookHref ? (
             <a
-              className="inline-flex min-h-10 items-center underline underline-offset-4"
+              className="ui-control inline-flex items-center underline underline-offset-4"
               href={localizeHref(openingBookHref, { locale })}
               target="_blank"
               rel="noopener noreferrer"

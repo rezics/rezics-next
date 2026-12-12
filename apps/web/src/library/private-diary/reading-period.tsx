@@ -104,7 +104,7 @@ export function ReadingPeriod({
             <Link
               className={buttonVariants({
                 variant: 'link',
-                className: 'h-auto min-h-11 max-w-full px-0 whitespace-normal text-start [overflow-wrap:anywhere]',
+                className: 'ui-control px-0 text-start',
               })}
               to="/library/history"
               search={{ year: address.year, returnTo }}
@@ -116,7 +116,7 @@ export function ReadingPeriod({
             <Link
               className={buttonVariants({
                 variant: 'link',
-                className: 'h-auto min-h-11 max-w-full px-0 whitespace-normal text-start [overflow-wrap:anywhere]',
+                className: 'ui-control px-0 text-start',
               })}
               to="/library/history"
               search={{ returnTo }}
@@ -163,7 +163,7 @@ export function ReadingPeriod({
             {allTimeSelected ? m.library_diary_statistics_unavailable() : m.library_diary_year_unavailable()}
           </p>
           {retry ? (
-            <Button type="button" variant="outline" onClick={retry}>
+            <Button className="ui-control" type="button" variant="outline" onClick={retry}>
               {m.library_progress_retry()}
             </Button>
           ) : null}

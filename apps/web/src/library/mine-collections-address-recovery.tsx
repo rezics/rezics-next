@@ -70,7 +70,7 @@ export function MineCollectionsAddressRecovery({ address }: { address: MineColle
             </Field>
           </>
         )}
-        <Button type="submit" variant="outline">
+        <Button className="ui-control" type="submit" variant="outline">
           {m.library_owned_collections_address_correct()}
         </Button>
       </form>

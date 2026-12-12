@@ -62,9 +62,10 @@ export function HostedBookDiscussion({
     const Icon = work ? MessageCircle : MessagesSquare;
     return (
       <Button
+        size="sm"
         type="button"
         variant="ghost"
-        className="h-auto min-h-11 min-w-11 max-w-full px-2 text-start whitespace-normal wrap-anywhere sm:min-h-8 sm:min-w-8"
+        className="ui-control-sm px-2 text-start"
         title={label}
         disabled={state === 'loading'}
         aria-busy={state === 'loading'}

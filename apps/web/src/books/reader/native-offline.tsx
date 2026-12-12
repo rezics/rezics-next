@@ -264,7 +264,7 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
       {!saved ? (
         <Button
           variant="ghost"
-          className="h-auto min-h-11 max-w-full gap-2 px-2 text-start whitespace-normal wrap-anywhere sm:min-h-9"
+          className="ui-control gap-2 px-2 text-start"
           disabled={status === 'saving'}
           onClick={() => void download()}
         >
@@ -316,7 +316,7 @@ export function OfflineBookVisitView({
       <section className="mx-auto grid max-w-3xl gap-4 px-4 py-8">
         <h1 className="text-2xl font-semibold">{m.book_reader_title({}, options)}</h1>
         <p role="status">{m.book_reader_offline_missing({}, options)}</p>
-        <Button variant="outline" className="w-fit" onClick={reload}>
+        <Button variant="outline" className="ui-control w-fit" onClick={reload}>
           {m.book_reader_retry({}, options)}
         </Button>
       </section>
@@ -343,7 +343,7 @@ export function OfflineBookVisitView({
         </p>
         <Button
           variant="ghost"
-          className="h-auto min-h-11 max-w-full gap-2 whitespace-normal sm:min-h-9"
+          className="ui-control gap-2"
           disabled={status === 'removing'}
           onClick={reload}
         >
@@ -353,7 +353,7 @@ export function OfflineBookVisitView({
         {remove ? (
           <Button
             variant="ghost"
-            className="h-auto min-h-11 max-w-full gap-2 whitespace-normal text-muted-foreground sm:min-h-9"
+            className="ui-control gap-2 text-muted-foreground"
             disabled={status === 'removing'}
             onClick={() => void removeDownload()}
           >
@@ -450,7 +450,7 @@ function OfflineDeviceCheckpoint({
       className="flex min-w-0 flex-wrap items-center gap-2"
     >
       <span className="text-sm font-medium">{m.editor_preferences_device({}, options)}</span>
-      <Button variant="outline" disabled={status === 'saving'} onClick={() => void save()}>
+      <Button className="ui-control" variant="outline" disabled={status === 'saving'} onClick={() => void save()}>
         {m.book_reader_checkpoint_save({}, options)}
       </Button>
       <p role="status" className="text-sm text-muted-foreground">

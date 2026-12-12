@@ -40,7 +40,7 @@ export function ProgressChoice({
         <SelectTrigger
           id={id}
           aria-labelledby={`${id}-label`}
-          className="h-auto min-h-11 w-full whitespace-normal wrap-anywhere"
+          className="h-auto  w-full whitespace-normal wrap-anywhere"
         >
           <SelectValue />
         </SelectTrigger>
@@ -140,15 +140,15 @@ export function ProgressCorrectionReview({
           )}
         </dl>
       )}
-      <div className="flex flex-wrap gap-2 [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal">
-        <Button disabled={busy} onClick={onConfirm}>
+      <div className="flex flex-wrap gap-2">
+        <Button className="ui-control" disabled={busy} onClick={onConfirm}>
           {data.clear ? m.library_progress_confirm_clear() : m.library_progress_confirm_correction()}
         </Button>
-        <Button variant="outline" disabled={busy} onClick={onCancel}>
+        <Button className="ui-control" variant="outline" disabled={busy} onClick={onCancel}>
           {m.library_progress_cancel()}
         </Button>
         {conflict ? (
-          <Button variant="outline" disabled={busy} onClick={onReload}>
+          <Button className="ui-control" variant="outline" disabled={busy} onClick={onReload}>
             {m.library_progress_review_latest()}
           </Button>
         ) : null}
