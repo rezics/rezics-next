@@ -41,6 +41,10 @@ const globals = {
   document: window.document,
   navigator: window.navigator,
   HTMLElement: window.HTMLElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  HTMLInputElement: window.HTMLInputElement,
+  HTMLAnchorElement: window.HTMLAnchorElement,
+  Event: window.Event,
   Element: window.Element,
   Node: window.Node,
   Document: window.Document,
@@ -131,6 +135,8 @@ test('the private Collections route retains admitted cursor coordinates across l
   const { createRoute, createMemoryHistory, createRootRouteWithContext, createRouter, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
   const { anonymousReadMode } = await import('../src/kernel/credential');
+  const { LibraryApplicationContext } = await import('../src/library/application');
+  const { libraryApplication } = await import('../src/session/library-application');
   const { Route } = await import('../src/routes/library/collections');
   const { browserObservation } = await import('../src/session/observation');
   const { sessionQuery } = await import('../src/session/query');
@@ -198,7 +204,9 @@ test('the private Collections route retains admitted cursor coordinates across l
   const tree = () => (
     <StrictMode>
       <QueryClientProvider client={client}>
-        <RouterProvider router={router} />
+        <LibraryApplicationContext value={libraryApplication}>
+          <RouterProvider router={router} />
+        </LibraryApplicationContext>
       </QueryClientProvider>
     </StrictMode>
   );
