@@ -1,7 +1,9 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
+import { cn } from '@rezics/ui/utils';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -119,8 +121,8 @@ export function SourceFieldIndex({
               if (next === 'all' || next === 'every' || next === 'partial' || next === 'none') setFilter(next);
             }}
             variant="outline"
-            spacing={1}
-            className="grid w-full min-w-0 grid-cols-2 items-stretch sm:flex sm:flex-wrap"
+            spacing={0}
+            className={`${choiceGroupClass} max-sm:grid max-sm:w-full max-sm:grid-cols-2`}
           >
             {choices.map(([value, text]) => (
               <ToggleGroupItem
@@ -128,7 +130,14 @@ export function SourceFieldIndex({
                 value={value}
                 aria-label={text}
                 aria-describedby={`${prefix}-count-${value}`}
-                className="h-auto min-h-11 min-w-0 max-w-full gap-2 px-3 py-1 text-start whitespace-normal wrap-anywhere md:pointer-fine:min-h-9"
+                className={cn(
+                  choiceItemClass,
+                  'flex-wrap gap-x-2 text-start',
+                  // On phones the four choices share a two-by-two outline.
+                  'max-sm:odd:border-l! max-sm:nth-[n+3]:border-t-0 max-sm:rounded-none!',
+                  'max-sm:first:rounded-tl-2xl! max-sm:nth-2:rounded-tr-2xl!',
+                  'max-sm:nth-3:rounded-bl-2xl! max-sm:last:rounded-br-2xl!',
+                )}
               >
                 {text}
                 <span id={`${prefix}-count-${value}`} className="tabular-nums">

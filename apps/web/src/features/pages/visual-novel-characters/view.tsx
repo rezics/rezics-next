@@ -1,7 +1,8 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Cover, type CoverProps } from '@rezics/ui/cover';
 import { CircleHelp, Mars, Venus } from 'lucide-react';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Toggle } from '@rezics/ui/shadcn/toggle';
+import { choiceGroupClass, choiceItemClass, choiceToggleClass } from '@rezics/ui/choice-controls';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { m } from '../../../paraglide/messages.js';
 import { coverSrc } from '../../../media/cover-src';
@@ -234,23 +235,20 @@ export function VisualNovelCharacters({
               setSexual(false);
             }
           }}
-          size="sm"
-          className="flex-wrap"
+          variant="outline"
+          spacing={0}
+          className={choiceGroupClass}
         >
           {levels.map((option) => (
-            <ToggleGroupItem
-              key={option}
-              value={String(option)}
-              className="data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
-            >
+            <ToggleGroupItem key={option} value={String(option)} className={choiceItemClass}>
               {levelLabels[option]}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
         {level > 0 && visible.some((row) => row.facts.some((fact) => fact.sexual)) && (
-          <Button type="button" variant="ghost" size="sm" aria-pressed={sexual} onClick={() => setSexual(!sexual)}>
+          <Toggle variant="outline" className={choiceToggleClass} pressed={sexual} onPressedChange={setSexual}>
             {groupLabels[6]}
-          </Button>
+          </Toggle>
         )}
       </div>
       {!visible.length && (empty ?? <p role="status">{m.subject_relation_empty_page({}, o)}</p>)}

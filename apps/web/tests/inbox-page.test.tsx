@@ -422,18 +422,25 @@ test('switching to Unread keeps the applied filter and disables retained actions
     const unread = [...view.host.querySelectorAll('button')].find(
       (button) => button.getAttribute('aria-label') === m.inbox_triage_filter_unread(),
     )!;
-    expect(unread).toBeDefined();
+    const all = [...view.host.querySelectorAll('button')].find(
+      (button) => button.getAttribute('aria-label') === m.inbox_triage_filter_all(),
+    )!;
+    await view.click(m.inbox_triage_filter_all());
+    expect(all.getAttribute('aria-pressed')).toBe('true');
     expect(view.host.querySelector('[data-notice-id="old"]')).not.toBeNull();
     unread.focus();
     await view.click(m.inbox_triage_filter_unread());
     expect(document.activeElement).toBe(unread);
+    expect(all.getAttribute('aria-pressed')).toBe('true');
     expect(unread.getAttribute('aria-pressed')).toBe('false');
+    expect(unread.getAttribute('aria-disabled')).toBe('true');
     expect(view.host.textContent).toContain(m.inbox_loading());
     const old = view.host.querySelector('[data-notice-id="old"]')!;
     expect(old.querySelector('[data-inbox-notice-action]')?.hasAttribute('disabled')).toBe(true);
     expect(old.querySelector('a[href*="/inbox/notice"]')).toBeNull();
     await act(async () => resolveUnread(readyInboxPage([], null, 'alice', 'unread')));
     await tick();
+    expect(all.getAttribute('aria-pressed')).toBe('false');
     expect(unread.getAttribute('aria-pressed')).toBe('true');
     expect(old.isConnected).toBe(false);
     expect(document.activeElement).toBe(unread);
