@@ -1,4 +1,13 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+  type SyntheticEvent,
+} from 'react';
 import { Link } from '@tanstack/react-router';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -27,9 +36,10 @@ const previousLimit = 8;
 const controlClass = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere text-start sm:pointer-fine:min-h-8';
 
 type Window = Readonly<{ cursor: string | null; previous: readonly (string | null)[] }>;
-type Inventory = { notice?: ClearMutedDiscussion } & (
+type Notice = 'unavailable' | 'cleared' | 'original-cleared';
+type Inventory = { notice?: Notice } & (
   | { kind: 'closed' | 'loading' | 'clearing' | 'denied' | 'invalid-cursor' | 'unavailable' | 'retired' }
-  | { kind: 'ready'; page: MutedDiscussionsPage; window: Window }
+  | { kind: 'ready'; page: MutedDiscussionsPage; window: Window; retryId?: string }
 );
 
 /** Keep one private page and no cursor or result from a retired Settings observation. */
@@ -37,6 +47,8 @@ class MutedDiscussionsInventory {
   private state: Inventory = { kind: 'closed' };
   private address: Window = { cursor: null, previous: [] };
   private pending: AbortController | undefined;
+  // Only the mute episode survives an uncertain clear. This owner already binds the account and credential.
+  private original: string | undefined;
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -54,6 +66,7 @@ class MutedDiscussionsInventory {
   retire = () => {
     if (this.state.kind === 'retired') return;
     this.pending?.abort();
+    this.original = undefined;
     this.address = { cursor: null, previous: [] };
     this.update({ kind: 'retired' });
   };
@@ -68,6 +81,15 @@ class MutedDiscussionsInventory {
     return this.state.kind !== 'retired';
   };
 
+  ownsPage = (page: Inventory) => this.current() && this.state === page && page.kind === 'ready';
+
+  private denied() {
+    this.original = undefined;
+    this.address = { cursor: null, previous: [] };
+    this.update({ kind: 'denied' });
+  }
+
+  first = () => this.load({ cursor: null, previous: [] });
   refresh = () => this.load(this.state.kind === 'invalid-cursor' ? { cursor: null, previous: [] } : this.address);
 
   previous = () => {
@@ -82,13 +104,14 @@ class MutedDiscussionsInventory {
     void this.load({ cursor: this.state.page.next, previous: [...previous, cursor].slice(-previousLimit) });
   };
 
-  private async load(address: Window, notice?: ClearMutedDiscussion) {
+  private async load(address: Window, notice?: Notice) {
     const accountId = this.owner.subject;
     if (this.pending || !accountId || !this.current()) return;
     const pending = new AbortController();
     this.pending = pending;
     this.address = address;
     this.update({ kind: 'loading' });
+    const feedback = this.original ? { notice: 'unavailable' as const } : notice ? { notice } : {};
     try {
       const read = await this.owner.guardRead(() =>
         withManagedReadDeadline(
@@ -98,28 +121,39 @@ class MutedDiscussionsInventory {
         ),
       );
       if (!this.current()) return;
-      if (read.kind !== 'page') this.update({ kind: read.kind, ...(notice && { notice }) });
-      else if (read.page.accountId !== accountId) this.update({ kind: 'denied' });
-      else this.update({ kind: 'ready', page: read.page, window: address, ...(notice && { notice }) });
+      if (read.kind === 'denied') this.denied();
+      else if (read.kind !== 'page') this.update({ kind: read.kind, ...feedback });
+      else if (read.page.accountId !== accountId) this.denied();
+      else if (read.page.next && (read.page.next === address.cursor || address.previous.includes(read.page.next)))
+        this.update({ kind: 'unavailable', ...feedback });
+      else
+        this.update({
+          kind: 'ready',
+          page: read.page,
+          window: address,
+          ...feedback,
+          ...(this.original ? { retryId: this.original } : {}),
+        });
     } catch {
-      if (this.current()) this.update({ kind: 'unavailable', ...(notice && { notice }) });
+      if (this.current()) this.update({ kind: 'unavailable', ...feedback });
     } finally {
       this.pending = undefined;
     }
   }
 
-  async clear(muteId: string) {
+  dismissRetry(page: Inventory) {
+    if (!this.ownsPage(page) || page.kind !== 'ready' || !this.original || this.pending) return;
+    this.original = undefined;
+    this.update({ kind: 'ready', page: page.page, window: page.window });
+  }
+
+  async clear(muteId: string, page: Inventory) {
     const accountId = this.owner.subject;
-    if (
-      this.pending ||
-      !accountId ||
-      !this.current() ||
-      !this.owner.isCurrent() ||
-      this.state.kind !== 'ready' ||
-      !this.state.page.items.some((item) => item.id === muteId)
-    )
+    if (this.pending || !accountId || !this.ownsPage(page) || !this.owner.isCurrent() || page.kind !== 'ready')
       return;
-    const address = this.state.window;
+    const present = page.page.items.some((item) => item.id === muteId);
+    if (this.original ? this.original !== muteId : !present) return;
+    const address = page.window;
     const pending = new AbortController();
     this.pending = pending;
     this.update({ kind: 'clearing' });
@@ -135,11 +169,14 @@ class MutedDiscussionsInventory {
         ),
       );
     } catch {
-      // Without a receipt, only a new read can establish what is still muted.
+      // A read can disclose a later mute, but only the original clear can settle this episode.
     } finally {
       this.pending = undefined;
     }
-    await this.load(address, result);
+    if (!this.current()) return;
+    if (result === 'denied') return this.denied();
+    this.original = result === 'unavailable' ? muteId : undefined;
+    await this.load(address, result === 'cleared' && !present ? 'original-cleared' : result);
   }
 }
 
@@ -260,6 +297,7 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
   const heading = useRef<HTMLHeadingElement>(null);
   const refresh = useRef<HTMLButtonElement>(null);
+  const retry = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const returnTo = useRef<{ owner: MutedDiscussionsInventory; ids: string[] } | null>(null);
   useLayoutEffect(controller.mount, [controller]);
@@ -273,6 +311,10 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
     // A failed read may be retried at this same cursor. No title, URL or command survives with the focus request.
     if (state.kind === 'unavailable') returnTo.current = request;
     if (state.kind === 'ready') {
+      if (state.retryId && retry.current) {
+        retry.current.focus();
+        return;
+      }
       for (const id of request.ids) {
         const button = list.current?.querySelector<HTMLButtonElement>(`[data-mute-id="${id}"] button:enabled`);
         if (button) {
@@ -290,6 +332,11 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
     if (event.currentTarget.ownerDocument.activeElement !== event.currentTarget) return;
     if (returnTo.current) heading.current?.focus({ preventScroll: true });
     else if (event.detail === 0) heading.current?.focus();
+  };
+  const guardPage = (event: SyntheticEvent) => {
+    if (controller.ownsPage(state)) return;
+    event.preventDefault();
+    event.stopPropagation();
   };
   return (
     <ContentSection role="region" aria-labelledby="settings-muted-discussions-heading">
@@ -335,10 +382,10 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
         ) : null}
         {state.notice ? (
           <p role="status">
-            {state.notice === 'cleared'
-              ? m.settings_muted_discussions_cleared()
-              : state.notice === 'denied'
-                ? m.settings_muted_discussions_denied()
+            {state.notice === 'original-cleared'
+              ? m.settings_watches_original_cleared()
+              : state.notice === 'cleared'
+                ? m.settings_muted_discussions_cleared()
                 : m.settings_muted_discussions_unconfirmed()}
           </p>
         ) : null}
@@ -353,6 +400,37 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
         ) : null}
         {state.kind === 'ready' ? (
           <>
+            {state.retryId && canClear ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="w-full max-w-prose text-sm text-muted-foreground">{m.settings_watches_retry_help()}</p>
+                {!state.page.items.some((item) => item.id === state.retryId) && (
+                  <Button
+                    ref={retry}
+                    type="button"
+                    variant="outline"
+                    className={controlClass}
+                    onClick={(event) => {
+                      if (!state.retryId || !controller.ownsPage(state)) return;
+                      moveFocus(event);
+                      void controller.clear(state.retryId, state);
+                    }}
+                  >
+                    {m.settings_watches_retry_mute()}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className={controlClass}
+                  onClick={(event) => {
+                    moveFocus(event);
+                    controller.dismissRetry(state);
+                  }}
+                >
+                  {m.settings_watches_dismiss_retry()}
+                </Button>
+              </div>
+            ) : null}
             {!canClear && state.page.items.length > 0 ? (
               <p role="status" className="text-sm text-muted-foreground">
                 {m.rwmutevisit_read_only()}
@@ -365,7 +443,14 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
                   : m.settings_muted_discussions_empty_page()}
               </p>
             ) : (
-              <ul ref={list} className="divide-y divide-border">
+              <ul
+                ref={list}
+                className="divide-y divide-border"
+                onClickCapture={guardPage}
+                onAuxClickCapture={guardPage}
+                onContextMenuCapture={guardPage}
+                onDragStartCapture={guardPage}
+              >
                 {state.page.items.map(({ id, target }, index, items) => (
                   <li
                     key={id}
@@ -389,7 +474,7 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
                       variant="outline"
                       className={controlClass}
                       aria-describedby={`muted-discussion-${id}`}
-                      disabled={!canClear}
+                      disabled={!canClear || (!!state.retryId && state.retryId !== id)}
                       onClick={(event) => {
                         if (event.currentTarget.ownerDocument.activeElement === event.currentTarget) {
                           const ids = [id, items[index + 1]?.id, items[index - 1]?.id].filter(
@@ -398,17 +483,30 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
                           returnTo.current = { owner: controller, ids };
                           moveFocus(event);
                         }
-                        void controller.clear(id);
+                        void controller.clear(id, state);
                       }}
                     >
-                      {m.settings_muted_discussions_unmute()}
+                      {state.retryId === id ? m.settings_watches_retry_mute() : m.settings_muted_discussions_unmute()}
                     </Button>
                   </li>
                 ))}
               </ul>
             )}
-            {state.window.previous.length || state.page.next !== null ? (
+            {state.window.cursor !== null || state.page.next !== null ? (
               <div className="flex flex-wrap gap-2">
+                {state.window.cursor !== null && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={controlClass}
+                    onClick={(event) => {
+                      moveFocus(event);
+                      void controller.first();
+                    }}
+                  >
+                    {m.settings_watches_first()}
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="outline"

@@ -63,7 +63,10 @@ export function useWatchSelection(
       setChoice(null);
     },
     toggleAll() {
-      choose(selected.length ? [] : visible);
+      choose(selected.length === visible.length ? [] : visible);
+    },
+    clear() {
+      choose([]);
     },
     toggle(row: ManagedWatch, checked: boolean) {
       choose(visible.filter((item) => (item === row ? checked : selected.includes(item))));

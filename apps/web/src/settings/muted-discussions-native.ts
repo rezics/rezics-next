@@ -3,6 +3,7 @@ import * as v from 'valibot';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { settingsThreadHref } from './adapters/content';
+import { isPlatformClosedError } from './ports/vocabulary';
 
 export const mutedDiscussionId = v.pipe(v.string(), v.regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u));
 export const mutedDiscussionCursor = v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(4096)));
@@ -85,7 +86,7 @@ export async function readNativeMutedDiscussions(
   try {
     const result = await client.accounts({ accountId })['notification-mutes'].get({
       query: { limit: pageSize, ...(cursor === null ? {} : { cursor }) },
-      fetch: { cache: 'no-store', signal },
+      fetch: { cache: 'no-store', redirect: 'manual', signal },
     });
     if (denied(result.status)) return { kind: 'denied' };
     const problem: unknown = result.error?.value;
@@ -99,8 +100,8 @@ export async function readNativeMutedDiscussions(
       return { kind: 'invalid-cursor' };
     if (result.status !== 200 || result.error) return { kind: 'unavailable' };
     return decodeMutedDiscussionsPage(result.data, accountId, cursor);
-  } catch {
-    return { kind: 'unavailable' };
+  } catch (error) {
+    return { kind: isPlatformClosedError(error) ? 'denied' : 'unavailable' };
   }
 }
 
@@ -113,10 +114,11 @@ export async function clearNativeMutedDiscussion(
   try {
     const result = await client
       .accounts({ accountId })
-      ['notification-mutes'].$clear.post({ muteId }, { fetch: { cache: 'no-store', signal } });
+      ['notification-mutes'].$clear.post({ muteId }, { fetch: { cache: 'no-store', redirect: 'manual', signal } });
     if (result.status === 204 && !result.error) return 'cleared';
     if (denied(result.status)) return 'denied';
-  } catch {
+  } catch (error) {
+    if (isPlatformClosedError(error)) return 'denied';
     // A transport failure cannot establish whether the choice was cleared.
   }
   return 'unavailable';

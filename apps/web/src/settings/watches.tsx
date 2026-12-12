@@ -1,5 +1,13 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+  type SyntheticEvent,
+} from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -44,9 +52,9 @@ function boardPlaceLabel(place: BoardPlace) {
 const nativeWatchManagement: WatchManagementIO = {
   read: ({ accountId, kind, limit, cursor, signal }) =>
     readWatchInventory({ data: { accountId, kind, limit, cursor }, signal }),
-  stop: (input, csrfToken) =>
+  stop: ({ accountId, watchId, kind, expectedRevision, idempotencyKey }, csrfToken) =>
     removeWatchSubscription({
-      data: { ...input, csrfToken },
+      data: { accountId, watchId, kind, expectedRevision, idempotencyKey, csrfToken },
       headers: { 'X-CSRF-Token': csrfToken },
     }),
 };
@@ -227,7 +235,12 @@ function OwnedWatches({
       }
       if (state.read === 'idle') return;
       continuation.current = null;
-      if (state.read === 'ready') focusRow(0);
+      if (state.read === 'ready' && state.returnFocus) {
+        // Retrying a failed return must not hand focus to an unrelated subscription.
+        if (state.returnFocus.outcome === 'restored' && returnStop.current && !returnStop.current.disabled)
+          returnStop.current.focus();
+        else focusHeading();
+      } else if (state.read === 'ready') focusRow(0);
       else focusHeading();
       return;
     }
@@ -241,6 +254,8 @@ function OwnedWatches({
       else focusHeading();
     } else if (state.write === 'removed_current') {
       focusRow(pending.index, pending.subscriptionId);
+    } else if (state.write === 'removed_original') {
+      focusHeading();
     } else if (state.write === 'removed') {
       focusRow(pending.index);
     } else if (state.rows.some((row) => row.subscriptionId === pending.subscriptionId)) {
@@ -271,7 +286,7 @@ function OwnedWatches({
       : state.write === 'conflict'
         ? m.settings_watches_conflict()
         : m.settings_watches_rejected();
-  const pending = state.batch && state.command;
+  const pending = state.command;
   const pendingRow = pending
     ? state.rows.find(
         (row) =>
@@ -284,6 +299,11 @@ function OwnedWatches({
     state.read === 'ready' && state.kind === 'publication' && (state.write === 'removed' || state.write === 'removed_current')
       ? boardConfirmation.current
       : null;
+  const guardPage = (event: SyntheticEvent) => {
+    if (controller.ownsPage(state)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
   return (
     <section id="watches" aria-labelledby="settings-watches-heading" className="scroll-mt-6">
       <ContentSection>
@@ -331,6 +351,10 @@ function OwnedWatches({
           </div>
           {state.returnOutcome === 'restored' ? (
             <p role="status">{m.settings_watches_returned()}</p>
+          ) : state.returnOutcome === 'changed' ? (
+            <p role="status">{m.settings_watches_changed()}</p>
+          ) : state.returnOutcome === 'withheld' ? (
+            <p role="status">{m.settings_watches_withheld()}</p>
           ) : state.returnOutcome ? (
             <p role="status">{m.settings_watches_return_missing()}</p>
           ) : null}
@@ -358,6 +382,7 @@ function OwnedWatches({
               {m.settings_watches_stopping()}
             </p>
           ) : null}
+          {state.write === 'removed_original' ? <p role="status">{m.settings_watches_original_stopped()}</p> : null}
           {(!state.batch && state.write === 'removed') || state.write === 'removed_current' ? (
             <p role="status">
               {state.write === 'removed' ? m.settings_watches_removed() : m.settings_watches_removed_current()}
@@ -394,6 +419,10 @@ function OwnedWatches({
                 >
                   {m.settings_watches_uncertain_text()}
                 </p>
+                {!state.batch && pendingRow?.target ? (
+                  <bdi className="block wrap-anywhere">{pendingRow.target.title}</bdi>
+                ) : null}
+                {!pendingRow && state.read === 'ready' ? <p>{m.settings_watches_retry_scope()}</p> : null}
                 {writeWaiting ? <p role="status">{m.settings_retry_wait()}</p> : null}
                 <Button
                   ref={retryOriginal}
@@ -401,6 +430,7 @@ function OwnedWatches({
                   variant="outline"
                   disabled={!controller.canRetryOriginal()}
                   onClick={(event) => {
+                    if (!controller.ownsPage(state) || !controller.canRetryOriginal()) return;
                     const command = state.command;
                     if (command) {
                       rememberStopFocus(event, command.watchId);
@@ -476,7 +506,7 @@ function OwnedWatches({
               </AlertDescription>
             </Alert>
           ) : null}
-          {state.read === 'ready' && state.actions?.remove === 'denied' ? (
+          {state.read === 'ready' && (state.actions?.remove === 'denied' || !controller.canWrite()) ? (
             <Alert>
               <AlertDescription>{m.settings_watches_remove_denied()}</AlertDescription>
             </Alert>
@@ -505,7 +535,7 @@ function OwnedWatches({
                     />
                     {m.settings_watches_filter_unavailable()}
                   </label>
-                  {filtered && visible.length > 0 ? (
+                  {filtered ? (
                     <p role="status" className="text-muted-foreground">
                       {m.settings_watches_filter_count({ shown: visible.length, total: state.rows.length })}
                     </p>
@@ -520,12 +550,17 @@ function OwnedWatches({
                     className={controlClass}
                     onClick={selection.toggleAll}
                   >
-                    {selection.selected.length
+                    {selection.selected.length === visible.length
                       ? m.settings_watches_batch_clear()
                       : filtered
                         ? m.settings_watches_filter_select({ count: visible.length })
                         : m.settings_watches_batch_all()}
                   </Button>
+                  {selection.selected.length > 0 && selection.selected.length < visible.length ? (
+                    <Button type="button" variant="ghost" className={controlClass} onClick={selection.clear}>
+                      {m.settings_watches_batch_clear()}
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     ref={reviewButton}
@@ -549,7 +584,13 @@ function OwnedWatches({
               ) : visible.length === 0 ? (
                 <p role="status">{m.settings_watches_filter_empty()}</p>
               ) : (
-                <ul className="divide-y divide-border">
+                <ul
+                  className="divide-y divide-border"
+                  onClickCapture={guardPage}
+                  onAuxClickCapture={guardPage}
+                  onContextMenuCapture={guardPage}
+                  onDragStartCapture={guardPage}
+                >
                   {visible.map((row, index) => {
                     const target = row.target;
                     const place = row.kind === 'publication' ? admittedBoardPlace(target) : undefined;
@@ -598,7 +639,7 @@ function OwnedWatches({
                                       row.subscriptionId,
                                       event.detail === 0 && document.activeElement === event.currentTarget,
                                     );
-                                    if (receipt && !onVisitTarget(receipt, target.href)) event.preventDefault();
+                                    if (!receipt || !onVisitTarget(receipt, target.href)) event.preventDefault();
                                   }}
                                   className="inline-flex max-w-full items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
                                 >
