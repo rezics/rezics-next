@@ -181,6 +181,59 @@ test('opening publication needs an exact choice and an explicit withdrawal befor
   ]);
 });
 
+test('private opening copies keep receipts and changes without projecting draft Subjects', async () => {
+  const original = { ...input('Original'), subjectIds: [newId(route ^ 16)] };
+  const { value: book } = await createManuscriptBook(deps, author, original, context());
+  const id = book.catalogueId;
+  const visibility = (head: string, state: 'draft' | 'published', key = crypto.randomUUID()) =>
+    setManuscriptVisibility(deps, author, id, head, state, context(key));
+  const key = crypto.randomUUID();
+  const copy = await visibility(book.revisionId, 'draft', key);
+  expect(copy.value.revisionId).not.toBe(book.revisionId);
+  expect(copy.value.sha256).toBe(book.sha256);
+  const first = await visibility(copy.value.revisionId, 'published');
+  const withdrawn = await visibility(first.value.revisionId, 'draft');
+  const repeated = await visibility(withdrawn.value.revisionId, 'draft');
+  const revised = { ...input('Revised'), subjectIds: [newId(route ^ 16)] };
+  const edit = await reviseManuscriptDocument(deps, author, id, id, repeated.value.revisionId, revised, context());
+  const privateCopy = await visibility(edit.value.revisionId, 'draft');
+  const published = await visibility(privateCopy.value.revisionId, 'published');
+  expect(await visibility(book.revisionId, 'draft', key)).toEqual({ ...copy, replayed: true });
+
+  const changes = await deps.pool.query(
+    `SELECT data->>'revisionId' AS revision FROM core.outbox
+      WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.content.manuscript.changed.v1' ORDER BY position`,
+    [partitionOf(route), id],
+  );
+  expect(changes.rows.map(({ revision }) => revision)).toEqual([
+    book.revisionId,
+    ...[copy, first, withdrawn, repeated, edit, privateCopy, published].map(({ value }) => value.revisionId),
+  ]);
+  // Even when consumed after republication, the withdrawal addresses the original Subjects.
+  const notices = await deps.pool.query(
+    `SELECT e.data, r.subject_ids FROM core.outbox e
+       LEFT JOIN content.manuscript_revision r ON r.route=$3 AND r.catalogue_id=$2::uuid AND r.document_id=$2::uuid
+         AND r.revision_id=(e.data->>'revisionId')::uuid
+      WHERE e.partition_no=$1 AND e.subject=$2::text AND e.type='com.rezics.content.manuscript.visibility.v1'
+      ORDER BY e.position`,
+    [partitionOf(route), id, route],
+  );
+  expect(notices.rows).toEqual([
+    {
+      data: { catalogueId: id, revisionId: first.value.revisionId, visibility: 'published' },
+      subject_ids: original.subjectIds,
+    },
+    {
+      data: { catalogueId: id, revisionId: withdrawn.value.revisionId, visibility: 'draft' },
+      subject_ids: original.subjectIds,
+    },
+    {
+      data: { catalogueId: id, revisionId: published.value.revisionId, visibility: 'published' },
+      subject_ids: revised.subjectIds,
+    },
+  ]);
+});
+
 test('an unplaced chapter keeps its frozen bytes and its own head in a published Book', async () => {
   const { value: book } = await createManuscriptBook(deps, author, input('Opening'), context());
   const id = book.catalogueId;

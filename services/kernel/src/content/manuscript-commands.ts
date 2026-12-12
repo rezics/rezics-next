@@ -216,7 +216,7 @@ async function mutate(
           revisionId,
           mediaIds: saved.mediaIds,
         });
-      if (change.kind === 'set_visibility')
+      if (change.kind === 'set_visibility' && saved.projectVisibility)
         events.push({
           type: 'com.rezics.content.manuscript.visibility.v1',
           subject: catalogueId,
