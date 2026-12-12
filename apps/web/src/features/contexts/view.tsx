@@ -1,5 +1,9 @@
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { ChevronRight, Globe2, Plus, Users } from 'lucide-react';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
+import { ContextReturnLink } from './return-link';
+import { ShellPathLink } from '../../shell/path-link';
 import { pickText } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -52,12 +56,11 @@ import {
 } from './settings';
 import { CapturedSettings, ContextLabelRows, SettingsPicker, SettingsReview } from './settings-view';
 
-const width = 'mx-auto w-full min-w-0 max-w-4xl space-y-6 [overflow-wrap:anywhere]';
-const actionClassName = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const width = '@container/contexts mx-auto w-full min-w-0 max-w-4xl space-y-6 [overflow-wrap:anywhere]';
+const actionClassName =
+  'h-auto min-h-11 min-w-11 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const linkClassName =
-  'inline-flex max-w-full items-center underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-const directoryViewLink =
-  'inline-flex min-h-10 items-center rounded-md border border-transparent px-3 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:border-border aria-[current=page]:bg-background aria-[current=page]:font-semibold aria-[current=page]:text-foreground';
+  'inline-flex min-h-11 min-w-11 max-w-full items-center underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const options = (locale: string) => ({ locale: locale as never });
 function failureText(kind: Failure['kind'], locale: string) {
   const o = options(locale);
@@ -203,17 +206,16 @@ function ContextRouterDeparture({
     </AlertDialog>
   );
 }
-function Permission({ actions, locale }: { actions: Result<Actions> | null; locale: string }) {
+function CreationPermission({ actions, locale }: { actions: Result<Actions> | null; locale: string }) {
   const o = options(locale);
+  if (actions && admits(actions, 'create')) return null;
   return (
     <p role="status" className="text-sm text-muted-foreground">
       {!actions
         ? m.ctxw_loading({}, o)
-        : actions.kind === 'denied' || actions.kind === 'signed-out'
+        : actions.kind === 'denied' || actions.kind === 'signed-out' || actions.kind === 'ready'
           ? m.ctxw_denied({}, o)
-          : actions.kind !== 'ready'
-            ? m.ctxw_actions_unavailable({}, o)
-            : m.ctxw_current_actions({}, o)}
+          : m.ctxw_actions_unavailable({}, o)}
     </p>
   );
 }
@@ -305,26 +307,33 @@ export function ContextDirectoryView({
         : m.ctxw_empty_help({}, o);
   return (
     <article className={width} aria-busy={!data}>
-      <header className="grid gap-3 border-b border-border pb-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-        <div className="space-y-2">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-56 space-y-1.5">
           <PageHeading ref={heading} tabIndex={-1}>
             {m.ctxw_title({}, o)}
           </PageHeading>
-          <p className="max-w-prose text-muted-foreground">{m.ctxw_intro({}, o)}</p>
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.ctxw_intro({}, o)}</p>
         </div>
         <div className="grid justify-items-start gap-2 sm:max-w-64">
           {canCreate ? (
-            <a className={cn(buttonVariants(), actionClassName, 'min-h-10')} href={`${directoryHref(locale)}/new`}>
+            <ShellPathLink
+              path="/my/contexts/new"
+              className={cn(buttonVariants({ size: 'lg' }), actionClassName)}
+              href={`${directoryHref(locale)}/new`}
+            >
+              <Plus aria-hidden="true" />
               {m.ctxw_create({}, o)}
-            </a>
+            </ShellPathLink>
           ) : (
-            <Button className={cn(actionClassName, 'min-h-10')} disabled>
+            <Button className={actionClassName} disabled>
               {m.ctxw_create({}, o)}
             </Button>
           )}
-          {!canCreate ? <Permission actions={data?.creation ?? null} locale={locale} /> : null}
-          {!data ||
-          (data.creation.kind !== 'ready' && data.creation.kind !== 'denied' && data.creation.kind !== 'signed-out') ? (
+          {data && !canCreate ? <CreationPermission actions={data?.creation ?? null} locale={locale} /> : null}
+          {data &&
+          data.creation.kind !== 'ready' &&
+          data.creation.kind !== 'denied' &&
+          data.creation.kind !== 'signed-out' ? (
             <Button
               type="button"
               variant="outline"
@@ -337,19 +346,16 @@ export function ContextDirectoryView({
         </div>
       </header>
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
-        <nav
-          aria-label={m.ctxw_views({}, o)}
-          className="inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-muted p-1"
-        >
+        <nav aria-label={m.ctxw_views({}, o)} className="inline-flex max-w-full flex-wrap gap-2">
           <a
-            className={directoryViewLink}
+            className={cn(buttonVariants({ variant: input.deleted ? 'ghost' : 'secondary' }), actionClassName)}
             aria-current={!input.deleted ? 'page' : undefined}
             href={directoryHref(locale, { query: input.query })}
           >
             {m.ctxw_active({}, o)}
           </a>
           <a
-            className={directoryViewLink}
+            className={cn(buttonVariants({ variant: input.deleted ? 'secondary' : 'ghost' }), actionClassName)}
             aria-current={input.deleted ? 'page' : undefined}
             href={directoryHref(locale, { query: input.query, deleted: true })}
           >
@@ -359,27 +365,35 @@ export function ContextDirectoryView({
         <form
           action={directoryHref(locale)}
           method="get"
-          className="flex w-full min-w-0 max-w-lg flex-wrap items-end gap-2 sm:flex-1"
+          role="search"
+          className="flex w-full min-w-0 max-w-md flex-wrap items-end gap-2 sm:flex-1"
         >
           <Field className="min-w-0 flex-1 basis-36">
-            <FieldLabel htmlFor={searchId}>{m.ctxw_search({}, o)}</FieldLabel>
+            <FieldLabel className="sr-only" htmlFor={searchId}>
+              {m.ctxw_search({}, o)}
+            </FieldLabel>
             <Input
               id={searchId}
               name="query"
               type="search"
-              className="min-h-10"
+              className="min-h-11"
+              placeholder={m.ctxw_search({}, o)}
               maxLength={256}
               defaultValue={input.query ?? ''}
             />
           </Field>
           {input.deleted ? <input type="hidden" name="deleted" value="true" /> : null}
-          <Button className={cn(actionClassName, 'min-h-10')} type="submit" variant="outline">
+          <Button className={actionClassName} type="submit" variant="outline">
             {m.ctxw_search_action({}, o)}
           </Button>
         </form>
       </div>
       {!page ? (
-        <p role="status">{m.ctxw_loading({}, o)}</p>
+        <div role="status" className="space-y-4">
+          <span className="sr-only">{m.ctxw_loading({}, o)}</span>
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-16 w-full" />
+        </div>
       ) : page.kind !== 'ready' ? (
         <>
           <ContextFeedback failure={page} locale={locale} />
@@ -402,21 +416,41 @@ export function ContextDirectoryView({
             <EmptyTitle>{emptyTitle}</EmptyTitle>
             <EmptyDescription>{emptyHelp}</EmptyDescription>
           </EmptyHeader>
+          {input.query ? (
+            <a
+              href={directoryHref(locale, { deleted: input.deleted })}
+              className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
+            >
+              {m.library_labels_address_clear({}, o)}
+            </a>
+          ) : null}
         </Empty>
       ) : (
         <ul aria-label={m.ctxw_title({}, o)} className="divide-y divide-border border-y border-border">
           {page.value.contexts.map((entry) => {
             const title = pickText(entry.labels, locale);
+            const KindIcon = entry.kind === 'global' ? Globe2 : Users;
             return (
               <ContentItem
                 key={entry.id}
                 title={title.text || m.context_unnamed({}, o)}
                 {...(title.lang ? { titleLang: title.lang } : {})}
                 href={detailHref(locale, entry.id)}
+                className="px-1 [&_[data-content-item-slot=trailing]]:pointer-events-none"
+                visual={<KindIcon aria-hidden="true" className="mt-1 size-5 text-muted-foreground" />}
+                railPlacement="beside"
+                trailing={
+                  <ChevronRight aria-hidden="true" className="mt-1 size-4 text-muted-foreground rtl:rotate-180" />
+                }
                 metadata={
                   <>
-                    {entry.kind === 'global' ? m.ctxw_global({}, o) : m.ctxw_community({}, o)} ·{' '}
-                    {entry.state === 'deleted' ? m.ctxw_deleted({}, o) : m.ctxw_active({}, o)}
+                    <span>{entry.kind === 'global' ? m.ctxw_global({}, o) : m.ctxw_community({}, o)}</span>
+                    {entry.state === 'deleted' && !entry.purgeAfter ? <span>{m.ctxw_deleted({}, o)}</span> : null}
+                    {entry.state === 'deleted' && entry.purgeAfter ? (
+                      <span>
+                        {m.ctxw_purge_after({}, o)} <ServerDate value={entry.purgeAfter} locale={locale} />
+                      </span>
+                    ) : null}
                   </>
                 }
               />
@@ -424,35 +458,37 @@ export function ContextDirectoryView({
           })}
         </ul>
       )}
-      <nav aria-label={m.ctxw_title({}, o)} className="flex flex-wrap gap-2">
-        {navigation?.previous ? (
-          <a
-            className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
-            href={directoryHref(locale, { ...input, cursor: navigation.previous.cursor })}
-            onClick={move('previous', navigation.previous.cursor)}
-          >
-            {m.library_collections_previous({}, o)}
-          </a>
-        ) : null}
-        {page?.kind === 'ready' && page.value.next ? (
-          <a
-            className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
-            href={directoryHref(locale, { ...input, cursor: page.value.next })}
-            onClick={move('next', page.value.next)}
-          >
-            {m.ctxw_next({}, o)}
-          </a>
-        ) : null}
-        {input.cursor ? (
-          <a
-            className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
-            href={directoryHref(locale, { ...input, cursor: undefined })}
-            onClick={move('first', undefined)}
-          >
-            {m.library_collections_first_page({}, o)}
-          </a>
-        ) : null}
-      </nav>
+      {navigation?.previous || (page?.kind === 'ready' && page.value.next) || input.cursor ? (
+        <nav aria-label={m.ctxw_title({}, o)} className="flex flex-wrap gap-2">
+          {navigation?.previous ? (
+            <a
+              className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
+              href={directoryHref(locale, { ...input, cursor: navigation.previous.cursor })}
+              onClick={move('previous', navigation.previous.cursor)}
+            >
+              {m.library_collections_previous({}, o)}
+            </a>
+          ) : null}
+          {page?.kind === 'ready' && page.value.next ? (
+            <a
+              className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
+              href={directoryHref(locale, { ...input, cursor: page.value.next })}
+              onClick={move('next', page.value.next)}
+            >
+              {m.ctxw_next({}, o)}
+            </a>
+          ) : null}
+          {input.cursor ? (
+            <a
+              className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
+              href={directoryHref(locale, { ...input, cursor: undefined })}
+              onClick={move('first', undefined)}
+            >
+              {m.library_collections_first_page({}, o)}
+            </a>
+          ) : null}
+        </nav>
+      ) : null}
     </article>
   );
 }
@@ -498,6 +534,7 @@ export function ContextCreateView({
           : captured.kind
         : null);
   const review = snapshot ? policyPreview(snapshot, selected) : { settings: selected, release: '', defaults: {} };
+  const draftLabels = labelsFromDraft(rows);
   const settingsReady = selected === null || (snapshot !== null && !!policyPreview(snapshot, selected).settings);
   useEffect(() => {
     if (settings) setInventory(settings);
@@ -589,12 +626,10 @@ export function ContextCreateView({
   }
   return (
     <article className={width}>
-      <a className={linkClassName} href={directoryHref(locale)}>
-        {m.ctxw_title({}, o)}
-      </a>
-      <header className="space-y-3">
+      <header className="space-y-2">
+        <ContextReturnLink locale={locale} />
         <PageHeading>{m.ctxw_create({}, o)}</PageHeading>
-        <p className="text-muted-foreground">{m.ctxw_create_help({}, o)}</p>
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.ctxw_create_help({}, o)}</p>
       </header>
       <MutationFeedback intent={intent} locale={locale} />
       {created ? (
@@ -621,87 +656,80 @@ export function ContextCreateView({
         </div>
       ) : (
         <form
-          className="max-w-xl space-y-5"
+          className="grid min-w-0 gap-6 border-t border-border pt-5 @min-[42rem]/contexts:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @min-[42rem]/contexts:gap-8"
           aria-busy={intent.busy || preparing}
           onSubmit={(event) => {
             event.preventDefault();
             void confirm();
           }}
         >
-          <ContextLabelRows
-            locale={locale}
-            rows={rows}
-            disabled={locked}
-            {...(intent.result?.kind === 'invalid' && rows[0] ? { invalidId: `${rows[0].id}-text` } : {})}
-            onChange={(next) => {
-              if (current()) {
-                setRows(next);
-                setChanged(false);
-              }
-            }}
-          />
-          {loadSettings || settings ? (
-            <SettingsPicker
+          <div className="min-w-0 space-y-6">
+            <ContextLabelRows
               locale={locale}
-              inventory={inventory}
-              selected={selected}
+              rows={rows}
               disabled={locked}
-              onSelect={(id) => {
-                if (current() && !locked) {
-                  setSelected(id);
+              {...(intent.result?.kind === 'invalid' && rows[0] ? { invalidId: `${rows[0].id}-text` } : {})}
+              onChange={(next) => {
+                if (current()) {
+                  setRows(next);
                   setChanged(false);
                 }
               }}
-              {...(loadSettings
-                ? {
-                    onReload: () => {
-                      void loadSettings().then((latest) => {
-                        if (current() && latest) setInventory(latest);
-                      });
-                    },
+            />
+            {loadSettings || settings ? (
+              <SettingsPicker
+                locale={locale}
+                inventory={inventory}
+                selected={selected}
+                disabled={locked}
+                onSelect={(id) => {
+                  if (current() && !locked) {
+                    setSelected(id);
+                    setChanged(false);
                   }
-                : {})}
-            />
-          ) : null}
-          {labelsFromDraft(rows) ? (
-            <SettingsReview
-              locale={locale}
-              labels={labelsFromDraft(rows)!}
-              preview={review}
-              snapshot={snapshot}
-              changed={changed}
-            />
-          ) : null}
-          <Permission actions={actions} locale={locale} />
-          {actions?.kind === 'ready' && !admits(actions, 'create') ? <p role="status">{m.ctxw_denied({}, o)}</p> : null}
-          {(!actions || (actions.kind !== 'ready' && actions.kind !== 'denied' && actions.kind !== 'signed-out')) && (
-            <Button
-              type="button"
-              variant="outline"
-              className={actionClassName}
-              disabled={locked}
-              onClick={() => void reload().catch(() => {})}
-            >
-              {m.ctxw_reread({}, o)}
-            </Button>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              className={actionClassName}
-              type="submit"
-              disabled={locked || !actions || !admits(actions, 'create') || !settingsReady || !labelsFromDraft(rows)}
-            >
-              {m.ctxw_create({}, o)}
-            </Button>
-            <Button
-              className={actionClassName}
-              type="button"
-              variant="outline"
-              disabled={intent.busy}
-              onClick={() => void intent.refresh()}
-            >
-              {m.ctxw_reread({}, o)}
-            </Button>
+                }}
+                {...(loadSettings
+                  ? {
+                      onReload: () => {
+                        void loadSettings().then((latest) => {
+                          if (current() && latest) setInventory(latest);
+                        });
+                      },
+                    }
+                  : {})}
+              />
+            ) : null}
+          </div>
+          <div className="min-w-0 space-y-4">
+            {draftLabels && settingsReady ? (
+              <SettingsReview
+                locale={locale}
+                labels={draftLabels}
+                preview={review}
+                snapshot={snapshot}
+                changed={changed}
+              />
+            ) : null}
+            <CreationPermission actions={actions} locale={locale} />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                className={actionClassName}
+                size="lg"
+                type="submit"
+                disabled={locked || !actions || !admits(actions, 'create') || !settingsReady || !draftLabels}
+              >
+                {m.ctxw_create({}, o)}
+              </Button>
+              <Button
+                className={actionClassName}
+                type="button"
+                variant="outline"
+                disabled={locked}
+                onClick={() => void intent.refresh()}
+              >
+                {m.ctxw_reread({}, o)}
+              </Button>
+            </div>
           </div>
         </form>
       )}
@@ -739,8 +767,8 @@ function SubjectJourney({ id, locale, search }: { id: string; locale: string; se
   const o = options(locale);
   const subject = subjects[0];
   return (
-    <section className="max-w-xl space-y-3">
-      <h2 className="text-xl font-semibold">{m.ctxw_subjects({}, o)}</h2>
+    <section className="min-w-0 max-w-xl space-y-3">
+      <h2 className="text-xl font-semibold">{m.rw_curation_review_subject({}, o)}</h2>
       <p className="text-sm text-muted-foreground">{m.ctxw_subjects_help({}, o)}</p>
       {search ? (
         <EntityPicker
@@ -750,6 +778,7 @@ function SubjectJourney({ id, locale, search }: { id: string; locale: string; se
             if (current()) setSubjects(subjects);
           }}
           label={m.ctxw_choose_subject({}, o)}
+          placeholder={m.ctxw_choose_subject({}, o)}
           src={(id, variant) => `/media/images/${id}/${variant}`}
         />
       ) : null}
@@ -809,33 +838,42 @@ export function ContextDetailView({
   const operation = current ? lifecycleOperation(current) : null;
   const allowed = !!(operation && current && admits(current.actions, operation));
   const restoring = current?.lifecycle?.state === 'deleted';
+  const name = resource && pickText(resource.labels, locale);
   return (
     <article className={width} aria-busy={intent.busy || !data}>
-      <a className={linkClassName} href={directoryHref(locale)}>
-        {m.ctxw_title({}, o)}
-      </a>
-      <PageHeading className="[overflow-wrap:anywhere]">
-        {resource ? pickText(resource.labels, locale).text || m.context_unnamed({}, o) : m.ctxw_title({}, o)}
-      </PageHeading>
+      <header className="space-y-2 border-b border-border pb-4">
+        <ContextReturnLink locale={locale} />
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-52 space-y-1.5">
+            <PageHeading lang={name?.lang ?? undefined} dir="auto">
+              {resource ? name?.text || m.context_unnamed({}, o) : m.editorial_title({}, o)}
+            </PageHeading>
+            {resource ? (
+              <p className="text-sm text-muted-foreground">
+                {resource.kind === 'global' ? m.ctxw_global_help({}, o) : m.ctxw_community({}, o)}
+              </p>
+            ) : null}
+          </div>
+          {!intent.pending && data && data.kind !== 'signed-out' && (
+            <Button
+              className={actionClassName}
+              variant="outline"
+              disabled={intent.busy}
+              onClick={() => void intent.refresh()}
+            >
+              {m.ctxw_reread({}, o)}
+            </Button>
+          )}
+        </div>
+      </header>
       <MutationFeedback intent={intent} locale={locale} />
       {!data ? (
         <p role="status">{m.ctxw_loading({}, o)}</p>
       ) : visible && data.kind !== 'ready' ? (
         <ContextFeedback failure={data} locale={locale} />
       ) : null}
-      <Button
-        className={actionClassName}
-        variant="outline"
-        disabled={intent.busy}
-        onClick={() => void intent.refresh()}
-      >
-        {m.ctxw_reread({}, o)}
-      </Button>
       {current && resource ? (
         <>
-          <p className="text-sm text-muted-foreground">
-            {resource.kind === 'global' ? m.ctxw_global_help({}, o) : m.ctxw_community({}, o)}
-          </p>
           {current.lifecycle?.state === 'deleted' ? (
             <section className="space-y-3">
               <Tombstone shape="row" reason="deleted" labels={{ deleted: m.ctxw_deleted({}, o) }} />
@@ -862,15 +900,17 @@ export function ContextDetailView({
             </section>
           ) : null}
           {current.context ? (
-            <>
-              <CapturedSettings
-                locale={locale}
-                captured={{ settings: current.context.settings, defaults: current.context.defaults }}
-                snapshot={captured?.kind === 'ready' ? captured.snapshot : null}
-                {...(captured ? { labels: captured.kind === 'ready' ? 'ready' : captured.kind } : {})}
-              />
+            <div className="grid min-w-0 gap-6 @min-[42rem]/contexts:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @min-[42rem]/contexts:gap-8">
               <SubjectJourney key={`${id}:${locale}`} id={id} locale={locale} {...(search ? { search } : {})} />
-            </>
+              <div className="min-w-0 border-t border-border pt-5 @min-[42rem]/contexts:border-s @min-[42rem]/contexts:border-t-0 @min-[42rem]/contexts:ps-6 @min-[42rem]/contexts:pt-0">
+                <CapturedSettings
+                  locale={locale}
+                  captured={{ settings: current.context.settings, defaults: current.context.defaults }}
+                  snapshot={captured?.kind === 'ready' ? captured.snapshot : null}
+                  {...(captured ? { labels: captured.kind === 'ready' ? 'ready' : captured.kind } : {})}
+                />
+              </div>
+            </div>
           ) : null}
           {current.lifecycleUnavailable ? (
             <p role="status" className="text-sm text-muted-foreground">
@@ -878,8 +918,7 @@ export function ContextDetailView({
             </p>
           ) : null}
           {resource.kind === 'community' ? (
-            <section className="space-y-3">
-              <Permission actions={current.actions} locale={locale} />
+            <section className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
               <AlertDialog
                 open={confirm}
                 onOpenChange={(open) => {

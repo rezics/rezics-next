@@ -15,9 +15,15 @@ export function ShellPathLink({ path, ...anchor }: ShellPathLinkProps) {
 function RoutedShellPathLink({
   path,
   href,
+  target,
   'aria-current': current,
   ...anchor
 }: ShellPathLinkProps & { path: `/${string}` }) {
-  const link = useLinkProps<AnyRouter, string, string>({ ...anchor, to: path, preload: false });
+  const link = useLinkProps<AnyRouter, string, string>({
+    ...anchor,
+    ...(target !== undefined ? { target } : {}),
+    to: path,
+    preload: false,
+  });
   return <a {...link} href={href} aria-current={current} />;
 }

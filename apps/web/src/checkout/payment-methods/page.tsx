@@ -12,7 +12,10 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@rezics/ui/shadcn/alert-dialog';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { ArrowLeft, CreditCard, Plus } from 'lucide-react';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
+import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import {
   ContentSection,
@@ -92,6 +95,10 @@ function PaymentMethodsWorkspace({
   initial: BuyerPaymentMethodList | null;
 }) {
   const consentId = useId();
+  const savedId = useId();
+  const setupId = useId();
+  const savedHeading = useRef<HTMLHeadingElement>(null);
+  const [adding, setAdding] = useState(false);
   const startKey = useRef<string>(undefined);
   const locking = useRef(false);
   const [list, setList] = useState(initial);
@@ -100,6 +107,8 @@ function PaymentMethodsWorkspace({
   const [consent, setConsent] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>();
   const [busy, setBusy] = useState(false);
+
+  useLoadingFeedback(busy);
 
   const close = useCallback(() => {
     setHandoff(undefined);
@@ -132,7 +141,19 @@ function PaymentMethodsWorkspace({
   useEffect(() => {
     if (initial === null && origin.isCurrent()) void refresh();
   }, [initial, origin, refresh]);
-  useEffect(() => writer.onRetire(() => setHandoff(undefined)), [writer]);
+  useEffect(
+    () =>
+      writer.onRetire(() => {
+        setHandoff(undefined);
+        setConsent(false);
+        setAdding(false);
+        startKey.current = undefined;
+      }),
+    [writer],
+  );
+  useEffect(() => {
+    if (!busy && (feedback === 'saved' || feedback === 'removed')) savedHeading.current?.focus();
+  }, [busy, feedback]);
 
   function acceptSetup(result: BuyerPaymentMethodSetup, check: boolean, providerFailed = false) {
     const { id, state, clientSecret, publishableKey } = result;
@@ -140,6 +161,7 @@ function PaymentMethodsWorkspace({
       setHandoff(undefined);
       setConsent(false);
       startKey.current = undefined;
+      setAdding(false);
       setFeedback(state === 'succeeded' ? 'saved' : 'setupFailed');
       return refresh();
     }
@@ -184,7 +206,10 @@ function PaymentMethodsWorkspace({
         await acceptSetup(result.value, intent.kind === 'confirm', providerFailed);
       }
     } catch {
-      if (origin.isCurrent() && writer.isCurrent()) setFeedback(failure);
+      if (origin.isCurrent() && writer.isCurrent()) {
+        setFeedback(failure);
+        if (intent.kind === 'remove') await refresh();
+      }
     } finally {
       locking.current = false;
       if (origin.isCurrent()) setBusy(false);
@@ -195,15 +220,20 @@ function PaymentMethodsWorkspace({
   const canManage = writer.isCurrent();
   const disabled = busy || !writer.credential();
   const setup = list?.setup;
+  const showSetup = !!setup || !!handoff || !list?.methods.length;
+  const methods = list?.methods ?? [];
 
   return (
-    <article className="mx-auto max-w-3xl space-y-7">
+    <article className="mx-auto w-full min-w-0 max-w-3xl space-y-6 pb-12 wrap-anywhere [&_button:not([role=checkbox])]:h-auto [&_button:not([role=checkbox])]:min-h-10 [&_button]:max-w-full [&_button]:whitespace-normal">
       <header className="space-y-2">
-        <a href={`/${getLocale()}/settings#account`} className={buttonVariants({ variant: 'link', className: 'px-0' })}>
+        <a
+          href={`/${getLocale()}/settings#account`}
+          className="inline-flex min-h-9 items-center gap-2 text-sm text-muted-foreground hover:text-foreground hover:underline"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
           {m.payment_methods_back()}
         </a>
         <PageHeading>{m.payment_methods_title()}</PageHeading>
-        <p>{m.payment_methods_test_notice()}</p>
       </header>
       {read === 'loading' ? <p role="status">{m.payment_methods_loading()}</p> : null}
       {read === 'unavailable' ? (
@@ -223,18 +253,110 @@ function PaymentMethodsWorkspace({
           </AlertDescription>
         </Alert>
       ) : null}
-      {list ? (
+      <p role="status" className="text-sm font-medium empty:hidden">
+        {busy ? m.payment_methods_working() : feedback ? feedbackText(feedback) : null}
+      </p>
+      {list && (
         <>
-          <ContentSection>
+          {canManage && (
+            <Collapsible
+              open={showSetup || adding}
+              onOpenChange={(open) => {
+                if (busy || showSetup) return;
+                setAdding(open);
+                if (!open) setConsent(false);
+              }}
+            >
+              {!showSetup && (
+                <CollapsibleTrigger
+                  render={<Button type="button" disabled={disabled} variant={adding ? 'outline' : 'default'} />}
+                >
+                  {!adding && <Plus aria-hidden="true" />}
+                  {adding ? m.payment_methods_cancel() : m.payment_methods_add_title()}
+                </CollapsibleTrigger>
+              )}
+              <CollapsibleContent>
+                <ContentSection aria-labelledby={setupId} className={showSetup ? '' : 'mt-4'}>
+                  <ContentSectionHeader>
+                    <ContentSectionTitle>
+                      <h2 id={setupId}>{m.payment_methods_add_title()}</h2>
+                    </ContentSectionTitle>
+                    <p className="text-sm text-muted-foreground">{m.payment_methods_test_notice()}</p>
+                  </ContentSectionHeader>
+                  <ContentSectionBody className="space-y-4">
+                    {handoff ? (
+                      <StripeCardSetup
+                        handoff={handoff}
+                        origin={writer}
+                        busy={disabled}
+                        onSubmit={(send) => void command({ kind: 'confirm', id: handoff.id }, send)}
+                        onCheck={() => void command({ kind: 'resume', id: handoff.id })}
+                      />
+                    ) : setup ? (
+                      <>
+                        <p>
+                          {setup.state === 'recovery_required'
+                            ? m.payment_methods_recovery_required()
+                            : m.payment_methods_interrupted()}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={disabled}
+                          onClick={() => void command({ kind: 'resume', id: setup.id })}
+                        >
+                          {setup.state === 'recovery_required'
+                            ? m.payment_methods_check_setup()
+                            : m.payment_methods_resume()}
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex max-w-prose items-start gap-3 text-sm leading-6">
+                          <Checkbox
+                            id={consentId}
+                            checked={consent}
+                            disabled={disabled}
+                            onCheckedChange={setConsent}
+                            className="mt-1 shrink-0"
+                          />
+                          <label htmlFor={consentId}>{m.payment_methods_consent()}</label>
+                        </div>
+                        <Button
+                          type="button"
+                          disabled={disabled || !consent}
+                          onClick={() => {
+                            if (!consent) return;
+                            startKey.current ??= crypto.randomUUID();
+                            void command({ kind: 'start', key: startKey.current, onSessionReuse: true });
+                          }}
+                        >
+                          {m.payment_methods_continue()}
+                        </Button>
+                      </>
+                    )}
+                  </ContentSectionBody>
+                </ContentSection>
+              </CollapsibleContent>
+            </Collapsible>
+          )}
+          <ContentSection aria-labelledby={savedId}>
             <ContentSectionHeader>
               <ContentSectionTitle>
-                <h2>{m.payment_methods_saved_title()}</h2>
+                <h2
+                  id={savedId}
+                  ref={savedHeading}
+                  tabIndex={-1}
+                  className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
+                >
+                  {m.payment_methods_saved_title()}
+                </h2>
               </ContentSectionTitle>
             </ContentSectionHeader>
             <ContentSectionBody>
-              {list.methods.length ? (
+              {methods.length ? (
                 <ul className="divide-y">
-                  {list.methods.map((method) => (
+                  {methods.map((method) => (
                     <MethodRow
                       key={method.id}
                       method={method}
@@ -244,77 +366,12 @@ function PaymentMethodsWorkspace({
                   ))}
                 </ul>
               ) : (
-                <p>{m.payment_methods_empty()}</p>
+                <p className="text-sm text-muted-foreground">{m.payment_methods_empty()}</p>
               )}
             </ContentSectionBody>
           </ContentSection>
-          {canManage ? (
-            <ContentSection>
-              <ContentSectionHeader>
-                <ContentSectionTitle>
-                  <h2>{m.payment_methods_add_title()}</h2>
-                </ContentSectionTitle>
-              </ContentSectionHeader>
-              <ContentSectionBody className="space-y-4">
-                {handoff ? (
-                  <StripeCardSetup
-                    handoff={handoff}
-                    origin={writer}
-                    busy={disabled}
-                    onSubmit={(send) => void command({ kind: 'confirm', id: handoff.id }, send)}
-                    onCheck={() => void command({ kind: 'resume', id: handoff.id })}
-                  />
-                ) : setup ? (
-                  <>
-                    <p>
-                      {setup.state === 'recovery_required'
-                        ? m.payment_methods_recovery_required()
-                        : m.payment_methods_interrupted()}
-                    </p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={disabled}
-                      onClick={() => void command({ kind: 'resume', id: setup.id })}
-                    >
-                      {setup.state === 'recovery_required'
-                        ? m.payment_methods_check_setup()
-                        : m.payment_methods_resume()}
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <div className="flex items-start gap-3">
-                      <Checkbox
-                        id={consentId}
-                        checked={consent}
-                        disabled={disabled}
-                        onCheckedChange={setConsent}
-                        className="mt-0.5"
-                      />
-                      <label htmlFor={consentId}>{m.payment_methods_consent()}</label>
-                    </div>
-                    <Button
-                      type="button"
-                      disabled={disabled || !consent}
-                      onClick={() => {
-                        if (!consent) return;
-                        startKey.current ??= crypto.randomUUID();
-                        void command({ kind: 'start', key: startKey.current, onSessionReuse: true });
-                      }}
-                    >
-                      {m.payment_methods_continue()}
-                    </Button>
-                  </>
-                )}
-              </ContentSectionBody>
-            </ContentSection>
-          ) : null}
         </>
-      ) : null}
-      <p role="status" aria-live="polite">
-        {busy ? m.payment_methods_working() : feedback ? feedbackText(feedback) : null}
-      </p>
+      )}
     </article>
   );
 }
@@ -350,9 +407,12 @@ function MethodRow({
   });
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">
-      <div className="min-w-0">
-        <p className="break-words font-medium">{display}</p>
-        <p className="text-sm text-muted-foreground">{expiry}</p>
+      <div className="flex min-w-0 flex-1 basis-44 items-center gap-3">
+        <CreditCard className="size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <div className="min-w-0 space-y-0.5 tabular-nums">
+          <p className="font-medium">{display}</p>
+          <p className="text-sm text-muted-foreground">{expiry}</p>
+        </div>
       </div>
       {remove ? (
         <AlertDialog open={confirming} onOpenChange={setConfirming}>
@@ -371,7 +431,9 @@ function MethodRow({
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>{m.payment_methods_remove_title()}</AlertDialogTitle>
-              <AlertDialogDescription>{m.payment_methods_remove_confirm({ card: display })}</AlertDialogDescription>
+              <AlertDialogDescription className="wrap-anywhere">
+                {m.payment_methods_remove_confirm({ card: display })}
+              </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>{m.payment_methods_cancel()}</AlertDialogCancel>

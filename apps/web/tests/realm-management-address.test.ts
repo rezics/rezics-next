@@ -45,6 +45,7 @@ test('both Realm addresses retain locale, public list and valid continuation wit
       `?view=catalogue&filter=${encodeURIComponent(JSON.stringify({ realm: { id: realm.id } }))}&searchCursor=next#search-results`,
       '?view=polls&pollStatus=closed&pollCursor=second',
       '?view=tags&tagCursor=second',
+      `?view=tags&tag=${realm.id}&tagCursor=second&threadCursor=page-2`,
       '?node=publications&cursor=more%2Fbooks#realm-published-heading',
       '?view=categories&node=characters&cursor=next#realm-characters-heading',
     ]) {
@@ -55,6 +56,8 @@ test('both Realm addresses retain locale, public list and valid continuation wit
   for (const input of [
     `${named}?view=catalogue&filter=${encodeURIComponent(JSON.stringify({ realm: { id: '0192f3a0-6c1e-7b2a-9d4e-000000000002' } }))}#search-results`,
     `${named}?view=tags&threadCursor=orphan`,
+    `${named}?view=tags&tag=${realm.id}&tagCursor=first&tagCursor=next`,
+    `${named}?view=tags&tag=${realm.id}&threadCursor=bad%2Fposition`,
     `${named}?view=tags&tag=${'-'.repeat(36)}`,
     '//other.test',
     `https://site.test${named}`,

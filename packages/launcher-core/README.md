@@ -4,6 +4,12 @@ Import `@rezics/launcher-core` for `createLauncher`, which manages local install
 The [package entry](src/index.ts) lists its public exports. For a local module that calls the installed host, use the
 [headless Launcher guide](../../apps/launcher/README.md#headless-launcher-host).
 
+Use `launcher.workbench` for the [installable extension API](src/extensions/workbench.ts).
+The [registry](src/extensions/registry.ts) owns source identity, review and settings. The
+[loader implementation](src/extensions/mods.ts) resolves game-relative files and applies reviewed changes.
+The [script runtime](src/extensions/runtime.ts) exchanges JSON with a fresh QuickJS context.
+The [preference client](src/preference-sync.ts) keeps account credentials in the calling process.
+
 The [Linux directory move helper](../../apps/launcher/scripts/rename-directory.ts) imports
 [`@rezics/launcher-core/directory-move`](src/directory-move.ts). The [Launcher owner contract](../../docs/launcher.md#desktop-ownership)
 defines the local file and game adapter boundary.

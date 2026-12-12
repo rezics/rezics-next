@@ -1,5 +1,7 @@
 {
   "shelf": {},
+  "editor": {},
+  "launcher": {},
   "notifications": { "reply": true, "mention": true, "thread_watch": true, "publication_activity": true, "geo_subscription": true },
   "spoilerLevel": 1,
   "suitability": "blur",

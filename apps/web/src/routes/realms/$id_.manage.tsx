@@ -14,7 +14,8 @@ import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 
 export const Route = createFileRoute('/realms/$id_/manage')({
-  staticData: { publicCache: false },
+  // Keep the admitted workspace mounted while the root outlet waits for this section's guard.
+  staticData: { publicCache: false, readingWindowSearch: /^section$/ },
   beforeLoad: requireSignedIn,
   gcTime: 0,
   // A section switch keeps the same mounted reader and its private drafts. An invalidation still rereads Home.

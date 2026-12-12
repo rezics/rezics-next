@@ -14,6 +14,7 @@ import type {
 } from './automation-types';
 import { automationError } from './automation-types';
 import { catalogCommands } from './catalog-automation';
+import { workbenchCommands } from './workbench-automation';
 import type { OverlayBridge } from './overlay-bridge';
 import { gameFootprintsCommands } from './plugins/game-footprints';
 import { launchDiagnosticsCommands } from './plugins/launch-diagnostics-automation';
@@ -48,6 +49,14 @@ const hostCommands = {
   },
   'restart-overlay': { input: 'text', argument: 'session-id' },
   'overlay-preferences': { input: 'none' },
+  'read-portable-preferences': {
+    input: 'none',
+    description: 'Read local Overlay settings and favorite extension IDs.',
+  },
+  'apply-portable-preference': {
+    input: 'json',
+    description: 'Apply one portable preference if the local value still matches.',
+  },
   'set-overlay-preferences': { input: 'json' },
   'set-overlay-shortcut': { input: 'json' },
   'list-backups': { input: 'text', argument: 'instance-id' },
@@ -72,7 +81,11 @@ const pluginCommands = {
 } satisfies { [Id in BundledPluginId]: PluginAutomationHandlers<Id> };
 
 type PluginCommand = { [Id in BundledPluginId]: BundledHostCommand<Id> }[BundledPluginId];
-type AutomationCommand = keyof typeof hostCommands | keyof typeof catalogCommands | PluginCommand;
+type AutomationCommand =
+  | keyof typeof hostCommands
+  | keyof typeof catalogCommands
+  | keyof typeof workbenchCommands
+  | PluginCommand;
 export type AutomationRequest = { command: AutomationCommand; argument?: unknown };
 
 type RegisteredCommand = { declaration: HostCommandDeclaration; plugin?: BundledPluginId; handler?: AutomationHandler };
@@ -83,7 +96,10 @@ function register(name: string, entry: RegisteredCommand) {
 }
 
 for (const [name, declaration] of Object.entries(hostCommands)) register(name, { declaration });
-for (const [name, { run, ...declaration }] of Object.entries(catalogCommands)) {
+for (const [name, { run, ...declaration }] of [
+  ...Object.entries(catalogCommands),
+  ...Object.entries(workbenchCommands),
+]) {
   register(name, { declaration, handler: { run } });
 }
 for (const plugin of Object.keys(bundledPluginManifests) as BundledPluginId[]) {
@@ -216,6 +232,29 @@ export async function runAutomation(
       return { value: overlay.status() };
     case 'overlay-preferences':
       return { value: overlay.preferences() };
+    case 'read-portable-preferences':
+      return { value: { overlay: overlay.preferences(), favoriteExtensions: await core.workbench.favorites() } };
+    case 'apply-portable-preference': {
+      const fields = record(argument);
+      const patch = record(fields.patch);
+      const expected = record(fields.expected);
+      if (patch.overlay) {
+        const before = overlayPreferencesPatch(expected.overlay);
+        const current = overlay.preferences();
+        if (current.enabled !== before.enabled || current.shortcut !== before.shortcut) {
+          throw new Error('Local Overlay settings changed. Preview sync again.');
+        }
+        return { value: { overlay: await overlay.updatePreferences(overlayPreferencesPatch(patch.overlay)) } };
+      }
+      if (!Array.isArray(patch.favoriteExtensions) || !Array.isArray(expected.favoriteExtensions)) {
+        throw new Error('Supply the previous and next favorites.');
+      }
+      const favoriteExtensions = await core.workbench.syncFavorites(
+        patch.favoriteExtensions,
+        expected.favoriteExtensions,
+      );
+      return { value: { favoriteExtensions }, extensionsChanged: true };
+    }
     case 'set-overlay-preferences':
       return { value: await overlay.updatePreferences(overlayPreferencesPatch(argument)) };
     case 'set-overlay-shortcut': {

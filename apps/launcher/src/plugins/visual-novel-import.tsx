@@ -3,6 +3,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Pending } from '../renderer/actions';
+import { useOfflineMode } from '../renderer/launcher-mode';
 import type { DesktopApi } from '../shared/desktop';
 import type { LocalImportContribution, LocalImportFieldProps } from './builtin-plugins';
 import { InspectionSummary } from './visual-novel-inspection';
@@ -39,6 +40,7 @@ function VisualNovelImportFields({
   disabled,
 }: LocalImportFieldProps<ImportApi>) {
   const [inspection, setInspection] = useState<Inspection>();
+  const offline = useOfflineMode();
   const current =
     inspection?.executable === executable && inspection?.workingDirectory === workingDirectory ? inspection : undefined;
 
@@ -82,15 +84,17 @@ function VisualNovelImportFields({
           saveFolderOverride={saveDirectory ?? (options.renpySaveName?.trim() ? null : undefined)}
         />
       )}
-      <Suspense fallback={<Pending>Loading REZICS search…</Pending>}>
-        <VisualNovelSubjectPicker
-          api={api}
-          subjectId={subjectId}
-          detectedTitle={current?.report?.title}
-          change={onSubjectChange}
-          disabled={disabled}
-        />
-      </Suspense>
+      {!offline && (
+        <Suspense fallback={<Pending>Loading REZICS search…</Pending>}>
+          <VisualNovelSubjectPicker
+            api={api}
+            subjectId={subjectId}
+            detectedTitle={current?.report?.title}
+            change={onSubjectChange}
+            disabled={disabled}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

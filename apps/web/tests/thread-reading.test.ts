@@ -6,6 +6,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { createKernelClient } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { threadLocation } from '../src/threads/thread-href';
 import { documentText, fromPlainText } from '@rezics/document';
 import { loadThreadPageWithAuthors } from '../src/identity/page-loaders';
 import { ReplyIntent } from '../src/threads/reply-context-intent';
@@ -63,7 +65,12 @@ async function readingPage(activity?: unknown, cursor?: string): Promise<ThreadR
   if ('redirect' in page) throw new Error('The recorded reading page must not redirect');
   return { ...page, provenanceSubjects: page.subjects };
 }
-async function render(page: ThreadReadingPage, personal?: ThreadReadingPersonal, pageCurrent = true) {
+async function render(
+  page: ThreadReadingPage,
+  personal?: ThreadReadingPersonal,
+  pageCurrent = true,
+  placeReturn?: string,
+) {
   const region = createElement(ThreadReading, {
     page,
     pageCurrent,
@@ -72,7 +79,13 @@ async function render(page: ThreadReadingPage, personal?: ThreadReadingPersonal,
     session: personal ? 'signed-in' : 'signed-out',
     returnTo: '/',
     signedOut: 'Sign in to reply',
-    renderHeader: (title) => createElement(ThreadReadingHeader, { page, title }),
+    renderHeader: (title, visiblePage) =>
+      createElement(ThreadReadingHeader, {
+        page: visiblePage,
+        title,
+        placeReturn,
+        publicationReturnCurrent: pageCurrent,
+      }),
     onMutation: async () => {},
     onPageRefresh: async () => page,
   });
@@ -126,6 +139,23 @@ test('the real reading region renders current documents, honest community contex
   expect(empty).toContain(m.thread_reading_empty_page());
   expect(empty).toContain('cursor=signed-continuation');
   expect(empty).not.toContain(m.thread_posts_empty());
+});
+
+test('an unavailable locator can restart the thread or return to its exact Global row', async () => {
+  const page: ThreadReadingPage = {
+    ...(await readingPage()),
+    publicationPlace: { kind: 'global', id: PAGE_GLOBAL_CONTEXT },
+    linkedPostUnavailable: true,
+  };
+  const origin = '/en/discussions?sort=hot&cursor=more%2Bnotes';
+  const html = await render(page, undefined, true, origin);
+  expect(html).toContain(m.thread_post_unavailable());
+  expect(html).toContain(`href="${origin.replace('&', '&amp;')}#discussion-${page.thread.id}"`);
+  expect(html).toContain(`href="${threadLocation('en', page.thread, undefined, undefined, undefined, origin)}"`);
+  const retired = await render(page, undefined, false, origin);
+  expect(retired).not.toContain(m.thread_post_unavailable());
+  expect(retired).not.toContain('#discussion-');
+  expect(retired).not.toContain('data-slot="conversation-jumps"');
 });
 
 test('a selected reply keeps its native intent on retry and the returned relationship reaches the real reading region after current refusals', async () => {
