@@ -106,10 +106,15 @@ export class HostedReleaseActivationVisit {
   private request: AbortController | null = null;
   private comparisonRequest: AbortController | null = null;
   private retired = false;
+  private selectionChanged: boolean;
   readonly readerLink: HostedReleaseReaderLinkProjection;
 
   constructor(private readonly options: ActivationOptions) {
     this.origin = options.source.read();
+    // Start can recover an earlier activation receipt. Retained check progress alone cannot restore a stale selection.
+    this.selectionChanged =
+      options.owner.item.headRevisionId !== options.review.expectedHeadRevisionId ||
+      options.owner.item.publicationId !== options.review.expectedPublicationId;
     this.state = {
       kind: 'active',
       review: options.review,
@@ -125,7 +130,7 @@ export class HostedReleaseActivationVisit {
           ? options.owner.item.publicationId
           : undefined,
       error: null,
-      comparison: options.native.readComparison ? { kind: 'idle' } : null,
+      comparison: !this.selectionChanged && options.native.readComparison ? { kind: 'idle' } : null,
     };
     this.readerLink = new HostedReleaseReaderLinkProjection(
       options.review.catalogueId,
@@ -193,7 +198,7 @@ export class HostedReleaseActivationVisit {
     const read = this.options.native.readComparison;
     if (!read || !this.current() || this.comparisonRequest || this.state.kind !== 'active') return;
     const { comparison, review } = this.state;
-    if (!comparison) return;
+    if (!comparison || this.selectionChanged) return;
     let cursor: string | null = null;
     if (direction === 'next') {
       if (comparison.kind !== 'ready' || comparison.page.nextCursor === null) return;
@@ -218,8 +223,14 @@ export class HostedReleaseActivationVisit {
       const result = await read(input, request.signal);
       if (!current() || this.state.kind !== 'active') return;
       if (!result.ok) {
+        if (result.error.kind === 'denied') return this.retire('denied');
         const reason = result.error.kind === 'stale' ? 'stale' : 'unavailable';
-        this.update({ ...this.state, comparison: { kind: 'failed', cursor, reason } });
+        if (reason === 'stale') this.selectionChanged = true;
+        this.update({
+          ...this.state,
+          phase: this.selectionChanged && !this.state.pending ? 'blocked' : this.state.phase,
+          comparison: { kind: 'failed', cursor, reason },
+        });
         return;
       }
       const page = result.value;
@@ -320,13 +331,13 @@ export class HostedReleaseActivationVisit {
       acknowledged = progress.state === 'activated';
       if (acknowledged) this.stopComparison();
       const comparison =
-        command.kind === 'activate' && this.options.native.readComparison
+        command.kind === 'activate' && !this.selectionChanged && this.options.native.readComparison
           ? { kind: 'idle' as const }
           : active.comparison;
       this.update({
         ...active,
         progress,
-        phase: progress.state,
+        phase: this.selectionChanged && !acknowledged ? 'blocked' : progress.state,
         pending: null,
         busy: false,
         paused: active.paused && progress.state === 'checking',
@@ -369,7 +380,10 @@ export class HostedReleaseActivationVisit {
         owner.catalogueId !== state.review.catalogueId ||
         owner.headRevisionId !== state.review.expectedHeadRevisionId ||
         observedPublicationId !== state.review.expectedPublicationId;
-      if (changed) this.stopComparison();
+      if (changed) {
+        this.selectionChanged = true;
+        this.stopComparison();
+      }
       this.update({ ...this.state, observedPublicationId, comparison: changed ? null : this.state.comparison });
       const receipt = state.receipt;
       if (!receipt) {
