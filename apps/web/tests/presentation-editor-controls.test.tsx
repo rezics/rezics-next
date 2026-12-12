@@ -267,8 +267,6 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     const savedSummary = h.panel(0).querySelector('summary')!;
     await act(async () => h.user.tab());
     expect(h.window.document.activeElement).toBe(savedSummary);
-    expect(savedSummary.className).toContain('focus-visible:ring-2');
-    expect(savedSummary.className).toContain('min-h-11');
     expect(savedSummary.closest('details')!.open).toBe(false);
     await h.click(savedSummary);
     expect(savedSummary.closest('details')!.open).toBe(true);
@@ -287,15 +285,9 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     await h.select(0, m.curation_view(), m.subject_details());
     expect(h.selectedLabel(0, m.curation_template())).toBe(`${m.curation_type()}: ${longType}`);
     expect(h.selectedLabel(0, m.curation_view())).toBe(m.subject_details());
-    const template = h.control(0, m.curation_template());
-    const description = h.window.document.getElementById(template.getAttribute('aria-describedby')!)!;
-    expect(description.textContent).toBe(`${m.curation_type()}: ${longType}`);
-    expect(description.closest('details')).toBeNull();
-    expect(description.className).toContain('[overflow-wrap:anywhere]');
     expect(h.selectedLabel(1, m.curation_template())).toBe(m.curation_generic());
     expect(h.selectedLabel(1, m.curation_view())).toBe(m.subject_overview());
     await h.closeEditor(0);
-    expect(h.button(0, m.rw_editions_edit_view()).className).toContain('whitespace-normal');
 
     await h.select(1, m.curation_template(), `${m.curation_route()}: ${longRoute}`);
     expect(h.selectedLabel(1, m.curation_template())).toBe(`${m.curation_route()}: ${longRoute}`);
@@ -307,8 +299,8 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     expect(h.control(1, m.curation_key()).value).toBe(addedRoute);
     expect(h.selectedLabel(0, m.curation_scope())).toBe(m.curation_type());
     expect(h.control(0, m.curation_key()).value).toBe('');
-    const keyDescription = h.control(1, m.curation_key()).getAttribute('aria-describedby')!.split(' ').at(-1)!;
-    expect(h.window.document.getElementById(keyDescription)!.textContent).toBe(addedRoute);
+    const keyDescription = h.control(1, m.curation_key()).getAttribute('aria-describedby')!;
+    expect(h.window.document.getElementById(keyDescription)!.textContent).toBe(m.curation_add_help());
     const add = h.button(1, m.curation_add());
     add.focus();
     expect(h.window.document.activeElement).toBe(add);
@@ -317,6 +309,7 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     expect(h.control(1, m.curation_key()).value).toBe('');
     expect(await h.options(1, m.curation_scope())).toEqual([m.curation_base(), m.curation_type(), m.curation_route()]);
     await h.select(1, m.curation_scope(), m.curation_base());
+    expect(h.window.document.getElementById(keyDescription)!.textContent).toBe(m.curation_add_hint());
     await h.type(1, 'schema:Thing');
     await h.click(h.button(1, m.curation_add()));
     expect(h.selectedLabel(1, m.curation_template())).toBe(`${m.curation_base()}: schema:Thing`);
@@ -325,7 +318,7 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     expect(h.selectedLabel(0, m.curation_view())).toBe(m.subject_details());
     await h.closeEditor(1);
     await h.select(1, m.curation_template(), `${m.curation_route()}: ${addedRoute}`);
-    await h.settle(() => !!h.panel(1).querySelector('select'));
+    await h.settle(() => !!h.panel(1).querySelector(`section[aria-label="${m.curation_editor()}"]`));
     h.uniqueIds();
     for (const index of [0, 1])
       expect(

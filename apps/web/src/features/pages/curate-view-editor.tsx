@@ -102,7 +102,8 @@ import type { DraftPreviewRead } from './draft-preview';
 const PageEditor = lazy(() => import('./editor').then((module) => ({ default: module.PageEditor })));
 
 const editorControlClass = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
-const editorSelectClass = 'w-full min-w-0 max-w-full';
+const editorSelectClass =
+  'w-full min-w-0 max-w-full text-start whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-11 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:wrap-anywhere';
 const editorDisclosureClass =
   'min-h-11 cursor-pointer content-center text-muted-foreground [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
 // Scope consumer styling to editor-owned recovery, leaving the supplied preview and Puck untouched.
@@ -810,7 +811,10 @@ function AdmittedPresentationViewEditor({
   };
   const templateLabel = (template: Template) =>
     template.key === null ? scopeNames.generic : `${scopeNames[template.scope]}: ${template.key}`;
-  const invalidPublication = publicationState.result?.ok === false && publicationState.result.reason === 'invalid';
+  const invalidPublication =
+    publicationState.result?.ok === false &&
+    publicationState.result.reason === 'invalid' &&
+    publicationState.result.phase !== 'activate';
   const admissionFailure =
     (publicationState.result?.ok === false &&
       publicationState.result.reason === 'forbidden' &&
@@ -887,14 +891,7 @@ function AdmittedPresentationViewEditor({
     );
 
   async function reload() {
-    if (!isCurrent() || inFlight.current) return;
-    if (publication.getSnapshot().intent) {
-      const currentVisit = visit;
-      if (!currentVisit?.isCurrent()) return;
-      await currentVisit.inspect();
-      if (!isCurrent() || !currentVisit.isCurrent()) return;
-      return;
-    }
+    if (!isCurrent() || inFlight.current || publication.getSnapshot().intent) return;
     if (openingWork.current || !canDispatchCurationRead(waitRef.current, waitOwner)) return;
     const invocationTransport = transport;
     const invocationLocale = localeRef.current;
@@ -1122,7 +1119,7 @@ function AdmittedPresentationViewEditor({
     setOwned(setFocusRegion, (value) => value + 1);
     setOwned(setKey, '');
     setOwned(setFailure, null);
-    setOwned(setMessage, m.curation_added({}, options));
+    setOwned(setMessage, '');
   }
 
   function published(confirmation: PublicationConfirmation) {
@@ -1208,12 +1205,6 @@ function AdmittedPresentationViewEditor({
       {m.curation_loading({}, options)}
     </p>
   );
-  const adviceLabel = (state: CurationActionState) =>
-    state === 'allowed'
-      ? m.curation_advice_allowed({}, options)
-      : state === 'denied'
-        ? m.curation_advice_denied({}, options)
-        : m.curation_advice_unavailable({}, options);
 
   return (
     <article
@@ -1289,11 +1280,11 @@ function AdmittedPresentationViewEditor({
           <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
               <dt>{m.curation_advice_publish_label({}, options)}</dt>
-              <dd className="font-medium">{adviceLabel(currentAdvice.publish)}</dd>
+              <dd className="font-medium">{adviceLabel(currentAdvice.publish, locale)}</dd>
             </div>
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
               <dt>{m.curation_advice_activate_label({}, options)}</dt>
-              <dd className="font-medium">{adviceLabel(currentAdvice.activate)}</dd>
+              <dd className="font-medium">{adviceLabel(currentAdvice.activate, locale)}</dd>
             </div>
           </dl>
           <Button
@@ -1305,8 +1296,7 @@ function AdmittedPresentationViewEditor({
             {adviceRefreshing ? m.curation_advice_checking({}, options) : m.curation_advice_refresh({}, options)}
           </Button>
         </div>
-        <p className="text-sm text-muted-foreground">{m.curation_advice_help({}, options)}</p>
-        {currentAdvice.publish === 'allowed' && currentAdvice.activate === 'denied' ? (
+        {commandAdvice.publish && !commandAdvice.activate && !publicationState.publishedDigest ? (
           <p role="status" className="text-sm">
             {m.curation_advice_publish_only({}, options)}
           </p>
@@ -1316,7 +1306,9 @@ function AdmittedPresentationViewEditor({
             {m.curation_advice_activate_only({}, options)}
           </p>
         ) : null}
-        {adviceFailure ? <CurationFailureNotice failure={adviceFailure} locale={locale} /> : null}
+        {adviceFailure && !(adviceFailure.reason === 'stale' && observedHeadConflict) ? (
+          <CurationFailureNotice failure={adviceFailure} locale={locale} />
+        ) : null}
       </section>
       {message && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -1345,6 +1337,7 @@ function AdmittedPresentationViewEditor({
             if (!active) return;
             const reviewed = { ...active };
             setOwned(setCurrent, reviewed);
+            setOwned(setAdviceFailure, null);
             setOwned(setDraft, (value) => value && reviewPresentationDraft(value, reviewed, choice));
             if (choice === 'discard') setOwned(setGeneration, (value) => value + 1);
             setOwned(setFailure, null);
@@ -1357,16 +1350,10 @@ function AdmittedPresentationViewEditor({
       </div>
       <fieldset disabled={busy} className="min-w-0 space-y-6">
         <div className="flex flex-wrap gap-3">
-          {!editorOpen && (
+          {!editorOpen && !pendingPublication && (
             <Button
               className={editorControlClass}
-              disabled={
-                !dirty ||
-                currentAdvice.publish !== 'allowed' ||
-                adviceRefreshing ||
-                unresolvedPublication ||
-                (invalidPublication && !laterChanges)
-              }
+              disabled={!dirty || !commandAdvice.publish || adviceRefreshing}
               onClick={() => void publish()}
             >
               {m.curation_publish({}, options)}
@@ -1385,23 +1372,25 @@ function AdmittedPresentationViewEditor({
           >
             {m.curation_view_discard({}, options)}
           </Button>
-          <Button
-            className={editorControlClass}
-            variant="outline"
-            disabled={waiting && !pendingPublication}
-            onClick={(event) => {
-              if (!isCurrent()) return;
-              if (!pendingPublication && dirty) {
-                confirmTrigger.current = event.currentTarget;
-                restoreConfirm.current = true;
-                setOwned(setConfirm, 'reload');
-                return;
-              }
-              void reload();
-            }}
-          >
-            {m.curation_reload({}, options)}
-          </Button>
+          {!pendingPublication && (
+            <Button
+              className={editorControlClass}
+              variant="outline"
+              disabled={waiting}
+              onClick={(event) => {
+                if (!isCurrent()) return;
+                if (dirty) {
+                  confirmTrigger.current = event.currentTarget;
+                  restoreConfirm.current = true;
+                  setOwned(setConfirm, 'reload');
+                  return;
+                }
+                void reload();
+              }}
+            >
+              {m.curation_reload({}, options)}
+            </Button>
+          )}
         </div>
         <section
           ref={templatesRegion}
@@ -1429,11 +1418,7 @@ function AdmittedPresentationViewEditor({
                   }
                 }}
               >
-                <SharedSelect.SelectTrigger
-                  id={`${formId}-template`}
-                  aria-describedby={selection.template.key !== null ? `${formId}-template-value` : undefined}
-                  className={editorSelectClass}
-                >
+                <SharedSelect.SelectTrigger id={`${formId}-template`} className={editorSelectClass}>
                   <SharedSelect.SelectValue />
                 </SharedSelect.SelectTrigger>
                 <SharedSelect.SelectContent>
@@ -1450,14 +1435,6 @@ function AdmittedPresentationViewEditor({
                   </SharedSelect.SelectGroup>
                 </SharedSelect.SelectContent>
               </SharedSelect.Select>
-              {selection.template.key !== null && (
-                <p
-                  id={`${formId}-template-value`}
-                  className="text-sm text-muted-foreground select-text [overflow-wrap:anywhere]"
-                >
-                  {templateLabel(selection.template)}
-                </p>
-              )}
               {removableTemplate && (
                 <Button
                   className={editorControlClass}
@@ -1600,7 +1577,7 @@ function AdmittedPresentationViewEditor({
         <form className="min-w-0 space-y-3 border-t pt-5" onSubmit={addTemplate}>
           <h2 className="font-semibold">{m.curation_add({}, options)}</h2>
           <p id={`${formId}-add-hint`} className="text-sm text-muted-foreground">
-            {m.curation_add_hint({}, options)}
+            {scope === 'base' ? m.curation_add_hint({}, options) : m.curation_add_help({}, options)}
           </p>
           <div className="grid min-w-0 items-start gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
             <Field className="min-w-0">
@@ -1632,17 +1609,13 @@ function AdmittedPresentationViewEditor({
               <FieldLabel htmlFor={`${formId}-key`}>{m.curation_key({}, options)}</FieldLabel>
               <Input
                 id={`${formId}-key`}
-                aria-describedby={key ? `${formId}-add-hint ${formId}-key-value` : `${formId}-add-hint`}
+                aria-describedby={`${formId}-add-hint`}
+                spellCheck={false}
                 value={key}
                 onChange={(event) => isCurrent() && setOwned(setKey, event.target.value)}
                 required
                 autoComplete="off"
               />
-              {key && (
-                <p id={`${formId}-key-value`} className="text-sm select-text [overflow-wrap:anywhere]">
-                  {key}
-                </p>
-              )}
             </Field>
             <Button className={`${editorControlClass} w-full sm:mt-7 sm:w-auto`} type="submit" variant="outline">
               {m.curation_add({}, options)}

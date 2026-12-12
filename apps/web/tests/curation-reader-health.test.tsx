@@ -1,3 +1,4 @@
+import { chooseSelect, selectOptions } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, Fragment, StrictMode } from 'react';
@@ -208,14 +209,9 @@ test('mounted curation retires every stale cache owner and recovers only an expl
       (section) => section.getAttribute('aria-label') === m.curation_templates(),
     );
     return ([...(region?.querySelectorAll('label') ?? [])].find((label) => label.textContent === name)?.control ??
-      null) as InstanceType<typeof window.HTMLSelectElement> | null;
+      null) as HTMLButtonElement | null;
   };
-  const select = async (name: string, value: string) =>
-    act(async () => {
-      const control = templateControl(name) as InstanceType<typeof window.HTMLSelectElement>;
-      control.value = value;
-      control.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+  const select = (name: string, label: string) => chooseSelect(templateControl(name), label);
   const field = (name: string) => [...host.querySelectorAll('textarea')].find((item) => item.name === name);
   const edit = async (name: string, value: string) =>
     act(async () => {
@@ -224,9 +220,11 @@ test('mounted curation retires every stale cache owner and recovers only an expl
       control.dispatchEvent(new window.Event('input', { bubbles: true }));
       control.blur();
     });
+  const templates = async () =>
+    (await selectOptions(templateControl(m.curation_template()))).map((option) => option.textContent?.trim());
   const openDetailsHeading = async () => {
-    await select(m.curation_template(), JSON.stringify({ scope: 'type', key: 'schema:Book' }));
-    await select(m.curation_view(), 'details');
+    await select(m.curation_template(), `${m.curation_type()}: schema:Book`);
+    await select(m.curation_view(), m.subject_details());
     await settle(() => !!host.querySelector('[data-puck-layer-tree-id="details"]'), 'Puck details heading');
     await act(async () => {
       const row = host.querySelector('[data-puck-layer-tree-id="details"]')!;
@@ -262,15 +260,16 @@ test('mounted curation retires every stale cache owner and recovers only an expl
     await router.load();
     await show();
     await settle(() => templateControl(m.curation_template()) !== null, 'same-read SSR editor');
-    expect(host.textContent).toContain('/private-a');
+    expect(await templates()).toContain(`${m.curation_route()}: /private-a`);
     expect(reads).toHaveLength(0);
 
     // A new same-reader same-request result replaces a clean initial editor without changing its owner.
     profileA = profileFor('/private-a-replaced', 'A saved source');
     initial = readFor(readerA, profileA, 7);
     await act(async () => router.invalidate());
-    await settle(() => host.textContent?.includes('/private-a-replaced') ?? false, 'same-read initial replacement');
-    expect(host.textContent).not.toContain('/private-a</option>');
+    const updated = await templates();
+    expect(updated).toContain(`${m.curation_route()}: /private-a-replaced`);
+    expect(updated).not.toContain(`${m.curation_route()}: /private-a`);
     expect(reads).toHaveLength(0);
 
     // Null CSRF still permits the healthy same-reader read, and a healthy ordinary fetch preserves edits.
@@ -317,13 +316,11 @@ test('mounted curation retires every stale cache owner and recovers only an expl
     expect(publishes[1]!.input).toEqual(original);
     const oldRetry = clickHandler(button(m.curation_retry_original()));
     const oldInspect = clickHandler(button(m.curation_reload_head()));
-    const oldReload = clickHandler(button(m.curation_reload()));
     await act(async () => {
       activeClient.setQueryData(session.sessionQuery.queryKey, signedIn(readerB, 'csrf-b'));
       activeClient.setQueryData(session.sessionQuery.queryKey, signedIn(readerA, null));
       oldRetry?.();
       oldInspect?.();
-      oldReload?.();
     });
     expect(publishes).toHaveLength(2);
     expect(reads).toHaveLength(1);
@@ -332,7 +329,7 @@ test('mounted curation retires every stale cache owner and recovers only an expl
     await settle(() => host.textContent?.includes(m.curation_unknown()) ?? false, 'retained original after A recovery');
     await openDetailsHeading();
     expect(field('text.en')?.value).toBe('A later raw-language draft');
-    const recoveredASelect = templateControl(m.curation_template()) as InstanceType<typeof window.HTMLSelectElement>;
+    const recoveredASelect = templateControl(m.curation_template())!;
     recoveredASelect.focus();
     const recoveredAStatuses = [...host.querySelectorAll('[role="status"]')].map((node) => node.textContent);
     oldRetry?.();
@@ -374,9 +371,7 @@ test('mounted curation retires every stale cache owner and recovers only an expl
     expect(reads).toHaveLength(1);
     await admit(activeClient, readerA, 1, profileA);
     expect(host.textContent).toContain(m.curation_unknown());
-    const recoveredErrorSelect = templateControl(m.curation_template()) as InstanceType<
-      typeof window.HTMLSelectElement
-    >;
+    const recoveredErrorSelect = templateControl(m.curation_template())!;
     recoveredErrorSelect.focus();
     const recoveredErrorStatuses = [...host.querySelectorAll('[role="status"]')].map((node) => node.textContent);
     await act(async () => publishes[2]!.work.reject(new TypeError('late retired publish rejection')));
@@ -402,9 +397,7 @@ test('mounted curation retires every stale cache owner and recovers only an expl
     await settle(() => reads.length === 3, 'fresh A admission after removal and recreation');
     await act(async () => reads[2]!.work.resolve(readFor(readerA, profileA, 7)));
     await settle(() => host.textContent?.includes(m.curation_unknown()) ?? false, 'original remains uncertain');
-    const recoveredRemovalSelect = templateControl(m.curation_template()) as InstanceType<
-      typeof window.HTMLSelectElement
-    >;
+    const recoveredRemovalSelect = templateControl(m.curation_template())!;
     recoveredRemovalSelect.focus();
     const recoveredRemovalStatuses = [...host.querySelectorAll('[role="status"]')].map((node) => node.textContent);
     await act(async () => publishes[3]!.work.resolve({ ok: false, reason: 'forbidden' }));
@@ -465,7 +458,7 @@ test('mounted curation retires every stale cache owner and recovers only an expl
     await settle(() => reads.length === 7, 'fresh B admission');
     await act(async () => reads[6]!.work.resolve(readFor(readerB, profileB, 31)));
     await settle(() => templateControl(m.curation_template()) !== null, 'B editor');
-    expect(host.textContent).toContain('/private-b');
+    expect(await templates()).toContain(`${m.curation_route()}: /private-b`);
     expect(host.textContent).not.toContain('A later raw-language draft');
     expect(host.textContent).not.toContain(m.curation_unknown());
     await openDetailsHeading();
@@ -516,9 +509,7 @@ test('mounted curation retires every stale cache owner and recovers only an expl
     expect(window.document.activeElement).toBe(host);
     await act(async () => reads[9]!.work.resolve(readFor(readerA, profileA, 7)));
     await settle(() => host.textContent?.includes(m.curation_unknown()) ?? false, 'unmounted intent recovered');
-    const recoveredUnmountSelect = templateControl(m.curation_template()) as InstanceType<
-      typeof window.HTMLSelectElement
-    >;
+    const recoveredUnmountSelect = templateControl(m.curation_template())!;
     recoveredUnmountSelect.focus();
     const recoveredUnmountStatuses = [...host.querySelectorAll('[role="status"]')].map((node) => node.textContent);
     await act(async () => publishes[5]!.work.reject(new TypeError('late unmounted publish')));
