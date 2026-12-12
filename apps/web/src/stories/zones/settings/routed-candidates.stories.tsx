@@ -5,12 +5,10 @@ import recipeStarter from '@rezics/definitions/presentation/recipe/zone.json';
 import seriesStarter from '@rezics/definitions/presentation/series/zone.json';
 import visualNovelStarter from '../../../../../../packages/definitions/presentation/visual-novel/zone.json';
 import { animeCandidateIds } from '../../../zones/candidates/anime';
-import { animeSeasonRoutes } from '../../../zones/candidates/anime-seasons';
 import { BOOK_CANDIDATE_SAVED_SCOPES, BOOK_CANDIDATE_ZONE_IDS } from '../../../zones/candidates/book';
 import { characterCandidateZoneIds } from '../../../zones/candidates/character';
 import { videoGameCandidate, videoGameZoneIds } from '../../../zones/candidates/game';
 import { mangaCandidateConfiguration, mangaCandidateIds } from '../../../zones/candidates/manga';
-import { mangaCatalogueLinkedRoutes } from '../../../zones/candidates/manga-catalogue';
 import { RECIPE_ZONE_IDS } from '../../../zones/candidates/recipe';
 import { SERIES_CANDIDATE_IDS } from '../../../zones/candidates/series';
 import { visualNovelZoneIds } from '../../../zones/candidates/visual-novel';
@@ -34,11 +32,10 @@ export default meta;
 
 const books = { id: BOOK_CANDIDATE_ZONE_IDS.admitted, scope: BOOK_CANDIDATE_SAVED_SCOPES };
 const games = { id: videoGameZoneIds.admittedPreview, scope: videoGameCandidate.savedScopeIds };
-const anime = { id: animeCandidateIds.admittedPreview, scope: animeStarter.scope, linkedRoutes: animeSeasonRoutes };
+const anime = { id: animeCandidateIds.admittedPreview, scope: animeStarter.scope };
 const manga = {
   id: mangaCandidateIds.preview,
   scope: mangaCandidateConfiguration.scope,
-  linkedRoutes: mangaCatalogueLinkedRoutes,
 };
 const series = { id: SERIES_CANDIDATE_IDS.preview, scope: seriesStarter.scope };
 const characters = { id: characterCandidateZoneIds.preview, scope: characterStarter.scope };

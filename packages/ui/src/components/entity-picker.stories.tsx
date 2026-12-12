@@ -226,6 +226,7 @@ export const SearchSuggestedTitle: Story = {
 
 const stale = fn();
 export const StaleSearchIsCancelled: Story = {
+  tags: ['!dev', '!autodocs', 'interaction'],
   args: { search: fakeSearch({ spy: stale, delay: 1500 }), debounce: 20 },
   async play({ canvasElement }) {
     stale.mockClear();
@@ -509,6 +510,7 @@ function activeJourney(): EntityPickerJourney {
 }
 
 export const ConnectedSelectionLifetime: Story = {
+  tags: ['!dev', '!autodocs', 'interaction'],
   render: () => <ConnectedJourneyHarness />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
@@ -675,6 +677,7 @@ export const ConnectedSelectionLifetime: Story = {
 };
 
 export const DismissPendingSearch: Story = {
+  tags: ['!dev', '!autodocs', 'interaction'],
   render: () => <ConnectedJourneyHarness />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);

@@ -50,6 +50,14 @@ export const Home: Story = {
   play: async (context) => {
     const view = await home(context);
     await view.findByRole('link', { name: thread });
+  },
+};
+
+export const OpenPublications: Story = {
+  tags: ['!dev', 'interaction'],
+  render: Home.render!,
+  play: async (context) => {
+    const view = await home(context);
     await userEvent.click(view.getByRole('link', { name: m.realm_view_publications() }));
     const publications = within(await view.findByRole('region', { name: m.realm_published_heading() }));
     await publications.findByRole('link', { name: pickText(littlePrinceWork.labels, getLocale(), 'en').text });

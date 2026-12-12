@@ -31,6 +31,7 @@ type Story = StoryObj<typeof meta>;
 
 const path = '/realms/directory';
 const cursor = 'realm-directory-story-next';
+const directoryPageSize = 20;
 const { realm } = interfaceRealmHome(false);
 const quietRealm = {
   realmId: realm.realmId,
@@ -60,7 +61,11 @@ function prepareDirectory(
       if (url.origin !== storyKernelOrigin) return previous(input, init);
       if (url.pathname !== '/v1/realms/discovery')
         return readDestination?.(url.pathname, request) ?? previous(input, init);
-      if (request.method !== 'GET' || request.headers.has('authorization') || url.searchParams.get('limit') !== '20')
+      if (
+        request.method !== 'GET' ||
+        request.headers.has('authorization') ||
+        url.searchParams.get('limit') !== String(directoryPageSize)
+      )
         return Response.json({ code: 'invalid_request' }, { status: 400 });
       return respond(url.searchParams);
     }) as typeof fetch;
@@ -83,7 +88,7 @@ const samples = [
   ['東海岸沿線の街と暮らしを歩いて記録する読書会'.repeat(4), '読んだ本の感想や旅の記録を持ち寄りましょう。'],
 ] as const;
 const directoryId = (index: number) => `01a1a801-0000-7000-8000-${String(index).padStart(12, '0')}`;
-const longDirectory = Array.from({ length: 240 }, (_, index) => {
+const longDirectory = Array.from({ length: directoryPageSize + 1 }, (_, index) => {
   const [name, description] = samples[index % samples.length]!;
   return {
     realmId: directoryId(index + 1),
@@ -93,15 +98,14 @@ const longDirectory = Array.from({ length: 240 }, (_, index) => {
     avatar: null,
   };
 });
-const largeFrontiers = Array.from({ length: 11 }, (_, index) => `realm-directory-archive/+page=${index + 2}`);
+const lastPage = 'realm-directory-archive/+page=2';
 const prepareLarge = prepareDirectory(
   (query) => {
     const cursor = query.get('cursor');
-    const frontier = cursor ? largeFrontiers.indexOf(cursor) : -1;
-    if (cursor && frontier === -1) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
-    const start = (frontier + 1) * 20;
+    if (cursor && cursor !== lastPage) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+    const start = cursor ? directoryPageSize : 0;
     const rows = query.get('sort') === 'all' ? longDirectory : longDirectory.toReversed();
-    return Response.json({ realms: rows.slice(start, start + 20), next: largeFrontiers[frontier + 1] ?? null });
+    return Response.json({ realms: rows.slice(start, start + directoryPageSize), next: cursor ? null : lastPage });
   },
   (pathname) => {
     const base = interfaceRealmHome(false);
@@ -309,18 +313,31 @@ export const QuietRealmCategories: Story = {
 };
 
 export const LargeDirectory: Story = {
-  name: 'Directory with 240 Realms',
+  name: 'Full page with a final Realm',
   render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareLarge} />,
   play: async (context) => {
     await pageReady(context);
     const main = within(context.canvasElement).getByRole('main');
     const results = within(await within(main).findByRole('region', { name: m.realm_directory_all() }));
     await expect(await results.findByRole('link', { name: longDirectory[3]!.name })).toBeVisible();
-    await expect(results.getAllByRole('listitem')).toHaveLength(20);
+    await expect(results.getAllByRole('listitem')).toHaveLength(directoryPageSize);
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
     await expect(
       results.getByRole('button', { name: m.realm_discovery_continue() }).getBoundingClientRect().height,
     ).toBeGreaterThanOrEqual(44);
+  },
+};
+
+export const FinishDirectory: Story = {
+  tags: ['!dev', 'interaction'],
+  render: LargeDirectory.render!,
+  play: async (context) => {
+    await pageReady(context);
+    const main = within(await within(context.canvasElement).findByRole('main'));
+    const more = await main.findByRole('button', { name: m.realm_discovery_continue() });
+    await userEvent.click(more);
+    await expect(await main.findByRole('link', { name: longDirectory.at(-1)!.name })).toBeVisible();
+    expect(main.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
   },
 };
 

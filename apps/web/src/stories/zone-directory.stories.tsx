@@ -31,6 +31,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const LongName: Story = {
+  tags: ['!dev', 'interaction'],
   globals: { locale: 'en' },
   render: () => <PageStory visitor="Signed Out" path="/zones" prepareFixture={prepareLargeZoneDirectoryStory} />,
   play: async ({ canvasElement }) => {
@@ -67,7 +68,7 @@ export const LongName: Story = {
 };
 
 export const LargeDirectory: Story = {
-  name: 'Directory with 240 Zones',
+  name: 'Long names and multiple pages',
   render: () => <PageStory visitor="Signed Out" path="/zones" prepareFixture={prepareLargeZoneDirectoryStory} />,
 };
 
@@ -88,6 +89,11 @@ export const LargeDirectoryPagination: Story = {
       await expect(next).toHaveLength(12);
       await expect(next.some((label) => first.includes(label))).toBe(false);
     });
+    await userEvent.click(canvas.getByRole('link', { name: m.zone_directory_next_page() }));
+    await waitFor(async () => expect(await currentRows()).toHaveLength(1));
+    expect(canvas.queryByRole('link', { name: m.zone_directory_next_page() })).toBeNull();
+    await userEvent.click(canvas.getByRole('link', { name: m.zone_directory_first_page() }));
+    await waitFor(async () => expect(await currentRows()).toEqual(first));
   },
 };
 
