@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core';
+import { checkDocument, type DocumentSnapshot } from '@rezics/document';
 import { closeHistory } from '@tiptap/pm/history';
 import { Fragment, type Node } from '@tiptap/pm/model';
 import { TextSelection, type Selection, type Transaction } from '@tiptap/pm/state';
@@ -26,8 +27,14 @@ export type EditorExtensionRenderer = (
 
 export type EditorExtensionTools = Readonly<{
   insert: (input: DocumentExtensionInput) => boolean;
+  insertText: (value: string) => boolean;
+  /** Read the admitted live document, including edits still pending a controlled echo. */
+  snapshot: () => DocumentSnapshot | null;
+  /** Return a one-use insertion at the reviewed selection. A moved or replaced document declines the edit. */
+  prepareInsertion: () => ((document: DocumentSnapshot) => boolean) | null;
   /** A pending typed shortcut. Cancelling it leaves the author's text in place. */
   request: number | null;
+  shortcut: string | null;
   dismiss: () => void;
   context: DocumentExtensionContext;
 }>;
@@ -92,22 +99,24 @@ function apply(editor: Editor, transaction: Transaction): boolean {
 }
 
 /** Keep a text caret after the block, including a previously unfocused, empty reply. */
-function insertBlock(transaction: Transaction, block: Node): boolean {
+function insertBlocks(transaction: Transaction, blocks: Fragment): boolean {
   const { $from } = transaction.selection;
   if (!$from.parent.isTextblock) return false;
   const parent = $from.node(-1);
   const index = $from.index(-1);
-  if (!$from.parentOffset && parent.canReplaceWith(index, index, block.type)) {
-    transaction.insert($from.before(), block);
-    transaction.setSelection(TextSelection.create(transaction.doc, $from.pos + block.nodeSize));
+  if (!$from.parentOffset && parent.canReplace(index, index, blocks)) {
+    transaction.insert($from.before(), blocks);
+    transaction.setSelection(TextSelection.create(transaction.doc, $from.pos + blocks.size));
     return true;
   }
-  const paragraph = block.type.schema.nodes.paragraph!;
+  const paragraph = $from.parent.type.schema.nodes.paragraph!;
   if ($from.parentOffset < $from.parent.content.size) {
     const attrs = { ...$from.parent.attrs, id: crypto.randomUUID() };
     transaction.split($from.pos, 1, [{ type: $from.parent.type, attrs }]);
-    transaction.insert($from.pos + 1, block);
-    transaction.setSelection(TextSelection.create(transaction.doc, $from.pos + 2 + block.nodeSize));
+    const gap = transaction.doc.resolve($from.pos + 1);
+    if (!gap.parent.canReplace(gap.index(), gap.index(), blocks)) return false;
+    transaction.insert($from.pos + 1, blocks);
+    transaction.setSelection(TextSelection.create(transaction.doc, $from.pos + 2 + blocks.size));
     return true;
   }
   const tail = paragraph.create({
@@ -115,10 +124,10 @@ function insertBlock(transaction: Transaction, block: Node): boolean {
     lang: $from.parent.attrs.lang,
     dir: $from.parent.attrs.dir,
   });
-  const content = Fragment.from([block, tail]);
+  const content = blocks.append(Fragment.from(tail));
   if (!parent.canReplace(index + 1, index + 1, content)) return false;
   transaction.insert($from.after(), content);
-  transaction.setSelection(TextSelection.create(transaction.doc, $from.after() + block.nodeSize + 1));
+  transaction.setSelection(TextSelection.create(transaction.doc, $from.after() + blocks.size + 1));
   return true;
 }
 
@@ -145,12 +154,59 @@ export function insertExtension(
       tr.replaceSelectionWith(node.mark(marks.filter((mark) => !['code', 'link'].includes(mark.type.name))), false);
     } else {
       if (!tr.selection.empty) tr.deleteSelection();
-      if (!insertBlock(tr, node)) return false;
+      if (!insertBlocks(tr, Fragment.from(node))) return false;
     }
   } catch {
     return false;
   }
   return apply(editor, tr.scrollIntoView());
+}
+
+function canEdit(editor: Editor, isCurrent: () => boolean) {
+  return isCurrent() && !editor.isDestroyed && editor.isEditable && !editor.view.composing;
+}
+
+export function extensionSnapshot(editor: Editor, isCurrent: () => boolean): DocumentSnapshot | null {
+  if (!canEdit(editor, isCurrent)) return null;
+  try {
+    return editorSnapshot(editor.state.doc, 'blocks');
+  } catch {
+    return null;
+  }
+}
+
+export function insertExtensionText(editor: Editor, text: string, isCurrent: () => boolean): boolean {
+  if (!text || !canEdit(editor, isCurrent)) return false;
+  const { selection, tr } = editor.state;
+  if (!(selection instanceof TextSelection) || !selection.$from.sameParent(selection.$to)) return false;
+  if (selection.$from.parent.type.name === 'codeBlock') return false;
+  return apply(editor, tr.insertText(text).scrollIntoView());
+}
+
+export function prepareBlockInsertion(editor: Editor, isCurrent: () => boolean, request?: ExtensionRequest | null) {
+  if (!canEdit(editor, isCurrent)) return null;
+  if (request && !currentExtensionRequest(editor, request)) return null;
+  const { selection, doc, schema } = editor.state;
+  if (!(selection instanceof TextSelection) || selection.$from.parent.type.name === 'codeBlock') return null;
+  // A text selection must remain in one container. Never delete through a cell or list boundary.
+  if (selection.$from.node(-1) !== selection.$to.node(-1)) return null;
+  let used = false;
+  return (body: DocumentSnapshot) => {
+    if (used || !canEdit(editor, isCurrent) || editor.state.doc !== doc || !selection.eq(editor.state.selection))
+      return false;
+    if (body.profile !== 'blocks' || !checkDocument(body)) return false;
+    const { tr } = editor.state;
+    try {
+      const blocks = Fragment.fromArray(body.doc.content!.map((item) => schema.nodeFromJSON(item)));
+      if (request) tr.delete(request.from, request.to);
+      else if (!selection.empty) tr.deleteSelection();
+      if (!insertBlocks(tr, blocks)) return false;
+    } catch {
+      return false;
+    }
+    used = true;
+    return apply(editor, tr.scrollIntoView());
+  };
 }
 
 export function extensionControls(target: MediaEditTarget, isCurrent: () => boolean): EditorExtensionControls {

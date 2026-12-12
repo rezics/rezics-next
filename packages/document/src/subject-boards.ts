@@ -76,6 +76,8 @@ const board = t.Object(
   closed,
 );
 
+export { board as subjectBoardSchema, preview as subjectPreviewSchema };
+
 export type PreviewStyle = Static<typeof previewStyle>;
 export type SubjectPreview = Static<typeof preview>;
 export type SubjectBoard = Static<typeof board>;

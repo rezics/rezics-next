@@ -206,6 +206,52 @@ a new document version. Additional advanced payloads use versioned component
 definitions rather than new basic text models. A consumer unable to represent
 a component retains it as an opaque atom or reports that conversion is lossy.
 
+## Creation template engine
+
+Import `@rezics/document/templates` to work offline with a format `1` definition. It contains a Blocks
+snapshot named `body` and an ordered `fields` array. The separate `@rezics/document/template-library` entry
+describes library resources. The [library workflow](../../docs/creation-templates.md) owns publication,
+visibility and revision policy.
+
+```ts
+import { fromPlainText } from '@rezics/document';
+import { instantiateTemplate, type TemplateDefinition } from '@rezics/document/templates';
+
+const definition: TemplateDefinition = {
+  format: 1,
+  body: fromPlainText('My favorite {{genre}} games', 'blocks'),
+  fields: [{ key: 'genre', type: 'text', label: 'Genre', required: true }],
+};
+const writing = instantiateTemplate(definition, { genre: 'puzzle' });
+```
+
+`templateSchema` is a portable JSON Schema derived from the installed Blocks and field grammars.
+`templateInputSchema(definition)` describes the answers for one version, including choice values, defaults and
+free space on each target board. Check imported JSON with `isTemplateDefinition` or `templateProblem` before
+editing. Native checks also enforce field use, document structure, valid table spans and binding positions.
+`instantiateTemplate` validates the supplied answers and the completed copy. It throws on failure.
+
+Use up to 32 distinct keys starting with an ASCII letter followed by at most 47 letters, digits or underscores.
+Every key needs a binding. A token such as `{{genre}}` belongs in one text run. Write `\{{genre}}` for a
+literal token. Code stays literal. Answers are data and undergo one substitution pass.
+
+| Field type | Binding and value |
+| --- | --- |
+| `text` | Up to 2,000 characters in prose, tables, board titles, axes, prompts, item labels or notes. Each destination keeps its own length limit. |
+| `choice` | One of 2–50 distinct options in any text position. |
+| `subject` | A lowercase UUID becomes an inline Subject. Link, ruby and code content cannot host the component. |
+| `subjects` | A list of UUIDs adds candidates to the pool of the block named by `boardId`. Each board accepts one list and up to 200 total candidates. |
+
+Omitted answers use a field's optional `default`. A required field must resolve to a nonempty value.
+Definitions and completed copies each allow 512 KiB of JSON, up to 10,000 nodes and document depth 32.
+`prepareTemplate` captures literal writing, removes local media authority and turns unsupported atoms into
+readable fallbacks. `templateBoards` enumerates board targets. `templateKind` classifies a sole board surrounded
+by empty paragraphs as a board. Other bodies are documents.
+
+Every use produces an independent Blocks snapshot with fresh occurrence IDs, board item keys and footnote
+labels. An optional third argument to `instantiateTemplate` supplies IDs for deterministic replay of one use.
+It must return a distinct valid ID on each call. Reading the copy needs no template service or library record.
+
 ## Reference implementation
 
 Basic text, lists and tables reuse maintained

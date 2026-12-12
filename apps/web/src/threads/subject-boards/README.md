@@ -7,6 +7,16 @@ discussion tag or Library state.
 
 ## Writing
 
+Open **Templates** or type `/template` to choose a [creation template](../../../../../docs/creation-templates.md).
+Review the exact version and fill its fields before inserting. The editor adds a local copy at the selection.
+A source link is selected by default for public releases. Including one for a restricted template reveals its
+title and address to Post readers. A later version can be previewed and inserted separately. Existing writing
+is never updated in the background.
+
+**Save this post as a template** captures the current body. **Save board as template** starts from only that
+board. Review the copy and add fields in a separate editor before saving a private draft. Closing the template
+editor returns to the Post. The portable blank board below remains available independently.
+
 In a Blocks Post or reply, use Subject, type `[[` or `/subject`, or paste a plain REZICS Subject address.
 Choosing a search result inserts it immediately. Account mentions retain `@`. Text beside an occurrence gives
 a text link, a paragraph with just the reference gives a detail card, and a table gives an inline thumbnail and name.
