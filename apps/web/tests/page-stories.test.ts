@@ -224,7 +224,11 @@ async function watchStoryReports(page: Page, storyId: string) {
       window.clearInterval(interval);
       channel.on<Finish>('storyFinished', (event) => {
         if (event.storyId === id)
-          Reflect.set(window, '__rezicsStoryA11yReported', event.reporters.some(({ type }) => type === 'a11y'));
+          Reflect.set(
+            window,
+            '__rezicsStoryA11yReported',
+            event.reporters.some(({ type }) => type === 'a11y'),
+          );
       });
     };
     const interval = window.setInterval(attach, 0);
@@ -268,8 +272,14 @@ test(
       const response = await fetch(origin + path, { signal: AbortSignal.timeout(30_000) });
       expect(response.status, path).toBe(200);
       const imports = modules.scanImports(await response.text()).map(({ path }) => new URL(path, origin).pathname);
-      expect(imports.some((file) => file.includes('/paraglide/messages/')), path).toBe(true);
-      expect(imports.filter((file) => /\/paraglide\/messages(?:\/_index)?\.js$/.test(file)), path).toEqual([]);
+      expect(
+        imports.some((file) => file.includes('/paraglide/messages/')),
+        path,
+      ).toBe(true);
+      expect(
+        imports.filter((file) => /\/paraglide\/messages(?:\/_index)?\.js$/.test(file)),
+        path,
+      ).toEqual([]);
     }
   },
   timeout,
@@ -442,8 +452,8 @@ test(
         await input.press('Enter');
         const dialog = page.getByRole('dialog', { name, exact: true });
         const order = dialog.getByRole('combobox', { name: m.search_sort_label({}, { locale }), exact: true });
-        const relevance = `/${locale}#search?q=Mira`;
-        const rating = `/${locale}#search?sort=rating&q=Mira`;
+        const relevance = `/${locale}#search?syntax=advanced&q=Mira`;
+        const rating = `/${locale}#search?syntax=advanced&sort=rating&q=Mira`;
         const checkResults = async (url: string) => {
           await atRoute(page, 'Signed Out', url);
           await dialog

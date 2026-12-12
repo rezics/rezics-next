@@ -121,7 +121,9 @@ test('Recent enlarges coarse targets and the phone GET field is usable before hy
 
 async function openStory(page: Page, story: string, locale = 'en', theme = 'light') {
   const open = await installPageStory(page);
-  await open(`${origin}/iframe.html?id=pages-discovery-${story}&viewMode=story&globals=locale:${locale};theme:${theme}`);
+  await open(
+    `${origin}/iframe.html?id=pages-discovery-${story}&viewMode=story&globals=locale:${locale};theme:${theme}`,
+  );
 }
 
 test('Header search stays centered and forms one coherent surface across desktop and phone', async () => {
@@ -425,7 +427,7 @@ async function keyboardJourney(page: Page, locale: string) {
       }),
   );
   await page.keyboard.press('Enter');
-  expect(await submitted).toEqual([['q', emptySearch.query]]);
+  expect(Object.fromEntries(await submitted)).toEqual({ syntax: 'advanced', q: emptySearch.query });
   await owner
     .locator('[data-search-overlay-results]')
     .getByRole('heading', { name: m.search_no_results({}, { locale: locale as never }) })
@@ -454,7 +456,11 @@ test('the public query exposes each localized title once inside Search for both 
 }, 180_000);
 
 test('selected filters return with the Book and stay reachable inside the phone Search dialog', async () => {
-  const page = await browser!.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+  const page = await browser!.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    reducedMotion: 'reduce',
+  });
   try {
     // This story opens the Subject, returns with Back, then opens its selected genre.
     await openStory(page, 'search--active-facet');
@@ -588,7 +594,8 @@ test('withheld Search covers keep their frame and the reveal control receives hi
         />,
       );
       await page.evaluate((html) => {
-        const row = document.querySelector('#static-result') ?? document.body.appendChild(document.createElement('div'));
+        const row =
+          document.querySelector('#static-result') ?? document.body.appendChild(document.createElement('div'));
         row.id = 'static-result';
         row.innerHTML = html;
       }, markup);
