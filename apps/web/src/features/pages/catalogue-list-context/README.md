@@ -64,7 +64,10 @@ The native page plan caps TypeList previews at 24 rows and continued windows at 
 with three qualifiers each, four facts and one statistic per row. Localized fields admit at most eight languages and
 320 UTF-16 code units per value; display is at most 160 characters per field. No association accumulation is retained.
 Producer selection beyond those limits must set `more` and supply a disclosed work target instead of expanding rows.
-Withheld/absent/invalid context never renders unqualified raw facts as a substitute.
+A catalogue card shows supplied facts, credit qualifiers, source and precision when available. A native row
+without comparison context uses only its admitted native facts. Explicit withheld, absent or invalid context cannot
+fall back to those facts or invent a destination. These states guide disclosure without producing a repeated
+status line on every row. Read failures and their recovery stay with the list.
 
 Home's private receiver owns personal state and action lifetimes. Its insertion point remains outside this public
 `TypeList`/`CoverList` metadata: a separately owned private overlay can receive only current disclosed work identities

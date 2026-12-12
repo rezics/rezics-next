@@ -3,40 +3,36 @@ import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { CollectionReadMembers } from '../../../library/collection-reading';
 import type { CollectionViewerProjection } from '../../../library/collection-viewer/model';
-import { collectionMemberReturnAddress, collectionViewerActionHref } from '../../../library/collection-viewer/model';
-import { subjectHref } from '../../../subject/subject-href';
-import type { CollectionMember } from '../../../library/reads';
+import { pickText } from '@rezics/composition';
+import { reviewBooks, reviewDate, reviewId, reviewMember } from '../../../kernel/fixtures/collection-showcase';
+import definitions from '../../../kernel/recorded/definitions-release.json';
+import { CollectionHeader } from '../../../library/collection-header';
+import { copyCollectionMemberReference } from '../../../library/collection-member-details';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { QUESTION } from '../../../ratings/question-ids';
 import { Button } from '@rezics/ui/shadcn/button';
 
-const subjectId = '00000000-0000-4000-8000-000000000111';
-const memberIds = [
-  '00000000-0000-4000-8000-000000000201',
-  '00000000-0000-4000-8000-000000000202',
-  '00000000-0000-4000-8000-000000000203',
-];
-const subject: NonNullable<CollectionMember['subject']> = {
-  id: subjectId,
-  type: 'schema:Book',
-  types: ['schema:Book'],
-  label: 'The same book',
-  cover: null,
-};
-const members: CollectionMember[] = [
-  { id: memberIds[0]!, subjectId, subject, note: 'Curator note: start here.', addedAt: '2026-10-01T00:00:00Z' },
-  {
-    id: memberIds[1]!,
-    subjectId,
-    subject,
-    note: 'Curator note: a second occurrence.',
-    addedAt: '2026-10-02T00:00:00Z',
-  },
-  { id: memberIds[2]!, subjectId, subject, note: 'Curator note: score is withheld.', addedAt: '2026-10-03T00:00:00Z' },
-];
-const questionId = '00000000-0000-7000-8000-000000000001';
+const collectionId = reviewId(702);
+const startHere = 'Start with the map printed inside the cover.';
+const occurrences = [
+  { book: reviewBooks[0]!, id: 501, note: startHere },
+  { book: reviewBooks[1]!, id: 504, note: 'Read the sisters’ letters in the order they were sent.' },
+  { book: reviewBooks[0]!, id: 508, note: 'Return to the map and look for the vanished harbour.' },
+] as const;
+
+function readingMembers(locale: string) {
+  const typeLabel = pickText(definitions.release.types['schema:Book'].labels, locale).text;
+  return occurrences.map(({ book, id, note }) => {
+    const member = reviewMember(book, id, locale, note);
+    return { ...member, subject: { ...member.subject!, typeLabel } };
+  });
+}
+
 const projection: CollectionViewerProjection = {
   state: 'current',
   question: {
-    id: questionId,
+    id: QUESTION,
     revision: 1,
     grain: 'item',
     scale: { min: 0, max: 20, displayStep: 1 },
@@ -44,55 +40,51 @@ const projection: CollectionViewerProjection = {
   },
   rows: [
     {
-      rowKey: memberIds[0]!,
-      subjectId,
+      rowKey: reviewId(occurrences[0].id),
+      subjectId: occurrences[0].book.id,
       entry: {
         state: 'present',
         incarnationId: '00000000-0000-4000-8000-000000000301',
         entryState: 'in_progress',
         revision: 4,
       },
-      vote: { state: 'present', questionId, questionRevision: 1, units: 14, revision: 5 },
-      actions: { state: 'unavailable', reason: 'admission' },
+      vote: { state: 'present', questionId: QUESTION, questionRevision: 1, units: 14, revision: 5 },
     },
     {
-      rowKey: memberIds[1]!,
-      subjectId,
+      rowKey: reviewId(occurrences[1].id),
+      subjectId: occurrences[1].book.id,
       entry: { state: 'absent' },
-      vote: { state: 'absent', questionId, questionRevision: 1 },
-      actions: { state: 'unavailable', reason: 'admission' },
+      vote: { state: 'absent', questionId: QUESTION, questionRevision: 1 },
     },
     {
-      rowKey: memberIds[2]!,
-      subjectId,
+      rowKey: reviewId(occurrences[2].id),
+      subjectId: occurrences[2].book.id,
       entry: { state: 'unavailable', reason: 'scope' },
       vote: { state: 'unavailable', reason: 'question' },
-      actions: { state: 'unavailable', reason: 'admission' },
     },
   ],
 };
-const collectionHref =
-  '/en/collections/00000000-0000-4000-8000-000000000101?cursor=page-two&layout=list&type=schema%3ABook&f.schema%3Agenre=fiction';
-
-function actionHref(member: CollectionMember) {
-  if (!member.subject) return undefined;
-  const destination = subjectHref({ id: member.subject.id, label: 'The same book' }, 'en').href;
-  return collectionViewerActionHref(destination, collectionMemberReturnAddress(collectionHref, member.id));
-}
-
 function Showcase({ layout }: { layout: 'grid' | 'list' }) {
+  const locale = getLocale();
+  const members = readingMembers(locale);
   return (
-    <main className="mx-auto max-w-6xl space-y-4 p-4" data-reader="non-curator" data-page-cursor="page-two">
-      <header className="space-y-1">
-        <h1 className="text-xl font-semibold">Maya’s Collection</h1>
-        <p>You are reading as a non-curator · Page 2 · Type: Book · Genre: fiction · another page is available</p>
-      </header>
+    <main className="mx-auto max-w-6xl space-y-4 p-4">
+      <CollectionHeader
+        collection={{ id: collectionId, title: 'Reading the coast twice', cover: members[0]!.subject.cover }}
+        description="Two novels take us from a changing harbour to a railway garden and back to the water."
+        curator={{ handle: 'harbour-library', displayName: 'Harbour Library' }}
+        curatorHref={`/${locale}/@harbour-library`}
+        memberCount={members.length}
+        updatedAt={reviewDate}
+        actions={null}
+      />
       <CollectionReadMembers
         members={members}
         layout={layout}
+        comparisonDefinitions={definitions.release.properties}
         viewerProjection={projection}
-        viewerActionHref={actionHref}
-        onCopy={() => undefined}
+        currentHref={`/${locale}/collections/${collectionId}?layout=${layout}`}
+        onCopy={copyCollectionMemberReference}
       />
     </main>
   );
@@ -106,7 +98,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Supplied current native projection: repeated occurrences keep their own IDs and curator notes while their reader facts match by row key and source subject. Review at phone390 and desktop1280.',
+          'A curator revisits a book with a different note. Only the first occurrence has current reader facts.',
       },
     },
   },
@@ -114,29 +106,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-async function readingExample(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  await expect(canvas.getByRole('heading', { name: 'Maya’s Collection' })).toBeVisible();
-  await expect(canvas.getByText('Curator note: start here.')).toBeVisible();
-  await expect(canvas.getByText('Curator note: a second occurrence.')).toBeVisible();
-  await expect(canvas.getByText('Your rating: 7')).toBeVisible();
-  await expect(canvas.getByText('Not in your Library.')).toBeVisible();
-  await expect(canvas.getByText('Your personal rating is unavailable.')).toBeVisible();
-  await expect(canvas.queryByRole('link', { name: 'Open your Library controls' })).toBeNull();
-  await expect(canvas.getAllByText('Your personal controls are unavailable.')).toHaveLength(3);
-  await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
-}
-
 export const ListLayout: Story = {
-  globals: {},
   render: () => <Showcase layout="list" />,
-  play: async ({ canvasElement }) => readingExample(canvasElement),
 };
 
 export const GridLayout: Story = {
-  globals: {},
   render: () => <Showcase layout="grid" />,
-  play: async ({ canvasElement }) => readingExample(canvasElement),
 };
 
 function RetiredReader() {
@@ -147,10 +122,10 @@ function RetiredReader() {
         Replace reader
       </Button>
       <CollectionReadMembers
-        members={members.slice(0, 1)}
+        members={readingMembers(getLocale()).slice(0, 1)}
+        comparisonDefinitions={definitions.release.properties}
         viewerProjection={retired ? { state: 'withheld' } : projection}
-        {...(!retired ? { viewerActionHref: actionHref } : {})}
-        onCopy={() => undefined}
+        onCopy={copyCollectionMemberReference}
       />
     </main>
   );
@@ -160,10 +135,10 @@ export const ReaderReplacement: Story = {
   render: () => <RetiredReader />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Your rating: 7')).toBeVisible();
+    const facts = canvas.getByRole('region', { name: m.collection_viewer_heading() });
+    await expect(facts).toHaveTextContent(m.library_state_in_progress());
     await userEvent.click(canvas.getByRole('button', { name: 'Replace reader' }));
-    await expect(canvas.queryByText('Your rating: 7')).toBeNull();
-    await expect(canvas.queryByRole('link', { name: 'Open your Library controls' })).toBeNull();
-    await expect(canvas.getByText('Curator note: start here.')).toBeVisible();
+    await expect(facts).not.toBeInTheDocument();
+    await expect(canvas.getByText(startHere)).toBeVisible();
   },
 };

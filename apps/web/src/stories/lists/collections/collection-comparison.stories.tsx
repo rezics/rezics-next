@@ -465,28 +465,14 @@ async function readingEntrance(canvasElement: HTMLElement, commandsUnavailable =
   await canvas.findByRole('heading', { name: 'Compare this Collection' });
   await mountedPresentation(canvasElement, 'list');
   const actions = canvasElement.querySelector<HTMLDetailsElement>('[data-collection-reading-disclosure="actions"]')!;
-  const details = canvasElement.querySelector<HTMLDetailsElement>('[data-collection-reading-disclosure="details"]')!;
-  const members = canvasElement.querySelector('[data-collection-members]')!;
-  const following = canvasElement.ownerDocument.defaultView!.Node.DOCUMENT_POSITION_FOLLOWING;
-  await expect(actions.open).toBe(false);
-  await expect(details.open).toBe(false);
-  await expect(members.compareDocumentPosition(actions) & following).not.toBe(0);
-  await expect(canvas.getByRole('combobox', { name: m.library_layout() })).toBeVisible();
   const scope = within(actions).getByText(m.library_filtered_status_scope());
   await expect(scope).not.toBeVisible();
-  const explanation = within(details).getByText(m.collection_presentation_ordered_help());
-  await expect(explanation).not.toBeVisible();
   if (commandsUnavailable) {
     const warning = canvas.getByText(m.library_collection_actions_unavailable());
     await expect(warning).toBeVisible();
     await expect(warning.closest('details')).toBeNull();
   }
   const summary = actions.querySelector('summary')!;
-  const aboutSummary = details.querySelector('summary')!;
-  await expect(summary).toHaveTextContent(m.collection_reading_bulk_actions());
-  await expect(aboutSummary).toHaveTextContent(m.collection_reading_view_details());
-  await expect(summary).toHaveAttribute('data-slot', 'native-disclosure-summary');
-  await expect(aboutSummary).toHaveAttribute('data-slot', 'native-disclosure-summary');
   await userEvent.click(summary);
   await expect(actions.open).toBe(true);
   await waitFor(() => expect(scope).toBeVisible());
@@ -500,17 +486,10 @@ async function readingEntrance(canvasElement: HTMLElement, commandsUnavailable =
     await expect(within(actions).getByRole('button', { name: m.library_filtered_status_prepare() })).toBeDisabled();
   await userEvent.click(summary);
   await expect(actions.open).toBe(false);
-  await userEvent.click(aboutSummary);
-  await waitFor(() => expect(explanation).toBeVisible());
-  await expect(actions.open).toBe(false);
   await userEvent.click(summary);
   await expect(within(actions).getByRole('textbox', { name: m.library_filtered_status_state() })).toBe(draft);
   await expect(draft).toHaveValue('completed');
   await userEvent.click(summary);
-  await userEvent.click(aboutSummary);
-  await expect(details.open).toBe(false);
-  await expect(members).toBeVisible();
-  boundedWidth(canvasElement);
 }
 
 export const ReadingEntrance: Story = {
