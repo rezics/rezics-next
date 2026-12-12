@@ -196,8 +196,6 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/checkout-cost.test.ts`                       | 129, 280, 295                                           | vite-dev-preview                   |
 | `apps/web/tests/checkout.test.ts`                            | 234, 354, 374, 443                                      | vite-dev-preview                   |
 | `apps/web/tests/closed-controls.test.ts`                     | 59, 189, 225, 294, 441                                  | vite-dev-preview                   |
-| `apps/web/tests/collection-boundary-move.test.ts`            | 204                                                     | inspect                            |
-| `apps/web/tests/collection-member-editor-journey.test.ts`    | 157                                                     | inspect                            |
 | `apps/web/tests/cover-viewer.test.ts`                        | 83                                                      | inspect                            |
 | `apps/web/tests/csrf.test.ts`                                | 51, 184, 206, 285                                       | vite-dev-preview                   |
 | `apps/web/tests/dev-dependencies.test.ts`                    | 29, 40, 61, 85, 103, 132                                | vite-dev-preview, inspect          |

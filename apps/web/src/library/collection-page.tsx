@@ -877,7 +877,7 @@ function CollectionPageLifetime({
       plan: run.plan,
       initial: run.editorMembers ?? run.page.members,
       desired: run.members,
-      outcomes: run.outcomes.map((outcome) => ({ ...outcome, ...(outcome.undo ? { undo: [...outcome.undo] } : {}) })),
+      outcomes: [...run.outcomes],
     });
   }
 
@@ -1173,6 +1173,7 @@ function CollectionPageLifetime({
   async function save(event?: FormEvent<HTMLFormElement>, confirmed = false, confirmedTransfer = false) {
     event?.preventDefault();
     if (!isCurrent('collection.update') || !hydrated || pending || conflict || !editing || !owner) return;
+    if (event && saveIntent.current !== null) return;
     if (transfer && !confirmedTransfer && saveIntent.current === null) return;
     if (saveIntent.current === null) {
       setTextSubmitted(true);
@@ -1511,7 +1512,8 @@ function CollectionPageLifetime({
   const activePlan = activeSave?.plan ?? savePlan;
   const activeInitial = activeSave?.editorMembers ?? activeSave?.page.members ?? saveInitialMembers;
   const activeDesired = activeSave?.members ?? saveDesiredMembers;
-  const activeOutcomes = activeSave ? (saveRunView?.outcomes ?? activeSave.outcomes) : [];
+  // A lost grant can leave an unknown step without publishing the retired response.
+  const activeOutcomes = activeSave?.outcomes ?? [];
   const draftNavigation = useCollectionDraftNavigation({
     confirmDeparture,
     dirty: draftChanged,
@@ -2463,7 +2465,9 @@ function CollectionPageLifetime({
                 currentBasis={conflictBasis}
                 rebaseIssue={rebaseIssue}
                 recoverCurrent={!activeSave?.transfer}
-                {...(activeSave ? { onRetry: () => void save(undefined, true, Boolean(activeSave.transfer)) } : {})}
+                {...(activeSave && transferState !== 'unknown'
+                  ? { onRetry: () => void save(undefined, true, Boolean(activeSave.transfer)) }
+                  : {})}
                 {...(activeSave && !activeSave.transfer
                   ? {
                       onReadCurrent: () => void readCurrentConflictBasis(),
@@ -2492,7 +2496,7 @@ function CollectionPageLifetime({
                   className="h-auto min-h-7 max-w-full min-w-0 flex-1 scroll-mt-4 whitespace-normal sm:flex-none"
                   type="submit"
                   form="collection-edit-form"
-                  disabled={!hydrated || pending || conflict || transfer !== null}
+                  disabled={!hydrated || pending || conflict || draftFrozen || transfer !== null}
                 >
                   {writing ? m.library_collection_save_pending() : m.library_collection_save()}
                 </Button>
