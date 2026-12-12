@@ -48,9 +48,9 @@ Provider upload identities and parsed evidence have distinct localized labels be
 ## Export presentation and focus
 
 Decision: review, capture progress and the completed artifact form the primary task. Download or exact save retry
-stays beside completion and its warnings; every native omission remains visible. Labelled native disclosure holds
-the full manifest and all supplied section totals, indexed once per manifest. Restore destinations follow the task,
-explain their independent purposes and retain the existing owner-bound original-archive reuse. Creating or
+stays beside completion and its warnings. Readers see the row total and six localized omission summaries before
+downloading. Inspect manifest retains each original omission, record byte size and all section totals. Restore
+destinations follow the task and retain the existing owner-bound original-archive reuse. Creating or
 saving an archive never implies restoration. Export-to-restore links use router navigation so the completed
 original bytes remain in memory; the completed departure message explains that reuse separately from device save.
 

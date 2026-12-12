@@ -22,24 +22,9 @@ export function ArchiveRecoveryDestinations({ current }: { current?: ArchiveReco
   const exportAdmitted = useOperation('library_export.create');
   if (current === 'export') {
     const destinations = [
-      {
-        id: 'collections',
-        href: '/library/recover-collections',
-        label: m.library_export_restore_collections(),
-        description: m.library_export_restore_collections_help(),
-      },
-      {
-        id: 'entries',
-        href: '/library/recover-archive',
-        label: m.library_export_restore_entries(),
-        description: m.library_export_restore_entries_help(),
-      },
-      {
-        id: 'progress',
-        href: '/library/recover-progress',
-        label: m.library_export_restore_progress(),
-        description: m.library_export_restore_progress_help(),
-      },
+      { href: '/library/recover-collections', label: m.library_export_restore_collections() },
+      { href: '/library/recover-archive', label: m.library_export_restore_entries() },
+      { href: '/library/recover-progress', label: m.library_export_restore_progress() },
     ] as const;
     return (
       <section aria-labelledby={headingId} className="space-y-4 border-t pt-6">
@@ -47,31 +32,18 @@ export function ArchiveRecoveryDestinations({ current }: { current?: ArchiveReco
           {m.library_export_restore_heading()}
         </h2>
         <p className="text-sm text-muted-foreground">{m.library_export_restore_help()}</p>
-        <nav aria-label={m.library_archive_destinations()}>
-          <ul className="divide-y">
-            {destinations.map((item) => (
-              <li
-                key={item.href}
-                className="grid min-w-0 items-baseline gap-x-4 py-3 first:pt-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
-              >
-                <Link
-                  className={buttonVariants({
-                    variant: 'link',
-                    className: `${actionClass} -ml-3 justify-self-start text-start`,
-                  })}
-                  to={item.href}
-                  search={{}}
-                  preload={false}
-                  aria-describedby={`${headingId}-${item.id}`}
-                >
-                  {item.label}
-                </Link>
-                <p id={`${headingId}-${item.id}`} className="text-sm text-muted-foreground">
-                  {item.description}
-                </p>
-              </li>
-            ))}
-          </ul>
+        <nav aria-label={m.library_archive_destinations()} className="flex min-w-0 flex-wrap gap-x-3 gap-y-1">
+          {destinations.map((item) => (
+            <Link
+              key={item.href}
+              className={buttonVariants({ variant: 'link', className: actionClass })}
+              to={item.href}
+              search={{}}
+              preload={false}
+            >
+              {item.label}
+            </Link>
+          ))}
         </nav>
       </section>
     );

@@ -25,7 +25,6 @@ export function ExportCoverage({
           <p>{m.library_export_coverage()}</p>
           <p>{m.library_export_independent_facts()}</p>
           <p className="text-sm">{m.library_export_privacy()}</p>
-          <p className="text-sm text-muted-foreground">{m.library_export_version({ version: EXPORT_VERSION })}</p>
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <ExportAction type="button" disabled={busy || locked} onClick={onCapture}>
               {busy ? m.library_export_capturing() : m.library_export_capture()}
@@ -39,7 +38,6 @@ export function ExportCoverage({
         <section className="min-w-0 space-y-2 md:border-l md:pl-6">
           <h3 className="font-semibold">{m.library_export_omissions_heading()}</h3>
           <div className="max-w-prose space-y-2 text-sm text-muted-foreground">
-            <p>{m.library_export_full_false()}</p>
             <p>{m.library_export_excluded()}</p>
             <p>{m.library_export_no_finance()}</p>
             <p>{m.library_export_no_reimport()}</p>
@@ -56,7 +54,11 @@ export function ExportCoverage({
               <li key={section}>{exportSectionLabel(section)}</li>
             ))}
           </ul>
-          <p className="text-sm text-muted-foreground">{m.library_export_timestamps()}</p>
+          <div className="space-y-1 text-sm text-muted-foreground">
+            <p>{m.library_export_version({ version: EXPORT_VERSION })}</p>
+            <p>{m.library_export_full_false()}</p>
+            <p>{m.library_export_timestamps()}</p>
+          </div>
         </div>
       </details>
     </div>
