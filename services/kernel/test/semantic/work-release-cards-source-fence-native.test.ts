@@ -14,7 +14,11 @@ import {
 
 const fixturePromise = createReleasedDiscoveryFixture({ version: 1 });
 let fixture: ReleasedDiscoveryFixture;
-const dateValue = { time: '+2024-03-17T00:00:00Z', precision: 11 };
+const dateValue = {
+  time: '+2024-03-17T00:00:00Z',
+  precision: 11,
+  calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+};
 
 function body(response: HttpResponse, status = 200) {
   expect(response.status, JSON.stringify(response.body)).toBe(status);
