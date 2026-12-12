@@ -9,9 +9,9 @@ import {
   SubjectPage as SubjectPageContent,
   type SubjectActionsInput,
 } from '../src/features/pages/subject.tsx';
-import { withPageVisitHost } from './helpers/subject-render';
+import { withSubjectRoute } from './helpers/subject-render';
 
-const SubjectPage = withPageVisitHost(SubjectPageContent);
+const SubjectPage = withSubjectRoute(SubjectPageContent);
 
 const messages = {
   unknown: 'Unknown',

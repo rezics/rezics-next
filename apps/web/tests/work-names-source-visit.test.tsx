@@ -1,7 +1,9 @@
+import { m } from '../src/paraglide/messages.js';
+import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement as h } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import {
   createMemoryHistory,
   createRootRoute,
@@ -54,7 +56,7 @@ async function mounted(run: (host: HTMLDivElement, draw: (node: React.ReactNode)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['session'], { state: 'signed-in', subject: 'reader', csrfToken: 'original' });
   try {
-    await run(host, (node) => act(async () => root.render(h(QueryClientProvider, { client }, node))));
+    await run(host, (node) => act(async () => root.render(h(PageVisitQueryProvider, { client }, node))));
   } finally {
     await act(async () => root.unmount());
     client.clear();
@@ -139,7 +141,7 @@ test('Sources returns to a fresh names reading and rejects stale or missing loca
       await router.load();
     });
     await draw(h(RouterProvider, { router }));
-    expect(host.textContent).toContain('The names reading changed');
+    expect(host.textContent).toContain(m.work_names_return_changed({}, { locale: 'en' }));
     expect(host.textContent).not.toContain('Variant 39');
     expect(host.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('');
     expect(document.activeElement?.tagName).toBe('SUMMARY');
@@ -151,7 +153,7 @@ test('Sources returns to a fresh names reading and rejects stale or missing loca
       await router.load();
     });
     await draw(h(RouterProvider, { router }));
-    expect(host.textContent).toContain('The saved names view is unavailable');
+    expect(host.textContent).toContain(m.work_names_return_restart({}, { locale: 'en' }));
     expect(host.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('');
     expect(host.textContent).toContain('Current name');
     history.destroy();

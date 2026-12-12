@@ -1,3 +1,5 @@
+import { QueryClient } from '@tanstack/react-query';
+import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, mock, test } from 'bun:test';
 import { fromPlainText, documentText, serializeDocument } from '@rezics/document';
 import { createKernelClient } from '@rezics/client';
@@ -16,7 +18,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { readAuthoredField, type AuthoredRead } from '../src/features/catalogue/authored-field';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { AuthoredField } = await import('../src/features/catalogue/authored-field-view');
+const { AuthoredField: AuthoredFieldContent } = await import('../src/features/catalogue/authored-field-view');
+
+function AuthoredField(props: Parameters<typeof AuthoredFieldContent>[0]) {
+  return createElement(
+    PageVisitQueryProvider,
+    { client: new QueryClient() },
+    createElement(AuthoredFieldContent, props),
+  );
+}
 
 // Resolve the actual label association: React's stable IDs may include colons.
 async function associatedControl(html: string, name: string) {
@@ -366,8 +376,8 @@ test('a native stale rejection retains frozen draft and recovery while exact rea
       }),
     );
   expect(preview({ [initial.selected.id]: initial.body.document })).toContain('An aviator meets a young traveller');
-  expect(preview()).toContain('This value has no readable preview.');
-  expect(preview({ [initial.selected.id]: draft })).toContain('This value has no readable preview.');
+  expect(preview()).toContain(m.candidate_value_unavailable({}, { locale: 'en' }));
+  expect(preview({ [initial.selected.id]: draft })).toContain(m.candidate_value_unavailable({}, { locale: 'en' }));
   // A successful explicit review unlocks the same draft; a deliberate resubmission makes a new intent.
   state = authoredState(state, { type: 'read', read: refreshed, reviewDraft: true });
   expect(state.command).toBeNull();

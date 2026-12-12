@@ -16,6 +16,8 @@ const globals = Object.fromEntries(
 );
 Object.assign(globals, {
   window,
+  scrollTo: window.scrollTo.bind(window),
+  EventTarget: window.EventTarget,
   IS_REACT_ACT_ENVIRONMENT: true,
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),

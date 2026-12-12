@@ -275,8 +275,8 @@ test('authorized historical documents follow exact statement, identity, digest, 
   const render = (authorized: unknown = documents) =>
     renderToStaticMarkup(<OrganizationReader read={read} locale="en" documents={authorized} />);
   const { SubjectPage: SubjectPageContent } = await import('../src/features/pages/subject');
-  const { withPageVisitHost } = await import('./helpers/subject-render');
-  const SubjectPage = withPageVisitHost(SubjectPageContent);
+  const { withSubjectRoute } = await import('./helpers/subject-render');
+  const SubjectPage = withSubjectRoute(SubjectPageContent);
   const { subjectPageMessages } = await import('../src/features/pages/route-support');
   const { planReads, platformRegistry } = await import('@rezics/composition');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');

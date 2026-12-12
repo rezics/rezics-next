@@ -1,8 +1,10 @@
+import { m } from '../src/paraglide/messages.js';
+import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import type { Subject } from '../src/subject/types';
 import { peopleNames, filterPeopleNames, peopleNamesAdvice } from '../src/features/catalogue/people-names/model';
 import { PeopleNamesEntry, type PeopleNamesReading } from '../src/features/catalogue/people-names/entry';
@@ -13,6 +15,7 @@ import { contextHref } from '../src/features/pages/context-navigation';
 import type { TermsPageAuthority } from '../src/features/catalogue/subject-terms';
 import { locales } from '../src/paraglide/runtime';
 import { defaultReader } from '../src/subject/reader';
+import { PageVisitBinding } from '../src/subject/page-visit-binding';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { PersonReader } = await import('../src/features/catalogue/person-reader/reader');
@@ -112,7 +115,9 @@ test('actual Person and Character callers retain independent identities and boun
         [PersonReader, person.read, person.release],
         [CharacterReader, character.character, character.release],
       ] as const) {
-        const html = renderToStaticMarkup(h(Component, { public: read, release, locale }));
+        const html = renderToStaticMarkup(
+          h(PageVisitBinding, { children: h(Component, { public: read, release, locale }) }),
+        );
         expect(html).toContain('id="supplied-names"');
         expect(html).toContain('lang="ja"');
         expect(html).toContain('dir="auto"');
@@ -138,7 +143,14 @@ test('actual Person and Character callers retain independent identities and boun
   const oversized = structuredClone(person.read);
   oversized.subject.aliases = { ja: ['名'.repeat(WORK_NAMES_BYTES)] };
   const html = renderToStaticMarkup(
-    h(PersonReader, { public: oversized, release: person.release, documents: person.documents, locale: 'en' }),
+    h(PageVisitBinding, {
+      children: h(PersonReader, {
+        public: oversized,
+        release: person.release,
+        documents: person.documents,
+        locale: 'en',
+      }),
+    }),
   );
   expect(html).toContain('too large');
   expect(html).toContain('Mira directs independent films.');
@@ -190,7 +202,7 @@ test('mounted signed-out search, overflow, exact copying, advice retry and A-B-A
     act(async () =>
       root.render(
         h(
-          QueryClientProvider,
+          PageVisitQueryProvider,
           { client },
           h('main', {}, h('h1', {}, 'The original profile'), h(PeopleNamesEntry, { reading, adviceLoader })),
         ),
@@ -257,22 +269,22 @@ test('mounted signed-out search, overflow, exact copying, advice retry and A-B-A
     await act(async () =>
       client.setQueryData(['session'], { state: 'signed-in', subject: 'viewer', csrfToken: 'one' }),
     );
-    expect(host.textContent).toContain('retired');
+    expect(host.textContent).toContain(m.people_names_retired({}, { locale: 'en' }));
     const B = { ...A, public: structuredClone(A.public) };
     await draw(B);
     expect(reads).toBe(1);
-    expect(host.textContent).toContain('advice is unavailable');
+    expect(host.textContent).toContain(m.people_names_advice_unavailable({}, { locale: 'en' }));
     expect(host.textContent).toContain('名・en');
     reply = async () => denied;
     await click(button('Retry Terms advice'));
     expect(reads).toBe(2);
-    expect(host.textContent).toContain('does not allow');
+    expect(host.textContent).toContain(m.people_names_advice_denied({}, { locale: 'en' }));
     reply = async () => allowed;
     await draw(A);
-    expect(host.textContent).toContain('retired');
+    expect(host.textContent).toContain(m.people_names_retired({}, { locale: 'en' }));
     const C = { ...A, public: structuredClone(A.public) };
     await draw(C);
-    expect(host.textContent).toContain('allows proposing');
+    expect(host.textContent).toContain(m.people_names_advice_allowed({}, { locale: 'en' }));
     let finishCopy!: () => void;
     write = () =>
       new Promise<void>((resolve) => {
@@ -293,11 +305,11 @@ test('mounted signed-out search, overflow, exact copying, advice retry and A-B-A
     for (const reader of [defaultReader, { ...defaultReader }]) {
       await draw({ ...pending, reader });
       expect(host.querySelector('input')).toBe(pendingInput);
-      expect(host.textContent).toContain('Checking current Terms advice');
+      expect(host.textContent).toContain(m.people_names_advice_pending({}, { locale: 'en' }));
       expect(reads).toBe(pendingReads);
     }
     await act(async () => finishAdvice(allowed));
-    expect(host.textContent).toContain('allows proposing');
+    expect(host.textContent).toContain(m.people_names_advice_allowed({}, { locale: 'en' }));
     expect(reads).toBe(pendingReads);
     await draw({ ...A, public: structuredClone(A.public) });
     const oldAdvice = finishAdvice;
@@ -308,7 +320,7 @@ test('mounted signed-out search, overflow, exact copying, advice retry and A-B-A
       oldAdvice(allowed);
     });
     expect(retiredCopy.isConnected).toBe(false);
-    expect(host.textContent).toContain('does not allow');
+    expect(host.textContent).toContain(m.people_names_advice_denied({}, { locale: 'en' }));
     expect(host.textContent).not.toContain('Copied');
     expect(document.activeElement?.tagName).toBe('SUMMARY');
   } finally {
