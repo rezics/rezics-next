@@ -1,6 +1,5 @@
 import { selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import type { ReactNode } from 'react';
 import type {
   GuideAddress,
@@ -14,8 +13,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 
 // UNRUN: mounted composition and request-bound witnesses. Browser stories own native keyboard and geometry proof.
 async function mounted(run: (mountedSurface: Awaited<ReturnType<typeof surface>>) => Promise<void>) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://guide.test/en/catalogue/definitions' });
   const names = [
     'window',
@@ -36,7 +34,7 @@ async function mounted(run: (mountedSurface: Awaited<ReturnType<typeof surface>>
     'MutationObserver',
     'getComputedStyle',
     'IS_REACT_ACT_ENVIRONMENT',
-  ];
+  ] as const;
   const saved = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   for (const name of names) {
     Object.defineProperty(globalThis, name, {
@@ -263,6 +261,7 @@ test('paged prefix browsing, exact lookup and selected Type ignore late results 
       );
       await render(component);
       expect(host.textContent).toContain(m.guide_no_exact_match());
+      expect(document.activeElement).toBe(host.querySelector('[data-guide-selection]'));
       await changeText(exact, 'schema:Book');
       await act(async () =>
         [...host.querySelectorAll('button')].find((button) => button.textContent === m.guide_lookup())!.click(),
@@ -289,7 +288,7 @@ test('paged prefix browsing, exact lookup and selected Type ignore late results 
 });
 
 test('pinned field rows retain native list order, exact links, missing meaning and language fallback in the shared frame', async () => {
-  await mounted(async ({ host, render, DefinitionGuideContent, definitionGuideFixture, m, languageName }) => {
+  await mounted(async ({ host, render, changeText, DefinitionGuideContent, definitionGuideFixture, m, languageName }) => {
     const fixture = definitionGuideFixture('pinned');
     const read = await fixture.transport.read();
     if (!read.ok || read.pin !== 'pinned') throw new Error('Expected pinned definitions');
@@ -336,6 +335,31 @@ test('pinned field rows retain native list order, exact links, missing meaning a
     expect(rows[order.indexOf('schema:wordCount')]!.querySelector('[lang="en"]')!.textContent).toBe(m.guide_missing());
     expect(host.querySelector('h3')!.textContent).toBe(m.guide_fields());
     expect(host.querySelector('h4')).toBeNull();
+    const filter = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+    filter.focus();
+    await changeText(filter, 'auteur de cette œuvre');
+    expect(host.querySelectorAll('ul a')).toHaveLength(1);
+    expect(host.querySelector('ul a')).toBe(author);
+    expect(document.activeElement).toBe(filter);
+    await changeText(filter, 'SCHEMA:WORDCOUNT');
+    expect(host.querySelector('ul a code')?.textContent).toBe('schema:wordCount');
+    await changeText(filter, 'no such released field');
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(m.rwguilder_no_match());
+    expect(host.querySelector('ul')).toBeNull();
+    expect(host.querySelector('footer a')?.getAttribute('href')).toBe(back);
+    await changeText(filter, '');
+    expect(host.querySelectorAll('ul li')).toHaveLength(order.length);
+    await render(
+      <DefinitionGuideContent
+        address={{ type: 'schema:Book', release: fixture.address.release, returnTo: 'https://other.test/edit' }}
+        locale="en"
+        read={{ ...read, release }}
+        retry={() => {}}
+      />,
+    );
+    expect(host.querySelector('footer')).toBeNull();
+    expect(host.querySelector('a')?.textContent).toBe(m.catalogue_create_title());
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('/en/catalogue/new');
     expect(fixture.calls).toHaveLength(1);
   });
 });
@@ -628,6 +652,9 @@ test('a delayed active Type result stays quiet after its query and focus intent 
         type.focus();
         keyboardClick(type);
       });
+      const panel = host.querySelector('[data-guide-selection]')!;
+      expect(document.activeElement).toBe(panel);
+      expect(panel.getAttribute('aria-busy')).toBe('true');
       const prefix = host.querySelector<HTMLInputElement>('input')!;
       prefix.focus();
       type.focus();
