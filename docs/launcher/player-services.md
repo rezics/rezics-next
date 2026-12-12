@@ -9,7 +9,7 @@ Keep [curated native installation](distribution.md) and its exact review intact.
 ## Installed games
 
 Import an already unpacked portable game in Launcher. Normal play keeps the existing game and network
-behavior. For a compatible local game, the player can instead review and start one protected run. Show
+behavior. For a compatible local game, the player can instead review and start [one protected run](protected-play.md). Show
 the executable, exposed game directory, dedicated writable saves, network choice and restrictions
 before starting. Confirm the same proposal again in the host. No password, cloud credential, Launcher
 profile, unrelated save or host environment belongs in the guest. Never retry an unavailable protected

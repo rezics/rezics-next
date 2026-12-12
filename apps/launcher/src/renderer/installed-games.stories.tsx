@@ -64,3 +64,11 @@ export const RecoverOverlay: Story = {
     await expect(canvas.getByRole('region', { name: 'Active game' })).toHaveTextContent('Harbor Pilot');
   },
 };
+
+export const ProtectedPlay: Story = {
+  beforeEach: withDesktop('returning'),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /^Apricot Orchard Local game/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Protected play' }));
+  },
+};

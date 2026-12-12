@@ -60,6 +60,12 @@ characters in total. Blank entries and control characters are invalid. **Clear a
 the entire list on save. Arguments are stored in the local profile and visible to the game. Keep
 secrets out of this field.
 
+## Protected play
+
+Choose [Protected play](protected-play.md) beside **Play** to review a single sandboxed run of a
+compatible portable game. Keep network access off unless the game needs it and you trust it with
+access to the host network, including the LAN. This choice leaves the ordinary tracking settings intact.
+
 ## When another program starts the game
 
 Choose **Game session tracking** beside **Play** for an imported local game or visual novel. This choice

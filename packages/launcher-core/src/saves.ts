@@ -45,7 +45,7 @@ import { isPortableSaveName, minecraftWorldSaveRoot, newestMinecraftWorldVersion
 import { checkLocalDirectory, fileInfo, isMissing, pathnameId, readJson, writeJson } from './storage.ts';
 
 export type SaveRoot = { id: string; path: string };
-type AutomaticBackupRecord = { message: string | null; snapshotId?: string };
+type AutomaticBackupRecord = { message: string | null; snapshotId?: string; protectedDestination?: string };
 const noSaveFolderMessage = 'No save folder is available for this instance.';
 
 export class NoSaveFolderError extends Error {
@@ -236,10 +236,17 @@ export class Saves {
     const info = await fileInfo(this.automaticRecordPath);
     if (!info) return undefined;
     if (!info.isFile() || info.size > 4096) throw new Error('The automatic backup status is unavailable.');
-    const record = await readJson<{ message?: unknown; snapshotId?: unknown }>(this.automaticRecordPath);
+    const record = await readJson<Partial<Record<keyof AutomaticBackupRecord, unknown>>>(this.automaticRecordPath);
     if (!record) return undefined;
-    const snapshotId = record.snapshotId;
+    const { snapshotId, protectedDestination } = record;
+    if (
+      protectedDestination !== undefined &&
+      (typeof protectedDestination !== 'string' || !/^[a-f0-9]{64}$/u.test(protectedDestination))
+    ) {
+      throw new Error('The protected backup destination could not be verified.');
+    }
     return {
+      ...(protectedDestination && { protectedDestination }),
       message: typeof record.message === 'string' ? record.message : null,
       ...(typeof snapshotId === 'string' && /^snapshot-[a-f0-9-]{36}$/u.test(snapshotId) && { snapshotId }),
     };
@@ -250,9 +257,13 @@ export class Saves {
     return message === noSaveFolderMessage ? null : message;
   }
 
-  async recordFailure(message: string) {
+  async protectedDestination() {
+    return (await this.automaticRecord())?.protectedDestination;
+  }
+
+  async recordFailure(message: string, protectedDestination?: string) {
     const previous = await this.automaticRecord().catch(() => undefined);
-    await writeJson(this.automaticRecordPath, { ...previous, message });
+    await writeJson(this.automaticRecordPath, { ...previous, message, protectedDestination });
   }
 
   private async matchesAutomaticSnapshot(record: SnapshotRecord, roots: SaveRoot[], context: Snapshot['minecraft']) {

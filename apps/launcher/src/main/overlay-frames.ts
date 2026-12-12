@@ -7,7 +7,7 @@ export function encodeOverlaySession(session: Session, limit: number): string | 
     title: panel.title.toWellFormed(),
     text: panel.text.toWellFormed(),
   }));
-  if (!session.pid) return;
+  if (!session.pid || session.protection) return;
   const { lifetime, ...identity } = session;
   const contents = {
     ...identity,
