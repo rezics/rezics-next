@@ -14,6 +14,7 @@ import {
   bookRealm,
   editionSpecs,
 } from '../../../kernel/fixtures/book-showcase';
+import { atlasSimilarBooks } from '../../../kernel/fixtures/book-overview-atlas';
 import { bookDiscussionTitles, bookReviewTitles, staleComparisonEdition } from '../../../kernel/fake/book-showcase';
 import { bookRatingText } from '../../../features/pages/book-rating-stars';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
@@ -267,7 +268,7 @@ export const SectionRetry: Story = {
   },
 };
 export const TabNavigationInteraction: Story = {
-  name: 'Interaction · switch panels in place and open Details',
+  name: 'Interaction · switch panels in place and open Editions',
   render: () => <BookStory />,
   tags: ['!dev', 'interaction'],
   play: async (context) => {
@@ -276,15 +277,24 @@ export const TabNavigationInteraction: Story = {
     const lead = context.canvasElement.querySelector('[data-book-lead]')!;
     const bar = tabs(context.canvasElement);
     await expect(lead.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    for (const view of ['contents', 'reviews', 'overview'] as const) {
+    await expect(bar.querySelector('[data-view="details"]')).toBeNull();
+    await expect(bar.querySelectorAll('[role="tab"] [data-slot="count"]')).toHaveLength(0);
+    for (const view of ['contents', 'reviews', 'relations', 'overview'] as const) {
       await visit(context, view);
+      if (view === 'relations') {
+        await waitFor(() =>
+          expect(
+            context.canvasElement.querySelector('[data-slot="relation-stream"][data-node="out-related"]'),
+          ).toHaveTextContent(atlasSimilarBooks[0]!.title),
+        );
+      }
       await expect(context.canvasElement.querySelector('[data-book-lead]')).toBe(lead);
       await expect(bar.querySelector(`[data-view="${view}"]`)).toHaveAttribute('aria-selected', 'true');
       await expect(window.location.href).toBe(frameUrl);
     }
-    await visit(context, 'details');
+    await visit(context, 'editions');
     await visit(context, 'overview');
-    await historyTo(context, 'back', 'details');
+    await historyTo(context, 'back', 'editions');
     await historyTo(context, 'forward', 'overview');
     await expect(window.location.href).toBe(frameUrl);
   },

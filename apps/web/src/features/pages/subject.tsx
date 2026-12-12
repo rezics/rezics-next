@@ -138,7 +138,7 @@ import { isMangaReaderType, mangaReaderWindowScope } from '../catalogue/manga-re
 import { mangaReaderAddress } from '../catalogue/manga-reader/navigation';
 import type { WorkFranchiseReadingProps, WorkFranchiseSelection } from './showcase-work';
 import { WorkFranchiseOverview } from './showcase-work/overview';
-import { LiteraryOverviewDestinations, LiteraryOverviewGaps } from '../catalogue/page-render-binding';
+import { LiteraryOverviewFocus, LiteraryOverviewGaps } from '../catalogue/page-render-binding';
 import { editionTranslatorScope } from '../catalogue/credit-inspection/edition-translator';
 import { literaryWindows } from '../catalogue/page-data-binding';
 import {
@@ -1245,6 +1245,14 @@ export function SubjectPage({
   const selectedDocument = selectedStreamDocument(page.document, page.streams);
   const renderedDocument = useMemo(() => {
     if (readingOverview) return readingOverviewDocument(selectedDocument, readingDomain);
+    // The inline book tab shows every populated group, preserving sparse, continued and failed reads.
+    if (view === 'relations' && detailIdentity && !page.streams?.selected) {
+      const empty = profileRelationWindows(page, { includeAliases: true }).filter(
+        ({ status, complete, rows, caughtUp, cursor }) =>
+          status === 200 && complete && !rows.length && caughtUp !== false && !cursor,
+      );
+      if (empty.length) return literaryDetailDocument(selectedDocument, new Set(empty.map(({ node }) => node)));
+    }
     if (literarySubject && (view === 'contents' || view === 'editions') && literaryDefinitions) {
       const owned = literaryWindows(profileRelationWindows(page, { includeAliases: true }), literaryDefinitions);
       return literaryDetailDocument(selectedDocument, new Set(owned.map(({ node }) => node)));
@@ -1257,6 +1265,7 @@ export function SubjectPage({
   }, [
     readingOverview,
     readingDomain,
+    detailIdentity,
     selectedDocument,
     literarySubject,
     literaryDefinitions,
@@ -1382,7 +1391,8 @@ export function SubjectPage({
       {...viewNavigation}
       local={bookTop}
       contentsTab={contentsTab}
-      active={view}
+      shelfType={bookOverview && literaryDefinitions ? literarySubject?.type : undefined}
+      active={bookTop ? (selected === 'chapters' ? 'contents' : selected) : view}
       account={!!page.account}
       book={!!literarySubject || !!mangaSubject || read?.subject.type === 'schema:Book'}
       {...(workLanguages.length > 1 && defaultWorkLanguage
@@ -1404,17 +1414,13 @@ export function SubjectPage({
     () => (bookTop ? bookOverviewParts(selectedDocument, bookEdition) : undefined),
     [bookTop, bookEdition, selectedDocument],
   );
-  const literaryDestinations = literarySubject && (
-    <LiteraryOverviewDestinations
-      anchor
+  const literaryFocus = bookOverview && literarySubject && selected === 'overview' && (
+    <LiteraryOverviewFocus
       source={page}
-      shelfType={literaryDefinitions ? literarySubject.type : undefined}
       subject={literarySubject.id}
       label={subjectPageTitle(page, locale)}
       locale={locale}
       context={page.context}
-      realm={realm}
-      views={(tabs ?? []).filter(({ view }) => view !== 'contents')}
     />
   );
   const bookLead = bookParts
@@ -1439,7 +1445,7 @@ export function SubjectPage({
               components={pageComponents(framed)}
               root={CompositionRoot}
             />
-            <BookDetailsDisclosure locale={locale} href={viewHref('details')}>
+            <BookDetailsDisclosure locale={locale}>
               {bookParts.editions.content.length > 0 && (
                 <CompositionRender
                   document={bookParts.editions}
@@ -1449,7 +1455,7 @@ export function SubjectPage({
                 />
               )}
             </BookDetailsDisclosure>
-            {literaryDestinations}
+            {literaryFocus}
             {read && <BookReadingStatus subjectId={read.subject.id} locale={locale} />}
           </>
         ),
@@ -1725,7 +1731,7 @@ export function SubjectPage({
                 readingView={view}
                 software={software}
                 softwareAfterAbout={software ? softwareOverviewFacts : undefined}
-                detailsHref={viewHref('details')}
+                detailsHref={bookOverview ? undefined : viewHref('details')}
                 gameLead={
                   gameDescription && gameLeadText && gameLeadText.length <= 320
                     ? { ...gameDescription, text: gameLeadText }
@@ -1764,7 +1770,13 @@ export function SubjectPage({
                 {...(operator ? { operator } : {})}
                 {...(base ? { base } : {})}
                 document={page.document}
-                streamDocument={page.streams?.selected ? selectedDocument : undefined}
+                streamDocument={
+                  view === 'relations' && detailIdentity
+                    ? renderedDocument
+                    : page.streams?.selected
+                      ? selectedDocument
+                      : undefined
+                }
                 reads={page.reads}
                 context={page.context}
                 {...(realm !== undefined ? { realm } : {})}
@@ -1843,7 +1855,7 @@ export function SubjectPage({
                         subjectLabel={subjectPageTitle(page, locale)}
                         {...(verification ? { verification } : {})}
                         {...(link ? { link } : {})}
-                        {...(relations ? { relations } : {})}
+                        {...(relations || panel.relations ? { relations: { ...relations, ...panel.relations } } : {})}
                         renderJsonLd={false}
                       />
                     )}
@@ -1894,6 +1906,7 @@ export function SubjectPage({
                     )}
                     {view === 'contents' && bookRead && (literarySubject || mangaSubject) ? (
                       <BookContentsFormats
+                        page={page}
                         key={JSON.stringify([
                           bookRead.subject.id,
                           page.context?.id,
@@ -2192,7 +2205,7 @@ export function SubjectPage({
                                 !gameOverview && readingLead
                               )}
                               {screenOverview ?? (gameOverview ? null : readingCommunity)}
-                              {!bookParts && literaryDestinations}
+                              {!bookParts && literaryFocus}
                             </BookOverviewSections>
                           ) : (
                             <SoftwareSummaryContext.Provider
@@ -2201,6 +2214,9 @@ export function SubjectPage({
                               }
                             >
                               {!software && !softwareSummary && softwareOverviewFacts}
+                              {view === 'relations' && detailIdentity && !composition.remaining.content.length && (
+                                <p role="status">{m.subject_relation_empty_page({}, { locale: locale as never })}</p>
+                              )}
                               <CompositionRender
                                 document={softwareDocument ?? composition.remaining}
                                 definitions={pageDefinitions}

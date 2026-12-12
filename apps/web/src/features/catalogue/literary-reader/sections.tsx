@@ -1,14 +1,18 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../paraglide/messages.js';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { SelectedContext } from '@rezics/composition';
+import type { Reader } from '../../../subject/reader';
+import { useNativeContents } from '../../../books/reader/native-contents';
 import type { Related } from '../../../subject/types';
 import { CandidateValue } from '../../pages/scalar-value';
 import { ExactEditionLink } from '../../pages/cover-list';
 import { pageText, type Snak, type PageLink } from '../../pages/shared';
 import { LanguageTag } from '../../pages/values';
 import {
+  literaryGrain,
   literaryVolumeGaps,
+  literaryWindow,
   type LiteraryAssertion,
   type LiteraryDefinitions,
   type LiteraryState,
@@ -20,7 +24,6 @@ import { LiteraryAssertionInspection } from '../literary-visit/inspection';
 import { literaryFocusId } from '../literary-visit/navigation';
 import { literaryStyle } from './style';
 import { VolumeContents } from '../../../books/reader/volume-contents';
-import { literaryGrain } from './model';
 
 const action = literaryStyle.link;
 
@@ -139,6 +142,9 @@ export function LiteraryAssertionView({
 export function LiteraryNativeWindow({
   comparison,
   window,
+  rootId,
+  reader,
+  currentFocus,
   definitions,
   locale,
   returnToFor,
@@ -155,9 +161,12 @@ export function LiteraryNativeWindow({
 }: {
   comparison?: ReactNode;
   window: LiteraryWindow;
+  rootId: string;
+  reader: Reader;
+  currentFocus?: string | undefined;
   definitions: LiteraryDefinitions;
   locale: string;
-  returnToFor: (focus: string) => string;
+  returnToFor: (focus: string, cursor?: string) => string;
   realm?: string | undefined;
   context?: SelectedContext | null | undefined;
   rootLabel: string;
@@ -173,9 +182,22 @@ export function LiteraryNativeWindow({
   const property = definitions.properties[native.property];
   const title = pageText(native.direction === 'inverse' ? property?.relation?.inverseLabels : property?.labels, locale);
   const o = { locale: locale as never };
-  const [openVolume, setOpenVolume] = useState<string>();
   const volumes = showVolumeGaps && native.property === 'wdt:P179' && native.direction === 'inverse';
-  const volumeGaps = showVolumeGaps ? literaryVolumeGaps(window, continued) : undefined;
+  const rowsFor = (page: LiteraryWindow, continuation: boolean) => {
+    const gaps = volumes ? literaryVolumeGaps(page, continuation) : undefined;
+    return page.rows.map((row) => ({ ...row, gap: gaps?.get(row.key) }));
+  };
+  const canRead = state === 'ready' || state === 'preparing' || state === 'sparse' || state === 'withheld';
+  const { rows, footer, inline, listId } = useNativeContents({
+    native: compact && canRead && native.status === 200 ? native : undefined,
+    rows: rowsFor(window, continued),
+    locale,
+    revealIndex: window.rows.findIndex((row) => currentFocus === `${native.node}:${row.statement.id}`),
+    project(next) {
+      const page = literaryWindow(next, rootId, locale, reader);
+      return page.state === 'unavailable' ? undefined : rowsFor(page, true);
+    },
+  });
   const Link: PageLink = ({ href, ...props }) => <ExactEditionLink href={href} {...props} />;
   return (
     <section
@@ -184,39 +206,41 @@ export function LiteraryNativeWindow({
       data-direction={native.direction}
       className="min-w-0 space-y-4"
     >
-      <h3 lang={title.lang} className="font-medium [overflow-wrap:anywhere]">
+      <h3 lang={title.lang} className={compact ? 'sr-only' : 'font-medium [overflow-wrap:anywhere]'}>
         {title.text || m.subject_relations({}, o)}
       </h3>
       {comparison}
-      {(state !== 'ready' || continued || native.next) && (
+      {((state !== 'ready' && (!rows.length || state === 'preparing')) || (!inline && (continued || native.next))) && (
         <div className="min-w-0 space-y-1 border-l border-border pl-3">
           {state !== 'ready' && <LiteraryStatus state={state} locale={locale} />}
-          {continued && (
+          {!inline && continued && (
             <p role="status" className="text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere]">
               {m.literary_grain_stream_continued({}, o)}
             </p>
           )}
-          {native.next && (
+          {!inline && native.next && (
             <p role="status" className="text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere]">
               {m.literary_grain_stream_truncated({}, o)}
             </p>
           )}
         </div>
       )}
-      {(state === 'ready' || state === 'preparing') && window.rows.length > 0 && (
-        <ul className="min-w-0 divide-y divide-border">
-          {window.rows.map((row) => {
+      {rows.length > 0 && (
+        <ul id={listId} className="min-w-0 divide-y divide-border">
+          {rows.map(({ row, cursor }) => {
             const type = pageText(definitions.types[row.type]?.labels, locale);
             const rowFocus = `${native.node}:${row.statement.id}`;
-            const rowReturn = returnToFor(rowFocus);
+            const rowReturn = returnToFor(rowFocus, cursor);
+            const href = literaryDestination(row.id, row.label.text, locale, rowReturn, realm, context);
+            const label = row.label.text || m.subject_value_unlabelled({}, o);
             const RowLink: PageLink = ({ href, ...props }) => (
               <Link href={withSubjectVisitReturn(href, rowReturn, locale)} {...props} />
             );
             const holder = native.direction === 'inverse' ? row.label.text : rootLabel;
             const candidate = native.direction === 'inverse' ? rootLabel : row.label.text;
-            const gap = volumeGaps?.get(row.key);
-            const volume = volumes && literaryGrain(row.type, definitions) === 'work';
-            const evidence = (
+            const gap = row.gap;
+            const volume = compact && volumes && literaryGrain(row.type, definitions) === 'work';
+            const evidence = !compact && (
               <>
                 {(type.text || row.label.lang) && (
                   <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -251,75 +275,72 @@ export function LiteraryNativeWindow({
                   data-statement-id={row.statement.id}
                   className={compact ? 'min-w-0 space-y-1 py-2' : 'min-w-0 space-y-3 py-4 sm:py-5'}
                 >
-                  <a
-                    id={literaryFocusId(rowFocus)}
-                    href={literaryDestination(row.id, row.label.text, locale, rowReturn, realm, context)}
-                    lang={row.label.lang}
-                    className={volume ? `${action} font-work-title text-xl font-semibold` : action}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {row.label.text || m.subject_value_unlabelled({}, o)}
-                  </a>
-                  {volume && (
+                  {volume ? (
                     <VolumeContents
                       subjectId={row.id}
+                      type={row.type}
+                      title={label}
+                      lang={row.label.lang}
+                      href={href}
+                      cover={row.cover}
+                      suitability={reader.suitability}
+                      focusId={literaryFocusId(rowFocus)}
+                      newTab
                       locale={locale}
                       workReturn={rowReturn}
-                      open={openVolume === row.key}
-                      onOpenChange={(open) =>
-                        setOpenVolume((current) => (open ? row.key : current === row.key ? undefined : current))
-                      }
                     />
-                  )}
-                  {compact || volume ? (
-                    <details className="text-sm">
-                      <NativeDisclosureSummary className="w-fit cursor-pointer py-0.5 text-xs text-muted-foreground hover:text-foreground">
-                        {m.subject_details({}, o)}
-                      </NativeDisclosureSummary>
-                      <div className="space-y-2 py-2">{evidence}</div>
-                    </details>
                   ) : (
-                    evidence
+                    <a
+                      id={literaryFocusId(rowFocus)}
+                      href={href}
+                      lang={row.label.lang}
+                      className={action}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {label}
+                    </a>
                   )}
+                  {evidence}
                 </li>
               </Fragment>
             );
           })}
         </ul>
       )}
+      {footer}
       {state === 'ready' && window.withheld && (
         <div className="border-l border-border pl-3">
           <LiteraryStatus state="withheld" locale={locale} />
         </div>
       )}
-      <nav
-        aria-label={title.text || m.subject_relations({}, o)}
-        className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-border pt-3"
-      >
-        {previousHref && (
-          <a href={previousHref} className={action}>
-            {m.literary_visit_previous({}, o)}
-          </a>
-        )}
-        {retryHref && state === 'unavailable' && (
-          <a href={retryHref} className={action}>
-            {m.subject_section_retry({}, o)}
-          </a>
-        )}
-        {nextHref &&
-          native.status === 200 &&
-          (state === 'ready' || state === 'sparse' || state === 'withheld' || state === 'preparing') && (
+      {!inline && (!compact || state === 'unavailable' || continued || native.next) && (
+        <nav
+          aria-label={title.text || m.subject_relations({}, o)}
+          className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-border pt-3"
+        >
+          {previousHref && (
+            <a href={previousHref} className={action}>
+              {m.literary_visit_previous({}, o)}
+            </a>
+          )}
+          {retryHref && state === 'unavailable' && (
+            <a href={retryHref} className={action}>
+              {m.subject_section_retry({}, o)}
+            </a>
+          )}
+          {nextHref && native.status === 200 && canRead && (
             <a href={nextHref} className={action}>
               {m.subject_section_more({ label: title.text }, o)}
             </a>
           )}
-        {restartHref && state !== 'empty' && (
-          <a href={restartHref} className={action}>
-            {m.subject_relation_restart({}, o)}
-          </a>
-        )}
-      </nav>
+          {restartHref && state !== 'empty' && (
+            <a href={restartHref} className={action}>
+              {m.subject_relation_restart({}, o)}
+            </a>
+          )}
+        </nav>
+      )}
     </section>
   );
 }

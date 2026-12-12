@@ -1,3 +1,5 @@
+import type { CoverSummary } from '@rezics/ui/cover';
+import { nativeSummary } from '../../pages/type-list-page-admission';
 import type { RelationDefinition } from '../../../subject/relations';
 import { WORK_PARTS_PAGE_CAP } from '../work-parts';
 import { listView, type ProfileRelationWindow } from '../../pages/views';
@@ -40,6 +42,7 @@ export type MangaReaderRow = {
   statementId: string;
   notes: string[];
   key: string;
+  cover?: CoverSummary;
   node: string;
   holder?: { id: string; label: string; language?: string };
   occurrence?: MangaOccurrence;
@@ -234,15 +237,15 @@ export function mangaReaderRows(
           ([id, summary]) => isRecord(summary) && summary.id === id,
         ),
       ) as MangaRelated;
+      const type = typeof row.type === 'string' ? row.type : summary?.type;
       result.push({
         id,
         label,
         ...(labelLanguage ? { labelLanguage } : {}),
-        ...(typeof row.type === 'string'
-          ? { type: row.type }
-          : typeof summary?.type === 'string'
-            ? { type: summary.type }
-            : {}),
+        ...(typeof type === 'string' ? { type } : {}),
+        ...(typeof type === 'string' && nativeSummary(summary, id, type) && summary.cover
+          ? { cover: summary.cover }
+          : {}),
         property: window.property,
         direction: window.direction,
         group,

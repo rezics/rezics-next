@@ -1,8 +1,7 @@
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { QueryClientContext } from '@tanstack/react-query';
-import { ArrowLeft, ChevronRight } from 'lucide-react';
-import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
@@ -11,79 +10,89 @@ import { bookWorkReturn } from './address';
 import { BookPublicationsList } from './book-publications-list';
 import { withBookCatalogueReturn } from './catalogue-navigation';
 import { ChapterContentsList, ChapterContentsRow } from './chapter-contents-list';
-import { ContentsPagination } from './contents-pagination';
-import type { HostedPage, HostedRead } from './native-api';
+import { ContentsDisclosure, contentsPreviewSize } from './contents-disclosure';
+import type { HostedFailure, HostedOccurrence, HostedRead } from './native-api';
 import {
+  appendSubjectContents,
   hostedSubjectChapterHref,
   type HostedSubjectCatalogue,
   type HostedSubjectContentsSource,
+  type SubjectContentsItem,
+  type SubjectContentsRows,
 } from './subject-contents-model';
 import { readHostedSubjectCatalogues, readHostedSubjectChildren } from './subject-contents-read';
 
 export type { HostedSubjectContentsSource } from './subject-contents-model';
 
 const depthLimit = 16;
-const previousLimit = 8;
-type WindowResult<T> = HostedRead<T> | { state: 'loading' };
-type Position = { cursor: string | null; previous: (string | null)[] };
-type Part = { occurrenceId: string; title: string; origin: Position };
+type ContentsPage<T> = { items: readonly T[]; nextCursor: string | null };
+type ReadContents<T extends SubjectContentsItem> = (
+  cursor: string | null,
+  signal: AbortSignal,
+) => Promise<HostedRead<ContentsPage<T>>>;
+type ContentsState<T extends SubjectContentsItem> = {
+  read: ReadContents<T>;
+  phase: HostedFailure['state'] | 'loading' | 'ready';
+  data: SubjectContentsRows<T> | null;
+  visible: number;
+};
 
-function useContentsWindow<T>(read: (cursor: string | null, signal: AbortSignal) => Promise<HostedRead<T>>) {
-  const [position, setPosition] = useState<Position>({ cursor: null, previous: [] });
-  const [attempt, retry] = useState(0);
-  const request = useMemo(() => ({ read, position, attempt }), [read, position, attempt]);
-  const [response, setResponse] = useState<{ request: typeof request; value: HostedRead<T> }>();
-  const region = useRef<HTMLDivElement>(null);
+function useContentsRows<T extends SubjectContentsItem>(read: ReadContents<T>) {
+  const initial = useMemo<ContentsState<T>>(() => ({ read, phase: 'loading', data: null, visible: 0 }), [read]);
+  const [stored, setStored] = useState(initial);
+  const current = stored.read === read ? stored : initial;
+  const { phase, data, visible } = current;
+  const pending = phase === 'loading';
+  useLoadingFeedback(pending && !!data);
   useEffect(() => {
+    if (!pending) return;
     const controller = new AbortController();
-    const accept = (value: HostedRead<T>) => {
-      if (!controller.signal.aborted) setResponse({ request, value });
+    const accept = (result: HostedRead<ContentsPage<T>>) => {
+      if (controller.signal.aborted) return;
+      if (result.state !== 'ready') {
+        // Temporary failures can retry the same continuation. Retire rows on a disclosure or release change.
+        setStored({ ...(result.state === 'unavailable' ? current : initial), phase: result.state });
+        return;
+      }
+      const next = appendSubjectContents(data, result.value);
+      if (!next) {
+        setStored({ ...current, phase: 'unavailable' });
+        return;
+      }
+      setStored({
+        read,
+        phase: 'ready',
+        data: next,
+        visible: Math.min(next.rows.length, visible + contentsPreviewSize),
+      });
     };
-    void request.read(request.position.cursor, controller.signal).then(accept, () => accept({ state: 'unavailable' }));
+    void read(data?.nextCursor ?? null, controller.signal).then(accept, () => accept({ state: 'unavailable' }));
     return () => controller.abort();
-  }, [request]);
+  }, [current, data, initial, pending, read, visible]);
 
-  const pending = response?.request !== request;
-  useLoadingFeedback(pending && !!response);
-  // Only a page change in this same branch can keep its previous rows while loading.
-  const shown = !pending || (response?.request.read === read && response.value.state === 'ready') ? response : null;
-  const result: WindowResult<T> = shown?.value ?? { state: 'loading' };
-  function move(next: Position) {
-    region.current?.focus();
-    setPosition(next);
-  }
+  const rows = data?.rows.slice(0, visible) ?? [];
+  const canReveal = data && (visible < data.rows.length || data.nextCursor !== null);
+  const retry = () => setStored({ ...current, phase: 'loading' });
+  const more = () => {
+    if (!data || pending) return;
+    const count = visible + contentsPreviewSize;
+    if (count > data.rows.length && data.nextCursor) retry();
+    else setStored({ ...current, visible: Math.min(count, data.rows.length) });
+  };
+  const less = () => setStored({ ...current, phase: 'ready', visible: contentsPreviewSize });
   return {
-    result,
+    rows,
+    phase,
     pending,
-    request,
-    region,
-    position,
-    move,
-    cursor: (shown?.request.position ?? position).cursor,
-    canGoBack: position.previous.length > 0,
-    forward(cursor: string) {
-      move({ cursor, previous: [...position.previous, position.cursor].slice(-previousLimit) });
-    },
-    back() {
-      move({ cursor: position.previous.at(-1) ?? null, previous: position.previous.slice(0, -1) });
-    },
-    first() {
-      move({ cursor: null, previous: [] });
-    },
-    retry() {
-      region.current?.focus();
-      retry((count) => count + 1);
-    },
+    retry,
+    empty: phase === 'ready' && !rows.length && !canReveal,
+    sole: data?.cursors.length === 0 && rows.length === 1,
+    onMore: canReveal && (phase === 'ready' || pending) ? more : undefined,
+    onLess: visible > contentsPreviewSize ? less : undefined,
   };
 }
 
-function ContentsStatus({
-  state,
-  locale,
-}: {
-  state: Exclude<WindowResult<unknown>['state'], 'ready'>;
-  locale: Locale;
-}) {
+function ContentsStatus({ state, locale }: { state: HostedFailure['state'] | 'loading'; locale: Locale }) {
   const labels = {
     loading: m.book_reader_loading,
     unavailable: m.book_reader_unavailable,
@@ -98,31 +107,46 @@ function ContentsStatus({
   );
 }
 
-function WindowControls<T extends { nextCursor: string | null }>({
-  window,
+function ContentsControls({
+  contents,
   locale,
-  catalogues = false,
+  controls,
 }: {
-  window: ReturnType<typeof useContentsWindow<T>>;
+  contents: ReturnType<typeof useContentsRows>;
   locale: Locale;
-  catalogues?: boolean;
+  controls: string;
 }) {
-  const { result, canGoBack, cursor } = window;
-  if (window.pending) return null;
-  const next = result.state === 'ready' ? result.value.nextCursor : null;
-  const failed = result.state !== 'ready';
+  const { phase, pending, rows, retry, onMore, onLess } = contents;
   return (
-    <ContentsPagination
-      locale={locale}
-      publications={catalogues}
-      className="py-2"
-      actions={[
-        canGoBack && { kind: 'previous', onClick: window.back },
-        cursor !== null && { kind: 'first', onClick: window.first },
-        failed && { kind: 'retry', onClick: window.retry },
-        next ? { kind: 'more', onClick: () => window.forward(next) } : null,
-      ]}
-    />
+    <>
+      {phase !== 'ready' && (!pending || rows.length === 0) && (
+        <div className="flex flex-wrap items-center justify-center">
+          <ContentsStatus state={phase} locale={locale} />
+          {!pending && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="ui-control-sm"
+              onClick={(event) => {
+                event.currentTarget.ownerDocument.getElementById(controls)?.focus({ preventScroll: true });
+                retry();
+              }}
+            >
+              {m.book_reader_retry({}, { locale })}
+            </Button>
+          )}
+        </div>
+      )}
+      <ContentsDisclosure
+        slot="hosted-contents-disclosure"
+        controls={controls}
+        locale={locale}
+        pending={pending}
+        onMore={onMore}
+        onLess={onLess}
+      />
+    </>
   );
 }
 
@@ -132,239 +156,136 @@ type Scope = {
   locale: Locale;
   workReturn?: string | undefined;
 };
-type BranchProps = Scope & {
+type HostedLevel = Scope & {
   catalogue: HostedSubjectCatalogue;
   catalogueCursor: string | null;
+  parentId: string | null;
+  depth: number;
 };
 
-function HostedBranch(props: BranchProps) {
-  const { source, subjectId, catalogue, locale } = props;
-  const [path, setPath] = useState<Part[]>([]);
-  const current = path.at(-1);
-  const parent = path.at(-2);
-  const parentId = current?.occurrenceId ?? null;
-  const focus = useRef<string | null>(null);
+function HostedPart({ level, occurrenceId, title }: { level: HostedLevel; occurrenceId: string; title: string }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <ChapterContentsRow
+      occurrenceId={occurrenceId}
+      branch={{
+        title,
+        expanded,
+        disabled: level.depth >= depthLimit,
+        indent: level.depth < 4,
+        toggle: () => setExpanded((open) => !open),
+        children: <HostedBranch {...level} parentId={occurrenceId} depth={level.depth + 1} />,
+      }}
+    />
+  );
+}
+
+function HostedBranch(props: HostedLevel) {
+  const { source, subjectId, catalogue, catalogueCursor, locale, parentId, workReturn } = props;
+  const id = useId();
   const read = useMemo(
     () => (cursor: string | null, signal: AbortSignal) =>
       source.children(subjectId, catalogue, parentId, cursor, signal),
     [source, subjectId, catalogue, parentId],
   );
-  const window = useContentsWindow(read);
-  const { result, region } = window;
+  const contents = useContentsRows<HostedOccurrence>(read);
   const options = { locale };
-  function open(occurrenceId: string, title: string) {
-    focus.current = 'first';
-    setPath([...path, { occurrenceId, title, origin: window.position }]);
-    window.first();
-  }
-  function up(index: number) {
-    const part = path[index]!;
-    focus.current = part.occurrenceId;
-    setPath(path.slice(0, index));
-    window.move(part.origin);
-  }
-  useEffect(() => {
-    if (result.state === 'loading' || !focus.current) return;
-    const target = focus.current;
-    focus.current = null;
-    if (!region.current || region.current.ownerDocument.activeElement !== region.current) return;
-    const row = target === 'first' ? 'li' : `li[data-occurrence="${CSS.escape(target)}"]`;
-    region.current.querySelector<HTMLElement>(`${row} :is(a, button:enabled)`)?.focus();
-  }, [result.state, region]);
-
   return (
-    <div
-      ref={region}
-      tabIndex={-1}
-      aria-busy={window.pending}
-      data-slot="hosted-contents-branch"
-      onKeyDown={(event) => {
-        if (
-          event.defaultPrevented ||
-          event.nativeEvent.isComposing ||
-          event.repeat ||
-          event.altKey ||
-          event.ctrlKey ||
-          event.metaKey ||
-          event.shiftKey ||
-          (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')
-        )
-          return;
-        const forward = getComputedStyle(event.currentTarget).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
-        if (event.key === forward) {
-          if (!(event.target instanceof HTMLButtonElement) || !event.target.hasAttribute('data-open-part')) return;
-          event.preventDefault();
-          event.target.click();
-        } else if (current) {
-          event.preventDefault();
-          up(path.length - 1);
-        }
-      }}
-    >
-      {current && (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 border-b pb-2 text-sm">
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-auto min-h-11 max-w-full justify-start px-2 text-start whitespace-normal sm:min-h-9"
-            onClick={() => up(path.length - 1)}
-          >
-            <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-            <bdi className="min-w-0 wrap-anywhere">{parent?.title ?? m.book_reader_root({}, options)}</bdi>
-          </Button>
-          {parent && (
-            <Button
-              type="button"
-              variant="link"
-              className="ms-auto h-auto min-h-11 max-w-full px-2 whitespace-normal sm:min-h-9"
-              onClick={() => up(0)}
-            >
-              {m.book_reader_root({}, options)}
-            </Button>
-          )}
-          <h3 className="w-full px-2 pt-1 font-semibold wrap-anywhere" aria-live="polite">
-            <bdi>{current.title}</bdi>
-          </h3>
-        </div>
+    <div id={id} tabIndex={-1} className="min-w-0" aria-busy={contents.pending} data-slot="hosted-contents-branch">
+      {contents.rows.length > 0 && (
+        <ChapterContentsList>
+          {contents.rows.map(({ item: row, cursor }) => {
+            if (row.availability === 'unavailable') {
+              return (
+                <ChapterContentsRow
+                  key={row.occurrenceId}
+                  occurrenceId={row.occurrenceId}
+                  unavailable={m.book_reader_selection_unavailable({}, options)}
+                />
+              );
+            }
+            if (row.kind === 'part') {
+              return (
+                <HostedPart key={row.occurrenceId} level={props} occurrenceId={row.occurrenceId} title={row.title} />
+              );
+            }
+            return (
+              <ChapterContentsRow
+                key={row.occurrenceId}
+                occurrenceId={row.occurrenceId}
+                chapter={
+                  <a
+                    href={withBookCatalogueReturn(
+                      hostedSubjectChapterHref(subjectId, catalogue, row, cursor, locale, workReturn),
+                      { subjectId, cursor: catalogueCursor },
+                    )}
+                    className="ui-control-sm flex min-w-0 items-center rounded px-2 py-2 text-sm hover:bg-muted hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <bdi className="min-w-0 wrap-anywhere">{row.title}</bdi>
+                  </a>
+                }
+              />
+            );
+          })}
+        </ChapterContentsList>
       )}
-      {result.state === 'ready' ? (
-        result.value.items.length ? (
-          <div inert={window.pending}>
-            <BranchRows {...props} page={result.value} cursor={window.cursor} open={open} depth={path.length + 1} />
-          </div>
-        ) : (
-          <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
-            {m.book_reader_empty({}, options)}
-          </p>
-        )
-      ) : (
-        <ContentsStatus state={result.state} locale={locale} />
+      {contents.empty && (
+        <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
+          {m.book_reader_empty({}, options)}
+        </p>
       )}
-      <WindowControls window={window} locale={locale} />
+      <ContentsControls contents={contents} locale={locale} controls={id} />
     </div>
   );
 }
 
-function BranchRows(
-  props: BranchProps & {
-    page: HostedPage;
-    cursor: string | null;
-    depth: number;
-    open(occurrenceId: string, title: string): void;
-  },
-) {
-  const { page, locale, subjectId, catalogue, cursor, depth, workReturn } = props;
-  const options = { locale };
-  return (
-    <ChapterContentsList>
-      {page.items.map((row) => {
-        if (row.availability === 'unavailable') {
-          return (
-            <ChapterContentsRow
-              key={row.occurrenceId}
-              occurrenceId={row.occurrenceId}
-              unavailable={m.book_reader_selection_unavailable({}, options)}
-            />
-          );
-        }
-        if (row.kind === 'chapter') {
-          return (
-            <ChapterContentsRow
-              key={row.occurrenceId}
-              occurrenceId={row.occurrenceId}
-              chapter={
-                <a
-                  href={withBookCatalogueReturn(
-                    hostedSubjectChapterHref(subjectId, catalogue, row, cursor, locale, workReturn),
-                    { subjectId, cursor: props.catalogueCursor },
-                  )}
-                  className="ui-control-sm flex min-w-0 items-center rounded px-2 py-2 text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <bdi className="min-w-0">{row.title}</bdi>
-                </a>
-              }
-            />
-          );
-        }
-        return (
-          <ChapterContentsRow
-            key={row.occurrenceId}
-            occurrenceId={row.occurrenceId}
-            chapter={
-              <Button
-                type="button"
-                variant="ghost"
-                data-open-part
-                disabled={depth >= depthLimit}
-                className="h-auto min-h-11 w-full min-w-0 justify-between px-2 py-2 text-start whitespace-normal"
-                onClick={() => props.open(row.occurrenceId, row.title)}
-              >
-                <bdi className="min-w-0 wrap-anywhere">{row.title}</bdi>
-                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
-              </Button>
-            }
-          />
-        );
-      })}
-    </ChapterContentsList>
-  );
-}
-
 function ContentsSession({ source, subjectId, locale, workReturn }: Scope) {
+  const id = useId();
   const read = useMemo(
     () => (cursor: string | null, signal: AbortSignal) => source.discover(subjectId, cursor, signal),
     [source, subjectId],
   );
-  const window = useContentsWindow(read);
-  const { result } = window;
-  const [selection, setSelection] = useState<{ request: object; id: string }>();
+  const publications = useContentsRows<HostedSubjectCatalogue>(read);
+  const [selection, setSelection] = useState<HostedSubjectCatalogue>();
   const options = { locale };
-  const page = result.state === 'ready' ? result.value : null;
-  const deliberateSelection = selection?.request === window.request ? selection.id : undefined;
-  const autoSelect = page?.items.length === 1 && page.nextCursor === null && window.cursor === null;
-  const selected = autoSelect
-    ? page.items[0]
-    : page?.items.find(({ catalogueId }) => catalogueId === deliberateSelection);
+  const chosen = publications.sole ? publications.rows[0] : publications.rows.find(({ item }) => item === selection);
   return (
     <section aria-label={m.book_reader_contents({}, options)} className="min-w-0" data-slot="hosted-subject-contents">
-      <div ref={window.region} tabIndex={-1} aria-busy={window.pending}>
-        {result.state === 'ready' ? (
-          page?.items.length ? (
-            autoSelect ? null : (
-              <fieldset className="min-w-0 space-y-2 pb-2" disabled={window.pending}>
-                <legend className="text-sm font-medium">{m.book_reader_catalogues_heading({}, options)}</legend>
-                <BookPublicationsList
-                  items={page.items}
-                  locale={locale}
-                  actionFor={(item) => ({
-                    kind: 'select',
-                    selected: selected === item,
-                    onClick: () => setSelection({ request: window.request, id: item.catalogueId }),
-                  })}
-                />
-              </fieldset>
-            )
-          ) : (
-            <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
-              {m.book_reader_catalogues_empty({}, options)}
-            </p>
-          )
-        ) : (
-          <ContentsStatus state={result.state} locale={locale} />
+      <div id={id} tabIndex={-1} aria-busy={publications.pending}>
+        {!publications.sole && publications.rows.length > 0 && (
+          <fieldset className="min-w-0 space-y-2 pb-2">
+            <legend className="text-sm font-medium">{m.book_reader_catalogues_heading({}, options)}</legend>
+            <BookPublicationsList
+              items={publications.rows.map(({ item }) => item)}
+              locale={locale}
+              actionFor={(item) => ({
+                kind: 'select',
+                selected: chosen?.item === item,
+                onClick: () => setSelection(chosen?.item === item ? undefined : item),
+              })}
+            />
+          </fieldset>
         )}
-        <WindowControls window={window} locale={locale} catalogues />
+        {publications.empty && (
+          <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
+            {m.book_reader_catalogues_empty({}, options)}
+          </p>
+        )}
+        <ContentsControls contents={publications} locale={locale} controls={id} />
       </div>
-      {selected?.sourceRevisionId ? (
+      {chosen?.item.sourceRevisionId ? (
         <HostedBranch
-          key={`${selected.catalogueId}:${selected.revisionId}`}
+          key={`${chosen.item.catalogueId}:${chosen.item.revisionId}`}
           source={source}
           subjectId={subjectId}
           locale={locale}
           workReturn={workReturn}
-          catalogue={selected}
-          catalogueCursor={window.cursor}
+          catalogue={chosen.item}
+          catalogueCursor={chosen.cursor}
+          parentId={null}
+          depth={1}
         />
-      ) : selected ? (
+      ) : chosen ? (
         <ContentsStatus state="unavailable" locale={locale} />
       ) : null}
     </section>
@@ -427,7 +348,7 @@ function NativeContents({ subjectId, locale, workReturn }: Omit<Scope, 'source'>
   );
 }
 
-/** Show one level of one publication. Returning to a part reads its original window. */
+/** Only expanded parts mount a child list. Closing one cancels its outstanding reads. */
 export function HostedSubjectContents({
   subjectId,
   locale,

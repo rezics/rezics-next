@@ -3,15 +3,18 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent } from '@rezics/ui/shadcn/tabs';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
+import type { RelationDefinition } from '../../subject/relations';
 import type { SubjectPageData } from './page-model';
-import { subjectPageRealm } from './subject-page-summary';
-import { subjectViewPagesQuery } from './subject-queries';
+import { RelationEvidenceLink, relationEvidenceHref } from './relation-evidence';
+import { pageRelationProperties, subjectPageRealm } from './subject-page-summary';
+import { subjectRelationsQuery, subjectViewPagesQuery } from './subject-queries';
 import { bookContentsChaptersFragment } from './subject-visit-return';
 import { subjectBody } from './subject-read';
 import { BookReviewsContext } from './subject-community-view';
 import { viewNavigationHref, type ViewNavigation } from './view-tabs';
 
-type Panel = 'contents' | 'reviews';
+const panels = ['contents', 'reviews', 'relations'] as const;
+type Panel = (typeof panels)[number];
 export type BookSelection = 'overview' | Panel | 'chapters';
 type PanelProps = {
   overview: SubjectPageData;
@@ -21,6 +24,7 @@ type PanelProps = {
     page: SubjectPageData;
     currentHref: string;
     detailIdentity: ReturnType<typeof subjectBody>;
+    relations?: Record<string, RelationDefinition>;
     communityQueryKey: readonly unknown[];
     refreshCommunityAdvice(): Promise<void>;
   }): ReactNode;
@@ -39,17 +43,26 @@ function BookPanel({ overview, navigation, render, view, chapters }: PanelProps 
     overview.requestedBoard,
   );
   const read = useQuery({ ...request, gcTime: 0, refetchOnWindowFocus: false, throwOnError: false });
+  const result = read.data;
+  const page =
+    result?.kind === 'page' &&
+    result.page.subject === overview.subject &&
+    result.overview.subject === overview.subject &&
+    result.page.context?.id === overview.context?.id &&
+    result.overview.context?.id === overview.context?.id &&
+    (!result.overview.views || result.overview.views.includes(view))
+      ? result.page
+      : undefined;
+  const properties = view === 'relations' && page ? pageRelationProperties(page) : [];
+  const definitions = useQuery({
+    ...subjectRelationsQuery(properties, locale),
+    enabled: properties.length > 0,
+    throwOnError: false,
+  });
   const options = { locale: locale as never };
   if (read.isPending || (read.isFetching && !read.isFetchedAfterMount))
     return <p role="status">{m.route_loading_page({}, options)}</p>;
-  const result = read.data;
-  if (
-    read.isError ||
-    result?.kind !== 'page' ||
-    result.page.subject !== overview.subject ||
-    result.page.context?.id !== overview.context?.id ||
-    (result.overview.views && !result.overview.views.includes(view))
-  ) {
+  if (read.isError || !page || result?.kind !== 'page') {
     return (
       <div role="status" className="space-y-2">
         <p>{m.subject_section_failed({}, options)}</p>
@@ -65,19 +78,23 @@ function BookPanel({ overview, navigation, render, view, chapters }: PanelProps 
       </div>
     );
   }
-  return (
-    <BookReviewsContext value={view === 'reviews'}>
-      {render({
-        view,
-        page: result.page,
-        currentHref: viewNavigationHref(navigation, view) + (chapters ? bookContentsChaptersFragment : ''),
-        detailIdentity: view === 'contents' ? subjectBody(result.overview) : undefined,
-        communityQueryKey: request.queryKey,
-        refreshCommunityAdvice: async () => {
-          await read.refetch();
-        },
-      })}
-    </BookReviewsContext>
+  const content = render({
+    view,
+    page,
+    currentHref: viewNavigationHref(navigation, view) + (chapters ? bookContentsChaptersFragment : ''),
+    detailIdentity: view === 'reviews' ? undefined : subjectBody(result.overview),
+    ...(view === 'relations' && definitions.data ? { relations: definitions.data } : {}),
+    communityQueryKey: request.queryKey,
+    refreshCommunityAdvice: async () => {
+      await read.refetch();
+    },
+  });
+  return view === 'relations' ? (
+    <RelationEvidenceLink value={subjectPageRealm(page) ? undefined : relationEvidenceHref}>
+      {content}
+    </RelationEvidenceLink>
+  ) : (
+    <BookReviewsContext value={view === 'reviews'}>{content}</BookReviewsContext>
   );
 }
 
@@ -103,14 +120,15 @@ export function BookOverviewTabs({
       className="min-w-0 gap-8"
       value={active}
       onValueChange={(value) => {
-        if (value === 'overview' || value === 'contents' || value === 'reviews') select(value);
+        const next = value === 'overview' ? value : panels.find((view) => view === value);
+        if (next) select(next);
       }}
     >
       {bar}
       <TabsContent className="min-w-0 text-base" value="overview">
         <div className="flex min-w-0 flex-col gap-8">{children}</div>
       </TabsContent>
-      {(['contents', 'reviews'] as const).map(
+      {panels.map(
         (view) =>
           navigation.tabs.some((tab) => tab.view === view) && (
             <TabsContent key={view} className="min-w-0 text-base" value={view}>

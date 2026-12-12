@@ -1,3 +1,5 @@
+import type { CoverSummary } from '@rezics/ui/cover';
+import { nativeSummary } from '../../pages/type-list-page-admission';
 import type { Subject } from '../../../subject/types';
 import { originalLanguage } from '../../../subject/language';
 import { pageText } from '../../pages/shared';
@@ -98,6 +100,7 @@ export type LiteraryRow = LiteraryAssertion & {
   label: ReturnType<typeof pageText>;
   type: string;
   key: string;
+  cover?: CoverSummary;
 };
 export type LiteraryWindow = {
   native: ProfileRelationWindow;
@@ -305,6 +308,7 @@ function projectLiteraryWindow(
       key: `${native.node}:${native.direction}:${native.property}:${assertion.id}:${index}`,
       label,
       type: row.summary.type,
+      ...(nativeSummary(row.summary, id, row.summary.type) && row.summary.cover ? { cover: row.summary.cover } : {}),
       statement: assertion,
       related,
     });

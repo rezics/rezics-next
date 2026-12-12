@@ -1,5 +1,5 @@
 import { useContext, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
@@ -150,17 +150,9 @@ export function BookOverviewLead({
   );
 }
 
-export function BookDetailsDisclosure({
-  locale,
-  href,
-  children,
-}: {
-  locale: string;
-  href: string | undefined;
-  children?: ReactNode;
-}) {
+export function BookDetailsDisclosure({ locale, children }: { locale: string; children?: ReactNode }) {
   const facts = useContext(OverviewContext)?.about?.facts;
-  if (!href && !facts && !children) return null;
+  if (!facts && !children) return null;
   const options = { locale: locale as never };
   return (
     <details data-slot="book-details-disclosure" className="group/book-details min-w-0">
@@ -175,15 +167,6 @@ export function BookDetailsDisclosure({
       <div className="hidden min-w-0 space-y-5 pt-2 pb-1 group-open/book-details:block">
         {facts}
         {children}
-        {href && (
-          <a
-            className="inline-flex ui-touch-target min-h-9 items-center gap-2 rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-            href={href}
-          >
-            {m.subject_details({}, options)}
-            <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-          </a>
-        )}
       </div>
     </details>
   );

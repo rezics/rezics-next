@@ -4,6 +4,7 @@ import { bookWorkReturn, parseHostedBookSearch } from '../src/books/reader/addre
 import { illustrativeBookIds as ids } from '../src/books/reader/illustrative-source';
 import type { HostedOccurrence, HostedPage } from '../src/books/reader/native-api';
 import {
+  appendSubjectContents,
   hostedSubjectChapterHref,
   readHostedSubjectBranch,
   type HostedSubjectCatalogue,
@@ -83,6 +84,24 @@ test('two placements carry their independent occurrence and branch but the same 
     expect(first.get(key)).toBeTruthy();
     expect(second.get(key)).toEqual(first.get(key));
   }
+});
+
+test('revealing more chapters preserves each row’s original return cursor across native pages', () => {
+  const cursor = 'part:/+page=2';
+  const first = appendSubjectContents(null, { items: [chapter], nextCursor: cursor });
+  const later = { ...chapter, occurrenceId: ids.reused, position: 1 };
+  const combined = appendSubjectContents(first, { items: [later], nextCursor: null });
+  const links = combined?.rows.map(({ item, cursor }) => {
+    const href = hostedSubjectChapterHref(ids.author, catalogue, item, cursor, 'en');
+    const search = new URL(href, 'https://web.test').searchParams;
+    return [search.get('occurrence'), search.get('returnCursor')];
+  });
+  expect(links).toEqual([
+    [ids.first, null],
+    [ids.reused, cursor],
+  ]);
+  expect(appendSubjectContents(first, { items: [chapter], nextCursor: null })).toBeNull();
+  expect(appendSubjectContents(first, { items: [], nextCursor: cursor })).toBeNull();
 });
 
 test('a valid work return is independent of the exact chapter and bounded branch cursor', () => {

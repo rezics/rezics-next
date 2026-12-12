@@ -220,9 +220,10 @@ bounds bytes, cursors and retained windows. Shared Subject wiring adds no View e
 
 ## Read a literary work
 
-Overview, Contents and Reviews switch panels on the book without changing the URL or replacing the title,
-cover and personal controls. Load the selected panel on demand. The standalone Contents and Reviews pages
-support direct visits, specific windows and return links. They omit the overview tab bar.
+Overview, Contents, Reviews and Relations are local book tabs. Show their names without counts.
+Switching tabs keeps the URL, title, cover and personal controls in place. Read each panel on demand.
+The standalone Contents, Reviews and Relations pages support direct visits, specific windows and return links.
+They omit the overview tab bar. The secondary views menu offers Editions and the admitted Library destination.
 A chapter opened from Web carries the public Contents address for that book. A chapter opened inside a
 published volume returns to the exact membership row in the original literary or manga Contents view.
 The hosted chapter body and the reader's own Contents retain their exact addresses.
@@ -257,7 +258,7 @@ Browser Back from a review opened through the full Reviews view restores the exa
 admitted window. If the title link is no longer available there, focus returns to the Reviews heading.
 
 Book Overview opens with the synopsis and a collapsed More details control. Its expanded state shows the admitted
-bibliography, edition previews and the full Details link. The control keeps focus and switches to Fewer details.
+bibliography and edition previews. The control keeps focus and switches to Fewer details.
 Book community destinations show the current disclosed count beside a large icon. A terminal initial discussion
 window gives the exact count for that read. A continuation gives a lower bound. The link opens the canonical
 Discussion view for the same place.
@@ -286,13 +287,19 @@ The linked review post supplies its licence. The review preview and full list us
 
 Contents shows published volumes and hosted Web catalogues for literary series. Manga uses volumes (collected
 books) and chapters (serialized installments, 話 in Japanese). A plain Book can browse its native parts and
-hosted Web publication. Each volume in an admitted inverse series membership links to its own Subject page.
-Expanding it reads the volume's public hosted catalogue and keeps the reader in the parent Contents view.
-The current released membership statement supplies the relationship, title admission and ordinal.
+hosted Web publication. Each volume title and chevron form one disclosure. The cover on the right
+links separately to its book. An admitted membership supplies the book identity, cover and position.
+Use the shared cover fallback if no image is available. Do not infer membership from a title or number.
 
 Hosted Contents opens a sole publication directly and offers a choice when several are available.
-A simple chapter list stays flat. For a complex outline, entering a volume or part replaces the current
-list with up to 20 rows. Back restores its parent window and focus. All contents returns to the root.
+A flat list needs no additional container. Opening a volume or part reveals its immediate children below
+the title. Keep the parent, neighboring rows and other expanded branches in place. Closing a branch
+removes its descendants and stops pending child reads. No extra action label or fact sheet is needed.
+
+Each list initially shows up to eight rows. Show more appends up to eight more, using already loaded
+rows first and at most one new native window per activation. Show less returns that list to eight.
+A return link may reveal a later row in the original window so it can receive focus. Keep the footer
+at the end of its list and omit it when there is nothing to expand or collapse.
 Chapter links preserve the occurrence, native Post, revision and digest even for repeated placements.
 See [chapter navigation](../apps/web/src/books/reader/README.md#chapter-contents-and-publication-selection).
 
@@ -310,22 +317,22 @@ Decision: Literary facts include the released work form, tag (`schema:keywords`)
 
 Decision: Generic Recipe and software-release templates have no Statements node; the overview projects those released facts from the current anonymous page so visible copy, sharing metadata and JSON-LD stay the same. Anonymous Game work overviews SSR admitted work facts from that same page; edition destinations stay the existing inverse window. SoftwareApplication pages overlay `schema:sameAs` and `schema:url`; Person and Organization keep their existing overviews. Route pages use that same current catalogue release so home TypeList selectors stay admitted.
 
-Decision: Book, Series and Edition Overview share the composition-owned cover, title, synopsis, available rating/review entry and essential facts. Use light/dark neutral surfaces, separators and purposeful whitespace; long prose expands in place. Long memberships, editions and related works belong in existing detailed destinations, with concise Overview links. Never repeat framed cards, action bars or identity headers, and never introduce a native select. Preserve canonical routes and supplied rating populations. Book and manga overviews promote Overview, Contents and Reviews when offered. Reach other views from More and their contextual links.
+Decision: Book, Series and Edition Overview share the composition-owned cover, title, synopsis, available rating/review entry and essential facts. Use light/dark neutral surfaces, separators and purposeful whitespace; long prose expands in place. Long memberships, editions and related works belong in existing detailed destinations, with concise Overview links. Never repeat framed cards, action bars or identity headers, and never introduce a native select. Preserve canonical routes and supplied rating populations. Book and manga overviews promote Overview, Contents, Reviews and Relations when offered. Reach other views from More and their contextual links.
 
 Every supplied membership and Edition window is discoverable in native order within its detailed destination,
-labelled by its released property and direction. Contents retains one membership page; Editions retains one Edition
+labelled by its released property and direction. Contents appends membership windows on request. Editions retains one Edition
 page. Overview retains no projected stream rows. A deliberate stream change starts that exact node without a cursor.
 Rows retain statement identity, repeated occurrences, direction, source references and qualifiers; a missing target
 summary never becomes a link. Preparing, withheld, unavailable, unsupported, empty terminal, sparse, continued and
 truncated states remain distinct from missing canonical work mapping. The native row limit applies before projection.
-Overview enters a fresh existing full view, since its preview node need not be the full view's node. Older Overview
+A new panel starts at its own native node, independently of the preview node. Older Overview
 return addresses retain their node/property/direction and report unavailable focus when that row no longer appears;
 recovery never guesses another row or silently forwards its cursor.
-Full-view continuation uses the exact current node and opaque cursor, replacing the loaded page rather than
-accumulating a catalogue. A selected stream that disappears or changes its released property or direction is
+Each continuation uses the exact current node and opaque cursor. Keep each revealed row tied to its own
+window for chapter and volume returns. A selected stream that disappears or changes its released property or direction is
 unavailable until the reader explicitly reloads the current Subject.
 
-Decision: Keep stream choices in native order within their destination, render one active page, and restart a deliberate stream change at its own node without carrying another node's cursor.
+Decision: Keep stream choices in native order within their destination, render one active stream, and restart a deliberate stream change at its own node without carrying another node's cursor.
 
 Decision: the family overview keeps Works distinct from Person, Organization and Episode targets, retains und labels and citations, and lists outgoing publisher, staff and cast statements beside inverse windows. Local preview is twenty Work targets plus twenty credit targets. BookSeries inherits the CreativeWorkSeries counterparts `RelationGroups` node: inverse `rezics:crossMediaCounterpart`, limit 3, titles in all eight launch locales. Episode, person and organization kind labels complete every launch catalogue. The showcase family stories are illustrative authored responses, not recorded native proof.
 

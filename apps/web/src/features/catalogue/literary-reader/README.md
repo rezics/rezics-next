@@ -13,12 +13,11 @@ uses the native Library's sign-in, preferences and private action lifetimes. Ret
 no shelf handoff; no work mapping replaces the selected Edition or Series identity.
 
 Overview keeps the composition-owned cover, title, synopsis, available rating/review entry and essential facts.
-Its concise destination links use the current Subject title and supplied view counts. They open existing full views
-without a preview node or cursor, and name the Series membership view Published volumes. Open neutral sections,
-separators and whitespace carry the hierarchy in both themes; names and long descriptions expand in place.
-The Subject header appears once. Native tabs stay with the page shell.
-Contents and Editions keep the shared Subject identity and tabs, repeat the supplied description for orientation,
-then show the one selected native stream before secondary details and actions. The original grain-visit story ID
+Overview, Contents, Reviews and Relations switch in place. The secondary menu offers Editions and the
+type-filtered shelf. Direct Contents and Relations visits keep a compact linked identity and omit the tab bar.
+Published volumes use the title to toggle chapters and the linked cover to open the book. Compact Contents
+keeps only the outline and its controls. Editions keeps bibliography, evidence and navigation together.
+The original grain-visit story ID
 mounts the ordinary routed Subject for its main Series, Work and Edition visits. Its narrower reader states use
 labelled synthetic windows; neither fixture family claims a provider recording or native acceptance.
 
@@ -63,13 +62,13 @@ source-first change leaves execution to the dev verifier.
 
 ## Cost
 
-There are zero additional native calls, target hydrations or network decodes. The ordinary composition can supply at
-most 16 relation-window choices (`MAX_PAGE_READS`); `profileRelationWindows` carries each exact planned row limit.
-`SubjectList` admits at most 24 rows (12 for paged previews), and other relation nodes keep their installed native
-limit. Overview retains no projected stream rows; Contents or Editions retains one active window, bounded by its
-`PageRead.limit` value. Stream choices do not retain extra projections.
-Native page-node continuation and opaque cursors replace pages; changing streams starts its exact node without a
-cursor from another stream. It retains no history, full-series index or speculative pages. The Subject, descriptor,
+The initial projection uses the supplied data. The ordinary composition can supply at most 16 relation-window
+choices (`MAX_PAGE_READS`). `profileRelationWindows` carries each planned row limit. `SubjectList` admits at most
+24 rows (12 for paged previews). Other nodes keep their installed limits. Compact Contents shows eight rows
+at first. [Show more](../../../books/reader/native-contents.tsx) appends up to eight rows and requests at most
+one continuation on the same node. Each row keeps its original cursor. Show less releases appended windows.
+There are no per-row requests. Editions keeps one active window. A stream switch starts at its own first window.
+The Subject, descriptor,
 current directed windows and source references are shared with the ordinary page. `literaryCompositionCost` records
 supplied UTF-8 window bytes and retained projection bytes; its request and decoded-byte values are incremental
 adapter costs. The existing page producer exports no whole-page response byte limit, so fixture byte measurements
@@ -95,7 +94,7 @@ draft or uncertain-command ownership.
 Each Previous, Next or target return performs one current Subject-page read through its existing route. The reader
 retains no prior authorized payload. Address length is capped at 32,768 characters; oversized history evicts the
 oldest address, and each retained entry contains only a view, node, released property/direction, optional opaque cursor
-of at most 8,192 characters and optional focus key. At most eight entries survive. One relation window is selected;
-it keeps its native row limit, source order, summaries and exact qualifiers/references. The existing 65,536-byte
+of at most 8,192 characters and optional focus key. At most eight entries survive. Every relation window
+keeps its native row limit, source order, summaries and exact qualifiers/references. The existing 65,536-byte
 composition bound covers their supplied labels, statements and source parts. The reader adds no document read or
 per-row target hydration.

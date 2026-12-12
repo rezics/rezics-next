@@ -268,11 +268,7 @@ export default {
       await held(page);
       await page.locator('[data-slot="subject-header"] #subject-heading a').click();
       await page.waitForFunction(() => !document.querySelector('[data-slot="relation-stream"]'));
-      await page.locator('[data-slot="subject-other-views"] > summary').click();
-      await page
-        .locator('[data-slot="view-tabs"]')
-        .getByRole('link', { name: /^Relations/ })
-        .click();
+      await page.getByRole('tab', { name: 'Relations', exact: true }).click();
       await otherMore.waitFor();
       await otherMore.focus();
       await release(page);

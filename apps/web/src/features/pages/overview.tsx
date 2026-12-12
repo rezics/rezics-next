@@ -1762,6 +1762,7 @@ export function SourcesSection({
   const profile = value.account && value.profile?.id === value.account.id ? value.profile : undefined;
   const credit = profile ? coverSource(profile.avatar) : sources.credit;
   const gallerySource = useGallerySource(value.locale);
+  const bookOverview = useContext(ReadingDomainContext) === 'book';
   const imageLabel = profile
     ? m.settings_profile_avatar({}, { locale: value.locale as never })
     : value.labels.cover.credit || value.cover;
@@ -1774,7 +1775,7 @@ export function SourcesSection({
     sources.identifiers.length === 0
   )
     return null;
-  const details = value.readingView !== 'details' && viewHref(value, 'details');
+  const details = !bookOverview && value.readingView !== 'details' && viewHref(value, 'details');
   return (
     <OverviewSection
       id={id}

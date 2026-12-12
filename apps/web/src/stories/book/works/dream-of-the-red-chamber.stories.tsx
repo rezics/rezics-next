@@ -13,6 +13,7 @@ import { m } from '../../../paraglide/messages.js';
 import { toggleSubjectDisclosure } from '../../subjects/open-view';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { ClassicBookStory, classicBookReady, frontPageClassic } from '../../support/classic-book-story';
+import { revealRows } from '../../support/book-catalogue-story';
 import { atView, visit } from '../../support/book-showcase-story';
 
 const openingReview = 'A family seen from inside its household';
@@ -137,8 +138,14 @@ export const BookReading: Story = {
       'true',
     );
     await waitFor(() =>
-      expect(context.canvasElement.querySelectorAll('[data-slot="hosted-contents-branch"] a')).toHaveLength(20),
+      expect(context.canvasElement.querySelectorAll('[data-slot="hosted-contents-branch"] a')).toHaveLength(8),
     );
+    const branch = context.canvasElement.querySelector<HTMLElement>('[data-slot="hosted-contents-branch"]')!;
+    const first = branch.querySelector('a');
+    await revealRows(branch, 16);
+    await revealRows(branch, 24);
+    await expect(branch.querySelector('a')).toBe(first);
+    await revealRows(branch, 8, true);
     await userEvent.click(await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() }));
     await expect(await canvas.findByText(/^Reading sample for chapter 2\./)).toBeVisible();
   },
@@ -306,20 +313,16 @@ export const OverviewDetailsAndDiscussion: Story = {
     const details = context.canvasElement.querySelector<HTMLDetailsElement>('[data-slot="book-details-disclosure"]')!;
     const disclosure = within(details);
     const toggle = details.querySelector('summary')!;
-    const full = disclosure.getByText(m.subject_details(), { selector: 'a' });
+    await expect(disclosure.queryByText(m.subject_details(), { selector: 'a' })).toBeNull();
     const facts = details.querySelector('[data-slot="subject-facts"]')!;
-    await expect(full).not.toBeVisible();
     await expect(facts).not.toBeVisible();
     await userEvent.click(disclosure.getByText(m.subject_book_details_more(), { exact: true }));
     await expect(disclosure.getByText(m.subject_book_details_fewer(), { exact: true })).toBeVisible();
     await expect(toggle).toHaveFocus();
-    await expect(full).toBeVisible();
     await expect(facts).toBeVisible();
     await expect(facts).toHaveTextContent('1791');
-    await expect(full).toHaveAttribute('href', expect.stringContaining('/details'));
     await userEvent.click(disclosure.getByText(m.subject_book_details_fewer(), { exact: true }));
     await expect(details).not.toHaveAttribute('open');
-    await expect(full).not.toBeVisible();
     await expect(toggle).toHaveFocus();
     const discussion = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
     await userEvent.click(discussion.querySelector('[data-view="discussion"]')!);
@@ -462,9 +465,11 @@ export const Contents: Story = {
   render: () => <ClassicBookStory view="contents" />,
   play: async (context) => {
     await atView(context, 'contents');
-    const outline = context.canvasElement.querySelector('[data-slot="literary-window"]');
+    const outline = context.canvasElement.querySelector<HTMLElement>('[data-slot="literary-window"]')!;
     await expect(outline).toBeVisible();
-    await expect(outline?.querySelectorAll('li[data-statement-id]')).toHaveLength(12);
+    await expect(outline.querySelectorAll('li[data-statement-id]')).toHaveLength(8);
+    await revealRows(outline, 16);
+    await revealRows(outline, 8, true);
   },
 };
 

@@ -171,6 +171,12 @@ async function assertPlannedShelf(shelf: Page, type: BookCatalogueType): Promise
   }
 }
 
+async function revealShelfLink(page: Page) {
+  const more = page.getByRole('main').locator('[data-slot="subject-other-views"]');
+  await more.locator(':scope > summary').click();
+  return more.locator('a[target="_blank"][href*="/library?"]');
+}
+
 async function openReaderShelf(page: Page, subject: BookCatalogueIdentity, observeClick = false) {
   const link = exactSearchLink(page, subject.id);
   await browserExpect(link).toBeVisible();
@@ -231,11 +237,9 @@ async function openReaderShelf(page: Page, subject: BookCatalogueIdentity, obser
   });
   await pageReady(page, `reader ${subject.type}`);
   const reader = page.getByRole('main');
-  await browserExpect(reader.locator('[data-slot="literary-overview-destinations"]')).toBeVisible();
+  await browserExpect(reader.locator('[data-slot="literary-overview-destinations"]')).toHaveCount(0);
   await browserExpect(reader.getByRole('heading', { level: 1, name: subject.label, exact: true })).toBeVisible();
   await browserExpect(reader.getByText(subject.text, { exact: true })).toBeVisible();
-  const shelfDestination = reader.locator('[data-slot="literary-overview-destinations"] a[href*="/library?"]');
-  expect(exactType(new URL((await shelfDestination.getAttribute('href'))!, fixture.stack.web).href)).toBe(subject.type);
   const readerUrl = page.url();
   const { type } = subject;
   stage('literary reader', {
@@ -245,7 +249,7 @@ async function openReaderShelf(page: Page, subject: BookCatalogueIdentity, obser
     originalText: subject.text,
   });
 
-  const shelfLink = page.locator('[data-slot="literary-overview-destinations"] a[target="_blank"][href*="/library?"]');
+  const shelfLink = await revealShelfLink(page);
   await browserExpect(shelfLink).toBeVisible();
   const href = await shelfLink.getAttribute('href');
   expect(href).toBeTruthy();
@@ -508,9 +512,7 @@ async function runBookCatalogueJourney(): Promise<void> {
   await browserExpect(
     bookShelf.getByRole('heading', { level: 1, name: subjects.book.label, exact: true }),
   ).toBeVisible();
-  const updatedShelfLink = bookShelf.locator(
-    '[data-slot="literary-overview-destinations"] a[target="_blank"][href*="/library?"]',
-  );
+  const updatedShelfLink = await revealShelfLink(bookShelf);
   const currentShelf = await openNewTabFromLink(bookShelf, updatedShelfLink, 'return to current Book shelf');
   await assertShelfPage(currentShelf, 'schema:Book');
   const currentRow = exactShelfRow(currentShelf, subjects.book);

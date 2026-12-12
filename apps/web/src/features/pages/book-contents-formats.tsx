@@ -1,4 +1,6 @@
 import { useContext, type ReactNode } from 'react';
+import type { SubjectPageData } from './page-model';
+import { NativeContentsContext } from '../../books/reader/native-contents';
 import { BookReadActionContext } from '../../books/reader/book-read-action-context';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { HostedSubjectContents } from '../../books/reader/subject-contents';
@@ -7,6 +9,7 @@ import { m } from '../../paraglide/messages.js';
 export type BookContentsFormat = 'book' | 'series' | 'manga';
 
 export function BookContentsFormats({
+  page,
   subjectId,
   locale,
   kind,
@@ -15,6 +18,7 @@ export function BookContentsFormats({
   workReturn,
   children,
 }: {
+  page: SubjectPageData;
   subjectId: string;
   locale: string;
   kind: BookContentsFormat;
@@ -51,7 +55,7 @@ export function BookContentsFormats({
           </TabsTrigger>
         </TabsList>
         <TabsContent value="volumes" className="min-w-0">
-          {children}
+          <NativeContentsContext value={page}>{children}</NativeContentsContext>
         </TabsContent>
         <TabsContent value="chapters" className="min-w-0">
           {chapters}

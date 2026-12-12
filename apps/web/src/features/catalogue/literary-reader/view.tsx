@@ -203,35 +203,37 @@ export function LiteraryReader({
             )}
             {children}
           </div>
-          <footer className="min-w-0 space-y-4 border-t border-border pt-5 sm:pt-6">
-            <nav aria-label={m.literary_reader_title({}, o)} className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              {shelfType && <BookShelfLink locale={locale} type={shelfType} />}
-              {editionHref && view !== 'editions' && (
-                <a className={style.link} href={editionHref}>
-                  {m.literary_reader_editions({}, o)}
-                </a>
-              )}
-              {factsHref && (
-                <a className={style.link} href={factsHref}>
-                  {m.literary_reader_facts({}, o)}
-                </a>
-              )}
-              {sourcesHref && (
-                <a className={style.link} href={sourcesHref}>
-                  {m.subject_sources({}, o)}
-                </a>
-              )}
-            </nav>
-            <details className="space-y-2">
-              <NativeDisclosureSummary className={style.disclosure}>
-                {m.literary_reader_about_reading({}, o)}
-              </NativeDisclosureSummary>
-              <div className="max-w-prose space-y-2">
-                <p className={style.muted}>{scopeText ?? m.literary_reader_scope({}, o)}</p>
-                <p className={style.muted}>{m.literary_reader_return({}, o)}</p>
-              </div>
-            </details>
-          </footer>
+          {!compactContents && (
+            <footer className="min-w-0 space-y-4 border-t border-border pt-5 sm:pt-6">
+              <nav aria-label={m.literary_reader_title({}, o)} className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                {shelfType && <BookShelfLink locale={locale} type={shelfType} />}
+                {editionHref && view !== 'editions' && (
+                  <a className={style.link} href={editionHref}>
+                    {m.literary_reader_editions({}, o)}
+                  </a>
+                )}
+                {factsHref && (
+                  <a className={style.link} href={factsHref}>
+                    {m.literary_reader_facts({}, o)}
+                  </a>
+                )}
+                {sourcesHref && (
+                  <a className={style.link} href={sourcesHref}>
+                    {m.subject_sources({}, o)}
+                  </a>
+                )}
+              </nav>
+              <details className="space-y-2">
+                <NativeDisclosureSummary className={style.disclosure}>
+                  {m.literary_reader_about_reading({}, o)}
+                </NativeDisclosureSummary>
+                <div className="max-w-prose space-y-2">
+                  <p className={style.muted}>{scopeText ?? m.literary_reader_scope({}, o)}</p>
+                  <p className={style.muted}>{m.literary_reader_return({}, o)}</p>
+                </div>
+              </details>
+            </footer>
+          )}
         </>
       )}
     </section>

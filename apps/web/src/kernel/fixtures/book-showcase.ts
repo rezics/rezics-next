@@ -1,7 +1,12 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import synopsis from './book-synopsis.json';
-import { catalogueStressSubjects, isCatalogueStressSubject } from './book-catalogue-stress';
+import {
+  catalogueStressSeries,
+  catalogueStressSubjects,
+  catalogueStressVolumeSubject,
+  isCatalogueStressSubject,
+} from './book-catalogue-stress';
 import { atlasAuthorBiography, atlasAuthorBookCount, atlasSimilarBooks } from './book-overview-atlas';
 import recordedDefinitions from '../recorded/definitions-release.json';
 
@@ -380,6 +385,14 @@ for (const item of bookSubjects) {
   );
 }
 export const isBookShowcase = (id: string | undefined) => id !== undefined && bookSubjectMap.has(id);
+const volumeCovers = new Map(
+  catalogueStressSeries.flatMap((series) =>
+    Array.from(
+      { length: series.volumeCount },
+      (_, index) => [catalogueStressVolumeSubject(series, index + 1).id, bookId(70 + (index % 3))] as const,
+    ),
+  ),
+);
 export function bookSummary(id: string, locale = 'en'): LabelledSummary {
   const item = bookSubjectMap.get(id)!;
   const language = item.labels[locale] ? locale : 'en';
@@ -401,9 +414,11 @@ export function bookSummary(id: string, locale = 'en'): LabelledSummary {
       !similarIds.has(id) &&
       id !== bookSparse.id &&
       id !== bookShort.id &&
-      !isCatalogueStressSubject(id)
+      (!isCatalogueStressSubject(id) || volumeCovers.has(id))
         ? {
-            media: bookId(70 + (item.type === 'bf:Instance' ? 1 : item.type === 'schema:BookSeries' ? 2 : 0)),
+            media:
+              volumeCovers.get(id) ??
+              bookId(70 + (item.type === 'bf:Instance' ? 1 : item.type === 'schema:BookSeries' ? 2 : 0)),
             width: 640,
             height: 960,
             placeholder: { thumbhash: '3OcRJYB4d3h/iIeHeEh3eIhw+j3A', color: '#213c47' },
