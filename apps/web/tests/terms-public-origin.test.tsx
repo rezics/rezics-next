@@ -127,7 +127,7 @@ test('mounted public entry and menu gate the production Terms session until a de
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
-  const window = new Window({ url: 'https://site.test' });
+  const window = new Window({ url: 'https://site.test', width: 1280, height: 900 });
   const globals = {
     window,
     document: window.document,
@@ -169,6 +169,8 @@ test('mounted public entry and menu gate the production Terms session until a de
   const testRequire = createRequire(import.meta.url);
   const storybookRequire = createRequire(testRequire.resolve('storybook/test'));
   const { within, waitFor } = await import(storybookRequire.resolve('@testing-library/dom'));
+  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const user = userEvent.setup({ document: window.document });
   const previousLocale = getLocale();
   setLocale(locale, { reload: false });
 
@@ -178,8 +180,8 @@ test('mounted public entry and menu gate the production Terms session until a de
   const unsupportedHref = termsPublicCorrectionHref(base, id, locale, unsupported);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const reader = '00000000-0000-4000-8000-00000000c077';
-  client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: reader, csrfToken: 'csrf' });
   client.setQueryDefaults(sessionQuery.queryKey, { gcTime: Infinity });
+  client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: reader, csrfToken: 'csrf' });
   const rootRoute = createRootRoute({
     component: () => (
       <>
@@ -220,16 +222,21 @@ test('mounted public entry and menu gate the production Terms session until a de
     act(async () => {
       await router.navigate({ href: routeHref(href) });
     });
-  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
   try {
     await render();
     const direct = [...host.querySelectorAll<HTMLAnchorElement>('a[href*="/terms?origin="]')][0]!;
     expect(direct.getAttribute('href')).toBe(directHref);
-    await act(async () => within(window.document.body).getByRole('button', { name: m.contribute_title() }).click());
-    await act(async () => within(window.document.body).getByText(m.contribute_edit(), { exact: true }).click());
-    const menuTerms = [...host.querySelectorAll<HTMLAnchorElement>('a[href*="/terms?origin="]')];
-    expect(menuTerms.some((link) => link.getAttribute('href') === directHref)).toBe(true);
+    const menuHost = within(window.document.body);
+    await act(async () => user.click(within(host).getByRole('button', { name: m.contribute_title() })));
+    const edit = await menuHost.findByRole('menuitem', { name: m.contribute_edit() });
+    await act(async () => {
+      edit.focus();
+      await user.keyboard('{ArrowRight}');
+    });
+    const menuTerms = await menuHost.findByRole('menuitem', { name: m.catalogue_terms_title() });
+    expect(menuTerms.getAttribute('href')).toBe(directHref);
+    await act(async () => user.keyboard('{Escape}{Escape}'));
 
     const conflict = `${searchOf(directHref)}&publicReturn=${encodeURIComponent(observed.returnHref)}`;
     await navigate(`${base}${conflict}`);
@@ -249,8 +256,8 @@ test('mounted public entry and menu gate the production Terms session until a de
     const freshLink = within(host).getByRole('link', { name: m.subject_terms_public_fresh_global() });
     await navigate(freshLink.getAttribute('href')!);
     await waitFor(() => expect(termsReads.length).toBeGreaterThan(0));
-    expect((termsReads[0] as { data: { id: string } }).data.id).toBe(id);
-    expect(authorityReads.length).toBeGreaterThan(0);
+    expect(termsReads[0]).toMatchObject({ data: { id, expectedReader: reader } });
+    await waitFor(() => expect(authorityReads[0]).toMatchObject({ data: { expectedReader: reader } }));
     expect(definitionReads.length).toBeGreaterThan(0);
 
     const readsAfterFresh = termsReads.length;
@@ -272,7 +279,7 @@ test('mounted public entry and menu gate the production Terms session until a de
     const resume = new URL(signIn.getAttribute('href')!, window.location.origin).searchParams.get('return_to');
     expect(resume).toBeTruthy();
     const destination = new URL(resume!, window.location.origin);
-    expect(destination.pathname).toContain(`/subjects/${id}/`);
+    expect(destination.pathname.startsWith(`/${locale}/subjects/${id}/`)).toBe(true);
     expect(destination.pathname.endsWith('/terms')).toBe(true);
     expect(parseTermsPublicVisit(destination.search, id, locale)).toEqual({ kind: 'origin', origin: observed });
     expect(host.querySelector<HTMLButtonElement>('form button[type="submit"]')?.disabled).toBe(true);

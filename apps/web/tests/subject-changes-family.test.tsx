@@ -49,6 +49,7 @@ test('the complete Subject history family keeps independent headings, bounded su
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { SubjectChanges, SubjectChangesPage } = await import('../src/features/catalogue/subject-changes-page');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { catalogueChangesFixture, changesCursor, changesLastCursor } =
     await import('../src/kernel/fake/catalogue-changes');
@@ -70,7 +71,13 @@ test('the complete Subject history family keeps independent headings, bounded su
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null });
   const render = async (node: ReactNode) => {
-    await act(async () => root.render(<QueryClientProvider client={client}>{node}</QueryClientProvider>));
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <PageVisitBinding>{node}</PageVisitBinding>
+        </QueryClientProvider>,
+      ),
+    );
   };
   const settle = async () => {
     await act(async () => {
@@ -107,6 +114,8 @@ test('the complete Subject history family keeps independent headings, bounded su
     return () => callback();
   };
   const histories = () => [...host.querySelectorAll<HTMLElement>('[data-slot="subject-changes"]')];
+  const currentLink = (scope: Element) =>
+    scope.querySelector<HTMLAnchorElement>(`nav[aria-label="${m.changes_title()}"] a`)!;
   const revisions = (scope: Element) => scope.querySelector(`section[aria-label="${m.changes_revisions()}"]`)!;
   const explanation = (scope: Element) => scope.querySelector<HTMLElement>('section[aria-labelledby]')!;
   const associations = () => {
@@ -222,10 +231,10 @@ test('the complete Subject history family keeps independent headings, bounded su
     expect(calls).toEqual([{ operation: 'list', operand: undefined, session: undefined }]);
     expect(first.calls).toHaveLength(3);
     for (const page of [a, b]) authoredControls(page);
-    const currentHref = a.querySelector<HTMLAnchorElement>('nav a')!.getAttribute('href');
+    const currentHref = currentLink(a).getAttribute('href');
     const selectFive = m.changes_revision({ revision: '5' });
     await act(async () => {
-      a.querySelector<HTMLAnchorElement>('nav a')!.focus();
+      currentLink(a).focus();
       await user.tab();
     });
     expect(document.activeElement).toBe(revisions(a).querySelector('[role="checkbox"]'));
@@ -266,7 +275,7 @@ test('the complete Subject history family keeps independent headings, bounded su
         .filter((call) => call.path === `/v1/subjects/${first.id}` && !call.includeViewerActions)
         .every((call) => call.authorization === null),
     ).toBe(true);
-    expect(a.querySelector('nav a')?.getAttribute('href')).toBe(currentHref);
+    expect(currentLink(a).getAttribute('href')).toBe(currentHref);
     expect(a.textContent).toContain(m.changes_current_notice());
     await click(b, selectFive);
     expect(document.activeElement).toBe(button(b, selectFive));
@@ -754,7 +763,7 @@ test('the complete Subject history family keeps independent headings, bounded su
         headers: { 'X-CSRF-Token': 'fresh-csrf' },
       },
     ]);
-    expect(host.querySelector('nav a')?.getAttribute('href')).toBe(currentHref);
+    expect(currentLink(host).getAttribute('href')).toBe(currentHref);
     let pendingList = Promise.withResolvers<ChangesRead>();
     historyRead = async (input) => {
       requests.push(input);
