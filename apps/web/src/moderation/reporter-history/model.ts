@@ -1,5 +1,6 @@
 import type { Kernel } from '@rezics/client';
 import { isCanonicalPublicHandle } from '../../accounts/public-profile/handle';
+import { isManuscriptHistoryHref, sameManuscriptRoute } from './manuscript';
 
 type ReporterHistoryRoute = Kernel['~Routes']['v1']['reports']['me']['get'];
 export type ReporterHistoryQuery = ReporterHistoryRoute['query'];
@@ -60,10 +61,19 @@ function entry(value: unknown): ReporterHistoryEntry {
   const id = identity(row.id);
   const target = object(row.target, ['kind', 'id']);
   const kind = target.kind;
-  if (kind !== 'account' && kind !== 'thread' && kind !== 'post' && kind !== 'subject' && kind !== 'realm')
+  if (
+    kind !== 'account' &&
+    kind !== 'thread' &&
+    kind !== 'post' &&
+    kind !== 'subject' &&
+    kind !== 'realm' &&
+    kind !== 'manuscript'
+  )
     return invalid();
   const targetId = identity(target.id);
-  if (kind === 'account' && row.revisionId !== null) return invalid();
+  const revisionId = row.revisionId === null ? null : identity(row.revisionId);
+  if (kind === 'account' && revisionId !== null) return invalid();
+  if (kind === 'manuscript' && !sameManuscriptRoute(targetId, revisionId)) return invalid();
   const summary = row.targetSummary as Record<string, unknown> | null;
   let targetSummary: ReporterHistoryEntry['targetSummary'];
   if (summary?.state === 'available') {
@@ -71,6 +81,8 @@ function entry(value: unknown): ReporterHistoryEntry {
     const href = text(summary.href);
     if (kind === 'account') {
       if (!href.startsWith('/@') || !isCanonicalPublicHandle(href.slice(2))) return invalid();
+    } else if (kind === 'manuscript') {
+      if (summary.label !== null || !isManuscriptHistoryHref(targetId, href)) return invalid();
     } else if (href !== `/v1/${kind}s/${targetId}`) return invalid();
     targetSummary = { state: 'available', label: nullable(summary.label), href };
   } else {
@@ -92,7 +104,7 @@ function entry(value: unknown): ReporterHistoryEntry {
   return {
     id,
     target: { kind, id: targetId },
-    revisionId: row.revisionId === null ? null : identity(row.revisionId),
+    revisionId,
     reason: text(row.reason),
     evidence: nullable(row.evidence),
     createdAt: timestamp(row.createdAt),

@@ -374,6 +374,7 @@ export function ReporterStatusView({
   const targetKind = {
     account: m.public_account_heading,
     board: m.reporter_status_board,
+    manuscript: m.reporter_status_manuscript,
     thread: m.reporter_status_thread,
     post: m.reporter_status_post,
     subject: m.reporter_status_subject,
