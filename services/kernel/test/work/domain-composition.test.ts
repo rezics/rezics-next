@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { runtimeImports } from '../support/runtime-imports.ts';
 import {
   SDK_RETIREMENT_DISPATCH,
   WORKFLOW_RETENTION_FAMILY_LIMITS,
@@ -374,28 +373,10 @@ test('Work application registers selected admission against fake ports', () => {
 });
 
 test('Work contract, core and application load no native adapters or foreign modules', () => {
-  const transpiler = new Bun.Transpiler({ loader: 'ts', target: 'bun' });
-  const work = resolve(import.meta.dir, '../../src/work');
-  const forbidden = [
-    resolve(work, 'adapters/native.ts'),
-    resolve(work, 'adapters/history-store.ts'),
-    resolve(work, 'authorization.ts'),
-  ];
-  const foreign = /\/(access|history|command|events|semantic|library|search)\//;
-  for (const entry of ['contract/index.ts', 'core/index.ts', 'application/index.ts']) {
-    const start = resolve(work, entry);
-    const seen = new Set<string>([start]);
-    const queue = [start];
-    while (queue.length > 0) {
-      const file = queue.shift()!;
-      for (const { path } of transpiler.scanImports(readFileSync(file, 'utf8'))) {
-        if (!path.startsWith('.') || !path.endsWith('.ts')) continue;
-        const next = resolve(dirname(file), path);
-        if (seen.has(next)) continue;
-        seen.add(next);
-        queue.push(next);
-      }
-    }
+  const forbidden = ['work/adapters/native.ts', 'work/adapters/history-store.ts', 'work/authorization.ts'];
+  const foreign = /(?:^|\/)(access|history|command|events|semantic|library|search)\//;
+  for (const entry of ['work/contract/index.ts', 'work/core/index.ts', 'work/application/index.ts']) {
+    const { files: seen } = runtimeImports([entry]);
     for (const file of forbidden) expect(seen.has(file), `${entry} loaded ${file}`).toBe(false);
     expect(
       [...seen].filter((file) => foreign.test(file)),
