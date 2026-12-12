@@ -283,13 +283,16 @@ export const CanonicalDetailsTab: Story = {
     const tabs = () => subjectTabs(context);
     const overview = await tabs().findByRole('link', { name: m.subject_overview() });
     await expect(overview).toHaveAttribute('aria-current', 'page');
+    const overviewHref = overview.getAttribute('href')!;
     const details = await revealSubjectView(secondaryLink(context, 'details'));
     await expect(details).toHaveAttribute('href', subjectViewHref(fieldnotes, getLocale(), 'details'));
     details.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(secondaryLink(context, 'details')).toHaveAttribute('aria-current', 'page'));
     await expect(await canvas.findByRole('link', { name: fieldnotesExternalLinks[1]! })).toBeVisible();
-    await userEvent.click(tabs().getByRole('link', { name: m.subject_overview() }));
+    const back = slot(context, 'subject-header').querySelector<HTMLAnchorElement>('#subject-heading a')!;
+    await expect(back).toHaveAttribute('href', overviewHref);
+    await userEvent.click(back);
     await waitFor(() =>
       expect(tabs().getByRole('link', { name: m.subject_overview() })).toHaveAttribute('aria-current', 'page'),
     );
