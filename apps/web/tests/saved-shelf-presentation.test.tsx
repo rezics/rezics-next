@@ -1,3 +1,4 @@
+import { performanceAmbientTree } from './performance-ambient';
 import { selectTrigger, selectValue, selectOptions, chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -403,10 +404,12 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
     const render = async () => {
       await act(async () =>
         root.render(
-          createElement(
-            QueryClientProvider,
-            { client: queryClient },
-            createElement(SettingsSessionContext.Provider, { value: owner }, createElement(MountedCard)),
+          performanceAmbientTree(
+            createElement(
+              QueryClientProvider,
+              { client: queryClient },
+              createElement(SettingsSessionContext.Provider, { value: owner }, createElement(MountedCard)),
+            ),
           ),
         ),
       );
@@ -442,11 +445,11 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
         const control = selectTrigger(host, index);
         const option = (await selectOptions(control)).find((item) => item.getAttribute('aria-selected') === 'true')!;
         expect(option.hasAttribute('data-disabled')).toBe(false);
-        expect(option.dataset.value!.startsWith('rating:')).toBe(true);
+        expect(selectValue(control).startsWith('rating:')).toBe(true);
         expect(option.textContent).toContain(direction);
       }
 
-      await select(0, 'table');
+      await select(0, m.library_layout_table());
       await click(m.settings_shelf_save());
       expect(host.textContent).toContain(m.settings_shelf_conflict());
       expect(selectValue(selectTrigger(host, 0))).toBe('table');
@@ -501,10 +504,10 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
       expect(patches).toHaveLength(2);
 
       unknownNext = true;
-      await select(1, 'small');
+      await select(1, m.library_size_small());
       await click(m.settings_shelf_save());
       expect(host.textContent).toContain(m.settings_shelf_uncertain());
-      await select(0, 'list');
+      await select(0, m.library_layout_list());
       await click(m.settings_shelf_retry());
       expect(patches).toHaveLength(4);
       expect(patches[3]?.key).toBe(patches[2]?.key);
@@ -521,7 +524,7 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
       await click(m.settings_shelf_types_load());
       expect(host.textContent).toContain(m.library_types_unavailable());
       expect(host.textContent).not.toContain(m.library_types_empty());
-      await select(8, book);
+      await select(8, m.settings_shelf_type_unknown({ type: book }));
       expect(host.textContent).toContain(m.settings_shelf_type_absent());
       expect(host.textContent).toContain(m.settings_shelf_type_override({ layout: m.library_layout_grid() }));
       expect(host.textContent).toContain(book);
@@ -529,8 +532,8 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
       typesMode = 'loaded';
       browsing = true;
       await click(m.library_types_retry());
-      await select(0, 'table');
-      await select(8, book);
+      await select(0, m.library_layout_table());
+      await select(8, 'Books');
       const patchCount = patches.length;
       await click(m.library_types_next());
       expect(host.textContent).toContain(m.settings_shelf_type_absent());
@@ -556,12 +559,12 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
       await click(m.library_types_retry());
       expect(typeCursors.slice(-2)).toEqual([undefined, undefined]);
       browsing = false;
-      await select(0, 'list');
-      await select(8, movie);
+      await select(0, m.library_layout_list());
+      await select(8, 'Films');
       expect(host.textContent).toContain(m.settings_shelf_type_inherits({ layout: m.library_layout_list() }));
-      await select(9, 'table');
-      await select(8, book);
-      await select(9, 'list');
+      await select(9, m.library_layout_table());
+      await select(8, 'Books');
+      await select(9, m.library_layout_list());
       expect(patches).toHaveLength(5);
       await click(m.settings_shelf_save());
       expect(patches[5]?.body).toEqual({
@@ -571,7 +574,7 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
       expect((current.shelf as typeof initialShelf).gridSize).toBe('small');
       expect((current.shelf as typeof initialShelf).tableColumns).toEqual(initialShelf.tableColumns);
       expect((current.shelf as typeof initialShelf).sorts).toEqual(initialShelf.sorts);
-      await select(8, movie);
+      await select(8, 'Films');
       const visit = Array.from(host.querySelectorAll('a')).find(
         (node) => node.textContent === m.settings_shelf_type_visit(),
       )!;
@@ -606,7 +609,7 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
       });
 
       // A conflict refreshes clean fields and new/absent siblings, retaining only edited scopes.
-      await select(9, 'grid');
+      await select(9, m.library_layout_grid());
       current = {
         ...current,
         version: 11,
@@ -625,7 +628,7 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
       await click(m.settings_shelf_keep_local());
       await click(m.settings_shelf_save());
       expect(patches[8]?.body).toEqual({ expectedVersion: 11, shelf: { layouts: { [movie]: 'grid' } } });
-      await select(8, absent);
+      await select(8, m.settings_shelf_type_unknown({ type: absent }));
       expect(host.textContent).toContain(m.settings_shelf_type_absent());
       expect(host.querySelectorAll('[data-slot="select-trigger"]')).toHaveLength(9);
       await click(m.settings_shelf_type_remove());
@@ -644,7 +647,7 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
       expect(confirmedVersion).toBe(14);
       // Credential replacement retires late discovery and cannot revive a private editor via ABA.
       holdSave = true;
-      await select(0, 'list');
+      await select(0, m.library_layout_list());
       await click(m.settings_shelf_save());
       expect(patches[11]?.body).toEqual({ expectedVersion: 14, shelf: { layouts: { all: 'list' } } });
       typesMode = 'late';

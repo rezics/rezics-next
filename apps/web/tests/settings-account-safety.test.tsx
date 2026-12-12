@@ -102,15 +102,17 @@ test('failed and uncertain native sign-out recover independently without replay 
     managedClient.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken: null });
     await act(async () =>
       root.render(
-        <QueryClientProvider client={managedClient}>
-          <AccountSafetySection
-            state="signed-in"
-            accountId="alice"
-            csrfToken={null}
-            securityHref="https://auth.test/security"
-            onReload={async () => {}}
-          />
-        </QueryClientProvider>,
+        performanceAmbientTree(
+          <QueryClientProvider client={managedClient}>
+            <AccountSafetySection
+              state="signed-in"
+              accountId="alice"
+              csrfToken={null}
+              securityHref="https://auth.test/security"
+              onReload={async () => {}}
+            />
+          </QueryClientProvider>,
+        ),
       ),
     );
     const security = host.querySelector<HTMLAnchorElement>('a[href="https://auth.test/security"]')!;
@@ -137,32 +139,36 @@ test('failed and uncertain native sign-out recover independently without replay 
       expect(visit(security, 'click')).toBe(true);
       expect(visit(deletion, 'auxclick', 1)).toBe(true);
       root.render(
-        <QueryClientProvider client={managedClient}>
-          <AccountSafetySection state="signed-out" returnTo="/en/settings" />
-        </QueryClientProvider>,
+        performanceAmbientTree(
+          <QueryClientProvider client={managedClient}>
+            <AccountSafetySection state="signed-out" returnTo="/en/settings" SignInPrompt={() => <p>Sign in</p>} />
+          </QueryClientProvider>,
+        ),
       );
     });
 
     await act(async () =>
       root.render(
-        <AccountSafetyCard
-          state="signed-in"
-          csrfToken="fresh"
-          securityHref="https://auth.test/security"
-          isCurrent={() => current}
-          onReload={async () => {
-            refreshed++;
-            if (refreshFails) throw new Error('Session unavailable');
-            current = true;
-          }}
-          renameRead={{
-            loading: false,
-            reload: () => {
-              renamed++;
-            },
-            failures: [{ kind: 'failed', status: 503 }],
-          }}
-        />,
+        performanceAmbientTree(
+          <AccountSafetyCard
+            state="signed-in"
+            csrfToken="fresh"
+            securityHref="https://auth.test/security"
+            isCurrent={() => current}
+            onReload={async () => {
+              refreshed++;
+              if (refreshFails) throw new Error('Session unavailable');
+              current = true;
+            }}
+            renameRead={{
+              loading: false,
+              reload: () => {
+                renamed++;
+              },
+              failures: [{ kind: 'failed', status: 503 }],
+            }}
+          />,
+        ),
       ),
     );
     await click('button[type="submit"]');
@@ -250,18 +256,20 @@ test('a never-settling session recovery finishes visibly without another sign-ou
     try {
       await act(async () =>
         root.render(
-          <AccountSafetyCard
-            state="signed-in"
-            csrfToken="fresh"
-            securityHref="https://auth.test/security"
-            onReload={() => hang.promise}
-            renameRead={{
-              loading: false,
-              reload: () => {
-                renamed++;
-              },
-            }}
-          />,
+          performanceAmbientTree(
+            <AccountSafetyCard
+              state="signed-in"
+              csrfToken="fresh"
+              securityHref="https://auth.test/security"
+              onReload={() => hang.promise}
+              renameRead={{
+                loading: false,
+                reload: () => {
+                  renamed++;
+                },
+              }}
+            />,
+          ),
         ),
       );
       await act(async () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
@@ -305,15 +313,17 @@ test('old-viewer late completion cannot restore a link or unlock an old form', a
     };
     await act(async () =>
       root.render(
-        <AccountSafetyCard
-          state="signed-in"
-          csrfToken="fresh"
-          securityHref="https://auth.test/security"
-          isCurrent={() => current}
-          onReload={() => hang.promise}
-          renameAccount={available}
-          renameRead={{ loading: false, reload() {} }}
-        />,
+        performanceAmbientTree(
+          <AccountSafetyCard
+            state="signed-in"
+            csrfToken="fresh"
+            securityHref="https://auth.test/security"
+            isCurrent={() => current}
+            onReload={() => hang.promise}
+            renameAccount={available}
+            renameRead={{ loading: false, reload() {} }}
+          />,
+        ),
       ),
     );
     expect(host.querySelector(`a[href="${renameHref}"]`)).toBeTruthy();
@@ -326,15 +336,17 @@ test('old-viewer late completion cannot restore a link or unlock an old form', a
     current = false;
     await act(async () =>
       root.render(
-        <AccountSafetyCard
-          state="signed-in"
-          csrfToken="fresh"
-          securityHref="https://auth.test/security"
-          isCurrent={() => current}
-          onReload={() => hang.promise}
-          renameAccount={available}
-          renameRead={{ loading: false, reload() {} }}
-        />,
+        performanceAmbientTree(
+          <AccountSafetyCard
+            state="signed-in"
+            csrfToken="fresh"
+            securityHref="https://auth.test/security"
+            isCurrent={() => current}
+            onReload={() => hang.promise}
+            renameAccount={available}
+            renameRead={{ loading: false, reload() {} }}
+          />,
+        ),
       ),
     );
     expect(host.querySelector(`a[href="${renameHref}"]`)).toBeNull();
@@ -364,42 +376,48 @@ test('same-viewer return after an Auth destination keeps current native links an
     };
     await act(async () =>
       root.render(
-        <AccountSafetyCard
-          state="signed-in"
-          csrfToken="fresh"
-          securityHref="https://auth.test/security"
-          onReload={() => {}}
-          renameAccount={available}
-          renameRead={{ loading: false, reload() {} }}
-        />,
+        performanceAmbientTree(
+          <AccountSafetyCard
+            state="signed-in"
+            csrfToken="fresh"
+            securityHref="https://auth.test/security"
+            onReload={() => {}}
+            renameAccount={available}
+            renameRead={{ loading: false, reload() {} }}
+          />,
+        ),
       ),
     );
     expect(host.querySelector(`a[href="${renameHref}"]`)).toBeTruthy();
     expect(host.querySelector('a[href="https://auth.test/security"]')).toBeTruthy();
     await act(async () =>
       root.render(
-        <AccountSafetyCard
-          state="signed-in"
-          csrfToken="fresh"
-          securityHref="https://auth.test/security"
-          isCurrent={() => false}
-          onReload={() => {}}
-          renameAccount={available}
-          renameRead={{ loading: false, reload() {} }}
-        />,
+        performanceAmbientTree(
+          <AccountSafetyCard
+            state="signed-in"
+            csrfToken="fresh"
+            securityHref="https://auth.test/security"
+            isCurrent={() => false}
+            onReload={() => {}}
+            renameAccount={available}
+            renameRead={{ loading: false, reload() {} }}
+          />,
+        ),
       ),
     );
     expect(host.querySelector(`a[href="${renameHref}"]`)).toBeNull();
     await act(async () =>
       root.render(
-        <AccountSafetyCard
-          state="signed-in"
-          csrfToken="fresh"
-          securityHref="https://auth.test/security"
-          onReload={() => {}}
-          renameAccount={available}
-          renameRead={{ loading: false, reload() {} }}
-        />,
+        performanceAmbientTree(
+          <AccountSafetyCard
+            state="signed-in"
+            csrfToken="fresh"
+            securityHref="https://auth.test/security"
+            onReload={() => {}}
+            renameAccount={available}
+            renameRead={{ loading: false, reload() {} }}
+          />,
+        ),
       ),
     );
     expect(host.querySelectorAll(`a[href="${renameHref}"]`)).toHaveLength(1);
@@ -430,7 +448,7 @@ test('keyboard retry explains a wait without moving focus away from another acco
         <a href="/accounts">Accounts</a>
       </AccountSafetyCard>
     );
-    await act(async () => root.render(render(false)));
+    await act(async () => root.render(performanceAmbientTree(render(false))));
     const security = host.querySelector<HTMLAnchorElement>('a[href="https://auth.test/security"]')!;
     const retry = host.querySelector<HTMLButtonElement>(
       `button[aria-label="${m.settings_reload()}: ${m.settings_account_rename_heading()}"]`,
@@ -444,15 +462,15 @@ test('keyboard retry explains a wait without moving focus away from another acco
       retry.focus();
       await act(async () => {
         retry.dispatchEvent(new window.MouseEvent('click', { bubbles: true, detail: 0 }));
-        root.render(render(true));
+        root.render(performanceAmbientTree(render(true)));
       });
       expect(host.textContent).toContain(m.rwsafetymenu_loading());
       if (moveFocus) security.focus();
-      await act(async () => root.render(render(false, true)));
+      await act(async () => root.render(performanceAmbientTree(render(false, true))));
       expect(retry.disabled).toBe(true);
       expect(host.textContent).toContain(m.settings_retry_wait());
       expect(document.activeElement).toBe(moveFocus ? security : host.querySelector('[role="status"]'));
-      await act(async () => root.render(render(false)));
+      await act(async () => root.render(performanceAmbientTree(render(false))));
     }
     expect(retries).toBe(2);
     await act(async () => root.unmount());
@@ -488,7 +506,7 @@ test('deliberate current recovery renders the native available destination once 
         }}
       />
     );
-    await act(async () => root.render(render()));
+    await act(async () => root.render(performanceAmbientTree(render())));
     expect(host.querySelector(`a[href="${renameHref}"]`)).toBeNull();
     expect(host.textContent).toContain(m.settings_account_rename_failed());
     await act(async () =>
@@ -498,7 +516,7 @@ test('deliberate current recovery renders the native available destination once 
         )!
         .click(),
     );
-    await act(async () => root.render(render()));
+    await act(async () => root.render(performanceAmbientTree(render())));
     expect(host.querySelectorAll(`a[href="${renameHref}"]`)).toHaveLength(1);
     expect(host.textContent).not.toContain(m.settings_account_rename_failed());
     await act(async () =>
@@ -508,7 +526,7 @@ test('deliberate current recovery renders the native available destination once 
         )!
         .click(),
     );
-    await act(async () => root.render(render()));
+    await act(async () => root.render(performanceAmbientTree(render())));
     expect(host.querySelector(`a[href="${renameHref}"]`)).toBeNull();
     expect(host.textContent).toContain(m.settings_account_rename_unavailable());
     await act(async () => root.unmount());

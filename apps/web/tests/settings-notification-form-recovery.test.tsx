@@ -1,3 +1,5 @@
+import { m } from '../src/paraglide/messages.js';
+import { performanceAmbientTree } from './performance-ambient';
 import { expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -174,7 +176,7 @@ test('native kind forms own each field once; hydration retains choices and recov
   );
   const host = window.document.createElement('main');
   window.document.body.append(host);
-  host.innerHTML = renderToString(card);
+  host.innerHTML = renderToString(performanceAmbientTree(card));
   expect(host.querySelectorAll('form')).toHaveLength(4);
   for (const [index, form] of [...host.querySelectorAll('form')].entries()) {
     const kind = Object.keys(initial)[index];
@@ -189,16 +191,18 @@ test('native kind forms own each field once; hydration retains choices and recov
   }
   const readOnlyHost = window.document.createElement('main');
   readOnlyHost.innerHTML = renderToString(
-    <NotificationsCard
-      initial={{ ...initialPage, actions: [] }}
-      version={7}
-      csrfToken="token"
-      action="/en/settings"
-      io={io}
-      onVersionChange={() => {}}
-    />,
+    performanceAmbientTree(
+      <NotificationsCard
+        initial={{ ...initialPage, actions: [] }}
+        version={7}
+        csrfToken="token"
+        action="/en/settings"
+        io={io}
+        onVersionChange={() => {}}
+      />,
+    ),
   );
-  expect(readOnlyHost.textContent).toContain('current account access does not allow changes');
+  expect(readOnlyHost.textContent).toContain(m.settings_notifications_read_only());
   expect(
     [...readOnlyHost.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].every((input) => input.disabled),
   ).toBe(true);
@@ -215,14 +219,14 @@ test('native kind forms own each field once; hydration retains choices and recov
     );
   try {
     await act(async () => {
-      root = hydrateRoot(host as unknown as HTMLElement, card);
+      root = hydrateRoot(host as unknown as HTMLElement, performanceAmbientTree(card));
     });
     expect(calls.map((call) => call.notifications)).toEqual([{ reply: false }]);
     expect(host.querySelector<HTMLInputElement>('input[name="enabled"]')!.checked).toBe(false);
     currentReadPage = readOnlyCurrentPage;
     await click('Reload');
-    expect(host.textContent).toContain('current account access does not allow changes');
-    expect(host.textContent).toContain('Current account access does not allow this retained operation');
+    expect(host.textContent).toContain(m.settings_notifications_read_only());
+    expect(host.textContent).toContain(m.settings_notifications_review_unavailable());
     const blockedSave = [...host.querySelectorAll<HTMLButtonElement>('[role="alert"] button')].find(
       (button) => button.textContent === 'Save reviewed choices',
     );
@@ -280,7 +284,7 @@ test('native kind forms own each field once; hydration retains choices and recov
 
     refuseNextReset = true;
     await click('Restore defaults');
-    expect(host.textContent).toContain('Current account access does not allow this retained operation');
+    expect(host.textContent).toContain(m.settings_notifications_review_unavailable());
     const reviewedRestore = () =>
       [...host.querySelectorAll<HTMLButtonElement>('[role="alert"] button')].find(
         (button) => button.textContent === 'Restore defaults',
@@ -389,7 +393,7 @@ test('timed-out Save and replay read recover deliberately in the rendered notifi
   );
   const host = window.document.createElement('main');
   window.document.body.append(host);
-  host.innerHTML = renderToString(card);
+  host.innerHTML = renderToString(performanceAmbientTree(card));
   let root: ReturnType<typeof hydrateRoot> | undefined;
   let deadlines: ReturnType<typeof controlledManagedDeadlines> | undefined;
   const visibleButton = (text: string) =>
@@ -411,7 +415,7 @@ test('timed-out Save and replay read recover deliberately in the rendered notifi
     inputFor(kind).form!.querySelector<HTMLInputElement>('input[name="expectedVersion"]')!.value;
   try {
     await act(async () => {
-      root = hydrateRoot(host as unknown as HTMLElement, card);
+      root = hydrateRoot(host as unknown as HTMLElement, performanceAmbientTree(card));
     });
     deadlines = controlledManagedDeadlines();
     await submitKind('reply', false);
@@ -583,7 +587,7 @@ test('a stale first-send receipt is consumed before a failed read and later revi
   );
   const host = window.document.createElement('main');
   window.document.body.append(host);
-  host.innerHTML = renderToString(card(7));
+  host.innerHTML = renderToString(performanceAmbientTree(card(7)));
   let root: ReturnType<typeof hydrateRoot> | undefined;
   const click = async (text: string) =>
     act(async () =>
@@ -603,12 +607,12 @@ test('a stale first-send receipt is consumed before a failed read and later revi
     });
   try {
     await act(async () => {
-      root = hydrateRoot(host as unknown as HTMLElement, card(7));
+      root = hydrateRoot(host as unknown as HTMLElement, performanceAmbientTree(card(7)));
     });
     await submitKind('reply', false);
     expect(calls).toMatchObject([{ expectedVersion: 7, notifications: { reply: false } }]);
     await act(async () => {
-      root!.render(card(9));
+      root!.render(performanceAmbientTree(card(9)));
     });
     await act(async () => {
       resolveFirst({ ok: true, version: 8, notifications: receipt, page: receiptPage });
@@ -717,7 +721,7 @@ test('a later edit survives historical receipt and current read until the whole 
   );
   const host = window.document.createElement('main');
   window.document.body.append(host);
-  host.innerHTML = renderToString(card);
+  host.innerHTML = renderToString(performanceAmbientTree(card));
   host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked = false;
   let root: ReturnType<typeof hydrateRoot> | undefined;
   const click = async (text: string) =>
@@ -744,7 +748,7 @@ test('a later edit survives historical receipt and current read until the whole 
   };
   try {
     await act(async () => {
-      root = hydrateRoot(host as unknown as HTMLElement, card);
+      root = hydrateRoot(host as unknown as HTMLElement, performanceAmbientTree(card));
     });
     expect(calls[0]!.notifications).toEqual({ reply: false });
     const original = calls[0]!;
