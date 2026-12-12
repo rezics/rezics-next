@@ -194,7 +194,7 @@ function RealmWindow({ realmId, search }: RealmList) {
             {page.state === 'ready' ? (
               <>
                 <DiscussionWatchEntry placeId={realmId} returnTo={returnHref} />
-                <DiscussionQuestionEntry placeId={realmId} />
+                <DiscussionQuestionEntry placeId={realmId} returnTo={returnHref} />
                 <StartDiscussion placeId={realmId} returnTo={returnHref} current={resultCurrent} />
               </>
             ) : null}

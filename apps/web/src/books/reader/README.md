@@ -93,9 +93,24 @@ A session or address change retires the read. Opening a Book this way neither sa
 nor searches downloaded chapters. A withdrawn opening cannot be recovered from a prior visit.
 
 Subject links depend on separate public reads of the author's references, four at a time. An unavailable
-reference cannot prevent reading the opening. **Contents** becomes available when a public outline window
-has a disclosed entry and the current release still identifies the same opening. Failure to read the
-outline leaves the introduction available.
+reference cannot prevent reading the opening. **Contents** becomes available when the public root has
+a disclosed entry or another page, and the current release still identifies the same opening. If the entire
+first page is unavailable, readers can still reach the next one. Contents requests fresh cursors for the
+actual reader. Failure to read the outline leaves the introduction available.
+
+When a reader opens the introduction from a chapter, the active visit retains a return to that exact
+chapter. The contents link preserves the reader's language and catalogue return. Shared opening links,
+reports and new tabs start independently.
+
+## Chapter references
+
+After an original chapter, the reader shows the licence saved with that version. Expand **Subject references**
+to look up the linked entries four at a time. The links belong to the exact release, placement and language
+on screen. A later edit to the manuscript or opening leaves those references unchanged. A reference can
+identify a character, place or other entry. It never sets the Book’s Library identity or discussion destination.
+
+The reader requests public labels independently and omits inaccessible links. A chapter without references
+is still readable. A reused Post keeps its own source, and downloaded copies retain their existing format.
 
 ## Production admission and links
 

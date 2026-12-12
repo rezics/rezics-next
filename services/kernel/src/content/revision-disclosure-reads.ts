@@ -1,6 +1,15 @@
 import type { AccessClient, Actor } from '../request/access.ts';
 import { ContentNotFoundError } from './commands.ts';
-import { snapshot } from './reads.ts';
+import { routeOf } from '../route/route.ts';
+import { accessCheck, readAccountCommandState } from './access-port.ts';
+import type { AnchoredPosition } from './model.ts';
+import {
+  readPostMetadata,
+  snapshot,
+  type ContentReadDependencies,
+  type NativePostMetadata,
+  type RetainContentRead,
+} from './reads.ts';
 import {
   revisionDisclosureRequiredFor,
   type RevisionDisclosureLookupInput,
@@ -13,8 +22,11 @@ import {
 import {
   lookupIssuedRevisionDisclosure,
   observationOf,
+  revisionDisclosureCatalogueHome,
   revisionDisclosureRow,
   revisionDisclosureSourceHome,
+  sameRevisionDisclosureTarget,
+  sourceOf,
 } from './revision-disclosure-store.ts';
 import { observeRevisionDisclosureSource, revisionDisclosureSourceCurrent } from './revision-disclosure-source.ts';
 
@@ -22,6 +34,98 @@ export type RevisionDisclosureReadContext = Readonly<{ deadline: number; actor: 
 
 function deny(): never {
   throw new ContentNotFoundError();
+}
+
+type IssuerStatus =
+  | { state: 'issued'; catalogueId: string; disclosureId: string }
+  | { state: 'none'; catalogueId: string };
+
+/** The source author may recover a revocation handle without issuing consent.
+ * Resolve both presence and absence inside the retained Post's final snapshot. */
+export async function readIssuerRevisionDisclosure(
+  deps: ContentReadDependencies,
+  input: RevisionDisclosureLookupInput,
+  context: RevisionDisclosureReadContext,
+): Promise<{ value: IssuerStatus; anchors: AnchoredPosition[] }> {
+  const { actor, deadline } = context;
+  if (actor.kind !== 'account' || !Number.isSafeInteger(actor.authnEpoch) || actor.authnEpoch < 1) deny();
+  const { catalogueId, target } = structuredClone(input);
+  const route = revisionDisclosureSourceHome(target);
+  const catalogueRoute = revisionDisclosureCatalogueHome(catalogueId);
+  const accountRoute = routeOf(actor.accountId);
+  if (route === null || catalogueRoute === null || accountRoute === null) deny();
+
+  const matches = (post: NativePostMetadata | null) =>
+    post?.documentKind === 'opening' &&
+    post.authorId === actor.accountId &&
+    post.id === target.postId &&
+    post.threadId === target.threadId &&
+    post.revisionId === target.revisionId &&
+    post.sha256 === target.sha256 &&
+    (post.visibility === 'draft' || post.visibility === 'published');
+  const retained: { current?: Parameters<RetainContentRead<NativePostMetadata>>[0]; status?: IssuerStatus } = {};
+  const initial = await readPostMetadata(deps, target.threadId, target.postId, context, target.revisionId, (current) => {
+    retained.current = current;
+  });
+  const post = initial.value;
+  if (!post || !matches(post) || !retained.current) deny();
+  const revise = await accessCheck(
+    deps.access,
+    actor,
+    'post:revise',
+    { route, id: target.postId },
+    { pool: deps.pool, deadline },
+  );
+  const active = async (client: AccessClient) => {
+    const account = await readAccountCommandState(client, accountRoute, actor.accountId);
+    if (
+      account?.kind !== 'actor' ||
+      account.state !== 'active' ||
+      account.fenced ||
+      account.minimumAuthnEpoch > BigInt(actor.authnEpoch)
+    )
+      deny();
+  };
+  const anchors: AnchoredPosition[] = [];
+  if (accountRoute !== route) anchors.push((await snapshot(deps, actor.accountId, context, active)).anchor);
+  const final = await retained.current(async (client) => {
+    if (!(await revise(client))) deny();
+    if (accountRoute === route) await active(client);
+    if (post.visibility === 'draft') {
+      const source = await observeRevisionDisclosureSource(client, target);
+      if (!source || source.creatorAccountId !== actor.accountId || source.licence !== post.licence) deny();
+    }
+    const row = await lookupIssuedRevisionDisclosure(client, catalogueId, target);
+    if (!row) {
+      retained.status = { state: 'none', catalogueId };
+      return;
+    }
+    // Revoke remains possible after publication. Compare the source transaction
+    // identities, not a later head's visibility or security revision at issue.
+    const issued = sourceOf(row);
+    if (
+      row.revoked_at !== null ||
+      row.issuer_account_id !== actor.accountId ||
+      row.catalogue_id !== catalogueId ||
+      row.catalogue_route !== catalogueRoute ||
+      !sameRevisionDisclosureTarget(issued, target) ||
+      issued.licence !== post.licence ||
+      !(await revisionDisclosureSourceCurrent(client, issued))
+    )
+      deny();
+    retained.status = { state: 'issued', catalogueId, disclosureId: row.disclosure_id };
+  });
+  if (
+    !retained.status ||
+    !final.value ||
+    !matches(final.value) ||
+    final.value.licence !== post.licence ||
+    final.value.visibility !== post.visibility ||
+    final.anchor.epoch !== initial.anchor.epoch
+  )
+    deny();
+  anchors.push(final.anchor);
+  return { value: retained.status, anchors };
 }
 
 /** Exact issued consent. Revoked rows are visible to the issuer only as revoked. */

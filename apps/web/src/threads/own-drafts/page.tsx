@@ -706,7 +706,7 @@ function BoundOwnDraftsPage({
     setEditingSource(null);
     leaveCommandPresentation();
     const authnEpoch = nativeEpoch.current.value ?? identity.authnEpoch;
-    void readSelectedOwnDraft(reader, { ...identity, authnEpoch }, entry, controller.signal, current)
+    void readSelectedOwnDraft(reader, { ...identity, authnEpoch }, entry, controller.signal, current, !!commands)
       .then((result) => {
         if (
           controller.signal.aborted ||
@@ -806,7 +806,7 @@ function BoundOwnDraftsPage({
     setEditingSource(source);
   };
 
-  const acknowledged = (action: 'save' | 'publish') => {
+  const acknowledged = (action: 'save' | 'publish', submittedTitle?: string) => {
     const entry = readySelection?.entry;
     if (!entry || !current()) return;
     commandController.current?.abort();
@@ -825,7 +825,7 @@ function BoundOwnDraftsPage({
       action,
       postId: entry.id,
       submitted: {
-        title: entry.title,
+        title: submittedTitle ?? entry.title,
         revisionId: entry.revisionId,
         source: editingSource ?? 'server',
         sourceRevision:

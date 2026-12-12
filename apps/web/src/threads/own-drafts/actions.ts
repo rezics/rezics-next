@@ -92,6 +92,7 @@ export const resumeOwnDraftPost = createServerFn({ method: 'GET' })
     accountId: requiredId(value.accountId),
     ...(value.authnEpoch === undefined ? {} : { authnEpoch: requiredAuthnEpoch(value.authnEpoch) }),
     id: requiredId(value.id),
+    ...(value.openingRevisionId === undefined ? {} : { openingRevisionId: requiredId(value.openingRevisionId) }),
     threadId: requiredId(value.threadId),
   }))
   .handler(async ({ data }) => {

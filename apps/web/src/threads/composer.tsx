@@ -72,7 +72,7 @@ function RichTextEditor({ fallback = null, ...props }: RichTextEditorProps & { f
 
 type WriteResult<T> = { ok: true; value: T } | WriteFailure;
 
-type WritingAction = 'create' | 'reply' | 'save' | 'publish';
+type WritingAction = 'create' | 'create-draft' | 'reply' | 'save' | 'publish';
 type WritingRequest<Result, Value> = {
   send: () => Promise<Result>;
   finish: (value: Value) => void;
@@ -92,6 +92,8 @@ const authoringActionClassName =
 
 function writingActionLabel(action: WritingAction): string {
   switch (action) {
+    case 'create-draft':
+      return m.thread_new_private_save();
     case 'create':
       return m.thread_recovery_create();
     case 'reply':
@@ -158,7 +160,7 @@ function WritingRequestRecovery({
           {m.thread_recovery_submitted()}
         </NativeDisclosureSummary>
         <section id={reader} aria-label={m.thread_recovery_submitted()} className="min-w-0 space-y-3 pt-3">
-          {request.action === 'create' ? (
+          {request.action === 'create' || request.action === 'create-draft' ? (
             <div>
               <h4 className="text-sm text-muted-foreground">{m.thread_title_label()}</h4>
               <p className="font-semibold whitespace-pre-wrap">{command.title}</p>
@@ -192,7 +194,7 @@ function WritingRequestRecovery({
           onClick={onRetry}
         >
           {submitting ? <Spinner aria-hidden="true" role="presentation" /> : null}
-          {m.thread_recovery_retry_original()}
+          {request.action === 'create-draft' ? m.own_drafts_retry_save() : m.thread_recovery_retry_original()}
         </Button>
         <Button
           ref={keepButton}
@@ -712,6 +714,7 @@ type PostComposerProps<T, Context> = {
     context: string;
     recovery: WritingScope | null;
     hasPollDraft: boolean;
+    accountDraft?: boolean;
     admitted: boolean;
   };
   slowModeScopeKey?: string;
@@ -785,8 +788,8 @@ function PostComposerContent<T, Context = undefined>({
   const initialSubmissionContext = useRef(JSON.stringify(submissionContext));
   const initialReplyTarget = useRef(replyTargetId ?? null);
   const bodyRef = useRef(body);
-  const latestWorking = useRef({ title, submissionContext, replyTargetId });
-  latestWorking.current = { title, submissionContext, replyTargetId };
+  const latestWorking = useRef({ title, submissionContext, replyTargetId, accountDraft: opening?.accountDraft });
+  latestWorking.current = { title, submissionContext, replyTargetId, accountDraft: opening?.accountDraft };
   const [snapshotPhase, setSnapshotPhase] = useState<'ready' | 'pending' | 'failed'>('ready');
   const snapshotPhaseRef = useRef(snapshotPhase);
   const publishingSnapshot = useRef(false);
@@ -807,6 +810,7 @@ function PostComposerContent<T, Context = undefined>({
     pending: PendingComposerFocus | null;
   }>({ request: 0, caller: focusCaller, parentId: replyTargetId, pending: null });
   const [idempotencyKey, setIdempotencyKey] = useState(initialKey);
+  const lastAccountDraft = useRef(false);
   const replyIntent = useRef(new ReplyIntent<Context>(initialKey));
   const request = useRef<WritingRequest<WriteResult<T>, T> | null>(null);
   const [acknowledged, setAcknowledged] = useState<{ complete: () => void } | null>(null);
@@ -1256,6 +1260,7 @@ function PostComposerContent<T, Context = undefined>({
       if (!replyIntent.current.unresolved || !delivery || !replyIntent.current.original()) return;
     } else {
       if (
+        opening?.accountDraft !== latestWorking.current.accountDraft ||
         replyIntent.current.unresolved ||
         pendingRef.current > 0 ||
         snapshotPhaseRef.current !== 'ready' ||
@@ -1284,9 +1289,10 @@ function PostComposerContent<T, Context = undefined>({
         workingRevision: writingRevision.current,
         credential: sessionCsrfToken(),
         locale,
-        action: titleRequired ? 'create' : 'reply',
-        target: command.parentId ?? containerId ?? boardId ?? '',
+        action: opening?.accountDraft ? 'create-draft' : titleRequired ? 'create' : 'reply',
+        target: command.parentId ?? containerId ?? boardId ?? openingScope?.placeId ?? '',
       };
+      lastAccountDraft.current = !!opening?.accountDraft;
       request.current = delivery;
       setIdempotencyKey(command.idempotencyKey);
     }
@@ -1422,7 +1428,7 @@ function PostComposerContent<T, Context = undefined>({
       disabled={!ready || submitting || pendingUploads > 0 || storageChanged}
     >
       {submitting && opening ? <Spinner aria-hidden="true" role="presentation" /> : null}
-      {m.thread_write_send()}
+      {opening?.accountDraft ? m.thread_new_private_save() : m.thread_write_send()}
     </Button>
   );
   return (
@@ -1557,9 +1563,13 @@ function PostComposerContent<T, Context = undefined>({
               <p>
                 {failure.reason === 'rate-limited' && (openingScope?.placeId || boardId || failure.retryAfter === undefined)
                   ? m.thread_write_wait()
-                  : refusalText(failure)}
+                  : lastAccountDraft.current && failure.reason === 'forbidden'
+                    ? m.thread_new_private_denied()
+                    : refusalText(failure)}
               </p>
-              {failure.reason !== 'media-unavailable' && !replyIntent.current.unresolved ? (
+              {failure.reason !== 'media-unavailable' &&
+              !replyIntent.current.unresolved &&
+              lastAccountDraft.current === !!opening?.accountDraft ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -1567,7 +1577,7 @@ function PostComposerContent<T, Context = undefined>({
                   disabled={submitting}
                   onClick={() => void submit(undefined, replyIntent.current.unresolved)}
                 >
-                  {m.thread_write_retry()}
+                  {opening?.accountDraft ? m.own_drafts_retry_save() : m.thread_write_retry()}
                 </Button>
               ) : null}
               {mediaIssueList(failure.media, bodyRef.current, retryMedia, uploadAgain, removeIssueImage, checking)}

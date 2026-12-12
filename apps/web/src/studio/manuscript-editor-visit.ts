@@ -121,6 +121,7 @@ export class ManuscriptEditorVisit {
   };
   private readonly listeners = new Set<() => void>();
   private readonly request = new AbortController();
+  readonly signal = this.request.signal;
   private readonly readerCurrent;
   private readonly address;
   private command: Command | null = null;

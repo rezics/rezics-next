@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ownDraftNativeReader } from '../threads';
+import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -13,6 +14,7 @@ import { createPostDocumentPort } from './post-document-port';
 import { HostedDraftPointVisit, type EditableHostedChapter } from './hosted-draft-points';
 import { readDraftPointLocation } from './hosted-draft-point-location';
 import { HostedPointOccurrence, HostedPointPin } from './hosted-draft-point-version-view';
+import { HostedDraftPointConsent } from './hosted-draft-point-consent';
 import { HostedDraftPointView } from './hosted-draft-point-view';
 import { HostedPublicationPointVisit } from './hosted-publication-point';
 import { HostedPublicationPointView } from './hosted-publication-point-view';
@@ -20,6 +22,7 @@ import { admitPublicHostedRelease } from './hosted-release-reader-link-public';
 import { hostedSourceConsentTransport } from './hosted-source-consent-actions';
 import { HostedChapterStudio } from './hosted-chapter-studio';
 import { hostedOwnerBookHref } from './hosted-inventory';
+import { workbenchCopy } from './workbench-copy';
 import type { NarrataChoiceBinding } from './narrata-choice';
 
 type Props = {
@@ -140,12 +143,14 @@ export function HostedDraftPointEntry(props: Props) {
   ) {
     if (mounted.kind === 'publication')
       return (
-        <HostedPublicationPointView
-          visit={mounted.visit}
-          locale={locale}
-          onBack={() => setPublication(false)}
-          preparationHref={`${hostedOwnerBookHref(owner.item, owner.viewer)}&prepare=1`}
-        />
+        <AuthoringDepartureBoundary sessionBound={false} navigationMessages={workbenchCopy[locale].departure}>
+          <HostedPublicationPointView
+            visit={mounted.visit}
+            locale={locale}
+            onBack={() => setPublication(false)}
+            preparationHref={`${hostedOwnerBookHref(owner.item, owner.viewer)}&prepare=1`}
+          />
+        </AuthoringDepartureBoundary>
       );
     if (mounted.kind === 'draft' && source && csrfToken)
       return (
@@ -271,7 +276,11 @@ function HostedDraftPointWorkspace({
   onPublication: () => void;
   narrataChoices: Props['narrataChoices'];
 }) {
-  const [selection, setSelection] = useState<{ visit: HostedDraftPointVisit; chapter: EditableHostedChapter }>();
+  const [selection, setSelection] = useState<{
+    visit: HostedDraftPointVisit;
+    chapter: EditableHostedChapter;
+    action: 'edit' | 'permission';
+  }>();
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const chapter = state.kind === 'active' && selection?.visit === visit ? selection.chapter : null;
   const [change, setChange] = useState<ChangedChapter | null>(null);
@@ -304,11 +313,11 @@ function HostedDraftPointWorkspace({
     returnFocus.current = null;
     if (visit.isCurrent()) (target.isConnected ? target : draft.current)?.focus();
   }, [chapter, visit]);
-  const openChapter = (occurrenceId: string, opener: HTMLButtonElement) => {
+  const openChapter = (occurrenceId: string, opener: HTMLButtonElement, action: 'edit' | 'permission' = 'edit') => {
     const selected = visit.chapterForEditor(occurrenceId);
-    if (!selected) return;
+    if (!selected || (action === 'permission' && !('postId' in selected.item.target))) return;
     returnFocus.current = opener;
-    setSelection({ visit, chapter: selected });
+    setSelection({ visit, chapter: selected, action });
   };
   return (
     <>
@@ -329,6 +338,7 @@ function HostedDraftPointWorkspace({
           onPublication={onPublication}
           history={history}
           onOpenChapter={openChapter}
+          onOpenPermission={(occurrenceId, opener) => openChapter(occurrenceId, opener, 'permission')}
         />
       </div>
       {chapter && 'documentId' in chapter.item.target ? (
@@ -336,7 +346,19 @@ function HostedDraftPointWorkspace({
           <HostedPointOccurrence item={chapter.item} locale={locale} />
         </dl>
       ) : null}
-      {chapter ? (
+      {chapter && selection?.action === 'permission' ? (
+        <AuthoringDepartureBoundary sessionBound={false} navigationMessages={workbenchCopy[locale].departure}>
+          <HostedDraftPointConsent
+            chapter={chapter}
+            outline={visit}
+            owner={owner}
+            source={source}
+            csrfToken={csrfToken}
+            locale={locale}
+            onBack={() => setSelection(undefined)}
+          />
+        </AuthoringDepartureBoundary>
+      ) : chapter ? (
         <HostedChapterStudio
           chapter={chapter}
           outline={visit}

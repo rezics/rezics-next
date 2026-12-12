@@ -333,8 +333,17 @@ is unchanged.
 
 | Operation ID                      | Method and path                                | Input                                         |
 | --------------------------------- | ---------------------------------------------- | --------------------------------------------- |
+| `post.get_revision_disclosure`    | `GET /v1/posts/{id}/revisionDisclosure`        | `catalogueId`, `threadId`, `revisionId`, `sha256` |
 | `post.issue_revision_disclosure`  | `POST /v1/posts/{id}:issueRevisionDisclosure`  | `catalogueId`, exact `target`                 |
 | `post.revoke_revision_disclosure` | `POST /v1/posts/{id}:revokeRevisionDisclosure` | `disclosureId`, `catalogueId`, exact `target` |
+
+To revoke later, the opening Post author can look up one exact disclosure without issuing another.
+Supply each query field once. The authenticated author needs current source access and `post:revise`.
+The final Post observation checks the exact revision, current author and live grant for the specified Book.
+An existing grant can still be revoked after the source is published. A successful private, no-store read
+returns `{state: "issued", disclosureId, catalogueId}` or `{state: "none", catalogueId}` for confirmed absence.
+An inaccessible source or a different issuer returns 404. To revoke, submit the observed disclosure ID
+and the same exact source and Book to the existing revoke command.
 
 Both commands require an Idempotency-Key, return the original receipt (`disclosureId`, `state`, `catalogueId`,
 `reused`, optional `durableInitiator`) with `Cache-Control: private, no-store`, and replay that receipt. The path
@@ -863,6 +872,11 @@ the canonical UTF-8 Document bytes as `canonicalBytes`, lowercase `sha256`, sour
 Base64 decodes to the exact canonical snapshot covered by that digest, including stable block IDs. The native 2 MiB body bound applies. Parts
 and unavailable chapters have a null document. Responses use private, no-store caching and record native session
 anchors.
+
+For an original manuscript chapter in a publication, both occurrence resolution and the body endpoint
+include `document.subjectIds`. These are the exact saved references for the selected release occurrence
+and language, up to 128 distinct routed IDs or `[]` when none were saved. Each Subject requires its own
+access check. Reused Posts, draft structures, metadata and Library resume omit this field.
 
 Decision: expose the existing metadata resolver as `hosted_catalogue.resolve_metadata` for Book occurrence and
 breadcrumb reads. Its closed response contains only `catalogueId`, `revisionId`, `kind`, `sourceRevisionId` and

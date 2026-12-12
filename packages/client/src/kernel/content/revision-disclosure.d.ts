@@ -2,7 +2,7 @@ export { REVISION_DISCLOSURE_AUDIENCE, REVISION_DISCLOSURE_ERASURE_PAGE, REVISIO
 export { catalogueOf, incarnationOf, lookupIssuedRevisionDisclosure, observationOf, revisionDisclosureDigest, revisionDisclosureRow, revisionDisclosureSourceHome, sameRevisionDisclosureSource, sameRevisionDisclosureTarget, sourceOf, targetOf, } from './revision-disclosure-store.ts';
 export { observeRevisionDisclosureSource, revisionDisclosureSourceCurrent } from './revision-disclosure-source.ts';
 export { issueRevisionDisclosure, revokeRevisionDisclosure } from './revision-disclosure-commands.ts';
-export { lookupRevisionDisclosure, observeIssuedRevisionDisclosure, publicRevisionDisclosureBaseline, readRevisionDisclosure, revisionDisclosureReaderGate, revisionDisclosureReaderIntent, revisionDisclosureStillIssued, } from './revision-disclosure-reads.ts';
+export { lookupRevisionDisclosure, observeIssuedRevisionDisclosure, publicRevisionDisclosureBaseline, readIssuerRevisionDisclosure, readRevisionDisclosure, revisionDisclosureReaderGate, revisionDisclosureReaderIntent, revisionDisclosureStillIssued, } from './revision-disclosure-reads.ts';
 export { pageRevisionDisclosureErasure } from './revision-disclosure-erasure.ts';
 export { readRevisionDisclosureInitiator, revisionDisclosureSourceDigest } from './revision-disclosure-initiator.ts';
 export { REVISION_DISCLOSURE_EVENTS } from './revision-disclosure-events.ts';

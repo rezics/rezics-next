@@ -11,6 +11,7 @@ import {
   useAuthoringDeparture,
   type AuthoringLocation,
 } from '../threads/authoring-departure';
+import { isRealmContextId } from './realm-context';
 import { SetupContextPickerField } from './setup-context-picker-field';
 import {
   createSetupContextPicker,
@@ -98,6 +99,7 @@ function RealmSetupFormVisit({
   useCallerLayoutEffect(() => caller.connect(), [caller]);
   const controlsId = useId();
   const resultHeading = useRef<HTMLHeadingElement>(null);
+  const catalogueLink = useRef<HTMLAnchorElement>(null);
   const [snapshot, setSnapshot] = useState(initial.kind === 'ready' ? initial : emptySetup);
   const [loaded, setLoaded] = useState(initial.kind === 'ready');
   const [problem, setProblem] = useState<SetupFailure | null>(initial.kind === 'failure' ? initial : null);
@@ -105,7 +107,7 @@ function RealmSetupFormVisit({
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [pending, setPending] = useState<SetupCommand | null>(null);
   const [created, setCreated] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<'address' | 'settings' | 'catalogue' | null>(null);
   const inFlight = useRef(false);
   const { realm, permitted } = snapshot;
   const readOnly = realm?.governanceReadOnly;
@@ -154,6 +156,9 @@ function RealmSetupFormVisit({
   useCallerLayoutEffect(() => {
     if (created) resultHeading.current?.focus();
   }, [created]);
+  useCallerLayoutEffect(() => {
+    if (saved === 'catalogue' && caller.current()) catalogueLink.current?.focus();
+  }, [saved, caller]);
 
   async function refresh() {
     if (inFlight.current || !readReady || !caller.current()) return;
@@ -203,7 +208,7 @@ function RealmSetupFormVisit({
     setPending(command);
     setBusy(true);
     setProblem(null);
-    setSaved(false);
+    setSaved(null);
     try {
       const result = await transport.command(command);
       if (!caller.owns(ticket)) return;
@@ -222,7 +227,14 @@ function RealmSetupFormVisit({
         picker.reset(result.realm.contextId);
       }
       if (command.step === 'realm') setCreated(true);
-      else setSaved(true);
+      else if (
+        command.step === 'settings' &&
+        result.realm.id === command.realmId &&
+        isRealmContextId(command.contextId) &&
+        result.realm.contextId === command.contextId
+      )
+        setSaved('catalogue');
+      else setSaved(command.step);
     } catch {
       if (caller.owns(ticket)) setProblem(unavailable);
     } finally {
@@ -257,6 +269,18 @@ function RealmSetupFormVisit({
           <Link className="text-primary underline underline-offset-4" to="/realms/$id" params={{ id: realm.id }}>
             {m.realm_setup_home()}
           </Link>
+          {saved === 'catalogue' && active && !context.edited ? (
+            <Link
+              ref={catalogueLink}
+              className="text-primary underline underline-offset-4"
+              to="/realms/$id"
+              params={{ id: realm.id }}
+              search={{ view: 'catalogue' }}
+              preload={false}
+            >
+              {m.realm_view_catalogue()}
+            </Link>
+          ) : null}
           {created ? (
             <Link
               className="text-primary underline underline-offset-4"

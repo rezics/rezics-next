@@ -5,6 +5,7 @@ import { useKnowledgeImageRenderer } from './media-view';
 import { KnowledgeDetails, KnowledgeValue, knowledgeActionLink, knowledgeControl, knowledgeLink } from './workspace';
 import { KnowledgeWorkspaceNavigation } from './workspace-navigation';
 import { KnowledgeSubjectPicker } from './subject-picker';
+import type { LocalReferenceSource } from './reference-local';
 import { KnowledgeReferenceAuthoring } from './reference-authoring';
 import { KnowledgeReferenceBody } from './reference-view';
 import { admitReferenceManifest, referenceIssues, type KnowledgeReference } from './reference-model';
@@ -1684,6 +1685,25 @@ function PrivateKnowledgeEditor({
       onCancel={cancelLifecycle}
     />
   );
+  function localReferences(notebookId: string | undefined, documentId: string | null): LocalReferenceSource | undefined {
+    if (
+      !notebookId ||
+      !binding ||
+      access.collaborationRole ||
+      access.read !== 'available' ||
+      access.readOutline !== 'available' ||
+      !operations.inspectReference
+    )
+      return undefined;
+    const expected = { viewer: binding.viewer, csrfToken: binding.csrfToken };
+    return {
+      notebookId,
+      documentId,
+      current: () => active.current,
+      retire,
+      read: (page) => operations.readOutline({ ...page, notebookId }, expected),
+    };
+  }
   if (address.kind === 'create' && !(createdAddress && head && draft && readState === 'ready')) {
     const existing = placementChoice === 'existing-notebook';
     // Admission can still replace the editor owner while the first exposure read is pending.
@@ -1720,6 +1740,11 @@ function PrivateKnowledgeEditor({
           ids={ids}
           locale={locale}
           draft={documentDraft}
+          localSource={
+            existing && access.createDocument === 'available'
+              ? localReferences(destination?.notebookId, null)
+              : undefined
+          }
           disabled={documentFrozen || !!documentReceipt}
           onChange={setDocumentDraft}
           onPendingChange={setEditorPending}
@@ -2419,6 +2444,11 @@ function PrivateKnowledgeEditor({
               ids={ids}
               locale={locale}
               draft={draft}
+              localSource={
+                !preview && !readBusy && !requiresHeadReview && !publicationBusy
+                  ? localReferences(head.notebookId, head.documentId)
+                  : undefined
+              }
               disabled={formLocked}
               onChange={setDraft}
               onPendingChange={setEditorPending}
@@ -2594,6 +2624,7 @@ function DocumentDraftFields({
   onChange,
   anchorSubjectId,
   inspect,
+  localSource,
   onPendingChange,
   onSave,
   glossaryPaste,
@@ -2610,6 +2641,7 @@ function DocumentDraftFields({
   disabled: boolean;
   onChange: (draft: DocumentDraft) => void;
   inspect?: ReferenceInspector | undefined;
+  localSource?: LocalReferenceSource | undefined;
   onPendingChange: (pending: boolean) => void;
   onSave?: (() => void) | undefined;
   glossaryPaste?: boolean;
@@ -2808,6 +2840,7 @@ function DocumentDraftFields({
         disabled={disabled || pendingSnapshot || imageBusy}
         onChange={(next) => onChange({ ...draft, ...next })}
         inspect={inspect}
+        localSource={localSource}
       />
     </div>
   );

@@ -242,7 +242,7 @@ export const startThread = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<{ ok: true; thread: ThreadCreated['thread'] } | WriteFailure> => {
     setResponseHeader('cache-control', 'private, no-store');
     const result = await startThreadRequest(data, getRequest(), env as Partial<SessionEnv>, kernelClient(), refusal);
-    if (result.ok) rememberThreadSlug(result.thread.id, result.thread.title);
+    if (result.ok && result.thread.visibility === 'published') rememberThreadSlug(result.thread.id, result.thread.title);
     return result;
   });
 

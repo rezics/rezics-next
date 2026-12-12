@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
-import type { DocumentImageRenderer, ImageUploader } from '@rezics/editor';
+import type { DocumentImageRenderer, ImageUploader, RichTextEditorProps, UploadAttachment } from '@rezics/editor';
 import { NativeDocumentImage, type DocumentImagePresentation } from '../threads/document-media';
 import { DOCUMENT_MEDIA_LIMIT } from '../threads/document-media-limit';
+import { ComposerAttachmentRow } from '../threads/thread-upload-episode/attachment-row';
+import type { AttachmentObservation } from '../threads/thread-upload-episode/attachments';
 import {
   createMediaReservationIntent,
+  UploadRefusal,
   resumeManuscriptImageUpload,
   uploadManuscriptImage,
   type MediaReservationIntent,
@@ -39,58 +42,87 @@ export async function manuscriptImagesAvailable(
   return ids.every((id) => images.some((image) => image.id === id));
 }
 
-type Reservation = { intent: MediaReservationIntent; mediaId?: string };
+type Reservation = {
+  intent: MediaReservationIntent;
+  mediaId?: string;
+  observation?: AttachmentObservation;
+};
 
-/** Attachment retries stay bound to the same File, occurrence, credential and catalogue. */
+/** The editor retains the same occurrence through retries and retires it on dismissal or snapshot publication. */
 export function manuscriptUploader(
   visit: ManuscriptEditorVisit,
   binding: ManuscriptBinding,
   catalogueId: string,
-): ImageUploader {
-  const attempts = new WeakMap<File, Map<string, Reservation>>();
-  let pending = 0;
-  return async (file, signal, occurrence) => {
+): Pick<RichTextEditorProps, 'upload' | 'renderUpload'> {
+  const attempts = new WeakMap<UploadAttachment | File, Reservation>();
+  const pending = new Set<AbortSignal>();
+  const upload: ImageUploader = async (file, attachmentSignal, occurrence) => {
+    const signal = AbortSignal.any([attachmentSignal, visit.signal]);
     const active = () => !signal.aborted && visit.isCurrent() && visit.snapshot().phase === 'editing';
     if (!active()) throw new DOMException('Visit ended', 'AbortError');
-    if (sources(visit.snapshot().working.body).length + pending >= DOCUMENT_MEDIA_LIMIT)
-      throw new Error('Manuscript image limit reached');
-    let uploads = attempts.get(file);
-    if (!uploads) {
-      uploads = new Map();
-      attempts.set(file, uploads);
-    }
-    const key = occurrence?.id ?? '';
-    let attempt = uploads.get(key);
-    if (!attempt) {
-      attempt = {
-        intent: createMediaReservationIntent(
-          { containerId: catalogueId },
-          file,
-          'manuscript-image',
-          binding.viewer.accountId,
-          binding.csrfToken,
-        ),
-      };
-      uploads.set(key, attempt);
-    }
-    const reservation = attempt;
+    const key = occurrence ?? file;
+    const reservation: Reservation = attempts.get(key) ?? {
+      intent: createMediaReservationIntent(
+        { containerId: catalogueId },
+        file,
+        'manuscript-image',
+        binding.viewer.accountId,
+        binding.csrfToken,
+      ),
+    };
+    if (reservation.intent.file !== file) throw new UploadRefusal('unavailable');
+    attempts.set(key, reservation);
+    delete reservation.observation;
     const options = {
       reservation: reservation.intent,
       onStage: (_stage: unknown, mediaId?: string) => {
-        if (mediaId) reservation.mediaId = mediaId;
+        if (active() && mediaId) reservation.mediaId = mediaId;
       },
     };
-    pending++;
+    const release = () => pending.delete(signal);
     try {
+      if (sources(visit.snapshot().working.body).length + pending.size >= DOCUMENT_MEDIA_LIMIT)
+        throw new UploadRefusal('unavailable');
+      pending.add(signal);
+      signal.addEventListener('abort', release, { once: true });
       const image = await (reservation.mediaId
         ? resumeManuscriptImageUpload(catalogueId, reservation.mediaId, file, signal, options)
         : uploadManuscriptImage(catalogueId, file, signal, options));
       if (!active()) throw new DOMException('Visit ended', 'AbortError');
-      uploads.delete(key);
+      // Insertion can still fail. Retry must check this reservation again, never reserve a second image.
+      reservation.mediaId = image.src;
+      reservation.observation = { stage: 'insertion' };
       return image;
+    } catch (error) {
+      if (active()) {
+        const refusal = error instanceof UploadRefusal ? error : new UploadRefusal('unavailable');
+        if (refusal.mediaId) reservation.mediaId = refusal.mediaId;
+        reservation.observation = {
+          stage: 'failed',
+          refusal,
+          recovery: ['rejected', 'type', 'too-large'].includes(refusal.reason)
+            ? 'replace'
+            : reservation.mediaId
+              ? 'known-media'
+              : 'exact',
+        };
+      }
+      throw error;
     } finally {
-      pending--;
+      signal.removeEventListener('abort', release);
+      release();
     }
+  };
+  return {
+    upload,
+    renderUpload: (attachment, actions) => (
+      <ComposerAttachmentRow
+        attachment={attachment}
+        observation={attempts.get(attachment)?.observation}
+        actions={actions}
+        current={visit.isCurrent}
+      />
+    ),
   };
 }
 

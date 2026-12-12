@@ -6,11 +6,11 @@ import { bookTocIndex, bookTocRows } from './book-toc';
 import {
   sameBookDocument,
   sameBookSource,
+  type BookConsentSource,
   type BookDocument,
   type BookOrganizerPort,
   type BookPlacement,
   type BookStructure,
-  type ExactDocument,
   type PublicationTarget,
   type StudioResult,
 } from './contract';
@@ -27,6 +27,7 @@ import {
   type HostedBookNative,
   type HostedCreate,
   type HostedPlacement,
+  type HostedPostTarget,
   type HostedPublish,
   type HostedRevise,
   type HostedTarget,
@@ -82,18 +83,59 @@ export class HostedBookAdapter implements BookOrganizerPort {
     ) ?? [];
 
   createSourceConsent = async (
-    document: ExactDocument,
+    source: BookConsentSource,
     signal: AbortSignal,
   ): Promise<StudioResult<HostedSourceConsentVisit>> => {
-    if (!this.current() || signal.aborted || !this.book || !this.consentOptions) return ended();
-    if ('documentId' in document) return invalid();
-    const catalogueId = this.book.revision.catalogueId;
-    const target = await this.target(document, signal);
-    if (!target.ok) return target;
-    if (!this.current() || signal.aborted || this.book?.revision.catalogueId !== catalogueId) return ended();
-    if (!('postId' in target.value)) return invalid();
-    const visit = new HostedSourceConsentVisit({ ...this.consentOptions, isCurrent: this.current });
-    visit.select({ catalogueId, target: target.value });
+    const book = this.book;
+    if (!this.current() || signal.aborted || !book || !this.consentOptions) return ended();
+    if ('documentId' in source) return invalid();
+    const { catalogueId, revisionId } = book.revision;
+    const current = () => this.current() && !signal.aborted && this.book === book;
+    let target: HostedPostTarget;
+    if ('target' in source) {
+      const { occurrenceId, language, title, target: observed } = source;
+      if (
+        source.catalogueId !== catalogueId ||
+        source.revisionId !== revisionId ||
+        book.defaultLanguages?.[occurrenceId] === language ||
+        !book.placements.some((row) => row.occurrenceId === occurrenceId && row.kind === 'chapter')
+      )
+        return stale();
+      // Recheck just the selected alternative. A canonical fallback cannot establish its Post or Thread.
+      const { readHostedDraftLanguages } = await import('./hosted-actions');
+      if (!current()) return ended();
+      const result = await readHostedDraftLanguages({
+        data: {
+          catalogueId,
+          revisionId,
+          occurrenceId,
+          query: { language },
+          expectedViewer: this.consentOptions.viewer,
+          locale: getLocale(),
+        },
+        signal,
+      });
+      if (!current()) return ended();
+      if (!result.ok) return result;
+      if (!('occurrence' in result.value)) return stale();
+      const row = result.value.occurrence;
+      if (
+        row.selectedLanguage !== language ||
+        row.title !== title ||
+        !('postId' in row.target) ||
+        !sameHostedTarget(row.target, observed)
+      )
+        return stale();
+      target = row.target;
+    } else {
+      const resolved = await this.target(source, signal);
+      if (!resolved.ok) return resolved;
+      if (!current()) return ended();
+      if (!('postId' in resolved.value)) return invalid();
+      target = resolved.value;
+    }
+    const visit = new HostedSourceConsentVisit({ ...this.consentOptions, isCurrent: current });
+    visit.select({ catalogueId, target });
     return { ok: true, value: visit };
   };
 

@@ -1,3 +1,5 @@
+import type { MenuEntry } from '@rezics/ui/menu';
+import { ReplyIcon } from 'lucide-react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useSyncExternalStore, type MouseEvent } from 'react';
 import { ThreadCardMenu, ThreadCardSave } from '../features/feed/thread-card-menu';
@@ -5,6 +7,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { readerSessionSource } from '../reader/lifetime/session-source';
 import type { VerificationConfig } from '../report/turnstile';
+import { websiteSignInHref } from '../session/return-target';
 import { threadLocation } from './thread-href';
 
 type Props = {
@@ -14,10 +17,19 @@ type Props = {
   origin: { key: string; isCurrent(): boolean };
   reader: string | null;
   watch?: boolean;
+  questionReply?: 'available' | 'sign_in_required' | null | undefined;
 };
 
 /** The list owns source admission. Only an explicit Save or Watch opens a personal read. */
-export function DiscussionRowActions({ thread, href, verification, origin, reader, watch = true }: Props) {
+export function DiscussionRowActions({
+  thread,
+  href,
+  verification,
+  origin,
+  reader,
+  watch = true,
+  questionReply,
+}: Props) {
   const client = useContext(QueryClientContext);
   const session = readerSessionSource(client);
   const revision = useSyncExternalStore(session.subscribe, session.snapshot, session.serverSnapshot);
@@ -41,7 +53,22 @@ export function DiscussionRowActions({ thread, href, verification, origin, reade
     origin: { key, isCurrent },
     reader,
   };
-  // Sign-in links also occur inside the menu portal and bypass action callbacks.
+  const extraEntries: MenuEntry[] = [];
+  if (questionReply && client && isCurrent()) {
+    // Keep the encoded Subject window and row anchor. Only the outer fragment selects the composer.
+    const replyHref = `${href.split('#', 1)[0]}#reply`;
+    if (questionReply === 'available' && reader !== null) {
+      extraEntries.push({ type: 'link', label: m.thread_reply_label(), icon: <ReplyIcon />, href: replyHref });
+    } else if (questionReply === 'sign_in_required' && reader === null) {
+      extraEntries.push({
+        type: 'link',
+        label: m.threads_sign_in_to_reply(),
+        icon: <ReplyIcon />,
+        href: websiteSignInHref(replyHref),
+      });
+    }
+  }
+  // Navigation links also occur inside the menu portal and bypass action callbacks.
   const guardLink = (event: MouseEvent<HTMLDivElement>) => {
     if (event.target instanceof Element && event.target.closest('a') && !isCurrent()) event.preventDefault();
   };
@@ -58,6 +85,7 @@ export function DiscussionRowActions({ thread, href, verification, origin, reade
       <ThreadCardMenu
         {...card}
         shareHref={shareHref}
+        extraEntries={extraEntries}
         {...(watch ? {} : { watch: false })}
         {...(thread.revisionId ? { revisionId: thread.revisionId } : {})}
         {...(verification ? { verification } : {})}
