@@ -25,7 +25,7 @@ test('Propose an ordered work composition with real qualified part relations thr
   const proposed = await relation.propose(command);
   if (!proposed.ok) throw new Error('Expected a native proposal');
   expect(fixture.holder.subject.statements['wdt:P179']![0]!.qualifiers).toEqual(original.qualifiers);
-  const post = fixture.calls.find((call) => call.method === 'POST')!;
+  const post = fixture.calls.find((call) => call.method === 'POST' && call.path !== '/v1/viewerActions')!;
   expect(post.path).toBe(`/v1/subjects/${workPartId}/candidates`);
   expect(post.authorization).toBe('Bearer contributor');
   expect(post.key).toBe(command.key);
@@ -64,11 +64,9 @@ test('Propose an ordered work composition with real qualified part relations thr
   expect(adopted.ok && adopted.kind).toBe('selected');
   const reread = await fixture.transport.read(loaded.stream.key, undefined, adopted.ok ? adopted.session : undefined);
   expect(reread.ok && reread.rows[0]!.statement?.id).toBe(proposed.candidate);
-  expect(
-    fixture.calls
-      .filter((call) => call.path === `/v1/subjects/${workPartId}`)
-      .every((call) => call.authorization === 'Bearer contributor'),
-  ).toBe(true);
+  const publicReads = fixture.calls.filter((call) => call.path === `/v1/subjects/${workPartId}`);
+  expect(publicReads.length).toBeGreaterThan(0);
+  expect(publicReads.every((call) => call.method === 'GET' && call.authorization === null)).toBe(true);
   expect(reread.ok && reread.rows[0]!.statement?.qualifiers[0]!.value).toEqual({ type: 'value', content: '10' });
   fixture.setScenario('denied');
   expect(await fixture.transport.read(loaded.stream.key)).toEqual({ ok: false, reason: 'denied' });
@@ -102,7 +100,14 @@ test('only the actual emitted position qualifier is editable; inverse names are 
   const fixture = workPartsFixture('no-position');
   const page = await fixture.transport.read();
   if (!page.ok || !page.stream) throw new Error('Expected an episode stream');
-  expect(page.stream).toMatchObject({ property: 'schema:isPartOf', direction: 'inverse', positionEditable: false });
+  expect(page.stream).toMatchObject({ property: 'schema:isPartOf', direction: 'inverse', positionEditable: true });
+  const restricted = structuredClone(bundledRelease);
+  const field = restricted.properties['schema:isPartOf']!;
+  field.qualifiers = field.qualifiers.filter((id) => id !== 'schema:position');
+  expect(
+    partStreams(restricted, 'schema:TVSeries', 'en').find((stream) => stream.key === page.stream!.key)
+      ?.positionEditable,
+  ).toBe(false);
   const correction = partCorrection(page.rows[0]!, page.stream)!;
   expect(correction.statement).toEqual({
     property: fixture.original.property,
@@ -115,11 +120,12 @@ test('only the actual emitted position qualifier is editable; inverse names are 
     property: { id: 'schema:position', data_type: 'string' },
     value: { type: 'value', content: '1' },
   });
+  correction.statement.property.id = 'schema:hasPart';
   const denied = await fixture.transport
     .relation(correction.id)
     .propose({ ...correction, key: '00000000-0000-4000-8000-000000000814' });
   expect(denied).toEqual({ ok: false, reason: 'invalid' });
-  expect(fixture.calls.some((call) => call.method === 'POST')).toBe(false);
+  expect(fixture.calls.some((call) => call.method === 'POST' && call.path !== '/v1/viewerActions')).toBe(false);
   expect(
     partStreams(bundledRelease, 'rezics:AnimeRelease', 'en').find((stream) => stream.property === 'bf:hasPart'),
   ).toMatchObject({ direction: 'forward', positionEditable: false });
@@ -138,11 +144,11 @@ test('unavailable delivery preserves the exact proposal and key and deduplicates
   const command = { ...correction, key: '00000000-0000-4000-8000-000000000815' };
   const before = structuredClone(command);
   const transport = fixture.transport.relation(correction.id);
-  expect(await transport.propose(command)).toEqual({ ok: false, reason: 'unavailable' });
+  expect(await transport.propose(command)).toEqual({ ok: false, reason: 'unavailable', retry: true });
   expect((await transport.propose(command)).ok).toBe(true);
   expect(command).toEqual(before);
   expect(fixture.receipts.size).toBe(1);
-  const posts = fixture.calls.filter((call) => call.method === 'POST');
+  const posts = fixture.calls.filter((call) => call.method === 'POST' && call.path !== '/v1/viewerActions');
   expect(posts).toHaveLength(2);
   expect(posts[0]!.body).toEqual(posts[1]!.body);
   expect(posts[0]!.key).toBe(posts[1]!.key);
@@ -169,5 +175,8 @@ test('absent assertions, projection lag, genuine emptiness and unavailable reads
   expect(partCorrection(page.rows[0]!, page.stream)).toBeUndefined();
   expect(workPartsFixture('pending').snapshot()).toMatchObject({ ok: true, caughtUp: false });
   expect(await workPartsFixture('empty').transport.read()).toMatchObject({ ok: true, rows: [], next: null });
-  expect(await workPartsFixture('unavailable').transport.read()).toEqual({ ok: false, reason: 'unavailable' });
+  expect(await workPartsFixture('unavailable').transport.read()).toEqual({
+    ok: false,
+    reason: 'unavailable',
+  });
 });
