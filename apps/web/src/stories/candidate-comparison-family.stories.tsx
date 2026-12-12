@@ -119,6 +119,109 @@ export const NextUndecided: Story = {
   },
 };
 
+function SameTitleEvidence({ onRequests }: Parameters<typeof CandidateStory>[0]) {
+  const locale = getLocale();
+  const fixture = useMemo(() => {
+    const value = candidateFixture('ready', locale, 'schema:alternateName');
+    function version(suffix: string, qualifier: string, citation: string) {
+      const item = structuredClone(value.candidate);
+      item.id = `${value.id.slice(0, -3)}${suffix}`;
+      item.source = null;
+      item.statement.id = item.id;
+      item.statement.value = { type: 'value', content: { text: 'The Night Train', language: 'en' } };
+      item.statement.qualifiers = [
+        { property: { id: 'wdt:P1932', data_type: 'string' }, value: { type: 'value', content: qualifier } },
+      ];
+      item.statement.references = [
+        {
+          hash: suffix,
+          parts: [
+            { property: { id: 'wdt:P1932', data_type: 'string' }, value: { type: 'value', content: citation } },
+            {
+              property: { id: 'schema:url', data_type: 'url' },
+              value: { type: 'value', content: `https://example.org/title/${suffix}` },
+            },
+          ],
+        },
+      ];
+      return item;
+    }
+    const published = version('887', 'Original title', 'First printing, title page');
+    const proposal = version('888', 'Cover title', 'Reprint, dust jacket');
+    const other = version('889', 'Series title', 'Publisher catalogue, page 17');
+    other.statement.rank = 'preferred';
+    other.decision = 'accepted';
+    other.head = 3;
+    value.publicRead.subject.statements[value.property] = [published.statement];
+    value.candidates.splice(0, 1, proposal, other);
+    return value;
+  }, [locale]);
+  useEffect(() => onRequests?.(fixture.calls), [fixture, onRequests]);
+  return <CandidateReview id={fixture.id} locale={locale} transport={fixture.transport} />;
+}
+
+export const SameValueDifferentEvidence: Story = {
+  tags: ['interaction'],
+  args: { onRequests: fn() },
+  render: (args) => <SameTitleEvidence {...args} />,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.candidate_entry() }));
+    await selectSharedOption(
+      await canvas.findByRole('combobox', { name: m.candidate_field() }),
+      candidateFieldLabel('schema:alternateName'),
+    );
+    await userEvent.click(await canvas.findByRole('button', { name: m.wikicandidate_first() }));
+    const panel = (side: string) =>
+      within(canvasElement.querySelector<HTMLElement>(`[data-candidate-panel="${side}"]`)!);
+    const current = panel('current');
+    const proposed = panel('proposed');
+    await expect(current.getByText('The Night Train')).toBeVisible();
+    await expect(current.getByText('Original title')).toBeVisible();
+    await expect(current.getByText('First printing, title page')).toBeVisible();
+    await expect(current.getByRole('link')).toHaveAttribute('href', 'https://example.org/title/887');
+    await expect(current.queryByText('Reprint, dust jacket')).toBeNull();
+    await expect(proposed.getByText('The Night Train')).toBeVisible();
+    await expect(proposed.getByText('Cover title')).toBeVisible();
+    await expect(proposed.getByText(m.candidate_rank_normal())).toBeVisible();
+    const calls = mocked(args.onRequests!).mock.calls.at(-1)![0];
+    const before = calls.length;
+    const selection = () => canvas.getAllByRole('checkbox').map((box) => box.getAttribute('aria-checked'));
+    const originalSelection = selection();
+    const compare = canvas.getByRole('combobox', { name: m.rwreviewevidence_compare() });
+    await selectSharedOption(compare, m.wikicandidate_number({ number: '2' }));
+    const other = panel('alternative');
+    await expect(other.getByText('The Night Train')).toBeVisible();
+    await expect(other.getByText('Series title')).toBeVisible();
+    await expect(other.getByText('Publisher catalogue, page 17')).toBeVisible();
+    await expect(other.getByRole('link')).toHaveAttribute('href', 'https://example.org/title/889');
+    await expect(other.getByText(m.candidate_rank_preferred())).toBeVisible();
+    await expect(other.getByText(m.candidate_unselected())).toBeVisible();
+    await expect(other.queryByText('Reprint, dust jacket')).toBeNull();
+    await expect(proposed.getByText('Reprint, dust jacket')).toBeVisible();
+    await expect(proposed.getByRole('link')).toHaveAttribute('href', 'https://example.org/title/888');
+    await expect(compare).toHaveAccessibleDescription(m.rwreviewevidence_target({ number: '1' }));
+    await expect(selection()).toEqual(originalSelection);
+    await expect(calls).toHaveLength(before);
+    const accept = canvas.getByRole('button', { name: m.candidate_accept() });
+    accept.focus();
+    await userEvent.keyboard('{Enter}');
+    const confirmation = canvas.getByRole('region', {
+      name: m.candidate_confirm_title({ action: m.candidate_accept() }),
+    });
+    await expect(confirmation).toHaveFocus();
+    await expect(confirmation).toHaveTextContent(m.rwreviewevidence_target({ number: '1' }));
+    await expect(panel('current').getByText('Original title')).toBeVisible();
+    await expect(canvasElement.querySelector('[data-candidate-panel="alternative"]')).toBeNull();
+    await expect(calls).toHaveLength(before);
+    await userEvent.click(within(confirmation).getByRole('button', { name: m.candidate_accept() }));
+    await canvas.findByText(m.candidate_accepted());
+    const commands = calls.filter((call) => call.method === 'POST');
+    await expect(commands).toHaveLength(1);
+    await expect(commands[0]!.path).toMatch(/\/candidates\/[^/]+888:accept$/);
+  },
+};
+
 const longValue = '旅人の物語 — les récits partagés et les chemins de lecture '.repeat(8).trim();
 const evidence = '原文の書誌情報と独立した出典 — Édition originale et droits des contributeurs '.repeat(5).trim();
 const rights = 'Wikidata contributors · 再利用時の権利と出典を保持してください · attribution conservée '
