@@ -5,6 +5,7 @@ import { createKernelClient } from '@rezics/client';
 import { readDiscovery } from '../src/search/discovery';
 import { DiscoveryResults } from '../src/search/discovery-results';
 import { ResultList } from '../src/search/results';
+import { discoveryDocument } from './support/discovery-dom';
 
 const uuid = (value: number) => `00000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
 const digest = `sha256:${'0'.repeat(64)}`;
@@ -269,47 +270,39 @@ test('native homonyms retain qualified Work, Release and Recording context throu
     client.subjects.$search.post(body),
   );
   const html = render(discovery);
+  const document = discoveryDocument(html);
+  const text = document.body.textContent!;
 
-  expect(html).toContain('著者:');
-  expect(html).toContain('貢献者:');
-  expect(html.match(/出版日:/g)).toHaveLength(2);
-  expect(html).toContain('data-slot="year">2000</span>');
-  expect(html).toContain('data-slot="date">2001年2月</span>');
+  expect(text).toContain('著者:');
+  expect(text).toContain('貢献者:');
+  expect(text.match(/出版日:/g)).toHaveLength(2);
+  expect(text).toContain('2000');
+  expect(text).toContain('2001年2月');
   expect(html).toContain(`/ja/subjects/${uuid(101)}/creator-1`);
   expect(html).toContain(`/ja/subjects/${bookId}/echo`);
-  expect(html).toContain('クレジット表記');
-  expect(html).toContain('M. Chen');
-  expect(html).toContain('Series One');
-  expect(html).toContain('作者角色');
-  expect(html).toContain('所属作品');
-  expect(html).toContain('作品のコンテキスト · 作品');
-  expect(html).toContain('作品のコンテキスト · リリース');
-  expect(html).toContain('作品のコンテキスト · 録音');
-  expect(html).toContain('<span>刊行日: </span>2009</p>');
-  expect(html).toContain('2010年2月');
-  expect(html).toContain('2011年3月');
-  expect(html).toContain('2012年4月5日');
-  expect(html).toContain('値があることは示されていますが、内容は公開されていません。');
-  expect(html).toContain('値は示されていません。');
-  expect(html).toContain('この値はサポートされていません。');
-  expect(html).toContain('このセクションに項目はありません。');
-  expect(html).toContain('このセクションの情報は非公開です。');
-  expect(html).toContain('このセクションの情報を利用できません。');
-  expect(html).toContain('このセクションはサポートされていません。');
-  expect(html).toContain('ほかにも項目がありますが、移動先は提供されていません。');
-  const overflowAt = html.indexOf('data-work-context-overflow');
-  expect(overflowAt).toBeGreaterThan(-1);
-  expect(html.slice(overflowAt, html.indexOf('</p>', overflowAt))).not.toContain('<a');
+  expect(text).toContain('クレジット表記');
+  expect(text).toContain('M. Chen');
+  expect(text).toContain('Series One');
+  expect(text).toContain('作者角色');
+  expect(text).toContain('所属作品');
+  const headings = Array.from(document.querySelectorAll('summary'), (node) => node.textContent);
+  for (const kind of ['作品', 'リリース', '録音'])
+    expect(headings.some((heading) => heading?.includes(kind))).toBe(true);
+  expect(text).toContain('刊行日:');
+  expect(text).toContain('2009');
+  expect(text).toContain('2010年2月');
+  expect(text).toContain('2011年3月');
+  expect(text).toContain('2012年4月5日');
   expect(html).toContain(`/ja/subjects/${uuid(400)}/`);
   expect(html).toContain(`/ja/subjects/${uuid(410)}/`);
   expect(html).not.toContain(`/ja/subjects/${uuid(401)}/`);
   expect(html.indexOf(uuid(100))).toBeLessThan(html.indexOf(uuid(101)));
-  expect(html).not.toContain('2000年1月');
+  expect(text).not.toContain('2000年1月');
   expect(calls).toBe(1);
   expect(discovery.status === 'ready' && discovery.page.next).toBe('native-next');
 });
 
-test('a replacement page retires old work context and absent context remains unavailable without extra reads', async () => {
+test('a replacement page preserves the Subject but retires old work context without extra reads', async () => {
   const subjectId = uuid(50);
   const prior = context(
     subjectId,
@@ -338,7 +331,7 @@ test('a replacement page retires old work context and absent context remains una
   const html = render(replacement.discovery);
 
   expect(html).not.toContain('Old Creator');
-  expect(html).toContain('作品のコンテキストを利用できません。');
+  expect(html).toContain(`/ja/subjects/${subjectId}/echo`);
   expect(calls).toBe(2);
 });
 

@@ -1,38 +1,38 @@
 import { expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
+import { mountDiscovery } from './support/discovery-dom';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { DiscoveryResults } from '../src/search/discovery-results';
 import { parseDiscoveryPage, type DiscoveryPage, type DiscoveryState } from '../src/search/discovery';
 import type { DiscoveryBoundPage } from '../src/search/discovery-personal-server';
-import { SpaceEntryControls } from '../src/search/realm-entry/controls';
-import { createSpaceEntryCommands } from '../src/search/realm-entry/commands';
+import { RealmEntryControls } from '../src/search/realm-entry/controls';
+import { createRealmEntryCommands } from '../src/search/realm-entry/commands';
 import { createDiscoveryCommandRegistry } from '../src/search/discovery-personal-state';
 import type { FollowWriteResult } from '../src/library/follow-records';
+import { locales } from '../src/paraglide/runtime.js';
 import { sessionQuery } from '../src/session/query';
 import { viewerExposureQuery } from '../src/kernel/viewer-exposure';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { useDiscoveryPersonalResults } = await import('../src/search/discovery-personal-host');
 const id = '00000000-0000-4000-8000-000000000811',
-  realm = '00000000-0000-4000-8000-000000000812',
+  otherId = '00000000-0000-4000-8000-000000000812',
   reader = '00000000-0000-4000-8000-000000000813';
-const returnTo = '/en/search?q=reading&kind=space&layout=rows&cursor=next#context';
+const returnTo = '/en/search?q=reading&kind=realm&layout=rows&cursor=next#context';
 function fixture(following = false): DiscoveryPage {
   return {
     hits: [
       {
-        key: { owner: 'community', kind: 'space', route: 0, id },
+        key: { owner: 'community', kind: 'realm', route: 0, id },
         summary: {
-          kind: 'space',
+          kind: 'realm',
           value: {
             id,
             address: 'reading',
-            title: 'Space title',
+            title: 'Realm title',
             summary: 'Current purpose',
-            realm: { id: realm, title: 'Community' },
             presentation: {
-              identity: { kind: 'realm', id: realm, name: 'Native identity' },
+              identity: { kind: 'realm', id, name: 'Native identity' },
               avatar: { state: 'unavailable' },
             },
           },
@@ -42,14 +42,14 @@ function fixture(following = false): DiscoveryPage {
     kinds: { values: [], next: null },
     next: 'continuation',
     as_of: '2026-11-04T00:00:00Z',
-    spaceEntries: {
+    realmEntries: {
       reader,
       rows: [
         {
           id,
           entry: 'allowed',
           admission: 'allowed',
-          destination: { kind: 'realm', realmId: realm },
+          destination: { kind: 'realm', realmId: id, address: 'reading' },
           follow: { state: 'current', following, action: 'allowed' },
         },
       ],
@@ -63,46 +63,45 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
-test('wire rejects guessed carriers, reordered advice, foreign avatars and standalone substitutions', () => {
+test('Search rejects a foreign Realm destination, action advice or avatar', () => {
   const good = fixture();
   expect(parseDiscoveryPage(good)).toBeDefined();
   const wrong = structuredClone(good);
-  wrong.spaceEntries!.rows[0]!.destination = { kind: 'space', spaceId: id, address: 'reading' };
+  wrong.realmEntries!.rows[0]!.destination = { kind: 'realm', realmId: otherId, address: 'reading' };
   expect(parseDiscoveryPage(wrong)).toBeUndefined();
   const reordered = structuredClone(good);
-  reordered.spaceEntries!.rows[0]!.id = realm;
+  reordered.realmEntries!.rows[0]!.id = otherId;
   expect(parseDiscoveryPage(reordered)).toBeUndefined();
   const media = structuredClone(good),
     hit = media.hits[0]!;
-  if (hit.summary.kind !== 'space') throw new Error('Space fixture');
+  if (hit.summary.kind !== 'realm') throw new Error('Realm fixture');
   hit.summary.value.presentation!.avatar = {
     state: 'available',
-    realmId: id,
-    mediaId: realm,
+    realmId: otherId,
+    mediaId: id,
     format: 'webp',
     width: 96,
   };
   expect(parseDiscoveryPage(media)).toBeUndefined();
 });
-test('eight locales render current identity, independent native entry and explicit follow advice without detail fetching', () => {
+test('Search uses the current Realm identity, named entry and follow advice', () => {
   const page = fixture(),
-    row = page.spaceEntries!.rows[0]!;
-  for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant']) {
+    row = page.realmEntries!.rows[0]!;
+  for (const locale of locales) {
     const html = renderToStaticMarkup(
       <DiscoveryResults
         state={{ status: 'ready', page }}
         locale={locale}
         restartHref={returnTo}
-        renderPersonal={() => <SpaceEntryControls id={id} row={row} locale={locale} returnTo={returnTo} />}
+        renderPersonal={() => <RealmEntryControls id={id} row={row} locale={locale} returnTo={returnTo} />}
       />,
     );
     expect(html).toContain('Native identity');
     expect(html).toContain('Current purpose');
-    expect(html).toContain(`/${locale}/realms/${realm}`);
-    expect(html).not.toContain('/realms/global');
+    expect(html).toContain(`/${locale}/realms/by-address/reading`);
   }
   const anonymous = renderToStaticMarkup(
-    <SpaceEntryControls
+    <RealmEntryControls
       id={id}
       row={{ ...row, follow: { state: 'sign-in' }, admission: 'sign-in' }}
       locale="en"
@@ -112,7 +111,7 @@ test('eight locales render current identity, independent native entry and explic
   );
   expect(anonymous).toContain(encodeURIComponent(returnTo));
   const disabled = renderToStaticMarkup(
-    <SpaceEntryControls
+    <RealmEntryControls
       id={id}
       row={{ ...row, follow: { state: 'current', following: true, action: 'disabled' } }}
       locale="en"
@@ -122,13 +121,13 @@ test('eight locales render current identity, independent native entry and explic
   expect(disabled).toContain('disabled');
   expect(disabled).toContain('Unfollow');
 });
-test('Space command registry bounds work and retires delayed writes before refresh or feedback', async () => {
+test('Realm command registry bounds work and retires delayed writes before refresh or feedback', async () => {
   const registry = createDiscoveryCommandRegistry(),
     pending = deferred<FollowWriteResult>();
   let writes = 0,
     refreshes = 0,
     suppressed = 0;
-  const controller = createSpaceEntryCommands({
+  const controller = createRealmEntryCommands({
     reader: { expectedReader: reader, expectedCredential: 'token' },
     current: () => true,
     registry,
@@ -153,51 +152,7 @@ test('Space command registry bounds work and retires delayed writes before refre
   expect([writes, refreshes, suppressed]).toEqual([1, 0, 0]);
 });
 test('mounted Search preserves visit on failed follow, refreshes one aggregate on success and retires reader work', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: `https://site.invalid${returnTo}` });
-  let scroll = 200;
-  Object.defineProperty(window, 'scrollY', { get: () => scroll });
-  window.scrollTo = (_x: number, y: number) => {
-    scroll = y;
-  };
-  const keys = [
-    'window',
-    'document',
-    'navigator',
-    'HTMLElement',
-    'HTMLSelectElement',
-    'HTMLInputElement',
-    'HTMLButtonElement',
-    'Element',
-    'Node',
-    'Document',
-    'DocumentFragment',
-    'MutationObserver',
-    'ResizeObserver',
-    'getComputedStyle',
-    'requestAnimationFrame',
-    'cancelAnimationFrame',
-    'IS_REACT_ACT_ENVIRONMENT',
-  ];
-  const saved = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const key of keys)
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      value:
-        key === 'window'
-          ? window
-          : key === 'IS_REACT_ACT_ENVIRONMENT'
-            ? true
-            : ['getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'].includes(key)
-              ? window[key].bind(window)
-              : window[key],
-    });
-  const { createRoot } = await import('react-dom/client');
-  const host = window.document.createElement('main') as HTMLElement;
-  window.document.body.append(host);
-  const root = createRoot(host);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { window, host, root, client, close } = await mountDiscovery(returnTo, 200);
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: reader, csrfToken: 'credential' });
   client.setQueryData(viewerExposureQuery({ subject: reader, id: 1 }).queryKey, {
     subject: reader,
@@ -210,9 +165,9 @@ test('mounted Search preserves visit on failed follow, refreshes one aggregate o
     pending = deferred<FollowWriteResult>();
   const late: ReturnType<typeof deferred<DiscoveryBoundPage>>[] = [];
   let delayRead = false;
-  const spaceServer = await import('../src/search/realm-entry/server');
-  const sender = spyOn(spaceServer, 'writeSearchSpaceFollow').mockImplementation(
-    Object.assign(() => pending.promise, spaceServer.writeSearchSpaceFollow),
+  const realmServer = await import('../src/search/realm-entry/server');
+  const sender = spyOn(realmServer, 'writeSearchRealmFollow').mockImplementation(
+    Object.assign(() => pending.promise, realmServer.writeSearchRealmFollow),
   );
   function Live({ locale = 'en' }: { locale?: string }) {
     const personal = useDiscoveryPersonalResults({
@@ -242,7 +197,7 @@ test('mounted Search preserves visit on failed follow, refreshes one aggregate o
       </section>
     );
   }
-  const follow = () => host.querySelector<HTMLButtonElement>(`[data-search-space-actions="${id}"] button`)!;
+  const follow = () => host.querySelector<HTMLButtonElement>(`[data-search-realm-actions="${id}"] button`)!;
   try {
     await act(async () =>
       root.render(
@@ -253,7 +208,7 @@ test('mounted Search preserves visit on failed follow, refreshes one aggregate o
     );
     expect(reads).toBe(1);
     expect(follow().disabled).toBe(false);
-    expect(host.querySelector(`a[href="/en/realms/${realm}"]`)).not.toBeNull();
+    expect(host.querySelector('a[href="/en/realms/by-address/reading"]')).not.toBeNull();
     follow().focus();
     await act(async () => follow().click());
     expect(follow().getAttribute('aria-busy')).toBe('true');
@@ -261,7 +216,7 @@ test('mounted Search preserves visit on failed follow, refreshes one aggregate o
     expect(host.querySelector('[role=alert]')).not.toBeNull();
     expect(reads).toBe(1);
     expect(window.location.pathname + window.location.search + window.location.hash).toBe(returnTo);
-    expect(scroll).toBe(200);
+    expect(window.scrollY).toBe(200);
     pending = deferred();
     following = true;
     await act(async () => follow().click());
@@ -290,7 +245,7 @@ test('mounted Search preserves visit on failed follow, refreshes one aggregate o
     expect(reads).toBe(4);
     const retired = fixture(false);
     const oldHit = retired.hits[0]!;
-    if (oldHit.summary.kind !== 'space') throw new Error('Space fixture');
+    if (oldHit.summary.kind !== 'realm') throw new Error('Realm fixture');
     oldHit.summary.value.presentation!.identity.name = 'Retired response';
     await act(async () => late[0]!.resolve({ state: { status: 'ready', page: retired }, capabilities }));
     expect(host.textContent).not.toContain('Retired response');
@@ -305,16 +260,9 @@ test('mounted Search preserves visit on failed follow, refreshes one aggregate o
     expect(reads).toBe(4);
     expect(host.textContent).not.toContain('Retired response');
     expect(host.querySelector(`a[href*="return_to=${encodeURIComponent(returnTo)}"]`)).not.toBeNull();
-    expect(scroll).toBe(200);
+    expect(window.scrollY).toBe(200);
   } finally {
     sender.mockRestore();
-    await act(async () => root.unmount());
-    client.clear();
-    window.happyDOM.abort();
-    for (const key of keys) {
-      const descriptor = saved.get(key);
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    await close();
   }
 });

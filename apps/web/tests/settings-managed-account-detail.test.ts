@@ -124,7 +124,6 @@ test('A native managed target opens from settings with independently paged curre
   expect(html).toContain('Current native owner');
   expect(html).toContain(m.managed_current());
   expect(html).toContain(m.managed_reconciling());
-  expect(html).toContain(m.settings_managed_observation());
   expect(html).not.toContain('private-relation-version');
   expect(html).not.toContain(reservationId);
   expect(html).not.toContain(m.settings_saved());

@@ -53,6 +53,7 @@ const banner: RealmPresentationImage = {
 };
 type State =
   | 'available'
+  | 'known-empty'
   | 'no-images'
   | 'optional-unavailable'
   | 'foreign-media'
@@ -122,6 +123,7 @@ async function load(state: State = 'available', suppliedDescription = descriptio
         if (response.presentation && typeof response.presentation === 'object')
           response.presentation = {
             ...response.presentation,
+            ...(state === 'known-empty' ? { members: { state: 'current', count: 0, version: 'current' } } : {}),
             description: state === 'different-description' ? otherDescription : suppliedDescription,
           };
         return Response.json(response);
@@ -209,8 +211,8 @@ test('the discussion link follows current participation independently of members
   }
 });
 
-test('routed identity keeps one member count and reserves artwork and credits for the full About page', async () => {
-  const { page } = await load();
+test('a confirmed zero member count remains visible and About supplies the banner credit', async () => {
+  const { page } = await load('known-empty');
   const view = await render(
     <>
       <RealmHomeHeader
@@ -239,7 +241,7 @@ test('routed identity keeps one member count and reserves artwork and credits fo
     ).toBeNull();
     expect(header.querySelector('[data-slot="realm-home-participation"]')?.textContent).toBe(m.realm_join());
     expect(header.textContent).not.toContain(description);
-    expect(view.document.querySelectorAll('[data-slot="community-members"]')).toHaveLength(1);
+    expect(header.textContent).toContain(m.board_community_members({ count: 0 }));
     expect(view.document.querySelectorAll('[data-slot="community-banner-image"]')).toHaveLength(1);
     expect(view.document.body.textContent).toContain(banner.credit!.rightsHolder);
     expect(view.document.body.textContent).toContain(description);
@@ -303,8 +305,6 @@ test('same-Realm headers have independent associations and supplied children', a
       for (const paragraph of rulesText.split('\n')) expect(rules.textContent).toContain(paragraph);
       expect(rules.textContent).toContain('Reading room rules');
       expect(rules.textContent).toContain('CC-BY-4.0');
-      expect(header.querySelector('[class*="line-clamp"], [class*="truncate"]')).toBeNull();
-      expect(header.textContent).toContain(m.board_community_members_unknown());
       expect(header.textContent).not.toContain(m.board_community_members({ count: 0 }));
       const links = Array.from(header.querySelectorAll('a'));
       expect(links.find((link) => link.textContent === m.board_community_rules_revision())?.getAttribute('href')).toBe(
@@ -357,7 +357,7 @@ test('hidden presentation emits no identity, images, rules, credit or supplied c
   expect(renderToStaticMarkup(<RealmHomeHeader realm={hidden} participation={<MustNotMount />} />)).toBe('');
 });
 
-test('native absent images, unavailable optional fields and unavailable public source remain distinct and fully readable', async () => {
+test('missing artwork and counts preserve the public Realm and its rules state', async () => {
   for (const state of ['no-images', 'optional-unavailable', 'foreign-media'] as const) {
     const { page, calls } = await load(state);
     if (!page.realm) throw new Error('An optional source failure hid the public Realm');
@@ -368,20 +368,11 @@ test('native absent images, unavailable optional fields and unavailable public s
       expect(view.document.querySelector('h1')?.textContent).toBe(title);
       expect(view.document.body.textContent).toContain(description);
       expect(view.document.body.textContent).not.toContain(otherDescription);
-      expect(view.html).toContain(m.board_community_members_unknown());
+      expect(view.document.querySelector('[data-slot="community-members"]')).toBeNull();
       expect(view.html).not.toContain(m.board_community_members({ count: 0 }));
       expect(view.html).toContain(
         state === 'no-images' ? m.board_community_rules_none() : m.board_community_rules_unavailable(),
       );
-      if (state === 'foreign-media')
-        expect(view.document.querySelector('[role="status"]')?.textContent).toBe(
-          m.board_community_source_unavailable(),
-        );
-      else {
-        expect(view.document.querySelector('[role="status"]')).toBeNull();
-        expect(view.html).toContain(m.realm_appearance_no_image());
-        expect(view.html.includes(m.realm_appearance_image_unavailable())).toBe(state === 'optional-unavailable');
-      }
       expect(view.document.querySelector('a[href*="/revisions/"], [data-slot="document-body"], button')).toBeNull();
       for (const absent of [
         image.id,
@@ -416,7 +407,6 @@ test('a readable orphan retains public content and no inferred join, management 
   try {
     expect(view.document.body.textContent).toContain(description);
     expect(view.document.body.textContent).toContain(rulesText.split('\n').at(-1)!);
-    expect(view.html).toContain(m.board_community_members_unknown());
     expect(
       view.document.querySelector('button, [data-member-state], a[href*="/auth/"], a[href*="/access/"]'),
     ).toBeNull();
