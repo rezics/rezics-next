@@ -120,7 +120,7 @@ export const correctOccurrenceJournal = createServerFn({ method: 'POST' })
     try {
       const client = kernelClient(undefined, identity.authorization);
       const result = await client.progressSessions({ sessionId: data.sessionId }).journal.patch(data.body, {
-        headers: { 'idempotency-key': data.key },
+        headers: { 'idempotency-key': JSON.stringify(data.key) },
       });
       if (result.error || !result.data?.journal || result.data.journal.sessionId !== data.sessionId) {
         if (result.status === 409) return { kind: 'conflict' };
@@ -177,7 +177,7 @@ export const changeOccurrenceLifecycle = createServerFn({ method: 'POST' })
       return { kind: 'retired' };
     try {
       const client = kernelClient(undefined, identity.authorization);
-      const options = { headers: { 'idempotency-key': data.key } };
+      const options = { headers: { 'idempotency-key': JSON.stringify(data.key) } };
       const result =
         data.action === 'reopen'
           ? await client

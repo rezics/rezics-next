@@ -141,7 +141,7 @@ const capture = createServerFn({ method: 'GET', strict: false })
       confirmationKey: crypto.randomUUID(),
       headers: {
         authorization: viewerCredential(request)!,
-        'idempotency-key': crypto.randomUUID(),
+        'idempotency-key': JSON.stringify(crypto.randomUUID()),
         'accept-language': acceptLanguage(data.locale),
         'content-type': 'application/json',
       },
@@ -167,7 +167,7 @@ const preview = createServerFn({ method: 'POST', strict: false })
       const confirmation = await seal(request, {
         ...command,
         operationId: operation.id,
-        headers: { ...command.headers, 'idempotency-key': command.confirmationKey },
+        headers: { ...command.headers, 'idempotency-key': JSON.stringify(command.confirmationKey) },
       });
       return { state: 'ready', operation, confirmation };
     } catch {
