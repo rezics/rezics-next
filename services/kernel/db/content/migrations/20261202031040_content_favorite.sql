@@ -3,6 +3,7 @@ CREATE TABLE content.favorite (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     favorite_id uuid NOT NULL,
+    collection_id uuid,
     target_kind text NOT NULL,
     target_id uuid NOT NULL,
     post_id uuid,
@@ -23,10 +24,11 @@ CREATE TABLE content.favorite (
       CHECK (isfinite(created_at) AND isfinite(updated_at) AND isfinite(ranked_at)
              AND updated_at >= created_at AND ranked_at >= created_at),
     PRIMARY KEY (route, account_id, favorite_id),
-    UNIQUE NULLS NOT DISTINCT (route, account_id, target_kind, target_id, post_id)
+    CONSTRAINT favorite_destination_target_key
+      UNIQUE NULLS NOT DISTINCT (route, account_id, collection_id, target_kind, target_id, post_id)
 );
-CREATE INDEX favorite_created_idx ON content.favorite (route, account_id, created_at, favorite_id);
-CREATE INDEX favorite_ranked_idx ON content.favorite (route, account_id, ranked_at, favorite_id);
+CREATE INDEX favorite_created_idx ON content.favorite (route, account_id, collection_id, created_at, favorite_id);
+CREATE INDEX favorite_ranked_idx ON content.favorite (route, account_id, collection_id, ranked_at, favorite_id);
 
 -- migrate:down
 DROP TABLE content.favorite;

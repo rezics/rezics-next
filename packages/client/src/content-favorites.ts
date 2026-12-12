@@ -12,8 +12,9 @@ export type FavoriteEntry = {
     | (FavoritePageKey & { title: string | null })
     | null;
 };
-export type FavoritePage = { entries: FavoriteEntry[]; nextCursor: string | null };
-export type FavoriteStates = {
+type Destination = { collectionId?: string };
+export type FavoritePage = Destination & { entries: FavoriteEntry[]; nextCursor: string | null };
+export type FavoriteStates = Destination & {
   resource?: FavoritePageKey & { favoriteId: string | null };
   available: boolean;
   threadId: string | null;
@@ -27,12 +28,19 @@ type Result<T> = Promise<{ data: T | null; error?: unknown; status: number }>;
 type FavoriteId = { id: string };
 
 type ContentFavoritesClient = {
-  get(options: Options & { query: { sort: FavoriteSort; limit: number; cursor?: string } }): Result<FavoritePage>;
+  get(
+    options: Options & { query: Destination & { sort: FavoriteSort; limit: number; cursor?: string } },
+  ): Result<FavoritePage>;
   states: {
-    get(options: Options & { query: { threadId: string; postIds?: string } | FavoritePageKey }): Result<FavoriteStates>;
+    get(
+      options: Options & { query: Destination & ({ threadId: string; postIds?: string } | FavoritePageKey) },
+    ): Result<FavoriteStates>;
   };
   target: {
-    put(body: { threadId: string; postId?: string } | FavoritePageKey, options: WriteOptions): Result<FavoriteId>;
+    put(
+      body: Destination & ({ threadId: string; postId?: string } | FavoritePageKey),
+      options: WriteOptions,
+    ): Result<FavoriteId>;
   };
   (input: FavoriteId): {
     patch(

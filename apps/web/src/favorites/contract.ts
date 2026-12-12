@@ -5,15 +5,16 @@ export type { FavoriteEntry, FavoritePageKey, FavoritePage, FavoriteSort, Favori
 export const favoriteBatchLimit = 40;
 export const favoriteNoteLimit = 1_000;
 
-export type FavoriteListRead = { subject: string; kind: 'list'; sort: FavoriteSort; cursor?: string };
-export type FavoriteStatesRead = { subject: string; kind: 'states'; threadId: string; postIds: string[] };
+type Destination = { collectionId?: string };
+export type FavoriteListRead = Destination & { subject: string; kind: 'list'; sort: FavoriteSort; cursor?: string };
+export type FavoriteStatesRead = Destination & { subject: string; kind: 'states'; threadId: string; postIds: string[] };
 export type FavoriteRead =
   | FavoriteListRead
   | FavoriteStatesRead
-  | { subject: string; kind: 'resource'; resource: FavoritePageKey };
+  | (Destination & { subject: string; kind: 'resource'; resource: FavoritePageKey });
 export type FavoriteCommand =
-  | { kind: 'save'; threadId: string; postId?: string }
-  | { kind: 'save'; resource: FavoritePageKey }
+  | (Destination & { kind: 'save'; threadId: string; postId?: string })
+  | (Destination & { kind: 'save'; resource: FavoritePageKey })
   | { kind: 'annotate'; id: string; note: string | null; expectedNote: string | null }
   | { kind: 'move'; id: string }
   | { kind: 'remove'; id: string };
@@ -70,22 +71,26 @@ export function parseFavoriteSort(value: unknown): FavoriteSort {
 export function validateFavoriteRead(value: unknown): FavoriteRead {
   const input = object(value);
   const subject = string(input.subject, 256);
-  if (input.kind === 'resource') return { subject, kind: 'resource', resource: pageKey(input.resource) };
+  const destination = input.collectionId === undefined ? {} : { collectionId: id(input.collectionId) };
+  if (input.kind === 'resource')
+    return { ...destination, subject, kind: 'resource', resource: pageKey(input.resource) };
   if (input.kind === 'list')
     return {
+      ...destination,
       subject,
       kind: 'list',
       sort: parseFavoriteSort(input.sort),
       ...(input.cursor === undefined ? {} : { cursor: string(input.cursor, 4096) }),
     };
   if (input.kind === 'states' && Array.isArray(input.postIds) && input.postIds.length <= favoriteBatchLimit)
-    return { subject, kind: 'states', threadId: id(input.threadId), postIds: input.postIds.map(id) };
+    return { ...destination, subject, kind: 'states', threadId: id(input.threadId), postIds: input.postIds.map(id) };
   throw new Error('Invalid favorite read');
 }
 
 export function validateFavoriteWrite(value: unknown): FavoriteWrite {
   const input = object(value);
   const owner = {
+    ...(input.kind === 'save' && input.collectionId !== undefined ? { collectionId: id(input.collectionId) } : {}),
     subject: string(input.subject, 256),
     csrfFingerprint: string(input.csrfFingerprint, 64),
     idempotencyKey: string(input.idempotencyKey, 36),

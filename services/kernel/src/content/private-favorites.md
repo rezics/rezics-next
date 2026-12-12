@@ -43,11 +43,19 @@ management actions require their respective current client scopes. An entry is p
 The supplied entry ID authorizes nothing. Lookups and changes constrain the full owner key before reading an
 entry. An unknown entry and another person's entry have the same outcomes.
 
-The resource menu reads one exact saved state on opening. A page is identified by `resourceKind`
+Save opens a destination picker. Only confirming Save or Unsave changes a link. Opening, cancelling,
+or paging through the picker does not save a target. The picker reads one exact state per selected destination. A page is identified by `resourceKind`
 and `resourceId` in both the state and save requests. Content asks the installed Library presentation
 reader for current Subject, Collection, Realm and Zone summaries. A Zone uses its native target adapter.
 Only the source owner supplies the displayed title. Save and Unsave leave following, membership and
-shelf status unchanged. The same page has one owner entry across card and hero placements.
+shelf status unchanged. Each destination has one entry for a page across card and hero placements.
+
+Favorites is the default destination. A nonempty `collectionId` selects the private saved links of
+an active curated Collection owned by this account. Library rechecks that destination on list, state
+and save. Its current curator can read the links on the Collection detail page. Publication, membership,
+search and exports of the curated works do not include these private links. The same source can be saved
+independently to different destinations. A Collection link references its identity once. Self-links are
+rejected. No members, nested links or permissions are copied, traversed or inherited.
 
 Creating a favorite requires current disclosure of the exact source. The private record stores
 the target keys, note and ordering data in the account's home. Source titles and bodies are read in place. On
@@ -60,7 +68,7 @@ disclosure again. Private reads use no-store responses.
 ## Ownership and bounds
 
 Content owns `GET /v1/contentFavorites`, its bounded `/states` action-state read, `PUT /target` under the same
-resource and `PATCH` and `DELETE` over an entry ID. Each owner has one entry per resource kind, target and optional post.
+resource and `PATCH` and `DELETE` over an entry ID. Each owner has one entry per destination, resource kind, target and optional post.
 Duplicate saves return the existing ID and preserve its note and rank. Removing an already absent entry has
 the same response as removing an existing one. Mutations use the native command receipt scoped to the account.
 Receipts and outbox events carry no source identity or note.

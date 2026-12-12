@@ -26,7 +26,11 @@ const date = t.String({ format: 'date-time' });
 const note = t.Union([t.String({ maxLength: FAVORITE_NOTE_LIMIT }), t.Null()]);
 const resourceKind = t.Union([t.Literal('subject'), t.Literal('realm'), t.Literal('zone'), t.Literal('collection')]);
 const resource = { resourceKind, resourceId: id };
-const target = t.Union([t.Object({ threadId: id, postId: t.Optional(id) }, closed), t.Object(resource, closed)]);
+const destination = { collectionId: t.Optional(id) };
+const target = t.Union([
+  t.Object({ threadId: id, postId: t.Optional(id), ...destination }, closed),
+  t.Object({ ...resource, ...destination }, closed),
+]);
 const targetPresentation = t.Object(
   { threadId: id, postId: t.Union([id, t.Null()]), title: t.Union([t.String({ maxLength: 512 }), t.Null()]) },
   closed,
@@ -46,11 +50,16 @@ const entry = t.Object(
   closed,
 );
 const page = t.Object(
-  { entries: t.Array(entry, { maxItems: FAVORITE_PAGE_LIMIT }), nextCursor: t.Union([cursor, t.Null()]) },
+  {
+    ...destination,
+    entries: t.Array(entry, { maxItems: FAVORITE_PAGE_LIMIT }),
+    nextCursor: t.Union([cursor, t.Null()]),
+  },
   closed,
 );
 const states = t.Object(
   {
+    ...destination,
     available: t.Boolean(),
     resource: t.Optional(t.Object({ ...resource, favoriteId: t.Union([id, t.Null()]) }, closed)),
     threadId: t.Union([id, t.Null()]),
@@ -102,6 +111,7 @@ export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies
       {
         query: t.Object(
           {
+            ...destination,
             sort: t.Optional(t.Union([t.Literal('manual'), t.Literal('newest'), t.Literal('oldest')])),
             limit: t.Optional(t.Numeric({ minimum: 1, maximum: FAVORITE_PAGE_LIMIT, multipleOf: 1 })),
             cursor: t.Optional(cursor),
@@ -121,6 +131,7 @@ export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies
       {
         query: t.Object(
           {
+            ...destination,
             threadId: t.Optional(id),
             resourceKind: t.Optional(resourceKind),
             resourceId: t.Optional(id),
@@ -152,7 +163,11 @@ export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies
             actor,
             {
               kind: 'save',
-              target: 'threadId' in body ? { threadId: body.threadId, postId: body.postId ?? null } : body,
+              ...(body.collectionId ? { collectionId: body.collectionId } : {}),
+              target:
+                'threadId' in body
+                  ? { threadId: body.threadId, postId: body.postId ?? null }
+                  : { resourceId: body.resourceId, resourceKind: body.resourceKind },
             },
             { idempotencyKey: idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]), deadline: job.deadline },
           ),

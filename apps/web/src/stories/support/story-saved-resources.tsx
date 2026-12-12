@@ -8,6 +8,10 @@ export function StorySavedResources({ signedIn, children }: { signedIn: boolean;
   return (
     <SavedPagesContext.Provider
       value={{
+        destinations: [
+          { id: 'weekend', title: 'Weekend reading' },
+          { id: 'reference', title: 'For reference' },
+        ],
         has: (key) => saved.has(key),
         toggle: (key) =>
           setSaved((previous) => {

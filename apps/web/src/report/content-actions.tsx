@@ -822,12 +822,13 @@ function ReportActionsVisit({
       <div className="contents" onKeyDownCapture={onCopyMenuKeyDownCapture}>
         <FavoriteMenu
           target={target}
+          triggerRef={copyTrigger}
           threadId={favoriteThreadId}
           current={currentOwner}
           href={canonicalHref}
           session={currentAuthority.available ? currentAuthority.session?.state : undefined}
         >
-          {(favorite, onOpenChange) => (
+          {(favorite) => (
             <ContentActions
               key={ceremony}
               ownsContent={false}
@@ -837,7 +838,6 @@ function ReportActionsVisit({
               showReport={showReport}
               closeOnNavigation
               triggerRef={copyTrigger}
-              onMenuOpenChange={onOpenChange}
               onReport={report}
               onReportOpenChange={changeReportOpen}
               reportOpen={reportOpen}

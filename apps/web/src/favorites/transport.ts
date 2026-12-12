@@ -60,15 +60,22 @@ export const readFavorites = createServerFn({ method: 'GET' })
     if (reader.kind !== 'ready') return reader;
     const { readerOrigin, options } = reader;
     const client = contentFavorites(kernelClient());
+    const destination = data.collectionId ? { collectionId: data.collectionId } : {};
     try {
       if (data.kind === 'list') {
         const result = await client.get({
           ...options,
-          query: { sort: data.sort, limit: 20, ...(data.cursor === undefined ? {} : { cursor: data.cursor }) },
+          query: {
+            ...destination,
+            sort: data.sort,
+            limit: 20,
+            ...(data.cursor === undefined ? {} : { cursor: data.cursor }),
+          },
         });
         return result.status === 200 &&
           !result.error &&
           result.data &&
+          result.data.collectionId === data.collectionId &&
           Array.isArray(result.data.entries) &&
           result.data.entries.every((entry) => isFavoriteNote(entry.note))
           ? { kind: 'list', readerOrigin, page: result.data }
@@ -78,10 +85,18 @@ export const readFavorites = createServerFn({ method: 'GET' })
         ...options,
         query:
           data.kind === 'resource'
-            ? data.resource
-            : { threadId: data.threadId, ...(data.postIds.length ? { postIds: data.postIds.join(',') } : {}) },
+            ? { ...destination, ...data.resource }
+            : {
+                ...destination,
+                threadId: data.threadId,
+                ...(data.postIds.length ? { postIds: data.postIds.join(',') } : {}),
+              },
       });
-      return result.status === 200 && !result.error && result.data?.available && Array.isArray(result.data.posts)
+      return result.status === 200 &&
+        !result.error &&
+        result.data?.available &&
+        result.data.collectionId === data.collectionId &&
+        Array.isArray(result.data.posts)
         ? { kind: 'states', readerOrigin, states: result.data }
         : failure(result.status);
     } catch (error) {
@@ -96,6 +111,7 @@ export const writeFavorite = createServerFn({ method: 'POST' })
     if (reader.kind !== 'ready') return reader;
     if (reader.readerOrigin.csrfFingerprint !== data.csrfFingerprint) return { kind: 'closed' };
     const { readerOrigin, options } = reader;
+    const destination = data.kind === 'save' && data.collectionId ? { collectionId: data.collectionId } : {};
     const request = {
       ...options,
       headers: { ...options.headers, 'idempotency-key': JSON.stringify(data.idempotencyKey) },
@@ -106,8 +122,12 @@ export const writeFavorite = createServerFn({ method: 'POST' })
         data.kind === 'save'
           ? await client.target.put(
               'resource' in data
-                ? data.resource
-                : { threadId: data.threadId, ...(data.postId === undefined ? {} : { postId: data.postId }) },
+                ? { ...destination, ...data.resource }
+                : {
+                    ...destination,
+                    threadId: data.threadId,
+                    ...(data.postId === undefined ? {} : { postId: data.postId }),
+                  },
               request,
             )
           : data.kind === 'remove'

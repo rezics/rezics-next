@@ -101,11 +101,28 @@ export const ToggleSavedRealm: Story = {
     const portal = within(context.canvasElement.ownerDocument.body);
     const more = header.getByRole('button', { name: m.report_more() });
     await waitFor(() => expect(more).toBeEnabled());
-    for (const action of [m.favorites_save(), m.favorites_unsave()]) {
+    const open = async () => {
       await userEvent.click(more);
-      await userEvent.click(await portal.findByText(action, { selector: '[data-slot="menu-entry-label"]' }));
-      await waitFor(() => expect(more).not.toHaveAttribute('aria-expanded', 'true'));
-    }
+      await userEvent.click(
+        await portal.findByText(m.favorites_save(), { selector: '[data-slot="menu-entry-label"]' }),
+      );
+      return within(await portal.findByRole('dialog', { name: m.favorites_save_to() }));
+    };
+    const dismiss = async (label: string) => {
+      const dialog = within(portal.getByRole('dialog', { name: m.favorites_save_to() }));
+      await userEvent.click(dialog.getByRole('button', { name: label, exact: true }));
+      await waitFor(() => expect(portal.queryByRole('dialog', { name: m.favorites_save_to() })).toBeNull());
+    };
+    await open();
+    await dismiss(m.action_cancel());
+    const first = await open();
+    expect(first.getByRole('radio', { name: m.favorites_heading() })).toBeChecked();
+    await userEvent.click(first.getByRole('radio', { name: 'For reference' }));
+    await dismiss(m.favorites_save());
+    const second = await open();
+    expect(second.getByRole('button', { name: m.favorites_save(), exact: true })).toBeEnabled();
+    await userEvent.click(second.getByRole('radio', { name: 'For reference' }));
+    await dismiss(m.favorites_unsave());
   },
 };
 

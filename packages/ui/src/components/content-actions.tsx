@@ -37,7 +37,6 @@ interface ContentActionsCommonProps {
   showCopyLink?: boolean;
   labels?: Partial<ContentActionsLabels>;
   triggerRef?: Ref<HTMLButtonElement>;
-  onMenuOpenChange?: ((open: boolean) => void) | undefined;
   closeOnNavigation?: boolean;
   extraEntries?: MenuEntry[];
 }
@@ -85,7 +84,6 @@ export function ContentActionTrigger(props: Omit<ComponentProps<typeof Button>, 
 export function ContentActionMenu({
   title,
   entries,
-  onMenuOpenChange,
   triggerRef,
   triggerSize,
   closeOnNavigation = false,
@@ -93,7 +91,6 @@ export function ContentActionMenu({
 }: {
   title: string;
   entries: MenuEntry[];
-  onMenuOpenChange?: ((open: boolean) => void) | undefined;
   triggerRef?: Ref<HTMLButtonElement>;
   triggerSize?: ComponentProps<typeof Button>['size'];
   closeOnNavigation?: boolean;
@@ -104,7 +101,6 @@ export function ContentActionMenu({
       title={title}
       entries={entries}
       closeOnNavigation={closeOnNavigation}
-      {...(onMenuOpenChange ? { onOpenChange: onMenuOpenChange } : {})}
       {...(backLabel ? { backLabel } : {})}
       trigger={
         <ContentActionTrigger aria-label={title} ref={triggerRef} {...(triggerSize ? { size: triggerSize } : {})} />
@@ -233,7 +229,6 @@ export function ContentActions(props: ContentActionsProps) {
       <ContentActionMenu
         title={labels.moreActions}
         backLabel={labels.cancel}
-        onMenuOpenChange={props.onMenuOpenChange}
         triggerRef={triggerRef}
         closeOnNavigation={props.closeOnNavigation ?? false}
         entries={[

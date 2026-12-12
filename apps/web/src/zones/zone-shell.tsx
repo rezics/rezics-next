@@ -19,7 +19,7 @@ import {
 } from '../features/pages/showcase-work';
 import { ResourceMoreActions } from '../report/content-actions';
 import { subjectHref } from '../subject/subject-href';
-import { SubjectHeaderActions } from '../features/pages/subject-reactions-view';
+import { SubjectHeaderActions, SubjectMoreActions } from '../features/pages/subject-reactions-view';
 import { useSubjectReactionReader } from '../features/pages/subject-reaction-reader';
 import { loadSubjectReactions } from '../features/pages/subject-reactions';
 import { SubjectLibrarySlot } from '../library/subject-slot-view';
@@ -941,11 +941,7 @@ function ZoneSubjectPage({
     ).href;
     if (!personal?.library)
       return (
-        <ResourceMoreActions
-          target={{ kind: 'subject', id: subject.id }}
-          canonicalHref={canonicalHref}
-          verification={personal?.verification}
-        />
+        <SubjectMoreActions id={subject.id} canonicalHref={canonicalHref} verification={personal?.verification} />
       );
     return (
       <SubjectHeaderActions
