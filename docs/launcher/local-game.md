@@ -43,6 +43,39 @@ characters in total. Blank entries and control characters are invalid. **Clear a
 the entire list on save. Arguments are stored in the local profile and visible to the game. Keep
 secrets out of this field.
 
+## When another program starts the game
+
+Choose **Game session tracking** beside **Play** for an imported local game or visual novel. This choice
+lasts while that game page is open. It leaves the installation and [launch preset](visual-novel-presets.md)
+unchanged. The terminal host, Minecraft and managed releases keep direct play.
+
+- **Direct play** is the default. Choose it when the selected executable stays open while you play.
+  Closing that process ends the session. **Force stop** targets only the exact process Launcher started.
+- **Track child processes** is for a starting program that opens the game as a child and exits.
+  On Windows x64 the session follows the entire launch, including helpers and further descendants.
+  Close any remaining helper normally. Overlay can open on a game window in this launch.
+  If no child remains when the starter exits, Launcher asks you to confirm closure.
+- **Confirm manually** is for a game opened through an existing desktop client or an external service.
+  Its game process may be outside the launch tree even when a short-lived helper is inside.
+  Close the starting program and finish playing. Choose **Game is closed** in **Active game** and
+  confirm only after saving has finished. Overlay follows only the starting program in this mode.
+
+The last two modes disable force stop and keep the installation, overlapping save locations and new
+launches locked until completion. Closing the window leaves tracking active in the tray. A scheduled
+quit also waits for confirmation if needed. Reopen Launcher from the tray to finish. Only a measured
+process exit can produce a [Footprint](../footprint.md#local-game-capture). Time spent waiting for a
+manual confirmation cannot become play time. The launch log identifies the starting program's exit
+code when available. These modes omit game output and arguments from the log.
+
+If the observer is missing or Windows refuses a job before launch, Launcher uses manual confirmation.
+A lost observer leaves the session waiting for confirmation, releases Overlay and never starts a
+second copy. If Launcher cannot clear its session record after a verified exit, restore write access
+to the profile and choose **Retry finish**. This preserves the original measured interval.
+If Launcher itself restarts unexpectedly, **Active game** keeps an interrupted session.
+Check the game and its helpers, confirm closure, then make a manual backup in **Saves**. Restart
+recovery has no trusted process handle or elapsed time. It clears the local guard without adopting a
+process, running an automatic backup or recording a Footprint.
+
 ## Safeguards and recovery
 
 - A managed open-source game shows its package, version, release and local folders in **Overview**.

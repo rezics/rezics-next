@@ -107,10 +107,15 @@ function desktop(profile: Profile) {
     listPackages: async () => ({ items: [], nextCursor: null }),
     currentSession: async () => session,
     onSession: sessions.subscribe,
-    async launch(id) {
-      session = playing(id);
+    async launch(id, mode) {
+      session = { ...playing(id), ...(mode && { lifetime: 'confirm' as const, pid: 0 }) };
       sessions.publish(session);
       return session;
+    },
+    async confirmGameClosed(id) {
+      if (session?.sessionId !== id || session.lifetime !== 'confirm') throw new Error('This session has ended.');
+      session = null;
+      sessions.publish(null);
     },
     async stopGame(id) {
       if (session?.sessionId !== id) throw new Error('This session has ended.');

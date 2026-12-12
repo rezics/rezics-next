@@ -203,7 +203,13 @@ instance ID and backup history remain available when repairing paths after movin
 
 Open Launcher or start `serve` for the profile. In terminal mode, wait for the `{"status":"ready"}` line,
 then send commands to that same profile from another terminal. The running host owns the game process,
-the Overlay and work after game exit.
+the Overlay and work after game exit. Terminal launches use direct play.
+
+A [desktop launch with child tracking](../../docs/launcher/local-game.md#when-another-program-starts-the-game)
+has a `session.lifetime` in `game-status`. These sessions reject `stop-game`. A `job` PID belongs to the
+observer. A `manual` PID belongs to the starting program. Zero means no verified attachment remains.
+Use the desktop to confirm game closure when prompted. An interrupted session can coexist with idle
+host work after a restart. Close the terminal host and open that profile in desktop to clear it.
 
 | Command                   | Argument and result                                                                                                                                                  |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -212,7 +218,7 @@ the Overlay and work after game exit.
 | `game-status`             | No argument. Returns the current `session` or `null`, host `work` state and `overlay` status.                                                                        |
 | `launch-report`           | Instance ID. Returns the last launch state, exit code, signal and optional issue kind and recovery action, or `null` before the first launch.                        |
 | `launch-log`              | Instance ID. Returns the same filtered text as **Copy diagnostics**, or `null` before the first launch.                                                              |
-| `stop-game`               | The exact live session ID. Force-stops that session. Wait for `game-status` to report `idle` before assuming that after-exit work has finished.                      |
+| `stop-game`               | The exact live direct session ID. Force-stops its process. Wait for `game-status` to report `idle` before assuming that after-exit work has finished.                      |
 | `restart-overlay`         | The exact live session ID. Requests a restart and returns the current Overlay status.                                                                                |
 | `overlay-preferences`     | No argument. Returns whether Overlay starts with games and the saved shortcut. Works while the profile is idle.                                                      |
 | `set-overlay-preferences` | JSON file with boolean `enabled`, `shortcut`, or both. Returns the saved preferences and applies them to the current game.                                           |

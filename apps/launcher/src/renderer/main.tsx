@@ -52,6 +52,7 @@ import { RezicsShelf } from './rezics-shelf';
 import { AppearanceProvider, AppearanceSettings } from './appearance';
 import { Saves, useAutomaticBackup } from './saves';
 import { TaskHubPanel, useTaskHub } from './task-hub';
+import { LifetimeChoice, LifetimeStatus, type TrackingMode } from './game-lifetime';
 import { StopGame } from './stop-game';
 import { WorkbenchExtensions } from './workbench-extensions';
 import { WorkbenchGame, hasGameContributions } from './workbench-game';
@@ -336,10 +337,11 @@ function Launcher({ account }: { account: ReactNode }) {
         {session && (
           <section className="session" aria-label="Active game">
             <Badge variant="secondary">
-              <Play aria-hidden="true" data-icon="inline-start" /> Playing
+              <Play aria-hidden="true" data-icon="inline-start" /> {session.pid ? 'Playing' : 'Check game'}
             </Badge>
             <strong>{session.title}</strong>
-            <OverlayControls key={session.sessionId} api={api} sessionId={session.sessionId} />
+            <LifetimeStatus key={`tracking-${session.sessionId}`} session={session} api={api} />
+            {session.pid > 0 && <OverlayControls key={session.sessionId} api={api} sessionId={session.sessionId} />}
             {!offline &&
               session.destinations.map((target) => (
                 <Button
@@ -590,6 +592,7 @@ function Game({
   const offline = useOfflineMode();
   const action = useAction();
   const repair = useAction();
+  const [tracking, setTracking] = useState<TrackingMode>('direct');
   const [repaired, setRepaired] = useState(false);
   const subjectAction = useAction();
   const automaticBackup = useAutomaticBackup(api, instance.id);
@@ -790,6 +793,9 @@ function Game({
               }}
             />
           )}
+          {canLaunch && !session && instance.kind !== 'minecraft' && !instance.openSource && (
+            <LifetimeChoice mode={tracking} disabled={action.pending} change={setTracking} />
+          )}
           {(canLaunch || activeSession || isActiveMinecraftPreparation(preparation)) && (
             <Button
               className="launch-game"
@@ -805,7 +811,8 @@ function Game({
                 void action.run(async () => {
                   setRepaired(false);
                   try {
-                    await api.launch(instance.id);
+                    if (tracking === 'direct') await api.launch(instance.id);
+                    else await api.launch(instance.id, tracking);
                   } finally {
                     const finishedAt = Date.now();
                     setLaunchAttempt(({ revision }) => ({ revision: revision + 1, finishedAt }));
@@ -813,12 +820,24 @@ function Game({
                 })
               }
             >
-              <Play aria-hidden="true" data-icon="inline-start" /> {activeSession ? 'Playing' : 'Play'}
+              <Play aria-hidden="true" data-icon="inline-start" />
+              {activeSession ? (activeSession.pid ? 'Playing' : 'Check game') : 'Play'}
             </Button>
           )}
-          {activeSession && <StopGame sessionId={activeSession.sessionId} />}
+          {activeSession && !activeSession.lifetime && <StopGame sessionId={activeSession.sessionId} />}
+          {activeSession && !activeSession.pid && (
+            <span className="muted">Check Active game to finish tracking.</span>
+          )}
         </div>
       </header>
+      {!session && tracking !== 'direct' && (
+        <p className="muted">
+          {tracking === 'handoff'
+            ? 'Windows follows this program and its child processes. For a game opened by another client, choose Confirm manually.'
+            : 'Close the game and its starting program, then confirm in Active game to finish tracking and back up saves.'}
+          {' '}Force stop is unavailable. If tracking fails, confirm closure in Active game.
+        </p>
+      )}
       <Failure error={subjectAction.error} />
       <Failure error={extensions.error} retry={extensions.reload} />
       {offline && instance.openSource && (

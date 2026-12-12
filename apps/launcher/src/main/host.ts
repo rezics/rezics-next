@@ -62,7 +62,13 @@ export async function createLauncherHost({
     // SQLite releases the write lock if the process exits unexpectedly.
     ownership.exec('PRAGMA busy_timeout = 0; BEGIN IMMEDIATE');
     const preferences = await openOverlayPreferences(dataDir);
-    const core = createLauncher({ ...options, dataDir });
+    const core = createLauncher({
+      ...options,
+      dataDir,
+      ...(process.platform === 'win32' && process.arch === 'x64' && overlayExecutable
+        ? { gameObserver: overlayExecutable }
+        : {}),
+    });
     const overlay = new OverlayBridge(
       overlayExecutable,
       (sessionId, destination) => core.openDestination(sessionId, destination),

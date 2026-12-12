@@ -32,15 +32,16 @@ direct launch. Changing only the arguments keeps the original paths.
 
 ## What changes when you play
 
-Launcher starts one direct child with an argument array and no command shell. The original installation
+Launcher passes the selected executable an argument array with no command shell. The original installation
 ID continues to own the session, play time, reading journal, overlays and backups. Presets share the
 installation’s save configuration. A patched game can choose another save location internally.
 Check the patch documentation and your backup folders before relying on an automatic backup.
 [Ren’Py save configuration](https://www.renpy.org/doc/html/config.html#var-config.save_directory)
 explains how a game chooses its own storage on each platform.
 
-Choose a game process that stays open for the entire session. Launcher tracks the process it starts.
-A program that exits after starting a different process can end tracking early. Windows presets require
+Direct play expects the chosen process to stay open for the entire session. For a patcher that
+starts another program, choose [child tracking or manual confirmation](local-game.md#when-another-program-starts-the-game)
+beside Play. Tracking applies to the current selection, including a named preset. Windows presets require
 a local `.exe`. On Linux choose an executable native game binary. The preset picker rejects common
 wrappers and installers, scripts, links, network paths and Launcher storage. The [local folder checks](library-import.md#host-boundaries-and-limits)
 also apply to named presets. These checks cannot establish that a program is trustworthy or that it
@@ -69,4 +70,4 @@ offers to discard all presets for that installation. A linked file must be remov
 the separation between a library entry and a launch choice. [PotatoVN’s launch guide](https://potatovn.net/usage/quick-start/start-game.html)
 documents process selection when automatic tracking fails. Its
 [locale option](https://potatovn.net/usage/how-to-use/le-usage.html) depends on an external program.
-The original [Locale Emulator repository](https://github.com/xupefei/Locale-Emulator) was archived in 2022. REZICS keeps tracking and launch ownership on the directly selected game.
+The original [Locale Emulator repository](https://github.com/xupefei/Locale-Emulator) was archived in 2022. REZICS keeps launch ownership on the selected installation.
