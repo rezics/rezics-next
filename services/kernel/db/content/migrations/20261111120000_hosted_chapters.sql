@@ -1,13 +1,18 @@
 -- migrate:up
--- Hosted structures borrow their anchor Post's home and authority; they store no body copies.
+-- The opening owns the catalogue. A chapter may reuse an exact Post from another home.
 CREATE TABLE content.hosted_catalogue (
   route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
   catalogue_id uuid NOT NULL,
-  thread_id uuid NOT NULL,
+  thread_id uuid,
+  manuscript_id uuid,
   head_revision_id uuid NOT NULL,
   publication_id uuid,
   PRIMARY KEY (route, catalogue_id),
   FOREIGN KEY (route, thread_id, catalogue_id) REFERENCES content.post(route, thread_id, post_id),
+  FOREIGN KEY (route, catalogue_id, manuscript_id)
+    REFERENCES content.manuscript(route, catalogue_id, document_id),
+  CHECK ((thread_id IS NOT NULL AND manuscript_id IS NULL)
+      OR (thread_id IS NULL AND manuscript_id IS NOT NULL AND manuscript_id = catalogue_id)),
   CHECK (route = get_byte(uuid_send(catalogue_id), 10) * 256 + get_byte(uuid_send(catalogue_id), 11))
 );
 
@@ -32,7 +37,7 @@ ALTER TABLE content.hosted_catalogue
   ADD FOREIGN KEY (route, catalogue_id, publication_id)
     REFERENCES content.hosted_structure_revision(route, catalogue_id, revision_id) DEFERRABLE INITIALLY DEFERRED;
 
--- An occurrence cannot be recycled for another Post after removal.
+-- An occurrence keeps its original source even if removed from the outline.
 CREATE TABLE content.hosted_occurrence (
   route integer NOT NULL,
   catalogue_id uuid NOT NULL,
@@ -40,10 +45,15 @@ CREATE TABLE content.hosted_occurrence (
   kind text NOT NULL CHECK (kind IN ('part', 'chapter')),
   thread_id uuid,
   post_id uuid,
+  document_id uuid,
   PRIMARY KEY (route, catalogue_id, occurrence_id),
   FOREIGN KEY (route, catalogue_id) REFERENCES content.hosted_catalogue(route, catalogue_id),
-  CHECK ((kind = 'part' AND thread_id IS NULL AND post_id IS NULL)
-      OR (kind = 'chapter' AND thread_id IS NOT NULL AND post_id IS NOT NULL)),
+  FOREIGN KEY (route, catalogue_id, document_id)
+    REFERENCES content.manuscript(route, catalogue_id, document_id),
+  CHECK ((kind = 'part' AND thread_id IS NULL AND post_id IS NULL AND document_id IS NULL)
+      OR (kind = 'chapter' AND thread_id IS NOT NULL AND post_id IS NOT NULL AND document_id IS NULL)
+      OR (kind = 'chapter' AND thread_id IS NULL AND post_id IS NULL
+          AND document_id IS NOT NULL AND document_id <> catalogue_id)),
   CHECK (thread_id IS NULL OR
     get_byte(uuid_send(thread_id), 10) * 256 + get_byte(uuid_send(thread_id), 11) =
     get_byte(uuid_send(post_id), 10) * 256 + get_byte(uuid_send(post_id), 11)),
