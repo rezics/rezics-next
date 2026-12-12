@@ -378,10 +378,26 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                         </SharedSelect.SelectGroup>
                       </SharedSelect.SelectContent>
                     </SharedSelect.Select>
-                    <FieldDescription id={`${starterId}-zone-starter-help`}>
-                      {m.zones_create_starter_help({}, options)}
-                    </FieldDescription>
                   </Field>
+                  <div aria-live="polite" aria-atomic="true">
+                    {selectedStarter ? (
+                      <div className="min-w-0 space-y-2">
+                        <h2 className="text-sm font-medium">{m.rw_curation_starter_pages({}, options)}</h2>
+                        <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm" dir="ltr">
+                          {selectedStarter.routes.map((route) => (
+                            <li key={route} className="flex min-w-0 items-start gap-1.5">
+                              <FileText aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                              {route ? <code className="select-text">/{route}</code> : m.zone_home({}, options)}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : (
+                      <p className="text-sm leading-relaxed text-muted-foreground">
+                        {m.zones_create_intro({}, options)}
+                      </p>
+                    )}
+                  </div>
                 </section>
               ) : null}
               {labels ? (
@@ -406,24 +422,14 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
               ) : null}
             </div>
             {!duplicate ? (
-              <section className="min-w-0 self-start space-y-4 rounded-xl bg-muted/50 p-4 sm:p-5">
-                <div className="flex items-start gap-2 text-sm leading-relaxed">
+              <section className="min-w-0 self-start space-y-3 border-t border-border pt-5 @min-[42rem]/create-zone:border-s @min-[42rem]/create-zone:border-t-0 @min-[42rem]/create-zone:ps-6 @min-[42rem]/create-zone:pt-0">
+                <div className="flex items-start gap-2 text-sm font-medium leading-relaxed">
                   <LockKeyhole aria-hidden="true" className="mt-1 size-4 shrink-0" />
                   <p>{m.zones_create_visibility({}, options)}</p>
                 </div>
-                {selectedStarter ? (
-                  <div className="min-w-0 space-y-2 border-t border-border pt-4" aria-live="polite">
-                    <h2 className="font-semibold">{m.rw_curation_starter_pages({}, options)}</h2>
-                    <ul className="space-y-2 text-sm" dir="ltr">
-                      {selectedStarter.routes.map((route) => (
-                        <li key={route} className="flex items-start gap-2">
-                          <FileText aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                          {route ? <code className="select-text">/{route}</code> : m.zone_home({}, options)}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
+                <FieldDescription id={`${starterId}-zone-starter-help`} className="text-sm leading-relaxed">
+                  {m.zones_create_starter_help({}, options)}
+                </FieldDescription>
               </section>
             ) : null}
           </div>
