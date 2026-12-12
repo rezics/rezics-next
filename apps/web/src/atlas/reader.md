@@ -1,0 +1,51 @@
+# Reading an atlas
+
+A reader opens a release on its own page or inside another work. **Expand map** keeps the sheet,
+calendar, marker list and exploration tools together. Choose a child in **Explore inside**, use the floor
+picker to move between levels or follow the arrow on a marker to a linked sheet. A breadcrumb returns
+to the last visit to that ancestor. **Back** retraces the actual route, including portals and event jumps.
+The last 64 visits retain date, branch, layers, marker search, selection, visited filter, zoom and center.
+Returning to a different drawing requests its exact Post again.
+
+Use the calendar slider or enter an integer date. Each sheet and marker binding has its own inclusive
+display interval and optional branch. A branchless item belongs to every branch. **Timeline and atlas
+search** finds visible sheets and authored events. It searches event notes and dates too. Events are
+ordered by date, then author order. An event has to be visible now and its destination has to exist on
+the selected branch at the event date. Opening it selects that date, sheet and marker, clears marker
+search and shows the event note and current Subject. **Events here** traces a selected marker back to
+its events. Searching the [Post map](../threads/subject-boards/maps.md) uses only that drawing's
+disclosed markers, their notes and current Subject names.
+
+## What opens
+
+A sheet behind a spoiler, including one on an ancestor, keeps its title, floors and drawing closed.
+A chapter or choice hint can be met by a known chapter position or confirmed story choice in the reading
+context. Unmet hints keep content closed until an explicit reveal. A spoiler flag always needs a reader action.
+Revealing a sheet, binding or event leaves every other gate and native spoiler layer intact. **Hide atlas
+spoilers** clears those manual reveals. Post layers have their own switches. These controls are reading
+preferences. They cannot grant access to a release, Post, attachment or Subject.
+
+The reader requests only the active sheet's exact revision and block. A failed read offers retry and
+leaves sheet navigation available. A withdrawn Post removes the drawing, list, marker details, attribution
+and source link together. If just the image fails, the accessible index still works. A Subject uses the
+shared current preview and has a destination only when available. Atlas event titles are independently
+authored. Neither the timeline nor search loads other sheets to find Post text.
+
+## Sharing and progress
+
+**Open this view** and its copy action address the current atlas revision, sheet, calendar position, branch,
+ordinary layers and selected marker. A linked marker can request a reveal. A link cannot enable a spoiler
+layer or carry a reader's chapter, choices, private notes, search, zoom or checks.
+
+Visits and notes belong to the selected playthrough. An explicitly shared target ties appearances together
+across sheets. Otherwise the sheet and marker key identify the target. Counts cover distinct targets in
+enabled layers before search or hiding visited items. Filtering and travel leave progress intact. Preview
+mode has no playthrough, note editor or sharing action.
+
+## Acceptance
+
+Open a link to a closed marker inside a gated floor. Reveal the floor, binding and layer one at a time.
+Follow its portal, change dates, open an event, then retrace the route and compare the drawing position and
+selection. Repeat with the list on a phone and with the keyboard in the expanded view. Check that a second
+appearance of a shared target uses the same check and note. Switch playthroughs and accounts. Withdraw the
+original Post and return to the sheet. No cached Post data should survive that new access decision.
