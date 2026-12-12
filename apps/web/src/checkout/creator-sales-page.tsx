@@ -74,7 +74,7 @@ export function CreatorSalesPage({
             </a>
           ))}
       </div>
-      {page.kind === 'ready' && (
+      {page.kind === 'ready' && page.sales.length > 0 && (
         <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.rw_creator_sales_meaning()}</p>
       )}
       {refreshing && (
@@ -118,9 +118,7 @@ export function CreatorSalesPage({
     ) : (
       <>
         {page.projectionState === 'preparing' && (
-          <div className="space-y-3" role="status">
-            <p>{m.creator_sales_preparing()}</p>
-          </div>
+          <p role="status">{m.creator_sales_preparing()}</p>
         )}
         {page.sales.length === 0 ? (
           page.projectionState === 'ready' && (
@@ -128,7 +126,6 @@ export function CreatorSalesPage({
               density="compact"
               role="status"
               title={cursor || page.next ? m.creator_sales_page_empty() : m.creator_sales_empty()}
-              description={m.creator_sales_empty_hint()}
             />
           )
         ) : (
@@ -150,7 +147,7 @@ export function CreatorSalesPage({
                 {m.creator_sales_previous()}
               </a>
             )}
-            {cursor && (
+            {cursor && (!previous || previous.cursor !== undefined) && (
               <a
                 className={buttonVariants({ variant: 'outline' })}
                 href={creatorSalesHref(locale)}

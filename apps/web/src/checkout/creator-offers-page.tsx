@@ -504,7 +504,7 @@ export function CreatorOffersPage({
                 ))}
             </div>
           </div>
-          {page.kind === 'ready' && (
+          {page.kind === 'ready' && offers.length > 0 && (
             <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.creator_offers_intro()}</p>
           )}
           {page.kind !== 'ready' ? (

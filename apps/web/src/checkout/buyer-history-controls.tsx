@@ -42,7 +42,7 @@ export function BuyerHistoryControls({
   return (
     <nav aria-label={label} className="flex flex-wrap items-center gap-2 border-t pt-4">
       {previous !== undefined ? action('previous', previous, m.buyer_history_previous()) : null}
-      {continuation ? action('first', null, m.buyer_history_first()) : null}
+      {continuation && previous !== null ? action('first', null, m.buyer_history_first()) : null}
       {next ? action('next', next, m.buyer_history_next()) : null}
     </nav>
   );

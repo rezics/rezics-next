@@ -288,6 +288,10 @@ test('Creator statement source and bounded first-page next refresh and from navi
       ['from', from],
     ]);
     expect([...link(host, m.statements_restart_lines()).searchParams]).toEqual([['from', from]]);
+
+    await show({ ...initial([]), navigation: { previous: null, restart: true } });
+    expect([...link(host, m.statements_previous_lines()).searchParams]).toEqual([['from', from]]);
+    expect(host.textContent).not.toContain(m.statements_restart_lines());
   });
 });
 

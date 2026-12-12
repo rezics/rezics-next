@@ -386,7 +386,7 @@ function StatementLinePagination({
   onMovement?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const hasPrevious = navigation ? navigation.previous !== undefined : false;
-  const restart = navigation ? navigation.restart : !!cursor;
+  const restart = navigation ? navigation.restart && navigation.previous !== null : !!cursor;
   const next = page.kind === 'ready' && page.lines.kind === 'ready' ? page.lines.next : null;
   if (!hasPrevious && !restart && !next) return null;
   return (
