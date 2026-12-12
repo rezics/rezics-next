@@ -1,7 +1,7 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Compass, Globe, LockKeyhole, UsersRound } from 'lucide-react';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useContext, useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
 import './realm-discovery/setup.css';
@@ -11,6 +11,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
 import { changeRealmSetup, readRealmSetup, resolveRealmSetupChoice, searchRealmSetupContexts } from './realm-actions';
+import { managementOrigin } from './realm-management/address';
 import { nativeContextChoiceSource } from './setup-context-native';
 import { RealmSetupForm, type SetupTransport } from './realm-setup-form';
 import { setupReaderMatches, type SetupSnapshot, type SetupFailure } from './realm-setup';
@@ -89,6 +90,7 @@ export function RealmSetupPage({
   const { csrfToken, state, subject } = useSession();
   const hydrated = useHydrated();
   const locale = getLocale();
+  const entry = useLocation({ select: ({ state }) => state });
   const queryClient = useContext(QueryClientContext) ?? null;
   const sessionSource = queryClient ? realmSetupSessionSource(queryClient) : null;
   const sessionRevision = useSyncExternalStore(
@@ -297,7 +299,19 @@ export function RealmSetupPage({
         </div>
         <div className="min-w-0 [&_h2]:text-xl [&_h2]:font-semibold [&_[role=alert]]:border-s-2 [&_[role=alert]]:border-destructive [&_[role=alert]]:ps-3">
           <RealmSetupCallerLifetimeContext.Provider value={caller}>
-            <RealmSetupForm key={caller.id} initial={formInitial} transport={transport} />
+            <RealmSetupForm
+              key={caller.id}
+              initial={formInitial}
+              transport={transport}
+              settingsOrigin={(realm) =>
+                realm.id === realmId &&
+                'realmSetupFrom' in entry &&
+                'realmSetupContext' in entry &&
+                entry.realmSetupContext === realm.contextId
+                  ? managementOrigin(entry.realmSetupFrom, realm, locale)
+                  : undefined
+              }
+            />
           </RealmSetupCallerLifetimeContext.Provider>
         </div>
       </div>
@@ -406,7 +420,9 @@ export function useRealmSetupRead(realmId: string, enabled = true) {
 
 function RealmSetupEntryLink({ realmId, read }: { realmId: string; read: SetupSnapshot | SetupFailure | undefined }) {
   const hintId = useId();
+  const origin = useLocation({ select: ({ search }) => ('from' in search ? search.from : undefined) });
   if (read?.kind !== 'ready' || !Object.values(read.permitted).some(Boolean)) return null;
+  const from = read.realm?.id === realmId ? managementOrigin(origin, read.realm, getLocale()) : undefined;
   const canEnable =
     read.permitted.settings &&
     read.realm?.id === realmId &&
@@ -417,6 +433,7 @@ function RealmSetupEntryLink({ realmId, read }: { realmId: string; read: SetupSn
       <Link
         to="/realms/new"
         search={{ realmId }}
+        state={(previous) => ({ ...previous, realmSetupFrom: from, realmSetupContext: read.realm?.contextId })}
         aria-describedby={canEnable ? hintId : undefined}
         className="inline-flex items-center text-primary underline underline-offset-4"
       >
