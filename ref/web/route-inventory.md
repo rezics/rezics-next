@@ -234,6 +234,13 @@ chapter. In Insights compare complete intervals for the selected work, including
 
 `/studio` `/insights/studio`
 
+### [Read replies to my writing](../../apps/web/src/routes/insights/conversations.tsx)
+
+From Studio, filter discussions with public replies, open one and return to its row. Continue to the
+next page, switch to reviews and distinguish an unconfirmed count from an exact zero.
+
+`/insights/conversations` `/insights/conversations?kind=review`
+
 ### [Curate a Zone](../../apps/web/src/routes/my/zones.tsx)
 
 Choose a starter, edit a section and follow its preview home. Check a draft departure and the return after

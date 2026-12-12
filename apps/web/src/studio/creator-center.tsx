@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeft, BookOpen, ChartNoAxesColumn, FilePenLine, History, LayoutDashboard, Plus } from 'lucide-react';
+import { ArrowLeft, BookOpen, ChartNoAxesColumn, FilePenLine, History, LayoutDashboard, MessagesSquare, Plus } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { SidebarMenu, SidebarMenuItem } from '@rezics/ui/shadcn/sidebar';
 import { m } from '../paraglide/messages.js';
@@ -50,6 +50,12 @@ export function CreatorCenter({ section, children }: { section: StudioSection; c
             <Link to="/insights/studio" className={shellNavigationLinkClass}>
               <ChartNoAxesColumn aria-hidden="true" className="size-4 shrink-0" />
               {m.rw_insights_title()}
+            </Link>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <Link to="/insights/conversations" className={shellNavigationLinkClass}>
+              <MessagesSquare aria-hidden="true" className="size-4 shrink-0" />
+              <span className="min-w-0 wrap-anywhere">{m.rwcreatorreply_title()}</span>
             </Link>
           </SidebarMenuItem>
           <SidebarMenuItem className="mt-3 border-t border-sidebar-border pt-3">

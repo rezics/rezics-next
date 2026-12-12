@@ -1,0 +1,172 @@
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Link } from '@tanstack/react-router';
+import { ArrowLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import type { MouseEvent } from 'react';
+import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
+import { PageHeading } from '../../shell/page-heading';
+import { WorkspaceSectionButton } from '../../shell/workspace-section';
+import { InsightsRail } from '../navigation';
+import { useInsightReadFocus } from '../read-focus';
+import type { ConversationKind, Observation, Result } from './contract';
+import { ConversationRows } from './rows';
+
+type Props = {
+  owner: string;
+  kind: ConversationKind;
+  result: Result | null;
+  busy: boolean;
+  current: () => boolean;
+  onRead?: () => void;
+};
+
+const path = '/insights/conversations';
+const control = 'h-auto min-h-11 min-w-0 max-w-full px-3 py-2 text-start whitespace-normal wrap-anywhere';
+const outline = buttonVariants({ variant: 'outline', className: control });
+const quiet = buttonVariants({ variant: 'ghost', className: control });
+
+function KindLinks({ kind }: { kind: ConversationKind }) {
+  return (
+    <nav aria-label={m.rwcreatorreply_kind()} className="flex flex-wrap gap-2">
+      {(['discussion', 'review'] as const).map((value) => {
+        const label = value === 'discussion' ? m.rwcreatorreply_discussions() : m.rwcreatorreply_reviews();
+        return kind === value ? (
+          <span key={value} aria-current="page" className={buttonVariants({ variant: 'secondary', className: control })}>
+            {label}
+          </span>
+        ) : (
+          <Link key={value} to={path} search={{ kind: value }} preload={false} className={outline}>
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function PageLinks({ page }: { page: Observation }) {
+  const { kind, cursor } = page.selection;
+  if (!cursor && !page.next) return null;
+  return (
+    <nav className="flex flex-wrap items-center justify-between gap-2 border-t pt-3" aria-label={m.rwcreatorreply_pages()}>
+      {cursor && (
+        <Link to={path} search={{ kind }} preload={false} className={quiet}>
+          {m.board_directory_restart()}
+        </Link>
+      )}
+      {page.next && (
+        <Link to={path} search={{ kind, cursor: page.next }} preload={false} className={outline + ' ms-auto'}>
+          {m.threads_next_page()}
+          <ChevronRight aria-hidden className="size-4 rtl:rotate-180" />
+        </Link>
+      )}
+    </nav>
+  );
+}
+
+function conversationHref(page: Observation) {
+  const { kind, cursor } = page.selection;
+  const search = new URLSearchParams({ kind });
+  if (cursor) search.set('cursor', cursor);
+  return path + '?' + search;
+}
+
+export function ConversationView({ result, kind, owner, current, busy, onRead }: Props) {
+  const page = result?.kind === 'ready' ? result : undefined;
+  const { titleRef, remember } = useInsightReadFocus(busy, result);
+  function read(event: MouseEvent<HTMLButtonElement>) {
+    if (busy || !onRead || !current()) return;
+    remember(event.currentTarget);
+    onRead();
+  }
+  const checked = page && new Intl.DateTimeFormat(getLocale(), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(page.observedAt));
+  return (
+    <article aria-busy={busy} className="mx-auto grid w-full min-w-0 max-w-3xl gap-5 py-3 text-foreground wrap-anywhere">
+      {page && <InsightsRail activity="/insights/studio" conversations={conversationHref(page)} />}
+      <header className="grid min-w-0 gap-2">
+        <Link to="/studio" preload={false} className={quiet + ' -ms-3 justify-self-start'}>
+          <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
+          {m.studio_title()}
+        </Link>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <PageHeading ref={titleRef} tabIndex={-1}>{m.rwcreatorreply_title()}</PageHeading>
+          {page && <WorkspaceSectionButton compact label={m.studio_title()} current={m.rwcreatorreply_title()} />}
+        </div>
+        {page && (
+          <>
+            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.rwcreatorreply_scope()}</p>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <KindLinks kind={kind} />
+              <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                <span role="status">
+                  <time dateTime={page.observedAt}>{m.rw_insights_checked({ time: checked + ' UTC' })}</time>
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className={control}
+                  disabled={busy}
+                  focusableWhenDisabled
+                  onClick={read}
+                >
+                  <RefreshCw aria-hidden className="size-4" />
+                  {m.managed_refresh()}
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </header>
+      {!result && (
+        <div role="status" className="space-y-3">
+          <span className="sr-only">{m.route_loading_page()}</span>
+          <div className="h-6 w-2/3 rounded-md bg-muted motion-safe:animate-pulse" />
+          <div className="h-32 rounded-md bg-muted motion-safe:animate-pulse" />
+        </div>
+      )}
+      {page && (
+        <>
+          {page.items.length ? (
+            <ConversationRows owner={owner} page={page} current={current} />
+          ) : (
+            <p role="status" className="border-t py-6 text-muted-foreground">
+              {page.selection.cursor || page.next
+                ? m.rwcreatorreply_sparse()
+                : kind === 'discussion'
+                  ? m.rwcreatorreply_empty_discussions()
+                  : m.rwcreatorreply_empty_reviews()}
+            </p>
+          )}
+          <PageLinks page={page} />
+        </>
+      )}
+      {result && result.kind !== 'ready' && (
+        <div className="grid justify-items-start gap-3" role="alert">
+          <p>
+            {result.kind === 'closed'
+              ? m.platform_closed_message()
+              : result.kind === 'denied'
+                ? m.rwcreatorreply_denied()
+                : result.kind === 'expired'
+                  ? m.realm_shelf_stale()
+                  : m.rw_insights_unavailable()}
+          </p>
+          {result.kind === 'expired' && (
+            <Link to={path} search={{ kind }} preload={false} className={outline}>
+              {m.board_directory_restart()}
+            </Link>
+          )}
+          {result.kind === 'unavailable' && (
+            <Button type="button" variant="outline" className={control} disabled={busy} onClick={read}>
+              {m.status_retry()}
+            </Button>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
