@@ -10,7 +10,7 @@ import type { GrowthDatabase } from '../services/kernel/test/support/growth';
  * No authorization, state transition, response, receipt or rank is simulated.
  *
  * Fixture accounts may be provisioned in setup. All grants and business changes
- * use the API, including fixture subjects, Contexts, schemes and lifecycle changes.
+ * use the API, including fixture subjects, Contexts, Realms and lifecycle changes.
  * Accounts have consented client scopes for tested actions, without broad resource
  * grants. Each scenario has independent accounts, grant holders and unique slots.
  */
@@ -37,13 +37,12 @@ export interface Realm {
   creator: string;
   title: string;
   visibility: 'public' | 'protected';
-  boardSchemeId: string | null;
-}
-export interface Board {
-  id: string;
+  votes: Record<string, 1 | -1>;
 }
 export interface Thread {
   id: string;
+  placeId: string;
+  kind: 'discussion' | 'review';
   boardId: string;
   title: string;
   firstPost: { id: string; body: DocumentSnapshot };
@@ -82,16 +81,21 @@ export interface Fixture {
    * but has no edit or moderation grant on the fixture global subject. */
   contextId: string;
   /** Owned by subjectOwner, globally adopted author candidate and fallback language. */
-  subject: { id: string; candidateId: string; property: 'schema:author'; fallback: 'schema:inLanguage' };
+  subject: {
+    id: string;
+    authorId: string;
+    candidateId: string;
+    property: 'schema:author';
+    fallback: 'schema:inLanguage';
+  };
   /** Well-formed unused routed IDs. */
-  unknown: { realm: string; board: string; thread: string };
+  unknown: { realm: string; thread: string };
 }
 export interface CommunityGrowth {
   /** openGrowthDatabase; every kernel/Access connection participates in capture. */
   database: GrowthDatabase;
   actor: Account;
   realmId: string;
-  boardId: string;
   /** Exactly two visible fixed probe threads; all other seeded threads are elsewhere. */
   threadIds: [string, string];
   /**
