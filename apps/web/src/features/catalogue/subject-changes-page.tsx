@@ -377,8 +377,8 @@ export function SubjectChangesPage({
             detail={detail}
             revision={detail.revision}
             locale={locale}
-            pageHref={exact ? undefined : page?.href}
-            onReviewCandidate={onReviewCandidate}
+            pageHref={page?.href}
+            onReviewCandidate={busy ? undefined : onReviewCandidate}
             currentOperations={state.currentOperations ?? detailState?.currentOperations}
             onCorrectCurrent={onCorrectCurrent}
           />
@@ -605,7 +605,6 @@ function SubjectChangesReader({
   const historyRef = useRef<ChangePageHistory>(initialReturn?.history ?? firstChangePage());
   const [historyTruncated, setHistoryTruncated] = useState(historyRef.current.truncated);
   const [returnUnavailable, setReturnUnavailable] = useState(false);
-  const revisionAddresses = useRef(new Map<number, string | undefined>());
   const latest = useRef(state);
   latest.current = state;
   const active = () => mounted.current && work.active();
@@ -679,6 +678,7 @@ function SubjectChangesReader({
     if (cursor !== undefined && cursor !== latest.current.page?.next) return;
     const operation = begin(event);
     if (!operation) return;
+    setReturnUnavailable(false);
     retryCursor.current = cursor;
     const previous = new Set(latest.current.page?.revisions.map((row) => row.revision));
     dispatch({ type: 'list-start', more: cursor !== undefined });
@@ -715,20 +715,13 @@ function SubjectChangesReader({
       }
       if (result.kind === 'ready') {
         session.current = result.session ?? session.current;
-        if (cursor === undefined && !explicit) {
+        if (cursor === undefined) {
           historyRef.current = firstChangePage();
-          revisionAddresses.current.clear();
           setHistoryTruncated(false);
-        } else if (cursor !== undefined) {
+        } else {
           historyRef.current = appendChangePage(historyRef.current, cursor);
           setHistoryTruncated(historyRef.current.truncated);
         }
-        const retainedAddresses = new Set(historyRef.current.addresses);
-        for (const [revision, address] of revisionAddresses.current)
-          if (!retainedAddresses.has(address)) revisionAddresses.current.delete(revision);
-        for (const row of result.page.revisions) revisionAddresses.current.set(row.revision, cursor);
-        while (revisionAddresses.current.size > 100)
-          revisionAddresses.current.delete(revisionAddresses.current.keys().next().value!);
       }
       finish({ type: 'list', result, more: cursor !== undefined });
     } catch {
@@ -745,6 +738,7 @@ function SubjectChangesReader({
     } else if (!page.revisions.some((row) => row.revision === revision)) return;
     const operation = begin(event);
     if (!operation) return;
+    setReturnUnavailable(false);
     try {
       await readDetail(revision, operation, true);
     } finally {
@@ -774,20 +768,25 @@ function SubjectChangesReader({
       if (!visit.lease.current() || visit.subject !== visit.id || visit.revision < 1)
         throw new Error('Expired history visit');
       historyRef.current = firstChangePage();
-      revisionAddresses.current.clear();
       for (let index = 0; index < history.addresses.length; index++) {
         if (index > 0 && cursor === undefined) throw new Error('History frontier ended');
+        retryCursor.current = cursor;
         dispatch({ type: 'list-start', more: index > 0 });
         const result = await currentTransport.current.list(cursor, session.current);
         if (!operation.current() || !visit.lease.current()) return;
-        if (result.kind !== 'ready' || result.page.id !== visit.subject) throw new Error('History page unavailable');
+        if (result.kind !== 'ready' || result.page.id !== visit.subject) {
+          setReturnUnavailable(true);
+          dispatch({
+            type: 'list',
+            result: result.kind === 'ready' ? { kind: 'unavailable', scope: 'subject' } : result,
+            more: index > 0,
+          });
+          return;
+        }
         session.current = result.session ?? session.current;
         if (index > 0) historyRef.current = appendChangePage(historyRef.current, cursor!);
         setHistoryTruncated(historyRef.current.truncated || history.truncated);
-        for (const row of result.page.revisions) {
-          revisionAddresses.current.set(row.revision, cursor);
-          if (row.revision === visit.revision) found = true;
-        }
+        found ||= result.page.revisions.some((row) => row.revision === visit.revision);
         setCurrentPageHasAdoptions(result.page.revisions.some(isAdoption));
         dispatch({ type: 'list', result, more: index > 0 });
         cursor = result.page.next ?? undefined;
@@ -817,59 +816,30 @@ function SubjectChangesReader({
   }
   function startOver() {
     if (!active()) return;
-    setReturnUnavailable(false);
     historyRef.current = firstChangePage();
     setHistoryTruncated(false);
-    revisionAddresses.current.clear();
     void load(undefined, false);
   }
-  function reviewCandidate(address: CurrentCandidateAddress, href: string, revision: number) {
-    const page = latest.current.page;
+  function saveReturn(address: CurrentCandidateAddress | CurrentCorrectionAddress, href: string, revision: number) {
+    const { page, selected, detail, loading } = latest.current;
     if (
-      !lease ||
-      !lease.current() ||
+      !lease?.current() ||
       !active() ||
+      loading ||
       !page ||
-      latest.current.selected !== revision ||
-      !revisionAddresses.current.has(revision)
+      selected !== revision ||
+      detail?.kind !== 'ready' ||
+      detail.detail.revision !== revision ||
+      detail.detail.id !== page.id ||
+      (!exact && !page.revisions.some((row) => row.revision === revision))
     )
       return false;
-    const cursor = revisionAddresses.current.get(revision);
-    if (!historyRef.current.addresses.includes(cursor)) return false;
-    return saveSubjectChangesReturn({
-      id: page.id,
-      subject: page.id,
-      href,
-      locale,
-      history: { addresses: [...historyRef.current.addresses], truncated: historyRef.current.truncated },
-      revision,
-      address,
-      lease,
-    });
-  }
-  function correctCurrent(address: CurrentCorrectionAddress, href: string, revision: number) {
-    const page = latest.current.page;
-    if (
-      !lease ||
-      !lease.current() ||
-      !active() ||
-      !page ||
-      latest.current.selected !== revision ||
-      !revisionAddresses.current.has(revision)
-    )
-      return false;
-    const cursor = revisionAddresses.current.get(revision);
-    if (!historyRef.current.addresses.includes(cursor)) return false;
-    return saveSubjectChangesReturn({
-      id: page.id,
-      subject: page.id,
-      href,
-      locale,
-      history: { addresses: [...historyRef.current.addresses], truncated: historyRef.current.truncated },
-      revision,
-      address,
-      lease,
-    });
+    // A truncated window cannot be reconstructed from the first page within the replay bound.
+    const history = historyRef.current;
+    return saveSubjectChangesReturn(
+      { id: page.id, subject: page.id, href, locale, history, revision, address, lease },
+      exact || history.truncated ? 'revision' : 'list',
+    );
   }
   return (
     <SubjectChangesPage
@@ -883,8 +853,8 @@ function SubjectChangesReader({
       historyTruncated={historyTruncated}
       returnUnavailable={returnUnavailable}
       onStartOver={startOver}
-      {...(lease ? { onReviewCandidate: reviewCandidate } : {})}
-      {...(lease ? { onCorrectCurrent: correctCurrent } : {})}
+      {...(lease ? { onReviewCandidate: saveReturn } : {})}
+      {...(lease ? { onCorrectCurrent: saveReturn } : {})}
       {...(currentHref ? { currentHref } : {})}
       {...(relationSelection ? { relationSelection } : {})}
       onMore={(event) => {
