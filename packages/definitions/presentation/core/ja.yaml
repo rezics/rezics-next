@@ -3,7 +3,6 @@ types:
   wd:Q2620972: 'ストーリー編'
   schema:Person: 人物
   schema:Organization: 組織
-  schema:SoftwareApplication: ソフトウェアアプリケーション
   schema:ProductModel: 機器モデル
   rezics:ReleaseGroup: 'リリースグループ'
   schema:Place: '場所'
@@ -196,7 +195,6 @@ typeDescriptions:
   wd:Q2620972: '作品内のエピソードや章を順にまとめた、名前のある物語の区間。最初と最後の番号で範囲を示します。'
   schema:Person: '著者など、カタログで識別される実在の人物。架空のキャラクターとは区別します。'
   schema:Organization: '出版社や制作スタジオなどの組織、またはクレジットに記載された団体。'
-  schema:SoftwareApplication: '閲覧ツールなど、個別に識別できるアプリケーション。ゲーム作品とそのリリースには別の型があります。'
 
   rezics:ReleaseGroup: 'AniDB が識別し、配布するファイルと関連付けるソースグループです。各ファイルや刊行リリースとは別の識別対象です。'
   schema:Place: '地理上または建造物として特定できる場所です。そこで行われるイベントとは別の対象です。'

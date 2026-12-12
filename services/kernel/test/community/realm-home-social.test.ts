@@ -1,8 +1,11 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
+import { AccessUnavailableError } from '../../src/access/unavailable.ts';
+import memberCount from '../../src/community/member-count-read.sql';
 import membership from '../../src/community/own-realms-membership.sql';
 import publicationWindow from '../../src/community/publication-page.sql';
 import joinAdvice from '../../src/content/community-presentation-membership.sql';
+import { routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import reference from '../../src/semantic/read-subject-reference.sql';
 import summaries from '../../src/semantic/summaries-read.sql';
@@ -41,15 +44,36 @@ test('a workshop retains discussions and exact viewer checks before and after en
       expect(home.actions.manage.state).toBe('available');
       expect(home.discussions).toMatchObject({ state: 'current', threads: [{ thread: { id: thread.id } }] });
       expect(home.publications).toEqual({ items: [], next: null });
-      expect(trace.records.filter(({ statement }) => statement === membership.sql)).toHaveLength(2);
-      expect(trace.records.some(({ statement }) => statement === joinAdvice.sql)).toBe(false);
+      // Reylo .run includes source attribution on the wire. The publication window uses pg directly.
+      const membershipSql = membership['~standard'].query.text;
+      const checks = trace.records.filter(({ statement }) => statement === membershipSql);
+      expect(checks).toHaveLength(2);
+      for (const { parameters } of checks) {
+        expect(parameters[membership.params.indexOf('route')]).toBe(routeOf(realm.realmId));
+        expect(parameters[membership.params.indexOf('realm_id')]).toBe(realm.realmId);
+        expect(parameters[membership.params.indexOf('account_id')]).toBe(world.owner.accountId);
+      }
+      const presentation = trace.records.findIndex(
+        ({ statement }) => statement === memberCount['~standard'].query.text,
+      );
+      expect(presentation).toBeGreaterThan(trace.records.indexOf(checks[0]!));
+      expect(presentation).toBeLessThan(trace.records.indexOf(checks[1]!));
+      expect(trace.records.some(({ statement }) => statement === joinAdvice['~standard'].query.text)).toBe(false);
+      trace.armFault({
+        match: { statement: membershipSql, occurrence: 2 },
+        boundary: 'before',
+        error: new AccessUnavailableError('overloaded'),
+      });
+      const failed = await get('/home', 503);
+      expect(failed).not.toHaveProperty('discussions');
+      expect(failed).not.toHaveProperty('actions');
       expect(await get('/publications')).toEqual({ items: [], next: null });
       expect(await get('/publicationShelf')).toEqual({ items: [], next: null });
       await get('/publicationShelf?category=characters', 404);
       await get('/publications?cursor=foreign', 400);
       await get(publication, 404);
       await get(`${publication}/preparation`, 404);
-      for (const sql of [publicationWindow.sql, reference.sql, summaries.sql])
+      for (const sql of [publicationWindow.sql, reference['~standard'].query.text, summaries['~standard'].query.text])
         expect(trace.records.some(({ statement }) => statement === sql)).toBe(false);
     } finally {
       await trace.close();

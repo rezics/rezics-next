@@ -81,13 +81,12 @@ export function previewInput(value: unknown): PresentationPreviewInput | null {
 export function anonymousPreviewFetch(fetcher: typeof fetch): typeof fetch {
   return (async (input, init) => {
     const request = new Request(input, init);
-    const headers = new Headers(request.headers);
-    headers.delete('authorization');
-    headers.delete('cookie');
-    headers.delete(SESSION_HEADER);
+    request.headers.delete('authorization');
+    request.headers.delete('cookie');
+    request.headers.delete(SESSION_HEADER);
     const anonymous = { credentials: 'omit', cache: 'no-store', redirect: 'manual' } as const;
     // Bun's Request.credentials does not retain omit; carry it explicitly to the actual fetch call too.
-    return fetcher(new Request(request, { headers, ...anonymous }), anonymous);
+    return fetcher(request, anonymous);
   }) as typeof fetch;
 }
 

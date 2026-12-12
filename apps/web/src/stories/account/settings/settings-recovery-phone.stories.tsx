@@ -132,12 +132,13 @@ function SessionTransportExample() {
       get(id: unknown): { signedIn(): Promise<unknown> };
     };
     const original = sessions.get;
-    let releaseHeldRead = () => {};
+    // One gate per visit. A second read must be counted without stranding the first promise.
+    const heldRetry = Promise.withResolvers<void>();
     const journey: SettingsRecoveryJourney = {
       ready: false,
       sessionReads: 0,
       enterUnavailable: () => {},
-      releaseRetry: () => {},
+      releaseRetry: heldRetry.resolve,
       showReadingRetryAvailable: () => {},
       showNotificationsUnavailable: () => {},
       joinPendingRetry: () => {},
@@ -151,18 +152,16 @@ function SessionTransportExample() {
         ...existing,
         signedIn: async () => {
           journey.sessionReads++;
-          await new Promise<void>((resolve) => {
-            releaseHeldRead = resolve;
-            journey.releaseRetry = resolve;
-          });
-          return { signedIn: true, subject: 'story-viewer', csrfToken: 'story-csrf-token' };
+          const result = await existing.signedIn();
+          await heldRetry.promise;
+          return result;
         },
       };
     };
     setReady(true);
     return () => {
       sessions.get = original;
-      releaseHeldRead();
+      heldRetry.resolve();
       if (activeJourney === journey) activeJourney = undefined;
     };
   }, []);
@@ -216,14 +215,14 @@ export const UnavailableToSignedInRecovery: Story = {
     const backBounds = expectPhoneTarget(back, main.getByRole('article'));
     expect(backBounds.top).toBeGreaterThanOrEqual(0);
     expect(backBounds.bottom).toBeLessThanOrEqual(canvasElement.ownerDocument.documentElement.clientHeight);
-    expect(backBounds.bottom).toBeLessThanOrEqual(
-      main.getByRole('heading', { name: m.settings_display_heading() }).getBoundingClientRect().top,
-    );
+    const display = main.getByRole('heading', { level: 2, name: m.settings_display_heading() });
+    await expect(display).toHaveAttribute('id', 'settings-display-heading');
+    expect(backBounds.bottom).toBeLessThanOrEqual(display.getBoundingClientRect().top);
     const expectedBack = localizeUrl(new URL('/accounts?source=email', 'https://rezics.local'));
     await expect(back).toHaveAttribute('href', `${expectedBack.pathname}${expectedBack.search}${expectedBack.hash}`);
     back.focus();
     await expect(back).toHaveFocus();
-    await main.findByRole('heading', { name: m.settings_display_heading() });
+    await expect(display).toBeVisible();
     await expect(journey.sessionReads).toBe(0);
     await expect(journey.preferenceReads()).toBe(0);
     await expect(journey.writes()).toBe(0);
@@ -231,19 +230,23 @@ export const UnavailableToSignedInRecovery: Story = {
     setStoryRequestContext({ visitor: 'Signed In', url: localizedStoryUrl() });
     sessionRetry.focus();
     await expect(sessionRetry).toHaveFocus();
-    await userEvent.click(sessionRetry);
-    await waitFor(() => expect(journey.sessionReads).toBe(1));
-    await waitFor(() => expect(sessionRetry).toBeDisabled());
-    await expect(status).toHaveAttribute('aria-busy', 'true');
-    expectPhoneTarget(sessionRetry, main.getByRole('article'));
-    journey.joinPendingRetry();
-    await expect(journey.sessionReads).toBe(1);
-    await expect(journey.preferenceReads()).toBe(0);
-    await expect(journey.writes()).toBe(0);
-    journey.releaseRetry();
+    try {
+      await userEvent.click(sessionRetry);
+      await waitFor(() => expect(journey.sessionReads).toBe(1));
+      await waitFor(() => expect(sessionRetry).toBeDisabled());
+      await expect(status).toHaveAttribute('aria-busy', 'true');
+      expectPhoneTarget(sessionRetry, main.getByRole('article'));
+      journey.joinPendingRetry();
+      await expect(journey.sessionReads).toBe(1);
+      await expect(journey.preferenceReads()).toBe(0);
+      await expect(journey.writes()).toBe(0);
+    } finally {
+      journey.releaseRetry();
+    }
 
     await main.findByRole('navigation', { name: m.settings_sections_label() });
     await waitFor(() => expect(main.queryByText(m.settings_session_unavailable())).toBeNull());
+    await expect(status).not.toBeInTheDocument();
     await expect(journey.sessionReads).toBe(1);
     await expect(journey.preferenceReads()).toBe(0);
     await expect(journey.writes()).toBe(0);
@@ -272,6 +275,8 @@ export const UnavailableToSignedInRecovery: Story = {
     expect(notificationsBounds.top - notificationMessage.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(12);
     await expect(notificationsRetry).toBeEnabled();
     await userEvent.click(notificationsRetry);
+    await expect(journey.sessionReads).toBe(1);
+    await expect(journey.preferenceReads()).toBe(0);
     await expect(journey.writes()).toBe(0);
   },
 };

@@ -3,7 +3,6 @@ types:
   wd:Q2620972: 'Handlungsbogen'
   schema:Person: 'Person'
   schema:Organization: 'Organisation'
-  schema:SoftwareApplication: 'Softwareanwendung'
   schema:ProductModel: Gerätemodell
   rezics:ReleaseGroup: 'Release-Gruppe'
   schema:Place: 'Ort'
@@ -121,7 +120,6 @@ typeDescriptions:
   wd:Q2620972: 'Ein benannter, geordneter Abschnitt aus Folgen oder Kapiteln eines Werks mit erster und letzter Teilnummer.'
   schema:Person: 'Eine reale Person im Katalog, etwa ein Autor; fiktive Figuren haben einen eigenen Typ.'
   schema:Organization: 'Eine Organisation oder als Mitwirkende genannte Gruppe, etwa ein Verlag oder Studio.'
-  schema:SoftwareApplication: 'Eine identifizierbare Anwendung, etwa ein Leseprogramm; Spiele und ihre Veröffentlichungen haben eigene Typen.'
   rezics:ReleaseGroup: 'Eine von AniDB identifizierte Quellgruppe, die mit den von ihr veröffentlichten Dateien verknüpft ist. Ihre Identität bleibt von jeder Datei und Veröffentlichung getrennt.'
   schema:Place: 'Ein bestimmter geografischer oder baulicher Ort, getrennt von den dort stattfindenden Ereignissen.'
   schema:AdministrativeArea: 'Ein benanntes Verwaltungsgebiet als Ort, getrennt von einem Veranstaltungsort darin.'

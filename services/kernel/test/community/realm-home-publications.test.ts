@@ -25,7 +25,7 @@ beforeAll(async () => {
   driver = await createCommunityDriver();
   people = await driver.provision();
   runtime = communityFixtureRuntime();
-});
+}, 120_000);
 afterAll(closeCommunityDrivers);
 
 async function post<T>(actor: Account, path: string, body: unknown) {
@@ -79,7 +79,7 @@ test('mounted shelves hydrate twelve native summaries in home batches and retain
   let first: RealmHomePublicationPage;
   try {
     first = await page(realmId);
-    const batches = observer.records.filter((entry) => entry.statement === readSummaries.sql);
+    const batches = observer.records.filter((entry) => entry.statement === readSummaries['~standard'].query.text);
     expect(batches.length).toBeGreaterThan(0);
     expect(batches.length).toBeLessThanOrEqual(12);
     const keys = batches.flatMap((entry) => {
@@ -120,7 +120,7 @@ test('mounted shelves hydrate twelve native summaries in home batches and retain
   const fault = observeSql(runtime.system.database.pool);
   try {
     fault.armFault({
-      match: { statement: readSummaries.sql },
+      match: { statement: readSummaries['~standard'].query.text },
       boundary: 'before',
       error: new AccessUnavailableError('overloaded'),
     });

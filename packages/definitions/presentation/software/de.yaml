@@ -1,4 +1,5 @@
 types:
+  schema:SoftwareApplication: 'Softwareanwendung'
   rezics:SoftwareRelease: 'Softwareveröffentlichung'
 properties:
   rezics:releaseOfSoftware: 'Anwendung'
@@ -7,3 +8,5 @@ properties:
   rezics:softwareLicense: 'Softwarelizenz'
 inverseProperties:
   rezics:releaseOfSoftware: 'Versionsverlauf'
+typeDescriptions:
+  schema:SoftwareApplication: 'Eine identifizierbare Anwendung, etwa ein Leseprogramm; Spiele und ihre Veröffentlichungen haben eigene Typen.'

@@ -102,7 +102,7 @@ function kernel(
       body: request.method === 'POST' ? await request.json() : null,
       headers: request.headers,
       cache: request.cache,
-      credentials: request.credentials,
+      credentials: init?.credentials ?? request.credentials,
       redirect: request.redirect,
     });
     if (path === '/v1/pages:read') return answer(options.status ?? 200, options.pageBody ?? result);
@@ -135,7 +135,7 @@ test('the existing curation workflow inspects native active resolution and the a
   const html = renderToString(createElement(PublishedPresentationPage, { result }));
   expect(html).toContain('The Little Prince');
   expect(html).toContain('data-slot="subject-header"');
-  expect(html).toContain('font-serif text-3xl');
+  expect(html).toMatch(/<h1\b[^>]*\btext-balance\b[^>]*>The Little Prince<\/h1>/);
   expect(html).not.toContain('application/ld+json');
   expect(html).not.toContain('<title>');
   expect(html).not.toContain('subject-purchase');
@@ -172,6 +172,28 @@ test('anonymous mode strips ambient credentials and a client session token on ev
     expect(request.headers.get('cookie')).toBeNull();
     expect(request.headers.get(SESSION_HEADER)).toBeNull();
   }
+});
+
+test('anonymous inspection preserves the caller’s headers and forwards only non-credential metadata', async () => {
+  const request = new Request('https://kernel.invalid/v1/presentation/active', {
+    headers: {
+      authorization: 'Bearer private',
+      cookie: 'session=private',
+      [SESSION_HEADER]: 'token',
+      'accept-language': 'fr',
+    },
+  });
+  const read = anonymousPreviewFetch((async (input, init) => {
+    const forwarded = new Request(input, init);
+    expect(forwarded.headers.get('accept-language')).toBe('fr');
+    for (const name of ['authorization', 'cookie', SESSION_HEADER]) expect(forwarded.headers.has(name)).toBe(false);
+    expect(init?.credentials).toBe('omit');
+    return answer(200, {});
+  }) as typeof fetch);
+  await read(request);
+  expect(request.headers.get('authorization')).toBe('Bearer private');
+  expect(request.headers.get('cookie')).toBe('session=private');
+  expect(request.headers.get(SESSION_HEADER)).toBe('token');
 });
 
 test('pinned provenance uses the shared helper and native selection without guessing a type hierarchy', () => {
@@ -264,7 +286,7 @@ test('profile changes, mismatching documents and unverified immutable bodies can
   });
 });
 
-test('current Realm and terminal subject selection is retained without another subject or source read', async () => {
+test('a Realm cannot substitute another subject and the exact target needs no further subject or source read', async () => {
   const realm = '00000000-0000-4000-8000-000000000007';
   const original = '00000000-0000-4000-8000-000000000008';
   const selected = page();
@@ -276,16 +298,25 @@ test('current Realm and terminal subject selection is retained without another s
   selected.reads = Object.fromEntries(
     Object.keys(selectedPlan.reads).map((key) => [key, { status: 200, body: recorded }]),
   );
+  const mismatch = kernel(selected);
+  expect(
+    await loadPresentationPreview(mismatch.client, { target: { subject: original, realm }, locale: 'zh-Hant' }),
+  ).toEqual({
+    ok: false,
+    reason: 'unavailable',
+  });
+  expect(mismatch.seen.map(({ path }) => path)).toEqual(['/v1/pages:read']);
+
   const { client, seen } = kernel(selected);
-  const result = await loadPresentationPreview(client, { target: { subject: original, realm }, locale: 'zh-Hant' });
+  const result = await loadPresentationPreview(client, { target: { subject, realm }, locale: 'zh-Hant' });
   expect(result.ok).toBe(true);
   if (result.ok) {
     expect(result.page.subject).toBe(subject);
     expect(result.page.context).toEqual(selected.context);
     expect(result.page.reads).toEqual(selected.reads);
-    expect(result.target).toEqual({ subject: original, realm });
+    expect(result.target).toEqual({ subject, realm });
   }
-  expect(seen[0]!.body).toEqual({ target: { subject: original, realm }, languages: ['zh-Hant', 'zh', 'zh-Hans'] });
+  expect(seen[0]!.body).toEqual({ target: { subject, realm }, languages: ['zh-Hant', 'zh', 'zh-Hans'] });
   expect(seen).toHaveLength(3);
 });
 
@@ -322,7 +353,7 @@ test('presentation editing and published preview put draft meaning first and kee
     }),
   );
   expect(html).toContain(m.presentation_editor_preview_current());
-  expect(html).toContain('Unpublished editor changes are not rendered.');
+  expect(textOutsideDisclosures(html)).toContain(m.presentation_preview_help());
   expect(html).toContain('The Little Prince');
   expect(html).not.toContain('Published home');
   const previewText = textOutsideDisclosures(html);
@@ -379,7 +410,8 @@ test('presentation editing and published preview put draft meaning first and kee
     }),
   );
   const recoveryText = textOutsideDisclosures(recoveryHtml);
-  expect(recoveryText).toContain(m.presentation_editor_publication_stale());
+  expect(recoveryText).toContain(m.curation_stale());
+  expect(recoveryText).toContain(m.curation_review_stale());
   expect(recoveryText).toContain(m.curation_retry_original());
   expect(recoveryText).toContain(m.curation_reload_head());
   expect(recoveryText).toContain(m.curation_discard());
