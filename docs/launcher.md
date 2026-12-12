@@ -1,9 +1,13 @@
 # Launcher and Overlay
 
-The Windows x64 desktop Launcher imports local games, prepares a selected Minecraft Java and loader release,
-and owns game sessions, local saves and installed add-ons. Overlay is an independently
-startable Rust host for a bundled React panel over the active game window. Windowed and borderless modes are
-supported targets.
+Why should your next Minecraft launcher be limited to Minecraft?
+REZICS Launcher is a [local game workbench](launcher/workbench.md) for players, extension authors and their
+agents. Minecraft Java sets the bar for managing a complex game. An unfamiliar game must be able to gain
+support without a new desktop release. [Extension SDK](launcher/extension-sdk.md) ·
+[GitHub Releases](launcher/github-releases.md) · [Native sync](launcher/cloud-sync.md)
+
+The desktop target is Windows x64. Overlay is a separately startable Rust host with a bundled React panel
+for windowed and borderless games.
 
 Launcher can export completed process periods for [REZICS Footprints](footprint.md#local-game-capture).
 
@@ -63,9 +67,9 @@ empty match list or a row error. Equal trimmed queries share one lookup, up to f
 run concurrently per batch, and interruption cancels the in-flight lookups. The batch sends query
 text or a Subject ID through the shared public Subject client. The agent chooses which results to
 apply separately through `link-vn`.
-Launcher opens to Library with REZICS online selected. The online view opens the existing REZICS Web Library
-for sign-in and browsing. The Installed filter shows this device's installations, including games awaiting a
-Subject link. The local Subject link joins the records on the device. Agents can use available, authorized
+On first use, choose **Sign in to REZICS** or **Offline mode**. Both open the local Library.
+The [startup contract](launcher/workbench.md#startup-and-identity) separates the remembered choice, network
+availability and account authority. The local Subject link joins records on the device. Agents can use authorized
 REZICS CLI or MCP operations for online records and pass selected Subject IDs to the Launcher host for local
 work. The host also supports an authorized shelf read directly.
 An authorized host caller can also read visual novel and video game shelves with the shared Kernel client.
@@ -194,7 +198,7 @@ English fallback.
 If the title cannot be read, the existing link and local settings remain usable. The local paths and saved
 files stay in the desktop host. Clearing or replacing the query, leaving its page, or reloading the window
 cancels the outstanding lookup.
-From Library's Installed filter, the bundled visual novel importer can scan a selected games folder and preview the detected
+From the local Library, the bundled visual novel importer can scan a selected games folder and preview the detected
 installations. It preselects the recommendation from the Host for review and keeps other eligible choices
 available. Unknown games remain available through single game
 import. The host accepts selections from the current scan and rechecks their paths before registering them.
@@ -208,6 +212,9 @@ or use the Host command to return that same instance to Installed. The host reje
 running instance and accepts retries when the requested archive state is already in place.
 
 ## Bundled plugins
+
+These are the current compiled integrations. For independently installable providers and the boundary
+between the two mechanisms, see the [workbench contract](launcher/workbench.md#extension-ownership).
 
 First-party plugins ship with Launcher. A shared declaration identifies the plugin and its contributions. The
 desktop build compiles its React and main-process entries separately. React contributions consume components
@@ -549,8 +556,8 @@ player's control. The first Launcher add-on format is a declarative Overlay pane
 instances can browse and install exact versions from Modrinth and import local JARs with compatible metadata.
 The curated REZICS Minecraft releases target Fabric. See the
 [Kernel catalogue contract](../services/kernel/src/launcher/README.md) for publication and withdrawal.
-General dependency solving, third-party executable extensions, binary hosting and cloud save synchronization
-are future capabilities.
+The [GitHub extension installer](launcher/github-releases.md) works independently of this catalogue.
+See the [capability inventory](launcher/workbench.md#capabilities-and-gaps) for remaining work.
 
 The Launcher renderer ties each catalogue result and continuation to the requested selection and cursor.
 Changing either starts a fresh read. Retrying the same read can retain the last result for those operands.
@@ -704,9 +711,8 @@ write completes. A pending update stays scoped to the sidecar and its game sessi
 
 ## Acceptance
 
-A built Linux Electron app opened on REZICS online and sent the configured Web Library URL to the system
-browser port. The Installed filter exposed both linked and unlinked games imported through the running host.
-Keyboard selection kept focus on the filter. The online view was checked with a fixture Web origin.
+The [workbench checks](goals/launcher.capabilities.md) cover current startup, offline and extension behavior.
+The earlier Linux fixture opened the configured Web Library and displayed linked and unlinked local games.
 The headless CLI read an authorized fixture shelf while the local profile was unavailable. The online page
 kept its title and continuation, while the Installed filter reported the unavailable profile. With an empty,
 readable profile, the filter returned an empty page and kept the same continuation.
@@ -766,8 +772,7 @@ The Windows x64 installer contained the matching standalone Host. Under Wine, th
 canonical link from the running profile while another query returned HTTP 503. It kept the successful
 rows, applied the selected link separately and replayed it unchanged. The batch command has not been
 exercised on native Windows.
-The same installer's application archive, opened in Linux Electron, defaulted to REZICS online and
-opened the configured Web Library. Linked and unlinked CLI imports appeared in Installed. Keyboard
+The same installer opened the Web Library in Linux Electron. Linked and unlinked CLI imports appeared in Installed. Keyboard
 and navigation checks covered the online view in dark mode and the local view in light mode.
 The display-free host also reviewed and edited the settings of 100 imported fixture visual novels.
 It applied valid rows beside a conflicting edit and an invalid row, and an already applied edit returned
