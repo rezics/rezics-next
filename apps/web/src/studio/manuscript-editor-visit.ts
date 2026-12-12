@@ -219,6 +219,10 @@ export class ManuscriptEditorVisit {
         const result = await this.owner(catalogueId);
         if (!this.isCurrent()) return;
         if (!result.ok) return failed(result.error);
+        // A replay can acknowledge the original creation after a later edit or publication.
+        const { item } = result.value;
+        if (item.threadId !== null || item.documentRevisionId !== this.receipt?.revisionId || item.visibility !== 'draft')
+          return failed(stale);
         this.update({ phase: 'created', created: result.value });
         return;
       }

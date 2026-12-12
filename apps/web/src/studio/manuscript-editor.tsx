@@ -173,10 +173,28 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
     <section data-slot="manuscript-editor" className="studio-stack mx-auto w-full max-w-3xl" aria-labelledby={id}>
       <div className="studio-section-heading">
         <h2 id={id}>{heading}</h2>
-        <Button type="button" variant="outline" ref={back} onClick={() => departure.requestDiscard(leave)}>
-          {placement ? m.studio_point_back_draft({}, options) : copy.close}
-        </Button>
+        {selection.kind === 'create' && state.acknowledged ? (
+          <a className="studio-skip" href={localizeHref('/studio?books=1', options)}>
+            {m.studio_books_reopen({}, options)}
+          </a>
+        ) : (
+          <Button type="button" variant="outline" ref={back} onClick={() => departure.requestDiscard(leave)}>
+            {placement ? m.studio_point_back_draft({}, options) : copy.close}
+          </Button>
+        )}
       </div>
+      {selection.kind === 'chapter' && owner?.item.threadId === null ? (
+        <dl className="grid min-w-0 gap-1 wrap-anywhere text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3">
+          <dt>{copy.title}</dt>
+          <dd>{owner.item.title}</dd>
+          {placement ? (
+            <>
+              <dt>{m.studio_book_history_occurrence({}, options)}</dt>
+              <dd>{placement.title}</dd>
+            </>
+          ) : null}
+        </dl>
+      ) : null}
       {loading ? (
         <div role="status">
           {m.studio_workspace_opening({}, options)}

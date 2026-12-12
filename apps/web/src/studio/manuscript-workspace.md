@@ -2,7 +2,9 @@
 
 In **My Books**, choose **New book**, enter a title and opening text, and save the private Book. The metadata panel lets you change the
 default licence and choose optional Subject references. **Open book** uses the confirmed owner entry
-and leads to an empty outline. The existing discussion composer and the option to start a Book from a saved
+and leads to an empty outline. **Reopen your books** loads the inventory again after creation. If a recovered
+creation receipt refers to an opening that has since changed or become public, Studio directs you to reopen
+the Book to review its current state. The discussion composer and the option to start a Book from a saved
 discussion opening remain separate choices.
 
 ## Chapter drafts and the outline
@@ -15,8 +17,9 @@ offer a continuation. Open a draft by title to edit its current saved version.
 occurrence at the end of the outline. The placement title can differ from the private working title. Reopen the
 Book to organize the updated outline or open **Edit at outline anchors**.
 
-To change an existing placement, open its chapter from the outline. The editor loads the latest working version
-and identifies the version pinned to that occurrence. **Version history** reads an exact saved version without
+To change an existing placement, open its chapter from the outline. The editor shows the destination Book
+and the original placement title while you edit and review the latest working version. It identifies the version
+pinned to that occurrence. **Version history** reads an exact saved version without
 replacing the working copy. Saving an edit leaves every pin in place. **Review new pin** and **Pin this version**
 update just the selected occurrence after a fresh document check against the reviewed version and a conditional
 write against the observed outline revision. The return to the outline reads the current owner and outline page.
