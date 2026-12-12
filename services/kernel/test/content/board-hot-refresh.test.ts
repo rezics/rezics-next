@@ -1,22 +1,22 @@
 import { afterAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { createAccess as createPermissionAccess } from '../../src/access/permission.ts';
-import { installResourceRoleCatalogue, resolveResourceRoles } from '../../src/access/resource-roles.ts';
 import { readAccount } from '../../src/access/account-data.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createRealm, updateRealm } from '../../src/community/realm.ts';
 import { readRealmVotes } from '../../src/community/realm-votes.ts';
 import { withConnection } from '../../src/database/pool.ts';
-import type { Access, AccountActor } from '../../src/request/access.ts';
+import type { AccountActor } from '../../src/request/access.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { projectReactionCounts } from '../../src/content/reaction-projection.ts';
 import { refreshBoardRankBatch } from '../../src/content/board-rank.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { capture, checkGrowth, openGrowthDatabase, seed, type Population } from '../support/growth.ts';
+import { capture, checkGrowth, openGrowthDatabase, settle, type GrowthDatabase } from '../support/growth.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
 import { productionActions } from '../support/production-actions.ts';
+import { installIdentityGrants } from '../support/trusted-grants.ts';
 import type { NativeDiscussionPlace } from './support/native-board-host.ts';
 import {
   recordDiscussionPost,
@@ -53,10 +53,6 @@ function planNodes(value: unknown, nodes: Record<string, unknown>[] = []): Recor
     for (const child of Object.values(object)) planNodes(child, nodes);
   }
   return nodes;
-}
-
-function growthId(route: number, prefix: string, ordinal: number): string {
-  return `${prefix}-0000-7000-8000-${route.toString(16).padStart(4, '0')}${ordinal.toString(16).padStart(8, '0')}`;
 }
 
 function rank(score: number, inputAt: Date, at: Date): number {
@@ -123,17 +119,6 @@ async function rankRows(boardIds: readonly string[], threadIds: readonly string[
   return rows;
 }
 
-const roleActions = [
-  'realm:participate',
-  'realm:join',
-  'realm:read',
-  'realm:manage',
-  'realm:publish',
-  'access:grant',
-  'realm:create',
-  'context:read',
-];
-
 // Each timed refresh owns its partitions, including the Global and background probes.
 const occupiedPartitions = new Set([partitionOf(0), partitionOf(boardRoute)]);
 
@@ -147,24 +132,17 @@ async function createTestRealm() {
   );
   const account = await readAccount(db.pool, route, accountId);
   if (!account) throw new Error('Realm rank test account is unavailable');
-  const actions = productionActions();
-  const permissions = createPermissionAccess({
-    actions,
+  // The typed Global parent checks realm:create. The Realm itself grants management to its creator.
+  await installIdentityGrants(db.pool, GLOBAL_CONTEXT, accountId, ['realm:create', 'context:read']);
+  const access = createPermissionAccess({
+    actions: productionActions(),
     accountEvidence: () => account,
   });
-  const access: Access = {
-    authenticate: permissions.authenticate.bind(permissions),
-    prepare: permissions.prepare!.bind(permissions),
-    async authorize() {
-      return true;
-    },
-  };
-  installResourceRoleCatalogue(access, resolveResourceRoles(actions));
   const actor: AccountActor = {
     kind: 'account',
     accountId,
     clientId: 'board-rank-test',
-    scopes: roleActions,
+    scopes: ['realm:create', 'context:read', 'realm:manage'],
     requestedBy: null,
     authnEpoch: 1,
   };
@@ -210,60 +188,31 @@ async function createTestRealm() {
 
 const dueCandidates = 500;
 
-async function seedRefreshPopulation(
-  target: Parameters<typeof seed>[0],
-  baseAt: Date,
-  count: number,
-  due: number,
-) {
-  const prefix = randomUUID().slice(0, 6);
+async function seedRefreshPopulation(target: GrowthDatabase, baseAt: Date, count: number, due = 0) {
   const createdAt = new Date(baseAt.getTime() - 2 * 60 * 60_000).toISOString();
   const future = new Date(baseAt.getTime() + 60 * 60_000).toISOString();
-  const policyId = (key: number) => growthId(boardRoute, `${prefix}00`, key);
   const creator = newId(boardRoute);
-  // Keep the 500 × scale population set-based without retaining millions of IDs.
+  // Give each candidate a distinct Realm, policy and reaction total. Retain only one chunk at a time.
   for (let from = 0; from < count; from += 4096) {
-    const ids = Array.from({ length: Math.min(4096, count - from) }, (_, index) => policyId(from + index + 1));
-    await seedDiscussionPlaces(target.admin, creator, ids);
+    const policies = Array.from({ length: Math.min(4096, count - from) }, () => newId(boardRoute));
+    await seedDiscussionPlaces(target.admin, creator, policies);
+    const inserted = await target.admin.query(
+      `WITH candidates AS (
+         INSERT INTO content.publication_policy_thread
+           (route,board_id,thread_id,created_at,last_activity_at,score,active_rank,hot_rank,rank_refreshed_at,
+            source_epoch,source_position)
+         SELECT $1,board_id,thread_id,$2,$2,0,1,1,
+                CASE WHEN $3::bigint + ordinal <= $4 THEN $5::timestamptz ELSE $6::timestamptz END,
+                1,$3::bigint + ordinal
+         FROM unnest($7::uuid[], $8::uuid[]) WITH ORDINALITY AS input(board_id,thread_id,ordinal)
+         RETURNING thread_id,source_position
+       )
+       INSERT INTO content.reaction_total(route,target_id,kind,count,source_epoch,source_position)
+       SELECT $9,thread_id,'upvote',2,1,source_position FROM candidates`,
+      [boardRoute, createdAt, from, due, staleAt, future, policies, policies.map(() => newId(sourceRoute)), sourceRoute],
+    );
+    expect(inserted.rowCount).toBe(policies.length);
   }
-  const population: Population = {
-    name: `board-hot-refresh-${prefix}`,
-    hotPartition: partitionOf(sourceRoute),
-    hotShare: 1,
-    rows: ({ ordinal }) => {
-      const key = ordinal + 1;
-      const threadId = growthId(sourceRoute, `${prefix}01`, key);
-      return {
-        'content.publication_policy_thread': [
-          {
-            route: boardRoute,
-            board_id: policyId(key),
-            thread_id: threadId,
-            created_at: createdAt,
-            last_activity_at: createdAt,
-            score: 0,
-            active_rank: 1,
-            hot_rank: 1,
-            rank_refreshed_at: ordinal < due ? staleAt : future,
-            source_epoch: 1,
-            source_position: key,
-            source_revision_id: null,
-          },
-        ],
-        'content.reaction_total': [
-          {
-            route: sourceRoute,
-            target_id: threadId,
-            kind: 'upvote',
-            count: 2,
-            source_epoch: 1,
-            source_position: key,
-          },
-        ],
-      };
-    },
-  };
-  await seed(target, population, { from: 0, to: count });
 }
 
 test.serial(
@@ -272,6 +221,7 @@ test.serial(
     const baseAt = new Date(Date.now() + 20 * 60_000);
     // Only the first 500 of 32,000 candidates are due. Each has a reaction total.
     await seedRefreshPopulation(db, baseAt, 500 * 64, dueCandidates);
+    await settle(db, { analyze: true });
     const measured = await capture(db, () => refreshBoardRankBatch(db.pool, baseAt, [partitionOf(boardRoute)]));
     expect(measured.value).toBe(dueCandidates);
     expect(
@@ -282,6 +232,8 @@ test.serial(
         node.Schema === 'content' &&
         node['Relation Name'] === 'publication_policy_thread' &&
         node['Index Name'] === 'board_thread_rank_refresh_idx' &&
+        Number(node['Actual Loops']) > 0 &&
+        Number(node['Actual Rows']) > 0 &&
         /Index (?:Only )?Scan/.test(String(node['Node Type'])),
     );
     expect(dueIndexScans.length).toBeGreaterThan(0);
@@ -301,10 +253,12 @@ test.serial(
     const growthDatabase = await openGrowthDatabase(databaseUrl.toString());
     try {
       const baseAt = new Date(Date.now() + 20 * 60_000);
+      // Every attempt commits its refresh, including runs discarded for using a cold backend.
+      const prepare = () => seedRefreshPopulation(growthDatabase, baseAt, dueCandidates, dueCandidates);
       const refresh = async () => {
         // A fixed clock keeps completed batches outside the due window.
         const refreshed = await refreshBoardRankBatch(growthDatabase.pool, baseAt, [partitionOf(boardRoute)]);
-        expect(refreshed).toBe(500);
+        expect(refreshed).toBe(dueCandidates);
         return refreshed;
       };
       const report = await checkGrowth(growthDatabase, {
@@ -317,20 +271,25 @@ test.serial(
           statements: 'constant',
         },
         repetitions: 1,
-        // Grow 500 × scale unrelated candidates and totals; consume two fresh due batches per scale.
-        grow: async (growthDb, scale, previous) => {
-          const due = 2 * dueCandidates;
-          await seedRefreshPopulation(growthDb, baseAt, (scale - previous) * 500 + due, due);
+        grow: (growthDb, scale, previous) => seedRefreshPopulation(growthDb, baseAt, (scale - previous) * dueCandidates),
+        prepare,
+        warmup: async () => {
+          await prepare();
+          return refresh();
         },
-        warmup: refresh,
         operation: refresh,
       });
       expect(report.samples.map(({ scale }) => scale)).toEqual([...scales]);
-      expect(
-        report.samples.every((sample) =>
-          Object.values(sample.cost.relations ?? {}).every((relation) => relation.sequentialScans === 0),
-        ),
-      ).toBe(true);
+      for (const sample of report.samples) {
+        for (const name of [
+          'content.publication_policy_thread',
+          'content.publication_policy',
+          'community.realm',
+          'content.reaction_total',
+        ])
+          expect(sample.cost.relations[name]?.rows, name).toBeGreaterThanOrEqual(dueCandidates);
+        for (const relation of Object.values(sample.cost.relations)) expect(relation.sequentialScans).toBe(0);
+      }
     } finally {
       await growthDatabase.close();
       await dropTestDatabase(db.admin, databaseName);
@@ -346,8 +305,9 @@ test.serial('a new board candidate starts with both ranks at score 0', async () 
   await replayDiscussionEvents(db.pool, sourceRoute);
   const row = (await rankRows([place.policyId], [thread.id])).get(thread.id)!;
   expect(row.score).toBe(0);
-  expect(row.active_rank).toBeCloseTo(rank(0, row.last_activity_at, row.rank_refreshed_at));
-  expect(row.hot_rank).toBeCloseTo(rank(0, row.created_at, row.rank_refreshed_at));
+  // The projection uses statement_timestamp() with finer precision than the Date returned by pg.
+  expect(row.active_rank).toBeCloseTo(rank(0, row.last_activity_at, row.rank_refreshed_at), 7);
+  expect(row.hot_rank).toBeCloseTo(rank(0, row.created_at, row.rank_refreshed_at), 7);
 });
 
 test.serial(
@@ -387,11 +347,11 @@ test.serial(
     for (const [threadId, score] of expectedScores) {
       const row = rows.get(threadId)!;
       expect(row.score).toBe(score);
-      expect(row.active_rank).toBeCloseTo(rank(score, row.last_activity_at, at));
-      expect(row.hot_rank).toBeCloseTo(rank(score, row.created_at, at));
+      expect(row.active_rank).toBeCloseTo(rank(score, row.last_activity_at, at), 12);
+      expect(row.hot_rank).toBeCloseTo(rank(score, row.created_at, at), 12);
       expect(row.rank_refreshed_at.toISOString()).toBe(at.toISOString());
     }
-    expect(rows.get(outsideThread.id)!.active_rank).not.toBeCloseTo(rows.get(outsideOtherThread.id)!.active_rank);
+    expect(rows.get(outsideThread.id)!.active_rank).toBeGreaterThan(rows.get(outsideOtherThread.id)!.active_rank);
   },
   60_000,
 );
@@ -413,32 +373,24 @@ test.serial(
     const partition = partitionOf(routeOf(boardId)!);
     expect(await refreshBoardRankBatch(db.pool, initialAt, [partition])).toBe(2);
     const initialRows = await rankRows([boardId], [upvoted.id, downvoted.id]);
-    const initialOrder = [upvoted.id, downvoted.id].sort(
-      (left, right) => initialRows.get(right)!.hot_rank - initialRows.get(left)!.hot_rank,
-    );
+    expect(initialRows.get(upvoted.id)!.hot_rank).toBeGreaterThan(initialRows.get(downvoted.id)!.hot_rank);
 
     await realm.updateVotes({ upvote: -1, downvote: 1 });
     const observedWeights = await withConnection(db.pool, (client) => readRealmVotes(client, [realm.realmId]));
     const refreshAt = new Date(initialAt.getTime() + 10 * 60_000);
     const refreshed = await refreshBoardRankBatch(db.pool, refreshAt, [partition]);
     const rows = await rankRows([boardId], [upvoted.id, downvoted.id]);
-    const refreshedOrder = [upvoted.id, downvoted.id].sort(
-      (left, right) => rows.get(right)!.hot_rank - rows.get(left)!.hot_rank,
-    );
+    expect(rows.get(downvoted.id)!.hot_rank).toBeGreaterThan(rows.get(upvoted.id)!.hot_rank);
 
     expect({
       currentWeightsFromRefreshReader: observedWeights.get(realm.realmId),
       refreshedRows: refreshed,
       scoresWritten: [rows.get(upvoted.id)!.score, rows.get(downvoted.id)!.score],
-      initialOrder,
-      refreshedOrder,
       refreshedAt: [rows.get(upvoted.id)!.rank_refreshed_at, rows.get(downvoted.id)!.rank_refreshed_at],
     }).toEqual({
       currentWeightsFromRefreshReader: { upvote: -1, downvote: 1 },
       refreshedRows: 2,
       scoresWritten: [-1, 1],
-      initialOrder: [upvoted.id, downvoted.id],
-      refreshedOrder: [downvoted.id, upvoted.id],
       refreshedAt: [refreshAt, refreshAt],
     });
   },

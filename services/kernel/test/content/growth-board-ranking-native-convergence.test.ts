@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { Envelope } from '../../src/events/log.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   assertGrowthAccessPaths,
@@ -51,17 +52,31 @@ type Fixture = {
   place: NativeDiscussionPlace;
   refreshPlace: NativeDiscussionPlace;
   sourcePartition: number;
-  population: RankedThread[];
+  population: string[];
+  renewPeople(): Promise<void>;
   at: string;
 };
 
 async function fixture(): Promise<Fixture> {
-  const base = await createReactionRelayBase();
+  let issuedSince = Date.now();
+  const base = { ...(await createReactionRelayBase()) };
   let db: GrowthDatabase | undefined;
   let runtime: RankingRuntime | undefined;
   try {
     db = await openGrowthDatabase(base.system.database.pool.options.connectionString!);
     const world = new RankingWorld(base, db.pool);
+    // Native bearer expiry follows wall time even when the command clock stays fixed during a long seed.
+    const renewAfter = (base.system.nativeAuth.verifier.accessTokenLifetimeSeconds - 60) * 1000;
+    const renewPeople = async () => {
+      if (Date.now() - issuedSince < renewAfter) return;
+      issuedSince = Date.now();
+      const { auth } = base.system;
+      for (const key of ['author', 'other'] as const) {
+        const { accountId } = base[key];
+        const { bearer } = await auth.issue({ accountId, clientId: auth.ordinaryClient.id, scopes: auth.ordinaryScopes });
+        base[key] = { accountId, bearer };
+      }
+    };
     const place = await world.place();
     const refreshPlace = await world.place();
     const first = await world.thread(place, world.start);
@@ -75,7 +90,8 @@ async function fixture(): Promise<Fixture> {
       place,
       refreshPlace,
       sourcePartition: partitionOf(routeOf(first.thread.id)!),
-      population: [first.thread],
+      population: [first.thread.id],
+      renewPeople,
       at: plus(world.start, 371),
     };
   } catch (error) {
@@ -103,21 +119,26 @@ async function close(f: Fixture): Promise<void> {
   }
 }
 
-/** Unrelated business data uses real commands, on the very same board and source/actor partitions as the probe. */
-async function grow(f: Fixture, scale: number): Promise<void> {
-  const envelopes = [];
-  while (f.population.length < scale) {
-    const created = await f.world.thread(f.place, f.world.start, f.sourcePartition);
+/** Both pressure and due batches use native commands in the probe's own policy and source/actor partitions. */
+async function publishRankedThreads(f: Fixture, count: number, at: string): Promise<string[]> {
+  const ids: string[] = [];
+  const envelopes: Envelope[] = [];
+  while (ids.length < count) {
+    await f.renewPeople();
+    const created = await f.world.thread(f.place, at, f.sourcePartition);
     const reaction = await f.world.react(created.thread, f.world.base.other, 'upvote');
-    f.population.push(created.thread);
+    ids.push(created.thread.id);
     envelopes.push(...created.envelopes, ...reaction.envelopes);
-    if (envelopes.length >= 64) {
-      await f.runtime.consume(envelopes.splice(0));
-    }
+    if (envelopes.length >= 64) await f.runtime.consume(envelopes.splice(0));
   }
   await f.runtime.consume(envelopes);
+  return ids;
+}
+
+async function grow(f: Fixture, scale: number): Promise<void> {
+  f.population.push(...(await publishRankedThreads(f, scale - f.population.length, f.world.start)));
   await refreshAll(f);
-  // Retain actual native populations. No fixture relocates unrelated candidates or votes to another board.
+  // Selected controls and prior due batches cannot stand in for missing background rows.
   const counts = (
     await f.db.admin.query<{
       candidates: string;
@@ -126,25 +147,30 @@ async function grow(f: Fixture, scale: number): Promise<void> {
       totals: string;
     }>(
       `SELECT
-       (SELECT count(*) FROM content.publication_policy_thread WHERE route=$1 AND board_id=$2) AS candidates,
+       (SELECT count(*) FROM content.publication_policy_thread
+         WHERE route=$1 AND board_id=$2 AND thread_id=ANY($6::uuid[])
+           AND score=1 AND rank_refreshed_at=$7::timestamptz) AS candidates,
        (SELECT count(*) FROM content.thread
-         WHERE route >= $3*16 AND route < ($3+1)*16 AND board_id=$2) AS threads,
+         WHERE route >= $3*16 AND route < ($3+1)*16 AND board_id=$2 AND thread_id=ANY($6::uuid[])) AS threads,
        (SELECT count(*) FROM content.reaction
-         WHERE route=$4 AND actor_account_id=$5 AND target_id=ANY($6::uuid[])) AS slots,
+         WHERE route=$4 AND actor_account_id=$5 AND target_id=ANY($6::uuid[])
+           AND target_kind='thread' AND kind='upvote') AS slots,
        (SELECT count(*) FROM content.reaction_total
-         WHERE route >= $3*16 AND route < ($3+1)*16 AND target_id=ANY($6::uuid[]) AND kind='upvote') AS totals`,
+         WHERE route >= $3*16 AND route < ($3+1)*16 AND target_id=ANY($6::uuid[])
+           AND kind='upvote' AND count=1) AS totals`,
       [
         routeOf(f.place.policyId),
         f.place.policyId,
         f.sourcePartition,
         routeOf(f.world.base.other.accountId),
         f.world.base.other.accountId,
-        f.population.map(({ id }) => id),
+        f.population,
+        f.at,
       ],
     )
   ).rows[0]!;
   for (const key of ['candidates', 'threads', 'slots', 'totals'] as const)
-    expect(Number(counts[key]), JSON.stringify({ scale, key, counts })).toBeGreaterThanOrEqual(scale);
+    expect(Number(counts[key]), JSON.stringify({ scale, key, counts })).toBe(scale);
 }
 
 /** Every batch is an independently completed registered production workflow, not a changed-count barrier. */
@@ -201,7 +227,6 @@ test.serial(
       }
       const name = 'Native board pages after actual reaction and rank workflow closure';
       const read = async () => {
-        await f.world.time(f.at);
         const values = [];
         for (const sort of sorts) {
           const page = await f.world.page(f.place, sort, undefined, undefined, pageSize);
@@ -218,7 +243,10 @@ test.serial(
         scales,
         repetitions: 1,
         bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
-        grow: async (_db, scale) => grow(f, scale),
+        grow: async (_db, scale) => {
+          await grow(f, scale);
+          await f.world.time(f.at);
+        },
         operation: read,
         warmup: read,
       });
@@ -243,15 +271,13 @@ test.serial(
           expect(blocks, raw).toBeLessThanOrEqual(bound);
         }
       // The read metric covers exactly its three pages. Authenticated privacy/replay controls are outside it.
+      await f.renewPeople();
       for (const person of [f.world.base.author, f.world.base.other])
         for (const sort of sorts) {
           const page = await f.world.page(f.place, sort, person.bearer);
           expect(page.threads.map(({ id }) => id)).toEqual(expectedOrder(selected, sort, f.at).slice(0, pageSize));
         }
-      const first = await f.world.thread(f.refreshPlace, f.world.start, f.sourcePartition);
-      await f.runtime.consume(first.envelopes);
-      await f.runtime.consume((await f.world.react(first.thread, f.world.base.other, 'upvote')).envelopes);
-      await rankRefreshGrowth({ ...f, place: f.refreshPlace, population: [first.thread] });
+      await rankRefreshGrowth({ ...f, place: f.refreshPlace, population: [] });
     } finally {
       await close(f);
     }
@@ -260,33 +286,25 @@ test.serial(
 );
 
 async function rankRefreshGrowth(f: Fixture): Promise<void> {
-  let due: RankedThread[] = [];
-  const outcomes: { scale: number; ids: string[]; refreshedAt: string }[] = [];
+  let due: string[] = [];
+  const outcomes: { scale: number; ids: string[] }[] = [];
   const prepare = async () => {
-    due = [];
-    const envelopes = [];
-    for (let index = 0; index < refreshBatch; index++) {
-      const created = await f.world.thread(f.place, plus(f.world.start, 360), f.sourcePartition);
-      due.push(created.thread);
-      envelopes.push(...created.envelopes);
-      const reaction = await f.world.react(created.thread, f.world.base.other, 'upvote');
-      envelopes.push(...reaction.envelopes);
-      if (envelopes.length >= 64) await f.runtime.consume(envelopes.splice(0));
-    }
-    await f.runtime.consume(envelopes);
+    due = await publishRankedThreads(f, refreshBatch, plus(f.world.start, 360));
     // Assert the prepared batch is actually due. Previously completed batches remain at the fixed refresh clock.
     const row = (
-      await f.db.admin.query<{ count: string }>(
-        `SELECT count(*) FROM content.publication_policy_thread WHERE route=$1 AND board_id=$2
-          AND thread_id=ANY($3::uuid[]) AND rank_refreshed_at <= $4::timestamptz - INTERVAL '10 minutes'`,
-        [routeOf(f.place.policyId), f.place.policyId, due.map(({ id }) => id), f.at],
+      await f.db.admin.query<{ eligible: number; selected: number }>(
+        `SELECT count(*)::int AS eligible,
+                count(*) FILTER (WHERE board_id=$2 AND thread_id=ANY($3::uuid[]))::int AS selected
+         FROM content.publication_policy_thread
+         WHERE route >= $1*16 AND route < ($1+1)*16 AND active_rank<>0
+           AND rank_refreshed_at <= $4::timestamptz - INTERVAL '10 minutes'`,
+        [partitionOf(routeOf(f.place.policyId)!), f.place.policyId, due, f.at],
       )
     ).rows[0]!;
-    expect(Number(row.count)).toBe(refreshBatch);
+    expect(row).toEqual({ eligible: refreshBatch, selected: refreshBatch });
   };
-  const operation = async (_db: GrowthDatabase, scale: number) => {
-    // The real producer and its physical completion/result are inside this operation's capture context.
-    await f.runtime.refresh(f.at);
+  const operation = () => f.runtime.refresh(f.at);
+  const verify = async (_db: GrowthDatabase, scale: number) => {
     const rows = (
       await f.db.admin.query<{
         thread_id: string;
@@ -295,7 +313,7 @@ async function rankRefreshGrowth(f: Fixture): Promise<void> {
       }>(
         `SELECT thread_id,score,rank_refreshed_at FROM content.publication_policy_thread
           WHERE route=$1 AND board_id=$2 AND thread_id=ANY($3::uuid[]) ORDER BY thread_id`,
-        [routeOf(f.place.policyId), f.place.policyId, due.map(({ id }) => id)],
+        [routeOf(f.place.policyId), f.place.policyId, due],
       )
     ).rows;
     expect(rows).toHaveLength(refreshBatch);
@@ -303,8 +321,7 @@ async function rankRefreshGrowth(f: Fixture): Promise<void> {
       expect(row.score).toBe(1);
       expect(row.rank_refreshed_at.toISOString()).toBe(f.at);
     }
-    outcomes.push({ scale, ids: rows.map(({ thread_id }) => thread_id), refreshedAt: f.at });
-    return rows;
+    outcomes.push({ scale, ids: rows.map(({ thread_id }) => thread_id) });
   };
   const name = 'Native registered hot-rank refresh with a fresh fixed 500-row due batch';
   const report = await checkGrowth(f.db, {
@@ -317,9 +334,11 @@ async function rankRefreshGrowth(f: Fixture): Promise<void> {
     prepare,
     warmup: async (db, scale) => {
       await prepare();
-      return operation(db, scale);
+      await operation();
+      await verify(db, scale);
     },
     operation,
+    verify,
   });
   rawGuards(name, report);
   for (const scale of scales) {
