@@ -306,6 +306,8 @@
   "arc_entry_books_page_stale": "ブック一覧のこのページは表示できなくなりました。最初のページからやり直してください。",
   "arc_entry_books_restart": "最初のページを再読み込み",
   "arc_entry_books_scope_changed": "アクセスできるブックの範囲が変わりました。ブック一覧を開き直してください。",
+  "arc_entry_chapters_expired": "章の下書き一覧の表示期限が切れました。最初のページを再読み込みしてください。",
+  "arc_entry_chapters_missing": "開いた章はこのページにありません。",
   "arc_erase_accepted": "削除を受け付けました。アクセスは停止され、バックグラウンドで削除処理が続きます。",
   "arc_erase_acknowledge": "削除後は元に戻せないことを理解しました。",
   "arc_erase_book_confirm": "この本を完全に削除",

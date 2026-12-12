@@ -306,6 +306,8 @@
   "arc_entry_books_page_stale": "Cette page de votre liste de livres n’est plus disponible. Reprenez à la première page.",
   "arc_entry_books_restart": "Recharger la première page",
   "arc_entry_books_scope_changed": "La liste des livres auxquels vous avez accès a changé. Rouvrez vos livres pour continuer.",
+  "arc_entry_chapters_expired": "Cette page de brouillons de chapitres a expiré. Rechargez la première page pour continuer.",
+  "arc_entry_chapters_missing": "Le chapitre que vous avez ouvert ne figure pas sur cette page.",
   "arc_erase_accepted": "La demande a été acceptée. L’accès est fermé. Le nettoyage se poursuit en arrière-plan.",
   "arc_erase_acknowledge": "Je comprends que cette suppression est définitive.",
   "arc_erase_book_confirm": "Supprimer définitivement ce livre",

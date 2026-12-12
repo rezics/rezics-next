@@ -306,6 +306,8 @@
   "arc_entry_books_page_stale": "書籍清單的這一頁已失效。請從第一頁重新開始。",
   "arc_entry_books_restart": "重新載入第一頁",
   "arc_entry_books_scope_changed": "你可存取的書籍範圍已變更。請重新開啟書籍清單以繼續。",
+  "arc_entry_chapters_expired": "章節草稿清單的這一頁已過期。請重新載入第一頁以繼續。",
+  "arc_entry_chapters_missing": "這一頁沒有你剛才開啟的章節。",
   "arc_erase_accepted": "已受理刪除要求，內容已無法存取。系統會在背景繼續清理。",
   "arc_erase_acknowledge": "我瞭解刪除後無法復原。",
   "arc_erase_book_confirm": "永久刪除這本書",
