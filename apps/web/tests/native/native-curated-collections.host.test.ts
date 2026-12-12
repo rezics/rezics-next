@@ -1,7 +1,7 @@
 import { expect } from 'bun:test';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { expect as browserExpect } from 'playwright/test';
-import type { Page, Response as PlaywrightResponse } from 'playwright';
+import type { Page } from 'playwright';
 import { LIBRARY_PAGE_LIMIT } from '../../src/library/reads.ts';
 import {
   startNativeCuratedCollectionsFixture,
@@ -12,7 +12,7 @@ import {
 const lifecycle = new NativeTestLifecycle('native curated Collections');
 
 let fixture: NativeCuratedCollectionsFixture;
-const pageResponses: { path: string; method: string; status: number }[] = [];
+const pageFailures: { path: string; method: string; status: number }[] = [];
 
 nativeBeforeAll(lifecycle, 900_000, async () => {
   fixture = await startNativeCuratedCollectionsFixture();
@@ -41,19 +41,19 @@ const structuredData = 'script[type="application/ld+json"]';
 const publicOrigin = 'https://rezics.example.test';
 
 function observePage(page: Page): void {
-  page.on('response', (response: PlaywrightResponse) => {
-    pageResponses.push({
-      path: new URL(response.url()).pathname,
-      method: response.request().method(),
-      status: response.status(),
-    });
+  page.on('response', (response) => {
+    if (response.status() >= 500) {
+      pageFailures.push({
+        path: new URL(response.url()).pathname,
+        method: response.request().method(),
+        status: response.status(),
+      });
+    }
   });
   page.on('requestfailed', (request) => {
-    pageResponses.push({
-      path: new URL(request.url()).pathname,
-      method: request.method(),
-      status: 0,
-    });
+    // Navigation can cancel background reads. A failed write is never an expected cancellation.
+    if (request.method() === 'GET' && request.failure()?.errorText === 'net::ERR_ABORTED') return;
+    pageFailures.push({ path: new URL(request.url()).pathname, method: request.method(), status: 0 });
   });
 }
 
@@ -62,7 +62,7 @@ async function pageReady(page: Page): Promise<void> {
 }
 
 function occurrenceRow(page: Page, id: string) {
-  return page.locator(`li[data-slot="list-row"][data-member="${id}"]`);
+  return page.locator(`[data-member="${id}"]`);
 }
 
 async function json<T>(response: Response, status: number, action: string): Promise<T> {
@@ -101,7 +101,7 @@ async function nativeMembers(
       200,
       `Read native member page as ${persona}`,
     );
-    result.push(...response.members);
+    for (const { id, subjectId, note, addedAt } of response.members) result.push({ id, subjectId, note, addedAt });
     if (response.next === null) return result;
     expect(cursors.has(response.next)).toBe(false);
     cursors.add(response.next);
@@ -113,9 +113,12 @@ async function nativeMembers(
 async function addSubjectFromSubjectPage(
   page: Page,
   subject: NativeCuratedSubject,
+  collectionId: string,
   collectionTitle: string,
   times = 1,
 ): Promise<void> {
+  const path = `/v1/collections/${collectionId}/members`;
+  const start = fixture.stack.kernelRequests().length;
   for (let index = 0; index < times; index++) {
     await page.goto(new URL(subject.href, fixture.stack.web).href, { waitUntil: 'domcontentloaded' });
     await pageReady(page);
@@ -130,31 +133,48 @@ async function addSubjectFromSubjectPage(
     await page.getByRole('button', { name: 'Choose this collection', exact: true }).click();
     const review = page.locator('[data-add-collection-review]');
     await browserExpect(review).toContainText(`Selected collection: ${collectionTitle}`);
-    await clickServerAction(page, () =>
+    // Watch the receipt while the chooser is open. A subsequent private read can retire it.
+    await Promise.all([
+      page.getByText('Added to collection.', { exact: true }).waitFor({ state: 'visible' }),
       review.getByRole('button', { name: 'Add to this collection', exact: true }).click(),
-    );
-    await browserExpect(page.getByRole('alert').filter({ hasText: 'Added to collection.' })).toBeVisible();
+    ]);
   }
+  await fixture.stack.syncKernelRequests();
+  const adds = fixture.stack
+    .kernelRequests()
+    .slice(start)
+    .filter(
+      (request) =>
+        !request.fixtureRequest &&
+        request.method === 'POST' &&
+        new URL(request.url, fixture.stack.kernelOrigin).pathname === path,
+    );
+  expect(adds.map(({ responseStatus }) => responseStatus)).toEqual(Array(times).fill(201));
+  expect(new Set(adds.map(({ idempotencyKey }) => idempotencyKey).filter(Boolean)).size).toBe(times);
 }
 
-async function setVisibility(page: Page, visibility: 'private' | 'unlisted' | 'public'): Promise<void> {
-  await page.getByRole('button', { name: 'More actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
-  await page.getByRole('radio', { name: new RegExp(visibility, 'i') }).click();
-  const response = await Promise.all([
-    page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('_serverFn')),
-    page.getByRole('button', { name: 'Save collection', exact: true }).click(),
-  ]).then(([result]) => result);
-  expect(response.status()).toBeLessThan(400);
+async function setVisibility(page: Page, collectionId: string, visibility: NativeCollection['visibility']) {
+  const before = await nativeCollection(collectionId);
+  await openCollectionEditor(page);
+  await page.locator('[data-collection-details] > summary').click();
+  await page.locator('[data-collection-advanced-settings] > summary').click();
+  await page.getByRole('radio', { name: new RegExp(`^${visibility}`, 'i') }).click();
+  const review = page.locator('[data-collection-edit-review]');
+  await browserExpect(
+    review.locator(`[data-metadata-field="visibility"] [data-metadata-after="${visibility}"]`),
+  ).toBeVisible();
+  expect((await nativeCollection(collectionId)).visibility).toBe(before.visibility);
+  await saveCollectionDraft(page);
+  expect((await nativeCollection(collectionId)).visibility).toBe(visibility);
 }
 
-async function clickServerAction(page: Page, click: () => Promise<unknown>): Promise<PlaywrightResponse> {
-  const response = await Promise.all([
-    page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('_serverFn')),
-    click(),
-  ]).then(([result]) => result);
-  expect(response.status()).toBeLessThan(400);
-  return response;
+async function draftNote(page: Page, member: NativeMember, subject: NativeCuratedSubject, note: string) {
+  const row = occurrenceRow(page, member.id);
+  await row.locator('[data-collection-note-editor] > summary').click();
+  await row.getByRole('textbox', { name: `Note: ${subject.label}`, exact: true }).fill(note);
+  await browserExpect(
+    page.locator(`[data-collection-edit-review] [data-operation-kind="note"][data-member-id="${member.id}"]`),
+  ).toContainText(note);
 }
 
 async function readProblem(response: Response): Promise<Record<string, unknown>> {
@@ -166,12 +186,26 @@ function withoutRequestId(problem: Record<string, unknown>) {
 }
 
 function readingRows(page: Page) {
-  return page.locator('[data-collection-members] [data-collection-member-id][data-collection-occurrence-availability]');
+  return page.locator('[data-collection-members] [data-collection-member-id][id]');
 }
 
 async function expectNonindexable(page: Page) {
   await browserExpect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   await browserExpect(page.locator(structuredData)).toHaveCount(0);
+}
+
+async function concealedPage(page: Page, id: string, title: string) {
+  const response = await page.goto(new URL(`/en/collections/${id}`, fixture.stack.web).href, {
+    waitUntil: 'domcontentloaded',
+  });
+  expect(response?.status()).toBe(404);
+  await pageReady(page);
+  const missing = page.locator('#main-content [data-route-state="missing"]');
+  await browserExpect(missing.getByRole('heading', { level: 1 })).toBeVisible();
+  await browserExpect(page.locator('body')).not.toContainText(title);
+  await browserExpect(readingRows(page)).toHaveCount(0);
+  await browserExpect(page.locator(structuredData)).toHaveCount(0);
+  return missing.innerText();
 }
 
 async function expectCollectionHeader(page: Page, title: string, count: number) {
@@ -190,6 +224,7 @@ async function expectPublicCollection(
 ) {
   const canonical = `${publicOrigin}/en/collections/${collection.id}`;
   await expectCollectionHeader(page, collection.title, members.length);
+  await browserExpect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
   await browserExpect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', canonical);
   const rows = readingRows(page);
   await browserExpect(rows).toHaveCount(members.length);
@@ -204,6 +239,7 @@ async function expectPublicCollection(
     const href = new URL((await link.getAttribute('href')) ?? '', page.url());
     expect(href.origin).toBe(new URL(page.url()).origin);
     expect(href.pathname).toBe(subject.href);
+    expect(href.searchParams.get('via')).toBe(`/en/collections/${collection.id}#collection-member-${member.id}`);
     const note = row.locator('[data-collection-note-available]');
     if (member.note) {
       await browserExpect(note).toBeVisible();
@@ -224,6 +260,7 @@ async function expectPublicCollection(
   const raw = (await script.textContent()) ?? '';
   const data = JSON.parse(raw);
   expect(data).not.toHaveProperty('@type');
+  expect(data['@graph']).toHaveLength(2);
   expect(data).toMatchObject({
     '@context': 'https://schema.org',
     '@graph': [
@@ -292,6 +329,7 @@ async function createPrivateCollectionInLibrary(alicePage: Page, collectionTitle
       { cause: error },
     );
   }
+  await browserExpect(createCollectionLink).toHaveAttribute('href', '/en/collections/new');
   await createCollectionLink.click();
   await pageReady(alicePage);
   const titleInput = alicePage.getByRole('textbox', {
@@ -299,13 +337,11 @@ async function createPrivateCollectionInLibrary(alicePage: Page, collectionTitle
     exact: true,
   });
   await titleInput.fill(collectionTitle);
-  const privateRadio = alicePage.getByRole('radio', { name: /Private/ });
+  const privateRadio = alicePage.getByRole('radio', { name: /^Private/ });
   await privateRadio.click();
   await browserExpect(titleInput).toHaveValue(collectionTitle);
-  await browserExpect(privateRadio).toHaveAttribute('aria-checked', 'true');
-  await clickServerAction(alicePage, () =>
-    alicePage.getByRole('button', { name: 'Create collection', exact: true }).click(),
-  );
+  await browserExpect(privateRadio).toBeChecked();
+  await alicePage.getByRole('button', { name: 'Create collection', exact: true }).click();
   try {
     await alicePage.waitForURL((url) => /\/en\/collections\/[0-9a-f-]+$/i.test(url.pathname));
   } catch (error) {
@@ -361,9 +397,9 @@ async function editAndPublishCollections() {
   ]);
 
   const collectionId = await createPrivateCollectionInLibrary(alicePage, collectionTitle);
-  await addSubjectFromSubjectPage(alicePage, firstSubject, collectionTitle, 2);
-  await addSubjectFromSubjectPage(alicePage, secondSubject, collectionTitle);
-  await addSubjectFromSubjectPage(alicePage, hiddenSubject, collectionTitle);
+  await addSubjectFromSubjectPage(alicePage, firstSubject, collectionId, collectionTitle, 2);
+  await addSubjectFromSubjectPage(alicePage, secondSubject, collectionId, collectionTitle);
+  await addSubjectFromSubjectPage(alicePage, hiddenSubject, collectionId, collectionTitle);
 
   const initialMembers = await nativeMembers(collectionId, 'alice', 2);
   expect(initialMembers.map((member) => member.subjectId)).toEqual([
@@ -380,63 +416,46 @@ async function editAndPublishCollections() {
   await pageReady(alicePage);
   await alicePage.reload({ waitUntil: 'domcontentloaded' });
   await pageReady(alicePage);
-  const reloadedMembers = await nativeMembers(collectionId, 'alice', 2);
-  expect(reloadedMembers.map(({ id }) => id)).toEqual(initialMembers.map(({ id }) => id));
+  await expectNonindexable(alicePage);
+  const initialOrder = initialMembers.map(({ id }) => id);
+  await browserExpect(readingRows(alicePage)).toHaveCount(initialOrder.length);
   expect(
-    await alicePage
-      .locator('li[data-slot="list-row"][data-member]')
-      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-member'))),
-  ).toEqual(initialMembers.map(({ id }) => id));
+    await readingRows(alicePage).evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute('data-collection-member-id')),
+    ),
+  ).toEqual(initialOrder);
   const [firstOccurrence, duplicateOccurrence, secondOccurrence, hiddenOccurrence] = initialMembers;
-  await clickServerAction(alicePage, () =>
-    alicePage
-      .locator(`li[data-slot="list-row"][data-member="${duplicateOccurrence!.id}"]`)
-      .getByRole('button', { name: 'Move to top', exact: true })
-      .click(),
-  );
-  await clickServerAction(alicePage, () =>
-    alicePage
-      .locator(`li[data-slot="list-row"][data-member="${duplicateOccurrence!.id}"]`)
-      .getByRole('button', { name: 'Move down', exact: true })
-      .click(),
-  );
-  await clickServerAction(alicePage, () =>
-    alicePage
-      .locator(`li[data-slot="list-row"][data-member="${duplicateOccurrence!.id}"]`)
-      .getByRole('button', { name: 'Move down', exact: true })
-      .click(),
-  );
-  await clickServerAction(alicePage, () =>
-    alicePage
-      .locator(`li[data-slot="list-row"][data-member="${duplicateOccurrence!.id}"]`)
-      .getByRole('button', { name: 'Move down', exact: true })
-      .click(),
-  );
-  await clickServerAction(alicePage, () =>
-    alicePage
-      .locator(`li[data-slot="list-row"][data-member="${hiddenOccurrence!.id}"]`)
-      .getByRole('button', { name: 'Move to top', exact: true })
-      .click(),
-  );
-  for (const [occurrence, note] of [
-    [firstOccurrence!, 'First occurrence note'],
-    [duplicateOccurrence!, 'Duplicate occurrence note'],
-  ] as const) {
-    const row = occurrenceRow(alicePage, occurrence.id);
-    await row.getByRole('textbox', { name: 'Note', exact: true }).fill(note);
-    await clickServerAction(alicePage, () => row.getByRole('button', { name: 'Save note', exact: true }).click());
-    await browserExpect(row.getByText(note, { exact: true })).toBeVisible();
-  }
+  if (!firstOccurrence || !duplicateOccurrence || !secondOccurrence || !hiddenOccurrence)
+    throw new Error('Expected four authored occurrences');
+
+  await openCollectionEditor(alicePage);
+  const duplicate = occurrenceRow(alicePage, duplicateOccurrence.id);
+  await duplicate.getByRole('button', { name: /^Move up:/ }).click();
+  await browserExpect(duplicate.getByRole('button', { name: /^Move up:/ })).toBeDisabled();
+  for (let step = 0; step < 3; step++) await duplicate.getByRole('button', { name: /^Move down:/ }).click();
+  await browserExpect(duplicate.getByRole('button', { name: /^Move down:/ })).toBeDisabled();
+  const hidden = occurrenceRow(alicePage, hiddenOccurrence.id);
+  for (let step = 0; step < 2; step++) await hidden.getByRole('button', { name: /^Move up:/ }).click();
+  const review = alicePage.locator('[data-collection-edit-review]');
+  await browserExpect(review.locator('[data-operation-kind="move"]').first()).toBeVisible();
+  await draftNote(alicePage, firstOccurrence, firstSubject, 'First occurrence note');
+  await draftNote(alicePage, duplicateOccurrence, firstSubject, 'Duplicate occurrence note');
+  expect(await nativeMembers(collectionId)).toEqual(initialMembers);
+  await saveCollectionDraft(alicePage);
   const ordered = await nativeMembers(collectionId, 'alice', 2);
   expect(ordered.map((member) => member.id)).toEqual([
-    hiddenOccurrence!.id,
-    firstOccurrence!.id,
-    secondOccurrence!.id,
-    duplicateOccurrence!.id,
+    hiddenOccurrence.id,
+    firstOccurrence.id,
+    secondOccurrence.id,
+    duplicateOccurrence.id,
   ]);
-  expect(ordered.find((member) => member.id === firstOccurrence!.id)?.note).toBe('First occurrence note');
-  expect(ordered.find((member) => member.id === duplicateOccurrence!.id)?.note).toBe('Duplicate occurrence note');
+  expect(ordered.find((member) => member.id === firstOccurrence.id)?.note).toBe('First occurrence note');
+  expect(ordered.find((member) => member.id === duplicateOccurrence.id)?.note).toBe('Duplicate occurrence note');
 
+  await openCollectionEditor(alicePage);
+  await alicePage.locator('[data-collection-details] > summary').click();
+  const titleField = alicePage.getByRole('textbox', { name: 'Title', exact: true });
+  await titleField.fill(`${collectionTitle} stale`);
   const beforeStale = await nativeCollection(collectionId);
   const outside = await json<{ collection: NativeCollection }>(
     await fixture.stack.kernel(
@@ -457,17 +476,16 @@ async function editAndPublishCollections() {
     200,
     'Create a stale editor revision through the native API',
   );
-  await alicePage.getByRole('button', { name: 'More actions', exact: true }).click();
-  await alicePage.getByRole('menuitem', { name: 'Edit', exact: true }).click();
-  await alicePage.getByRole('textbox', { name: 'Title', exact: true }).fill(`${collectionTitle} stale`);
   await alicePage.getByRole('button', { name: 'Save collection', exact: true }).click();
-  await browserExpect(alicePage.getByRole('alert')).toContainText('Your changes are still here.');
-  await alicePage.getByRole('link', { name: 'Load the current version', exact: true }).click();
+  await browserExpect(review.locator('[data-save-outcome="conflict"]')).toBeVisible();
+  await browserExpect(titleField).toHaveValue(`${collectionTitle} stale`);
+  await browserExpect(review.locator(`[data-collection-basis="${outside.collection.revision}"]`)).toContainText(
+    outside.collection.title,
+  );
+  await alicePage.getByRole('button', { name: 'Load the current version', exact: true }).click();
+  await browserExpect(titleField).toHaveCount(0);
   await browserExpect(
-    alicePage.getByRole('heading', {
-      level: 1,
-      name: `${collectionTitle} external`,
-    }),
+    alicePage.getByRole('heading', { level: 1, name: outside.collection.title, exact: true }),
   ).toBeVisible();
 
   const staleKey = crypto.randomUUID();
@@ -488,7 +506,11 @@ async function editAndPublishCollections() {
     expect(staleResponse.status).toBe(409);
     await staleResponse.body?.cancel();
   }
-  expect(await nativeCollection(collectionId)).toEqual(outside.collection);
+  expect(await nativeCollection(collectionId)).toMatchObject({
+    title: outside.collection.title,
+    revision: outside.collection.revision,
+    visibility: beforeStale.visibility,
+  });
 
   const updated = await idempotentCollectionUpdate(
     collectionId,
@@ -524,7 +546,7 @@ async function editAndPublishCollections() {
     }),
   ).toBeVisible();
 
-  await setVisibility(alicePage, 'unlisted');
+  await setVisibility(alicePage, collectionId, 'unlisted');
   const unlisted = await nativeCollection(collectionId, 'anonymous');
   expect(unlisted.visibility).toBe('unlisted');
   expect(await nativeMembers(collectionId, 'anonymous', 20)).toEqual([]);
@@ -551,13 +573,13 @@ async function editAndPublishCollections() {
 
   await alicePage.reload({ waitUntil: 'domcontentloaded' });
   await pageReady(alicePage);
-  await setVisibility(alicePage, 'public');
+  await setVisibility(alicePage, collectionId, 'public');
   await fixture.hideSubject(hiddenSubject.id);
   const anonymousMembers = await nativeMembers(collectionId, 'anonymous', 2);
   expect(anonymousMembers.map(({ id, subjectId, note }) => [id, subjectId, note])).toEqual([
-    [firstOccurrence!.id, firstSubject.id, 'First occurrence note'],
-    [secondOccurrence!.id, secondSubject.id, null],
-    [duplicateOccurrence!.id, firstSubject.id, 'Duplicate occurrence note'],
+    [firstOccurrence.id, firstSubject.id, 'First occurrence note'],
+    [secondOccurrence.id, secondSubject.id, null],
+    [duplicateOccurrence.id, firstSubject.id, 'Duplicate occurrence note'],
   ]);
   const publicCollection = await nativeCollection(collectionId, 'anonymous');
   expect(publicCollection).toMatchObject({ visibility: 'public', title: replayed.title });
@@ -584,14 +606,15 @@ async function editAndPublishCollections() {
 
   const bobBefore = await nativeMembers(collectionId, 'bob', 20);
   const bobCollectionBefore = await nativeCollection(collectionId, 'bob');
+  const duplicatePath = `/v1/collections/${collectionId}/members/${duplicateOccurrence.id}`;
   const bobWrites: { path: string; method: string; body?: Record<string, unknown> }[] = [
     {
       path: `/v1/collections/${collectionId}`,
       method: 'PATCH',
-      body: { revision: publicCollection.revision, title: 'Bob edit' },
+      body: { revision: bobCollectionBefore.revision, title: 'Bob edit' },
     },
     {
-      path: `/v1/collections/${collectionId}?revision=${publicCollection.revision}`,
+      path: `/v1/collections/${collectionId}?revision=${bobCollectionBefore.revision}`,
       method: 'DELETE',
     },
     {
@@ -600,17 +623,17 @@ async function editAndPublishCollections() {
       body: { subjectId: firstSubject.id },
     },
     {
-      path: `/v1/collections/${collectionId}/members/${duplicateOccurrence!.id}`,
+      path: duplicatePath,
       method: 'PATCH',
       body: { note: 'Bob edit' },
     },
     {
-      path: `/v1/collections/${collectionId}/members/${duplicateOccurrence!.id}:move`,
+      path: `${duplicatePath}:move`,
       method: 'POST',
       body: { after: null },
     },
     {
-      path: `/v1/collections/${collectionId}/members/${duplicateOccurrence!.id}?revision=${bobCollectionBefore.revision}`,
+      path: `${duplicatePath}?revision=${bobCollectionBefore.revision}`,
       method: 'DELETE',
     },
   ];
@@ -661,96 +684,68 @@ async function editAndPublishCollections() {
   expect(costs[2]).toBe(costs[0]);
 
   const collectionBeforeRemoval = await nativeCollection(collectionId);
-  const publicMembersBeforeRemoval = await nativeMembers(collectionId, 'alice', 100);
-  const removeOccurrence = publicMembersBeforeRemoval.find((member) => member.id === duplicateOccurrence!.id)!;
-  const row = occurrenceRow(alicePage, removeOccurrence.id);
-  await row.getByRole('checkbox', { name: 'Remove this member', exact: true }).check();
-  await clickServerAction(alicePage, () => row.getByRole('button', { name: 'Remove member', exact: true }).click());
-  await browserExpect(occurrenceRow(alicePage, removeOccurrence.id)).toHaveCount(0);
+  await openCollectionEditor(alicePage);
+  await occurrenceRow(alicePage, duplicateOccurrence.id).getByRole('button', { name: /^Remove member:/ }).click();
+  const removal = review.locator(`[data-operation-kind="remove"][data-member-id="${duplicateOccurrence.id}"]`);
+  await browserExpect(removal).toContainText(firstSubject.label);
+  await browserExpect(removal).toContainText('Duplicate occurrence note');
+  await alicePage.getByRole('button', { name: 'Save collection', exact: true }).click();
+  const confirmation = alicePage.getByRole('alertdialog', { name: 'Remove selected', exact: true });
+  await browserExpect(confirmation).toContainText('1 selected');
+  expect((await nativeCollection(collectionId)).revision).toBe(collectionBeforeRemoval.revision);
+  await confirmation.getByRole('button', { name: 'Save collection', exact: true }).click();
+  await expectEditorClosed(alicePage);
+  await browserExpect(alicePage.locator(`#collection-member-${firstOccurrence.id}`)).toBeVisible();
+  await browserExpect(alicePage.locator(`#collection-member-${duplicateOccurrence.id}`)).toHaveCount(0);
   const remainingOwnerMembers = await nativeMembers(collectionId, 'alice', 100);
-  expect(remainingOwnerMembers.map(({ id }) => id)).not.toContain(removeOccurrence.id);
+  expect(remainingOwnerMembers.map(({ id }) => id)).not.toContain(duplicateOccurrence.id);
   expect((await nativeCollection(collectionId)).memberCount).toBe(collectionBeforeRemoval.memberCount - 1);
   await anonymousPage.reload({ waitUntil: 'domcontentloaded' });
   await pageReady(anonymousPage);
   const retained = await nativeMembers(collectionId, 'anonymous', 2);
-  expect(retained).toEqual(anonymousMembers.filter(({ id }) => id !== removeOccurrence.id));
+  expect(retained).toEqual(anonymousMembers.filter(({ id }) => id !== duplicateOccurrence.id));
   await expectPublicCollection(anonymousPage, publicCollection, retained, publicSubjects, hiddenSubject);
   await browserExpect(anonymousPage.locator('body')).not.toContainText('Duplicate occurrence note');
 
-  await setVisibility(alicePage, 'private');
-  const privateBob = await fixture.stack.kernel(`/v1/collections/${collectionId}`, {}, 'bob');
-  const missingBob = await fixture.stack.kernel('/v1/collections/00000000-0000-8000-8000-000000000999', {}, 'bob');
-  expect(privateBob.status).toBe(404);
-  expect(missingBob.status).toBe(404);
-  expect(withoutRequestId(await readProblem(privateBob))).toEqual(withoutRequestId(await readProblem(missingBob)));
-  const privateAnonymous = await fixture.stack.kernel(`/v1/collections/${collectionId}`, {}, 'anonymous');
-  const missingAnonymous = await fixture.stack.kernel(
-    '/v1/collections/00000000-0000-8000-8000-000000000999',
-    {},
-    'anonymous',
-  );
-  expect(privateAnonymous.status).toBe(404);
-  expect(missingAnonymous.status).toBe(404);
-  expect(withoutRequestId(await readProblem(privateAnonymous))).toEqual(
-    withoutRequestId(await readProblem(missingAnonymous)),
-  );
+  await setVisibility(alicePage, collectionId, 'private');
+  const missingId = '00000000-0000-8000-8000-000000000999';
+  for (const [persona, page] of [
+    ['bob', bobPage],
+    ['anonymous', anonymousPage],
+  ] as const) {
+    const concealed = await fixture.stack.kernel(`/v1/collections/${collectionId}`, {}, persona);
+    const missing = await fixture.stack.kernel(`/v1/collections/${missingId}`, {}, persona);
+    expect(concealed.status).toBe(404);
+    expect(missing.status).toBe(404);
+    expect(withoutRequestId(await readProblem(concealed))).toEqual(withoutRequestId(await readProblem(missing)));
+    const privateText = await concealedPage(page, collectionId, replayed.title);
+    expect(await concealedPage(page, missingId, replayed.title)).toBe(privateText);
+  }
 
-  const privateBobPage = await bobPage.goto(new URL(`/en/collections/${collectionId}`, fixture.stack.web).href, {
-    waitUntil: 'domcontentloaded',
-  });
-  expect(privateBobPage?.status()).toBe(404);
-  const privateBobText = await bobPage.locator('body').innerText();
-  const missingBobPage = await bobPage.goto(
-    new URL('/en/collections/00000000-0000-8000-8000-000000000999', fixture.stack.web).href,
-    { waitUntil: 'domcontentloaded' },
-  );
-  expect(missingBobPage?.status()).toBe(404);
-  expect(await bobPage.locator('body').innerText()).toBe(privateBobText);
-  const privateAnonymousPage = await anonymousPage.goto(
-    new URL(`/en/collections/${collectionId}`, fixture.stack.web).href,
-    { waitUntil: 'domcontentloaded' },
-  );
-  expect(privateAnonymousPage?.status()).toBe(404);
-  const privateAnonymousText = await anonymousPage.locator('body').innerText();
-  const missingAnonymousPage = await anonymousPage.goto(
-    new URL('/en/collections/00000000-0000-8000-8000-000000000999', fixture.stack.web).href,
-    { waitUntil: 'domcontentloaded' },
-  );
-  expect(missingAnonymousPage?.status()).toBe(404);
-  expect(await anonymousPage.locator('body').innerText()).toBe(privateAnonymousText);
-
-  await setVisibility(alicePage, 'public');
+  await setVisibility(alicePage, collectionId, 'public');
 
   await alicePage.getByRole('button', { name: 'More actions', exact: true }).click();
   await alicePage.getByRole('menuitem', { name: 'Delete', exact: true }).click();
   const dialog = alicePage.getByRole('alertdialog');
-  await clickServerAction(alicePage, () =>
-    dialog.getByRole('button', { name: 'Delete collection', exact: true }).click(),
-  );
-  await alicePage.waitForURL((url) => url.pathname.endsWith('/library/collections'));
+  await dialog.getByRole('button', { name: 'Delete collection', exact: true }).click();
+  await alicePage.waitForURL((url) => url.pathname === '/en/library/collections');
   const deleted = await fixture.stack.kernel(`/v1/collections/${collectionId}`, {}, 'alice');
   expect(deleted.status).toBe(404);
   await deleted.body?.cancel();
-  const anonymousAfterDelete = await anonymousPage.goto(
-    new URL(`/en/collections/${collectionId}`, fixture.stack.web).href,
-    { waitUntil: 'domcontentloaded' },
-  );
-  expect(anonymousAfterDelete?.status()).toBe(404);
+  await concealedPage(anonymousPage, collectionId, replayed.title);
   const bobAfterDelete = await fixture.stack.kernel(`/v1/collections/${collectionId}/members`, {}, 'bob');
   expect(bobAfterDelete.status).toBe(404);
   await bobAfterDelete.body?.cancel();
 
-  await browserExpect(anonymousPage.locator(structuredData)).toHaveCount(0);
-  expect(
-    pageResponses.some(({ method, path, status }) => method === 'POST' && path.includes('_serverFn') && status < 400),
-  ).toBe(true);
-  expect(pageResponses.filter(({ status }) => status === 0 || status >= 500)).toEqual([]);
+  expect(pageFailures).toEqual([]);
   await bobPage.close();
   await anonymousPage.close();
   await alicePage.close();
 }
 
 async function openCollectionEditor(page: Page) {
+  // The public shell's menu can render before the owner's edit actions are admitted.
+  await browserExpect(page.getByRole('button', { name: 'Add items', exact: true })).toBeEnabled({ timeout: 15_000 });
   await page.getByRole('button', { name: 'More actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
   await browserExpect(page.getByRole('button', { name: 'Save collection', exact: true })).toBeEnabled();
@@ -758,6 +753,10 @@ async function openCollectionEditor(page: Page) {
 
 async function saveCollectionDraft(page: Page) {
   await page.getByRole('button', { name: 'Save collection', exact: true }).click();
+  await expectEditorClosed(page);
+}
+
+async function expectEditorClosed(page: Page) {
   try {
     await browserExpect(page.locator('[data-collection-save]')).toHaveCount(0, { timeout: 30_000 });
   } catch (cause) {
@@ -775,8 +774,9 @@ async function saveCollectionDraft(page: Page) {
 async function moveToCollectionBoundary(page: Page, member: NativeMember, boundary: 'start' | 'end') {
   const row = occurrenceRow(page, member.id);
   await row.getByRole('button', { name: /^More actions:/ }).click();
-  await clickServerAction(page, () => page.getByRole('menuitem', { name: `Move to ${boundary}`, exact: true }).click());
+  await page.getByRole('menuitem', { name: `Move to ${boundary}`, exact: true }).click();
   await browserExpect(page.locator('[data-collection-boundary]')).toContainText(`to the Collection ${boundary}.`);
+  await expectEditorClosed(page);
 }
 
 async function padCollectionForMountedPagination(collectionId: string, subjectId: string) {
@@ -814,7 +814,7 @@ async function sharePublishedBookOccurrence() {
   const sharedNote = 'Second copy includes the annotated map and the complete index.';
   const collectionId = await createPrivateCollectionInLibrary(owner, title);
   const listUrl = new URL(`/en/collections/${collectionId}?layout=list`, fixture.stack.web);
-  await addSubjectFromSubjectPage(owner, book, title, 2);
+  await addSubjectFromSubjectPage(owner, book, collectionId, title, 2);
   const [first, shared] = await nativeMembers(collectionId);
   if (!first || !shared) throw new Error('Expected two separately saved Book occurrences');
   expect([first.subjectId, shared.subjectId]).toEqual([book.id, book.id]);
@@ -823,18 +823,8 @@ async function sharePublishedBookOccurrence() {
   await owner.goto(listUrl.href, { waitUntil: 'domcontentloaded' });
   await pageReady(owner);
   await openCollectionEditor(owner);
-  const review = owner.locator('[data-collection-edit-review]');
-  for (const [member, note] of [
-    [first, firstNote],
-    [shared, sharedNote],
-  ] as const) {
-    const row = occurrenceRow(owner, member.id);
-    await row.locator('[data-collection-note-editor] > summary').click();
-    await row.getByRole('textbox', { name: `Note: ${book.label}`, exact: true }).fill(note);
-    await browserExpect(review.locator(`[data-operation-kind="note"][data-member-id="${member.id}"]`)).toContainText(
-      note,
-    );
-  }
+  await draftNote(owner, first, book, firstNote);
+  await draftNote(owner, shared, book, sharedNote);
   expect((await nativeMembers(collectionId)).map(({ note }) => note)).toEqual([null, null]);
   await saveCollectionDraft(owner);
   expect((await nativeMembers(collectionId)).map(({ id, note }) => [id, note])).toEqual([
@@ -854,15 +844,7 @@ async function sharePublishedBookOccurrence() {
 
   await owner.goto(listUrl.href, { waitUntil: 'domcontentloaded' });
   await pageReady(owner);
-  await openCollectionEditor(owner);
-  await owner.locator('[data-collection-details] > summary').click();
-  await owner.locator('[data-collection-advanced-settings] > summary').click();
-  await owner.getByRole('radio', { name: /^Public/ }).click();
-  await browserExpect(
-    review.locator('[data-metadata-field="visibility"] [data-metadata-after="public"]'),
-  ).toBeVisible();
-  expect((await nativeCollection(collectionId)).visibility).toBe('private');
-  await saveCollectionDraft(owner);
+  await setVisibility(owner, collectionId, 'public');
   expect((await nativeCollection(collectionId, 'anonymous')).visibility).toBe('public');
 
   const sender = await fixture.page('anonymous');
@@ -872,7 +854,9 @@ async function sharePublishedBookOccurrence() {
   await browserExpect(sender.locator(`#collection-member-${first.id}`)).toBeVisible();
   await browserExpect(sender.locator(`#collection-member-${shared.id}`)).toHaveCount(0);
   await sender.getByRole('link', { name: 'More', exact: true }).click();
-  await browserExpect(sender).toHaveURL((url) => url.searchParams.has('cursor'));
+  await browserExpect(sender).toHaveURL(
+    (url) => url.origin === listUrl.origin && url.pathname === listUrl.pathname && !!url.searchParams.get('cursor'),
+  );
   await expectNonindexable(sender);
   const shareRow = sender.locator(`#collection-member-${shared.id}`);
   await shareRow.getByRole('button', { name: /^Inspect details:/ }).click();
@@ -884,7 +868,8 @@ async function sharePublishedBookOccurrence() {
   const sharedUrl = new URL(await sender.evaluate(() => navigator.clipboard.readText()));
   expect(sharedUrl.origin).toBe(listUrl.origin);
   expect(sharedUrl.pathname).toBe(`${listUrl.pathname}/members/${shared.id}`);
-  expect(sharedUrl.searchParams.has('cursor')).toBe(false);
+  // The default list layout drops its selector, along with the sender's cursor.
+  expect(sharedUrl.search).toBe('');
   expect(sharedUrl.hash).toBe(`#collection-member-${shared.id}`);
   const returnAddress = sharedUrl.pathname + sharedUrl.search + sharedUrl.hash;
 
@@ -920,18 +905,18 @@ async function sharePublishedBookOccurrence() {
   expect(titleTarget.href).toBe(await bookLink.getAttribute('href'));
   await reader.touchscreen.tap(titleTarget.x, titleTarget.y);
   await browserExpect(reader).toHaveURL(
-    (url) => url.pathname === book.href && url.searchParams.get('via') === returnAddress,
+    (url) =>
+      url.origin === listUrl.origin && url.pathname === book.href && url.searchParams.get('via') === returnAddress,
   );
   await browserExpect(reader.getByRole('heading', { name: book.label, level: 1, exact: true })).toBeVisible();
 
   await owner.bringToFront();
   await owner.getByRole('link', { name: 'More', exact: true }).click();
-  await browserExpect(owner).toHaveURL((url) => url.searchParams.has('cursor'));
+  await browserExpect(owner).toHaveURL(
+    (url) => url.origin === listUrl.origin && url.pathname === listUrl.pathname && !!url.searchParams.get('cursor'),
+  );
   await pageReady(owner);
   await browserExpect(owner.locator(`#collection-member-${shared.id}`)).toBeVisible();
-  // The public shell's More actions can render before the owner session is admitted.
-  await browserExpect(owner.getByText('Filter by applied subject', { exact: true })).toBeVisible({ timeout: 15_000 });
-  await browserExpect(owner.getByRole('button', { name: 'Add items', exact: true })).toBeEnabled();
   await openCollectionEditor(owner);
   await moveToCollectionBoundary(owner, shared, 'start');
   const reordered = await nativeMembers(collectionId, 'anonymous', LIBRARY_PAGE_LIMIT);
@@ -948,18 +933,16 @@ async function sharePublishedBookOccurrence() {
   await browserExpect(reader).toHaveURL(sharedUrl.href);
   await browserExpect(note).toHaveText(sharedNote);
   await landing.getByRole('link', { name: 'Find this entry in the Collection', exact: true }).click();
-  await browserExpect(reader).toHaveURL(
-    (url) => url.pathname === sharedUrl.pathname && url.searchParams.get('view') === 'context',
-  );
+  await browserExpect(reader).toHaveURL(`${sharedUrl.origin}${sharedUrl.pathname}?view=context`);
   await browserExpect(chosen).toBeFocused();
-  await browserExpect(landing.locator('li[id^="collection-member-"]').first()).toHaveAttribute(
-    'id',
-    `collection-member-${shared.id}`,
-  );
+  await browserExpect(readingRows(reader).first()).toHaveAttribute('data-collection-member-id', shared.id);
   await browserExpect(chosen.locator('[data-collection-note-available]')).toContainText(sharedNote);
   await browserExpect(landing.locator(`#collection-member-${first.id} [data-collection-note-available]`)).toContainText(
     firstNote,
   );
+  await readerContext.close();
+  await sender.close();
+  await owner.close();
 }
 
 nativeTest(
