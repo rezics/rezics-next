@@ -9430,6 +9430,8 @@
   "messaging_start_send_request": "Send request",
   "messaging_start_sent_invitation": "Invitation sent.",
   "messaging_start_working": "Sending…",
+  "mod_withdraw_pending": "Your withdrawal is confirmed. The report still shows as pending.",
+  "mod_withdraw_unavailable": "Your withdrawal is confirmed. The latest report status is temporarily unavailable.",
   "moderation_action_failed": "The moderation action could not be completed.",
   "moderation_action_review_hint": "Review the exact target and reason before sending.",
   "moderation_action_target": "Action applies to",

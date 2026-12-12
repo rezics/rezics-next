@@ -9430,6 +9430,8 @@
   "messaging_start_send_request": "Envoyer la demande",
   "messaging_start_sent_invitation": "Invitation envoyée.",
   "messaging_start_working": "Envoi en cours…",
+  "mod_withdraw_pending": "Le retrait de votre signalement est confirmé. Il apparaît encore en attente.",
+  "mod_withdraw_unavailable": "Le retrait de votre signalement est confirmé. Son état actuel est temporairement indisponible.",
   "moderation_action_failed": "L’action de modération n’a pas abouti.",
   "moderation_action_review_hint": "Vérifiez la cible exacte et le motif avant l’envoi.",
   "moderation_action_target": "Cible de l’action",
