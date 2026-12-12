@@ -9075,7 +9075,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     next: string | null;
                                     category?: {
                                         id: string;
-                                        key: "characters";
+                                        key: "characters" | "concepts" | "works";
                                     };
                                 };
                                 viewer: {
@@ -11583,7 +11583,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         query: {
                             cursor?: string;
                             languages?: string[];
-                            category?: "characters";
+                            category?: "characters" | "concepts" | "works";
                         };
                         headers: unknown;
                         response: {
@@ -11637,7 +11637,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 next: string | null;
                                 category?: {
                                     id: string;
-                                    key: "characters";
+                                    key: "characters" | "concepts" | "works";
                                 };
                             };
                             400: Response | {
