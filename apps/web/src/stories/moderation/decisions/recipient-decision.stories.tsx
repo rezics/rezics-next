@@ -110,7 +110,7 @@ export const PendingReceipt: Story = {
   parameters: { routed: true },
   render: () => (
     <PageStory
-      path="/moderation/decisions/decision-pending"
+      path="/moderation/decisions/0192f3a0-6c1e-7b2a-9d4e-000000000011"
       visitor="Signed In"
       credentialMode="session"
       prepareFixture={prepareStoryServerRequests}
@@ -127,7 +127,7 @@ export const PendingReceipt: Story = {
       expect.stringContaining('/inbox'),
     );
     await userEvent.click(view.getByText(m.moderation_workbench_case_reference()));
-    await expect(view.getByText('appeal-1', { exact: true })).toBeVisible();
+    await expect(view.getByText('0192f3a0-6c1e-7b2a-9d4e-000000000012', { exact: true })).toBeVisible();
     await expect(canvasElement.innerHTML).not.toContain('decision-post');
   },
 };
