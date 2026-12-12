@@ -133,8 +133,9 @@ test('mounted Home controls restore the exact owner return selection and same cu
     )!;
     await act(async () => retry.click());
     expect(reads).toEqual([input, input]);
-    const open = host.querySelector<HTMLAnchorElement>('[data-home-public-owner-actions] a')!;
-    expect(open.getAttribute('href')).toBe(`/en/collections/${id}`);
+    const links = host.querySelectorAll(`li[data-feed-id] a[href="/en/collections/${id}"]`);
+    expect(links).toHaveLength(1);
+    expect(links[0]!.textContent).toContain('Curated books');
     expect(window.history.state).toEqual({ [HOME_FEED_HISTORY_KEY]: descriptor, retained: 'entry' });
     // Returning to this history entry restores the same frontier through the existing page owner.
     await act(async () => window.dispatchEvent(new window.PopStateEvent('popstate')));
@@ -151,4 +152,30 @@ test('mounted Home controls restore the exact owner return selection and same cu
     }
     await window.happyDOM.close();
   }
+});
+
+const realmItem = (id: string, address: string | null): Extract<FeedItem, { summary: { address: string | null } }> => ({
+  id: `discovery:community:${id}`,
+  source: 'discovery',
+  occurredAt: null,
+  key: { owner: 'community', kind: 'realm', route: 0, id },
+  summary: { id, title: 'Reading room', address, summary: 'Notes on books.' },
+  destination: { kind: 'realm', id, title: 'Reading room', address },
+});
+
+test('Home opens the same Realm by admitted address or identity and rejects changed discovery data', () => {
+  const id = '00000000-0000-7000-8000-000000000011';
+  const current = realmItem(id, 'reading-room');
+  const unnamed = realmItem(id, null);
+  expect(homeFeedDestination(current, 'en')).toBe('/en/realms/by-address/reading-room');
+  expect(homeFeedDestination(unnamed, 'en')).toBe(`/en/realms/${id}`);
+  const changed = { ...current, destination: { ...current.destination, address: 'changed' } };
+  expect(homeFeedDestination(changed, 'en')).toBeUndefined();
+  const render = (realm: FeedItem) => renderToStaticMarkup(<HomeFeed result={result([realm])} locale="en" />);
+  expect(render(changed)).not.toContain('/realms/by-address/changed');
+  expect(render(current)).toContain('href="/en/realms/by-address/reading-room"');
+  const html = render(unnamed);
+  expect(html).toContain(`href="/en/realms/${id}"`);
+  expect(html).toContain('Reading room');
+  expect(html).not.toContain('data-slot="follow-control"');
 });

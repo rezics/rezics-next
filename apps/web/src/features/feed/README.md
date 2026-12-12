@@ -95,8 +95,8 @@ applies to every kind.
 Discovery Collections use the installed card for the curator, presentation, cover and up to three preview
 members. Member links carry their occurrence in the return address. Only a local `/@handle` links a curator.
 Following Collections use their supplied curator and cover. Both omit missing details and empty descriptions.
-Realm cards show the address and a useful summary when available. Public navigation stays independent of
-follow permission. The result of a membership action belongs to the membership control.
+Realm cards show the address and a useful summary when available. The primary link opens the Realm or
+Collection once. An independent follow control appears when there is an action, a current follow or recovery. The result of a membership action belongs to the membership control.
 
 Home discussion and review cards also consume the selected thread's `conversationActivity` summary. A current
 public cohort shows its admitted reply count. On a thread card the count appears

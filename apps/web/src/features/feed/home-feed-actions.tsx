@@ -16,7 +16,6 @@ import { homeFeedDestination, homeFeedTitle } from '../pages/home-feed-destinati
 import type { FeedItem, FeedPage } from '../pages/home-feed-read';
 import { FeedActionBar, type FeedActionBarProps } from './action-bar';
 import { homeFeedReaction, homeFeedReactionStatus, homeNativeReactionAdviceInstalled } from './home-feed-reaction';
-import { HomePublicOwnerActions } from './home-public-owner/view';
 import { admittedFeedWorkId } from './home-work-library/contract';
 import { HomeWorkLibraryAction } from './home-work-library/view';
 import { FeedCardHeader, ThreadCardMenu, ThreadCardSave } from './thread-card-menu';
@@ -119,12 +118,6 @@ export function HomeFeedActions({
   const href = homeFeedDestination(item, locale);
   const destination = item.destination;
   const kind = destination.kind;
-  if (kind === 'collection' || kind === 'realm')
-    return (
-      <HomePublicOwnerActions item={item} locale={locale} signedIn={signedIn}>
-        {children}
-      </HomePublicOwnerActions>
-    );
   if (kind !== 'thread' && kind !== 'post' && kind !== 'subject') return children;
   const thread = threadProps({ item, locale, signedIn, origin });
   const workId = admittedFeedWorkId(item);

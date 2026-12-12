@@ -3,6 +3,7 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../she
 import { saveReadingEntry } from '../../shell/reading-history';
 import { websiteSignInHref } from '../../session/return-target';
 import {
+  useContext,
   useEffect,
   useEffectEvent,
   useId,
@@ -26,7 +27,7 @@ import { homeFeedRecoveryMessages, type FeedEmptyContext } from '../feed/feed-em
 import { homeFeedItemPresentation } from '../feed/home-feed-item';
 import { HomeFeedActions, HomeFeedHeader } from '../feed/home-feed-actions';
 import { HomeWorkLibraryProvider } from '../feed/home-work-library/view';
-import { HomeOwnerFollows } from '../feed/home-public-owner/follows';
+import { HomeOwnerFollows, HomeOwnerFollowsContext } from '../feed/home-public-owner/follows';
 import type {
   HomeWorkLibraryLease,
   HomeWorkLibraryProjection,
@@ -121,6 +122,7 @@ export function HomeFeed({
   onRestart?: () => void;
 }) {
   const options = { locale: locale as Locale };
+  const renderFollow = useContext(HomeOwnerFollowsContext);
   useLoadingFeedback(busy);
   const [mounted, setMounted] = useState(false);
   const filterId = useId();
@@ -306,31 +308,37 @@ export function HomeFeed({
                   {presentation.context}
                 </HomeFeedHeader>
               ),
-              actions: (
-                <HomeFeedActions
-                  key={item.id}
-                  item={item}
-                  commandRecovery={{
-                    ...recovery.recovery.port(item.id, homeFeedDestination(item, locale) ?? `/${locale}/`),
-                    start(command) {
-                      recovery.recovery
-                        .port(item.id, homeFeedDestination(item, locale) ?? `/${locale}/`)
-                        .start(command);
-                      reactions.retire();
-                    },
-                  }}
-                  reactionPending={recovery.pending(item.id)}
-                  locale={locale}
-                  signedIn={signedIn}
-                  origin={reactions.origin}
-                  onRetry={onRetry}
-                  busy={busy}
-                  reactionsAsOf={page?.reactionsAsOf}
-                  hasReactionFreshness={page !== undefined && Object.hasOwn(page, 'reactionsAsOf')}
-                >
-                  {presentation.actions}
-                </HomeFeedActions>
-              ),
+              // The primary card link already opens its destination. Only give the row a second action when it can do something else.
+              actions:
+                item.destination.kind === 'realm' || item.destination.kind === 'collection' ? (
+                  signedIn && presentation.href ? (
+                    renderFollow?.(item)
+                  ) : null
+                ) : item.destination.kind === 'account' ? null : (
+                  <HomeFeedActions
+                    key={item.id}
+                    item={item}
+                    commandRecovery={{
+                      ...recovery.recovery.port(item.id, homeFeedDestination(item, locale) ?? `/${locale}/`),
+                      start(command) {
+                        recovery.recovery
+                          .port(item.id, homeFeedDestination(item, locale) ?? `/${locale}/`)
+                          .start(command);
+                        reactions.retire();
+                      },
+                    }}
+                    reactionPending={recovery.pending(item.id)}
+                    locale={locale}
+                    signedIn={signedIn}
+                    origin={reactions.origin}
+                    onRetry={onRetry}
+                    busy={busy}
+                    reactionsAsOf={page?.reactionsAsOf}
+                    hasReactionFreshness={page !== undefined && Object.hasOwn(page, 'reactionsAsOf')}
+                  >
+                    {presentation.actions}
+                  </HomeFeedActions>
+                ),
             };
           }}
           onRetry={onRetry}
