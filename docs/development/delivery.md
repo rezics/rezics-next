@@ -13,6 +13,29 @@ writers from current source and check evidence. Use private consultation to supp
 Before releasing a worker with unfinished work, [hand off the next step](ownership.md#continuation-after-a-checkpoint).
 Close the lane on verified acceptance or a maintainer scope change.
 
+## Worker questions
+
+The top-level manager owns communication with the maintainer. Apply this rule to native chats, subagents,
+research, review and verification, including follow-ups and handoffs. Visibility gives the maintainer a way
+to follow work. Route decisions back through the manager who dispatched each worker.
+
+Include this paragraph in every worker brief. Fill in both fields with the actual local contact and fallback.
+
+> You are a delegated worker. Send questions, approval requests and blockers to **{dispatching manager}**.
+> Do not ask the user directly in chat, in a final reply or with a user-input, notification or takeover tool.
+> Decide routine details within scope. If the manager is unreachable, record the open decision in
+> **{return path}** and continue independent work. Wait for required approval before the affected action.
+
+For a native chat, provide the manager's host and thread for `send_message_to_thread`. For a subagent,
+use the parent channel. A worker result, manager inbox or agreed private handoff file can serve as the
+return path. Keep live identifiers out of tracked files. Include the task, impact, evidence and a recommended
+decision. A worker may coordinate technical facts with peers. Forward decisions that exceed its authority.
+
+The manager checks both channels, resolves routine questions, groups duplicates and sends the answer to all
+affected workers. A delegated manager escalates to its own parent. Only the top-level manager asks for a
+decision or approval that still requires the maintainer. Passing a request up the chain grants no permission.
+If the maintainer contacts a worker directly, answer that request and return subsequent decisions to the manager.
+
 ## Release progress
 
 When asked for release status, report outstanding backend and frontend outcomes with their owners and smallest
