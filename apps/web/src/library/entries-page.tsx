@@ -12,6 +12,7 @@ import type { LibraryRestoreReceipt, LibraryRestoreResult, PersonalLibraryView }
 import { Exposure } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
+import { LibrarySignInLink } from './page-status';
 import {
   explicitShelfDisplay,
   shelfHref,
@@ -252,7 +253,8 @@ export function PersonalLibraryPage({
   if (!page.signedIn)
     return (
       <div className="container mx-auto max-w-7xl px-4 py-8">
-        <p>{m.library_sign_in()}</p>
+        <PageHeading>{m.library_heading()}</PageHeading>
+        <LibrarySignInLink pathname={`/${locale}/library`} />
       </div>
     );
   const sort = page.sort ?? shelfSort(page);
@@ -677,7 +679,8 @@ export function LabelShelfPage({
   if (page.state === 'signed-out')
     return (
       <div className="max-w-6xl space-y-6 text-foreground">
-        <PageHeading>{m.account_sign_in()}</PageHeading>
+        <PageHeading>{m.library_heading()}</PageHeading>
+        <LibrarySignInLink pathname={`/${locale}/library`} />
       </div>
     );
   const { label: _label, cursor: _cursor, ...libraryView } = view(page.label.id);

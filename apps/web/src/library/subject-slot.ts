@@ -32,9 +32,6 @@ export type SubjectSlotEntry = {
   incarnationId?: string | null | undefined;
 };
 
-export function subjectSlotStateLabel(_state: LibraryEntryStateRead): string {
-  return m.library_other();
-}
 export type SubjectSlotCollection = ChooserCollectionRow;
 export type SubjectPublicCollection = PublicCollectionRow;
 export type { ExactPublicCount };

@@ -189,7 +189,9 @@ An empty first page puts the single admitted New collection action beside its gu
 or sparse continuation keeps creation and layout in the header. Search remains in the shell. Library list
 and preview requests use the FULL view, distinct from the Settings privacy inventory on the same endpoint.
 Each Collection row has one primary link named for its title. A chevron marks the destination. Sign-in rows
-also name the required action and carry the return address. Pin, copy and rule actions stay independent.
+also name the required action and carry the return address without showing member previews. A loaded empty
+preview identifies the empty Collection once in the count slot. An unknown total stays absent and an
+unavailable preview retains its own state. Pin, copy and rule actions stay independent.
 [Saved queries](saved-query-directory.md) share the same window and pager as the ordinary directory rows.
 The active personal link retains its own view and page position. Other destinations start at their own address.
 Changing width or dismissing a menu makes no read or write and leaves the page's viewer, window and selection
@@ -287,6 +289,13 @@ unavailable reader and recovery without score preparation or vote reads; chronol
 - Growth check: existing Collection privacy and Shelf type-defaults suites. Native examined-row evidence stays with Library Collection directory and type-index growth; Settings reports request and retained-coordinate bounds only.
 
 # Copy reading context
+
+## Comparing copies
+
+The edition title links to the Subject. Compare values across the selected holdings in page order. Skip an
+optional field when all selected copies lack it. When only some lack a value, keep the field for each holding
+and mark missing values explicitly. A recorded unknown, a clear and an unavailable condition stay distinct.
+The comparison keeps exact identifiers and revision numbers in a disclosure.
 
 ## Copy editor
 

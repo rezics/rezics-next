@@ -234,8 +234,7 @@ test('directory counts only its received page and keeps member links private and
   );
   const html = markup(page);
   expect(html).toContain(m.library_labels_directory_count({ count: 2 }));
-  expect(html).toContain(m.library_labels_directory_description());
-  expect(html).toContain(m.library_labels_view_members());
+  expect(html).toContain(m.library_labels_private());
   expect(html).toContain('href="/en/library?label=first"');
   expect(html).toContain('href="/en/library?label=second"');
   expect(html).not.toContain('memberCount');

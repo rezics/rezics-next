@@ -329,7 +329,8 @@ describe('Received-page exact-copy comparison', () => {
       expect(cards[2]!.querySelector('a')).toBeNull();
       expect(region.textContent).not.toContain(outside.note);
       expect(region.textContent).toContain(m.library_copy_compare_different());
-      expect(region.textContent).toContain(m.library_copy_compare_same());
+      expect(cards[1]!.querySelector('h3 a')?.getAttribute('href')).toContain(second.subject!.id);
+      expect(cards[1]!.textContent).not.toContain(m.library_copy_condition_packaging());
       const secondUI = within(cards[1]!);
       await h.click(secondUI.getByRole('button', { name: m.library_copy_note_reader_expand_note() }));
       expect(

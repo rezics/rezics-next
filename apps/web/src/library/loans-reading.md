@@ -11,6 +11,8 @@ the exact holding starts the same bounded lookup as the editor. A continuation o
 on an eligible holding can offer creation. A result for a different viewer or holding supplies neither facts
 nor actions. Both places share `CopyLoanPanel`, `LoanControls` and `LoanCommandIntent`.
 
+The exact holding and editor supply the title and saved status. Loan review keeps the label download next
+to the loan controls. Missing holdings and identical titles keep their exact references in the Loans list.
 Opening review moves focus to its heading. Close returns to the launch button and retains the mounted review.
 While that review exists the editor starts no second lookup. A pending or uncertain command prevents editing
 the holding until it settles. Replacing the holding revision or losing the visit retires that review.

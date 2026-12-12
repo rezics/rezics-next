@@ -20,24 +20,23 @@ export function CopyLabel({
   copyId,
   title,
   canDownload,
+  showId = true,
   disabled = false,
 }: {
   copyId: string;
-  title?: { text: string; lang?: string | undefined } | undefined;
+  title?: string | undefined;
   canDownload?: () => boolean;
   disabled?: boolean;
+  showId?: boolean;
 }) {
   const idLabel = m.library_loans_copy_id();
   return (
     <div className="grid min-w-0 justify-items-start gap-2 text-sm [overflow-wrap:anywhere]" data-slot="copy-label">
-      {title?.text ? (
-        <bdi lang={title.lang} className="font-medium">
-          {title.text}
-        </bdi>
+      {showId ? (
+        <p className="text-muted-foreground">
+          {idLabel}: <bdi className="font-mono">{copyId}</bdi>
+        </p>
       ) : null}
-      <p className="text-muted-foreground">
-        {idLabel}: <bdi className="font-mono">{copyId}</bdi>
-      </p>
       {canDownload ? (
         <Button
           type="button"
@@ -46,7 +45,7 @@ export function CopyLabel({
           className="h-auto min-h-7 max-w-full whitespace-normal"
           disabled={disabled}
           onClick={() => {
-            if (!disabled && canDownload()) downloadCopyLabel(copyId, `${idLabel}: ${copyId}`, title?.text);
+            if (!disabled && canDownload()) downloadCopyLabel(copyId, `${idLabel}: ${copyId}`, title);
           }}
         >
           {m.library_copy_label_download()}

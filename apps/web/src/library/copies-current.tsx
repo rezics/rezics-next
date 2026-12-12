@@ -1,4 +1,4 @@
-import { LibraryPageStatus } from './page-status';
+import { LibraryPageStatus, LibrarySignInLink } from './page-status';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -90,13 +90,11 @@ export function CopiesCurrent({
   if (!subject || (!allowed && shown.current !== origin.id))
     return (
       <LibraryPageStatus locale={locale} title={m.library_copy_heading()}>
-        <p role="status">
-          {session.state === 'signed-out'
-            ? m.library_sign_in()
-            : !allowed
-              ? m.library_sort_denied()
-              : m.library_sort_preparing()}
-        </p>
+        {session.state === 'signed-out' ? (
+          <LibrarySignInLink pathname={`/${locale}/library/copies`} />
+        ) : (
+          <p role="status">{allowed ? m.library_sort_preparing() : m.library_copy_inventory_forbidden()}</p>
+        )}
       </LibraryPageStatus>
     );
   if (address.issue)

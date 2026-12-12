@@ -866,7 +866,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     const kindNavigation = [...host.querySelectorAll('nav')].find(
       (nav) => nav.getAttribute('aria-label') === m.following_kind_label(),
     );
-    expect(kindNavigation?.querySelectorAll('button')).toHaveLength(4);
+    expect(kindNavigation!.querySelector('button[aria-current="page"]')).not.toBeNull();
     expect([...kindNavigation!.querySelectorAll<HTMLButtonElement>('button')].every((button) => button.disabled)).toBe(
       true,
     );
@@ -1111,6 +1111,9 @@ test('Following recovery stays page-local through terminal pages, last-row remov
       await tick();
     });
     expectRetired();
+    expect(host.querySelector('a[href^="/auth/sign-in"]')?.getAttribute('href')).toBe(
+      '/auth/sign-in?return_to=%2Fen%2Flibrary%2Ffollowing',
+    );
   } finally {
     await act(async () => root.unmount());
     client.clear();

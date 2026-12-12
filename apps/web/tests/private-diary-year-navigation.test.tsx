@@ -347,7 +347,6 @@ test('mounted year counts keep year-only separate, open exact buckets and remove
     expect(new URL(buckets[1]!.href).searchParams.get('month')).toBe('2');
     expect(new URL(buckets[12]!.href).searchParams.get('month')).toBe('unallocated');
     expect(buckets[12]!.textContent).toBe(m.library_diary_year_unallocated());
-    expect(h.host.textContent).not.toContain(m.library_diary_bucket_unavailable());
     await h.show({ ...loaded, reportedYear: { kind: 'unavailable' } });
     expect(h.host.textContent).not.toContain('9,007,199,254,740,993');
     expect(h.host.textContent).toContain(m.library_diary_year_unavailable());

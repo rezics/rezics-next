@@ -39,7 +39,9 @@ export function CopyReadingContextView({
 
   return (
     <div data-slot="copy-reading-context" className="mt-2 space-y-1 text-sm">
-      <p className="text-muted-foreground">{stateLabel(context)}</p>
+      {context?.state !== 'available' || (!work.length && !facts.length) ? (
+        <p className="text-muted-foreground">{stateLabel(context)}</p>
+      ) : null}
       {work.length || facts.length ? (
         <dl className="space-y-1">
           {work.length ? (

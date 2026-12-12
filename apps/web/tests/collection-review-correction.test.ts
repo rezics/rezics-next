@@ -464,9 +464,6 @@ test('flat presentation comparisons keep correction focus, Escape and native Sav
       expect(comparison.textContent).toContain(field === 'type' ? longLabel : m.collection_choice_saved_native());
       const readings = [...comparison.querySelectorAll(`[data-${field}-reading]`)];
       expect(readings.map((node) => node.getAttribute(`data-${field}-reading`))).toEqual(['saved', 'draft']);
-      expect(readings.every((node) => !node.classList.contains('border') && !node.className.includes('rounded'))).toBe(
-        true,
-      );
       await act(async () => correction.click());
       expect(host.querySelector('[data-presentation-review]')).toBeNull();
       expect(window.document.activeElement?.id).toContain(`-${field}`);

@@ -136,24 +136,19 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('main');
-    await canvas.findByText(m.library_progress_empty());
-    expect(canvas.queryByRole('link', { name: m.library_collections_first_page() })).not.toBeInTheDocument();
+    await canvas.findByText(m.library_progress_discovery_empty_filtered());
+    await expect(canvas.getByRole('link', { name: m.library_progress_discovery_reset() })).toBeVisible();
   },
 };
 
-// Authored recovery/disclosure stories are UNRUN; controller owns browser verification.
-export const LaterPageEmpty: Story = {
-  name: 'Empty later page with first page recovery',
-  render: () => ProgressStory('none', '/library/progress?cursor=earlier%2Fopaque%2B%3D%3D'),
+export const EmptyStateFilter: Story = {
+  name: 'Empty status filter with return to all sessions',
+  render: () => ProgressStory('owner-discovery', '/library/progress?state=completed'),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText(m.library_progress_page_empty());
-    const first = await canvas.findByRole('link', { name: m.library_collections_first_page() });
-    const target = new URL(first.getAttribute('href')!, window.location.origin);
-    expect(target.pathname).toBe(`/${getLocale()}/library/progress`);
-    expect(target.searchParams.has('cursor')).toBe(false);
-    expect(target.searchParams.get('subjectId')).toBe('');
-    expect(canvas.queryByText(m.library_progress_empty())).not.toBeInTheDocument();
+    await canvas.findByText(m.library_progress_discovery_empty_filtered());
+    await userEvent.click(canvas.getByRole('link', { name: m.library_progress_discovery_reset() }));
+    await expect(await canvas.findByRole('link', { name: 'Kokoro' })).toBeVisible();
   },
 };
 
@@ -163,13 +158,9 @@ export const FilteredLaterPageEmpty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(m.library_progress_page_empty());
-    const first = await canvas.findByRole('link', { name: m.library_collections_first_page() });
-    const target = new URL(first.getAttribute('href')!, window.location.origin);
-    const original = new URL(pagePaths['library-progress'], window.location.origin);
-    expect(target.pathname).toBe(`/${getLocale()}/library/progress`);
-    expect(target.searchParams.get('subjectId')).toBe(original.searchParams.get('subjectId'));
-    expect(target.searchParams.has('cursor')).toBe(false);
-    expect(canvas.queryByText(m.library_progress_empty())).not.toBeInTheDocument();
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_collections_first_page() }));
+    await canvas.findByText(m.library_progress_discovery_empty_filtered());
+    await expect(canvas.getByRole('link', { name: m.library_progress_discovery_reset() })).toBeVisible();
   },
 };
 
@@ -296,7 +287,7 @@ export const UnknownUnitConstructedIdentityIndex: Story = {
 };
 
 export const LongContent: Story = {
-  render: () => ProgressStory('long', '/library/progress'),
+  render: () => ProgressStory('long'),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText('Progress story 1');
@@ -307,16 +298,14 @@ export const LongContent: Story = {
 export const Unavailable: Story = {
   render: () => ProgressStory('unavailable'),
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByRole('main');
-    expect(within(canvasElement).queryByText(m.library_progress_empty())).not.toBeInTheDocument();
+    await within(canvasElement).findByRole('heading', { level: 1, name: m.error_heading() });
   },
 };
 
 export const Error: Story = {
   render: () => ProgressStory('error'),
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByRole('main');
-    expect(within(canvasElement).queryByText(m.library_progress_empty())).not.toBeInTheDocument();
+    await within(canvasElement).findByRole('heading', { level: 1, name: m.error_heading() });
   },
 };
 
