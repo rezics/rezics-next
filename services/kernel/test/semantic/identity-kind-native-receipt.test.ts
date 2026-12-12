@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { resumeIdentityEpochJob } from '../../src/semantic/identity-epoch-coordinator.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import { runOperationalTransaction, type OperationalTransaction } from '../../src/command/operational.ts';
@@ -36,7 +37,7 @@ import {
 } from '../../src/semantic/identity-source-consumer-maintenance.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
 import { digest, epochFixture, release, type EpochFixture } from './support/identity-epoch.ts';
-import { libraryCutoverInput, nativeCutoverCoordinator } from './support/identity-epoch-cutover.ts';
+import { libraryCutoverInput } from './support/identity-epoch-cutover.ts';
 
 let f: EpochFixture;
 let workClient: WorkClient;
@@ -169,9 +170,7 @@ async function committedScope(repaired: boolean) {
       )
     ).rows[0];
     if (!retained) throw new Error('Native repair receiving attempt absent');
-    await (
-      await nativeCutoverCoordinator()
-    )(f.pool, job);
+    await resumeIdentityEpochJob(f.pool, job);
     const repairedObservation = await withIdentitySourceConsumerMaintenance(
       { pool: f.pool, env: {} },
       { deadline: Date.now() + 60000 },

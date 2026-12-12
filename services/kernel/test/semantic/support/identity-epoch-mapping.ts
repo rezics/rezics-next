@@ -1,5 +1,6 @@
 import { expect } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { stepIdentityEpochMapping } from '../../../src/semantic/identity-epoch-mapping.ts';
 import type { Pool } from 'pg';
 import { loadAccountIdentitySource } from '../../../src/access/agent-verification-identity.ts';
 import { runCommand } from '../../../src/command/command.ts';
@@ -17,7 +18,7 @@ import type {
 } from '../../../src/semantic/identity-epoch-contract.ts';
 import { routeOf } from '../../../src/route/route.ts';
 import { IDENTITY_EPOCH_PROGRESS } from '../../../src/semantic/events.ts';
-import { digest, epochFixture, home, identityEpochDatabase, nativeMappingStep, release } from './identity-epoch.ts';
+import { digest, epochFixture, home, identityEpochDatabase, release } from './identity-epoch.ts';
 import { approvedVerification } from './identity-epoch-cutover.ts';
 import { appendEdge, type Deployment } from './identity-terminal-closure.ts';
 
@@ -130,10 +131,9 @@ export async function createIdentityMappingFixture(options: { poolMax: number; p
       },
 
       async drainMapping(job: IdentityJobRef, bound: number) {
-        const step = await nativeMappingStep();
         const progress: IdentityStepProgress[] = [];
         for (let attempt = 0; attempt < bound; attempt++) {
-          const result = await step(f.pool, job);
+          const result = await stepIdentityEpochMapping(f.pool, job);
           progress.push(result);
           if (result.state === 'complete') return progress;
           if (attempt > 0) expect(result.frontier).not.toEqual(progress[attempt - 1]!.frontier);

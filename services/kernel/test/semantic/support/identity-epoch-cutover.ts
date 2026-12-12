@@ -475,13 +475,6 @@ export async function libraryCutoverInput(f: EpochFixture, originals: readonly s
   return { collection, members, account: accounts.owner };
 }
 
-/** The already specified coordinator export, not a new participant callback or test scheduler. */
-export async function nativeCutoverCoordinator() {
-  const path = new URL('../../../src/semantic/identity-epoch-coordinator.ts', import.meta.url);
-  const module = await import(path.href);
-  return module.resumeIdentityEpochJob as import('../../../src/semantic/identity-epoch-contract.ts').ResumeIdentityEpochJob;
-}
-
 /** Pause the actual owner's SQL before dispatch. Only scheduling changes: no rows/receipts/results replaced.
  * If work ends before the requested native statement, fail at that actual boundary and never await a fake gate.
  */

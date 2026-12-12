@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { resumeIdentityEpochJob } from '../../src/semantic/identity-epoch-coordinator.ts';
 import {
   createNativeLibrarySourceCustody,
   type NativeSourceIdentity,
@@ -18,7 +19,7 @@ import { cancelIdentityScopePrearm, receiveIdentityScopePrearm } from '../../src
 import { createIdentityScopedObservations } from '../../src/semantic/identity-scoped-observations.ts';
 import type { IdentityScopeKey, IdentityScopeObservation } from '../../src/semantic/identity-scope-types.ts';
 import { digest, release, epochFixture, type EpochFixture } from './support/identity-epoch.ts';
-import { libraryCutoverInput, nativeCutoverCoordinator } from './support/identity-epoch-cutover.ts';
+import { libraryCutoverInput } from './support/identity-epoch-cutover.ts';
 
 let f: EpochFixture;
 beforeAll(async () => {
@@ -179,8 +180,7 @@ test('an unchanged finite complete Source remains current during real disjoint i
     const job = await prepare(left, right);
     await pending(job);
     expect((await current(s)).status).toBe('current');
-    const coordinator = await nativeCutoverCoordinator();
-    await coordinator(f.pool, job);
+    await resumeIdentityEpochJob(f.pool, job);
     expect((await identityEpochStore().readJob(f.pool, job))?.state).toBe('published');
     expect((await current(s)).status).toBe('current');
   }
@@ -316,10 +316,9 @@ test('clean-to-clean scope completion invalidates an old basis when a lower allo
   expect(lower.epoch).toBeLessThan(higher.epoch);
   await pending(higher);
   await pending(lower);
-  const coordinator = await nativeCutoverCoordinator();
-  await coordinator(f.pool, higher);
+  await resumeIdentityEpochJob(f.pool, higher);
   expect((await current(s)).status).not.toBe('current');
-  await coordinator(f.pool, lower);
+  await resumeIdentityEpochJob(f.pool, lower);
   let next: IdentityScopeObservation | null = null;
   for (let step = 0; step < 100; step++) {
     const result = await s.observations.repair({ key: s.key, limit: 1, deadline: Date.now() + 5000 });
