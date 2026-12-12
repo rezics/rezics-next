@@ -76,6 +76,10 @@ self-review were refused. An independent authorized reviewer reversed the decisi
 became readable again and the resolved appeal left the active queue. The reporter's final receipt matched
 the original report and kept the private decision and appeal statements hidden.
 
+That case restored a published Post. Subsequent changes in `8455a66801ef3` and `885a9cd011ffe` preserve the
+prior visibility and independent holds for a whole Post or Thread. Their draft, protected and overlapping
+decision paths have source review only.
+
 ### CI-READ-01 · Exact quotation return · verified
 
 Phone touch and desktop keyboard passed the second of two identical phrases across chapters on published
@@ -184,9 +188,19 @@ fixture gate, language selection, Collection accounting and a short review batch
 includes the repairs, exact serial starts, a positive Edition case and sparse review preparation.
 The [Web cases](../../apps/web/tests/zone-book-page.test.tsx) now cover chart evidence, individual
 filter removal and persisted return. `66b5e74a987e6` drops an expired opening cursor from new return
-links. These latest changes are untested. A source review of the combined client and OpenAPI in
-`349aee5ff3812` found selection and classification fields. A complete mounted visitor journey,
-withdrawal and return remain unverified.
+links. The combined client and OpenAPI in `349aee5ff3812` include selection and classification fields.
+
+On `9907c8ea50720`, the [configured Books case](../../apps/web/tests/native/books-zone-catalogue.host.test.ts)
+passed in 60.655 seconds. The owner saved a private Zone. Anonymous access returned 404 and the owner
+without source admission received 403. Once the two Books reached the current type publication, the admitted owner opened Works. At 390 × 844, a shared keyword
+returned both Books and adding the genre narrowed the list to one. The page matched both native selections.
+An out-of-scope Subject was refused. The selected Book opened in a second tab with its canonical Subject
+address. The owner returned to the filtered list with focus on the same Book, reloaded and cleared the
+filters to recover both rows.
+
+The result covers this owner and configuration. An independent visitor, withdrawal between reads and a sparse
+continuation still need their own observations. The subsequent shared filter observation and spillover
+handling in `f39978693156b` have source review only.
 
 ### CI-GROWTH-01 · Open Check-in for the current Space · verified
 
@@ -418,19 +432,23 @@ focus. The ordinary native Library case B `mx6yf0ho-2f151697` passed 87 assertio
 its new position after reorder, private and unlisted refusal, and the surviving occurrence after withdrawal.
 The native witness is on `dev` at `98b0250a98bd` and its worktree is retired.
 
-### CI-QA-01 · Operable question and answer previews · P1
+### CI-QA-01 · Operable question and answer previews · verified
 
-Board and Thread published the routed Storybook, exact answer return to the selected Board window, and
-announcement after confirmed selection in `4dbf1220c59b`. All eight locales have the completion messages in
-`8865a85f6064`. The [Questions journey](../../apps/web/tests/native/first-public-community.host.test.ts)
-now preserves focus on the originating row and checks the selected revision. The mounted suite passed
-11 cases with 96 assertions. `53b787dcab5dc` accepts the Realm directory's current address field.
+The [Questions journey](../../apps/web/tests/native/first-public-community.host.test.ts) follows a question from
+a Realm through Subject Questions, two distinct replies, selection, an edit and the reader's return. Eight locales
+have completion messages. The membership step now opens the Joined menu or sheet to find Leave. Dismissing
+the menu keeps membership intact.
 
-On `b945ac8f5e80a` the desktop browser reached the Realm and the native read confirmed membership.
-The run stopped during the combined reload and joined-state check. Source review found the compact
-header places Leave inside Joined. `e8ce2fd677664` separates the stages, opens the menu or sheet
-and uses the same actions to restore nonmember standing before the independent phone visit.
-The correction is untested. The second case did not reach its assertions in that run.
+On `00b71fa133a4d` the managed case passed both desktop keyboard and independent 390 × 844 phone touch
+in 207.931 seconds. Two readers joined for each walk. The responder sent two replies to the exact opening.
+Each selection returned 204, announced confirmation in the existing status and linked the chosen revision.
+Closing the phone action sheet kept the current edit active. Each edit and its readback returned 200.
+The Inbox opened the edited Post while the accepted answer still opened the distinct original revision.
+
+Both walks returned to the same question in the original Subject window. The question link stays mounted
+when the reader's controls arrive. Its title and focus outline were visible on both devices. Desktop
+Shift+Tab left the link and Tab returned to it. The two completed walks matched the returned journal and
+the managed run settled successfully.
 
 ### CI-QA-02 · Recover an unavailable accepted answer · verified
 
@@ -652,7 +670,7 @@ live deployment remains necessary for public qualification.
 ### CI-HOME-01 · Restore an older Following window on a cold return · verified
 
 The [native journey](../../apps/web/tests/native/realm-following-feed.host.test.ts) passed on
-`1502678032df0` in managed run A `mxka8qk1-9b970de0`. It visited the exact older item link as a
+`1502678032df0`. It visited the exact older item link as a
 document navigation, then used browser Back. A new document, HTTP 200 and `back_forward` confirmed
 the cold return. Home kept the history key and descriptor without exposing private rows or requesting
 Following while the session was unresolved. The original reader recovered the same cursor and item.

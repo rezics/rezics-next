@@ -328,7 +328,7 @@ test('independent Terms forms retain stable associations, multilingual drafts an
     expect(pendingButton(control(english, choice))?.textContent).toContain(m.catalogue_create_label());
     expect(pendingButton(control(italian, choice))?.textContent).toContain(m.catalogue_create_aliases());
     expect([...italian.querySelectorAll('dd')].map((item) => item.textContent)).toEqual([
-      m.catalogue_terms_absent(),
+      m.gaplabels_term_unseen(),
       'Titolo provvisorio\nPrima edizione',
       'Primo\nSecondo',
     ]);

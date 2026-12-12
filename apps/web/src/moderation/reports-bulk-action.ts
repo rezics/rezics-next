@@ -61,10 +61,20 @@ export function createReportsBulkAction(reports: readonly Report[], originalIsCu
     return result?.ok === true;
   }
   async function refresh(read?: () => Promise<void>) {
-    if (!current() || busy || snapshot.refreshing || !read) return;
+    if (
+      !current() ||
+      busy ||
+      snapshot.refreshing ||
+      !read ||
+      snapshot.phase !== 'complete' ||
+      snapshot.items.some((item) => item.state === 'pending' || item.state === 'uncertain')
+    )
+      return;
     active = false;
     operation++;
-    update({ hideCards: true, retired: true, refreshing: true, stale: false });
+    // The queue checks for outstanding selections synchronously before rereading.
+    // Release this finished selection, retaining every outcome if that read fails.
+    update({ selected: [], hideCards: true, retired: true, refreshing: true, stale: false });
     try {
       await read();
     } catch {

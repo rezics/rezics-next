@@ -38,6 +38,13 @@ import { readBoardQuestionStatus, type BoardQuestionStatus } from './board-quest
 import { selectBoardPublicReplies, type PublicReplyObservation } from './board-public-replies.ts';
 import type { ContentRuntime } from './runtime.ts';
 
+// Keep an invalid position distinct from other content input errors at the HTTP boundary.
+export class InvalidPublicationCursorError extends TypeError {
+  constructor() {
+    super('Invalid content cursor');
+  }
+}
+
 export type ContentBoardDependencies = ContentReadDependencies &
   Pick<ContentRuntime, 'acceptedAnswerPlaceId'> & {
     /** Trusted service configuration, independent of authentication's wall clock. */
@@ -347,8 +354,8 @@ async function listBoardThreadsFromSource(
   const selected = candidateSnapshot.candidate;
   const binding = selected.binding;
   if (selected.pinRevision === null) throw new ContentNotFoundError();
-  if (selected.invalidCursor) throw new TypeError('Invalid content cursor');
-  if (selected.epoch !== boardAnchor.epoch) throw new TypeError('Invalid content cursor');
+  if (selected.invalidCursor) throw new InvalidPublicationCursorError();
+  if (selected.epoch !== boardAnchor.epoch) throw new InvalidPublicationCursorError();
   const candidates: readonly ListedBoardCandidate[] = selected.candidates;
   const pinnedIdSet = new Set(selected.pinnedIds);
   const rankFreshness = new Map<string, string>();
@@ -428,7 +435,7 @@ async function listBoardThreadsFromSource(
     currentPositions.push(entryPositions[index]!);
   }
   const pageEntries = current.slice(0, limit);
-  if (finalState.boardAnchor.epoch !== boardAnchor.epoch) throw new TypeError('Invalid content cursor');
+  if (finalState.boardAnchor.epoch !== boardAnchor.epoch) throw new InvalidPublicationCursorError();
 
   const pinnedSelection = await selectBoardThreadCandidates(
     dependencies,
@@ -504,7 +511,7 @@ async function listBoardThreadsFromSource(
   )
     throw new ContentNotFoundError();
   if (finalObservation.candidate !== selected.pinRevision || finalObservation.anchor.anchor.epoch !== selected.epoch)
-    throw new TypeError('Invalid content cursor');
+    throw new InvalidPublicationCursorError();
   anchors.push(finalObservation.anchor.anchor);
 
   const hasVisibleMore = current.length > limit;

@@ -29,6 +29,7 @@ import { CatalogueLists } from '../pages/home-catalogue';
 import type { RoutePageLoad } from '../pages/route';
 import { usePageVisitHost } from '../pages/visit-host-port';
 import { EncyclopediaCitations } from './encyclopedia-citations';
+import { EncyclopediaLabels } from './encyclopedia-labels';
 import { encyclopediaSearchHref, lookupEntries } from './encyclopedia-lookup';
 
 type Locale = (typeof locales)[number];
@@ -191,6 +192,7 @@ function EntryLookup({
         <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.wikidesk_hint({}, options)}</p>
       )}
       {editor && <EncyclopediaCitations id={hit?.id} locale={locale} current={current} {...editor} />}
+      {editor && <EncyclopediaLabels id={hit?.id} locale={locale} current={current} {...editor} />}
     </section>
   );
 }

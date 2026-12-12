@@ -14,8 +14,7 @@ development checks out of the queue. Source delivery and demonstrated behavior a
 | Priority | Outcome | Owner | First decisive observation |
 | --- | --- | --- | --- |
 | P1 | [Profile privacy on Back](profile-return.md) | Profile Web | A restored document drops the withdrawn listing and cursor. |
-| P1 | [Question previews](question-previews.md) | Subject and Thread Web | Keyboard and touch reach the selected answer and return to the original row. |
-| P1 | [Browse and return in Books](books.md) | Zones, Web and source owners | A shared tag opens its scoped works and a genre narrows that same list. |
+| P1 | [Browse and return in Books](books.md) | Zones, Web and source owners | An independent visitor returns to a filtered list after a work is withdrawn. |
 
 ## Conditional work
 
