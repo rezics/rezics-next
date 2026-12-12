@@ -1,3 +1,4 @@
+import { chooseSelect } from './select-interaction';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useState } from 'react';
@@ -53,6 +54,8 @@ async function mount(data: ReturnType<typeof fixture>, context = selectedContext
     navigator: window.navigator,
     location: window.location,
     HTMLElement: window.HTMLElement,
+    DocumentFragment: window.DocumentFragment,
+    Document: window.Document,
     HTMLInputElement: window.HTMLInputElement,
     HTMLFormElement: window.HTMLFormElement,
     Element: window.Element,
@@ -71,8 +74,14 @@ async function mount(data: ReturnType<typeof fixture>, context = selectedContext
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const streamLabels = new Map<string, string>();
   const transport: ReleaseFidelityTransport = {
-    read: data.read,
+    read: async (...address) => {
+      const result = await data.read(...address);
+      if (result.ok)
+        for (const stream of result.streams) streamLabels.set(stream.key, stream.label.text || stream.property);
+      return result;
+    },
     facts: {
       read: async () => ({ ok: false, reason: 'unavailable' }),
       propose: async () => ({ ok: false, reason: 'uncertain' }),
@@ -117,7 +126,7 @@ async function mount(data: ReturnType<typeof fixture>, context = selectedContext
   await act(async () => {
     render();
   });
-  await eventually(() => expect(host.querySelector('[data-slot="release-related"] select')).not.toBeNull());
+  await eventually(() => expect(host.querySelector('[data-slot="release-related"] [role="combobox"]')).not.toBeNull());
   const click = async (element: Element) => {
     await act(async () => {
       element.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
@@ -134,11 +143,10 @@ async function mount(data: ReturnType<typeof fixture>, context = selectedContext
     click,
     button,
     stream: async (key: string) => {
-      await act(async () => {
-        const select = host.querySelector('select')!;
-        select.value = key;
-        select.dispatchEvent(new window.Event('change', { bubbles: true }));
-      });
+      const label = streamLabels.get(key);
+      if (!label) throw new Error(`Missing stream: ${key}`);
+      const trigger = host.querySelector('[data-slot="release-related"] [role="combobox"]')!;
+      if (trigger.textContent !== label) await chooseSelect(trigger as unknown as HTMLElement, label);
     },
     context: async (next: string) => {
       await act(async () => {

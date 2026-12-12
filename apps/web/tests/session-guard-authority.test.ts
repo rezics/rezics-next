@@ -21,6 +21,14 @@ function client() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });
 }
 
+test('studio and Realm insights are private from the first localized page read', () => {
+  for (const path of ['studio', 'realms/one', 'participation/one']) {
+    expect(isSignedInPath(`/insights/${path}`)).toBe(true);
+    expect(isSignedInPath(`/zh-Hant/insights/${path}`)).toBe(true);
+  }
+  expect(isSignedInPath('/fr/realms/by-address/insights')).toBe(false);
+});
+
 test('a successful guard-seeded observation admits the current signed-in page', async () => {
   const queryClient = client();
   try {

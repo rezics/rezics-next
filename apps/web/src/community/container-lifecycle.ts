@@ -168,6 +168,8 @@ export function createContainerLifecycle(
       if (!ownership.owns(ticket)) return { kind: 'unavailable' };
       if (result.kind === 'ready' && (!sameTarget(anchor, result.snapshot.target) || !result.snapshot.head))
         return { kind: 'unavailable' };
+      if (recovery && result.kind === 'ready' && result.snapshot.actions.some((action) => action !== 'restore'))
+        return { kind: 'unavailable' };
       return result;
     } catch {
       if (!ownership.owns(ticket)) return { kind: 'unavailable' };

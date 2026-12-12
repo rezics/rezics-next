@@ -7,10 +7,13 @@ import { DeviceDraftTransportError, fetchStudioDeviceRead } from './device-draft
 import {
   quarantineStudioDeviceDraft,
   subscribeStudioDeviceDraftQuarantine,
+  type DeviceDraftRemove,
+  type DeviceDraftWrite,
   type StudioDeviceDraftVault,
 } from './device-draft-vault';
 
 type AccessStatus = 'ready' | 'unavailable' | 'offline' | 'rechecking';
+type VaultFailure = Exclude<DeviceDraftWrite['state'] | DeviceDraftRemove['state'], 'saved' | 'removed'>;
 type WriteFailure = 'changed' | 'unavailable';
 export type DeviceDraftStatus = AccessStatus | WriteFailure | 'saving';
 
@@ -109,10 +112,10 @@ export class DeviceDraftVisit {
   }
 
   private async drain() {
-    try {
-      while (this.queued && this.isCurrent()) {
-        const action = this.queued;
-        this.queued = null;
+    while (this.queued && this.isCurrent()) {
+      const action = this.queued;
+      this.queued = null;
+      try {
         if (action === 'remove') {
           if (!this.entry) continue;
           const result = await this.vault.remove(this.entry.token, this.request.signal);
@@ -129,19 +132,21 @@ export class DeviceDraftVisit {
           }
           this.entry = { draft: action, token: result.token };
         }
+      } catch {
+        // A rejected vault call must keep the same retry as an unavailable result, unless newer work superseded it.
+        this.fail('unavailable', action);
+        break;
       }
-    } catch {
-      this.writeFailure = 'unavailable';
     }
   }
 
-  private fail(state: string, action: DeviceDraft | 'remove') {
+  private fail(state: VaultFailure, action: DeviceDraft | 'remove') {
     this.queued ??= action;
     this.writeFailure = state === 'changed' ? 'changed' : 'unavailable';
   }
 
   retry = () => {
-    if (this.writeFailure === 'changed') return;
+    if (!this.isCurrent() || this.writeFailure === 'changed') return;
     if (this.writeFailure) {
       this.writeFailure = null;
       void this.flush();
@@ -244,7 +249,7 @@ export class DeviceDraftVisit {
     };
     document.addEventListener('visibilitychange', visible);
     const protectPending = (event: BeforeUnloadEvent) => {
-      if (!this.isCurrent() || (!this.write && !this.queued && !this.writeFailed)) return;
+      if (!this.isCurrent() || (!this.write && !this.queued && !this.writeFailure)) return;
       event.preventDefault();
       event.returnValue = true;
     };

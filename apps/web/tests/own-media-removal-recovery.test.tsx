@@ -158,7 +158,7 @@ test('browsing during removal keeps the original sender and exact uncertain comm
     const original = h.calls[0]!;
     expect(h.location()).toBe('/library/media');
     expect(h.next().getAttribute('aria-disabled')).toBe('true');
-    expect(h.host.textContent).toContain('Page movement is unavailable');
+    expect(h.host.textContent).toContain('You cannot change pages');
     await h.select(1);
     await h.click(h.button('Remove this media'));
     expect(h.calls).toHaveLength(1);
@@ -174,7 +174,7 @@ test('browsing during removal keeps the original sender and exact uncertain comm
       throw new Error('replacement sender must not run');
     };
     await h.render();
-    const retry = h.button('Retry original removal');
+    const retry = h.button('Retry the same removal');
     await act(async () => {
       retry.click();
       retry.click();
@@ -207,12 +207,38 @@ test('missing rows, withdrawn advice and retired authority withhold the retained
       if (withdrawal === 'viewer') h.props.subject = 'replacement';
       if (withdrawal === 'read') h.props.viewKey = 'replacement-read';
       await h.render();
-      expect(h.button('Retry original removal').disabled).toBe(true);
-      await h.click(h.button('Retry original removal'));
+      expect(h.button('Retry the same removal').disabled).toBe(true);
+      await h.click(h.button('Retry the same removal'));
       expect(h.calls).toHaveLength(1);
       expect(h.host.textContent).toContain('Recovery is withheld');
     } finally {
       await h.close();
     }
+  }
+});
+
+test('inspection identifies the file and Cancel returns focus without sending a removal', async () => {
+  const h = await mount();
+  try {
+    h.props.page.entries[0]!.purpose = 'knowledge-image';
+    h.props.page.entries[0]!.declaredMediaType = 'image/vnd.example.long-type';
+    await h.render();
+    const trigger = h.host.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    expect(trigger.textContent).toContain('Knowledge document image');
+    expect(h.host.querySelector('a[href="/media/A/original"]')).toBeNull();
+    await h.select(0);
+    const panel = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+    expect(panel.textContent).toContain('image/vnd.example.long-type');
+    expect(panel.querySelector('a[href="/media/A/original"]')).not.toBeNull();
+    await h.click(h.button('Remove this media'));
+    expect(document.activeElement).toBe(h.button('Cancel'));
+    await h.click(h.button('Cancel'));
+    expect(document.activeElement).toBe(h.button('Remove this media'));
+    await h.select(1);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(panel.isConnected).toBe(false);
+    expect(h.calls).toHaveLength(0);
+  } finally {
+    await h.close();
   }
 });

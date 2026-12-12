@@ -26,6 +26,17 @@ const expired = { status: 400, code: 'invalid_cursor' };
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
+    path: `/v1/realms/${interfaceRealmId}/polls`,
+    story: ({ request }) => {
+      if (!request.headers.has('authorization') || !fakeAdmitted.includes('community_poll_directory'))
+        return { status: 403 };
+      const status = new URL(request.url).searchParams.get('status');
+      if (status !== 'open' && status !== 'closed') return { status: 400 };
+      return { status: 200, items: [], next: null };
+    },
+  },
+  {
+    method: 'GET',
     path: `/v1/publication-places/${interfaceRealmId}/threads`,
     story: ({ request }) => {
       const params = new URL(request.url).searchParams;

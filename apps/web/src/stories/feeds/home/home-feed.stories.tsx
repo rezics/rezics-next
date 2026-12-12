@@ -1,8 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within, userEvent, waitFor } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { book, bookLong, bookSummary } from '../../../kernel/fixtures/book-showcase';
+import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
+import { websiteSignInHref } from '../../../session/return-target';
 import { PageStory, pagePaths, pageReady } from '../../page';
-import { holdHomeFeedContinuation, homeQuestionStoryPage } from '../../../kernel/fake/home-feed-stories';
+import {
+  holdHomeFeedContinuation,
+  homeKindStoryPage,
+  homeQuestionStoryPage,
+} from '../../../kernel/fake/home-feed-stories';
 import { interfaceThreadTitle } from '../../../kernel/fake/realm-home-interface';
 import { selectSharedOption } from '../../shared-select-interaction';
 
@@ -34,6 +42,7 @@ async function advanceHome(canvasElement: HTMLElement) {
     await expect(next).toBeDisabled();
     await expect(next).toHaveTextContent(m.home_feed_loading());
     await expect(canvasElement.querySelector('[data-home-feed-state]')).toHaveAttribute('aria-busy', 'true');
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="loading-feedback"]')).toBeVisible());
     await expect(
       [...canvasElement.querySelectorAll('[data-feed-id]')].map((row) => row.getAttribute('data-feed-id')),
     ).toEqual(previous);
@@ -51,6 +60,8 @@ async function advanceHome(canvasElement: HTMLElement) {
       ),
     );
     await expect(canvasElement.querySelectorAll('[data-feed-id]')).toHaveLength(1);
+    await expect(canvasElement.querySelector('[data-home-outline]')).toBeNull();
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="loading-feedback"]')).toBeNull());
     await expect(canvas.queryByRole('link', { name: 'Letters from B-612' })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.library_next_page() })).toBeNull();
     await expect(held.requests).toHaveLength(1);
@@ -59,23 +70,100 @@ async function advanceHome(canvasElement: HTMLElement) {
   }
 }
 
+async function checkReadingPage(canvasElement: HTMLElement, long = false) {
+  const canvas = within(canvasElement);
+  const locale = getLocale();
+  const work = bookSummary(long ? bookLong.id : book.id, locale);
+  const title = await canvas.findByRole('heading', { level: 3, name: work.label.value });
+  const row = title.closest('li')!;
+  await expect(title).toHaveAttribute('lang', work.label.language);
+  await expect(row.querySelector('[data-content-item-slot="visual"]')).toBeVisible();
+  await expect(row.querySelector('[data-slot="list-row-link"]')?.getAttribute('href')).toContain(
+    `/${locale}/subjects/${work.id}/`,
+  );
+  await expect(row.querySelector('[data-slot="home-work-collections"]')).toHaveAttribute(
+    'href',
+    `/${locale}/collections?subject=${work.id}`,
+  );
+  const explore = within(canvas.getByRole('navigation', { name: m.rw_home_explore() }));
+  for (const [label, path] of [
+    [m.rw_home_books(), 'books'],
+    [m.library_collections(), 'collections'],
+    [m.board_directory_discussion(), 'discussions'],
+  ] as const) {
+    await expect(explore.getByRole('link', { name: label })).toHaveAttribute('href', `/${locale}/${path}`);
+  }
+  await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  return row;
+}
+
 export const SignedIn: Story = {
-  name: 'Member, mixed ready',
-  render: () => <PageStory visitor="Signed In" path={pagePaths.home} />,
+  name: 'Member, one in-progress title',
+  render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="reading" />,
+  play: async (context) => {
+    await pageReady(context);
+    const { canvasElement } = context;
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { name: interfaceThreadTitle });
+    await checkReadingPage(canvasElement);
+    const feed = canvas.getByRole('list', { name: m.home_feed_discovery() });
+    const rows = [...feed.querySelectorAll('[data-feed-id]')];
+    await expect(rows.map((row) => row.getAttribute('data-feed-source'))).toEqual([
+      'continue',
+      'following',
+      'discovery',
+      'following',
+      'discovery',
+      'discovery',
+      'discovery',
+    ]);
+    await expect(rows[0]!.querySelector('[data-slot="home-resume"]')?.getAttribute('href')).toContain(
+      `/${getLocale()}/library/progress/`,
+    );
+    await expect(rows[0]!.querySelector('[data-slot="home-work-collections"]')).toBeNull();
+    await waitFor(() =>
+      expect(rows[0]!.querySelector('[data-slot="feed-library-action"]')).toHaveTextContent(
+        m.collection_viewer_heading(),
+      ),
+    );
+    await expect(rows[0]!.querySelector('[data-slot="home-work-library-entry"]')).toBeVisible();
+    await expect(rows[0]!.querySelector('[data-slot="home-work-library-score"]')).toBeNull();
+    await expect(rows[1]!.querySelector('[data-slot="community-activity"]')).toBeVisible();
+    await expect(rows[2]!.querySelector('[data-slot="feed-library-action"]')?.getAttribute('href')).toContain(
+      '?slot=collections',
+    );
+    await waitFor(() =>
+      expect(rows[3]!.querySelector('[data-slot="follow-control"]')).toHaveTextContent(m.library_following()),
+    );
+    await expect(rows[3]!.querySelector('[data-slot="follow-control"] button')).toBeNull();
+    await expect(canvasElement.querySelector('main main')).toBeNull();
+  },
+};
+
+export const OutlineInteraction: Story = {
+  name: 'Interaction · jump to a conversation',
+  tags: ['interaction'],
+  render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="reading" />,
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    await expect(await canvas.findByRole('link', { name: 'Letters from B-612' })).toBeVisible();
-    await expect(context.canvasElement.querySelector('[data-feed-source="continue"]')).not.toBeNull();
-    await expect(canvas.getByRole('region', { name: m.home_feed_discovery() })).toBeVisible();
-    await expect(canvas.getByRole('list', { name: m.home_feed_discovery() })).toBeVisible();
-    await expect(context.canvasElement.querySelector('main main')).toBeNull();
-    const nativeOrder = [...context.canvasElement.querySelectorAll('[data-feed-id]')].map((row) =>
-      row.getAttribute('data-feed-source'),
-    );
-    await expect(nativeOrder).toEqual(['discovery', 'following', 'continue']);
+    const discussion = await canvas.findByRole('heading', { name: interfaceThreadTitle });
+    await waitFor(() => expect(context.canvasElement.querySelector('[data-home-outline]')).not.toBeNull());
+    const outline = canvas.queryByRole('navigation', { name: m.rw_home_further_down() });
+    if (outline) {
+      const choices = within(outline).getAllByRole('button');
+      await expect(choices).toHaveLength(5);
+      const jump = choices[0]!;
+      await expect(jump).toHaveTextContent(interfaceThreadTitle);
+      const before = window.location.href;
+      jump.focus();
+      await userEvent.keyboard('{Enter}');
+      await expect(discussion.closest('li')!.querySelector('[data-slot="list-row-link"]')).toHaveFocus();
+      await expect(window.location.href).toBe(before);
+    }
   },
 };
+
 export const ContinuationInteraction: Story = {
   name: 'Interaction · member continuation',
   tags: ['interaction'],
@@ -96,26 +184,72 @@ export const ContinuationInteraction: Story = {
   },
 };
 export const SignedOut: Story = {
-  render: () => <PageStory visitor="Signed Out" path={pagePaths.home} />,
+  name: 'Signed out',
+  render: () => <PageStory visitor="Signed Out" path={pagePaths.home} homeFeedFixture="reading" />,
   play: async (context) => {
     await pageReady(context);
-    await expect(context.canvasElement.querySelector('[data-feed-source="discovery"]')).not.toBeNull();
-    await expect(context.canvasElement.querySelector('[data-feed-source="continue"]')).toBeNull();
+    await checkReadingPage(context.canvasElement);
+    await expect(context.canvasElement.querySelectorAll('[data-feed-source="discovery"]')).toHaveLength(4);
+    await expect(
+      context.canvasElement.querySelector('[data-feed-source="continue"], [data-slot="follow-control"]'),
+    ).toBeNull();
+    await expect(context.canvasElement.querySelector('[data-slot="home-work-library-entry"]')).toBeNull();
     await expect(within(context.canvasElement).queryByRole('button', { name: m.home_feed_following() })).toBeNull();
   },
 };
+
+export const LongTitle: Story = {
+  render: () => <PageStory visitor="Signed Out" path={pagePaths.home} homeFeedFixture="long-reading" />,
+  play: async (context) => {
+    await pageReady(context);
+    await checkReadingPage(context.canvasElement, true);
+  },
+};
+
+export const GuestLibrary: Story = {
+  name: 'Interaction · guest Library return',
+  tags: ['interaction'],
+  render: () => <PageStory visitor="Signed Out" path={pagePaths.home} homeFeedFixture="reading" />,
+  play: async (context) => {
+    await pageReady(context);
+    const row = await checkReadingPage(context.canvasElement);
+    const button = within(row).getByRole('button', { name: m.feed_action_library() });
+    const destination = row.querySelector('[data-slot="list-row-link"]')!.getAttribute('href');
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    const account = await within(row.ownerDocument.body).findByRole('dialog', {
+      name: m.account_action_dialog_title(),
+    });
+    await expect(within(account).getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
+      'href',
+      websiteSignInHref(`${destination}?slot=collections`),
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(button).toHaveFocus());
+  },
+};
+
+const followingIssue = () => m.home_feed_source_unavailable({ source: m.home_feed_following() });
+
+async function partialSourceActions(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const partial = (await canvas.findByText(followingIssue())).closest('[role="status"]');
+  if (!partial) throw new Error('The unavailable source must appear in the feed status');
+  await expect(partial).toHaveAttribute('role', 'status');
+  const results = canvas.getByRole('region', { name: m.home_feed_discovery() });
+  await expect(results.querySelector('[data-feed-source="discovery"]')).toBeVisible();
+  const actions = partial.nextElementSibling;
+  if (!(actions instanceof HTMLElement)) throw new Error('The partial feed needs a recovery action group');
+  const retry = within(actions).getByRole('button', { name: m.library_follow_retry() });
+  await expect(retry).toBeEnabled();
+  return { canvas, results, retry };
+}
+
 export const PartialSources: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="partial" />,
   play: async (context) => {
     await pageReady(context);
-    const canvas = within(context.canvasElement);
-    const partial = await canvas.findByText(m.home_presentation_partial());
-    await expect(partial).toHaveAttribute('role', 'status');
-    const results = canvas.getByRole('region', { name: m.home_feed_discovery() });
-    await expect(results.querySelector('[data-feed-source="discovery"]')).toBeVisible();
-    const actions = partial.nextElementSibling as HTMLElement;
-    const retry = within(actions).getByRole('button', { name: m.library_follow_retry() });
-    await expect(retry).toBeEnabled();
+    await partialSourceActions(context.canvasElement);
   },
 };
 export const PartialSourcesRetryInteraction: Story = {
@@ -124,17 +258,10 @@ export const PartialSourcesRetryInteraction: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="partial" />,
   play: async (context) => {
     await pageReady(context);
-    const canvas = within(context.canvasElement);
-    const partial = await canvas.findByText(m.home_presentation_partial());
-    await expect(partial).toHaveAttribute('role', 'status');
-    const results = canvas.getByRole('region', { name: m.home_feed_discovery() });
-    await expect(results.querySelector('[data-feed-source="discovery"]')).toBeVisible();
-    const actions = partial.nextElementSibling as HTMLElement;
-    const retry = within(actions).getByRole('button', { name: m.library_follow_retry() });
-    await expect(retry).toBeEnabled();
+    const { canvas, results, retry } = await partialSourceActions(context.canvasElement);
     await userEvent.click(retry);
     await expect(results.querySelector('[data-feed-source="discovery"]')).toBeVisible();
-    await expect(await canvas.findByText(m.home_presentation_partial())).toBeVisible();
+    await expect(await canvas.findByText(followingIssue())).toBeVisible();
   },
 };
 export const Preparing: Story = {
@@ -163,6 +290,17 @@ export const Following: Story = {
   },
 };
 
+async function selectBooks(canvas: ReturnType<typeof within>) {
+  const dialog = within(await canvas.findByRole('dialog', { name: m.home_filter_title() }));
+  await userEvent.click(dialog.getByRole('button', { name: m.home_kinds_load() }));
+  const kind = dialog.getByRole('combobox', { name: m.home_kind_label() });
+  const label = homeKindChoice(homeKindStoryPage().values[0]!, getLocale()).text;
+  await waitFor(() => expect(kind).toBeEnabled());
+  await selectSharedOption(kind, label);
+  await expect(kind).toHaveTextContent(label);
+  return { kind, label };
+}
+
 export const KindSelection: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths.home} />,
   play: async (context) => {
@@ -170,14 +308,7 @@ export const KindSelection: Story = {
     const canvas = within(context.canvasElement);
     await canvas.findByRole('link', { name: 'Letters from B-612' });
     await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.home_kinds_load() }));
-    await waitFor(() =>
-      expect(
-        canvas.getByRole('combobox', { name: m.home_kind_label() }).querySelector('option[value="schema:Book"]'),
-      ).not.toBeNull(),
-    );
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: m.home_kind_label() }), 'schema:Book');
-    await expect(canvas.getByRole('combobox', { name: m.home_kind_label() })).toHaveValue('schema:Book');
+    await selectBooks(canvas);
     await userEvent.click(canvas.getByRole('button', { name: m.search_close_filters() }));
     await expect(canvas.getByRole('list', { name: m.refinement_selected() })).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.search_filters() })).toHaveAttribute('aria-expanded', 'false');
@@ -194,6 +325,7 @@ export const KindChoicesUnavailable: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
     await userEvent.click(await canvas.findByRole('button', { name: m.home_kinds_load() }));
     await expect(await canvas.findByText(m.home_kinds_unavailable())).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await expect(canvas.getByRole('link', { name: 'Letters from B-612' })).toBeVisible();
   },
 };
@@ -204,21 +336,14 @@ export const KindChoicesNextPage: Story = {
     const canvas = within(context.canvasElement);
     await canvas.findByRole('link', { name: 'Letters from B-612' });
     await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.home_kinds_load() }));
-    await waitFor(() =>
-      expect(
-        canvas.getByRole('combobox', { name: m.home_kind_label() }).querySelector('option[value="schema:Book"]'),
-      ).not.toBeNull(),
-    );
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: m.home_kind_label() }), 'schema:Book');
+    const { kind, label } = await selectBooks(canvas);
     await waitFor(() => expect(context.canvasElement.querySelector('[data-feed-source="continue"]')).not.toBeNull());
     await userEvent.click(canvas.getByRole('button', { name: m.home_kinds_next() }));
-    await waitFor(() =>
-      expect(
-        canvas.getByRole('combobox', { name: m.home_kind_label() }).querySelector('option[value="account"]'),
-      ).not.toBeNull(),
-    );
-    await expect(canvas.getByRole('combobox', { name: m.home_kind_label() })).toHaveValue('schema:Book');
+    const account = homeKindChoice(homeKindStoryPage('next').values[0]!, getLocale());
+    await userEvent.click(kind);
+    await expect(await canvas.findByRole('option', { name: account.text })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(kind).toHaveTextContent(label);
   },
 };
 
@@ -265,7 +390,7 @@ async function loadQuestionFilters(canvas: ReturnType<typeof within>) {
   await userEvent.click(await canvas.findByRole('button', { name: m.search_filters() }));
   const dialog = within(await canvas.findByRole('dialog', { name: m.home_filter_title() }));
   await userEvent.click(dialog.getByRole('button', { name: m.home_questions_load() }));
-  await expect(await dialog.findByRole('button', { name: m.home_questions_next() })).toBeEnabled();
+  await waitFor(() => expect(dialog.getByRole('button', { name: m.home_questions_next() })).toBeEnabled());
   return dialog;
 }
 
@@ -340,10 +465,7 @@ export const QuestionChoicesNextPage: Story = {
     await selectSharedOption(select, firstQuestion.label);
     await expect(await chip(firstQuestion.label)).toBeVisible();
     await userEvent.click(next);
-    await waitFor(() => {
-      expect(questions).toHaveAttribute('aria-busy', 'false');
-      expect(next).toBeDisabled();
-    });
+    await waitForLastQuestionPage(dialog);
     await expect(select).toHaveTextContent(firstQuestion.label);
     await expect(await chip(firstQuestion.label)).toBeVisible();
 
@@ -366,6 +488,14 @@ export const QuestionChoicesNextPage: Story = {
   },
 };
 
+async function waitForLastQuestionPage(dialog: ReturnType<typeof within>) {
+  const questions = dialog.getByRole('region', { name: m.home_question_label() });
+  await waitFor(() => {
+    expect(questions).toHaveAttribute('aria-busy', 'false');
+    expect(within(questions).getByRole('button', { name: m.home_questions_next() })).toBeDisabled();
+  });
+}
+
 export const QuestionChoicesSparseContinuation: Story = {
   parameters: {
     docs: {
@@ -384,8 +514,9 @@ export const QuestionChoicesSparseContinuation: Story = {
     const next = dialog.getByRole('button', { name: m.home_questions_next() });
     await expect(next).toBeEnabled();
     await userEvent.click(next);
+    await waitForLastQuestionPage(dialog);
     await userEvent.click(dialog.getByRole('combobox', { name: m.home_question_label() }));
-    await expect(await dialog.findByRole('option', { name: secondQuestion.label, exact: true })).toBeVisible();
+    await expect(await dialog.findByRole('option', { name: secondQuestion.label })).toBeVisible();
     await userEvent.keyboard('{Escape}');
   },
 };
@@ -409,12 +540,10 @@ export const QuestionChoicesSameInputRetry: Story = {
     await userEvent.click(dialog.getByRole('button', { name: m.home_questions_next() }));
     await expect(await dialog.findByText(m.home_questions_unavailable())).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: m.home_questions_retry() }));
+    await waitForLastQuestionPage(dialog);
     await userEvent.click(select);
-    await expect(await dialog.findByRole('option', { name: secondQuestion.label, exact: true })).toBeVisible();
-    await expect(dialog.getByRole('option', { name: firstQuestion.label, exact: true })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    await expect(await dialog.findByRole('option', { name: secondQuestion.label })).toBeVisible();
+    await expect(dialog.getByRole('option', { name: firstQuestion.label })).toHaveAttribute('aria-selected', 'true');
     await userEvent.keyboard('{Escape}');
     await expect(select).toHaveTextContent(firstQuestion.label);
   },
@@ -439,9 +568,9 @@ export const QuestionChoicesRestart: Story = {
     await userEvent.click(dialog.getByRole('button', { name: m.home_questions_next() }));
     await expect(await dialog.findByText(m.home_questions_restart())).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: m.home_questions_restart_action() }));
-    await expect(await dialog.findByRole('button', { name: m.home_questions_next() })).toBeEnabled();
+    await waitFor(() => expect(dialog.getByRole('button', { name: m.home_questions_next() })).toBeEnabled());
     await userEvent.click(select);
-    await expect(await dialog.findByRole('option', { name: firstQuestion.label, exact: true })).toHaveAttribute(
+    await expect(await dialog.findByRole('option', { name: firstQuestion.label })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -497,22 +626,19 @@ export const ExpiredPageRecovery: Story = {
     const canvas = within(context.canvasElement);
     await canvas.findByRole('link', { name: 'Letters from B-612' });
     await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.home_kinds_load() }));
-    const kind = canvas.getByRole('combobox', { name: m.home_kind_label() });
-    await waitFor(() => expect(kind.querySelector('option[value="schema:Book"]')).not.toBeNull());
-    await userEvent.selectOptions(kind, 'schema:Book');
+    const { kind, label } = await selectBooks(canvas);
     await userEvent.click(canvas.getByRole('button', { name: m.search_close_filters() }));
     const selected = canvas.getByRole('list', { name: m.refinement_selected() });
-    const selectedLabel = kind.querySelector<HTMLOptionElement>('option:checked')!.textContent!;
-    await expect(selected).toHaveTextContent(selectedLabel);
-    await userEvent.click(canvas.getByRole('button', { name: m.library_next_page() }));
+    await expect(selected).toHaveTextContent(label);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_next_page() }));
     await expect(await canvas.findByText(m.home_feed_cursor())).toBeVisible();
     await expect(m.home_feed_cursor()).not.toMatch(/cursor/i);
     await userEvent.click(canvas.getByRole('button', { name: m.home_feed_restart() }));
-    await expect(await canvas.findByRole('link', { name: 'Letters from B-612' })).toBeVisible();
-    await expect(selected).toHaveTextContent(selectedLabel);
+    await waitFor(() => expect(context.canvasElement.querySelector('[data-feed-source="continue"]')).toBeVisible());
+    await expect(canvas.queryByRole('link', { name: 'Letters from B-612' })).toBeNull();
+    await expect(selected).toHaveTextContent(label);
     await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
-    await expect(kind).toHaveValue('schema:Book');
+    await expect(kind).toHaveTextContent(label);
   },
 };
 

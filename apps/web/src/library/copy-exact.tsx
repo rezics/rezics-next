@@ -1,13 +1,14 @@
 import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useId, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { SessionRecoveryPage } from '../session';
 import { PageHeading } from '../shell/page-heading';
 import { useSession } from './application';
 import { readCopyDetailCurrent, undoCopy } from './copies-actions';
+import { CopyLoanPanel } from './copy-loan-panel';
 import { CopyForm, CopyRow, type CopiesOrigin } from './copies-page';
 import { copiesAddress, copiesSubjectId, sameCopiesAddress } from './copies-query';
 import type { CopyDetailResult, CopyItem, CopyRemoved } from './copies-read';
@@ -46,8 +47,8 @@ export function ExactCopyCurrent({
   if (hydrated && session.state === 'unavailable')
     return <SessionRecoveryPage pathname={`/${locale}/library/copies/${encodeURIComponent(id)}`} locale={locale} />;
   return (
-    <section className="max-w-4xl space-y-4">
-      <nav className="flex flex-wrap items-center gap-x-4">
+    <section className="min-w-0 max-w-4xl space-y-3 [overflow-wrap:anywhere]">
+      <nav className="flex flex-wrap items-center gap-x-4 border-b border-border">
         <Link to="/library/copies" className={backClass} preload={false}>
           {m.library_copy_heading()}
         </Link>
@@ -123,6 +124,7 @@ function ExactCopyRead({
     return (
       <ExactCopyDetails
         copy={accepted}
+        viewer={subject}
         guard={guard}
         readDetail={async () => {
           const result = await readPoint(() => guard.isCurrent('copy.get'));
@@ -150,10 +152,12 @@ function ExactCopyRead({
 
 function ExactCopyDetails({
   copy: initial,
+  viewer,
   guard,
   readDetail,
 }: {
   copy: CopyItem;
+  viewer: string;
   guard: ManagementGuard;
   readDetail: () => Promise<CopyDetailResult>;
 }) {
@@ -162,8 +166,19 @@ function ExactCopyDetails({
   const [saved, setSaved] = useState(false);
   const [removed, setRemoved] = useState<{ result: CopyRemoved; deadline: number }>();
   const editControl = useRef<HTMLButtonElement>(null);
+  const loanControl = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const [review, setReview] = useState<'idle' | 'open' | 'closed'>('idle');
+  const [locked, setLocked] = useState(false);
+  const canReview = guard.isCurrent('copy.list');
+  const reviewing = canReview && review !== 'idle';
+  function closeReview() {
+    setReview('closed');
+    loanControl.current?.focus();
+  }
   const originating: CopiesOrigin = {
     ...guard,
+    viewer,
     readDetail: async (id) => (id === copy.id ? readDetail() : { ok: false, reason: 'unavailable' }),
     readSubject: async () => ({ state: 'unavailable' }),
   };
@@ -193,38 +208,81 @@ function ExactCopyDetails({
   return (
     <>
       {saved ? <p role="status">{m.library_copy_exact_saved()}</p> : null}
-      <CopyRow as="div" copy={copy} ratio={rowRatio([copy.subject])} showReadingContext={false} />
-      {guard.headers('copy.update') || guard.headers('copy.delete') ? (
-        <Button
-          ref={editControl}
-          type="button"
-          variant="outline"
-          onClick={() => {
-            if (!guard.isCurrent('copy.get')) return;
-            setSaved(false);
-            setEditing(true);
-          }}
-        >
-          {m.library_copy_edit()}
-        </Button>
-      ) : null}
+      <CopyRow
+        as="div"
+        copy={copy}
+        ratio={rowRatio([copy.subject])}
+        showReadingContext={false}
+        detailActions={
+          <div className="flex flex-wrap gap-2 py-2">
+            {canReview ? (
+              <Button
+                ref={loanControl}
+                type="button"
+                className="h-auto min-h-9 max-w-full whitespace-normal"
+                aria-expanded={review === 'open'}
+                aria-controls={panelId}
+                onClick={() => {
+                  if (!guard.isCurrent('copy.list')) return;
+                  setReview(review === 'open' ? 'closed' : 'open');
+                }}
+              >
+                {m.library_loans_inspect()}
+              </Button>
+            ) : null}
+            {guard.headers('copy.update') || guard.headers('copy.delete') ? (
+              <Button
+                ref={editControl}
+                type="button"
+                variant="outline"
+                className="h-auto min-h-9 max-w-full whitespace-normal"
+                disabled={locked}
+                onClick={() => {
+                  if (locked || !guard.isCurrent('copy.get')) return;
+                  setSaved(false);
+                  setEditing(true);
+                }}
+              >
+                {m.library_copy_edit()}
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
+      <div id={panelId} hidden={review !== 'open'}>
+        {reviewing ? (
+          <CopyLoanPanel
+            copy={copy}
+            originating={guard}
+            viewer={viewer}
+            disabled={editing}
+            standalone={{ open: review === 'open', onClose: closeReview, onLockChange: setLocked }}
+          />
+        ) : null}
+      </div>
       {editing ? (
         <CopyForm
           copy={copy}
           subjectId={copy.subject?.id ?? null}
           addKey={copy.idempotencyKey}
           originating={originating}
+          showLoans={!reviewing}
           finalFocus={() => editControl.current ?? false}
           onClose={() => setEditing(false)}
           onCreated={() => {}}
           onKey={() => {}}
           onSaved={(next) => {
+            setReview('idle');
             setCopy(next);
             setSaved(true);
           }}
-          onReviewed={setCopy}
+          onReviewed={(next) => {
+            setReview('idle');
+            setCopy(next);
+          }}
           onRemoved={(id, result, deadline) => {
             if (id !== copy.id) return;
+            setReview('idle');
             setEditing(false);
             setRemoved({ result, deadline });
           }}

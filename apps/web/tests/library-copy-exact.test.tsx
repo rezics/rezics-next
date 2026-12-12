@@ -328,6 +328,8 @@ test('a late copy from the previous viewer or address cannot replace the current
     expect(page.host.textContent).not.toContain('Late private shelf');
     expect(page.host.textContent).not.toContain(edition.label);
     expect(page.button(m.library_copy_edit())).toBeUndefined();
+    expect(page.button(m.library_loans_inspect())).toBeUndefined();
+    expect(page.readOpenLoan).not.toHaveBeenCalled();
     expect(document.querySelector('form')).toBeNull();
     expect(page.host.textContent).toContain(m.library_copy_detail_forbidden());
     expect(page.button(m.subject_view_retry())).toBeUndefined();
@@ -424,5 +426,86 @@ test('the Edition inventory opens the chosen holding and its current exact Loan'
     expect(page.host.textContent).not.toContain(sibling);
   } finally {
     await page.close();
+  }
+});
+
+test('direct review keeps the exact holding and the original loan command across Close and reopen', async () => {
+  const page = await mount();
+  const complete = spyOn(loanActions, 'completeLoan').mockRejectedValue(new Error('Lost receipt'));
+  try {
+    await page.settle(0, selected, 'A', result(selected, 'Window shelf'));
+    expect(page.readOpenLoan).not.toHaveBeenCalled();
+    page.readOpenLoan.mockResolvedValue({
+      sessionSubject: 'A',
+      copyId: selected,
+      requestedCursor: null,
+      page: { ...illustrativeLoanPage('open'), signedIn: true, requestedCursor: null },
+      item: loanItem,
+      outcome: { kind: 'found', item: loanItem },
+    });
+    const review = page.button(m.library_loans_inspect())!;
+    await page.click(review);
+    expect(document.activeElement?.textContent).toBe(m.library_loans_inspect());
+    expect(page.host.querySelector('[role="dialog"]')).toBeNull();
+    await page.click(page.button(m.library_loans_return()));
+    const form = page.host.querySelector('[data-slot="loan-command-form"]')!;
+    await act(async () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+    expect(page.button(m.library_copy_edit())!.disabled).toBe(true);
+    await page.click(page.button(m.library_loans_close()));
+    expect(document.activeElement).toBe(review);
+    expect(review.getAttribute('aria-expanded')).toBe('false');
+    await page.click(review);
+    expect(document.activeElement?.textContent).toBe(m.library_loans_inspect());
+    await page.click(page.button(m.library_loans_retry_exact()));
+    expect(complete.mock.calls).toHaveLength(2);
+    expect(complete.mock.calls[0]![0].data).toMatchObject({
+      loanId: loanItem.loan.id,
+      revision: loanItem.loan.revision,
+    });
+    expect(complete.mock.calls[1]![0].data).toEqual(complete.mock.calls[0]![0].data);
+    expect(page.readOpenLoan.mock.calls.map(([call]) => call.data)).toEqual([{ copyId: selected }]);
+    expect(page.update).not.toHaveBeenCalled();
+  } finally {
+    complete.mockRestore();
+    await page.close();
+  }
+});
+
+test('an unavailable loan read cannot present a new loan or infer availability from owned status', async () => {
+  const page = await mount();
+  try {
+    await page.settle(0, selected, 'A', { ok: true, copy: { ...copy(selected, 'Desk'), status: 'owned' } });
+    await page.click(page.button(m.library_loans_inspect()));
+    expect(page.host.textContent).toContain(m.library_loans_unavailable());
+    expect(page.button(m.library_loans_create())).toBeUndefined();
+    expect(page.button(m.library_loans_return())).toBeUndefined();
+    expect(page.button(m.library_loans_refresh())).toBeDefined();
+  } finally {
+    await page.close();
+  }
+});
+
+test('review withholds a valid loan from a different owner or holding', async () => {
+  for (const mismatch of ['viewer', 'copy']) {
+    const page = await mount();
+    try {
+      await page.settle(0, selected, 'A', result(selected, 'Desk'));
+      const item = mismatch === 'copy' ? exampleItem : loanItem;
+      page.readOpenLoan.mockResolvedValue({
+        sessionSubject: mismatch === 'viewer' ? 'B' : 'A',
+        copyId: selected,
+        requestedCursor: null,
+        page: { ...illustrativeLoanPage('open'), signedIn: true, requestedCursor: null },
+        item,
+        outcome: { kind: 'found', item },
+      });
+      await page.click(page.button(m.library_loans_inspect()));
+      expect(page.host.textContent).toContain(m.library_loans_unavailable());
+      expect(page.host.textContent).not.toContain('Camille');
+      expect(page.button(m.library_loans_return())).toBeUndefined();
+      expect(page.host.querySelector('a[href*="/library/loans/"]')).toBeNull();
+    } finally {
+      await page.close();
+    }
   }
 });

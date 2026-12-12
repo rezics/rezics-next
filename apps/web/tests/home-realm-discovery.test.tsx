@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { m } from '../src/paraglide/messages.js';
 import { HomePublicOwnerActions, HomePublicOwnerContext } from '../src/features/feed/home-public-owner/view';
 import { homeFeedDestination } from '../src/features/pages/home-feed-destination';
 import type { FeedItem } from '../src/features/pages/home-feed-read';
@@ -19,9 +20,9 @@ test('Home opens the same Realm by admitted address or identity and rejects chan
   const unnamed = item(id, null);
   expect(homeFeedDestination(current, 'en')).toBe('/en/realms/by-address/reading-room');
   expect(homeFeedDestination(unnamed, 'en')).toBe(`/en/realms/${id}`);
-  expect(
-    homeFeedDestination({ ...current, destination: { ...current.destination, address: 'changed' } }, 'en'),
-  ).toBeUndefined();
+  const changed = { ...current, destination: { ...current.destination, address: 'changed' } };
+  expect(homeFeedDestination(changed, 'en')).toBeUndefined();
+  expect(renderToStaticMarkup(<HomePublicOwnerActions item={changed} locale="en" signedIn />)).toBe('');
   const html = renderToStaticMarkup(
     <>
       <HomePublicOwnerContext item={current} locale="en" />
@@ -31,4 +32,7 @@ test('Home opens the same Realm by admitted address or identity and rejects chan
   expect(html).toContain('data-home-public-owner-context="realm"');
   expect(html).toContain('data-home-realm-address="reading-room"');
   expect(html).toContain(`href="/en/realms/${id}"`);
+  expect(html).toContain(m.rw_home_visit_realm({}, { locale: 'en' }));
+  expect(html).toContain('Reading room');
+  expect(html).not.toContain('data-slot="follow-control"');
 });

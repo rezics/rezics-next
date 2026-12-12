@@ -1,11 +1,12 @@
 import type { Instance, LauncherReleaseActivation } from '@rezics/launcher-contract';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Dialog, DialogClose, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pending, useRemote } from './actions';
 import { InstalledReleaseCatalogue } from './installed-release-catalogue';
+import { useConnection, useOfflineMode } from './launcher-mode';
 import { OpenSourceReleaseReviewView, type OpenSourceReviewApi } from './open-source-release-review';
 
 type ReleaseActivationApi = Pick<
@@ -53,15 +54,47 @@ export function ReleaseActivation({
   }
 
   return (
-    <ReleaseActivationDialog
-      key={activationKey(current)}
-      api={api}
-      activation={current}
-      nextReady={Boolean(next)}
-      dismiss={dismiss}
-      onInstalled={onInstalled}
-      openGame={openGame}
-    />
+    <ReleaseAccess key={activationKey(current)} dismiss={dismiss}>
+      <ReleaseActivationDialog
+        api={api}
+        activation={current}
+        nextReady={Boolean(next)}
+        dismiss={dismiss}
+        onInstalled={onInstalled}
+        openGame={openGame}
+      />
+    </ReleaseAccess>
+  );
+}
+
+function ReleaseAccess({ dismiss, children }: { dismiss: () => void; children: ReactNode }) {
+  const offline = useOfflineMode();
+  const online = useConnection();
+  // Grant access to one incoming link. Keep a review or installation mounted if connectivity changes.
+  const [accepted, setAccepted] = useState(!offline);
+  if (accepted) return children;
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) dismiss();
+      }}
+    >
+      <DialogContent>
+        <DialogTitle>Game release from REZICS</DialogTitle>
+        <DialogDescription>
+          {online
+            ? 'Reviewing this link contacts REZICS. Launcher will stay in offline mode.'
+            : 'Connect to review this release or close the link and continue using your local library.'}
+        </DialogDescription>
+        <div className="actions">
+          <Button disabled={!online} onClick={() => setAccepted(true)}>
+            Review online
+          </Button>
+          <DialogClose render={<Button variant="outline" />}>Close link</DialogClose>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -329,14 +329,17 @@ export function MessagingWorkspace({
             conversations={conversations}
             selectedId={conversationId}
             locale={locale}
-            link={(conversation, props) => (
+            link={(conversation, { children, className, 'aria-current': current }) => (
               <ConversationLink
-                {...props}
+                className={className}
+                aria-current={current}
                 data-message-entry={conversation.id}
                 to="/messages/$conversationId"
                 params={{ conversationId: conversation.id }}
                 preload={false}
-              />
+              >
+                {children}
+              </ConversationLink>
             )}
             newChat={directoryLinks}
             loadMore={list.hasMore ? () => void list.more() : undefined}

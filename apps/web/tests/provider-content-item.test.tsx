@@ -65,7 +65,7 @@ test('Provider review uses shared content rows with named native links and indep
   expectNoNestedAnchors(html);
 });
 
-test('Provider comparison keeps complete evidence and current Context values reachable in the row details', () => {
+test('Provider comparison keeps complete evidence and current Context values visible together before the selection control', () => {
   const fixture = providerReviewFixture('ready', 'en');
   const page = structuredClone(fixture.page);
   for (const row of page.rows) {
@@ -75,7 +75,14 @@ test('Provider comparison keeps complete evidence and current Context values rea
   const html = render(page, fixture.transport);
 
   expect(html).toContain('<details');
-  expect(html).toContain(`${m.context_selected_values()} · ${m.candidate_proposed()}`);
+  const comparison = html.slice(
+    html.indexOf('data-content-item-slot="metadata"'),
+    html.indexOf('data-content-item-slot="actions"'),
+  );
+  const visible = comparison.replace(/<details[\s\S]*?<\/details>/gu, '');
+  for (const value of [m.context_selected_values(), m.candidate_proposed(), '1943', '1946', 'wikidata-1'])
+    expect(visible).toContain(value);
+  expect(visible).not.toContain(fixture.page.rows[0]!.candidate.id);
   for (const value of [
     m.context_selected_values(),
     m.candidate_proposed(),

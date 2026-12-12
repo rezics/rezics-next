@@ -98,6 +98,7 @@ export function RealmDiscussionFeed({
   realm,
   locale,
   path,
+  discovery,
   origin,
   onPinsChanged,
   verification,
@@ -105,6 +106,7 @@ export function RealmDiscussionFeed({
   realm: RealmHome;
   locale: string;
   path: string;
+  discovery: ReactNode;
   origin: RealmDiscussionOrigin;
   onPinsChanged?: () => void;
   verification?: VerificationConfig;
@@ -141,10 +143,9 @@ export function RealmDiscussionFeed({
   const rows = preview?.threads ?? [];
   const unavailable = discussion?.state !== 'current';
   const partial = preview?.complete === false;
+  const empty = !rows.length && !partial && !unavailable && origin.publicRealm;
   const home = realmViewHref(path, 'home');
-  const categories = realmViewHref(path, 'categories');
   const navigation = useDiscoveryNavigation(JSON.stringify([realm.id, origin.reader]), sourceOrigin.isCurrent);
-  const canBrowsePublicDiscussions = !partial && !unavailable && origin.publicRealm;
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const heading = m.realm_board_recent();
   const unavailableMessage = m.realm_board_recent_unavailable();
@@ -188,9 +189,12 @@ export function RealmDiscussionFeed({
 
   return (
     <div ref={navigation.root} data-slot="realm-discussion-feed" className="min-w-0 space-y-3">
-      <h2 tabIndex={-1} data-history-return-heading className="text-lg font-semibold">
-        {heading}
-      </h2>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-5 border-b border-border pb-1">
+        <h2 tabIndex={-1} data-history-return-heading className="text-lg font-semibold">
+          {heading}
+        </h2>
+        {empty ? null : discovery}
+      </div>
       <FeedResults
         regionLabel={heading}
         listAs="ol"
@@ -221,17 +225,7 @@ export function RealmDiscussionFeed({
         }}
         getItemKey={(thread) => thread.id}
         itemPresentation={itemPresentation}
-        emptyActions={
-          canBrowsePublicDiscussions ? (
-            <a
-              href={categories}
-              onClick={navigation.guard}
-              className={cn(buttonVariants({ variant: 'outline' }), 'pointer-coarse:min-h-11')}
-            >
-              {m.realm_view_categories()}
-            </a>
-          ) : undefined
-        }
+        emptyActions={empty ? discovery : undefined}
         nextControl={
           partial ? (
             <a

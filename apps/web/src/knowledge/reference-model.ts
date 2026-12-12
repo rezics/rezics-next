@@ -1,10 +1,11 @@
 import type { KernelClient } from '@rezics/client';
 import { identifiableNodeNames, parseDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 
-// The installed native command owns the finite manifest, including future optional fields.
+// Check projections against the installed command. Server functions carry only the admitted fields.
 type NativeCreate = Parameters<ReturnType<KernelClient['knowledge']['notebooks']>['documents']['post']>[0];
-export type KnowledgeReference = NonNullable<NativeCreate['references']>[number];
-export type KnowledgeReferenceTarget = NonNullable<KnowledgeReference['target']>;
+type NativeReference = NonNullable<NativeCreate['references']>[number];
+export type KnowledgeReference = NonNullable<ReturnType<typeof parseReference>>;
+export type KnowledgeReferenceTarget = NonNullable<ReturnType<typeof parseReferenceTarget>>;
 export const referenceDefinition = 'rezics.knowledge.reference';
 export const referenceLimit = 64;
 export const referenceRoles = ['about', 'cites', 'explains', 'uses', 'inspired-by'] as const;
@@ -20,13 +21,14 @@ const closed = (value: Record<string, unknown>, keys: readonly string[]) =>
   Object.keys(value).every((key) => keys.includes(key));
 
 /** HTTP/import boundary. A null target is the native unavailable disclosure projection. */
-export function parseReferenceTarget(value: unknown): KnowledgeReferenceTarget | null | undefined {
+export function parseReferenceTarget(value: unknown) {
   if (value === null) return null;
   if (!record(value)) return undefined;
   if (value.kind === 'subject' && closed(value, ['kind', 'subjectId']) && id(value.subjectId))
-    return value as KnowledgeReferenceTarget;
+    return { kind: 'subject', subjectId: value.subjectId } satisfies NativeReference['target'];
   if (!id(value.documentId)) return undefined;
-  if (value.kind === 'document' && closed(value, ['kind', 'documentId'])) return value as KnowledgeReferenceTarget;
+  if (value.kind === 'document' && closed(value, ['kind', 'documentId']))
+    return { kind: 'document', documentId: value.documentId } satisfies NativeReference['target'];
   if (
     value.kind === 'revision' &&
     closed(value, ['kind', 'documentId', 'revisionId', 'sha256', 'blockId']) &&
@@ -35,8 +37,33 @@ export function parseReferenceTarget(value: unknown): KnowledgeReferenceTarget |
     digest.test(value.sha256) &&
     (value.blockId === undefined || text(value.blockId))
   )
-    return value as KnowledgeReferenceTarget;
+    return {
+      kind: 'revision',
+      documentId: value.documentId,
+      revisionId: value.revisionId,
+      sha256: value.sha256,
+      ...(value.blockId === undefined ? {} : { blockId: value.blockId }),
+    } satisfies NativeReference['target'];
   return undefined;
+}
+
+function parseReference(value: unknown) {
+  if (
+    !record(value) ||
+    !closed(value, ['id', 'role', 'sourceBlockId', 'target']) ||
+    !text(value.id) ||
+    (value.sourceBlockId !== undefined && !text(value.sourceBlockId))
+  )
+    return null;
+  const role = referenceRoles.find((candidate) => candidate === value.role);
+  const target = parseReferenceTarget(value.target);
+  if (role === undefined || target === undefined) return null;
+  return {
+    id: value.id,
+    role,
+    target,
+    ...(value.sourceBlockId === undefined ? {} : { sourceBlockId: value.sourceBlockId }),
+  } satisfies NativeReference;
 }
 
 export function parseReferenceManifest(value: unknown): readonly KnowledgeReference[] | null {
@@ -44,20 +71,14 @@ export function parseReferenceManifest(value: unknown): readonly KnowledgeRefere
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > referenceLimit) return null;
   const seen = new Set<string>();
-  for (const reference of value) {
-    if (
-      !record(reference) ||
-      !closed(reference, ['id', 'role', 'sourceBlockId', 'target']) ||
-      !text(reference.id) ||
-      !referenceRoles.includes(reference.role as KnowledgeReference['role']) ||
-      seen.has(reference.id) ||
-      (reference.sourceBlockId !== undefined && !text(reference.sourceBlockId)) ||
-      parseReferenceTarget(reference.target) === undefined
-    )
-      return null;
+  const references: KnowledgeReference[] = [];
+  for (const item of value) {
+    const reference = parseReference(item);
+    if (!reference || seen.has(reference.id)) return null;
     seen.add(reference.id);
+    references.push(reference);
   }
-  return value as KnowledgeReference[];
+  return references;
 }
 
 export function visitReferenceNodes(node: DocumentNode, visit: (node: DocumentNode) => void): void {

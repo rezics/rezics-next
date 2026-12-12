@@ -59,6 +59,12 @@ award makes that link unavailable. The member history continues to follow its ow
 page uses the same single-column workflow at narrow widths: create a draft, preview a specific account,
 publish or retire a version, and append an award correction with a reason.
 
+On the member page, show the saved display choices alongside the original award date and version.
+Display settings opens independently of Evidence and history. Undo discards unsaved choices and Save
+submits only the permitted choices. A revoked or hidden award has no display editor. Check that its owner
+can still inspect the original proof and any corrections on a phone. Group adjacent contribution references
+by UTC date and keep them as private text. A reference alone conveys no current source destination.
+
 Definition comparison reads one key and two distinct, exact versions under the existing private trial grant and
 `exposure:manage_read`. It returns the versions in the requested order, including their title, description,
 thresholds, publication state and disclosure choices. Each comparison uses two primary-key reads in one bounded

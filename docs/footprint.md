@@ -30,6 +30,19 @@ contributes to at most 32 indexed role and progress scopes and two sets of proje
 address at most two measurement rows by exact scope. The application may show either total or provider
 observation without substituting one for the other.
 
+## Reading and correcting a timeline
+
+The [October 28 comparison](research/library-abstraction.md) distinguishes Trakt history from saved lists and
+aggregate observations from individual sessions. In Web, group the returned occurrences by UTC start or
+reported day, with undated records under Date unknown. Show the disclosed Subject and exact progress session
+where available. A withheld target has no link or edit action. Keep the owner's delete confirmation beside
+the record, including when the target is unavailable. Cancel keeps the record and returns focus to Delete.
+
+Show applied roles and time bounds even when the filter form is closed. Clearing filters also leaves the
+selected progress session. Keep all-time totals labelled as such when only one date bound is supplied.
+A write restarts only the changed list. Check that a platform update preserves the timeline cursor and a
+record correction preserves the platform cursor, including after an exact retry.
+
 ## Local game capture
 
 Launcher can record completed, Subject-linked process runs with explicit opt-in. It persists one record per

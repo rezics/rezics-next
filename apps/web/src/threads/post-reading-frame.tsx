@@ -28,18 +28,18 @@ export function PostReadingFrame({
       ref={itemRef}
       tabIndex={-1}
       data-slot="post-reading-frame"
-      className="post-reading-frame min-w-0 scroll-mt-24 rounded-xl target:ring-2 target:ring-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="post-reading-frame min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+4rem)] rounded-xl target:ring-2 target:ring-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <ContentItemFrame
         as="article"
         data-slot="content-item-frame"
-        className="min-w-0 rounded-xl px-1 py-4 sm:px-2 sm:py-5"
+        className="min-w-0 rounded-lg px-1 pt-1 pb-3 sm:px-2 sm:pb-4"
       >
-        <header data-slot="post-reading-identity" className="post-reading-header mb-5 min-w-0 [overflow-wrap:anywhere]">
+        <header data-slot="post-reading-identity" className="post-reading-header mb-3 min-w-0 [overflow-wrap:anywhere]">
           {byline}
         </header>
         {context ? (
-          <div data-slot="post-reading-context" className="mb-4 min-w-0 [overflow-wrap:anywhere]">
+          <div data-slot="post-reading-context" className="mb-3 min-w-0 border-s-2 ps-3 [overflow-wrap:anywhere]">
             {context}
           </div>
         ) : null}
@@ -48,7 +48,7 @@ export function PostReadingFrame({
         </div>
         <div
           data-slot="post-conversation-actions"
-          className="mt-5 min-w-0 max-w-full [overflow-wrap:anywhere] [&_[data-slot=feed-action-bar]]:flex-wrap [&_[data-slot=feed-action-bar]]:justify-start [&_[data-slot=feed-action-bar]_button]:whitespace-normal [&_[data-slot=feed-action-bar]_button]:[overflow-wrap:anywhere] [&_[data-slot=feed-action-bar]_a]:whitespace-normal [&_[data-slot=feed-action-bar]_a]:[overflow-wrap:anywhere]"
+          className="mt-3 min-w-0 max-w-full [overflow-wrap:anywhere] [&_[data-slot=feed-action-bar]]:flex-wrap [&_[data-slot=feed-action-bar]]:justify-start [&_[data-slot=feed-action-bar]_button]:whitespace-normal [&_[data-slot=feed-action-bar]_button]:[overflow-wrap:anywhere] [&_[data-slot=feed-action-bar]_a]:whitespace-normal [&_[data-slot=feed-action-bar]_a]:[overflow-wrap:anywhere]"
         >
           {actions}
         </div>

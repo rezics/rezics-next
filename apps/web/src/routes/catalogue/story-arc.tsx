@@ -1,3 +1,4 @@
+import { CatalogueCreatePage } from '../../features/catalogue/create-subject-layout';
 import { createFileRoute } from '@tanstack/react-router';
 import { StoryArcProfileSession } from '../../features/catalogue/story-arc-profile-session';
 import { classificationHandoffSearch } from '../../features/catalogue/classification-create-return';
@@ -18,11 +19,13 @@ export const Route = createFileRoute('/catalogue/story-arc')({
 function StoryArcRoute() {
   const { work, realm, classificationHandoff } = Route.useSearch();
   return (
-    <StoryArcProfileSession
-      locale={getLocale()}
-      work={work}
-      realm={realm}
-      {...(classificationHandoff ? { classificationHandoffToken: classificationHandoff } : {})}
-    />
+    <CatalogueCreatePage locale={getLocale()} contextual={work !== undefined || !!realm || !!classificationHandoff}>
+      <StoryArcProfileSession
+        locale={getLocale()}
+        work={work}
+        realm={realm}
+        {...(classificationHandoff ? { classificationHandoffToken: classificationHandoff } : {})}
+      />
+    </CatalogueCreatePage>
   );
 }

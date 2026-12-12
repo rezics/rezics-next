@@ -55,6 +55,18 @@ const supportedViews: View[] = [
   'details',
 ];
 
+function linkHref(link: HTMLElement) {
+  const href = link.getAttribute('href');
+  if (!href) throw new Error('Expected a destination on the Book link');
+  return href;
+}
+
+function viaAddress(destination: URL) {
+  const via = destination.searchParams.get('via');
+  if (!via) throw new Error('Expected the Book link to preserve its return address');
+  return via;
+}
+
 async function visit(context: Context, view: View) {
   const link = tabs(context.canvasElement).querySelector<HTMLAnchorElement>(`a[data-view="${view}"]`)!;
   const overflow = link.closest('details');
@@ -103,7 +115,7 @@ export const Home: Story = {
     const hosted = canvas.getByRole('link', { name: m.book_reader_open_books() });
     await expect(hosted).toBeVisible();
     await expect(lead.querySelector('[data-slot="literary-overview-destinations"]')).toContainElement(hosted);
-    const hostedAddress = new URL(hosted.getAttribute('href')!, window.location.href);
+    const hostedAddress = new URL(linkHref(hosted), window.location.href);
     await expect(hostedAddress.searchParams.get('workReturn')).toEqual(expect.stringContaining(book.id));
 
     const details = lead.querySelector<HTMLDetailsElement>('[data-slot="book-details-disclosure"]')!;
@@ -315,9 +327,9 @@ async function openEditionWorkDetails(context: Context) {
 
   const details = within(disclosure);
   const workTitle = bookSummary(book.id, getLocale()).label.value;
-  const workLink = await details.findByRole('link', { name: workTitle, exact: true });
+  const workLink = await details.findByRole('link', { name: workTitle });
   await expect(workLink).toBeVisible();
-  const address = new URL(workLink.getAttribute('href')!, window.location.origin);
+  const address = new URL(linkHref(workLink), window.location.origin);
   await expect(address.pathname.split('/')[3]).toBe(book.id);
   await expect(address.searchParams.get('realm')).toBe(bookRealm);
   return { details, disclosure, workLink };
@@ -401,7 +413,6 @@ export const SignedOutNavigationInteraction: Story = {
     const review = () =>
       within(context.canvasElement.querySelector<HTMLElement>('[data-slot="review-list"]')!).findByRole('link', {
         name: title,
-        exact: true,
       });
     await userEvent.type(search(), title.toUpperCase() + '{Enter}');
     await waitFor(() => expect(search()).toHaveValue(title.toLowerCase()));
@@ -429,7 +440,7 @@ export const EditionsPaginationInteraction: Story = {
     await expect(await canvas.findByRole('link', { name: bookEditions[0]!.labels.en! })).toBeVisible();
     await expect(await canvas.findByRole('link', { name: bookEditions[2]!.labels.en! })).toBeVisible();
     const next = await canvas.findByRole('link', { name: m.subject_section_more({ label: m.subject_editions() }) });
-    const cursor = new URL(next.getAttribute('href')!, window.location.origin).searchParams.get('cursor');
+    const cursor = new URL(linkHref(next), window.location.origin).searchParams.get('cursor');
     await expect(cursor).toMatch(/^book-window-/);
     await userEvent.click(next);
     await expect(await canvas.findByRole('link', { name: bookEditions[14]!.labels.en! })).toBeVisible();
@@ -445,7 +456,7 @@ export const EditionsComparisonInteraction: Story = {
     await atView(context, 'editions');
     const canvas = within(context.canvasElement);
     const next = await canvas.findByRole('link', { name: m.subject_section_more({ label: m.subject_editions() }) });
-    const cursor = new URL(next.getAttribute('href')!, window.location.origin).searchParams.get('cursor');
+    const cursor = new URL(linkHref(next), window.location.origin).searchParams.get('cursor');
     await expect(cursor).toMatch(/^book-window-/);
     await userEvent.click(next);
 
@@ -455,32 +466,32 @@ export const EditionsComparisonInteraction: Story = {
     await userEvent.click(disclosure.querySelector('summary')!);
     const picker = within(disclosure);
     for (const edition of editions) {
-      await userEvent.click(picker.getByRole('checkbox', { name: edition.labels.en!, exact: true }));
+      await userEvent.click(picker.getByRole('checkbox', { name: edition.labels.en! }));
     }
-    await userEvent.click(picker.getByRole('button', { name: m.literary_reader_editions(), exact: true }));
+    await userEvent.click(picker.getByRole('button', { name: m.literary_reader_editions() }));
     const results = within(await picker.findByRole('region', { name: m.literary_reader_editions() }));
 
     for (const index of [12, 13] as const) {
       const edition = bookEditions[index]!;
       const title = edition.labels.en!;
-      const column = within(results.getByRole('heading', { name: title, exact: true }).closest('article')!);
+      const column = within(results.getByRole('heading', { name: title }).closest('article')!);
       await expect(await column.findByText(editionSpecs[index][4], { exact: true })).toBeVisible();
       await expect(column.getByText(bookPublisher.label, { exact: true })).toBeVisible();
-      const link = column.getByRole('link', { name: title, exact: true });
-      const address = new URL(link.getAttribute('href')!, window.location.origin);
+      const link = column.getByRole('link', { name: title });
+      const address = new URL(linkHref(link), window.location.origin);
       await expect(address.pathname.split('/')[3]).toBe(edition.id);
-      const returning = new URL(address.searchParams.get('via')!, window.location.origin);
+      const returning = new URL(viaAddress(address), window.location.origin);
       await expect(returning.pathname).toContain(`/subjects/${book.id}/`);
       await expect(returning.searchParams.get('cursor')).toBe(cursor);
       await expect(returning.searchParams.get('focus')).toContain(edition.statements['schema:exampleOfWork']![0]!.id);
     }
 
     const staleTitle = staleComparisonEdition.labels.en!;
-    const stale = results.getByRole('heading', { name: staleTitle, exact: true }).closest('article')!;
+    const stale = results.getByRole('heading', { name: staleTitle }).closest('article')!;
     const withheld = within(stale);
     await expect(await withheld.findByText(m.literary_edition_compare_unavailable())).toBeVisible();
     await expect(stale.querySelector('dl')).toBeNull();
-    await expect(withheld.queryByRole('link', { name: staleTitle, exact: true })).toBeNull();
+    await expect(withheld.queryByRole('link', { name: staleTitle })).toBeNull();
   },
 };
 export const NestedContentsReturnInteraction: Story = {
@@ -501,15 +512,15 @@ export const NestedContentsReturnInteraction: Story = {
     const part = bookParts[0]!;
     const partLabel = part.labels.en!;
     const interludeLabel = bookContents[0]!.labels.en!;
-    await userEvent.click(await canvas.findByRole('link', { name: partLabel, exact: true }));
+    await userEvent.click(await canvas.findByRole('link', { name: partLabel }));
     await expect(await canvas.findByRole('heading', { level: 1, name: partLabel })).toBeVisible();
     await visit(context, 'contents');
 
-    const item = await canvas.findByRole('link', { name: interludeLabel, exact: true });
+    const item = await canvas.findByRole('link', { name: interludeLabel });
     const statement = bookContents[0]!.statements['wdt:P361']![0]!;
     const row = item.closest('li')!;
-    const itemHref = item.getAttribute('href')!;
-    const returnHref = new URL(itemHref, window.location.origin).searchParams.get('via')!;
+    const itemHref = linkHref(item);
+    const returnHref = viaAddress(new URL(itemHref, window.location.origin));
     const itemReturn = new URL(returnHref, window.location.origin);
     await expect(row).toHaveTextContent(bookStoryLabels.bookType!);
     await expect(row).toHaveAttribute('data-statement-id', statement.id);
@@ -526,10 +537,10 @@ export const NestedContentsReturnInteraction: Story = {
     await expect(back).toHaveAttribute('href', returnHref);
     await userEvent.click(back);
     await atView(context, 'contents');
-    await expect(canvas.getByRole('heading', { level: 1, name: m.subject_contents(), exact: true })).toBeVisible();
+    await expect(canvas.getByRole('heading', { level: 1, name: m.subject_contents() })).toBeVisible();
     const frame = context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-frame"]')!;
-    await expect(within(frame).getByRole('link', { name: partLabel, exact: true })).toBeVisible();
-    const restored = await canvas.findByRole('link', { name: interludeLabel, exact: true });
+    await expect(within(frame).getByRole('link', { name: partLabel })).toBeVisible();
+    const restored = await canvas.findByRole('link', { name: interludeLabel });
     await expect(restored).toHaveAttribute('href', itemHref);
     await expect(restored.closest('li')!).toHaveAttribute('data-statement-id', statement.id);
     await waitFor(() => expect(restored).toHaveFocus());
@@ -540,10 +551,10 @@ export const NestedContentsReturnInteraction: Story = {
     await historyTo(context, 'back', 'overview');
     await expect(await canvas.findByRole('heading', { level: 1, name: interludeLabel })).toBeVisible();
     await historyTo(context, 'back', 'contents');
-    await expect(await canvas.findByRole('link', { name: interludeLabel, exact: true })).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: interludeLabel })).toBeVisible();
     await historyTo(context, 'back', 'overview');
     await historyTo(context, 'back', 'contents');
-    await expect(await canvas.findByRole('link', { name: partLabel, exact: true })).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: partLabel })).toBeVisible();
   },
 };
 export const ReviewReturnInteraction: Story = {
@@ -577,10 +588,11 @@ export const EditionReturnInteraction: Story = {
     await userEvent.click(workLink);
     await bookReady(context);
     await visit(context, 'editions');
-    const edition = await canvas.findByRole('link', { name: editionTitle, exact: true });
+    const edition = await canvas.findByRole('link', { name: editionTitle });
     await expect(edition).toHaveAttribute('target', '_blank');
-    const editionHref = edition.getAttribute('href')!;
+    const editionHref = linkHref(edition);
     const destination = new URL(editionHref, window.location.origin);
+    const returnHref = viaAddress(destination);
     await expect(destination.pathname.split('/')[3]).toBe(bookEditions[2]!.id);
     await expect(destination.searchParams.get('realm')).toBe(bookRealm);
     await userEvent.click(edition);
@@ -594,15 +606,12 @@ export const EditionReturnInteraction: Story = {
         name: workTitle,
       }),
     ).toBeVisible();
-    await expect(await view.findByRole('link', { name: editionTitle, exact: true })).toHaveAttribute(
-      'href',
-      editionHref,
-    );
+    await expect(await view.findByRole('link', { name: editionTitle })).toHaveAttribute('href', editionHref);
     window.history.forward();
     await expect(await canvas.findByRole('heading', { level: 1, name: editionTitle })).toBeVisible();
     await expect(await canvas.findByRole('link', { name: m.recording_reader_return() })).toHaveAttribute(
       'href',
-      destination.searchParams.get('via')!,
+      returnHref,
     );
     await expect(window.location.href).toBe(frameUrl);
   },

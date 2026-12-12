@@ -1,3 +1,4 @@
+import './support/ensure-document.ts';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
 import { dirname } from 'node:path';
@@ -13,6 +14,9 @@ import {
 } from '../src/features/feed/home-work-library/contract';
 import { HomeWorkLibraryAction, HomeWorkLibraryProvider } from '../src/features/feed/home-work-library/view';
 import { createHomeWorkLibraryAdmission } from '../src/features/feed/home-work-library/admission';
+import { bundledRelease } from '@rezics/definitions/bundled';
+import { libraryStateLabel } from '../src/library/profiles';
+import { recordedBookState } from '../src/kernel/fake/library-entry-states';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
 import { m } from '../src/paraglide/messages.js';
 import { setLocale } from '../src/paraglide/runtime.js';
@@ -35,7 +39,7 @@ function projection(current: () => boolean = () => true): HomeWorkLibraryProject
         {
           rowKey: 'occurrence-1',
           subjectId: 'work-1',
-          entry: { state: 'present', value: { subjectId: 'work-1', state: 'reading', revision: 4 } },
+          entry: { state: 'present', value: { subjectId: 'work-1', state: recordedBookState(1)!, revision: 4 } },
           score: { state: 'present', value: { reader: scope.reader, kind: 'ready', units: 16 } },
           actions: { state: 'current', allowed: [] },
         },
@@ -219,7 +223,13 @@ test('the mounted action keeps its destination while stale or missing private ro
   const render = (expectedScope = scope, prepared = current) => (
     <QueryClientProvider client={client}>
       <HomeWorkLibraryProvider expectedScope={expectedScope} signedIn enabled projection={prepared}>
-        <HomeWorkLibraryAction rowKey="occurrence-1" subjectId="work-1" href={destination} locale="en" />
+        <HomeWorkLibraryAction
+          rowKey="occurrence-1"
+          subjectId="work-1"
+          subjectType="schema:Book"
+          href={destination}
+          locale="en"
+        />
         <HomeWorkLibraryAction subjectId="omitted-work" href={destination} locale="en" />
       </HomeWorkLibraryProvider>
     </QueryClientProvider>
@@ -227,7 +237,12 @@ test('the mounted action keeps its destination while stale or missing private ro
   try {
     setLocale('en', { reload: false });
     await act(async () => root.render(render()));
-    expect(host.textContent).toContain('Library state');
+    const entryLabel = libraryStateLabel(bundledRelease, 'schema:Book', recordedBookState(1)!, 'en')!;
+    expect(host.querySelector('[data-slot="home-work-library-entry"] bdi')?.textContent).toBe(entryLabel.text);
+    const actions = host.querySelectorAll('[data-slot="feed-library-action"]');
+    expect(actions[0]?.textContent).toBe(m.collection_viewer_heading());
+    expect(actions[1]?.textContent).toBe(m.feed_action_library());
+    expect(host.textContent).not.toContain(m.discovery_not_in_library());
     expect(host.querySelector('button')).toBeNull();
     expect(host.querySelector('[data-slot="home-work-library-actions-unavailable"]')).toBeNull();
     expect(host.textContent).toContain('8 / 10');
