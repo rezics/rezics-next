@@ -80,7 +80,10 @@ async function historyTo(context: Context, direction: 'back' | 'forward', view: 
 }
 
 export const Home: Story = {
-  parameters: { docs: { description: { story: 'Reviewer totals, tags and following are local Storybook samples.' } } },
+  parameters: {
+    reportPreview: true,
+    docs: { description: { story: 'Reviewer totals, tags and following are local Storybook samples.' } },
+  },
   render: () => <BookStory />,
   play: async (context) => {
     await bookReady(context);
@@ -147,9 +150,39 @@ export const Home: Story = {
       within(profile).getByRole('button', { name: `${m.library_follow()}: ${atlasShowcaseReviewer.displayName}` }),
     ).toBeVisible();
     await expect(profile.querySelector('[data-slot="avatar"]')?.getBoundingClientRect().width).toBeCloseTo(44);
-    const reviewMenu = await within(rows[0]!).findByRole('button', { name: m.report_more() });
-    await expect(reviewMenu.closest('[data-slot="feed-action-bar"]')).toContainElement(reviewMenu);
-    await expect(within(rows[1]!).queryByRole('button', { name: m.report_more() })).toBeNull();
+    const portal = within(canvasElement.ownerDocument.body);
+    // Both reviews have personal actions. Only the first supplies current reporting advice.
+    for (const [index, row] of rows.slice(0, 2).entries()) {
+      const trigger = await within(row).findByRole('button', { name: m.report_more() });
+      await expect(trigger.closest('[data-slot="feed-action-bar"]')).toContainElement(trigger);
+      trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
+      await userEvent.click(trigger);
+      const sheet = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+      const menu = await portal.findByRole(sheet ? 'dialog' : 'menu', { name: m.report_more() });
+      const items = within(menu);
+      const role = sheet ? 'button' : 'menuitem';
+      await waitFor(() => {
+        for (const name of [m.report_copy(), m.favorites_heading(), m.thread_watch_watch()])
+          expect(items.getByRole(role, { name })).toBeVisible();
+        if (index === 0) {
+          const report = items.getByRole(role, { name: m.report_action() });
+          expect(report).toBeVisible();
+          expect(report).toBeEnabled();
+          expect(report).not.toHaveAttribute('aria-disabled', 'true');
+        } else expect(items.queryByText(m.report_action(), { exact: true })).toBeNull();
+      });
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(menu).not.toBeInTheDocument();
+        const button = within(row).getByRole('button', { name: m.report_more() });
+        expect(button).toHaveFocus();
+        const { left, top, width, height } = button.getBoundingClientRect();
+        const hit = button.ownerDocument.elementFromPoint(left + width / 2, top + height / 2);
+        expect(button.contains(hit)).toBe(true);
+      });
+    }
+    state.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
     const short = within(rows[4]!);
     await waitFor(() => expect(short.getByText(m.disclosure_show_more(), { exact: true })).not.toBeVisible());
     await expect(within(rows[7]!).getByRole('button', { name: m.subject_spoiler_show() })).toBeVisible();
