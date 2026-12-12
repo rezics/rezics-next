@@ -208,7 +208,7 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/focused-runner.test.ts`                      | 148                                                     | inspect                            |
 | `apps/web/tests/format.test.ts`                              | 10                                                      | inspect                            |
 | `apps/web/tests/generate.test.ts`                            | 24                                                      | inspect                            |
-| `apps/web/tests/header-search-composition.test.tsx`          | 21, 29, 46                                              | storybook-direct                   |
+| `apps/web/tests/header-search-composition.test.tsx`          | 55, 83, 85                                              | storybook-direct                   |
 | `apps/web/tests/home-continue.test.ts`                       | 140, 332, 352, 430, 450                                 | vite-dev-preview                   |
 | `apps/web/tests/hydration.test.ts`                           | 30                                                      | inspect                            |
 | `apps/web/tests/inbox-list-rows.test.ts`                     | 110                                                     | inspect                            |
@@ -253,7 +253,6 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/platform-closed.test.ts`                     | 117, 322, 338, 403                                      | vite-dev-preview                   |
 | `apps/web/tests/post-history-recovery.test.ts`               | 114                                                     | inspect                            |
 | `apps/web/tests/progress-pages-layout.test.ts`               | 382, 695                                                | inspect                            |
-| `apps/web/tests/progress-profiles.test.ts`                   | 479, 499                                                | inspect                            |
 | `apps/web/tests/rate-limit.test.ts`                          | 52, 189, 209                                            | vite-dev-preview                   |
 | `apps/web/tests/record-script.test.ts`                       | 102, 110, 149                                           | inspect, inspect                   |
 | `apps/web/tests/recorded-responses.test.ts`                  | 18                                                      | inspect                            |
@@ -266,14 +265,6 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/scaffold.test.ts`                            | 20, 40                                                  | vite-dev-preview                   |
 | `apps/web/tests/screenshots-build.test.ts`                   | 11                                                      | inspect                            |
 | `apps/web/tests/screenshots.test.ts`                         | 44                                                      | inspect                            |
-| `apps/web/tests/search-facets.test.ts`                       | 52, 118, 137, 172                                       | vite-dev-preview                   |
-| `apps/web/tests/search-result-kind-navigation.test.ts`       | 94                                                      | inspect                            |
-| `apps/web/tests/search-results-filtering.test.ts`            | 92                                                      | inspect                            |
-| `apps/web/tests/search-results.test.ts`                      | 124, 154, 174, 209                                      | vite-dev-preview                   |
-| `apps/web/tests/search-seo.test.ts`                          | 24, 96                                                  | inspect                            |
-| `apps/web/tests/search-story-identity.test.ts`               | 23, 34, 74                                              | storybook-direct                   |
-| `apps/web/tests/search-story.test.ts`                        | 29, 40, 79                                              | storybook-direct                   |
-| `apps/web/tests/search.test.ts`                              | 59, 110, 130, 166                                       | vite-dev-preview                   |
 | `apps/web/tests/security-headers.test.ts`                    | 53, 216, 247, 252, 281                                  | vite-dev-preview, vite-dev-preview |
 | `apps/web/tests/server-custody.test.ts`                      | 102, 109, 140, 146                                      | inspect                            |
 | `apps/web/tests/session-controls.test.ts`                    | 49, 160, 168, 191, 224                                  | vite-dev-preview                   |

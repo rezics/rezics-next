@@ -172,12 +172,6 @@
     "tests/request-cost.test.ts": {
       "wall": 202.4237
     },
-    "tests/search-story.test.ts": {
-      "wall": 144.9124
-    },
-    "tests/search-facets.test.ts": {
-      "wall": 68.8198
-    },
     "tests/security-headers.test.ts": {
       "wall": 132.3477
     },

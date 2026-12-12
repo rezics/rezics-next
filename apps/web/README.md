@@ -1265,29 +1265,21 @@ Each server render and browser session has its own query cache. Public reads sta
 - **Bound:** K/D/R/A = 0; no body buffered; header parsing/sorting depends on header length, not database size
 - **Growth check:** `tests/request-cost.test.ts`: `locale resolution stays within its bound as s grows`
 
-### Search page (`/<locale>/search`)
+### Search in the page header
 
-- **Touches:** In parallel: one `POST /v1/subjects:search` and one `POST /v1/subjects:facets`; the search read asks for
-  descriptions, the reader's language chain (at most four languages) and the properties that give each hit its year
-  (at most four time properties across types, the type's first on a single-type search) plus, for a single-type search,
-  at most two facet properties; the facets read of a single-type search asks for the type's facet properties, and that
-  of a search across types asks for the type counts, so the types are listed by count; active definitions digest
-  cached for 60 s and release cached by digest without expiry
-- Non-English requests send the locale and its related scripts without English; English requests send `en` alone, so the kernel can choose a Japanese original title before falling back to English.
-- **Bound:** 2 K and 0 D per search; result page is at most 100 entries and facet work is bounded to 8 properties × 10
-  values; the response stays O(page size), with each description at most 200 grapheme clusters in at most four languages
-  and at most 3 properties × 3 values per hit, one cover summary per hit and no media call; 0 R/A
-- **Growth check:** `tests/search-facets.test.ts`:
-  `searches read the definitions release once per digest and make two kernel reads each`
-- **Growth check:** `tests/request-languages.test.ts` keeps search and home request counts fixed at 1, 10 and 100
-  matching subjects
+The header opens Search on the current page. A direct `/<locale>/search` visit returns a 307 to localized
+Home with the submitted query in `#search` or `#search-filters`. The fragment belongs to the browser.
+Opening a result or returning to the host preserves each page’s own position.
 
-### Top rated search
+A public mixed search makes one anonymous `POST /v1/subjects:search` for a `discovery-v1` window. It asks
+for up to 10 hits, a kind window of 8, descriptions and the selected language chain. It needs no per-hit
+reads. A stale result or kind cursor permits one restart without either cursor. Top rated sends
+`sort: rating` with the same query and filters. A missing score stays absent.
 
-- **Touches:** One `POST /v1/subjects:search` with `sort: rating` for each page. An outdated cursor causes one additional first-page search request; the result envelope and facet reads stay the same.
-- **Bound:** One search read per page view, two at most after a stale cursor. The public Global score is displayed only when the result contains a score; a missing figure stays blank.
-- **Presentation:** Relevance remains the default and is omitted from the URL; Top rated preserves the query and filters. The page follows returned facet order and displays no search total, facet value count or count-relation metadata under either sort.
-- **Growth check:** `tests/search-rating-sort.test.ts` covers the rating request and a single stale-cursor restart. See `tests/search-recovery.test.ts` for retry and `tests/search-results.test.ts` for result navigation.
+`tests/search.test.ts` covers the redirect. `tests/request-cost.test.ts`, `tests/request-languages.test.ts`
+and `tests/search-rating-sort.test.ts` cover request bounds, language selection and cursor recovery.
+`tests/header-search-composition.test.tsx` and `tests/search-results.test.ts` cover the header, result
+destinations and keyboard return.
 
 ### Suggestions (shell typeahead)
 
