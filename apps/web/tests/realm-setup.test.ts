@@ -11,6 +11,7 @@ import {
   retainSetupAttempt,
   setupAttempt,
   setupCommandSchema,
+  setupMetadataChanges,
   type SetupSnapshot,
 } from '../src/community/realm-setup';
 
@@ -272,4 +273,107 @@ test('only explicit discard abandons an erased, denied, cleared or interrupted C
   } finally {
     picker.dispose();
   }
+});
+
+test('after another manager protects a Realm, a catalogue-only PATCH and replay preserve the new privacy and title', async () => {
+  const baseline = {
+    id: edit.realmId,
+    head: edit.head,
+    title: 'Open workshop',
+    summary: 'First season',
+    visibility: 'public' as const,
+    address: null,
+    contextId: null,
+    governanceReadOnly: false,
+  };
+  const latest = {
+    ...baseline,
+    head: crypto.randomUUID(),
+    title: 'Private workshop',
+    summary: 'Second season',
+    visibility: 'protected' as const,
+  };
+  const draft = { step: 'settings', realmId: baseline.id, head: baseline.head } as const;
+  expect(v.safeParse(setupCommandSchema, { ...draft, key }).success).toBe(false);
+  const choice = { contextId: globalContext };
+  const changes = setupMetadataChanges(baseline, baseline);
+  expect(changes).toEqual({});
+  const writes: Request[] = [];
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      writes.push(new Request(input, init));
+      if (writes.length < 3) return Response.json({ code: 'refused' }, { status: writes.length === 1 ? 412 : 503 });
+      return Response.json({
+        realm: { ...recording.realm, ...latest, ...choice, headRevisionId: crypto.randomUUID() },
+      });
+    },
+  });
+  const first = v.parse(setupCommandSchema, { ...draft, ...changes, ...choice, key });
+  expect(await commandSetup(client, 'Bearer organizer', first)).toMatchObject({ reason: 'conflict' });
+  const refreshed = { ...latest, ...changes };
+  const attempt = setupAttempt(
+    null,
+    { ...draft, head: latest.head, ...setupMetadataChanges(latest, refreshed), ...choice },
+    nextKey,
+  );
+  expect(retainSetupAttempt(await commandSetup(client, 'Bearer organizer', attempt))).toBe(true);
+  const retry = setupAttempt(attempt, { ...draft, visibility: 'public' }, key);
+  expect(retry).toBe(attempt);
+  expect(Object.isFrozen(retry)).toBe(true);
+  expect(await commandSetup(client, 'Bearer organizer', retry)).toMatchObject({
+    kind: 'realm',
+    realm: { visibility: 'protected', title: latest.title, summary: latest.summary, contextId: globalContext },
+  });
+  expect(writes).toHaveLength(3);
+  for (const [index, write] of writes.entries()) {
+    expect(write.method).toBe('PATCH');
+    expect(await write.json()).toEqual(choice);
+    expect(write.headers.get('if-match')).toBe(JSON.stringify(index === 0 ? baseline.head : latest.head));
+    expect(write.headers.get('idempotency-key')).toBe(JSON.stringify(index === 0 ? key : nextKey));
+  }
+
+  const local = { ...baseline, contextId: globalContext, title: ' My exact draft ', summary: '' };
+  const edited = setupMetadataChanges({ ...baseline, contextId: globalContext }, local);
+  expect(edited).toEqual({ title: local.title, summary: '' });
+  const rebased = { ...latest, contextId: globalContext, ...edited };
+  expect(setupMetadataChanges(rebased, { ...rebased, visibility: 'public' })).toEqual({ visibility: 'public' });
+  expect(setupMetadataChanges(latest, rebased)).toEqual(edited);
+});
+
+test('bookmarked setup and refresh withhold both operations while orphaned and recheck each grant on recovery', async () => {
+  let orphaned = true;
+  let actions = 0;
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      const request = new Request(input, init);
+      if (new URL(request.url).pathname === '/v1/viewerActions') {
+        actions++;
+        const operations = orphaned ? ['realm_address.change', 'realm.update'] : ['realm.update'];
+        return Response.json({
+          resources: [
+            { type: 'community.realm', id: edit.realmId, viewerActions: [{ action: 'realm:manage', operations }] },
+          ],
+        });
+      }
+      return Response.json({
+        realm: { ...recording.realm, ownershipState: orphaned ? 'orphaned' : 'owned', governanceReadOnly: orphaned },
+      });
+    },
+  });
+  const read = () => readSetup(client, 'Bearer organizer', edit.realmId);
+  for (const result of [await read(), await read()]) {
+    expect(result).toMatchObject({
+      kind: 'ready',
+      realm: { governanceReadOnly: true },
+      permitted: { settings: false, address: false },
+    });
+  }
+  expect(actions).toBe(0);
+  orphaned = false;
+  expect(await read()).toMatchObject({
+    kind: 'ready',
+    realm: { governanceReadOnly: false },
+    permitted: { settings: true, address: false },
+  });
+  expect(actions).toBe(1);
 });

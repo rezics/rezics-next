@@ -66,7 +66,7 @@ const creation = v.strictObject({
 }) satisfies v.GenericSchema<Omit<Extract<SetupCommand, { step: 'realm' }>, 'step' | 'key'>>;
 
 /** Only Storybook's kernel receives these illustrative reads and the local creation receipt. */
-function prepareSetup(withCatalogue = true) {
+function prepareSetup(withCatalogue = true, orphaned = false) {
   let lookups = 0;
   const previous = globalThis.fetch;
   async function fetcher(input: RequestInfo | URL, init?: RequestInit) {
@@ -75,7 +75,13 @@ function prepareSetup(withCatalogue = true) {
     const request = new Request(input, init);
     if (request.headers.get('authorization') !== 'Bearer recorded-story-token') return previous(request);
     if (request.method === 'GET' && url.pathname === `/v1/realms/${recording.realm.realmId}`)
-      return Response.json({ realm: recording.realm });
+      return Response.json({
+        realm: {
+          ...recording.realm,
+          ownershipState: orphaned ? 'orphaned' : 'owned',
+          governanceReadOnly: orphaned,
+        },
+      });
     if (request.method === 'POST' && url.pathname === '/v1/viewerActions') {
       const check = v.safeParse(addressCheck, await request.clone().json());
       if (check.success)
@@ -83,7 +89,12 @@ function prepareSetup(withCatalogue = true) {
           resources: [
             {
               ...check.output.resources[0],
-              viewerActions: [{ action: 'realm:manage', operations: ['realm_address.change'] }],
+              viewerActions: [
+                {
+                  action: 'realm:manage',
+                  operations: orphaned ? ['realm_address.change', 'realm.update'] : ['realm_address.change'],
+                },
+              ],
             },
           ],
         });
@@ -218,5 +229,32 @@ export const AddressOnly: Story = {
     await expect(view.queryByRole('button', { name: m.realm_setup_save_settings() })).toBeNull();
     await expect(view.queryByRole('button', { name: m.realm_setup_create_realm() })).toBeNull();
     await expect(view.getByText(m.realm_setup_realm_hint())).not.toBeVisible();
+  },
+};
+
+export const OrphanedBookmark: Story = {
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={`/realms/new?realmId=${recording.realm.realmId}`}
+      prepareFixture={() => prepareSetup(true, true)}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(within(context.canvasElement).getByRole('main'));
+    const readOnly = async () => {
+      await expect(await view.findByText(m.realm_claim_orphaned())).toBeVisible();
+      await expect(view.queryByRole('textbox')).toBeNull();
+      await expect(view.queryByRole('button', { name: m.realm_setup_save_settings() })).toBeNull();
+      await expect(view.queryByRole('button', { name: m.realm_setup_save_address() })).toBeNull();
+    };
+    await readOnly();
+    const refresh = view.getByRole('button', { name: m.realm_setup_refresh() });
+    await userEvent.click(refresh);
+    await waitFor(() => expect(refresh).toBeEnabled());
+    await readOnly();
   },
 };

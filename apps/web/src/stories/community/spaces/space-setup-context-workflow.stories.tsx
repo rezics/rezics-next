@@ -65,6 +65,7 @@ export const Denied: Story = {
     const view = within(canvasElement);
     await userEvent.click(await view.findByText(m.setup_context_configured()));
     await view.findByText(m.setup_context_denied());
+    await userEvent.type(view.getByRole('textbox', { name: m.realm_setup_title() }), ' draft');
     await expect(view.getByRole('button', { name: m.realm_setup_save_settings() })).toBeEnabled();
     await expect(view.queryByRole('button', { name: m.setup_context_use_current() })).toBeNull();
   },
