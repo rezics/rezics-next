@@ -2,17 +2,18 @@
  * ---
  * acceptance:
  *   - a suspended account's earlier bearer reads nothing while anonymous reads answer as before
- *   - author and moderator walk board pages with their own cursors without repeats or gaps under inserts and current access changes
+ *   - author and moderator walk Realm discussion pages with their own cursors without repeats or gaps under inserts and current access changes
  * ---
  */
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { documentText, serializeDocument, type DocumentSnapshot } from '@rezics/document';
-import type { Board, Content } from '../../../../specs/content-disclosure-driver.ts';
+import type { Place, Content } from '../../../../specs/content-disclosure-driver.ts';
 import { refreshBoardRankBatch } from '../../src/content/board-rank.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { createContentDisclosureDriver } from './disclosure-driver.ts';
 import * as nativeSystem from './support/native-system.ts';
+import { discussionThreadsPath } from './support/discussion-place-seed.ts';
 import { digest } from './support/media-fixtures.ts';
 
 type Persona = 'anonymous' | 'author' | 'moderator' | 'suspended';
@@ -46,7 +47,7 @@ async function read(persona: Persona, path: string) {
   );
 }
 
-async function failure(response: Response, code: 'not_found' | 'invalid_credentials' | 'invalid_request') {
+async function failure(response: Response, code: 'not_found' | 'invalid_credentials' | 'invalid_cursor') {
   const status = code === 'not_found' ? 404 : code === 'invalid_credentials' ? 401 : 400;
   expect(response.status).toBe(status);
   expect(response.headers.get(SESSION_HEADER)).toBeNull();
@@ -56,7 +57,7 @@ async function failure(response: Response, code: 'not_found' | 'invalid_credenti
   expect(body).toEqual({
     type: `https://rezics.com/problems/${code}`,
     title:
-      code === 'not_found' ? 'Not Found' : code === 'invalid_credentials' ? 'Invalid Credentials' : 'Invalid Request',
+      code === 'not_found' ? 'Not Found' : code === 'invalid_credentials' ? 'Invalid Credentials' : 'Invalid Cursor',
     status,
     code,
     retryable: false,
@@ -71,6 +72,10 @@ async function evidence() {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     const result: Record<string, unknown[]> = {};
     for (const table of [
+      'community.realm',
+      'community.realm_revision',
+      'content.publication_policy',
+      'content.publication_policy_thread',
       'content.thread',
       'content.post',
       'content.revision',
@@ -109,10 +114,10 @@ async function firstPost(thread: Content) {
 
 test("a suspended account's earlier bearer reads nothing while anonymous reads answer as before", async () => {
   const personas = ['anonymous', 'author', 'moderator', 'suspended'] as const;
-  const board = await driver.board();
-  const thread = await driver.publish({ board, body: 'Public opening sentinel' });
+  const place = await driver.place();
+  const thread = await driver.publish({ place, body: 'Public opening sentinel' });
   const opening = await firstPost(thread);
-  const post = await driver.publish({ board, thread, body: 'Earlier post sentinel' });
+  const post = await driver.publish({ place, thread, body: 'Earlier post sentinel' });
   const edited = await driver.edit(post, 'Current post sentinel');
   await driver.projection('drain');
   const itemPaths = [
@@ -126,14 +131,14 @@ test("a suspended account's earlier bearer reads nothing while anonymous reads a
     `/v1/posts/${post.id}/revisions`,
     `/v1/threads/${thread.id}/posts`,
   ];
-  const boardPaths = [`/v1/audiences/${board.id}`, `/v1/audiences/${board.id}/threads?limit=2`];
+  const placePaths = [`/v1/realms/${place.realmId}`, discussionThreadsPath(place, { limit: '2' })];
   const publicBefore = await evidence();
   for (const persona of personas) {
     if (persona === 'suspended') {
-      for (const path of [...itemPaths, ...boardPaths]) await failure(await read(persona, path), 'invalid_credentials');
+      for (const path of [...itemPaths, ...placePaths]) await failure(await read(persona, path), 'invalid_credentials');
       continue;
     }
-    expect((await json(persona, boardPaths[0]!)).board.id).toBe(board.id);
+    expect((await json(persona, placePaths[0]!)).realm.realmId).toBe(place.realmId);
     for (const path of [
       itemPaths[0]!,
       `/v1/posts/${opening.id}`,
@@ -157,11 +162,11 @@ test("a suspended account's earlier bearer reads nothing while anonymous reads a
     }
     const openingHistory = await json(persona, `/v1/posts/${opening.id}/revisions`);
     expect(openingHistory.next).toBeNull();
-    expect(openingHistory.revisions.map((revision: { id: string }) => revision.id)).toEqual([thread.revision.id]);
+    expect(openingHistory.revisions.map((revision: { revisionId: string }) => revision.revisionId)).toEqual([thread.revision.id]);
     assertBody(openingHistory.revisions[0], 'Public opening sentinel', thread.revision.hash);
     const history = await json(persona, `/v1/posts/${post.id}/revisions`);
     expect(history.next).toBeNull();
-    expect(history.revisions.map((revision: { id: string }) => revision.id).sort()).toEqual(
+    expect(history.revisions.map((revision: { revisionId: string }) => revision.revisionId).sort()).toEqual(
       [post.revision.id, edited.id].sort(),
     );
     for (const [revision, text] of [
@@ -169,11 +174,12 @@ test("a suspended account's earlier bearer reads nothing while anonymous reads a
       [edited, 'Current post sentinel'],
     ] as const)
       assertBody(
-        history.revisions.find((value: { id: string }) => value.id === revision.id),
+        history.revisions.find((value: { revisionId: string }) => value.revisionId === revision.id),
         text,
         revision.hash,
       );
-    const page = await json(persona, boardPaths[1]!);
+    const page = await json(persona, placePaths[1]!);
+    expect(page.placeId).toBe(place.realmId);
     expect(page.threads.map((value: { id: string }) => value.id)).toEqual([thread.id]);
     expect(page.threads[0].firstPost.revisionId).toBe(thread.revision.id);
     assertBody(page.threads[0].firstPost, 'Public opening sentinel', thread.revision.hash);
@@ -190,13 +196,13 @@ test("a suspended account's earlier bearer reads nothing while anonymous reads a
   await driver.grantRead('moderator', post);
   const protectedBefore = await evidence();
   for (const persona of personas) {
-    for (const path of [...itemPaths, ...boardPaths]) {
+    for (const path of [...itemPaths, ...placePaths]) {
       if (persona === 'suspended') await failure(await read(persona, path), 'invalid_credentials');
       else if (persona === 'anonymous' && itemPaths.includes(path))
         await failure(await read(persona, path), 'not_found');
       else {
         const result = await json(persona, path);
-        if (path === boardPaths[1])
+        if (path === placePaths[1])
           expect(result.threads.map((value: { id: string }) => value.id)).toEqual(
             persona === 'anonymous' ? [] : [thread.id],
           );
@@ -218,11 +224,11 @@ test("a suspended account's earlier bearer reads nothing while anonymous reads a
           }
           if (result.revisions) {
             const isOpening = path.startsWith(`/v1/posts/${opening.id}`);
-            expect(result.revisions.map((revision: { id: string }) => revision.id).sort()).toEqual(
+            expect(result.revisions.map((revision: { revisionId: string }) => revision.revisionId).sort()).toEqual(
               (isOpening ? [thread.revision.id] : [post.revision.id, edited.id]).sort(),
             );
             for (const value of result.revisions) {
-              const revision = isOpening ? thread.revision : value.id === post.revision.id ? post.revision : edited;
+              const revision = isOpening ? thread.revision : value.revisionId === post.revision.id ? post.revision : edited;
               assertBody(
                 value,
                 isOpening
@@ -241,9 +247,9 @@ test("a suspended account's earlier bearer reads nothing while anonymous reads a
   expect(await evidence()).toEqual(protectedBefore);
 
   // A separate public thread preserves the public withheld form, including the author-only decision.
-  const withheldThread = await driver.publish({ board, body: 'Withheld opening sentinel' });
+  const withheldThread = await driver.publish({ place, body: 'Withheld opening sentinel' });
   const withheldOpening = await firstPost(withheldThread);
-  const reply = await driver.publish({ board, thread: withheldThread, body: 'Retained visible reply' });
+  const reply = await driver.publish({ place, thread: withheldThread, body: 'Retained visible reply' });
   expect(
     (await driver.takedown('moderator', { kind: 'post', id: withheldOpening.id }, crypto.randomUUID())).response.status,
   ).toBe(200);
@@ -256,7 +262,7 @@ test("a suspended account's earlier bearer reads nothing while anonymous reads a
       `/v1/posts/${withheldOpening.id}`,
       `/v1/posts/${withheldOpening.id}/revisions/${withheldThread.revision.id}`,
       `/v1/posts/${withheldOpening.id}/revisions`,
-      boardPaths[1]!,
+      placePaths[1]!,
     ];
     if (persona === 'suspended') {
       for (const path of paths) await failure(await read(persona, path), 'invalid_credentials');
@@ -278,7 +284,7 @@ test("a suspended account's earlier bearer reads nothing while anonymous reads a
     expect(page.posts[0]).toEqual(detail.firstPost);
     expect(page.posts[1]).toMatchObject({ id: reply.id, revisionId: reply.revision.id });
     assertBody(page.posts[1], 'Retained visible reply', reply.revision.hash);
-    const listing = await json(persona, boardPaths[1]!);
+    const listing = await json(persona, placePaths[1]!);
     expect(listing.threads.find((value: { id: string }) => value.id === withheldThread.id).firstPost).toEqual(
       detail.firstPost,
     );
@@ -297,15 +303,15 @@ test("a suspended account's earlier bearer reads nothing while anonymous reads a
     ])
       await failure(await read(persona, path), persona === 'suspended' ? 'invalid_credentials' : 'not_found');
     if (persona !== 'suspended')
-      expect((await json(persona, boardPaths[1]!)).threads.map((value: { id: string }) => value.id)).not.toContain(
+      expect((await json(persona, placePaths[1]!)).threads.map((value: { id: string }) => value.id)).not.toContain(
         withheldThread.id,
       );
   }
   expect(await evidence()).toEqual(takenDownBefore);
 
-  const erased = await driver.publish({ board, body: 'Permanently erased opening sentinel' });
+  const erased = await driver.publish({ place, body: 'Permanently erased opening sentinel' });
   const erasedOpening = await firstPost(erased);
-  const erasedPost = await driver.publish({ board, thread: erased, body: 'Permanently erased reply sentinel' });
+  const erasedPost = await driver.publish({ place, thread: erased, body: 'Permanently erased reply sentinel' });
   // Exact erased metadata is explicitly granted; owner roles alone do not authorize history.
   for (const persona of ['author', 'moderator'] as const) {
     await driver.grantRead(persona, erased);
@@ -331,7 +337,7 @@ test("a suspended account's earlier bearer reads nothing while anonymous reads a
       `/v1/posts/${erasedOpening.id}/revisions`,
       `/v1/posts/${erasedPost.id}/revisions`,
       `/v1/threads/${erased.id}/posts`,
-      boardPaths[1]!,
+      placePaths[1]!,
     ];
     if (persona === 'suspended') {
       const before = await evidence();
@@ -366,7 +372,7 @@ test("a suspended account's earlier bearer reads nothing while anonymous reads a
     const posts = (await json(persona, paths[7]!)).posts;
     expect(posts.map((value: { id: string }) => value.id)).toEqual([erasedOpening.id, erasedPost.id]);
     for (const value of posts) expect(value).toMatchObject({ availability: 'erased', body: null, sha256: null });
-    const listed = (await json(persona, boardPaths[1]!)).threads.find(
+    const listed = (await json(persona, placePaths[1]!)).threads.find(
       (value: { id: string }) => value.id === erased.id,
     );
     expect(listed).toBeDefined();
@@ -389,13 +395,12 @@ type Page = {
 
 async function page(
   persona: 'author' | 'moderator',
-  board: Board,
+  place: Place,
   sort: 'newest' | 'active',
   cursor?: string,
 ): Promise<Page> {
-  const query = new URLSearchParams({ limit: '2', sort });
-  if (cursor !== undefined) query.set('cursor', cursor);
-  return json(persona, `/v1/audiences/${board.id}/threads?${query}`) as Promise<Page>;
+  const query = { limit: '2', sort, ...(cursor === undefined ? {} : { cursor }) };
+  return json(persona, discussionThreadsPath(place, query)) as Promise<Page>;
 }
 
 function order(items: WalkItem[], sort: 'newest' | 'active', at: number) {
@@ -407,15 +412,15 @@ function order(items: WalkItem[], sort: 'newest' | 'active', at: number) {
   );
 }
 
-test('author and moderator walk board pages with their own cursors without repeats or gaps under inserts and current access changes', async () => {
+test('author and moderator walk Realm discussion pages with their own cursors without repeats or gaps under inserts and current access changes', async () => {
   for (const sort of ['newest', 'active'] as const) {
-    const board = await driver.board();
+    const place = await driver.place();
     const base = Date.now() - 3_600_000;
     const rankAt = Date.now() + 30 * 60_000;
     const items: WalkItem[] = [];
     async function publish(offset: number, text: string) {
       const createdAt = base + offset;
-      const content = await driver.publish({ board, body: text, createdAt: new Date(createdAt).toISOString() });
+      const content = await driver.publish({ place, body: text, createdAt: new Date(createdAt).toISOString() });
       const item = {
         content,
         createdAt,
@@ -433,7 +438,7 @@ test('author and moderator walk board pages with their own cursors without repea
       const oldest = items.at(-1)!;
       const activityAt = base + 30_000;
       await driver.publish({
-        board,
+        place,
         thread: oldest.content,
         body: 'A real reply changes active order',
         createdAt: new Date(activityAt).toISOString(),
@@ -441,9 +446,9 @@ test('author and moderator walk board pages with their own cursors without repea
       oldest.activityAt = activityAt;
     }
     await driver.projection('drain');
-    if (sort === 'active') await refreshBoardRankBatch(system.database.pool, new Date(rankAt), [board.partition]);
+    if (sort === 'active') await refreshBoardRankBatch(system.database.pool, new Date(rankAt), [place.partition]);
     const expectedInitial = order(items, sort, rankAt);
-    const first = { author: await page('author', board, sort), moderator: await page('moderator', board, sort) };
+    const first = { author: await page('author', place, sort), moderator: await page('moderator', place, sort) };
     for (const initial of Object.values(first)) {
       expect(initial.threads.map(({ id }) => id)).toEqual(expectedInitial.slice(0, 2).map(({ content }) => content.id));
       expect(initial.next).toBeString();
@@ -459,11 +464,11 @@ test('author and moderator walk board pages with their own cursors without repea
       ['author', first.moderator.next!],
       ['moderator', first.author.next!],
     ] as const) {
-      const query = new URLSearchParams({ limit: '2', sort, cursor: foreign });
-      await failure(await read(persona, `/v1/audiences/${board.id}/threads?${query}`), 'invalid_request');
+      const query = { limit: '2', sort, cursor: foreign };
+      await failure(await read(persona, discussionThreadsPath(place, query)), 'invalid_cursor');
       const tampered = `${foreign.slice(0, Math.floor(foreign.length / 2))}${foreign[Math.floor(foreign.length / 2)] === 'A' ? 'B' : 'A'}${foreign.slice(Math.floor(foreign.length / 2) + 1)}`;
-      query.set('cursor', tampered);
-      await failure(await read(persona, `/v1/audiences/${board.id}/threads?${query}`), 'invalid_request');
+      query.cursor = tampered;
+      await failure(await read(persona, discussionThreadsPath(place, query)), 'invalid_cursor');
     }
     expect(await evidence()).toEqual(beforeBadCursors);
     const revoked = expectedInitial[3]!;
@@ -479,7 +484,7 @@ test('author and moderator walk board pages with their own cursors without repea
     const ahead = await publish(60_000, `Inserted ahead of ${sort} cursor`);
     const behind = await publish(-90_000, `Inserted after ${sort} cursor`);
     await driver.projection('drain');
-    if (sort === 'active') await refreshBoardRankBatch(system.database.pool, new Date(rankAt), [board.partition]);
+    if (sort === 'active') await refreshBoardRankBatch(system.database.pool, new Date(rankAt), [place.partition]);
     const alreadySeen = new Set(expectedInitial.slice(0, 2).map(({ content }) => content.id));
     const remaining = order(
       items.filter((item) => item !== revoked && item !== taken && item !== ahead && !alreadySeen.has(item.content.id)),
@@ -496,7 +501,7 @@ test('author and moderator walk board pages with their own cursors without repea
         expect(pages++).toBeLessThan(12);
         expect(cursors.has(cursor)).toBe(false);
         cursors.add(cursor);
-        const result = await page(persona, board, sort, cursor);
+        const result = await page(persona, place, sort, cursor);
         expect(result.threads.length).toBeLessThanOrEqual(2);
         for (const value of result.threads) {
           expect(seen).not.toContain(value.id);
@@ -516,7 +521,7 @@ test('author and moderator walk board pages with their own cursors without repea
       cursors.clear();
       do {
         expect(pages++).toBeLessThan(12);
-        const result = await page(persona, board, sort, cursor ?? undefined);
+        const result = await page(persona, place, sort, cursor ?? undefined);
         for (const value of result.threads) {
           const expected = items.find(({ content }) => content.id === value.id)!;
           expect(value.firstPost.revisionId).toBe(expected.revisionId);

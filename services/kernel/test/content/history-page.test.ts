@@ -43,29 +43,32 @@ async function page(path: string) {
   return response.json();
 }
 async function fixture() {
-  const board = await driver.board();
-  const thread = await driver.publish({ board, body: 'Conversation opening' });
-  const post = await driver.publish({ board, thread, body: 'First revision' });
-  return { thread, post, path: `/v1/posts/${post.id}/revisions` };
+  const place = await driver.place();
+  const thread = await driver.publish({ place, body: 'Conversation opening' });
+  const post = await driver.publish({ place, thread, body: 'First revision' });
+  return { place, thread, post, path: `/v1/posts/${post.id}/revisions` };
 }
 
 test('mounted native history pages 20/21 exact revisions without changing the current post', async () => {
-  const { thread, post, path } = await fixture();
+  const { place, thread, post, path } = await fixture();
   const ids = [post.revision.id];
-  for (let i = 1; i <= 20; i++) ids.push((await driver.edit(post, `Revision ${i}`)).id);
+  let revision = post.revision;
+  for (let i = 1; i <= 20; i++) {
+    revision = await driver.edit({ ...post, revision }, `Revision ${i}`);
+    ids.push(revision.id);
+  }
   const before = await driver.inspectCommandCopies(post);
   const first = await page(path);
   expect(Object.keys(first).sort()).toEqual(['next', 'page', 'revisions']);
   expect(first.revisions.map((value: { revisionId: string }) => value.revisionId)).toEqual(ids.slice(0, 20));
   expect(first.page).toMatchObject({
     viewer: { kind: 'anonymous' },
-    conversation: { id: thread.id, kind: 'discussion' },
-    board: { id: first.page.conversation.boardId },
+    conversation: { id: thread.id, kind: 'discussion', placeId: place.realmId, boardId: place.policyId },
+    place: { kind: 'realm', id: place.realmId },
     head: { postId: post.id, revisionId: ids.at(-1), state: 'current' },
-    currentness: { source: 'current', conversation: 'current', board: 'current', head: 'current' },
+    currentness: { source: 'current', conversation: 'current', place: 'current', head: 'current' },
     reviewScores: { state: 'current', items: [] },
   });
-  expect(first.page.place.kind).toBe('global');
   expect(first.page.navigation.exact).toEqual(
     first.revisions.map((revision: { id: string; revisionId: string }) => ({
       postId: revision.id,
@@ -108,13 +111,13 @@ test('mounted native history pages 20/21 exact revisions without changing the cu
 
 test('a changed source withholds all selected bodies and same-cursor retry retains exact keys', async () => {
   const { post, path } = await fixture();
-  const secondId = (await driver.edit(post, 'Second revision')).id;
+  const second = await driver.edit(post, 'Second revision');
   const first = await page(`${path}?limit=1`);
   const nextPath = `${path}?limit=1&cursor=${encodeURIComponent(first.next)}`;
   const select = revisionPages.pageRevisionCandidates;
   const observation = spyOn(revisionPages, 'pageRevisionCandidates').mockImplementationOnce(async (...args) => {
     const selected = await select(...args);
-    await driver.edit(post, 'Changed during selection');
+    await driver.edit({ ...post, revision: second }, 'Changed during selection');
     return selected;
   });
   try {
@@ -126,7 +129,7 @@ test('a changed source withholds all selected bodies and same-cursor retry retai
     observation.mockRestore();
   }
   const retry = await page(nextPath);
-  expect(retry.revisions[0].revisionId).toBe(secondId);
+  expect(retry.revisions[0].revisionId).toBe(second.id);
   expect(documentText(retry.revisions[0].body)).toBe('Second revision');
 });
 
@@ -193,8 +196,8 @@ test('history keeps the recorded review score, question scale and current title'
         title: 'Original review title',
         body: fromPlainText('Original review body.'),
         licence: 'CC-BY-4.0',
-        boardId: review.boardId,
-        subjectIds: [review.subjectId],
+        placeId: review.placeId,
+        subjectId: review.subjectId,
         visibility: 'published',
         voteCitation: firstCitation,
       },
