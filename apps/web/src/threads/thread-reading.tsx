@@ -560,16 +560,21 @@ export function ThreadReading({
     thread.firstPost.availability === 'available' &&
     (!replyParents.has(thread.firstPost.id) || replyParents.get(thread.firstPost.id)?.availability === 'available');
   const signedOutReader = session === 'signed-out' && answerSession?.state === 'signed-out';
+  const pageDenied =
+    page.composed?.currentness.actions === 'current' &&
+    page.composed.actions.state === 'current' &&
+    page.composed.actions.reply.state === 'denied';
   const lockOwner = useMemo(() => {
     if (!readableDiscussion) return;
-    if (answerViewer && answerCsrf) return { threadId: thread.id, viewerId: answerViewer, csrfToken: answerCsrf };
-    if (signedOutReader) return { threadId: thread.id, viewerId: null };
+    if (answerViewer && answerCsrf)
+      return { threadId: thread.id, viewerId: answerViewer, csrfToken: answerCsrf, pageDenied };
+    if (signedOutReader) return { threadId: thread.id, viewerId: null, pageDenied };
     return;
-  }, [readableDiscussion, thread.id, answerViewer, answerCsrf, signedOutReader, writeVisit, pageCallbackRevision]);
+  }, [readableDiscussion, thread.id, answerViewer, answerCsrf, signedOutReader, pageDenied, writeVisit, pageCallbackRevision]);
   const replyLock = useReplyLock(
     lockOwner,
     () => isPageCallbackCurrent() && observation.snapshot() === sessionRevision,
-    () => void refreshPage().catch(() => {}),
+    () => refreshPage(),
   );
   const replyAvailable = replyAdvised && !replyLock.blocked;
   // An unavailable lock lookup cannot turn an explicit page refusal into a sign-in invitation.
