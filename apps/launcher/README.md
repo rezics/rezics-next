@@ -32,6 +32,24 @@ Run `bun run --cwd apps/launcher verify:package` before installation.
 Import novels from **Visual novels → +**. Review scan suggestions or choose one executable.
 Settings can link an installation to a REZICS Subject.
 
+## Storybook
+
+Run `bun run --cwd apps/launcher storybook` from the workspace root. Open
+[Returning player](http://127.0.0.1:6008/?path=/story/library-installed-games--returning-player)
+for the production renderer, or see the [scenario guide](src/renderer/launcher.mdx).
+Library, Reading and Packages live in this catalogue. The install review keeps its
+`hosts-launcher-package-install-review` ID for existing links.
+
+The preview uses the renderer styles, shared locale provider and an in-memory desktop API.
+The Electron entry point, preload and host stay outside the browser. Each story starts with
+fresh synthetic records. Native execution, file access and sign-in require separate
+[native checks](../../docs/launcher/native-checks.md).
+
+`bun run --cwd apps/launcher build-storybook` writes `apps/launcher/storybook-static/`.
+`bun run --cwd apps/launcher test:stories` runs the browser stories in Chromium at
+`desktop1280`. Set `STORYBOOK_TEST_VIEWPORT=phone390` for narrow review. The native window
+has a 680 px minimum width.
+
 ## Headless Launcher host
 
 The Electron desktop and `host` command use the same local host. Supply the Launcher data folder explicitly.

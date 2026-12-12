@@ -1,0 +1,169 @@
+import type { OverlayPreferences, Session } from '@rezics/launcher-contract';
+import type { DesktopApi, OverlayStatus } from '../../shared/desktop';
+import { editLibrary, journalsFor, libraryFor, type Profile } from './library';
+
+function signal<T>() {
+  const listeners = new Set<(value: T) => void>();
+  return {
+    subscribe(listener: (value: T) => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    publish(value: T) {
+      for (const notify of listeners) notify(value);
+    },
+  };
+}
+
+function desktop(profile: Profile) {
+  let library = libraryFor(profile);
+  const sessions = signal<Session | null>();
+  const overlays = signal<OverlayStatus>();
+  const preferences = signal<OverlayPreferences>();
+  let overlay: OverlayPreferences = { enabled: true, shortcut: 'ctrl-shift-space' };
+  let shortcutBusy = profile === 'playing';
+
+  function instance(id: string) {
+    const game = library.instances.find((entry) => entry.id === id);
+    if (!game) throw new Error('This game is no longer installed.');
+    return game;
+  }
+
+  function playing(id: string): Session {
+    return {
+      sessionId: 'session-' + id,
+      instanceId: id,
+      title: instance(id).name,
+      startedAt: Date.UTC(2026, 4, 13, 13),
+      pid: 8462,
+      destinations: [],
+    };
+  }
+
+  let session = profile === 'playing' ? playing('game-harbor') : null;
+  function overlayStatus(): OverlayStatus {
+    if (!session) return { state: 'inactive' };
+    const active = { sessionId: session.sessionId, shortcut: overlay.shortcut };
+    if (!overlay.enabled) return { ...active, state: 'disabled' };
+    return shortcutBusy ? { ...active, state: 'failed', reason: 'hotkey' } : { ...active, state: 'ready' };
+  }
+
+  const api: Partial<DesktopApi> = {
+    ...journalsFor(library, false),
+    readGameLibrary: async () => library,
+    async editGameLibrary(change) {
+      library = editLibrary(library, change);
+      return library;
+    },
+    listInstances: async () => library.instances,
+    listArchivedInstances: async () => [],
+    readLocalGameSettings: async (id) => ({
+      name: instance(id).name,
+      revision: '1',
+      executable: 'D:/Games/' + id + '/play.exe',
+      workingDirectory: 'D:/Games/' + id,
+      defaultWorkingDirectory: true,
+      saveDirectory: 'D:/Games/' + id + '/saves',
+      defaultSaveDirectory: true,
+      launchArguments: [],
+      issues: {},
+    }),
+    async readVisualNovelSettings(id) {
+      const { name, subjectId } = instance(id);
+      return {
+        name,
+        ...(subjectId && { subjectId }),
+        revision: '1',
+        executable: 'D:/Novels/' + id + '/story.exe',
+        metadata: { title: name, engine: 'renpy', version: '1.2', gameSaveDirectory: 'game/saves' },
+      };
+    },
+    readMinecraftPreparationActivity: async () => [],
+    readMinecraftPreparation: async () => null,
+    minecraftAccounts: async () => ({ activeId: null, profiles: [], persistent: false }),
+    readMinecraftSignIn: async () => ({ state: 'idle' }),
+    listMinecraftWorlds: async () => [],
+    readSnapshotHistory: async () => ({ snapshots: [], issues: [] }),
+    automaticBackupStatus: async () => ({ state: 'idle' }),
+    footprintStatus: async () => ({ enabled: false, error: null }),
+    readLaunchReport: async () => null,
+    workbenchContext: async () => ({ libraries: [], games: [], commands: [], views: [], loaders: [] }),
+    listWorkbenchExtensions: async () => ({ extensions: [], favorites: [], issues: [], safeMode: false }),
+    listOverlayExtensions: async () => [],
+    listPackages: async () => ({ items: [], nextCursor: null }),
+    currentSession: async () => session,
+    onSession: sessions.subscribe,
+    async launch(id) {
+      session = playing(id);
+      sessions.publish(session);
+      return session;
+    },
+    async stopGame(id) {
+      if (session?.sessionId !== id) throw new Error('This session has ended.');
+      session = null;
+      sessions.publish(null);
+    },
+    onOverlayPreferences: preferences.subscribe,
+    overlayPreferences: async () => overlay,
+    async updateOverlayPreferences(patch) {
+      overlay = { ...overlay, ...patch };
+      preferences.publish(overlay);
+      return overlay;
+    },
+    overlayStatus: async () => overlayStatus(),
+    onOverlayStatus: overlays.subscribe,
+    async restartOverlay() {
+      shortcutBusy = false;
+      overlays.publish(overlayStatus());
+    },
+    async setOverlayShortcut(_, shortcut) {
+      overlay = { ...overlay, shortcut };
+      shortcutBusy = false;
+      overlays.publish(overlayStatus());
+    },
+  };
+
+  // Keep unsupported calls stable for useRemote dependencies. Never forward a call to a preload bridge.
+  const unavailable = async () => {
+    throw new Error('This action requires the desktop host.');
+  };
+  const subscribe = () => () => {};
+  return new Proxy(api, {
+    get(target, key) {
+      if (Reflect.has(target, key)) return Reflect.get(target, key);
+      if (typeof key !== 'string' || key === 'then') return undefined;
+      return key.startsWith('on') ? subscribe : unavailable;
+    },
+  });
+}
+
+export function withDesktop(profile: Profile) {
+  return () => {
+    const values = new Map<string, string>();
+    if (profile !== 'welcome') values.set('rezics.launcher.mode', 'offline');
+    const storage: Storage = {
+      get length() {
+        return values.size;
+      },
+      key: (index) => [...values.keys()][index] ?? null,
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, value),
+      removeItem: (key) => values.delete(key),
+      clear: () => values.clear(),
+    };
+    // Scope preferences and generated artwork to this canvas, including when served alongside Web.
+    const overrides = { launcher: desktop(profile), localStorage: storage, indexedDB: undefined };
+    const original = Object.keys(overrides).map((key) => [key, Object.getOwnPropertyDescriptor(window, key)] as const);
+    for (const [key, value] of Object.entries(overrides)) {
+      Object.defineProperty(window, key, { configurable: true, value });
+    }
+    return () => {
+      for (const [key, descriptor] of original) {
+        if (descriptor) Object.defineProperty(window, key, descriptor);
+        else Reflect.deleteProperty(window, key);
+      }
+    };
+  };
+}

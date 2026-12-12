@@ -26,8 +26,7 @@ import {
   Puzzle,
   Wrench,
 } from 'lucide-react';
-import { StrictMode, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import logo from '../../assets/rezics.png';
 import {
   collectionCreators,
@@ -62,8 +61,6 @@ import { useLibraryState, type LibraryState } from './library-state';
 import './styles.css';
 import './library.css';
 import './appearance.css';
-
-declare const __REZICS_MOCK_LOGIN__: boolean;
 
 type GameNavigation = { panel: string; focusId?: string };
 
@@ -826,15 +823,13 @@ function Game({
   );
 }
 
-const root = document.getElementById('root');
-if (!root) throw new Error('Launcher root element is missing.');
-createRoot(root).render(
-  <StrictMode>
+export function LauncherApp({ development }: { development: boolean }) {
+  return (
     <CSPProvider disableStyleElements>
       {window.launcher ? (
         <LoadingFeedbackProvider label="Loading">
           <AppearanceProvider>
-            <LauncherMode api={window.launcher} development={__REZICS_MOCK_LOGIN__}>
+            <LauncherMode api={window.launcher} development={development}>
               {(account) => <Launcher account={account} />}
             </LauncherMode>
           </AppearanceProvider>
@@ -843,5 +838,5 @@ createRoot(root).render(
         <p role="alert">Open this page in the REZICS Launcher desktop app.</p>
       )}
     </CSPProvider>
-  </StrictMode>,
-);
+  );
+}
