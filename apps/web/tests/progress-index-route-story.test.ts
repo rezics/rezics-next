@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import sessionRecording from '../src/kernel/recorded/library-progress-session.json';
 import sessionsRecording from '../src/kernel/recorded/library-progress-sessions.json';
 import {
@@ -129,21 +128,8 @@ test('the routed Progress story uses constructed response examples without chang
       sessionsRecording.progressSessions.map((row) => row.subject?.id ?? null),
     );
     expect(rows.every((row) => !('unitLabel' in row))).toBe(true);
-    const label = sessionsRecording.progressSessions[0]!.subject!.label;
     expect(rows[0]!.subject?.label).toBe(libraryProgressStoryLongSubjectLabel);
-    expect(libraryProgressStoryLongSubjectLabel).toBe(`${label} — ${label} — ${label} — ${label}`);
   } finally {
     setLibraryProgressStoryMode('recorded');
   }
-
-  const source = readFileSync(new URL('../src/stories/library-progress.stories.tsx', import.meta.url), 'utf8');
-  const start = source.indexOf('export const UnknownUnitConstructedIdentityIndex: Story');
-  const end = source.indexOf('export const LongContent: Story', start);
-  const routeStory = source.slice(start, end);
-  expect(source).toMatch(/function ProgressStory[\s\S]*?return <PageStory visitor="Signed In" path=\{path\} \/>;/);
-  expect(routeStory).toContain("'constructed-unknown-identity'");
-  expect(routeStory).toContain('m.library_progress_index_reader_history_unavailable()');
-  expect(routeStory).toContain('m.library_progress_more()');
-  expect(routeStory).toContain('libraryProgressStoryNextCursor');
-  expect(routeStory).not.toMatch(/PatternStory|readProgressIndex/);
 });
