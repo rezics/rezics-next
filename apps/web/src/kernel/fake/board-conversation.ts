@@ -508,6 +508,7 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
       operations: [{ operationId: 'post.revise', action: 'post:revise', state: 'available' }],
     });
   }
+  if (isQuestion && signedIn) page.answerSelectionEnabled = true;
   const answer = isQuestion ? selectedQuestionReply(value) : undefined;
   if (answer)
     page.acceptedAnswer = { ...answerReference(answer), excerpt: documentText(answer.body).slice(0, 320) || null };
@@ -630,6 +631,7 @@ export const routes: FakeRoute[] = [
         headers: { 'cache-control': 'private, no-store' },
         selectionId: mayReadSelection ? (selection?.selectionId ?? null) : null,
         answer: reply ? answerReference(reply) : null,
+        ...(writer ? { canChange: true } : {}),
         ...(writer && selection?.answer && !reply ? { canClear: true } : {}),
       };
     },

@@ -245,6 +245,7 @@ export function ReadingPageResponseSchema() {
         ),
         reactionsAsOf: ReactionFreshnessSchema,
         hasPoll: t.Optional(t.Literal(true)),
+        answerSelectionEnabled: t.Optional(t.Literal(true)),
         reviewContext: t.Optional(ReadingPageReviewContextSchema()),
         acceptedAnswer: t.Optional(
           t.Object(
@@ -1739,6 +1740,13 @@ export async function readContentReadingPage(
     reactionsAsOf,
     ...(pollMarker?.value && finalThread.value.firstPost.availability === 'available'
       ? { hasPoll: true as const }
+      : {}),
+    ...(actor.kind === 'account' &&
+    finalThread.value.kind === 'discussion' &&
+    finalThread.value.firstPost.availability === 'available' &&
+    dependencies.acceptedAnswerPlaceId !== undefined &&
+    finalThread.value.placeId === dependencies.acceptedAnswerPlaceId
+      ? { answerSelectionEnabled: true as const }
       : {}),
     ...(answer ? { acceptedAnswer: answer.value } : {}),
     ...(reviewContext ? { reviewContext } : {}),

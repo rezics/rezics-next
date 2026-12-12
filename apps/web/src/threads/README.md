@@ -117,8 +117,10 @@ Pin advice and writes use the current publication place. The [publication contro
 
 ## Accepted answers
 
-`CONTENT_ACCEPTED_ANSWER_PLACE_ID` selects the routed UUID of Global or an authorized Realm. The opening author
-can select, replace or clear an answer when the current Thread supplies that action. The command uses the exact
+`CONTENT_ACCEPTED_ANSWER_PLACE_ID` selects the routed UUID of Global or an authorized Realm. The signed-in reading
+page indicates whether the place supports answer selection. Only there does the client request a private
+selection witness. An opening author or moderator can select, replace or clear an answer only when that
+witness explicitly supplies `canChange` for the same selection. The command uses the exact
 reply revision and current selection. Conflicts and permission changes require a fresh Thread read. The confirmed
 selection links to the exact revision. The [Content owner](../../../../services/kernel/src/content/README.md)
 defines admission and moderation.

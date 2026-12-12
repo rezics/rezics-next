@@ -167,7 +167,7 @@ test('the question author and Realm moderator manage the exact accepted reply at
 
     // Conceal the reply while the first exact selection remains held.
     await fixture.command(`/v1/posts/${first.id}:takeDown`, { reason: 'Withhold the original reply' }, 200);
-    const concealed = { selectionId: chosen.selectionId, answer: null, canClear: true };
+    const concealed = { selectionId: chosen.selectionId, answer: null, canChange: true, canClear: true };
     expect(await read(author)).toEqual(concealed);
     expect(await read(moderator)).toEqual({ selectionId: null, answer: null });
     expect(await read()).toEqual({ selectionId: null, answer: null });
@@ -208,10 +208,10 @@ test('the question author and Realm moderator manage the exact accepted reply at
     });
     expect(await read(author)).toMatchObject(replaced);
     await fixture.command(`/v1/posts/${updated.postId}:takeDown`, { reason: 'Withhold the replacement reply' }, 200);
-    expect(await read(author)).toEqual({ selectionId: replaced.selectionId, answer: null, canClear: true });
+    expect(await read(author)).toEqual({ selectionId: replaced.selectionId, answer: null, canChange: true, canClear: true });
     await decide(author, replaced.selectionId, null);
     const cleared = await read(author);
-    expect(cleared).toEqual({ selectionId: expect.any(String), answer: null });
+    expect(cleared).toEqual({ selectionId: expect.any(String), answer: null, canChange: true });
     expect(cleared.selectionId).not.toBe(replaced.selectionId);
     expect(await read()).toMatchObject({ selectionId: null, answer: null });
     expect((await open()).acceptedAnswer).toBeUndefined();

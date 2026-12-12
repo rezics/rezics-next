@@ -2054,6 +2054,10 @@ Each change checks the selection ID and a successful withdrawal retains a new se
 shows the selected revision only while it remains readable and suppresses excerpts for spoiler content. The
 reader links to the exact revision. Votes and ratings are independent.
 
+The reading page sets `answerSelectionEnabled: true` only for signed-in readers of a visible discussion opening
+at the configured place. This marker lets the client skip a separate private request everywhere else. It says
+nothing about the reader's authority or whether a selection exists.
+
 `GET /v1/threads/{id}/accepted-answer` is private and no-store. It includes `canChange: true` only for a signed-in
 caller who passes the command's current discussion and writer checks against the same selection in the final read.
 This applies before the first choice, after withdrawal and while a visible or concealed reply is selected.

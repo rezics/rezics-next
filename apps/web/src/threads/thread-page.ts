@@ -132,13 +132,13 @@ async function readAcceptedAnswerSelection(
     !viewerId ||
     viewer.kind !== 'account' ||
     viewer.id !== viewerId ||
+    page.answerSelectionEnabled !== true ||
     thread.kind !== 'discussion' ||
     opening.availability !== 'available'
   )
     return;
 
-  // The reading page omits place configuration. A missing preview can still mean a
-  // concealed selection that the current writer may clear or replace.
+  // The place supports selection. Only the private point read can identify the current writer.
   try {
     return await readWithin(
       async (readSignal) => {
