@@ -5,7 +5,7 @@ import { locales } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { ResultList } from '../results.tsx';
 import { ResultEmptyState } from '../result-empty-state';
-import { SearchSort } from '../sort.tsx';
+import { RatingOrderHelp, SearchSort } from '../sort.tsx';
 import { type LegacySearchPage } from '../discovery';
 import { SearchRecovery } from '../search-recovery-view';
 import { EmptySearchRecovery } from '../empty-recovery';
@@ -18,7 +18,7 @@ import { SearchWindowControls } from '../search-window';
 import type { SearchWindowNavigation } from '../search-window';
 import { useSearchLibraryActionHost } from '../library-action-port';
 
-import type { MouseEventHandler } from 'react';
+import { useId, type MouseEventHandler } from 'react';
 import type { SearchPageData } from '../search-query-contract';
 import type { useSearchRetryFocus } from '../search-retry-focus';
 import type { useDiscoveryPersonalResults } from '../discovery-personal-host';
@@ -97,12 +97,19 @@ export function SearchResultsRegion({
   onEditQuery,
 }: SearchResultsRegionProps) {
   const { SaveQuery, selectionFromExecuted } = useSearchLibraryActionHost();
+  const helpId = useId();
   if (!result && !data?.discovery && !data?.recovery) return null;
   const options = messageOptions(locale);
   const hrefFor = (state: SearchLoaderDeps) => hrefForState?.(state) ?? discoverySearchHref(locale, state);
   const executedState = retryState ?? data?.queryState;
   const savedQuery = selectionFromExecuted(executedState);
   const discoveryPage = data?.discovery?.status === 'ready' ? data.discovery.page : undefined;
+  const observation = discoveryPage ?? result;
+  const coverage =
+    data?.queryState && observation && (!data.recovery || data.recovery.status === 'ready')
+      ? { state: retryState ?? data.queryState, data, observation }
+      : undefined;
+  const coverageHelpId = overlay && coverage && !coverage.state.geo ? helpId : undefined;
   const terminalMiss = data?.discovery
     ? discoveryPage?.hits.length === 0 && discoveryPage.next === null
     : result?.subjects.length === 0 && result.next === null;
@@ -144,12 +151,27 @@ export function SearchResultsRegion({
               ratingPopulations={data?.ratingPopulations}
               ratingPopulation={retryState?.ratingPopulation}
               ratingReadiness={data?.ratingReadiness}
+              coverageHelpId={coverageHelpId}
               disabled={invalid}
               formAction={formAction}
               {...(overlay ? { hrefForState: hrefFor, onNavigate } : {})}
             />
           </div>
         </div>
+        {coverage && (
+          <SearchCoverage
+            {...coverage}
+            locale={locale}
+            refreshHref={hrefFor({ ...coverage.state, cursor: undefined })}
+            onRefresh={retryWithoutWaiting}
+            onFocus={retryFocus?.captureRetryFocus}
+            ratingHelp={
+              coverageHelpId && (
+                <RatingOrderHelp id={coverageHelpId} locale={locale} ratingPopulation={coverage.state.ratingPopulation} />
+              )
+            }
+          />
+        )}
         {data?.queryState && !result && (
           <ResultKindNavigation
             kinds={discoveryPage?.kinds}
@@ -160,19 +182,6 @@ export function SearchResultsRegion({
           />
         )}
       </div>
-      {data?.queryState &&
-        (data.discovery?.status === 'ready' || result) &&
-        (!data.recovery || data.recovery.status === 'ready') && (
-          <SearchCoverage
-            state={retryState ?? data.queryState}
-            data={data}
-            observation={data.discovery?.status === 'ready' ? data.discovery.page : result!}
-            locale={locale}
-            refreshHref={hrefFor({ ...(retryState ?? data.queryState), cursor: undefined })}
-            onRefresh={retryWithoutWaiting}
-            onFocus={retryFocus?.captureRetryFocus}
-          />
-        )}
       {data?.staleCursorRestarted && (
         <p role="status" className="text-sm text-muted-foreground">
           {m.search_stale_cursor_restarted({}, options)}
@@ -198,7 +207,7 @@ export function SearchResultsRegion({
           </a>
         </p>
       )}
-      {data?.queryState && windowNavigation && (
+      {data?.queryState && windowNavigation && (!overlay || data.queryState.cursor || next) && (
         <SearchWindowControls
           window={windowNavigation}
           cursor={data.queryState.cursor}
@@ -219,6 +228,7 @@ export function SearchResultsRegion({
         aria-label={m.search_results({}, options)}
         aria-busy={data?.recovery?.status === 'loading' || undefined}
         data-search-results
+        className={overlay ? '[&_[data-slot=list-row]:has([data-slot=list-row-link]:focus)]:before:opacity-100' : undefined}
         onClick={onResultLink}
       >
         {personal?.recoveryView}

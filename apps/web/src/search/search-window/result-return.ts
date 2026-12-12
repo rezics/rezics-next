@@ -1,12 +1,13 @@
 import type { AnyRouter } from '@tanstack/react-router';
+import { searchOverlayAt } from '../search-overlay-address';
 
 const resultLink = 'a[data-slot="list-row-link"][href]';
 type Location = AnyRouter['state']['location'];
 type ResultReturn = {
   origin: Location;
   owner: string;
-  cursor: string;
-  subjectAddress: string;
+  cursor: string | null;
+  identity: string;
   returning: boolean;
   detailMain?: Element;
   composer?: HTMLElement;
@@ -20,8 +21,17 @@ function sameEntry(left: Location, right: Location) {
   return left.state.__TSR_key === right.state.__TSR_key && left.publicHref === right.publicHref;
 }
 
-function resultSubjectAddress(anchor: HTMLAnchorElement) {
+function resultIdentity(anchor: HTMLAnchorElement, locale: string) {
+  if (anchor.closest('[inert], [hidden], [aria-hidden="true"], [aria-disabled="true"]')) return;
   const url = new URL(anchor.href);
+  if (url.origin !== anchor.ownerDocument.location.origin || !url.pathname.startsWith(`/${locale}/`)) return;
+  // Match only the primary link of a currently rendered row. A handle alone can change owners.
+  const row = anchor.closest<HTMLElement>('[data-slot="list-row"]');
+  if (!row) return;
+  for (const kind of ['account', 'collection', 'review', 'realm']) {
+    const id = row.getAttribute(`data-discovery-${kind}`);
+    if (id) return JSON.stringify([kind, id]);
+  }
   // The localized Subject and ID identify the link even if its display label changes the slug.
   const match = /^\/[^/]+\/subjects\/[^/]+(?=\/[^/]+$)/u.exec(url.pathname);
   return match ? `${url.origin}${match[0]}` : undefined;
@@ -37,18 +47,16 @@ export function retireSearchResultReturn(router: AnyRouter) {
 export function captureSearchResultReturn(
   router: AnyRouter,
   owner: string,
-  cursor: string,
+  cursor: string | null,
   locale: string,
   anchor: HTMLAnchorElement,
-  destination: string,
 ) {
   const origin = router.state.location;
   const document = anchor.ownerDocument;
-  const path = new URL(origin.publicHref, document.location.origin).pathname.replace(/\/$/, '');
-  if (!origin.state.__TSR_key || (path !== '' && path !== `/${locale}`)) return;
-  if (document.activeElement !== anchor || !anchor.matches(resultLink)) return;
-  const subjectAddress = resultSubjectAddress(anchor);
-  if (!subjectAddress) return;
+  if (!origin.state.__TSR_key || !searchOverlayAt(origin.publicHref) || !anchor.matches(resultLink)) return;
+  const identity = resultIdentity(anchor, locale);
+  if (!identity) return;
+  const destination = anchor.href;
 
   retireSearchResultReturn(router);
   const retire = () => retireSearchResultReturn(router);
@@ -70,14 +78,15 @@ export function captureSearchResultReturn(
       }
       return;
     }
-    if (!pending.returning && !opened && toLocation.publicHref === destination) opened = toLocation;
+    if (!pending.returning && !opened && new URL(toLocation.publicHref, document.location.origin).href === destination)
+      opened = toLocation;
     else if (!opened || pending.returning || !sameEntry(opened, toLocation)) retire();
   });
   const pending: ResultReturn = {
     origin,
     owner,
     cursor,
-    subjectAddress,
+    identity,
     returning: false,
     stop() {
       stopNavigation();
@@ -120,6 +129,7 @@ export function settleSearchResultReturn(
   router: AnyRouter,
   owner: string,
   cursor: string | null,
+  locale: string,
   settled: boolean,
   region: HTMLElement | null,
 ) {
@@ -133,7 +143,7 @@ export function settleSearchResultReturn(
   retireSearchResultReturn(router);
   if (!region || !ownsFocus(pending, region.ownerDocument)) return;
   const matches = Array.from(region.querySelectorAll<HTMLAnchorElement>(resultLink)).filter(
-    (anchor) => resultSubjectAddress(anchor) === pending.subjectAddress,
+    (anchor) => resultIdentity(anchor, locale) === pending.identity,
   );
   (matches.length === 1 ? matches[0] : region)?.focus({ preventScroll: true });
 }

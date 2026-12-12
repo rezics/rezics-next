@@ -560,8 +560,9 @@ export function SearchPage({
     ready: data?.recovery?.status === 'ready',
     settled: data?.recovery?.status !== 'loading',
     recoverable: ['unavailable', 'index-not-ready', 'source-not-ready'].includes(data?.recovery?.status ?? ''),
+    isCurrent,
     enabled: !filtersOnly && isCurrent(),
-    resultReturn: overlay && isBookCatalogueSearch(committedState),
+    resultReturn: overlay,
   });
   const stateKey = JSON.stringify([committedState, locale]);
   const composition = useConditionComposition(stateKey);
@@ -989,7 +990,8 @@ export function SearchPage({
     const [, params, route] = router.getMatchedRoutes(deLocalizeUrl(url).pathname);
     if ((!route?.options.component && !route?.options.loader && !route?.options.beforeLoad) || params['**']) return;
     const destination = `${url.pathname}${url.search}${url.hash}`;
-    if (event.detail === 0) windowNavigation.captureResult(anchor, destination);
+    // Touch activation can leave focus on the composer. Keyboard activation must own the link.
+    if (event.detail > 0 || anchor.ownerDocument.activeElement === anchor) windowNavigation.captureResult(anchor);
     event.preventDefault();
     navigate(destination);
   }
