@@ -197,6 +197,16 @@ async function expectNoOfflineUnlock(page: Page) {
   await expectPage(studioEditor(page)).toHaveCount(0);
 }
 
+async function reconnectStudio(updating: Page, recovered: Page, origin: string) {
+  await setStudioTransport(updating.context(), origin, false);
+  await expectPage(recovered.getByRole('link', { name: 'Open Studio', exact: true })).toBeVisible();
+  await expectNoOfflineUnlock(recovered);
+  console.info('Studio reconnect locked the standalone draft');
+  await recovered.close();
+  await updating.bringToFront();
+  expect(await updating.evaluate(() => navigator.onLine)).toBe(true);
+}
+
 async function sealedDraftDigest(page: Page, href: string) {
   const scope = new URLSearchParams(new URL(href).hash.slice(1));
   const address = JSON.stringify(
@@ -421,24 +431,27 @@ nativeTest(
       await expectPage(devicePanel(updating).getByRole('status')).toContainText('Offline.');
       const recovered = await openRecoveredDraft(context, offlineHref, block, update.active);
 
-      // Reconnect while the standalone editor is still open. The online event must lock it and recheck
-      // the original Studio visit before the author retries the candidate download.
+      // Observe both private reads before reconnect. Let the phone return to the original Studio tab
+      // as soon as the standalone editor locks, even if the browser deferred a background read.
+      await expectPage(devicePanel(updating).getByRole('status')).toContainText('Offline.');
       await setStudioConnectivityHint(context, origin, false);
-      const [rechecked] = await Promise.all([
-        expectStudioRead(updating, origin, accountId, postId, 'deviceRecovery'),
-        setStudioTransport(context, origin, false),
+      await Promise.all([
+        expectStudioRead(updating, origin, accountId, 'studio_device_drafts').then(async (response) => {
+          expect(await response.text()).toContain('"available"');
+          console.info('Studio reconnect confirmed the account grant');
+        }),
+        expectStudioRead(updating, origin, accountId, postId, 'deviceRecovery').then(async (response) => {
+          expect(await response.text()).toContain(original.revisionId);
+          console.info('Studio reconnect confirmed the original draft revision');
+        }),
+        reconnectStudio(updating, recovered, origin),
       ]);
-      expect(await rechecked.text()).toContain(original.revisionId);
-      await expectPage(recovered.getByRole('link', { name: 'Open Studio', exact: true })).toBeVisible();
-      await expectNoOfflineUnlock(recovered);
-      await recovered.close();
-      await updating.bringToFront();
-      expect(await updating.evaluate(() => navigator.onLine)).toBe(true);
       await expectPage(devicePanel(updating).getByRole('status')).toHaveText('Device draft protection is active.');
       await expectPage(status).toHaveText(failed);
       await expectPage(link).toHaveAttribute('href', bookmark);
       await expectPage(retry).toBeVisible();
       await expectPage(retry).toBeEnabled();
+      console.info('Studio reconnect retained the failed update and enabled Retry');
       update.restoreEntry();
       await retry.tap();
       await expectPage(status).toHaveText('The offline editor is ready.');
